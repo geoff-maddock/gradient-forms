@@ -2,10 +2,28 @@
    Export: MP4 / WebM via WebCodecs (frame-exact, offline) and animated GIF
    ========================================================================== */
 /* @inline lib/gif-encoder.js */
+// muxers ship inside the page (see build.js); the CDN is only a fallback for browsers without DecompressionStream
 const MUXERS = {
-  mp4:  {url:'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js',   global:'Mp4Muxer'},
-  webm: {url:'https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.js', global:'WebMMuxer'},
+  mp4:  {vendor:'mp4-muxer',  url:'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js',   global:'Mp4Muxer'},
+  webm: {vendor:'webm-muxer', url:'https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.js', global:'WebMMuxer'},
 };
+// unpack a bundled library (deflate-raw + base64 in <script id="vendor-NAME">) and run it once
+const vendorLoads = {};
+function loadVendor(name){
+  return vendorLoads[name] || (vendorLoads[name] = (async ()=>{
+    const el = document.getElementById('vendor-' + name);
+    if(!el || typeof DecompressionStream !== 'function') throw new Error('bundled ' + name + ' unavailable');
+    const bytes = Uint8Array.from(atob(el.textContent.trim()), c => c.charCodeAt(0));
+    const code = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    const s = document.createElement('script'); s.textContent = code; document.head.appendChild(s);
+  })().catch(e=>{ delete vendorLoads[name]; throw e; }));
+}
+async function loadMuxer(fmt){
+  const m = MUXERS[fmt];
+  if(window[m.global]) return window[m.global];
+  try{ await loadVendor(m.vendor); }catch(e){ await loadScript(m.url); }   // offline-first, network as a fallback
+  return window[m.global];
+}
 const scriptLoads = {};
 function loadScript(src){
   if(!scriptLoads[src]) scriptLoads[src] = new Promise((res, rej)=>{
@@ -139,8 +157,7 @@ async function startExport(){
 
 async function encodeVideo(plan, fmt){
   setProgress(0, 'Loading muxer…');
-  await loadScript(MUXERS[fmt].url);
-  const lib = window[MUXERS[fmt].global];
+  const lib = await loadMuxer(fmt);
   const {w, h, fps, perLoop, total} = plan;
   const codecs = fmt==='mp4' ? ['avc1.640034','avc1.4d0034','avc1.640033','avc1.42003e','avc1.42001f'] : ['vp09.00.41.08','vp09.00.10.08','vp8'];
   let config = null;

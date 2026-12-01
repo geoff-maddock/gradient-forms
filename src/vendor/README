@@ -1,0 +1,2 @@
+mp4-muxer 5.2.2 and webm-muxer 5.1.4 (MIT, by Vanilagy): the npm build/*.js files, unchanged.
+build.js stores each one deflate-compressed in dist/index.html; the export code unpacks it on first use.

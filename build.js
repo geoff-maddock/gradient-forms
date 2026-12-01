@@ -5,8 +5,11 @@
 // src/index.html is the page shell: @@CSS@@ becomes src/styles.css and @@JS@@ becomes
 // every file in src/js/ in name order. A line `/* @inline lib/x.js */` inside a part is
 // replaced by the block between the START / END marker comments in src/lib/x.js.
+// @@VENDOR@@ becomes one inert <script type="application/octet-stream"> per src/vendor/*.js: the
+// library deflate-compressed and base64-encoded, with its licence in a comment; the page unpacks
+// it only when it's needed (see loadVendor in src/js/16-export.js).
 'use strict';
-const fs = require('fs'), path = require('path');
+const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const SRC = path.join(__dirname, 'src'), OUT = path.join(__dirname, 'dist', 'index.html');
 
 function inlineLib(file) {
@@ -16,6 +19,16 @@ function inlineLib(file) {
   const end = `/* ${m[1]}-END */\n`, e = text.indexOf(end, m.index);
   if (e < 0) throw new Error(`${file}: no ${m[1]}-END marker`);
   return text.slice(m.index, e + end.length);
+}
+function vendorBlocks() {
+  const dir = path.join(SRC, 'vendor');
+  if (!fs.existsSync(dir)) return '';
+  return fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort().map(f => {
+    const name = f.slice(0, -3), code = fs.readFileSync(path.join(dir, f));
+    const licFile = path.join(dir, name + '.LICENSE'), lic = fs.existsSync(licFile) ? fs.readFileSync(licFile, 'utf8').replace(/--/g, '- -') : '';
+    const data = zlib.deflateRawSync(code, {level: 9}).toString('base64');
+    return `<!-- ${name}: bundled for offline export.\n${lic.trim()}\n-->\n<script type="application/octet-stream" id="vendor-${name}">${data}</script>\n`;
+  }).join('');
 }
 function build() {
   const t0 = Date.now();
@@ -27,8 +40,8 @@ function build() {
     if (!text.endsWith('\n')) throw new Error(`src/js/${f} must end with a newline`);
     return text.replace(/^\/\* @inline (\S+) \*\/\n/gm, (_, lib) => inlineLib(lib));
   }).join('');
-  for (const k of ['@@CSS@@\n', '@@JS@@\n']) if (!tpl.includes(k)) throw new Error(`src/index.html is missing ${k.trim()}`);
-  const html = tpl.replace('@@CSS@@\n', () => css).replace('@@JS@@\n', () => js);
+  for (const k of ['@@CSS@@\n', '@@JS@@\n', '@@VENDOR@@\n']) if (!tpl.includes(k)) throw new Error(`src/index.html is missing ${k.trim()}`);
+  const html = tpl.replace('@@CSS@@\n', () => css).replace('@@VENDOR@@\n', () => vendorBlocks()).replace('@@JS@@\n', () => js);
   fs.mkdirSync(path.dirname(OUT), {recursive: true});
   fs.writeFileSync(OUT, html);
   console.log(`built dist/index.html: ${parts.length} parts, ${(html.length / 1024).toFixed(0)} KB, ${Date.now() - t0} ms`);
