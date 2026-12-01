@@ -329,6 +329,71 @@ section('oklab');
   ok(/uPalSpace/.test(script) && /oklabToSrgb/.test(script), 'the shader blends in OKLab when asked');
 }
 
+/* 15b. palette links between layers */
+section('palette links');
+{
+  const c = {console, I: 'int', B: 'bool'};
+  vm.createContext(c);
+  const link = script.slice(script.indexOf('const PAL_LINKS'), script.indexOf('/* panel: whole-stack shortcuts'));
+  vm.runInContext(script.slice(script.indexOf('const hex2rgb'), script.indexOf('function palSample')) + fnSource('palSample') +
+    script.slice(script.indexOf('const srgbToLinear'), script.indexOf('function oklabToRgb')) + fnSource('oklabToRgb') +
+    'let LAYERS = [];' + link + fnSource('newLayer') + script.slice(script.indexOf('const LAYER_KEYS'), script.indexOf('const LAYER_DEFS')) + fnSource('layerProps') +
+    ';globalThis.K = {PAL_LINKS, turnColour, rgbToHsv, linkedPal, effectivePal, withLinkedPal, linkAllLayers, bakeLinkedPal, linkLabel, wrapTurn, newLayer, layerProps, rgbToOklab, hex2rgb, setLayers: l => { LAYERS = l; }};', c);
+  const K = c.K, lab = h => K.rgbToOklab(K.hex2rgb(h)), hsv = h => K.rgbToHsv(K.hex2rgb(h)), hue = h => hsv(h)[0]*360;
+  const dh = (x, y) => Math.abs(((x - y) % 360 + 540) % 360 - 180);
+  ok(K.turnColour('#3a7bd5', 0, false) === '#3a7bd5', 'a turn of 0 leaves a colour alone');
+  const comp = K.turnColour('#3a7bd5', 180, false);
+  ok(dh(hue(comp), hue('#3a7bd5') + 180) < 2, `complementary is half way round the wheel (${comp})`);
+  ok(Math.abs(hsv(comp)[1] - hsv('#3a7bd5')[1]) < .02 && Math.abs(hsv(comp)[2] - hsv('#3a7bd5')[2]) < .02, 'a hue turn keeps saturation and brightness');
+  ok(K.turnColour('#ffff00', 180, false) === '#0000ff', 'yellow\'s complement is a strong blue, not a pale one');
+  const fl = K.turnColour('#0000ff', 0, true), fh = c2 => { const [, a, b] = lab(c2); return Math.atan2(b, a)*180/Math.PI; };
+  ok(Math.abs(lab(fl)[0] - (1 - lab('#0000ff')[0])) < .01 && dh(fh(fl), fh('#0000ff')) < 4, `the flip mirrors lightness and keeps hue, shedding chroma out of gamut (${fl})`);
+  ok(lab(K.turnColour('#101018', 0, true))[0] > .8, 'the light/dark flip makes a near-black light');
+  ok(K.wrapTurn(240) === -120 && K.wrapTurn(-200) === 160 && K.wrapTurn(0) === 0, 'turns wrap into -180..180');
+  const base = {scene: 'x', pal: {mode: 1, space: 0, stops: ['#ff3fb4', '#1f3cff', '#d8ff2a'], a: [.5, .5, .5], b: [.5, .5, .5], c: [1, 1, 1], d: [0, .33, .67]}};
+  const top = {scene: 'y', pal: {mode: 1, stops: ['#000000', '#ffffff'], a: [.5, .5, .5], b: [.5, .5, .5], c: [1, 1, 1], d: [0, .33, .67]}};
+  const L0 = K.newLayer(base), L1 = K.newLayer(top);
+  K.setLayers([L0, L1]);
+  ok(K.linkedPal(L1) === null && K.effectivePal(top) === top.pal, 'unlinked layers draw with their own palette');
+  L1.palLink = 1;
+  ok(JSON.stringify(K.linkedPal(L1)) === JSON.stringify(base.pal) && K.effectivePal(top).stops[0] === '#ff3fb4', 'Match copies layer 1\'s palette');
+  ok(K.linkedPal(L0) === null, 'layer 1 itself is never linked');
+  L1.palLink = 2;
+  const p2 = K.linkedPal(L1);
+  ok(p2.stops.length === 3 && p2.stops.every((h, i) => dh(hue(h), hue(base.pal.stops[i]) + 180) < 2), 'Complementary turns every stop 180°');
+  ok(K.linkedPal(L1) === p2, 'the derived palette is cached while nothing changes');
+  base.pal.stops[0] = '#ffaa00';
+  ok(K.linkedPal(L1) !== p2 && dh(hue(K.linkedPal(L1).stops[0]), hue('#ffaa00') + 180) < 4, 'editing layer 1\'s palette updates linked layers');
+  L1.palTurn = 30;
+  ok(dh(hue(K.linkedPal(L1).stops[1]), hue(base.pal.stops[1]) + 210) < 4, 'the extra hue turn adds to the link');
+  ok(K.linkLabel(L1) === 'Complementary +30°', `the layer row names the link (${K.linkLabel(L1)})`);
+  ok(top.pal.stops[0] === '#000000', 'linking never changes the layer\'s own palette');
+  let seen = null;
+  K.withLinkedPal(L1, () => { seen = top.pal.stops[0]; });
+  ok(seen === K.linkedPal(L1).stops[0] && top.pal.stops[0] === '#000000', 'drawing swaps the linked palette in and puts the own one back');
+  try { K.withLinkedPal(L1, () => { throw new Error('x'); }); } catch (e) {}
+  ok(top.pal.stops[0] === '#000000', 'the own palette comes back even if drawing throws');
+  const saved = JSON.parse(JSON.stringify(K.layerProps(L1)));
+  ok(saved.palLink === 2 && saved.palTurn === 30 && !('_pal' in saved) && !('_palKey' in saved), 'the link is saved with the layer, the cache is not');
+  base.pal = {mode: 0, a: [.5, .5, .5], b: [.5, .5, .5], c: [1, 1, 1], d: [0, .33, .67], stops: ['#ff0000']};
+  L1.palTurn = 0;
+  const cp = K.linkedPal(L1);
+  ok(cp.mode === 1 && cp.stops.length === 8 && cp.space === 1, 'a cosine source palette is sampled into 8 perceptually blended stops');
+  L1.palLink = 1;
+  ok(K.linkedPal(L1).mode === 0, 'Match keeps a cosine palette as it is');
+  ok(K.bakeLinkedPal(L1) && L1.palLink === 0 && top.pal.mode === 0 && K.linkedPal(L1) === null, 'Keep as own palette copies the colours and unlinks');
+  const L2 = K.newLayer({scene: 'z', pal: {mode: 1, stops: ['#000000', '#ffffff']}});
+  K.setLayers([L0, L1, L2]);
+  K.linkAllLayers('spread');
+  ok(L1.palLink === 1 && L1.palTurn === 120 && L2.palTurn === -120, 'Spread hues: 3 layers make a triad');
+  K.linkAllLayers('contrast');
+  ok(L1.palLink === 2 && L2.palLink === 1, 'Contrast alternates complementary and match');
+  K.linkAllLayers('own');
+  ok([L1, L2].every(l => l.palLink === 0 && l.palTurn === 0), 'Unlink all');
+  ok(/withLinkedPal\(L, \(\)=>drawScene\(L\.st/.test(fnSource('draw')), 'the layer stack draws each layer with its linked palette');
+  ok(/effectivePal\(S\)/.test(script.slice(script.indexOf('const palJS'), script.indexOf('function drawStrip'))), 'the palette strip shows the linked colours');
+}
+
 /* 16. Randomise with locks */
 section('randomise');
 {

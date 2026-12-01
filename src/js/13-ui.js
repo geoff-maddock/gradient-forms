@@ -66,7 +66,7 @@ function collapseAll(){
   for(const d of ds){ d.open = open; mem[d.dataset.title] = open; }
   saveSettings(); syncCollapseBtn();
 }
-const palJS = t => palSample(S.pal, S.g.stopSoft, t);   // the current look's palette
+const palJS = t => palSample(effectivePal(S), S.g.stopSoft, t);   // the current look's palette (a linked layer's derived one)
 function drawStrip(){
   const cv = document.getElementById('palStrip'); if(!cv) return;
   cv.width = 300; cv.height = 1; const c = cv.getContext('2d');
@@ -122,6 +122,12 @@ function buildPanel(){
   s2.innerHTML = `<canvas id="palStrip"></canvas>
     <div class="seg"><button data-m="1">Gradient stops</button><button data-m="0">Cosine (IQ)</button></div><div id="palBody"></div>`;
   s2.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', +b.dataset.m===S.pal.mode); b.onclick=()=>{ S.pal.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
+  const linkedL = layered() && ACTIVE > 0 && linkSpec(LAYERS[ACTIVE]) ? LAYERS[ACTIVE] : null;
+  if(linkedL){
+    const n = document.createElement('div'); n.className = 'hint linkNote';
+    n.innerHTML = `These colours come from layer 1 (<b>${esc(linkLabel(linkedL))}</b>). Edit layer 1's palette to change them, or pick <b>Own palette</b> under Layers. The controls below edit this layer's own palette, used when it's unlinked.`;
+    s2.querySelector('#palStrip').after(n);
+  }
   const body = s2.querySelector('#palBody');
   if(S.pal.mode===1){
     const sp = document.createElement('div'); sp.className = 'seg';

@@ -6,7 +6,7 @@
    ========================================================================== */
 const BLENDS = ['Normal','Add','Screen','Multiply','Overlay','Soft light','Difference','Exclusion','Lighten','Darken',
   'Stencil: show below through this','Knockout: cut this out of below','Colour dodge'];
-const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','rate','off','on'];
+const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','rate','off','on','palLink','palTurn'];
 const LAYER_DEFS = [
   ['opacity','Opacity',0,1,.01,1],
   ['key','Key out darks',0,1,.005,0],
@@ -18,7 +18,7 @@ const LAYER_DEFS = [
   ['rate','Loops per main loop',1,8,1,1,I],
   ['off','Time offset',0,1,.01,0],
 ];
-function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true}, o || {}); }
+function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0}, o || {}); }
 const BOTTOM = {blend:0, key:0};
 function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; return o; }
 let LAYERS = [], ACTIVE = 0, CUR_SCENE = -1;
@@ -240,7 +240,7 @@ function draw(ph, now){
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       const r = Math.max(1, Math.round(+L.rate || 1)), lp = ((ph*r + (+L.off || 0)) % 1 + 1) % 1;
-      drawScene(L.st, lp, now);
+      withLinkedPal(L, ()=>drawScene(L.st, lp, now));
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
       compositeLayer(L, base, k === 0, k === vis.length - 1 ? stackGrain : 0, now);
@@ -264,7 +264,7 @@ function buildLayersSection(){
     const meta = i === 0 && N > 1 ? 'bottom · sets the loop length' : BLENDS[l.blend|0].split(':')[0];
     rows.push(`<div class="lyr${i === ACTIVE ? ' on' : ''}${l.on ? '' : ' hid'}" data-i="${i}">
       <input type="checkbox" ${l.on ? 'checked' : ''} title="Show this layer" aria-label="Show layer ${i + 1}">
-      <span class="ln"><b>${i + 1}. ${esc(SCENES[st.scene].name)}</b><small>${esc(e ? e.name : 'Custom')} · ${esc(meta)}${st.mo && st.mo.on ? ' · motion' : ''}</small></span>
+      <span class="ln"><b>${i + 1}. ${esc(SCENES[st.scene].name)}</b><small>${esc(e ? e.name : 'Custom')} · ${esc(meta)}${st.mo && st.mo.on ? ' · motion' : ''}${i > 0 && linkSpec(l) ? ' · colours: ' + esc(linkLabel(l)) : ''}</small></span>
       <button data-a="up" title="Move up" aria-label="Move up" ${i === N - 1 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move down" aria-label="Move down" ${i === 0 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove layer" aria-label="Remove layer" ${N < 2 ? 'disabled' : ''}>×</button>
     </div>`);
   }
@@ -299,6 +299,7 @@ function buildLayersSection(){
       if(ACTIVE === 0 && ['rate'].includes(d[0])) continue;
       box.appendChild(sliderRow(d, L, saveHashSoon));
     }
+    box.appendChild(paletteLinkControls(L));
   }
   sec.querySelectorAll('#scBank button').forEach(b=>b.onclick = ()=>loadScene(+b.dataset.i));
   const snap = name=>({name, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:clone(l.st)}))});
