@@ -19,6 +19,7 @@ uniform int uBgMode; uniform vec3 uBg0, uBg1; uniform float uBgShift, uBgCycles;
 uniform float uMRoll, uMSwirl, uMRipple, uMRippleF, uMKal, uMZoom, uMHue, uMBright, uMBulge, uMPixel, uMOrbit;
 uniform vec2 uMPan;
 uniform float uTransp, uMatte;
+uniform vec2 uJitter;   // sub-pixel sample offset (anti-aliasing passes); zero for a normal frame
 #define PI 3.14159265359
 #define TAU 6.28318530718
 float T;
@@ -138,7 +139,7 @@ vec3 calcNormal(vec3 p){
 }
 void main(){
   T = uPhase*TAU;
-  vec2 fc = gl_FragCoord.xy;
+  vec2 fc = gl_FragCoord.xy + uJitter;
   vec2 uv = motionUV((2.*fc - uRes)/uRes.y);
   vec3 col;
   float az = uAzim + T*uOrbit + uMOrbit;
@@ -199,7 +200,7 @@ void main(){
     bool inv = uInvert < 1.5 || (uInvert < 2.5 ? fc.x < uRes.x*.5 : fc.x >= uRes.x*.5);
     if(inv) col = 1. - clamp(col, 0., 1.);
   }
-  col += (hash12(fc + fract(uTime*7.13)*311.) - .5)*uGrain;
+  col += (hash12(gl_FragCoord.xy + fract(uTime*7.13)*311.) - .5)*uGrain;   // unjittered, so grain survives averaging
   fragColor = vec4(clamp(col,0.,1.), 1.);
 }
 `;
@@ -207,7 +208,7 @@ void main(){
 const MAIN2D = `
 void main(){
   T = uPhase*TAU;
-  vec2 fc = gl_FragCoord.xy;
+  vec2 fc = gl_FragCoord.xy + uJitter;
   vec2 uv = motionUV((2.*fc - uRes)/uRes.y);
   vec3 col = image(uv/uZoom);
   col *= 1. + uMBright;
@@ -215,7 +216,7 @@ void main(){
     bool inv = uInvert < 1.5 || (uInvert < 2.5 ? fc.x < uRes.x*.5 : fc.x >= uRes.x*.5);
     if(inv) col = 1. - clamp(col, 0., 1.);
   }
-  col += (hash12(fc + fract(uTime*7.13)*311.) - .5)*uGrain;
+  col += (hash12(gl_FragCoord.xy + fract(uTime*7.13)*311.) - .5)*uGrain;   // unjittered, so grain survives averaging
   fragColor = vec4(clamp(col,0.,1.), 1.);
 }
 `;

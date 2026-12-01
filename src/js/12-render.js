@@ -66,6 +66,7 @@ function drawSceneRaw(ph, now, matte){
   i1('uBgMode', S.bg.mode); v3('uBg0', hex2rgb(S.bg.c0)); v3('uBg1', hex2rgb(S.bg.c1)); f('uBgShift', S.bg.shift); f('uBgCycles', S.bg.cycles);
   for(const p of sc.params) f('u_'+p[0], +ep[p[0]]);
   setMotionUniforms(loc, M.m);
+  if(loc.uJitter) gl.uniform2f(loc.uJitter, JITTER[0], JITTER[1]);
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
   if(sc.text) bindText(loc);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -108,8 +109,8 @@ function drawScene(ph, now){
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, matteFBs[0].tex);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, matteFBs[1].tex);
   gl.uniform1i(loc.uA, 1); gl.uniform1i(loc.uB, 2); gl.uniform2f(loc.uRes, w, h);
-  // the screen itself is flattened only while recording video / GIF (a PNG keeps its alpha)
-  gl.uniform1f(loc.uOpaque, recording && target === null ? 1 : 0);
+  // the final image is flattened only while recording video / GIF (a PNG keeps its alpha; layers keep theirs for compositing)
+  gl.uniform1f(loc.uOpaque, recording && target === OUT_FB ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -117,7 +118,8 @@ function drawScene(ph, now){
 }
 
 /* draw on demand: while paused, a frame is drawn only when something visible changed */
-let drawGen = 0, lastSig = '';
+let drawGen = 0, lastSig = '', lastChange = 0, refined = false;
+const REFINE_DELAY = 350, REFINE_SAMPLES = 8;   // ms of stillness before the paused frame is redrawn anti-aliased
 function requestDraw(){ drawGen++; }
 function frameSig(){
   const st = layered() ? LAYERS.map(l=>[layerProps(l), l.st]) : S;
@@ -134,6 +136,11 @@ function tick(now){
     if(busy || sig !== lastSig){
       if(overviewOn) drawOverview(phase, now/1000);
       else draw(phase, now/1000);
+      lastChange = now; refined = false;
+    } else if(!refined && !overviewOn && now - lastChange > REFINE_DELAY){
+      // a paused picture that has settled gets one anti-aliased redraw
+      renderFrame(phase, now/1000, {samples: REFINE_SAMPLES});
+      refined = true;
     }
     lastSig = sig;
   }

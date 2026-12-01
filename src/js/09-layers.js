@@ -212,13 +212,13 @@ function compositeLayer(L, baseTex, first){
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE0);
 }
-// entry point used by the live view, PNG and every exporter
+// entry point used by the live view, PNG and every exporter; the result goes to OUT_FB (null = the canvas)
 function draw(ph, now){
-  if(!layered()){ drawScene(ph, now); return; }
+  if(!layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(ph, now); return; }
   const w = canvas.width, h = canvas.height;
   ensureLayerFBs(w, h);
   const vis = LAYERS.filter(l => l.on), saved = S;
-  if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
+  if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   let base = null;
   try{
     vis.forEach((L, k)=>{
@@ -228,7 +228,7 @@ function draw(ph, now){
       const r = Math.max(1, Math.round(+L.rate || 1)), lp = ((ph*r + (+L.off || 0)) % 1 + 1) % 1;
       drawScene(lp, now);
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
-      gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
       compositeLayer(L, base, k === 0);
       base = dst ? dst.tex : null;
     });

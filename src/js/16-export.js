@@ -16,7 +16,7 @@ function loadScript(src){
   return scriptLoads[src];
 }
 const hasWebCodecs = typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
-const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global' };
+const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global', aa:4, blur:0 };
 const expEl = document.getElementById('exp');
 const yieldUI = ()=>new Promise(r=>setTimeout(r, 0));
 const even = v => Math.max(2, Math.round(v/2)*2);
@@ -30,7 +30,8 @@ function exportPlan(){
   const loopSec = masterLoop() / (EXP.format==='gif' ? EXP.gifSpeed : EXP.speed);
   const perLoop = Math.max(2, Math.round(loopSec*fps));
   const repeats = EXP.format==='gif' ? 1 : EXP.repeats;
-  return {fps, perLoop, total: perLoop*repeats, seconds: perLoop*repeats/fps, ...exportSize()};
+  // samples / shutter / frame drive renderFrame(): anti-aliasing and motion blur
+  return {fps, perLoop, total: perLoop*repeats, seconds: perLoop*repeats/fps, samples: EXP.aa, shutter: EXP.blur, frame: 1/perLoop, ...exportSize()};
 }
 const gifBytesPerPx = {ordered:.5, diffuse:.55, none:.32};  // starting guesses (two real ordered exports: .49 and .53), refined after each GIF export
 function fmtBytes(b){ return b > 1e6 ? (b/1e6).toFixed(b>1e8?0:1)+' MB' : Math.round(b/1e3)+' KB'; }
@@ -50,6 +51,8 @@ function buildExportDialog(){
     </div>
     <div class="erow"><label for="eSize">Size</label><select id="eSize">${sizeOpts}</select></div>
     <div class="erow"><label for="eFps">Frame rate</label><select id="eFps">${fpsList.map(f=>`<option ${f===plan.fps?'selected':''}>${f}</option>`).join('')}</select></div>
+    <div class="erow"><label for="eAA">Anti-aliasing</label><select id="eAA">${AA_CHOICES.map(([v, t])=>`<option value="${v}" ${v===EXP.aa?'selected':''}>${t}</option>`).join('')}</select></div>
+    <div class="erow"><label for="eBlur">Motion blur</label><select id="eBlur">${BLUR_CHOICES.map(([v, t])=>`<option value="${v}" ${v===EXP.blur?'selected':''}>${t}</option>`).join('')}</select></div>
     <div class="erow"><label for="eSpeed">Playback speed</label><select id="eSpeed">${[.5,.75,1,1.5,2,3,4,6].map(v=>`<option value="${v}" ${v===(gif?EXP.gifSpeed:EXP.speed)?'selected':''}>${v}×</option>`).join('')}</select></div>
     ${gif ? `
     <div class="erow"><label for="eDither">Dithering</label><select id="eDither">
@@ -60,7 +63,8 @@ function buildExportDialog(){
     <div class="erow"><label for="eRep">Repeat loop</label><select id="eRep">${[1,2,3,4,6,8].map(v=>`<option ${v===EXP.repeats?'selected':''}>${v}</option>`).join('')}</select></div>
     <div class="erow"><label for="eBit">Bitrate</label><select id="eBit">${[4,8,16,24,40,60].map(v=>`<option value="${v}" ${v===EXP.mbps?'selected':''}>${v} Mbps</option>`).join('')}</select></div>`}
     <div class="hint">${plan.total} frames · ${plan.seconds.toFixed(2)} s${gif?' · loops forever':''} · ${est}.
-      ${gif ? 'GIFs are limited to 256 colours and are exported without grain.' : 'Rendered frame by frame, so the file is smooth even when the preview is not.'}</div>
+      ${gif ? 'GIFs are limited to 256 colours and are exported without grain.' : 'Rendered frame by frame, so the file is smooth even when the preview is not.'}
+      ${samplesFor(EXP.aa, EXP.blur) > 1 ? `Each frame is rendered ${samplesFor(EXP.aa, EXP.blur)} times${EXP.blur && EXP.aa < BLUR_MIN_SAMPLES ? ' (motion blur needs at least ' + BLUR_MIN_SAMPLES + ')' : ''}, so exporting takes about that much longer.` : ''}</div>
     ${gif && estBytes > 25e6 ? '<div class="hint warn">That is a large GIF. A smaller size, lower frame rate or faster playback speed will shrink it a lot.</div>' : ''}
     ${noCodecs ? `<div class="hint warn">This browser has no WebCodecs, so ${EXP.format==='mp4'?'MP4 export is unavailable. WebM falls back to real-time recording.':'WebM is recorded in real time and may stutter on heavy scenes.'}</div>` : ''}
     <div class="prog" hidden><div></div></div><div class="hint" id="eStatus"></div>
@@ -69,6 +73,8 @@ function buildExportDialog(){
   expEl.querySelectorAll('#fmtSeg button').forEach(b=>{ b.classList.toggle('on', b.dataset.f===EXP.format); b.onclick=()=>{ if(exportJob) return; EXP.format=b.dataset.f; buildExportDialog(); }; });
   q('#eSize').onchange = e=>{ if(gif) EXP.gifLong=+e.target.value; else EXP.long=+e.target.value; buildExportDialog(); };
   q('#eFps').onchange = e=>{ if(gif) EXP.gifFps=+e.target.value; else EXP.fps=+e.target.value; buildExportDialog(); };
+  q('#eAA').onchange = e=>{ EXP.aa = +e.target.value; buildExportDialog(); };
+  q('#eBlur').onchange = e=>{ EXP.blur = +e.target.value; buildExportDialog(); };
   q('#eSpeed').onchange = e=>{ if(gif) EXP.gifSpeed=+e.target.value; else EXP.speed=+e.target.value; buildExportDialog(); };
   if(gif){ q('#eDither').value=EXP.dither; q('#ePal').value=EXP.palette;
     q('#eDither').onchange=e=>{EXP.dither=e.target.value; buildExportDialog();}; q('#ePal').onchange=e=>{EXP.palette=e.target.value; buildExportDialog();}; }
@@ -80,6 +86,13 @@ function buildExportEstimate(){ /* status text survives; estimate recomputed on 
 function openExport(){ if(overviewOn) setOverview(false); buildExportDialog(); expEl.hidden = false; }
 
 let exportJob = null;
+// " · about 2 min left", once a few frames give a stable rate
+function timeLeft(t0, done, total){
+  const el = (performance.now() - t0)/1000;
+  if(done < 3 || el < 2) return '';
+  const s = el/done*(total - done);
+  return ' · about ' + (s < 60 ? Math.max(1, Math.round(s)) + ' s' : s < 3600 ? Math.round(s/60) + ' min' : (s/3600).toFixed(1) + ' h') + ' left';
+}
 function setProgress(f, msg){
   const bar = expEl.querySelector('.prog'); bar.hidden = false; bar.firstElementChild.style.width = (100*f).toFixed(1)+'%';
   if(msg !== undefined) expEl.querySelector('#eStatus').textContent = msg;
@@ -142,16 +155,16 @@ async function encodeVideo(plan, fmt){
   let encErr = null;
   const enc = new VideoEncoder({ output:(chunk, meta)=>muxer.addVideoChunk(chunk, meta), error:e=>{ encErr = e; } });
   enc.configure(config);
-  const dur = 1e6/fps, gop = Math.max(1, Math.round(fps*2));
+  const dur = 1e6/fps, gop = Math.max(1, Math.round(fps*2)), t0 = performance.now();
   for(let i=0;i<total;i++){
     if(exportJob.cancel){ try{ enc.close(); }catch(e){} return null; }
     if(encErr) throw encErr;
-    draw((i % perLoop)/perLoop, i/fps);
+    renderFrame((i % perLoop)/perLoop, i/fps, plan);
     const vf = new VideoFrame(canvas, {timestamp: Math.round(i*dur), duration: Math.round(dur), alpha:'discard'});
     enc.encode(vf, {keyFrame: i % gop === 0});
     vf.close();
     while(enc.encodeQueueSize > 6) await new Promise(r=>setTimeout(r, 4));
-    if(i % 3 === 0){ setProgress(i/total, `Rendering frame ${i+1} of ${total}`); await yieldUI(); }
+    if(i % 3 === 0){ setProgress(i/total, `Rendering frame ${i+1} of ${total}${timeLeft(t0, i, total)}`); await yieldUI(); }
   }
   setProgress(1, 'Finishing…');
   await enc.flush();
@@ -164,7 +177,7 @@ async function encodeVideo(plan, fmt){
 async function encodeGif(plan){
   const {w, h, fps, perLoop, total} = plan;
   const px = new Uint8Array(w*h*4);
-  const grab = (i)=>{ draw((i % perLoop)/perLoop, i/fps); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  const grab = (i)=>{ renderFrame((i % perLoop)/perLoop, i/fps, plan); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   let gPal = null, gLut = null;
   if(EXP.palette === 'global'){
     setProgress(0, 'Building palette…');
@@ -175,7 +188,7 @@ async function encodeGif(plan){
   }
   const writer = new GifEnc.Writer(w, h, gPal);
   // (grain is switched off for GIFs: per-pixel noise defeats GIF compression)
-  const idx = new Uint8Array(w*h);
+  const idx = new Uint8Array(w*h), t0 = performance.now();
   let acc = 0;
   for(let i=0;i<total;i++){
     if(exportJob.cancel) return null;
@@ -186,7 +199,7 @@ async function encodeGif(plan){
     GifEnc.quantize(px, w, h, lut, EXP.dither, 12, true, idx);
     acc += 100/fps; const d = Math.round(acc); acc -= d;
     writer.frame(idx, d, gPal ? null : pal);
-    setProgress((i+1)/total, `Encoding frame ${i+1} of ${total}`);
+    setProgress((i+1)/total, `Encoding frame ${i+1} of ${total}${timeLeft(t0, i + 1, total)}`);
     await yieldUI();
   }
   return new Blob([writer.end()], {type:'image/gif'});
@@ -206,7 +219,7 @@ function recordRealtime(plan){
     let i = 0;
     const step = ()=>{
       if(i >= total || exportJob.cancel){ mr.stop(); return; }
-      draw((i % perLoop)/perLoop, i/fps); track.requestFrame && track.requestFrame();
+      renderFrame((i % perLoop)/perLoop, i/fps, plan); track.requestFrame && track.requestFrame();
       setProgress(i/total, `Recording frame ${i+1} of ${total} (real time)`);
       i++; setTimeout(step, 1000/fps);
     };

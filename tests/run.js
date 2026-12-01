@@ -136,5 +136,33 @@ section('file names');
   ok(F.fileBase() === 'petal-vortex-neon-sign', `unnamed layer stack: ${F.fileBase()}`);
 }
 
+/* 8. anti-aliasing / motion blur sampling */
+section('sampling');
+{
+  const c4 = {console};
+  vm.createContext(c4);
+  vm.runInContext(script.slice(script.indexOf('const AA_CHOICES'), script.indexOf('let accState')) +
+    '\n;globalThis.A = {samplePattern, shutterOffset, samplesFor, AA_CHOICES, BLUR_CHOICES, BLUR_MIN_SAMPLES};', c4);
+  const A = c4.A;
+  for (const [n] of A.AA_CHOICES) {
+    const p = A.samplePattern(n);
+    ok(p.length === n, `pattern ${n}: ${p.length} offsets`);
+    ok(p.every(([x, y]) => x > -.5 && x < .5 && y > -.5 && y < .5), `pattern ${n}: offsets inside the pixel`);
+    ok(new Set(p.map(q => q.join())).size === n, `pattern ${n}: offsets are distinct`);
+    const mx = p.reduce((a, q) => a + q[0], 0) / n, my = p.reduce((a, q) => a + q[1], 0) / n;
+    ok(Math.abs(mx) < .07 && Math.abs(my) < .07, `pattern ${n}: centred (${mx.toFixed(3)}, ${my.toFixed(3)})`);
+  }
+  for (const [s] of A.BLUR_CHOICES) for (const n of [8, 16]) {
+    const t = Array.from({length: n}, (_, k) => A.shutterOffset(k, n, s)).sort((a, b) => a - b);
+    if (!s) { ok(t.every(v => v === 0), 'no shutter: no time offsets'); continue; }
+    const step = s / n;
+    ok(t.every((v, i) => Math.abs(v - (-s / 2 + step * (i + .5))) < 1e-9), `shutter ${s} x${n}: evenly spaced across the shutter`);
+    const order = Array.from({length: n}, (_, k) => A.shutterOffset(k, n, s));
+    ok(order.some((v, k) => k && v < order[k - 1]), `shutter ${s} x${n}: times are scrambled, not in sweep order`);
+  }
+  ok(A.samplesFor(1, 0) === 1 && A.samplesFor(4, 0) === 4, 'samples follow the anti-aliasing choice');
+  ok(A.samplesFor(1, .5) === A.BLUR_MIN_SAMPLES && A.samplesFor(16, .5) === 16, 'motion blur raises samples to the minimum');
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);
