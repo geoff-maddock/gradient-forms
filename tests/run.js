@@ -280,5 +280,19 @@ section('auto resolution');
   ok(A.idx > slow, `jittery 60 fps still steps back up (from ${A.steps[slow]}x to ${A.renderScale()}x)`);
 }
 
+/* 13. single-pass transparency: which scenes may use it */
+section('transparency');
+{
+  const c = {console};
+  vm.createContext(c); c.SCENES = R.SCENES;
+  vm.runInContext(script.slice(script.indexOf('const singlePassCache'), script.indexOf('const isTransparent')) + ';globalThis.T = singlePassTransparency;', c);
+  const single = R.VIS_ORDER.filter(id => c.T(id));
+  ok(single.every(id => R.SCENES[id].kind === '3d'), 'only 3D scenes take the one-pass path');
+  ok(!c.T('petalVortex') && !c.T('wordWarp'), 'scenes with their own background keep the two-pass matte');
+  ok(single.length >= 14, `most 3D scenes get one pass (${single.length})`);
+  for (const id of single) ok(!/background\(|SCENE_BG/.test(R.SCENES[id].glsl), `${id}: no scene code reads the background`);
+  ok(/uSingleTr/.test(script) && /cover = 1\./.test(script), 'MAIN3D tracks surface coverage for the one-pass matte');
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);

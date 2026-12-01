@@ -114,7 +114,7 @@ const viewW = ()=> VIEW ? VIEW[0] : canvas.width, viewH = ()=> VIEW ? VIEW[1] : 
 let grainOverride = null;
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 // st: the state to draw (a layer, an Overview tile or the current look); nothing here reads the global S
-function drawSceneRaw(st, ph, now, matte){
+function drawSceneRaw(st, ph, now, matte, single){
   let P;
   try { P = getProgram(st.scene); }
   catch(e){ errBox.style.display='block'; errBox.textContent = e.message; return; }
@@ -144,11 +144,13 @@ function drawSceneRaw(st, ph, now, matte){
   setMotionUniforms(loc, M.m);
   if(loc.uJitter) gl.uniform2f(loc.uJitter, JITTER[0], JITTER[1]);
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
+  f('uSingleTr', single ? 1 : 0); f('uOpaqueOut', single === 2 ? 1 : 0);
   if(sc.text) bindText(st, loc);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
-/* transparent background: render over black and over white, alpha = 1 - (white - black).
+/* transparent background: render over black and over white, alpha = 1 - (white - black). Most 3D
+   scenes do both in one shader run (MAIN3D, uSingleTr); the rest render twice and merge here.
    Output is premultiplied, so glows fade out softly. Video and GIF exports flatten it over black. */
 const MATTE_FS = `#version 300 es
 precision highp float;
@@ -165,10 +167,16 @@ void main(){
 let matteProg = null;
 const matteFBs = [];
 const hasBg = id => SCENES[id].kind === '3d' || !!SCENES[id].bg;
+// 3D scenes whose background only shows where no surface was hit can get alpha in one pass;
+// scenes that draw their own background (SCENE_BG) or mix it into shading keep the two-pass matte
+const singlePassCache = {};
+const singlePassTransparency = id => singlePassCache[id] ?? (singlePassCache[id] = SCENES[id].kind === '3d' && !/SCENE_BG|background\(/.test(SCENES[id].glsl));
 const isTransparent = st => !!(st && st.bg && st.bg.mode === 2 && hasBg(st.scene));
 function drawScene(st, ph, now){
   if(!isTransparent(st)){ drawSceneRaw(st, ph, now, -1); return; }
   const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = viewW(), h = viewH();
+  const opaque = !!recording && target === OUT_FB;   // the final export image is flattened over black
+  if(singlePassTransparency(st.scene)){ drawSceneRaw(st, ph, now, 0, opaque ? 2 : 1); return; }
   ensureFBSet(matteFBs, 2, w, h);
   for(let k = 0; k < 2; k++){ gl.bindFramebuffer(gl.FRAMEBUFFER, matteFBs[k].fb); drawSceneRaw(st, ph, now, k); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, target);
@@ -180,7 +188,7 @@ function drawScene(st, ph, now){
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, matteFBs[1].tex);
   gl.uniform1i(loc.uA, 1); gl.uniform1i(loc.uB, 2); gl.uniform2f(loc.uRes, w, h);
   // the final image is flattened only while recording video / GIF (a PNG keeps its alpha; layers keep theirs for compositing)
-  gl.uniform1f(loc.uOpaque, recording && target === OUT_FB ? 1 : 0);
+  gl.uniform1f(loc.uOpaque, opaque ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
