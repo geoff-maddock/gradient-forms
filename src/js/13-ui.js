@@ -18,13 +18,14 @@ function resetValue(def, obj){
   if(v === undefined && S && obj === S.text) v = TEXT_DEFAULT[id];
   return v === undefined || isNaN(+v) ? null : +v;
 }
+let ctlSeq = 0;   // unique ids, so each label is tied to its control (screen readers announce it)
 function sliderRow(def, obj, onChange){
   const [id,label,min,max,step,,type] = def;
-  const row = document.createElement('div');
+  const row = document.createElement('div'), cid = 'ctl' + (++ctlSeq);
   const tip = `${label} · double-click to reset`;
   if(type===B){
     row.className='row chk';
-    row.innerHTML = `<label title="${tip}">${label}</label><input type="checkbox">`;
+    row.innerHTML = `<label for="${cid}" title="${tip}">${label}</label><input type="checkbox" id="${cid}">`;
     const cb = row.querySelector('input'); cb.checked = +obj[id] > .5;
     cb.onchange = ()=>{ cancelMorph(); obj[id] = cb.checked?1:0; onChange&&onChange(); };
     row.querySelector('label').ondblclick = ()=>{ const v = resetValue(def, obj); if(v === null) return; cancelMorph(); obj[id] = v > .5 ? 1 : 0; cb.checked = v > .5; onChange&&onChange(); };
@@ -32,7 +33,7 @@ function sliderRow(def, obj, onChange){
     return row;
   }
   row.className='row';
-  row.innerHTML = `<label title="${tip}">${label}</label><input type="range" min="${min}" max="${max}" step="${step}" title="${tip}"><input class="v" type="text">`;
+  row.innerHTML = `<label for="${cid}" title="${tip}">${label}</label><input type="range" id="${cid}" min="${min}" max="${max}" step="${step}" title="${tip}"><input class="v" type="text" aria-label="${esc(label)} value">`;
   const r = row.children[1], t = row.children[2];
   r.value = obj[id]; t.value = fmt(obj[id], step);
   r.oninput = ()=>{ cancelMorph(); obj[id] = +r.value; t.value = fmt(r.value, step); onChange&&onChange(); };
@@ -378,11 +379,15 @@ function buildPresetList(){
   VIS_ORDER.forEach((sc,i)=>{
     const sec = SCENES[sc].section || 'forms';
     if(sec !== lastSec){ const h = document.createElement('li'); h.className = 'hdr'; h.textContent = sec === 'text' ? 'Text' : 'Forms'; ul.appendChild(h); lastSec = sec; }
-    const li = document.createElement('li');
+    const li = document.createElement('li'), on = !!S && S.scene===sc;
     li.innerHTML = `<span>${SCENES[sc].name}</span><small>${bankList(sc).length} · ${SCENES[sc].kind}</small>`;
-    li.classList.toggle('on', S && S.scene===sc);
+    li.classList.toggle('on', on);
     li.classList.toggle('inlayer', layered() && LAYERS.some(l=>l.st.scene===sc));
+    // a real control for keyboards and screen readers: Tab to it, Enter or Space to open
+    li.tabIndex = 0; li.setAttribute('role', 'button'); li.setAttribute('aria-pressed', on ? 'true' : 'false');
+    li.setAttribute('aria-label', `${SCENES[sc].name}, ${bankList(sc).length} presets`);
     li.onclick = ()=>selectVisualizer(sc);
+    li.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectVisualizer(sc); const n = document.querySelector('#presets li.on'); if(n) n.focus(); } };
     ul.appendChild(li);
   });
 }

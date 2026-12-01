@@ -3,6 +3,10 @@ function alertBox(msg){ errBox.style.display='block'; errBox.textContent=msg; se
 window.addEventListener('keydown', e=>{
   if(!expEl.hidden){ if(e.key==='Escape' && !exportJob) expEl.hidden = true; return; }
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type!=='range' && document.activeElement.type!=='checkbox') return;
+  // Space and Enter belong to the focused control (buttons, checkboxes, list items, section headers)
+  const ae = document.activeElement;
+  if((e.code === 'Space' || e.key === 'Enter') && ae && ae !== document.body && ae.matches('button, summary, a, [role=button], input[type=checkbox]')) return;
+  if(e.key === 'Escape' && overviewOn){ setOverview(false); return; }
   if(e.ctrlKey || e.metaKey){
     const k = e.key.toLowerCase();
     if(k === 'z'){ e.preventDefault(); histGo(e.shiftKey ? 1 : -1); }

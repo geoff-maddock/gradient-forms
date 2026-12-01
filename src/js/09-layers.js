@@ -279,6 +279,8 @@ function buildLayersSection(){
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;
     row.onclick = e=>{ if(e.target.closest('button,input')) return; setActiveLayer(i); };
+    row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-label', `Edit layer ${i + 1}: ${SCENES[LAYERS[i].st.scene].name}`);
+    row.onkeydown = e=>{ if(e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); setActiveLayer(i); const n = document.querySelector('.lyr.on'); if(n) n.focus(); };
     row.querySelector('input').onchange = e=>{ LAYERS[i].on = e.target.checked; row.classList.toggle('hid', !LAYERS[i].on); saveHashSoon(); };
     row.querySelectorAll('button').forEach(b=>b.onclick = ()=>{ const a = b.dataset.a; if(a === 'up') moveLayer(i, 1); else if(a === 'dn') moveLayer(i, -1); else removeLayer(i); });
   });

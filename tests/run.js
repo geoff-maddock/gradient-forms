@@ -240,7 +240,7 @@ section('no duplication');
   ok(count(/gl\.createProgram\(\)/g) === 2, 'programs are created only by startProgram and quadProgram');
   ok(count(/vertexAttribPointer\(/g) === 1, 'the fullscreen triangle is set up once, in its VAO');
   ok(count(/dataset\.armed = '1'/g) === 1, 'one two-step delete helper');
-  ok(count(/key === 'Enter'/g) + count(/key==='Enter'/g) === 1, 'one save-on-Enter helper');
+  ok(count(/if\(e\.key ?=== ?'Enter'\) [\w.]*\.?click\(\)|if\(e\.key ?=== ?'Enter'\) button\.click\(\)|if\(e\.key ?=== ?'Enter'\) sec\.querySelector/g) === 1, 'one save-on-Enter helper');
 }
 
 /* 12. Auto resolution controller (simulated frame times) */
@@ -385,6 +385,18 @@ section('slider groups');
   }
   ok(G.paramGroup('petalVortex', R.SCENES.petalVortex.params.find(d => d[0] === 'rings')) === 'Shape', 'per-scene overrides win over the label rules');
   ok(G.paramGroup('jaggedRings', ['beats', 'Beats / loop']) === 'Beat' && G.paramGroup('jaggedRings', ['x', 'Colour cycles down the tunnel']) === 'Colour & shading', 'beat and colour labels win over "loop"');
+}
+
+/* 19. accessibility */
+section('accessibility');
+{
+  const sr = fnSource('sliderRow'), pl = fnSource('buildPresetList');
+  ok(/label for="\$\{cid\}"/.test(sr) && /id="\$\{cid\}"/.test(sr), 'slider and checkbox labels are tied to their controls');
+  ok(/aria-label="\$\{esc\(label\)\} value"/.test(sr), 'the number box next to each slider is named');
+  ok(/tabIndex = 0/.test(pl) && /role', 'button'/.test(pl) && /onkeydown/.test(pl), 'the visualizer list works from the keyboard');
+  ok(/matches\('button, summary, a, \[role=button\], input\[type=checkbox\]'\)/.test(script), 'Space and Enter go to the focused control, not to play/pause');
+  ok(/:focus-visible\{outline/.test(html), 'keyboard focus is visible');
+  ok(/aria-label="Animation preview"/.test(html), 'the canvas is described');
 }
 
 /* 18. short share links (async, so run after the synchronous checks) */
