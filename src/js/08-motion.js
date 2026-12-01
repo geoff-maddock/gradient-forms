@@ -492,18 +492,18 @@ function buildMotionSection(){
     buildPanel(); saveHashSoon();
     if(!ok){ const m = document.getElementById('moMsg'); if(m) m.textContent = 'Saved for this session only: this browser is blocking storage.'; }
   };
-  sec.querySelector('#moName').addEventListener('keydown', e=>{ if(e.key === 'Enter') sec.querySelector('#moSave').click(); });
+  saveOnEnter(sec.querySelector('#moName'), sec.querySelector('#moSave'));
   sec.querySelector('#moOver').onclick = ()=>{
     const e = L[cur]; if(!e || !e.user) return;
     USER_MO[S.scene][cur - (MOTION_BANKS[S.scene] || []).length] = {name:e.name, mods:clone(mo.mods)}; saveUserMo(); msg(`Updated "${e.name}".`);
   };
   sec.querySelector('#moDel').onclick = ()=>{
     const e = L[cur]; if(!e || !e.user) return;
-    const btn = sec.querySelector('#moDel');
-    if(btn.dataset.armed !== '1'){ btn.dataset.armed = '1'; btn.textContent = 'Confirm'; btn.classList.add('danger'); setTimeout(()=>{ btn.dataset.armed = ''; btn.textContent = 'Delete'; btn.classList.remove('danger'); }, 5000); return; }
-    USER_MO[S.scene].splice(cur - (MOTION_BANKS[S.scene] || []).length, 1); saveUserMo();
-    S.mo = motionFromSet(S.scene, Math.max(0, cur - 1), mo.on);
-    buildPanel(); saveHashSoon();
+    confirmDelete(sec.querySelector('#moDel'), ()=>{
+      USER_MO[S.scene].splice(cur - (MOTION_BANKS[S.scene] || []).length, 1); saveUserMo();
+      S.mo = motionFromSet(S.scene, Math.max(0, cur - 1), mo.on);
+      buildPanel(); saveHashSoon();
+    });
   };
 }
 

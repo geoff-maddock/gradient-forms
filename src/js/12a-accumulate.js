@@ -55,14 +55,6 @@ function ensureAcc(w, h){
   if(float && (!acc[0] || !acc[1])){ acc.forEach(freeTarget); float = false; acc = [makeTarget(w, h, false), makeTarget(w, h, false)]; }
   return accState = {w, h, float, sample: makeTarget(w, h, false), acc};
 }
-function quadProgram(fs, names){
-  const pr = gl.createProgram();
-  gl.attachShader(pr, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, fs));
-  gl.bindAttribLocation(pr, 0, 'pos'); gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-  const loc = {}; for(const n of names) loc[n] = gl.getUniformLocation(pr, n);
-  return {pr, loc};
-}
 // running average: acc = mix(previous, sample, 1/(k+1)); colour is premultiplied, so alpha averages correctly
 const ACC_FS = `#version 300 es
 precision highp float;
@@ -89,7 +81,7 @@ void main(){
 }`;
 function fullscreenPass(P, w, h){
   gl.useProgram(P.pr); gl.viewport(0, 0, w, h);
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  bindQuad();
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 /* Render one finished frame into the canvas.

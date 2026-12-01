@@ -8,12 +8,6 @@ function morphKind(def){
   if(type === I && !/loop|cycle|beat|turn|per /i.test(label)) return 'round';
   return 'lerp';
 }
-function palSample(P, soft, t){
-  if(P.mode===0) return [0,1,2].map(i=>Math.max(0,Math.min(1, P.a[i] + P.b[i]*Math.cos(2*Math.PI*(P.c[i]*t + P.d[i])))));
-  const st = P.stops.map(hex2rgb), n = st.length;
-  let x = ((t%1)+1)%1*n, i = Math.floor(x), f = x - i; const sm = f*f*(3-2*f); f = f + (sm-f)*soft;
-  const a = st[i%n], b = st[(i+1)%n]; return a.map((v,k)=>v+(b[k]-v)*f);
-}
 const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };
 function startMorph(target){
   const from = clone(S);
