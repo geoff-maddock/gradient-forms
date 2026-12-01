@@ -8,6 +8,7 @@ out vec4 fragColor;
 uniform vec2 uRes;
 uniform float uPhase, uTime, uSeed;
 uniform int uPalMode, uNStops;
+uniform float uPalSpace;   // 1: uStops hold OKLab and are blended perceptually
 uniform vec3 uPa, uPb, uPc, uPd;
 uniform vec3 uStops[8];
 uniform float uStopSoft;
@@ -28,6 +29,17 @@ float gMask = 0.;      // scenes may paint separators: mix toward pal(gMaskShift
 float gMaskShift = 0.;
 float gMarchT = 0.;     // distance along the current ray (scenes may use it for fog)
 
+// OKLab (Björn Ottosson) to display sRGB; the CPU converts the stops the other way (rgbToOklab)
+vec3 oklabToSrgb(vec3 c){
+  float l_ = c.x + .3963377774*c.y + .2158037573*c.z;
+  float m_ = c.x - .1055613458*c.y - .0638541728*c.z;
+  float s_ = c.x - .0894841775*c.y - 1.2914855480*c.z;
+  float l = l_*l_*l_, m = m_*m_*m_, s = s_*s_*s_;
+  vec3 lin = clamp(vec3(4.0767416621*l - 3.3077115913*m + .2309699292*s,
+                        -1.2684380046*l + 2.6097574011*m - .3413193965*s,
+                        -.0041960863*l - .7034186147*m + 1.7076147010*s), 0., 1.);
+  return mix(12.92*lin, 1.055*pow(lin, vec3(1./2.4)) - .055, step(.0031308, lin));
+}
 vec3 pal(float t){
   t += uMHue;
   if(uPalMode==0) return clamp(uPa + uPb*cos(TAU*(uPc*t + uPd)), 0., 1.);
@@ -35,7 +47,8 @@ vec3 pal(float t){
   float x = fract(t)*n; float i = floor(x); float f = x - i;
   f = mix(f, smoothstep(0.,1.,f), uStopSoft);
   int i0 = int(i) % uNStops; int i1 = (i0+1) % uNStops;
-  return mix(uStops[i0], uStops[i1], f);
+  vec3 c = mix(uStops[i0], uStops[i1], f);
+  return uPalSpace > .5 ? oklabToSrgb(c) : c;
 }
 mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
 // motion layer: screen-space camera / lens transforms (all zero = identity)
