@@ -176,7 +176,7 @@ const isTransparent = st => !!(st && st.bg && st.bg.mode === 2 && hasBg(st.scene
 function drawScene(st, ph, now){
   if(!isTransparent(st)){ drawSceneRaw(st, ph, now, -1); return; }
   const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = viewW(), h = viewH();
-  const opaque = !!recording && target === OUT_FB;   // the final export image is flattened over black
+  const opaque = !!recording && !recording.alpha && target === OUT_FB;   // the final video / GIF image is flattened over black (a PNG sequence keeps alpha)
   if(singlePassTransparency(st.scene)){ drawSceneRaw(st, ph, now, 0, opaque ? 2 : 1); return; }
   ensureFBSet(matteFBs, 2, w, h);
   for(let k = 0; k < 2; k++){ gl.bindFramebuffer(gl.FRAMEBUFFER, matteFBs[k].fb); drawSceneRaw(st, ph, now, k); }
