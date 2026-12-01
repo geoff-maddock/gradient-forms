@@ -502,6 +502,32 @@ section('audio');
   ok(/aBass:'Audio: bass'/.test(script) && /'aOnset'\]\)/.test(script), 'the audio waves appear in the wave list as 0–1 waves');
 }
 
+/* 24. images for the text visualizers */
+section('image input');
+{
+  const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c);
+  vm.runInContext(script.slice(0, cut) + morphKind + fnSource('strHash').replace(/^/, 'let hashMemo = ["", 0];\n') + fnSource('textKey') + fnSource('labelParts') +
+    ';globalThis.I = {labelParts, textKey, sanitizeState, stateFromEntry, BANKS, SAFE_IMAGE, TEXT_DEFAULT};', c);
+  const I = c.I;
+  // three blobs left to right, plus a speck too small to count
+  const W = 60, H = 20, m = new Uint8Array(W * H), box = (x0, x1, y0, y1) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) m[y * W + x] = 1; };
+  box(2, 10, 4, 16); box(25, 35, 2, 18); box(45, 57, 6, 14); m[0] = 1;
+  const parts = I.labelParts(m, W, H);
+  ok(parts.count === 3, `separate shapes are found as parts (${parts.count}), specks ignored`);
+  ok(parts.col[5] === 0 && parts.col[30] === 1 && parts.col[50] === 2 && parts.col[20] === 1, 'parts are numbered left to right, with each column given the nearest part');
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const t = Object.assign({}, I.TEXT_DEFAULT, {useImage: 1, image: png});
+  ok(I.textKey(t).startsWith('img') && I.textKey(t) !== I.textKey(Object.assign({}, t, {imgThresh: .7})) && I.textKey(t) !== I.textKey(Object.assign({}, t, {imgInvert: 1})), 'the image, threshold and invert each change the cached field');
+  ok(!I.textKey(Object.assign({}, t, {useImage: 0})).startsWith('img'), 'switching back to Words uses the text field again');
+  ok(I.SAFE_IMAGE.test(png) && !I.SAFE_IMAGE.test('https://example.com/x.png') && !I.SAFE_IMAGE.test('data:image/png;base64,AA" onerror="alert(1)') && !I.SAFE_IMAGE.test('data:image/svg+xml;base64,PHN2Zz4='), 'only inline base64 images pass (no URLs, markup or SVG)');
+  const bad = I.stateFromEntry(I.BANKS.textNeon[0], 0); bad.text.useImage = 1; bad.text.image = 'x" onerror="alert(1)';
+  const clean = I.sanitizeState(JSON.parse(JSON.stringify(bad)));
+  ok(clean.text.image === '' && clean.text.useImage === 0, 'a link carrying anything else falls back to words');
+  const good = I.stateFromEntry(I.BANKS.textNeon[0], 0); good.text.useImage = 1; good.text.image = png;
+  ok(I.sanitizeState(JSON.parse(JSON.stringify(good))).text.image === png, 'a real inline image survives loading');
+}
+
 /* 18. short share links (async, so run after the synchronous checks) */
 const linkTests = (async () => {
   section('share links');

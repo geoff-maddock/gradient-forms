@@ -67,7 +67,11 @@ function sanitizeState(o){
   if(!o || !SCENES[o.scene]) return null;
   o.p = Object.assign(defaultsFor(o.scene), o.p); o.g = Object.assign(globalDefaults(), o.g);
   if(typeof o.bank !== 'number') o.bank = 0;
-  if(SCENES[o.scene].text) o.text = Object.assign({}, TEXT_DEFAULT, o.text || {});
+  if(SCENES[o.scene].text){
+    o.text = Object.assign({}, TEXT_DEFAULT, o.text || {});
+    // images arrive in links and files: only inline base64 images, never URLs or markup
+    if(typeof o.text.image !== 'string' || !SAFE_IMAGE.test(o.text.image)){ o.text.image = ''; o.text.useImage = 0; }
+  }
   o.bank = Math.max(0, Math.min(o.bank, bankList(o.scene).length - 1));
   o.pal = Object.assign({mode:0, a:[.5,.5,.5], b:[.5,.5,.5], c:[1,1,1], d:[0,.33,.67], stops:['#ff0000','#00ff00','#0000ff']}, o.pal || {});
   o.bg = Object.assign({mode:0, c0:'#000000', c1:'#000000', shift:0, cycles:1}, o.bg || {});

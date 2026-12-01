@@ -1,7 +1,66 @@
 /* ---- text: signed distance field generation and GPU texture cache ---- */
 const textCache = new Map();
 const fontsRequested = new Set();
-function textKey(t){ return [t.str, t.font, (+t.track).toFixed(3), (+t.lineH).toFixed(3)].join('\u0001'); }
+let hashMemo = ['', 0];
+function strHash(s){ if(hashMemo[0] === s) return hashMemo[1]; let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } hashMemo = [s, h >>> 0]; return h >>> 0; }
+function textKey(t){
+  if(+t.useImage && t.image && SAFE_IMAGE.test(t.image)) return ['img', strHash(t.image), t.image.length, (+t.imgThresh).toFixed(3), +t.imgInvert ? 1 : 0].join('\u0001');
+  return [t.str, t.font, (+t.track).toFixed(3), (+t.lineH).toFixed(3)].join('\u0001');
+}
+/* images for the text visualizers: decoded once per data URL; when one finishes loading, the
+   placeholder fields are dropped so the real one is built on the next frame */
+const imageCache = new Map();
+function getImage(url){
+  let e = imageCache.get(url);
+  if(!e){
+    e = {img: new Image(), ok: false};
+    e.img.onload = ()=>{ e.ok = true; for(const [k, v] of textCache) if(k.startsWith('img\u0001')){ gl.deleteTexture(v.tex); textCache.delete(k); } requestDraw(); };
+    e.img.src = url; imageCache.set(url, e);
+  }
+  return e.ok ? e.img : null;
+}
+// connected shapes of a mask, left to right; each column gets the index of the nearest shape (like letters)
+function labelParts(inside, W, H){
+  const N = W*H, lab = new Int32Array(N).fill(-1), parts = [], stack = [], minArea = Math.max(12, N*.0004);
+  for(let i = 0; i < N; i++){
+    if(!inside[i] || lab[i] >= 0) continue;
+    const id = parts.length; let n = 0, x0 = W, x1 = 0; stack.push(i); lab[i] = id;
+    while(stack.length){
+      const j = stack.pop(), x = j % W; n++; if(x < x0) x0 = x; if(x > x1) x1 = x;
+      for(const k of [j - 1, j + 1, j - W, j + W]){ if(k < 0 || k >= N || (k === j - 1 && x === 0) || (k === j + 1 && x === W - 1)) continue; if(inside[k] && lab[k] < 0){ lab[k] = id; stack.push(k); } }
+    }
+    parts.push({n, x0, x1});
+  }
+  const big = parts.filter(p => p.n >= minArea).sort((a, b)=>(a.x0 + a.x1) - (b.x0 + b.x1));
+  const col = new Float32Array(W);
+  for(let x = 0; x < W; x++){ let best = 0, bd = 1e9; big.forEach((p, i)=>{ const d = x < p.x0 ? p.x0 - x : x > p.x1 ? x - p.x1 : 0; if(d < bd){ bd = d; best = i; } }); col[x] = best; }
+  return {count: Math.max(1, big.length), col};
+}
+// a logo or picture as a distance field: the image height is one em (unless very wide); inside is
+// opaque pixels for images with transparency, else bright pixels (dark-on-light is detected from
+// the border), and Invert flips it
+function buildImageField(t, img){
+  const F = 220, iw = img.naturalWidth || 512, ih = img.naturalHeight || 512, ar = iw/ih;
+  let dh = F, dw = F*ar; if(dw > 1800){ dw = 1800; dh = dw/ar; }
+  const pad = Math.round(F*.55), W = Math.ceil(dw + 2*pad), H = Math.ceil(dh + 2*pad);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', {willReadFrequently: true}); cx.drawImage(img, pad, pad, dw, dh);
+  const px = cx.getImageData(0, 0, W, H).data, N = W*H;
+  let clear = 0, border = 0, bn = 0;
+  for(let y = pad; y < pad + dh; y++) for(let x = pad; x < pad + dw; x++){
+    const i = (Math.floor(y)*W + Math.floor(x))*4; if(px[i + 3] < 250) clear++;
+    if(y < pad + 2 || y > pad + dh - 3 || x < pad + 2 || x > pad + dw - 3){ border += (px[i] + px[i + 1] + px[i + 2])/765; bn++; }
+  }
+  const useAlpha = clear > dw*dh*.05, darkOnLight = !useAlpha && bn && border/bn > .5;
+  const flip = (darkOnLight ? 1 : 0) ^ (+t.imgInvert ? 1 : 0), thr = Math.max(.01, Math.min(.99, +t.imgThresh || .5)), inside = new Uint8Array(N);
+  for(let i = 0; i < N; i++){
+    const a = px[i*4 + 3]/255, m = useAlpha ? a : a*(.299*px[i*4] + .587*px[i*4 + 1] + .114*px[i*4 + 2])/255 + (1 - a)*(darkOnLight ? 1 : 0);
+    inside[i] = ((flip ? 1 - m : m) > thr) ? 1 : 0;
+  }
+  const parts = labelParts(inside, W, H);
+  const tex = sdfTexture(inside, x => parts.col[x], W, H, F);
+  return {tex, box:[W/F, H/F], size:[W, H], ink:[dw/F, dh/F], chars: parts.count};
+}
 function edt2d(grid, W, H){
   const n = Math.max(W, H), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
   const pass = (len)=>{
@@ -17,7 +76,34 @@ function edt2d(grid, W, H){
   for(let x = 0; x < W; x++){ for(let y = 0; y < H; y++) f[y] = grid[y*W + x]; pass(H); for(let y = 0; y < H; y++) grid[y*W + x] = d[y]; }
   for(let y = 0; y < H; y++){ for(let x = 0; x < W; x++) f[x] = grid[y*W + x]; pass(W); for(let x = 0; x < W; x++) grid[y*W + x] = d[x]; }
 }
+// signed distance field texture from an inside/outside mask: R = distance in em (negative inside),
+// G = part index (letter, or connected shape of an image) from idAt(x, y)
+function sdfTexture(inside, idAt, W, H, F){
+  const N = W*H, outG = new Float64Array(N), inG = new Float64Array(N);
+  for(let i = 0; i < N; i++){ outG[i] = inside[i] ? 0 : 1e20; inG[i] = inside[i] ? 1e20 : 0; }
+  edt2d(outG, W, H); edt2d(inG, W, H);
+  // signed distance in pixels, then smoothed to remove the stair-steps a binary edge leaves on curves
+  let sdf = new Float32Array(N);
+  for(let i = 0; i < N; i++) sdf[i] = outG[i] > 0 ? Math.sqrt(outG[i]) - .5 : -(Math.sqrt(inG[i]) - .5);
+  const tmp = new Float32Array(N), R = 2, inv = 1/(2*R + 1);
+  for(let pass = 0; pass < 2; pass++){
+    for(let y = 0; y < H; y++){ const o = y*W; for(let x = 0; x < W; x++){ let acc = 0; for(let k = -R; k <= R; k++){ const xx = Math.min(W - 1, Math.max(0, x + k)); acc += sdf[o + xx]; } tmp[o + x] = acc*inv; } }
+    for(let x = 0; x < W; x++){ for(let y = 0; y < H; y++){ let acc = 0; for(let k = -R; k <= R; k++){ const yy = Math.min(H - 1, Math.max(0, y + k)); acc += tmp[yy*W + x]; } sdf[y*W + x] = acc*inv; } }
+  }
+  const data = new Float32Array(N*2);
+  for(let y = 0; y < H; y++) for(let x = 0; x < W; x++){ const i = y*W + x; data[i*2] = sdf[i]/F; data[i*2 + 1] = idAt(x, y); }
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, W, H, 0, gl.RG, gl.FLOAT, data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return tex;
+}
 function buildTextField(t, F){
+  if(+t.useImage && t.image && SAFE_IMAGE.test(t.image)){ const img = getImage(t.image); if(img) return buildImageField(t, img); t = Object.assign({}, t, {str: ' '}); }   // blank until the image has loaded
   F = F || 150;
   const fam = TEXT_FONTS.includes(t.font) ? t.font : 'Anton';
   const font = `${FONT_WEIGHT[fam] || '400'} ${F}px "${fam}", "Arial Black", sans-serif`;
@@ -53,35 +139,9 @@ function buildTextField(t, F){
     }
     idRow.push(row);
   });
-  const px = cx.getImageData(0, 0, W, H).data;
-  const N = W*H, outG = new Float64Array(N), inG = new Float64Array(N);
-  for(let i = 0; i < N; i++){ const inside = px[i*4] > 127; outG[i] = inside ? 0 : 1e20; inG[i] = inside ? 1e20 : 0; }
-  edt2d(outG, W, H); edt2d(inG, W, H);
-  // signed distance in pixels, then smoothed to remove the stair-steps a binary edge leaves on curves
-  let sdf = new Float32Array(N);
-  for(let i = 0; i < N; i++) sdf[i] = outG[i] > 0 ? Math.sqrt(outG[i]) - .5 : -(Math.sqrt(inG[i]) - .5);
-  const tmp = new Float32Array(N), R = 2, inv = 1/(2*R + 1);
-  for(let pass = 0; pass < 2; pass++){
-    for(let y = 0; y < H; y++){ const o = y*W; for(let x = 0; x < W; x++){ let acc = 0; for(let k = -R; k <= R; k++){ const xx = Math.min(W - 1, Math.max(0, x + k)); acc += sdf[o + xx]; } tmp[o + x] = acc*inv; } }
-    for(let x = 0; x < W; x++){ for(let y = 0; y < H; y++){ let acc = 0; for(let k = -R; k <= R; k++){ const yy = Math.min(H - 1, Math.max(0, y + k)); acc += tmp[yy*W + x]; } sdf[y*W + x] = acc*inv; } }
-  }
-  const data = new Float32Array(N*2);
-  for(let y = 0; y < H; y++){
-    const li = Math.max(0, Math.min(lines.length - 1, Math.floor((y - pad)/lineH)));
-    const row = idRow[li];
-    for(let x = 0; x < W; x++){
-      const i = y*W + x;
-      data[i*2] = sdf[i]/F; data[i*2 + 1] = row[x];
-    }
-  }
-  const tex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, W, H, 0, gl.RG, gl.FLOAT, data);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const px = cx.getImageData(0, 0, W, H).data, N = W*H, inside = new Uint8Array(N);
+  for(let i = 0; i < N; i++) inside[i] = px[i*4] > 127 ? 1 : 0;
+  const tex = sdfTexture(inside, (x, y)=>idRow[Math.max(0, Math.min(lines.length - 1, Math.floor((y - pad)/lineH)))][x], W, H, F);
   return {tex, box:[W/F, H/F], size:[W, H], ink:[inkW/F, inkH/F], chars:id};
 }
 function getTextField(t){

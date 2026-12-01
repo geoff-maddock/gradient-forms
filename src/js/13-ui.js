@@ -227,7 +227,8 @@ window.addEventListener('drop', e=>{
   if(!f) return;
   e.preventDefault();
   if(/\.json$/i.test(f.name) || f.type === 'application/json') openLibraryFile(f);
-  else showLibraryMsg(`"${f.name}" is not a .json file.`);
+  else if(/^image\//.test(f.type)) useImageFile(f);   // a logo for the text visualizers
+  else showLibraryMsg(`"${f.name}" is not a .json or image file.`);
 });
 function openLibraryText(text){
   let o; try{ o = JSON.parse(text); }catch(e){ return 'That file is not valid JSON.'; }
@@ -350,19 +351,46 @@ function buildBankSection(){
   };
 }
 function buildTextSection(){
-  const sec = section('Text', true);
-  sec.innerHTML = `<textarea id="tStr" rows="2" maxlength="80" spellcheck="false" aria-label="Text to show"></textarea>
-    <div class="erow"><label for="tFont">Font</label><select id="tFont">${TEXT_FONTS.map(f=>`<option>${f}</option>`).join('')}</select></div>`;
+  const sec = section('Text', true), img = +S.text.useImage === 1;
+  sec.innerHTML = `<div class="seg" id="tSrc"><button data-v="0" class="${img ? '' : 'on'}">Words</button><button data-v="1" class="${img ? 'on' : ''}">Image</button></div>
+    <div id="tWords" ${img ? 'hidden' : ''}><textarea id="tStr" rows="2" maxlength="80" spellcheck="false" aria-label="Text to show"></textarea>
+    <div class="erow"><label for="tFont">Font</label><select id="tFont">${TEXT_FONTS.map(f=>`<option>${f}</option>`).join('')}</select></div></div>
+    <div id="tImage" ${img ? '' : 'hidden'}><div class="btns"><button id="tPick">${S.text.image ? 'Change image…' : 'Choose image…'}</button><input type="file" id="tFile" accept="image/*" hidden></div>
+      ${S.text.image ? `<img class="tthumb" src="${esc(S.text.image)}" alt="Current image">` : ''}
+      <div class="hint" id="tImgMsg">A logo or picture instead of words: PNG with transparency works best; on solid backgrounds the shape is found by brightness (use Invert if it comes out reversed). Drop an image on the page to load it too. It's stored with the look, scaled to 256 px.</div></div>`;
+  sec.querySelectorAll('#tSrc button').forEach(b=>b.onclick = ()=>{ cancelMorph(); S.text.useImage = +b.dataset.v; buildPanel(); saveHashSoon(); });
   const ta = sec.querySelector('#tStr'), fs = sec.querySelector('#tFont');
   ta.value = S.text.str; fs.value = S.text.font;
   let tmr = null;
   ta.oninput = ()=>{ clearTimeout(tmr); tmr = setTimeout(()=>{ cancelMorph(); S.text.str = ta.value || ' '; saveHashSoon(); }, 180); };
   fs.onchange = ()=>{ cancelMorph(); S.text.font = fs.value; saveHashSoon(); };
-  sec.appendChild(sliderRow(['track','Letter spacing',-.1,.5,.005], S.text, saveHashSoon));
-  sec.appendChild(sliderRow(['lineH','Line height',.6,1.6,.01], S.text, saveHashSoon));
+  const file = sec.querySelector('#tFile');
+  sec.querySelector('#tPick').onclick = ()=>file.click();
+  file.onchange = async ()=>{ const f = file.files && file.files[0]; file.value = ''; if(f) await useImageFile(f); };
+  const words = sec.querySelector('#tWords'), image = sec.querySelector('#tImage');
+  words.appendChild(sliderRow(['track','Letter spacing',-.1,.5,.005], S.text, saveHashSoon));
+  words.appendChild(sliderRow(['lineH','Line height',.6,1.6,.01], S.text, saveHashSoon));
+  image.appendChild(sliderRow(['imgThresh','Threshold',.02,.98,.01,.5], S.text, saveHashSoon));
+  image.appendChild(sliderRow(['imgInvert','Invert',0,1,1,0,B], S.text, saveHashSoon));
   sec.appendChild(sliderRow(['x','Offset X',-3,3,.01], S.text, saveHashSoon));
   sec.appendChild(sliderRow(['y','Offset Y',-3,3,.01], S.text, saveHashSoon));
-  const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Press Enter for a new line (up to 6 lines).'; sec.appendChild(h);
+  if(!img){ const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Press Enter for a new line (up to 6 lines).'; words.appendChild(h); }
+}
+// an image file becomes a small PNG data URL (longest side 256 px) on the current text visualizer
+async function imageFileToDataURL(f){
+  const url = URL.createObjectURL(f);
+  try{
+    const img = await new Promise((res, rej)=>{ const i = new Image(); i.onload = ()=>res(i); i.onerror = ()=>rej(new Error('not an image this browser can read')); i.src = url; });
+    const w = img.naturalWidth || 512, h = img.naturalHeight || 512, k = Math.min(1, 256/Math.max(w, h));
+    const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w*k)); cv.height = Math.max(1, Math.round(h*k));
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/png');
+  } finally { URL.revokeObjectURL(url); }
+}
+async function useImageFile(f){
+  if(!SCENES[S.scene].text){ showLibraryMsg('Images work on the text visualizers: pick one (e.g. Neon sign) and drop the image again.'); return; }
+  try{ const data = await imageFileToDataURL(f); cancelMorph(); Object.assign(S.text, {useImage: 1, image: data}); buildPanel(); saveHash(); }
+  catch(e){ const m = document.getElementById('tImgMsg'); if(m) m.textContent = 'Couldn\u2019t use that file (' + e.message + ').'; }
 }
 function syncTextUI(){
   const ta = document.getElementById('tStr'), fs = document.getElementById('tFont');

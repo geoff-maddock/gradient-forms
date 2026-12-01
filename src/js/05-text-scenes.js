@@ -408,7 +408,8 @@ PRESETS.push(
 /* fonts available to text visualizers (loaded from Google Fonts) */
 const TEXT_FONTS = ['Anton','Archivo Black','Bebas Neue','Bungee','Monoton','Orbitron','Pacifico','Playfair Display','Press Start 2P','Rubik Mono One','Space Grotesk','Major Mono Display','Arial Black'];
 const FONT_WEIGHT = {'Orbitron':'900','Space Grotesk':'700','Playfair Display':'900'};
-const TEXT_DEFAULT = {str:'TEXT', font:'Anton', track:.02, lineH:1, x:0, y:0};
+const SAFE_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
+const TEXT_DEFAULT = {str:'TEXT', font:'Anton', track:.02, lineH:1, x:0, y:0, useImage:0, image:'', imgThresh:.5, imgInvert:0};   // image: a downscaled PNG data URL
 
 /* Gradient type: raymarched puffy 3D text shaded with the same cyclic-gradient
    method as Flower (facing ratio + position + part -> palette, cycling per loop). */
