@@ -168,6 +168,7 @@ function buildPanel(){
   }
   const s5 = section('Timing & output', true);
   for(const d of GLOBAL.filter(d=>['loop','grain','seed','invert'].includes(d[0]))) s5.appendChild(sliderRow(d, S.g, saveHashSoon));
+  s5.appendChild(sliderRow(['showFps','Show frame rate',0,1,1,0,B], SETTINGS, saveSettings));   // shown next to the time code
   const h = document.createElement('div'); h.className='hint';
   h.innerHTML = 'Every motion is a whole number of cycles per loop, so the loop is always seamless. <b>Export…</b> renders whole loops to MP4, WebM or an animated GIF at any size.';
   s5.appendChild(h);

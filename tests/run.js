@@ -243,5 +243,42 @@ section('no duplication');
   ok(count(/key === 'Enter'/g) + count(/key==='Enter'/g) === 1, 'one save-on-Enter helper');
 }
 
+/* 12. Auto resolution controller (simulated frame times) */
+section('auto resolution');
+{
+  const c = {console, S: {res: 0}, playing: true, recording: null, overviewOn: false, SETTINGS: {}, resizes: 0};
+  vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const AUTO_STEPS'), script.indexOf('function statusText')) +
+    '\n;function resize(){ resizes++; }\nglobalThis.A = {trackFrame, renderScale, get idx(){ return autoIdx; }, steps: AUTO_STEPS, get fps(){ return fpsNow; }};', c);
+  const A = c.A, top = A.steps.length - 1;
+  let t = 0;
+  const run = (fps, seconds) => { for (let i = 0; i < fps * seconds; i++) { t += 1000 / fps; A.trackFrame(1 / fps, t, true); } };
+  run(60, 3);
+  ok(A.idx === top && A.renderScale() === 1, 'smooth 60 fps stays at full resolution');
+  ok(Math.abs(A.fps - 60) < .5, `frame rate measured (${A.fps.toFixed(1)} fps)`);
+  run(30, 3);
+  ok(A.idx < top, `slow frames lower the scale (now ${A.renderScale()}x)`);
+  const low = A.idx;
+  run(30, 10);
+  ok(A.idx === 0, 'keeps stepping down while still slow, to the 0.5x floor');
+  run(60, 5);
+  ok(A.idx === 0, 'fast again, but a scale that just measured too slow is not retried within 20 s');
+  run(60, 25);
+  ok(A.idx === top, 'after the 20 s hold it climbs back to full resolution');
+  c.S.res = 1.5;
+  ok(A.renderScale() === 1.5, 'a fixed resolution is used as is');
+  c.S.res = 0; c.playing = false; const before = A.idx; run(20, 3);
+  ok(A.idx === before, 'paused frames are not measured');
+  c.playing = true; run(60, 1); A.trackFrame(2, t + 2000, true); run(60, .3);
+  ok(A.idx === before, 'a long gap (hidden tab) does not count as a slow frame');
+  ok(low >= 0);
+  // a GPU that can't reach 48 fps even at 0.5x stays there instead of probing upward every 20 s
+  c.S.res = 0; run(30, 60); ok(A.idx === 0, 'too slow even at 0.5x: stays at the floor');
+  // jittery vsync: frames alternate 12 ms / 21 ms (about 60 fps on average) must count as keeping up
+  c.S.res = 0; run(30, 25); const slow = A.idx;
+  for (let i = 0; i < 2400; i++) { const d = i % 2 ? .021 : .012; t += d * 1000; A.trackFrame(d, t, true); }
+  ok(A.idx > slow, `jittery 60 fps still steps back up (from ${A.steps[slow]}x to ${A.renderScale()}x)`);
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);
