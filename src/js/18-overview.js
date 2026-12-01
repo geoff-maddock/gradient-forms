@@ -16,7 +16,6 @@ function drawOverview(ph, now){
   if(w < 2 || h < 2) return;
   const k = Math.min(1/dpr, canvas.width/w, canvas.height/h);
   const rw = Math.max(1, Math.floor(w*k)), rh = Math.max(1, Math.floor(h*k));
-  const saved = S;
   octx.fillStyle = '#0e0f12'; octx.fillRect(0,0,W,H);
   octx.font = (11*dpr)+'px ui-monospace,monospace'; octx.textBaseline='top';
   octx.imageSmoothingQuality = 'high';
@@ -28,15 +27,15 @@ function drawOverview(ph, now){
       const x = (i%cols)*tw + gap/2, y = Math.floor(i/cols)*th + gap/2;
       ovTiles.push({x:x/dpr, y:y/dpr, w:w/dpr, h:h/dpr, i});
       if(programState(scn) !== 'ready'){ if(!progFailed[scn]) drawPending = true; return; }   // compiling in the background
-      S = ovStates[scn] || (ovStates[scn] = stateFromEntry(BANKS[scn][0], 0));
-      S.aspect = saved.aspect;
-      drawScene(ph, now);
+      const st = ovStates[scn] || (ovStates[scn] = stateFromEntry(BANKS[scn][0], 0));
+      st.aspect = S.aspect;
+      drawScene(st, ph, now);
       octx.drawImage(canvas, 0, canvas.height - rh, rw, rh, x, y, w, h);
       const lbl = SCENES[scn].name; const m = octx.measureText(lbl).width;
       octx.fillStyle='rgba(0,0,0,.55)'; octx.fillRect(x, y, m+10*dpr, 16*dpr);
       octx.fillStyle='#fff'; octx.fillText(lbl, x+5*dpr, y+3*dpr);
     });
-  } finally { S = saved; VIEW = null; }
+  } finally { VIEW = null; }
 }
 function setOverview(v){
   overviewOn = v; ov.hidden = !v; document.getElementById('ovBtn').classList.toggle('on', v);

@@ -216,25 +216,24 @@ function compositeLayer(L, baseTex, first){
 function scenesInUse(){ return layered() ? LAYERS.filter(l=>l.on).map(l=>l.st.scene) : [S.scene]; }
 function draw(ph, now){
   if(!scenesReady(scenesInUse())) return;   // keep the last picture until every shader is compiled
-  if(!layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(ph, now); return; }
+  if(!layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   const w = canvas.width, h = canvas.height;
   ensureLayerFBs(w, h);
-  const vis = LAYERS.filter(l => l.on), saved = S;
+  const vis = LAYERS.filter(l => l.on);
   if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   let base = null;
   try{
     vis.forEach((L, k)=>{
-      S = L.st;
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
       const r = Math.max(1, Math.round(+L.rate || 1)), lp = ((ph*r + (+L.off || 0)) % 1 + 1) % 1;
-      drawScene(lp, now);
+      drawScene(L.st, lp, now);
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
       compositeLayer(L, base, k === 0);
       base = dst ? dst.tex : null;
     });
-  } finally { S = saved; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+  } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
 }
 
 /* panel section */

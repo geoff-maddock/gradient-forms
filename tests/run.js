@@ -204,5 +204,25 @@ section('shader compile');
   }
 }
 
+/* 10. draw paths take their state explicitly: none of them may reassign the global S */
+section('draw state');
+{
+  const body = name => {
+    const i = script.indexOf('function ' + name + '('); if (i < 0) return null;
+    let depth = 0, j = script.indexOf('{', i);
+    for (let k = j; k < script.length; k++) { if (script[k] === '{') depth++; else if (script[k] === '}' && --depth === 0) return script.slice(i, k + 1); }
+    return null;
+  };
+  for (const fn of ['draw', 'drawScene', 'drawSceneRaw', 'drawOverview', 'renderFrame', 'compositeLayer', 'motionOffsets', 'bindText']) {
+    const b = body(fn);
+    ok(!!b, `${fn} exists`);
+    if (b) ok(!/(^|[^\w.])S\s*=(?!=)/.test(b), `${fn} does not reassign S`);
+  }
+  for (const fn of ['drawScene', 'drawSceneRaw', 'motionOffsets', 'bindText']) {
+    const b = body(fn) || '';
+    ok(!/(^|[^\w.])S\./.test(b), `${fn} reads its state argument, not the global S`);
+  }
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);
