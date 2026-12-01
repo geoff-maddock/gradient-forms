@@ -168,6 +168,13 @@ const VARIANTS = {
     {n:'Neon rings', p:{ringShift:1/3,radShift:0,jag:.5,rings:11,fold:6,lobes:12,lobeOut:.2}, pal:['#ff2d95','#05010a','#20e3b2','#05010a','#ffb000','#05010a'], g:{stopSoft:0}},
     {n:'Spiral spikes', p:{twist:1.4,spinCycles:1,fold:5,lobes:5,lobeIn:.15,rings:10,gamma:.7,jag:.7,flowCycles:-2,beats:0}, pal:['#fff1c1','#1a0300']},
   ],
+  cutup:[
+    {n:'Chrome shards', p:{shards:32,shardLen:1.5,shardWidth:.14,shardShade:.9,panels:3,stripes:0,band:0,mirror:1,glitch:.05,blocks:.12,rings:2,dots:0,punch:.2}, pal:['#ffffff','#bdbdc4','#6e6e78','#1a1a1f','#e8e8ee','#000000']},
+    {n:'Mint HUD', p:{rings:6,dots:3,shards:5,panels:6,stripes:.2,band:.12,lineW:.003,glitch:.06}, pal:['#8dffc1','#c9c9d1','#ff5fa8','#2b3cff','#f2f2f5','#1b1b20']},
+    {n:'Hot pink glitch', p:{cuts:12,glitch:.3,glitchRows:70,glitchRate:4,blocks:.65,blockSize:.025,flash:1,shards:8}, pal:['#ff2e97','#ffd1ea','#7dffb8','#0d0d12','#ff7ac2','#ffffff']},
+    {n:'Poster yellow', p:{band:.42,stripes:.5,stripeFreq:30,panels:5,panelSize:.7,shards:10,shardSpin:1,rings:2}, pal:['#fff200','#ff3fa4','#7b6cff','#1d1d22','#ffffff','#2a4bff']},
+    {n:'Slow drift', p:{cuts:2,slide:.9,punch:0,glitch:.03,blocks:.15,shards:6,panels:9}, g:{loop:12}},
+  ],
 };
 const BANKS = {}, VIS_ORDER = [];
 for(const pr of PRESETS){ if(!BANKS[pr.scene]){ BANKS[pr.scene] = []; VIS_ORDER.push(pr.scene); } BANKS[pr.scene].push(pr); }
