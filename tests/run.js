@@ -399,6 +399,31 @@ section('accessibility');
   ok(/aria-label="Animation preview"/.test(html), 'the canvas is described');
 }
 
+/* 20. bundled muxers (export without the network) */
+const vendorTests = (async () => {
+  section('bundled muxers');
+  const zlib = require('zlib');
+  for (const name of ['mp4-muxer', 'webm-muxer']) {
+    const m = new RegExp(`<script type="application/octet-stream" id="vendor-${name}">([A-Za-z0-9+/=]+)</script>`).exec(html);
+    ok(!!m, `${name} is bundled in the page`);
+    if (!m) continue;
+    const src = fs.readFileSync(path.join(ROOT, 'src/vendor', name + '.js'));
+    ok(zlib.inflateRawSync(Buffer.from(m[1], 'base64')).equals(src), `${name}: the bundled copy is byte-identical to src/vendor`);
+    ok(new RegExp(`<!-- ${name}: bundled for offline export\\.[\\s\\S]*?MIT License`).test(html), `${name}: its licence travels with it`);
+    // run loadVendor against the real page text, as the browser would
+    const scripts = [];
+    const c = {console, atob, Blob, Response, DecompressionStream, window: {}};
+    c.document = {getElementById: id => id === 'vendor-' + name ? {textContent: m[1]} : null, createElement: () => ({}), head: {appendChild: s => scripts.push(s.textContent)}};
+    vm.createContext(c);
+    vm.runInContext(script.slice(script.indexOf('const vendorLoads'), script.indexOf('async function loadMuxer')) + ';globalThis.L = loadVendor;', c);
+    await c.L(name);
+    const run = {TextEncoder, TextDecoder}; vm.createContext(run); vm.runInContext(scripts[0] || '', run);
+    const g = name === 'mp4-muxer' ? 'Mp4Muxer' : 'WebMMuxer';
+    ok(scripts.length === 1 && typeof run[g] === 'object' && typeof run[g].Muxer === 'function', `${name}: unpacks and defines ${g}.Muxer without the network`);
+  }
+  ok(/try\{ await loadVendor\(m\.vendor\); \}catch\(e\)\{ await loadScript\(m\.url\); \}/.test(script), 'export uses the bundled muxer first and the CDN only as a fallback');
+})();
+
 /* 18. short share links (async, so run after the synchronous checks) */
 const linkTests = (async () => {
   section('share links');
@@ -456,7 +481,7 @@ const linkTests = (async () => {
   ok(h2.startsWith('j1.') && c2.H.expandLook(await c2.H.decodeHash(h2)).scene === 'bands', 'without compression support links fall back to plain JSON');
 })();
 
-linkTests.catch(e => { failures++; console.log('  FAIL link tests threw', e); }).finally(() => {
+Promise.all([linkTests, vendorTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
 });
