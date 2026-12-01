@@ -276,6 +276,14 @@ const MOTION_DEFS = {
     'Serrate | p.barbs sin 2 .3; p.bend sin 1 .3',
     'Echo ripple | p.echo step 4 4; p.echoGap sin 2 .01',
   ],
+  glyphSynth:[
+    'Breathe | p.reach sin 2 .12',
+    'Ragged pulse | p.jag swell 2 .3',
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Cluster sweep | p.cluster sin 1 .3; p.angle sin 1 .4',
+    'Shadow swing | p.shadowAng sin 1 1.4; p.shadow sin 2 .015',
+  ],
   textEcho:[
     'Fan sweep | p.angle sin 1 .1',
     'Accordion | p.spacing sin 2 .25',

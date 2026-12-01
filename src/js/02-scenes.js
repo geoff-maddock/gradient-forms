@@ -1633,6 +1633,199 @@ vec3 image(vec2 p){
   vec3 col = mix(paper, fillC, ink);
   return mix(col, inkC, ln*(1. - ink));
 }`
+},glyphSynth: {
+  name:'Glyph synthesis', kind:'2d',
+  params:[
+    ['layout','Layout: single · grid · rows · close-up',0,3,1,1,I], ['cols','Columns',1,6,1,3,I], ['rows','Rows',1,8,1,3,I], ['size','Glyph size',.3,1.6,.01,1],
+    ['automata','Automata generator',0,1,1,0,B],
+    ['modules','Modules',2,14,1,8,I], ['reach','Module reach',.3,1.4,.01,.95], ['width','Module width',.02,.3,.005,.14],
+    ['cluster','Axis clustering',0,1,.01,.35], ['angle','Axis angle',-1.6,1.6,.01,.6],
+    ['core','Core size',.05,.5,.005,.2], ['holes','Core holes',0,1,.01,.5], ['jag','Ragged edges',0,1,.01,.4],
+    ['cell','Automata cell size',.015,.1,.001,.04], ['traces','Automata traces',0,10,1,5,I], ['lineW','Trace width',.004,.04,.001,.012],
+    ['cuts','Re-syntheses / loop',1,16,1,4,I], ['morph','Morph time (share of each)',0,1,.01,.5], ['sway','Module sway',0,1,.01,.25],
+    ['style','Render: solid · pixel grid · contours',0,2,1,0,I], ['pix','Pixel grid size',.006,.05,.001,.014], ['contours','Contour lines',1,12,1,5,I], ['contourGap','Contour spacing',.004,.04,.001,.012],
+    ['shadow','Drop shadow offset',0,.12,.002,.025], ['shadowAng','Drop shadow direction',-3.14,3.14,.01,-.8],
+    ['labels','Specimen labels',0,1,1,1,B], ['boxes','Bounding boxes',0,1,1,0,B], ['cross','Centre crosshairs',0,1,1,0,B], ['network','Network lines',0,1,1,0,B],
+    ['inkPos','Ink colour (palette pos)',0,1,.005,0], ['paperPos','Paper colour (palette pos)',0,1,.005,.5], ['shadowPos','Shadow colour (palette pos)',0,1,.005,.25], ['invert','Swap ink and paper',0,1,1,0,B],
+  ],
+  groups:{cuts:'Animation', morph:'Animation', cell:'Shape', traces:'Shape', lineW:'Shape', style:'Glow & effects', pix:'Glow & effects', contours:'Glow & effects', contourGap:'Glow & effects',
+    shadow:'Glow & effects', shadowAng:'Glow & effects', labels:'Glow & effects', boxes:'Glow & effects', cross:'Glow & effects', network:'Glow & effects'},
+  glsl: `
+// Glyph synthesis: glyphs assembled from a small alphabet of modules (quills, chopped struts, jointed
+// limbs and forks) radiating from a knotted, holed core, then re-synthesised a whole number of times per
+// loop: each new combination grows out of the last by blending the two distance fields. Shown as one
+// glyph, a labelled specimen grid, rows of glyph "text" or an extreme close-up, rendered solid, as a
+// pixel grid or as contour lines, with a drop shadow. The automata generator swaps the modules for
+// mirrored pixel-cell blobs with circuit traces ending in rings and dots, dissolving cell by cell.
+// Edges are smoothed over a pixel measured once at the top (px); the distances are scaled back to
+// screen units by sceneD, so one width works for every layout.
+float gSeed, gC, gCn, gEase, px;
+float gh(float a, float b){ return hash12(vec2(a + gSeed*3.71, b - gSeed*2.13)); }
+float boxD(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+float segD(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba)/max(dot(ba, ba), 1e-8), 0., 1.); return length(pa - ba*h); }
+float tseg(vec2 p, vec2 a, vec2 b, float r1, float r2){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba)/dot(ba, ba), 0., 1.); return length(pa - ba*h) - mix(r1, r2, h); }
+float bladeGlyph(vec2 q){
+  float ev = cos(T)*.3, ev2 = sin(T)*.3;
+  q += u_jag*.06*(vec2(vnoise3(vec3(q*4., gSeed + ev)), vnoise3(vec3(q*4. + 7., gSeed + ev2))) - .5);
+  float d = 1e3, r0 = u_core*.3;
+  for(int k = 0; k < 4; k++){   // the knotted core
+    float fk = float(k);
+    d = smin(d, length(q - (vec2(gh(fk, 1.), gh(fk, 2.)) - .5)*u_core*1.2) - u_core*(.35 + .4*gh(fk, 3.)), .04);
+  }
+  for(int i = 0; i < 14; i++){
+    float fi = float(i); if(fi >= u_modules) break;
+    float ax = floor(gh(fi, 11.)*4.)*PI*.5 + u_angle + (gh(fi, 12.) - .5)*.5;
+    float a = mix(gh(fi, 10.)*TAU, ax, u_cluster) + u_sway*.15*sin(T + fi*2.1);
+    float L = u_reach*mix(.25, 1., pow(gh(fi, 13.), .6)), W = u_width*mix(.5, 1.4, gh(fi, 14.));
+    vec2 r = q*rot(a);   // x runs out along the module
+    float ty = floor(gh(fi, 15.)*4.), m;
+    if(ty < 1.){          // quill: swells, then tapers to a point
+      m = min(tseg(r, vec2(r0, 0.), vec2(r0 + L*.3, 0.), W*.5, W), tseg(r, vec2(r0 + L*.3, 0.), vec2(r0 + L, (gh(fi, 16.) - .5)*W*2.), W, 0.));
+    } else if(ty < 2.){   // strut: a slab with a chopped, slanted end
+      float t = clamp((r.x - r0)/L, 0., 1.);
+      m = max(max(abs(r.y) - W*.55*(1. - .3*t), r0 - r.x), r.x - r0 - L + r.y*(gh(fi, 16.) - .5)*3.);
+    } else if(ty < 3.){   // jointed limb
+      vec2 J = vec2(r0 + L*.5, 0.); float ba = (gh(fi, 16.) - .5)*1.6;
+      m = min(tseg(r, vec2(r0, 0.), J, W*.7, W*.55), tseg(r, J, J + vec2(cos(ba), sin(ba))*L*.55, W*.6, 0.));
+    } else {              // fork: splits into two prongs
+      vec2 F = vec2(r0 + L*.55, 0.);
+      m = min(tseg(r, vec2(r0, 0.), F, W*.8, W*.6), min(tseg(r, F, F + vec2(.921, .389)*L*.45, W*.5, 0.), tseg(r, F, F + vec2(.939, -.343)*L*.38, W*.45, 0.)));
+    }
+    d = smin(d, m, .02);
+  }
+  if(u_holes > 0.){   // holes punched through the core
+    float hf = (1. - u_holes*.45 - vnoise3(vec3(q*9., gSeed*1.3 + ev)))*.15 + max(length(q) - u_core*1.3, 0.);
+    d = max(d, -hf);
+  }
+  return d + u_jag*.012*(vnoise3(vec3(q*40., gSeed)) - .5);
+}
+// mirrored pixel-cell blobs with circuit traces; each cell takes the next combination's seed once the dissolve reaches it
+float automataD(vec2 q, float sA, float sB){
+  vec2 m = vec2(abs(q.x), q.y);
+  float g = u_cell; vec2 c = floor(m/g), cq = (c + .5)*g;
+  gSeed = gEase > 0. && hash12(c + sA) < gEase ? sB : sA;
+  float n = vnoise3(vec3(c*.45 + vec2(cos(T), sin(T))*.6, gSeed*5.));
+  float e = max(1. - length((cq - vec2(.42, .62))/vec2(.38, .3)), 1. - length((cq - vec2(.3, -.78))/vec2(.16, .12)));
+  float d = n*.9 + e*.9 - .55 > 0. ? boxD(m - cq, vec2(g*.5)) : 1e3;
+  float lw = u_lineW*.5;
+  for(int k = 0; k < 10; k++){
+    float fk = float(k); if(fk >= u_traces) break;
+    vec2 A = vec2(.12 + .5*gh(fk, 40.), .4 - .1*gh(fk, 41.)), B = A - vec2(0., .15 + .35*gh(fk, 42.));
+    float dx = (gh(fk, 43.) - .5)*.3;
+    vec2 C = B + vec2(dx, -abs(dx)), D = C - vec2(0., .1 + .3*gh(fk, 44.));
+    float R = .022 + .02*gh(fk, 46.);
+    float end = gh(fk, 45.) < .5 ? abs(length(m - D) - R) - lw : length(m - D) - R;
+    d = min(d, min(min(min(segD(m, A, B), segD(m, B, C)), segD(m, C, D)) - lw, end));
+    if(fk < u_traces/3.){   // a horizontal spine off the centre line, with a dot on the end
+      float y = (gh(fk, 50.) - .5)*.6, Lh = .15 + .2*gh(fk, 51.);
+      d = min(d, min(segD(m, vec2(0., y), vec2(Lh, y)) - lw*1.3, length(m - vec2(Lh, y)) - .02));
+    }
+  }
+  return d;
+}
+float glyphD(vec2 q, float base){
+  float sA = base*17.3 + gC*3.1, sB = base*17.3 + gCn*3.1;
+  if(u_automata > .5) return automataD(q, sA, sB);
+  gSeed = sA; float d = bladeGlyph(q);
+  // blending two distance fields erodes thin parts half way, so swell the blend by the same amount
+  if(gEase > 0.){ gSeed = sB; d = mix(d, bladeGlyph(q), gEase) - .17*u_width*sin(PI*gEase); }
+  return d;
+}
+// the layout: distance to the nearest glyph, in screen units
+float sceneD(vec2 p){
+  float lay = floor(u_layout + .5), asp = uRes.x/uRes.y;
+  float cols = max(1., floor(u_cols + .5)), rows = max(1., floor(u_rows + .5));
+  vec2 cs = vec2(2.*asp/cols, 2./rows), id = clamp(floor((p + vec2(asp, 1.))/cs), vec2(0.), vec2(cols - 1., rows - 1.));
+  if(lay == 1.){
+    float s = min(cs.x, cs.y)*.5*u_size;
+    return glyphD((p - ((id + .5)*cs - vec2(asp, 1.)))/s, 1. + id.x + id.y*cols)*s;
+  }
+  if(lay == 2.){   // rows of glyph text: squashed glyphs that overlap their neighbours
+    vec2 sc = vec2(cs.x*.62, cs.y*.36)*u_size;
+    float d = 1e3;
+    for(int k = -1; k <= 1; k++){
+      float x = id.x + float(k); if(x < 0. || x > cols - 1.) continue;
+      d = min(d, glyphD((p - ((vec2(x, id.y) + .5)*cs - vec2(asp, 1.)))/sc, 1. + x + id.y*cols)*min(sc.x, sc.y));
+    }
+    return d;
+  }
+  if(lay == 3.){   // close-up: a crop out along the modules, moving to a new spot with each re-synthesis
+    float s = u_size*2.6, oa = hash12(vec2(gC, 5.3))*TAU, ob = hash12(vec2(gCn, 5.3))*TAU;
+    vec2 off = mix(vec2(cos(oa), sin(oa)), vec2(cos(ob), sin(ob)), gEase)*.42*u_reach;
+    return glyphD(p/s + off, 1.)*s;
+  }
+  float s = u_size*.5;
+  return glyphD(p/s, 1.)*s;
+}
+float hair(float d, float w){ return 1. - smoothstep(w - px, w + px, abs(d)); }
+// a specimen tag: an ink block with rows of tiny data bits
+vec2 tagAt(vec2 p, vec2 tl, vec2 sz, float seed){
+  vec2 t = vec2(p.x - tl.x, tl.y - p.y);
+  if(t.x < 0. || t.y < 0. || t.x > sz.x || t.y > sz.y) return vec2(0.);
+  float u = sz.y/7., tx = floor(t.x/u), ty = floor(t.y/u);
+  float rowOn = ty == 1. || ty == 2. || ty == 4. || ty == 5. ? 1. : 0.;
+  float bit = rowOn*step(1., tx)*step(tx, floor(sz.x/u) - 2.)*step(hash12(vec2(tx, floor(ty/3.) + seed*7.)), .6);
+  return vec2(1., bit);
+}
+vec3 image(vec2 p){
+  float asp = uRes.x/uRes.y, lay = floor(u_layout + .5);
+  px = length(fwidth(p))*.6;
+  float cuts = max(1., floor(u_cuts + .5)), cT = fract(uPhase*cuts);
+  gC = floor(uPhase*cuts); gCn = mod(gC + 1., cuts);
+  gEase = u_morph > .001 ? smoothstep(1. - u_morph, 1., cT) : 0.;
+  vec3 paper = pal(u_paperPos + uPhase*uPalCycles), inkC = pal(u_inkPos + uPhase*uPalCycles), shd = pal(u_shadowPos + uPhase*uPalCycles);
+  if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
+  float shM = 0.;
+  if(u_shadow > 0.){ vec2 so = vec2(cos(u_shadowAng), sin(u_shadowAng))*u_shadow; shM = 1. - smoothstep(-px, px, sceneD(p - so)); }
+  float inkM = 0., midM = 0., st = floor(u_style + .5);
+  if(st == 1.){   // pixel grid: one square per cell, grey inside, ink along the edge
+    float g = u_pix; vec2 pc = (floor(p/g) + .5)*g;
+    float dc = sceneD(pc), sq = 1. - smoothstep(-px, px, boxD(p - pc, vec2(g*.4))), inside = step(dc, 0.), edge = step(-g*1.6, dc);
+    inkM = sq*inside*edge; midM = sq*inside*(1. - edge);
+  } else {
+    float d = sceneD(p);
+    if(st == 2.){   // contour lines: the outline plus nested lines inside the thick parts
+      float sp = u_contourGap, k = clamp(floor(-d/sp + .5), 0., floor(u_contours + .5) - 1.);
+      inkM = hair(d + k*sp, max(px*1.2, .0018));
+    } else inkM = 1. - smoothstep(-px, px, d);
+  }
+  // specimen furniture: network lines under the glyphs; boxes, tags and crosshairs over them
+  float cols = max(1., floor(u_cols + .5)), rows = max(1., floor(u_rows + .5));
+  vec2 cs = vec2(2.*asp/cols, 2./rows), id = clamp(floor((p + vec2(asp, 1.))/cs), vec2(0.), vec2(cols - 1., rows - 1.));
+  vec2 ctr = (id + .5)*cs - vec2(asp, 1.), half_ = cs*.5;
+  float netM = 0., boxM = 0., crossM = 0.; vec2 tag = vec2(0.);
+  if(lay == 1.){
+    if(u_network > .5){
+      vec2 rx = vec2(cs.x, 0.), dy = vec2(0., cs.y);
+      float nl = min(min(segD(p, ctr, ctr + rx*step(id.x, cols - 2.)), segD(p, ctr, ctr - rx*step(1., id.x))),
+                     min(segD(p, ctr, ctr + dy*step(id.y, rows - 2.)), segD(p, ctr, ctr - dy*step(1., id.y))));
+      vec2 cb = half_*vec2(.86, .84);   // and diagonals from each box's top-left corner to the next box's bottom-left
+      if(id.x < cols - 1.) nl = min(nl, segD(p, ctr + vec2(-cb.x, cb.y), ctr + rx - cb));
+      if(id.x > 0.) nl = min(nl, segD(p, ctr - rx + vec2(-cb.x, cb.y), ctr - cb));
+      netM = hair(nl, px*.7)*.8;
+    }
+    if(u_boxes > .5) boxM = hair(boxD(p - ctr, half_*vec2(.86, .84)), px*.8);
+    if(u_labels > .5) tag = tagAt(p, ctr + vec2(-half_.x*.92, half_.y*.95), cs*vec2(.24, .085), 1. + id.x + id.y*cols);
+    if(u_cross > .5){
+      vec2 l = p - ctr; float R = min(cs.x, cs.y)*.035;
+      crossM = max(hair(length(l) - R, px*.8), max(hair(l.x, px*.7)*step(abs(l.y), R*2.2), hair(l.y, px*.7)*step(abs(l.x), R*2.2)));
+    }
+  } else if(lay == 2.){
+    if(u_labels > .5) tag = tagAt(p, ctr + vec2(-half_.x*.96, half_.y*.96), vec2(cs.x*.16, cs.y*.12), 1. + id.x + id.y*cols);
+  } else {
+    if(u_labels > .5) tag = tagAt(p, vec2(-asp*.92, .94), vec2(.42, .1), 1.);
+    if(u_cross > .5 && lay == 0.){ float R = .04; crossM = max(hair(length(p) - R, px*.8), max(hair(p.x, px*.7)*step(abs(p.y), R*2.5), hair(p.y, px*.7)*step(abs(p.x), R*2.5))); }
+    if(u_boxes > .5) boxM = hair(boxD(p, vec2(asp*.9, .9)), px*.8);
+  }
+  vec3 col = mix(paper, inkC, netM);
+  col = mix(col, shd, shM);
+  col = mix(col, shd, midM);
+  col = mix(col, inkC, inkM);
+  vec3 over = mix(inkC, paper, inkM);   // furniture stays visible on top of the ink
+  col = mix(col, over, max(boxM, crossM));
+  col = mix(col, mix(inkC, paper, tag.y), tag.x);
+  return col;
+}`
 },
 };
 

@@ -183,6 +183,13 @@ const VARIANTS = {
     {n:'Specimen sheet', p:{layout:2,copies:4,size:.95,spineLen:1,blades:9,bladeLen:.5,bladeW:.06,melt:.14,meltScale:4,holes:.2,splatter:14,tendrils:6,lineW:.008,evolve:1}, pal:['#cfcfcc','#161616'], g:{grain:.05}},
     {n:'Stipple form', p:{shade:2,bevel:.22,blot:.75,blades:3,bladeLen:.4,bladeW:.12,melt:.16,meltScale:2,holes:.55,splatter:0,tendrils:0,barbs:0,echo:4,echoGap:.05}, pal:['#111111','#f3f1ea']},
   ],
+  glyphSynth:[
+    {n:'Single glyph', p:{layout:0,modules:11,cuts:6,morph:.6,shadow:.04,labels:1,boxes:0,cross:0,network:0,width:.15,reach:1.05}},
+    {n:'Glyph rows', p:{layout:2,cols:2,rows:5,modules:14,jag:.6,width:.07,cluster:.7,angle:0,shadow:0,invert:1,labels:1,boxes:0,cross:0,network:0,cuts:4,morph:.4}},
+    {n:'Pixel scan', p:{layout:0,style:1,pix:.012,modules:9,core:.26,holes:.6,shadow:0,labels:0,boxes:0,cross:0,network:0,size:1.15,cuts:3,morph:.7}},
+    {n:'Contour trace', p:{layout:0,style:2,contours:8,contourGap:.01,core:.28,holes:.25,width:.16,size:1.15,shadow:0,labels:0,boxes:0,cross:0,network:0,cuts:3,morph:.7}},
+    {n:'Automata', p:{automata:1,layout:1,cols:3,rows:4,cell:.045,traces:5,lineW:.014,invert:1,labels:1,boxes:0,cross:0,network:0,shadow:0,cuts:4,morph:.6}, pal:['#050506','#56616c','#cde0ee','#56616c']},
+  ],
 };
 const BANKS = {}, VIS_ORDER = [];
 for(const pr of PRESETS){ if(!BANKS[pr.scene]){ BANKS[pr.scene] = []; VIS_ORDER.push(pr.scene); } BANKS[pr.scene].push(pr); }
