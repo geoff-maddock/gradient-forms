@@ -751,6 +751,51 @@ section('crossfade');
   ok(/id="xfKind"/.test(script), 'the Presets section picks the transition (Between visualizers)');
 }
 
+/* 21. live performance: MIDI parsing, mapping and the wiring for clean output and the output window */
+section('live');
+{
+  const live = script.slice(script.indexOf('/* MIDI: messages are keyed'), script.indexOf('function clearLearnMark'));
+  const calls = [];
+  const c = {console, SETTINGS: {midi: []}, saveSettings(){}, document: {getElementById: () => null, querySelector: () => null}, navigator: {},
+    VIS_ORDER: ['a'], SCENES: {flower: {params: [['petals', 'Petals', 3, 24, 1, 8, 'int'], ['size', 'Size', 0, 2, .01, 1]]}},
+    GLOBAL: [['loop', 'Loop length (s)', 2, 60, .5, 12]], LAYERS: [], ACTIVE: 0,
+    cancelMorph(){ calls.push('cancel'); }, refreshSliders(){ calls.push('refresh'); }, requestDraw(){}, saveHashSoon(){ calls.push('save'); },
+    clearLearnMark(){}, loadBank(i){ calls.push('bank' + i); }, selectVisualizer(id){ calls.push('vis:' + id); }, buildPanel(){}, panel: {contains: () => false}, sliderReg: []};
+  c.S = {scene: 'flower', p: {petals: 8, size: 1}, g: {loop: 12}, bg: {}, text: undefined};
+  vm.createContext(c);
+  vm.runInContext(live + ';globalThis.M = {parseMidi, onMidi, applySlider, runTarget, midiName, setLearn(v){ midiLearn = v; }, get learn(){ return midiLearn; }};', c);
+  const M = c.M;
+  const cc = M.parseMidi([0xb2, 21, 127]), on = M.parseMidi([0x90, 36, 100]), off0 = M.parseMidi([0x90, 36, 0]), off = M.parseMidi([0x80, 36, 64]);
+  ok(cc.key === 'cc:2:21' && cc.v === 1 && on.key === 'note:0:36' && on.press && !off0.press && off0.v === 0 && !off.on, 'MIDI messages parse: CC, note-on, and note-off (including note-on at velocity 0)');
+  ok(M.parseMidi([0xe0, 0, 64]) === null && M.midiName('cc:2:21') === 'CC 21 · ch 3', 'other messages are ignored; mappings get readable names');
+  // a slider uses the current visualizer's range, rounded to its step
+  const tp = {t: 'slider', scope: 'p', id: 'petals', min: 0, max: 1, step: 0};
+  M.applySlider(tp, .5); ok(c.S.p.petals === 14, `half a knob turn sets Petals to the middle of 3–24, whole numbers (${c.S.p.petals})`);
+  M.applySlider({t: 'slider', scope: 'g', id: 'loop'}, 1); ok(c.S.g.loop === 60, 'global sliders map too (Loop length to its maximum)');
+  ok(M.applySlider({t: 'slider', scope: 'p', id: 'nope'}, .5) === false, 'a control the current visualizer lacks is skipped');
+  // learn: pick a target, move a control, and it maps; later messages drive it
+  M.setLearn({target: tp}); M.onMidi([0xb0, 7, 0]);
+  ok(c.SETTINGS.midi.length === 1 && c.SETTINGS.midi[0].key === 'cc:0:7' && M.learn && M.learn.target === null, 'learn maps the next control moved, then waits for another pick');
+  M.onMidi([0xb0, 7, 127]); ok(c.S.p.petals === 24 && calls.includes('refresh') && calls.includes('save'), 'the mapped knob drives the slider, the panel and the link follow');
+  M.setLearn({target: {t: 'preset', i: 3}}); M.onMidi([0x99, 40, 90]);
+  M.setLearn(null); calls.length = 0;
+  M.onMidi([0x99, 40, 90]); M.onMidi([0x89, 40, 0]);
+  ok(calls.filter(x => x === 'bank3').length === 1, 'a pad mapped to a preset loads it once per hit');
+  M.setLearn({target: {t: 'preset', i: 5}}); M.onMidi([0x90, 40 + 0, 90]);
+  ok(c.SETTINGS.midi.filter(x => x.target.i === 5).length === 1, 'learning again replaces the old mapping for that control');
+  c.SETTINGS.midi.push({key: 'cc:0:64', target: {t: 'vis', id: 'flower'}}); M.setLearn(null); calls.length = 0;
+  M.onMidi([0xb0, 64, 127]); M.onMidi([0xb0, 64, 127]); M.onMidi([0xb0, 64, 0]); M.onMidi([0xb0, 64, 127]);
+  ok(calls.filter(x => x === 'vis:flower').length === 2, 'a CC button fires once per press, not on every repeat');
+  // wiring
+  ok(/body\.live #left, body\.live #panel, body\.live #transport\{display:none\}/.test(html), 'clean output hides the panels and transport');
+  ok(/setLive\(!liveOn\)/.test(script) && /e\.key === 'Escape' && liveOn/.test(script), 'F toggles clean output and Esc leaves it');
+  ok(/requestFullscreen\(\)\.catch/.test(fnSource('setLive')), 'clean output asks for fullscreen and copes when an embedded page may not');
+  ok(/outScale\(w, h, base\)/.test(fnSource('resize')) && /liveOn \? 0 : 32/.test(fnSource('resize')), 'the canvas renders at the output window\'s size, and fills the screen in clean output');
+  ok(/mirrorOut\(\)/.test(fnSource('tick')) && /drawImage\(canvas, 0, 0\)/.test(fnSource('mirrorOut')), 'each drawn frame is copied to the output window');
+  ok(/outWin\.closed/.test(fnSource('mirrorOut')), 'closing the output window is noticed and the canvas goes back to normal');
+  ok(/buildLiveSection\(\)/.test(fnSource('buildPanel')) && /id="liveBtn"/.test(html), 'a Live section in the panel and a Live button in the transport');
+}
+
 /* 22. PNG-sequence export: a store-only zip that unzip tools accept, and transparency kept */
 const zipTests = (async () => {
   section('png sequence');

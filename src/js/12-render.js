@@ -98,12 +98,12 @@ function scenesReady(ids){
 
 function resize(){
   const stage = document.getElementById('stage');
-  const W = stage.clientWidth - 32, H = stage.clientHeight - 32;
+  const pad = liveOn ? 0 : 32, W = stage.clientWidth - pad, H = stage.clientHeight - pad;   // clean output has no margin
   const ar = S.aspect;
   let w = W, h = W/ar; if(h > H){ h = H; w = H*ar; }
   w = Math.max(50, Math.floor(w)); h = Math.max(50, Math.floor(h));
   canvas.style.width = w+'px'; canvas.style.height = h+'px';
-  const dpr = Math.min(window.devicePixelRatio||1, 2) * renderScale();
+  const base = Math.min(window.devicePixelRatio||1, 2), dpr = base * renderScale() * outScale(w, h, base);   // an open output window renders at its own size
   canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
   requestDraw();   // setting the size clears the canvas, even when it is unchanged
 }
@@ -275,6 +275,7 @@ function tick(now){
       if(overviewOn) drawOverview(phase, now/1000);
       else draw(phase, now/1000);
       drew = !drawPending;
+      if(drew && !overviewOn) mirrorOut();   // the output window shows each new frame
       if(drawPending) sig = '';   // try again next frame; the last picture stays up meanwhile
     }
     lastSig = sig;

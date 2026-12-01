@@ -1,7 +1,7 @@
 /* every shortcut, grouped: the help overlay (? or the sidebar button) is built from this list */
 const K = (...keys) => keys.map(k => `<kbd>${k}</kbd>`).join(' ');   // fixed text only, no user input
 const SHORTCUTS = [
-  ['Playback', [[K('Space'), 'Play / pause'], [K('O'), 'Overview of every visualizer'], [K('Esc'), 'Close Overview or a dialog']]],
+  ['Playback', [[K('Space'), 'Play / pause'], [K('O'), 'Overview of every visualizer'], [K('F'), 'Clean output (live): panels hidden, fullscreen'], [K('Esc'), 'Close Overview, a dialog or clean output']]],
   ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")']]],
   ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧6'), 'Motion set 1–6'], [K('{', '}'), 'Previous / next motion set']]],
   ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer']]],
@@ -31,6 +31,7 @@ window.addEventListener('keydown', e=>{
   const ae = document.activeElement;
   if((e.code === 'Space' || e.key === 'Enter') && ae && ae !== document.body && ae.matches('button, summary, a, [role=button], input[type=checkbox]')) return;
   if(e.key === 'Escape' && overviewOn){ setOverview(false); return; }
+  if(e.key === 'Escape' && liveOn){ setLive(false); return; }
   if(e.ctrlKey || e.metaKey){
     const k = e.key.toLowerCase();
     if(k === 'z'){ e.preventDefault(); histGo(e.shiftKey ? 1 : -1); }
@@ -43,6 +44,7 @@ window.addEventListener('keydown', e=>{
   else if(e.key==='r'||e.key==='R') randomise();
   else if(e.key==='s'||e.key==='S') savePNG();
   else if(e.key==='o'||e.key==='O') setOverview(!overviewOn);
+  else if(e.key==='f'||e.key==='F') setLive(!liveOn);
   else if(e.key==='e'||e.key==='E') openExport();
   else if(e.shiftKey && /^Digit[0-9]$/.test(e.code)){ const d = +e.code.slice(5); loadMotion(d === 0 ? 9 : d - 1); }
   else if(e.key === '}' || e.key === '{'){ const n = motionList(S.scene).length; if(n) loadMotion(((S.mo.set|0) + (e.key === '}' ? 1 : n - 1)) % n); }

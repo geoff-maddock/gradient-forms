@@ -163,3 +163,13 @@
     aside{border:0}
     #presets{display:flex;flex-wrap:wrap}
   }
+/* live: clean output fills the screen; MIDI learn marks the picked control */
+body.live #left, body.live #panel, body.live #transport{display:none}
+body.live #app{grid-template-columns:1fr;grid-template-rows:1fr;height:100vh;overflow:hidden;background:#000}
+body.live #stage{padding:0;background:#000;cursor:none}
+#liveBtn.on{background:var(--accent);color:#000}
+.learnSel{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.midiMap{display:flex;flex-direction:column;gap:3px;margin-top:6px}
+.midiRow{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;font-size:11px;color:var(--muted)}
+.midiRow span:nth-child(2){color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
