@@ -8,7 +8,7 @@
 function forgetGLResources(){
   // the old handles belong to the lost context: drop them (deleting is pointless), they are recreated on use
   for(const o of [progCache, progPending, progFailed]) for(const k of Object.keys(o)) delete o[k];
-  compProg = null; layerFBs.length = 0;
+  compProg = null; layerFBs.length = 0; fbFloat = null;
   matteProg = null; matteFBs.length = 0;
   textCache.clear();
   accState = null; accProg = null; resolveProg = null;

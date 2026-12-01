@@ -53,7 +53,7 @@ function ensureAcc(w, h){
   let float = !!gl.getExtension('EXT_color_buffer_float');
   let acc = [makeTarget(w, h, float), makeTarget(w, h, float)];
   if(float && (!acc[0] || !acc[1])){ acc.forEach(freeTarget); float = false; acc = [makeTarget(w, h, false), makeTarget(w, h, false)]; }
-  return accState = {w, h, float, sample: makeTarget(w, h, false), acc};
+  return accState = {w, h, float, sample: makeTarget(w, h, float) || makeTarget(w, h, false), acc};
 }
 // running average: acc = mix(previous, sample, 1/(k+1)); colour is premultiplied, so alpha averages correctly
 const ACC_FS = `#version 300 es
