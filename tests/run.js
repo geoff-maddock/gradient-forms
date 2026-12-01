@@ -394,6 +394,17 @@ section('palette links');
   ok(/effectivePal\(S\)/.test(script.slice(script.indexOf('const palJS'), script.indexOf('function drawStrip'))), 'the palette strip shows the linked colours');
 }
 
+/* 15c. ink-on-paper scenes can drop their paper */
+section('paper transparency');
+{
+  for (const id of ['sigil', 'glyphSynth']) {
+    const sc = R.SCENES[id];
+    ok(sc.bg && sc.bgPaper, `${id}: offers a transparent background`);
+    ok(/if\(uTransp > \.5\) paper = vec3\(uMatte\)/.test(sc.glsl), `${id}: the paper becomes the matte when transparent`);
+  }
+  ok(/paperOnly/.test(fnSource('buildPanel')) && /Paper colour/.test(script), 'the Background section offers Paper colour or Transparent for them');
+}
+
 /* 16. Randomise with locks */
 section('randomise');
 {

@@ -47,6 +47,15 @@ const SCENE_DEFS = [
     {vis:'streakTunnel', preset:0, ...BOTTOM},
     {vis:'petalVortex', preset:3, blend:0, key:.08, soft:.05, mo:2},
     {vis:'textGlitch', preset:1, blend:11, key:0, bg:{mode:2}, txt:{str:'RAVE'}, p:{tsize:1.35}}]},
+  {name:'Tinted specimens', layers:[
+    {vis:'glyphSynth', preset:0, ...BOTTOM},
+    {vis:'gradField', preset:0, blend:3, key:0}]},
+  {name:'Sigil on gradient', layers:[
+    {vis:'gradField', preset:4, ...BOTTOM},
+    {vis:'sigil', preset:0, blend:0, key:0, bg:{mode:2}}]},
+  {name:'Spotlit vortex', layers:[
+    {vis:'petalVortex', preset:0, ...BOTTOM},
+    {vis:'gradField', preset:5, blend:5, key:0, opacity:.85}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

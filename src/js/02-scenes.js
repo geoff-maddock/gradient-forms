@@ -1502,7 +1502,7 @@ vec3 image(vec2 p){
   return col;
 }`
 },sigil: {
-  name:'Sigil bloom', kind:'2d',
+  name:'Sigil bloom', kind:'2d', bg:true, bgPaper:true,
   params:[
     ['layout','Layout: emblem · pair · stack · star',0,3,1,0,I], ['copies','Copies (stack rows, star arms)',2,8,1,5,I], ['gap','Pair gap',0,1.5,.01,.55], ['size','Size',.2,1.6,.01,.85],
     ['spineLen','Spine length',0,1.2,.01,.85], ['spineW','Spine width',0,.25,.005,.06],
@@ -1604,6 +1604,7 @@ vec3 image(vec2 p){
   float aa = px*(lay == 2. ? n : 1.), aaL = aa;   // stack rows are drawn n times larger
   vec3 paper = pal(u_paperPos + uPhase*uPalCycles), inkC = pal(u_inkPos + uPhase*uPalCycles);
   if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
+  if(uTransp > .5) paper = vec3(uMatte);   // transparent background: drawn over black and white, alpha from the difference
   float ink = 1. - smoothstep(-aa, aa, d);
   float ln = 1. - smoothstep(u_lineW - aaL, u_lineW + aaL, sLine);
   if(u_echo > 0.){
@@ -1623,18 +1624,18 @@ vec3 image(vec2 p){
       e = mix(e, step(.52, e)*.85 + .08, .6);                // a hard horizon line, as on polished metal
       e += .5*pow(max(dot(r, normalize(vec3(-.45, .6, .65))), 0.), 30.);
       fillC = pal(u_inkPos + clamp(e, 0., 1.)*u_tone + uPhase*uPalCycles);
-      if(u_invert > .5) fillC = mix(inkC, paper, clamp(e, 0., 1.));
+      if(u_invert > .5) fillC = mix(inkC, pal(u_inkPos + uPhase*uPalCycles), clamp(e, 0., 1.));
     } else {
       float lit = clamp(dot(nn, normalize(vec3(-.5, .55, .65)))*1.15 - .1, 0., 1.);
       float dots = hash12(floor(p*uRes.y*.5));
-      fillC = mix(inkC, paper, step(dots, lit*lit*.9));      // fewer dots where the light falls
+      fillC = mix(inkC, paper, step(dots, lit*lit*.9));      // fewer dots where the light falls (see-through when transparent)
     }
   }
   vec3 col = mix(paper, fillC, ink);
   return mix(col, inkC, ln*(1. - ink));
 }`
 },glyphSynth: {
-  name:'Glyph synthesis', kind:'2d',
+  name:'Glyph synthesis', kind:'2d', bg:true, bgPaper:true,
   params:[
     ['layout','Layout: single · grid · rows · close-up',0,3,1,1,I], ['cols','Columns',1,6,1,3,I], ['rows','Rows',1,8,1,3,I], ['size','Glyph size',.3,1.6,.01,1],
     ['automata','Automata generator',0,1,1,0,B],
@@ -1775,6 +1776,8 @@ vec3 image(vec2 p){
   gEase = u_morph > .001 ? smoothstep(1. - u_morph, 1., cT) : 0.;
   vec3 paper = pal(u_paperPos + uPhase*uPalCycles), inkC = pal(u_inkPos + uPhase*uPalCycles), shd = pal(u_shadowPos + uPhase*uPalCycles);
   if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
+  vec3 paperC = paper;                      // tag text and furniture over ink keep the real paper colour
+  if(uTransp > .5) paper = vec3(uMatte);   // transparent background: drawn over black and white, alpha from the difference
   float shM = 0.;
   if(u_shadow > 0.){ vec2 so = vec2(cos(u_shadowAng), sin(u_shadowAng))*u_shadow; shM = 1. - smoothstep(-px, px, sceneD(p - so)); }
   float inkM = 0., midM = 0., st = floor(u_style + .5);
@@ -1821,10 +1824,62 @@ vec3 image(vec2 p){
   col = mix(col, shd, shM);
   col = mix(col, shd, midM);
   col = mix(col, inkC, inkM);
-  vec3 over = mix(inkC, paper, inkM);   // furniture stays visible on top of the ink
+  vec3 over = mix(inkC, paperC, inkM);   // furniture stays visible on top of the ink
   col = mix(col, over, max(boxM, crossM));
-  col = mix(col, mix(inkC, paper, tag.y), tag.x);
+  col = mix(col, mix(inkC, paperC, tag.y), tag.x);
   return col;
+}`
+},gradField: {
+  name:'Gradient field', kind:'2d',
+  params:[
+    ['shape','Shape: linear · radial · angular · diamond · noise',0,4,1,0,I],
+    ['angle','Angle',-3.14,3.14,.01,.6], ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
+    ['scale','Scale (repeats; whole numbers for angular)',.1,8,.01,1], ['mirror','Mirror (ping-pong) instead of wrap',0,1,1,1,B],
+    ['spiral','Spiral (arms on radial, twist on angular)',-6,6,1,0,I],
+    ['bias','Bias (curve)',.2,5,.01,1], ['bands','Bands (0 = smooth)',0,24,1,0,I], ['offset','Colour offset (palette pos)',0,1,.005,0],
+    ['flow','Flow cycles / loop',-8,8,1,1,I], ['spin','Spin turns / loop',-4,4,1,0,I],
+    ['pulse','Pulse amount',0,1,.01,0], ['pulseCycles','Pulse cycles / loop',1,16,1,2,I],
+    ['orbit','Centre orbit radius',0,1,.005,0], ['orbitCycles','Orbit cycles / loop',-4,4,1,1,I],
+    ['warp','Warp amount',0,1,.005,0], ['warpScale','Warp scale',.2,8,.05,1.5], ['warpCycles','Warp evolve cycles / loop',0,4,1,1,I],
+    ['falloff','Fade-out radius (0 = off)',0,3,.01,0], ['falloffSoft','Fade-out softness',.01,2,.01,.6], ['fade','Darken along the ramp',0,1,.01,0],
+    ['dither','Dither (against banding)',0,1,.01,.5],
+  ],
+  groups:{orbit:'Animation', bias:'Colour & shading', bands:'Colour & shading', falloff:'Glow & effects', falloffSoft:'Glow & effects', fade:'Glow & effects', dither:'Glow & effects'},
+  glsl: `
+// Gradient field: a plain palette gradient, made to sit in a layer stack. A linear, radial, angular,
+// diamond or noise ramp, wrapped or mirrored (ping-pong), curved by a bias and optionally cut into
+// bands. Everything that moves turns a whole number of times per loop: the colours flow along the
+// ramp, the field spins, pulses, warps and its centre orbits, so it loops seamlessly under any layer.
+// For Screen / Add layers it can fade to black outside a radius or along the ramp; dither breaks up
+// banding in slow ramps.
+float gfFbm(vec3 x){ return (.5*vnoise3(x) + .25*vnoise3(x*2.03 + 5.2) + .125*vnoise3(x*4.01 + 9.7))/.875; }
+vec3 image(vec2 p){
+  float sh = floor(u_shape + .5), oc = floor(u_orbitCycles + .5);
+  vec2 c = vec2(u_cx, u_cy) + u_orbit*vec2(cos(T*oc), sin(T*oc));
+  vec2 q = p - c;
+  if(u_warp > 0.){
+    float ev = floor(u_warpCycles + .5);
+    vec3 a = vec3(q*u_warpScale, 0.) + vec3(cos(T*ev), sin(T*ev), 0.)*.8;
+    q += u_warp*(vec2(gfFbm(a), gfFbm(a + vec3(5.2, 1.3, 7.7))) - .5)*2.;
+  }
+  q *= rot(-(u_angle + T*floor(u_spin + .5)));
+  float r = length(q), an = atan(q.y, q.x)/TAU, t;
+  if(sh < .5) t = q.x*u_scale*.5;
+  else if(sh < 1.5) t = r*u_scale + floor(u_spiral + .5)*an;
+  else if(sh < 2.5) t = an*max(1., floor(u_scale + .5)) + floor(u_spiral + .5)*r*.5;   // whole repeats, so no seam
+  else if(sh < 3.5) t = (abs(q.x) + abs(q.y))*u_scale;
+  else t = gfFbm(vec3(q*u_scale*.8, 0.) + vec3(cos(T), sin(T), 0.)*.6)*2.;
+  t *= 1. + u_pulse*.5*sin(T*floor(u_pulseCycles + .5));
+  bool mir = u_mirror > .5;
+  t += uPhase*floor(u_flow + .5)*(mir ? 2. : 1.);   // ping-pong repeats every 2, so flow by twice as much
+  float f = mir ? abs(fract(t*.5)*2. - 1.) : fract(t);
+  f = pow(f, u_bias);
+  float nb = floor(u_bands + .5);
+  if(nb > 0.) f = min(floor(f*nb)/max(nb - 1., 1.), 1.);   // n flat bands, first to last colour
+  vec3 col = pal(f*uPalScale + u_offset + uPhase*uPalCycles);
+  col *= mix(1., f, u_fade);
+  if(u_falloff > 0.) col *= 1. - smoothstep(u_falloff, u_falloff + u_falloffSoft, length(p - c));
+  return col + (hash12(floor(p*uRes.y*.5) + fract(uPhase)*61.) - .5)*u_dither*(3./255.);
 }`
 },
 };

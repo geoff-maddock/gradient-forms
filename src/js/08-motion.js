@@ -284,6 +284,14 @@ const MOTION_DEFS = {
     'Cluster sweep | p.cluster sin 1 .3; p.angle sin 1 .4',
     'Shadow swing | p.shadowAng sin 1 1.4; p.shadow sin 2 .015',
   ],
+  gradField:[
+    'Sweep | p.angle sin 1 .6',
+    'Breathe | p.scale sin 2 .3',
+    'Wobble | p.warp swell 2 .15',
+    'Drift | p.cx sin 1 .3; p.cy noise 1 .25',
+    'Turn | m.roll ramp 1 6.2832',
+    'Band steps | p.bands step 4 4; p.bias sin 1 .4',
+  ],
   textEcho:[
     'Fan sweep | p.angle sin 1 .1',
     'Accordion | p.spacing sin 2 .25',
