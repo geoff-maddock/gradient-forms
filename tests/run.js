@@ -294,5 +294,17 @@ section('transparency');
   ok(/uSingleTr/.test(script) && /cover = 1\./.test(script), 'MAIN3D tracks surface coverage for the one-pass matte');
 }
 
+/* 14. layer precision and grain */
+section('layers: precision and grain');
+{
+  const fbs = fnSource('ensureFBSet'), dr = fnSource('draw');
+  ok(/RGBA16F/.test(fbs) && /RGBA8/.test(fbs), 'layer/matte buffers are half-float with an 8-bit fallback');
+  ok(/checkFramebufferStatus/.test(fbs), 'an incomplete half-float framebuffer falls back to 8-bit');
+  ok(/grainOverride = 0/.test(dr) && /grainOverride = keepGrain/.test(dr), 'layers render without grain, and the setting is restored');
+  ok(/vis\.length - 1 \? stackGrain : 0/.test(dr), 'grain is added once, on the last composite');
+  ok(/uGrain/.test(script.slice(script.indexOf('const COMP_FS'), script.indexOf('let compProg'))), 'the compositor adds the grain');
+  ok(/fbFloat = null/.test(fnSource('forgetGLResources')), 'a restored context re-checks half-float support');
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);

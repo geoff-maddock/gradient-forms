@@ -127,7 +127,8 @@ out vec4 fragColor;
 uniform sampler2D uBase, uLayer;
 uniform vec2 uRes, uOff;
 uniform int uBlend, uFirst;
-uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr;
+uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr, uGrain, uTime;
+float grainHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
 vec3 ovl(vec3 b, vec3 l){ return mix(2.*b*l, 1. - 2.*(1. - b)*(1. - l), step(.5, b)); }
 vec3 sft(vec3 b, vec3 l){ return mix(2.*b*l + b*b*(1. - 2.*l), sqrt(b)*(2.*l - 1.) + 2.*b*(1. - l), step(.5, l)); }
 void main(){
@@ -158,22 +159,32 @@ void main(){
     c = uBlend == 10 ? b*k : b*(1. - k); a = 1.;
   }
   else c = min(b/max(1. - l, .001), vec3(1.));
-  fragColor = vec4(clamp(mix(b, c, a*uOpacity), 0., 1.), 1.);
+  vec3 o = clamp(mix(b, c, a*uOpacity), 0., 1.);
+  // film grain for the whole stack, added once on the last layer (layers themselves render without it)
+  if(uGrain > 0.) o = clamp(o + (grainHash(gl_FragCoord.xy + fract(uTime*7.13)*311.) - .5)*uGrain, 0., 1.);
+  fragColor = vec4(o, 1.);
 }`;
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
+/* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
+   render to them, so blend modes and dark gradients don't band; otherwise 8-bit. Decided once per
+   context: the first incomplete half-float framebuffer switches everything to 8-bit. */
+let fbFloat = null;
+function fbHalfFloat(){ if(fbFloat === null) fbFloat = !!gl.getExtension('EXT_color_buffer_float'); return fbFloat; }
 function ensureFBSet(arr, n, w, h){
-  if(arr.length === n && arr[0].w === w && arr[0].h === h) return;
+  const float = fbHalfFloat();
+  if(arr.length === n && arr[0].w === w && arr[0].h === h && arr[0].float === float) return;
   for(const f of arr){ gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.tex); }
   arr.length = 0;
   for(let i = 0; i < n; i++){
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    if(float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -181,11 +192,14 @@ function ensureFBSet(arr, n, w, h){
     const fb = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    arr.push({fb, tex, w, h});
+    arr.push({fb, tex, w, h, float});
+    if(float && i === 0 && gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE){
+      fbFloat = false; gl.bindFramebuffer(gl.FRAMEBUFFER, null); return ensureFBSet(arr, n, w, h);
+    }
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
-function compositeLayer(L, baseTex, first){
+function compositeLayer(L, baseTex, first, grain, now){
   const {pr, loc} = getCompositor();
   gl.useProgram(pr);
   gl.viewport(0, 0, canvas.width, canvas.height);
@@ -198,6 +212,7 @@ function compositeLayer(L, baseTex, first){
   gl.uniform1i(loc.uBlend, L.blend|0); gl.uniform1i(loc.uFirst, first ? 1 : 0);
   gl.uniform1f(loc.uOpacity, +L.opacity); gl.uniform1f(loc.uKey, +L.key); gl.uniform1f(loc.uSoft, +L.soft);
   gl.uniform1f(loc.uKinv, +L.kinv || 0); gl.uniform1f(loc.uTr, isTransparent(L.st) ? 1 : 0); gl.uniform1f(loc.uScale, Math.max(.05, +L.scale || 1));
+  gl.uniform1f(loc.uGrain, grain || 0); gl.uniform1f(loc.uTime, now || 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -213,6 +228,9 @@ function draw(ph, now){
   const vis = LAYERS.filter(l => l.on);
   if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   let base = null;
+  // grain once for the whole stack: the strongest Grain among the visible layers (GIF exports turn it off)
+  const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +l.st.g.grain || 0));
+  grainOverride = 0;
   try{
     vis.forEach((L, k)=>{
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
@@ -221,10 +239,10 @@ function draw(ph, now){
       drawScene(L.st, lp, now);
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
-      compositeLayer(L, base, k === 0);
+      compositeLayer(L, base, k === 0, k === vis.length - 1 ? stackGrain : 0, now);
       base = dst ? dst.tex : null;
     });
-  } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+  } finally { grainOverride = keepGrain; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
 }
 
 // how many scene renders one frame of the stack takes (a transparent layer renders twice)
