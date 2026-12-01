@@ -22,8 +22,9 @@ const MCH = {
   bright: {label:'Brightness',         min:-1,      max:2,      step:.01,  def:['kick',4,.3], group:'Colour & light'},
 };
 const WAVES = {sin:'Sine', dwell:'Sine, pause at zero', tri:'Triangle', saw:'Saw', square:'Square', noise:'Smooth noise', step:'Random steps', spring:'Spring',
-  ramp:'Ramp 0→1', kick:'Kick', bounce:'Bounce', swell:'Swell 0→1→0', gate:'Gate on/off', hold:'Constant'};
-const UNI_WAVES = new Set(['ramp','kick','bounce','swell','gate','hold']);
+  ramp:'Ramp 0→1', kick:'Kick', bounce:'Bounce', swell:'Swell 0→1→0', gate:'Gate on/off', hold:'Constant',
+  aBass:'Audio: bass', aMid:'Audio: mids', aTreble:'Audio: treble', aLevel:'Audio: level', aOnset:'Audio: beat hits'};   // live audio, see 08a-audio.js
+const UNI_WAVES = new Set(['ramp','kick','bounce','swell','gate','hold','aBass','aMid','aTreble','aLevel','aOnset']);
 const moHash = n => { const s = Math.sin(n*127.1 + 311.7)*43758.5453; return s - Math.floor(s); };
 const NOISE_MUL = [1, 1.618, 2.414, 3.303];
 // p: loop phase 0..1, cyc: whole cycles per loop, off: phase offset in cycles
@@ -44,6 +45,7 @@ function waveAt(kind, p, cyc, off, salt){
     case 'swell': return .5 - .5*Math.cos(MO_TAU*x);
     case 'gate': return f < .5 ? 1 : 0;
     case 'hold': return 1;
+    case 'aBass': case 'aMid': case 'aTreble': case 'aLevel': case 'aOnset': return audioWave(kind);
   }
   return 0;
 }
@@ -443,6 +445,9 @@ function buildMotionSection(){
   for(const t of targets) (groups[t.group] || (groups[t.group] = [])).push(t);
   sec.innerHTML = `
     <div class="morphRow"><label class="tog"><input type="checkbox" id="moTog" ${mo.on ? 'checked' : ''}> Motion on</label></div>
+    <div class="audioRow"><div class="btns"><button id="auMic" class="${AUDIO.kind === 'mic' ? 'on' : ''}">Microphone</button><button id="auFile" class="${AUDIO.kind === 'file' ? 'on' : ''}">Audio file…</button><button id="auStop" ${audioActive() ? '' : 'disabled'}>Stop</button><input type="file" id="auIn" accept="audio/*" hidden></div>
+      <div class="aumeters" aria-hidden="true">${['bass','mid','treble','onset'].map(k=>`<span title="${k === 'onset' ? 'beat hits' : k}"><i data-b="${k}"></i></span>`).join('')}</div>
+      <div class="hint" id="auMsg">${audioActive() ? (AUDIO.kind === 'mic' ? 'Listening to the microphone.' : 'Playing your audio file (looped).') + ' Pick an <b>Audio: …</b> wave on any transform, or <a href="#" id="auPulse">add a bass pulse</a>.' : 'Drive motion from sound: start the microphone or an audio file, then pick an <b>Audio: …</b> wave on a transform. Live view only; exports keep the loop.'}</div></div>
     <div class="bank" id="moBank">${L.map((e, i)=>`<button data-i="${i}" class="${i === cur ? 'on' : ''}${e.user ? ' user' : ''}" title="${esc(e.name)}${keyFor(i) ? ' (shift + ' + keyFor(i) + ')' : ''}">${keyFor(i) ? `<kbd>⇧${keyFor(i)}</kbd>` : ''}<span>${esc(e.name)}</span></button>`).join('')}</div>
     <div class="moList${mo.on ? '' : ' paused'}" id="moList"></div>
     <select id="moAdd" aria-label="Add a transform"><option value="">+ Add a transform…</option>${Object.entries(groups).map(([g, ts])=>`<optgroup label="${esc(g)}">${ts.map(t=>`<option value="${t.tgt}">${esc(t.label)}</option>`).join('')}</optgroup>`).join('')}</select>
@@ -474,6 +479,16 @@ function buildMotionSection(){
     moMeters.push({el:row.querySelector('.meter i'), m, i});
     list.appendChild(row);
   });
+  // audio input
+  const auMsg = t=>{ const m = sec.querySelector('#auMsg'); if(m) m.textContent = t; };
+  sec.querySelector('#auMic').onclick = async ()=>{ try{ await audioStartMic(); buildPanel(); }catch(e){ auMsg(e.message); } };
+  const auIn = sec.querySelector('#auIn');
+  sec.querySelector('#auFile').onclick = ()=>auIn.click();
+  auIn.onchange = async ()=>{ const f = auIn.files && auIn.files[0]; auIn.value = ''; if(!f) return; try{ await audioStartFile(f); buildPanel(); }catch(e){ auMsg('Couldn\u2019t play that file (' + (e.message || e) + ').'); } };
+  sec.querySelector('#auStop').onclick = ()=>{ audioStop(); buildPanel(); };
+  const pulse = sec.querySelector('#auPulse');
+  if(pulse) pulse.onclick = e=>{ e.preventDefault(); addAudioPulse(); buildPanel(); saveHashSoon(); };
+  sec.appendChild(sliderRow(['audioSens','Audio sensitivity',0,1,.01,.5], SETTINGS, saveSettings));
   sec.querySelector('#moAdd').onchange = e=>{
     const info = tgtInfo(S.scene, e.target.value); if(!info) return;
     const [wave, cyc, amt] = info.def;

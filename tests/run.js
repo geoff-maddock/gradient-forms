@@ -469,6 +469,39 @@ section('shortcuts');
   ok(/id="helpBtn"/.test(html) && !/<kbd>space<\/kbd> play\/pause/.test(html), 'the sidebar has a shortcuts button instead of the dense list');
 }
 
+/* 23. audio-reactive motion (synthetic spectra) */
+section('audio');
+{
+  const c = {console, SETTINGS: {audioSens: .5}, recording: null};
+  vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const AUDIO_BANDS'), script.indexOf('async function audioConnect')) +
+    ';globalThis.A = {AUDIO, bandsFromSpectrum, audioStep, audioWave, audioActive};', c);
+  const A = c.A, N = 1024, sr = 48000, fft = 2048, hz = sr / fft;
+  const spectrum = (lo, hi, v = 230) => { const f = new Uint8Array(N); for (let i = 0; i < N; i++) { const fr = i * hz; if (fr >= lo && fr <= hi) f[i] = v; } return f; };
+  let b = A.bandsFromSpectrum(spectrum(40, 120), sr, fft);
+  ok(b.bass > .5 && b.mid < .05 && b.treble < .05, `a low tone lands in the bass band (bass ${b.bass.toFixed(2)})`);
+  b = A.bandsFromSpectrum(spectrum(3000, 6000), sr, fft);
+  ok(b.treble > .3 && b.bass < .05 && b.mid < .05, `a high tone lands in the treble band (treble ${b.treble.toFixed(2)})`);
+  ok(A.audioWave('aBass') === 0 && !A.audioActive(), 'with no audio running, audio waves are silent');
+  // fake analyser: quiet, then a bass hit, then quiet again
+  let frame = spectrum(40, 120, 30);
+  A.AUDIO.analyser = {fftSize: fft, getByteFrequencyData: d => d.set(frame)}; A.AUDIO.ctx = {sampleRate: sr}; A.AUDIO.data = new Uint8Array(N);
+  let t = 1000; const step = n => { for (let i = 0; i < n; i++) { t += 16; A.audioStep(t); } };
+  step(60); const quietOnset = A.AUDIO.onset;
+  frame = spectrum(40, 120, 240); step(1);
+  ok(A.AUDIO.onset > .9 && quietOnset < .5, 'a sudden bass jump fires a beat hit');
+  step(20);
+  ok(A.AUDIO.bass > .7 && A.AUDIO.bass <= 1, `loud bass reads near the top, never above 1 (${A.AUDIO.bass.toFixed(2)})`);
+  ok(A.audioWave('aBass') === A.AUDIO.bass && A.audioWave('aOnset') === A.AUDIO.onset, 'audio waves read the live envelopes');
+  frame = spectrum(40, 120, 0); step(60);
+  ok(A.AUDIO.bass < .1 && A.AUDIO.onset < .05, 'silence brings the envelopes and beat pulse back down');
+  c.recording = {}; frame = spectrum(40, 120, 240); step(10);
+  ok(A.audioWave('aBass') === 0, 'audio is silent while exporting, so loops stay seamless');
+  c.recording = null; A.AUDIO.analyser = null; step(1);
+  ok(A.AUDIO.bass === 0 && !A.audioActive(), 'stopping clears the envelopes');
+  ok(/aBass:'Audio: bass'/.test(script) && /'aOnset'\]\)/.test(script), 'the audio waves appear in the wave list as 0–1 waves');
+}
+
 /* 18. short share links (async, so run after the synchronous checks) */
 const linkTests = (async () => {
   section('share links');
