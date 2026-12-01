@@ -201,6 +201,7 @@ function buildPanel(){
   const h = document.createElement('div'); h.className='hint';
   h.innerHTML = 'Every motion is a whole number of cycles per loop, so the loop is always seamless. <b>Export…</b> renders whole loops to MP4, WebM or an animated GIF at any size.';
   s5.appendChild(h);
+  buildLiveSection();
   buildLibrarySection();
   drawStrip();
   syncCollapseBtn();
