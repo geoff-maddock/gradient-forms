@@ -329,5 +329,39 @@ section('oklab');
   ok(/uPalSpace/.test(script) && /oklabToSrgb/.test(script), 'the shader blends in OKLab when asked');
 }
 
+/* 16. Randomise with locks */
+section('randomise');
+{
+  const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c);
+  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + fnSource('randomPalette') + fnSource('randomise') +
+    `\n;const rr = (a,b)=>a+Math.random()*(b-a); let flashed = ''; function cancelMorph(){} function buildPanel(){} function saveHash(){} function flash(sel, t){ flashed = t; }
+    globalThis.Z = {randomise, SETTINGS, stateFromEntry, BANKS, motionFromSet, setS(st){ S = st; }, get S(){ return S; }, get flashed(){ return flashed; }};`, c);
+  const Z = c.Z, fresh = id => { const st = Z.stateFromEntry(Z.BANKS[id][0], 0); st.mo = Z.motionFromSet(id, 0, false); Z.setS(st); return st; };
+  const snap = st => JSON.stringify({p: st.p, seed: st.g.seed, pal: st.pal, mo: st.mo, text: st.text});
+  Object.assign(Z.SETTINGS.keep, {form: false, colour: true, motion: true, text: true});
+  let st = fresh('petalVortex'), pal0 = JSON.stringify(st.pal), p0 = JSON.stringify(st.p);
+  Z.randomise();
+  ok(JSON.stringify(st.pal) === pal0 && JSON.stringify(st.p) !== p0, 'colour kept: palette untouched, form changes');
+  Object.assign(Z.SETTINGS.keep, {form: true, colour: false});
+  st = fresh('petalVortex'); p0 = JSON.stringify(st.p); const seed0 = st.g.seed; pal0 = JSON.stringify(st.pal);
+  Z.randomise();
+  ok(JSON.stringify(st.p) === p0 && st.g.seed === seed0 && JSON.stringify(st.pal) !== pal0, 'form kept: parameters and seed untouched, palette changes');
+  Object.assign(Z.SETTINGS.keep, {form: true, colour: true, motion: false});
+  st = fresh('petalVortex'); Z.randomise();
+  ok(st.mo.on && st.mo.set !== 0, `motion unlocked: switches to another motion set (${st.mo.set}) and turns it on`);
+  Object.assign(Z.SETTINGS.keep, {form: true, colour: true, motion: true, text: false});
+  st = fresh('textBloom'); const font0 = st.text.font, str0 = st.text.str; let changed = false;
+  for (let i = 0; i < 12 && !changed; i++) { Z.randomise(); changed = st.text.font !== font0; }
+  ok(changed && st.text.str === str0, 'text unlocked: font changes, the words stay');
+  Object.assign(Z.SETTINGS.keep, {form: true, colour: true, motion: true, text: true});
+  st = fresh('petalVortex'); const before = snap(st);
+  ok(Z.randomise() === false && snap(st) === before && Z.flashed === 'All kept', 'everything kept: nothing changes and the button says so');
+  Object.assign(Z.SETTINGS.keep, {form: false}); Z.SETTINGS.variation = 0;
+  st = fresh('petalVortex'); const preset = Object.assign({}, st.p); Z.randomise();
+  const steps = Object.fromEntries(R.SCENES.petalVortex.params.map(d => [d[0], d[4]]));
+  ok(Object.keys(preset).every(k => Math.abs(st.p[k] - preset[k]) <= steps[k] / 2 + 1e-9), 'variation 0: parameters stay on the preset (to the slider step)');
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);
