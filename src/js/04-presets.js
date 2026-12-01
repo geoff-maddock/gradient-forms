@@ -181,5 +181,11 @@ const PRESETS = [
   p:{freq:60,rough:.6,hard:.15,steps:200,grad:.1,evolve:2.2,tilt:0},
   g:{loop:21,palCycles:1,palScale:.8,grain:.03,stopSoft:.7},
   pal:{mode:1,stops:['#ff1a8a','#ff9a4a','#8a1030','#e0a0a0','#40a060','#ffd0e0','#c80060']},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}}, {name:'Shockwave rings', scene:'jaggedRings',
+  p:{fold:4,rings:10,gamma:.55,flowCycles:2,pulse:.25,pulseCycles:4,jag:.4,jagFreq:60,jagGrow:.8,jagSharp:1.4,jagRadial:8,jagEvolve:2,
+     lobes:4,lobeOut:0,lobeIn:-.35,lobeSharp:2,lobeCycles:0,duty:.5,soft:.01,beats:8,kickDecay:6,kickJag:.4,kickZoom:.15,
+     twist:0,spinCycles:0,inkShift:0,ringShift:0,radShift:0},
+  g:{loop:16,palCycles:0,palScale:1,grain:.02,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#ffffff','#000000']},
   bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];

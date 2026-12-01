@@ -1132,6 +1132,60 @@ vec3 image(vec2 p){
   float g = n*1.6 + y*u_grad;
   return pal(g*uPalScale + uPhase*uPalCycles);
 }`
+},jaggedRings: {
+  name:'Jagged rings', kind:'2d',
+  params:[
+    ['fold','Mirror folds (0 = off)',0,16,1,4,I], ['rings','Rings',2,40,.1,9], ['gamma','Ring spacing (low = dense centre)',.2,1.6,.01,.6],
+    ['flowCycles','Ring flow / loop (+ = outward)',-12,12,1,2,I], ['pulse','Ring pulse',0,.8,.01,.25], ['pulseCycles','Ring pulses / loop',0,16,1,4,I],
+    ['jag','Spike length',0,1.5,.01,.55], ['jagFreq','Spikes around',4,160,1,60], ['jagGrow','Spike growth outward',0,2,.01,1],
+    ['jagSharp','Spike sharpness',.5,6,.01,1.4], ['jagRadial','Spike change per ring',0,24,.01,8], ['jagEvolve','Spike flicker / loop',0,8,1,2,I],
+    ['lobes','Star points',0,24,1,8,I], ['lobeOut','Star depth (outer rings)',0,1,.01,0], ['lobeIn','Centre shaping',-.6,.6,.01,.25],
+    ['lobeSharp','Star sharpness',1,8,.01,2], ['lobeCycles','Star pulses / loop',0,8,1,0,I],
+    ['duty','White band width',.1,.9,.01,.5], ['soft','Edge softness',0,.2,.001,.01],
+    ['beats','Beats / loop',0,32,1,0,I], ['kickDecay','Beat decay',1,20,.1,6], ['kickJag','Beat: spike burst',0,1.5,.01,.4], ['kickZoom','Beat: ring push',0,1,.01,.15],
+    ['twist','Twist',-3,3,.01,0], ['spinCycles','Spin turns / loop',-4,4,1,0,I],
+    ['inkShift','Colour offset',0,1,.005,0], ['ringShift','Colour per ring',0,1,.005,0], ['radShift','Colour by radius',0,2,.01,0],
+  ],
+  glsl: `
+// Op-art shockwave: concentric bands with saw-toothed edges in a mirrored kaleidoscope.
+// Spikes are separate triangular teeth along the (mirrored, so seamless) sector angle: each tooth
+// has its own height and width, rows of teeth cross-fade outward so every ring differs, and the
+// heights flicker a whole number of times per loop.
+float toothRow(float x, float row){
+  float i = floor(x), f = fract(x);
+  float h1 = hash12(vec2(i, row)), h2 = hash12(vec2(i + 17.3, row + 3.1));
+  float evo = floor(u_jagEvolve + .5);
+  float h = evo > 0. ? .5 + .5*sin(TAU*h1 + T*evo*(h2 > .5 ? 1. : -1.)) : h1;
+  float w = .35 + .65*h2;                           // tooth width as a share of its cell
+  float tri = 1. - abs(2.*f - 1.);                  // 0 at the cell edges, 1 at the tip
+  return h*pow(clamp((tri - (1. - w))/w, 0., 1.), u_jagSharp);
+}
+float ringSpikes(float a, float rr){
+  float x = a*u_jagFreq/TAU, y = rr*u_jagRadial, j = floor(y), fy = smoothstep(0., 1., fract(y));
+  float s = mix(toothRow(x, j), toothRow(x, j + 1.), fy);
+  s += .5*mix(toothRow(x*2.7 + 5.3, j + 40.), toothRow(x*2.7 + 5.3, j + 41.), fy);
+  return (s - .3)*1.6;                              // teeth point both ways
+}
+vec3 image(vec2 p){
+  float r = length(p), a = atan(p.y, p.x) + T*u_spinCycles + u_twist*r;
+  float N = floor(u_fold + .5), sec = TAU/max(N, 1.);
+  float af = N >= 1. ? abs(mod(a + sec*.5, sec) - sec*.5) : abs(mod(a + PI, TAU) - PI);   // mirrored sector angle
+  float kick = u_beats > .5 ? exp(-fract(uPhase*u_beats)*u_kickDecay) : 0.;
+  // star points push rings outward along narrow angular peaks; centre shaping lobes the inner rings
+  float lob = .5 + .5*cos(floor(u_lobes + .5)*af);
+  float starAmt = u_lobeOut*(u_lobeCycles > .5 ? .5 + .5*sin(T*u_lobeCycles) : 1.);
+  float rs = r*(1. - starAmt*min(r, 1.5)*pow(lob, u_lobeSharp) + u_lobeIn*exp(-r*3.)*(lob - .5));
+  rs = max(rs, 0.);
+  // ring coordinate: one unit per band, denser towards the centre for gamma < 1
+  float dens = u_rings*(1. + u_pulse*sin(T*u_pulseCycles));
+  float u = pow(rs, u_gamma)*dens - uPhase*u_flowCycles - kick*u_kickZoom*2.;
+  u += (u_jag + kick*u_kickJag)*pow(rs, u_jagGrow)*ringSpikes(af, rs);
+  float w = fwidth(u)*.75 + u_soft;
+  float e = abs(fract(u) - .5);
+  float white = 1. - smoothstep(u_duty*.5 - w, u_duty*.5 + w, e);
+  float k = (u_inkShift + floor(u)*u_ringShift + r*u_radShift)*uPalScale + uPhase*uPalCycles;
+  return mix(pal(k + .5), pal(k), white);
+}`
 },
 };
 

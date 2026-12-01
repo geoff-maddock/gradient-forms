@@ -250,6 +250,14 @@ const MOTION_DEFS = {
     'Spin | m.roll ramp 1 6.2832; m.zoom sin 2 .1',
     'Kaleido | m.kal hold 1 8; m.hue ramp 1 1',
   ],
+  jaggedRings:[
+    'Shockwave | p.jag kick 8 .2; m.zoom kick 8 .05',
+    'Breathe | p.rings sin 2 .06; p.lobeIn sin 1 .2',
+    'Star pulse | p.lobeOut swell 4 .35',
+    'Fold steps | p.fold step 4 .4',
+    'Invert flash | p.inkShift gate 4 .5',
+    'Spin & swirl | m.roll ramp 1 6.2832; m.swirl sin 1 .8',
+  ],
   textEcho:[
     'Fan sweep | p.angle sin 1 .1',
     'Accordion | p.spacing sin 2 .25',
