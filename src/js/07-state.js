@@ -39,6 +39,9 @@ try{ USER = JSON.parse(localStorage.getItem(USER_KEY) || '{}') || {}; }catch(e){
 function saveUser(){ try{ localStorage.setItem(USER_KEY, JSON.stringify(USER)); return true; }catch(e){ return false; } }
 let SETTINGS = {morph:false, morphDur:2};
 try{ Object.assign(SETTINGS, JSON.parse(localStorage.getItem(SET_KEY) || '{}')); }catch(e){}
+// Randomise: which groups to keep, and how far to move from the preset (0.5 = the original behaviour)
+SETTINGS.keep = Object.assign({form:false, colour:false, motion:true, text:true}, SETTINGS.keep);
+if(!(SETTINGS.variation >= 0)) SETTINGS.variation = .5;
 function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(SETTINGS)); }catch(e){} }
 function bankList(scene){ return BANKS[scene].concat((USER[scene] || []).map(u=>Object.assign({}, u, {scene, user:true}))); }
 function currentEntry(){ const L = bankList(S.scene); return L[Math.max(0, Math.min(L.length - 1, S.bank|0))]; }

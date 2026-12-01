@@ -72,20 +72,37 @@ function randomPalette(){
     S.pal.c = [1,1,1].map(()=>[.5,1,1,1,2][Math.floor(Math.random()*5)]); S.pal.d = [rr(0,1),rr(0,1),rr(0,1)];
   }
 }
+// Randomise every group that isn't kept (SETTINGS.keep): form (parameters and seed), colour
+// (palette), motion (a different motion set, switched on) and text (font and spacing).
+// Variation scales how far form parameters move from the preset. Returns false when everything is kept.
 function randomise(){
+  const keep = SETTINGS.keep, sc = SCENES[S.scene];
+  const doForm = !keep.form, doColour = !keep.colour, doMotion = !keep.motion && motionList(S.scene).length > 1, doText = !keep.text && !!sc.text;
+  if(!doForm && !doColour && !doMotion && !doText){ flash('#rnd', 'All kept'); return false; }
   cancelMorph();
-  const sc = SCENES[S.scene], ce = currentEntry(), base = ce ? Object.assign(defaultsFor(S.scene), ce.p) : defaultsFor(S.scene);
-  for(const [id,,min,max,step,,type] of sc.params){
-    if(type===B){ if(Math.random()<.3) S.p[id] = Math.random()<.5?0:1; continue; }
-    // stay near the preset so the result keeps the look, with occasional big jumps
-    const span = (max-min)*(Math.random()<.2 ? .5 : .18);
-    let v = base[id] + rr(-span, span);
-    v = Math.max(min, Math.min(max, Math.round(v/step)*step));
-    S.p[id] = v;
+  if(doForm){
+    const ce = currentEntry(), base = ce ? Object.assign(defaultsFor(S.scene), ce.p) : defaultsFor(S.scene), v = Math.max(0, Math.min(1, +SETTINGS.variation));
+    for(const [id,,min,max,step,,type] of sc.params){
+      if(type===B){ if(Math.random() < .6*v) S.p[id] = Math.random()<.5?0:1; continue; }
+      // stay near the preset so the result keeps the look, with occasional big jumps
+      const span = (max-min)*(Math.random()<.2 ? v : .36*v);
+      let x = base[id] + rr(-span, span);
+      S.p[id] = Math.max(min, Math.min(max, Math.round(x/step)*step));
+    }
+    S.g.seed = Math.floor(Math.random()*100);
   }
-  randomPalette();
-  S.g.seed = Math.floor(Math.random()*100);
+  if(doColour) randomPalette();
+  if(doMotion){
+    const n = motionList(S.scene).length, cur = S.mo ? S.mo.set|0 : -1;
+    let i = Math.floor(Math.random()*(n - 1)); if(i >= cur) i++;   // a different set
+    S.mo = motionFromSet(S.scene, i, true); moFade = null;
+  }
+  if(doText){
+    S.text.font = TEXT_FONTS[Math.floor(Math.random()*TEXT_FONTS.length)];
+    S.text.track = Math.round(rr(-.03, .18)*200)/200;
+  }
   buildPanel(); saveHash();
+  return true;
 }
 
 /* URL hash persistence */

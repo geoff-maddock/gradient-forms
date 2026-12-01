@@ -91,6 +91,13 @@ function buildPanel(){
     <div class="sec btns"><button id="undo" title="Undo (Ctrl+Z / ⌘Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z / ⌘⇧Z)">Redo</button><button id="rnd">Randomise</button><button id="rndPal">Random palette</button><button id="reset">Reset</button><button id="share">Copy link</button><button id="json">Copy JSON</button><button id="collapse" title="Collapse or expand every section below">Collapse all</button></div>`;
   panel.appendChild(head);
   head.querySelector('#rnd').onclick = randomise;
+  // what Randomise keeps: toggles (remembered across visits) and how far it moves the form
+  const keepRow = document.createElement('div'); keepRow.className = 'sec keepRow';
+  const groups = [['form','Form'], ['colour','Colour'], ['motion','Motion']].concat(sc.text ? [['text','Text']] : []);
+  keepRow.innerHTML = `<span class="hint">Randomise keeps</span><div class="seg">${groups.map(([k, t])=>`<button data-k="${k}" class="${SETTINGS.keep[k] ? 'on' : ''}" title="${SETTINGS.keep[k] ? 'Kept: Randomise leaves' : 'Randomise changes'} the ${t.toLowerCase()}">${SETTINGS.keep[k] ? '🔒 ' : ''}${t}</button>`).join('')}</div>`;
+  keepRow.querySelectorAll('button').forEach(b=>b.onclick = ()=>{ SETTINGS.keep[b.dataset.k] = !SETTINGS.keep[b.dataset.k]; saveSettings(); buildPanel(); });
+  keepRow.appendChild(sliderRow(['variation','Variation',0,1,.01,.5], SETTINGS, saveSettings));
+  head.appendChild(keepRow);
   head.querySelector('#rndPal').onclick = ()=>{ randomPalette(); buildPanel(); saveHash(); };
   head.querySelector('#reset').onclick = ()=>loadBank(S.bank|0, {instant:true});
   head.querySelector('#share').onclick = ()=>{ saveHash(); copyText(location.href,'#share'); };
