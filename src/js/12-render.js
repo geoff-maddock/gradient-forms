@@ -255,7 +255,7 @@ function trackFrame(rawDt, now, drew){
 }
 function statusText(){
   let t = (phase*masterLoop()).toFixed(2) + ' / ' + masterLoop().toFixed(2) + 's';
-  if(SETTINGS.showFps) t += playing && fpsNow ? ` · ${Math.round(fpsNow)} fps` : ' · paused';
+  if(SETTINGS.showFps) t += !playing ? ' · paused' : fpsNow ? ` · ${Math.round(fpsNow)} fps` : ' · … fps';   // '…' while the first frames are measured
   if(autoRes()) t += ` · ${AUTO_STEPS[autoIdx]}×`;
   return t;
 }
