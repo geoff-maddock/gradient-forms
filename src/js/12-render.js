@@ -129,7 +129,7 @@ function tick(now){
   const dt = Math.min(.1, (now - lastNow)/1000); lastNow = now;
   stepMorph(now); stepMotion(now);
   if(playing && !recording) phase = (phase + dt/masterLoop()) % 1;
-  if(!recording){
+  if(!recording && glReady()){
     const busy = playing || morph || moFade || (moGain > 0 && moGain < 1);
     const sig = busy ? '' : frameSig();
     if(busy || sig !== lastSig){
