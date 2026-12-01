@@ -27,7 +27,13 @@ async function saveFile(filename, blob){
   setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
   return 'saved';
 }
-function fileBase(){ const ce = currentEntry(); return (SCENES[S.scene].name + '-' + (ce ? ce.name : 'custom')).toLowerCase().replace(/[^a-z0-9]+/g,'-'); }
+// file names: the scene's name for a named layered scene, else visualizer + preset (once, when they match)
+function fileBase(){
+  let parts;
+  if(layered()){ const scn = sceneList()[CUR_SCENE]; parts = scn ? [scn.name] : LAYERS.filter(l=>l.on).map(l=>SCENES[l.st.scene].name); }
+  else { const ce = currentEntry(), vis = SCENES[S.scene].name, pre = ce ? ce.name : 'custom'; parts = pre.toLowerCase() === vis.toLowerCase() ? [vis] : [vis, pre]; }
+  return parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'gradient-forms';
+}
 function savePNG(){
   draw(phase, performance.now()/1000);
   canvas.toBlob(b=>saveFile(fileBase()+'.png', b), 'image/png');

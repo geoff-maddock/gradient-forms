@@ -15,6 +15,7 @@
   #presets li.on{background:#232838;color:#fff}
   #presets li.hdr{cursor:default;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:12px 8px 4px}
   #presets li.hdr:hover{background:none}
+  #libText{width:100%;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:11px ui-monospace,monospace;resize:vertical;margin:4px 0 0}
   #tStr{width:100%;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:14px ui-sans-serif,system-ui,sans-serif;resize:vertical;margin:4px 0 6px}
   #presets li small{color:var(--muted);font-size:10px;font-family:ui-monospace,monospace}
   main{display:flex;flex-direction:column;min-width:0;min-height:0}

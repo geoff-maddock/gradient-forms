@@ -32,12 +32,13 @@ function exportPlan(){
   const repeats = EXP.format==='gif' ? 1 : EXP.repeats;
   return {fps, perLoop, total: perLoop*repeats, seconds: perLoop*repeats/fps, ...exportSize()};
 }
-const gifBytesPerPx = {ordered:.8, diffuse:.85, none:.5};  // refined after each GIF export
+const gifBytesPerPx = {ordered:.5, diffuse:.55, none:.32};  // starting guesses (two real ordered exports: .49 and .53), refined after each GIF export
 function fmtBytes(b){ return b > 1e6 ? (b/1e6).toFixed(b>1e8?0:1)+' MB' : Math.round(b/1e3)+' KB'; }
 
 function buildExportDialog(){
   const plan = exportPlan(), gif = EXP.format==='gif';
-  const sizes = gif ? [240,320,400,480,540,640,720,800] : [480,720,960,1280,1440,1920,2160,2560,3840];
+  const cur = gif ? EXP.gifLong : EXP.long;   // the current size is always listed, so the menu shows what will be exported
+  const sizes = [...new Set((gif ? [240,320,360,400,480,540,640,720,800] : [480,720,960,1280,1440,1920,2160,2560,3840]).concat(cur))].sort((a, b)=>a - b);
   const sizeOpts = sizes.map(L=>{ const s = S.aspect<=1 ? {w:even(L*S.aspect),h:even(L)} : {w:even(L),h:even(L/S.aspect)}; return `<option value="${L}" ${L===(gif?EXP.gifLong:EXP.long)?'selected':''}>${s.w} × ${s.h}</option>`; }).join('');
   const fpsList = gif ? [10,12,15,20,25,30] : [24,25,30,50,60];
   const estBytes = gif ? plan.w*plan.h*plan.total*gifBytesPerPx[EXP.dither] : EXP.mbps*1e6/8*plan.seconds;
