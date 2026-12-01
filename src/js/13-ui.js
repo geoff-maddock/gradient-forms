@@ -65,19 +65,21 @@ function collapseAll(){
   for(const d of ds){ d.open = open; mem[d.dataset.title] = open; }
   saveSettings(); syncCollapseBtn();
 }
-function palJS(t){
-  const P = S.pal;
-  if(P.mode===0) return [0,1,2].map(i=>Math.max(0,Math.min(1, P.a[i] + P.b[i]*Math.cos(2*Math.PI*(P.c[i]*t + P.d[i])))));
-  const st = P.stops.map(hex2rgb), n = st.length;
-  let x = ((t%1)+1)%1*n, i = Math.floor(x), f = x - i; const sm = f*f*(3-2*f); f = f + (sm-f)*S.g.stopSoft;
-  const a = st[i%n], b = st[(i+1)%n]; return a.map((v,k)=>v+(b[k]-v)*f);
-}
+const palJS = t => palSample(S.pal, S.g.stopSoft, t);   // the current look's palette
 function drawStrip(){
   const cv = document.getElementById('palStrip'); if(!cv) return;
   cv.width = 300; cv.height = 1; const c = cv.getContext('2d');
   for(let x=0;x<300;x++){ c.fillStyle = rgb2hex(palJS(x/300)); c.fillRect(x,0,1,1); }
 }
 
+// library controls shared by presets, motion sets and scenes
+// two-step delete: the first click arms the button (red "Confirm" for 5 s), the second runs onConfirm
+function confirmDelete(btn, onConfirm){
+  if(btn.dataset.armed === '1'){ onConfirm(); return; }
+  btn.dataset.armed = '1'; btn.textContent = 'Confirm'; btn.classList.add('danger');
+  setTimeout(()=>{ btn.dataset.armed = ''; btn.textContent = 'Delete'; btn.classList.remove('danger'); }, 5000);
+}
+const saveOnEnter = (input, button)=> input.addEventListener('keydown', e=>{ if(e.key === 'Enter') button.click(); });
 function esc(t){ return String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function buildPanel(){
   panel.innerHTML = '';
@@ -275,7 +277,7 @@ function buildBankSection(){
     buildPresetList(); buildPanel(); saveHash();
     if(!ok){ const m = document.getElementById('pMsg'); if(m) m.textContent = 'Saved for this session only: this browser is blocking storage.'; }
   };
-  sec.querySelector('#pName').addEventListener('keydown', e=>{ if(e.key==='Enter') sec.querySelector('#pSave').click(); });
+  saveOnEnter(sec.querySelector('#pName'), sec.querySelector('#pSave'));
   sec.querySelector('#pOver').onclick = ()=>{
     const e = L[cur]; if(!e || !e.user) return;
     const ui = cur - BANKS[S.scene].length;
@@ -283,10 +285,10 @@ function buildBankSection(){
   };
   sec.querySelector('#pDel').onclick = ()=>{
     const e = L[cur]; if(!e || !e.user) return;
-    const btn = sec.querySelector('#pDel');
-    if(btn.dataset.armed !== '1'){ btn.dataset.armed = '1'; btn.textContent = 'Confirm'; btn.classList.add('danger'); setTimeout(()=>{ btn.dataset.armed=''; btn.textContent='Delete'; btn.classList.remove('danger'); }, 5000); return; }
-    USER[S.scene].splice(cur - BANKS[S.scene].length, 1); saveUser();
-    loadBank(Math.max(0, cur - 1), {instant:true});   // show the preset that is now selected, not the deleted one's look
+    confirmDelete(sec.querySelector('#pDel'), ()=>{
+      USER[S.scene].splice(cur - BANKS[S.scene].length, 1); saveUser();
+      loadBank(Math.max(0, cur - 1), {instant:true});   // show the preset that is now selected, not the deleted one's look
+    });
   };
 }
 function buildTextSection(){

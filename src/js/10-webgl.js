@@ -8,15 +8,21 @@ const errBox = document.getElementById('err');
 if(!gl){ errBox.style.display='block'; errBox.textContent='WebGL2 is not available in this browser, so nothing can be drawn. Presets, settings and links still work. Try a current version of Chrome, Edge, Firefox or Safari, and check that hardware acceleration is on.'; }
 const VS = `#version 300 es
 in vec2 pos; void main(){ gl_Position = vec4(pos,0.,1.); }`;
-let quad = null;
+let quad = null, quadVAO = null;
 let glLost = false;   // true between webglcontextlost and webglcontextrestored (see 12b-context.js)
 const glReady = ()=> !!gl && !glLost;
 const progCache = {};
+// one triangle covering the screen; every pass draws it, so its vertex setup lives in a VAO
 function initGLResources(){
   quad = gl.createBuffer();
+  quadVAO = gl.createVertexArray();
+  gl.bindVertexArray(quadVAO);
   gl.bindBuffer(gl.ARRAY_BUFFER, quad);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 }
+const bindQuad = ()=> gl.bindVertexArray(quadVAO);
 if(gl) initGLResources();
 
 function buildSource(id){

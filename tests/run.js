@@ -19,7 +19,15 @@ try { new vm.Script(script, {filename: 'dist/index.html'}); ok(true); } catch (e
 /* 2. data: everything before the WebGL section runs in Node with a few stubs */
 section('data');
 const cut = script.indexOf('/* ============================================================================\n   WebGL');
-const morphKind = script.slice(script.indexOf('function morphKind'), script.indexOf('function palSample'));
+// a top-level function's full source, found by matching braces
+function fnSource(name) {
+  const i = script.indexOf('function ' + name + '('); if (i < 0) return '';
+  for (let k = script.indexOf('{', i), depth = 0; k < script.length; k++) {
+    if (script[k] === '{') depth++; else if (script[k] === '}' && --depth === 0) return script.slice(i, k + 1) + '\n';
+  }
+  return '';
+}
+const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
@@ -222,6 +230,17 @@ section('draw state');
     const b = body(fn) || '';
     ok(!/(^|[^\w.])S\./.test(b), `${fn} reads its state argument, not the global S`);
   }
+}
+
+/* 11. shared helpers stay shared */
+section('no duplication');
+{
+  const count = re => (script.match(re) || []).length;
+  ok(count(/function palSample\(/g) === 1 && count(/function palJS\(/g) === 0, 'one palette sampler');
+  ok(count(/gl\.createProgram\(\)/g) === 2, 'programs are created only by startProgram and quadProgram');
+  ok(count(/vertexAttribPointer\(/g) === 1, 'the fullscreen triangle is set up once, in its VAO');
+  ok(count(/dataset\.armed = '1'/g) === 1, 'one two-step delete helper');
+  ok(count(/key === 'Enter'/g) + count(/key==='Enter'/g) === 1, 'one save-on-Enter helper');
 }
 
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);

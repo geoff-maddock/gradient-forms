@@ -163,16 +163,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  if(compProg) return compProg;
-  const pr = gl.createProgram();
-  gl.attachShader(pr, compile(gl.VERTEX_SHADER, VS));
-  gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, COMP_FS));
-  gl.bindAttribLocation(pr, 0, 'pos');
-  gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-  const loc = {};
-  for(const n of ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr']) loc[n] = gl.getUniformLocation(pr, n);
-  return compProg = {pr, loc};
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 function ensureFBSet(arr, n, w, h){
@@ -198,7 +189,7 @@ function compositeLayer(L, baseTex, first){
   const {pr, loc} = getCompositor();
   gl.useProgram(pr);
   gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  bindQuad();
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, layerFBs[0].tex);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, baseTex || layerFBs[0].tex);
   gl.uniform1i(loc.uLayer, 1); gl.uniform1i(loc.uBase, 2);
@@ -289,7 +280,7 @@ function buildLayersSection(){
     buildPanel();
     if(!ok){ const m = document.getElementById('scMsg'); if(m) m.textContent = 'Saved for this session only: this browser is blocking storage.'; }
   };
-  sec.querySelector('#scName').addEventListener('keydown', e=>{ if(e.key === 'Enter') sec.querySelector('#scSave').click(); });
+  saveOnEnter(sec.querySelector('#scName'), sec.querySelector('#scSave'));
   sec.querySelector('#scOver').onclick = ()=>{
     const e = scn[CUR_SCENE]; if(!e || !e.user) return;
     USER_SCN[CUR_SCENE - SCENE_DEFS.length] = snap(e.name); saveUserScn();
@@ -297,9 +288,7 @@ function buildLayersSection(){
   };
   sec.querySelector('#scDel').onclick = ()=>{
     const e = scn[CUR_SCENE]; if(!e || !e.user) return;
-    const btn = sec.querySelector('#scDel');
-    if(btn.dataset.armed !== '1'){ btn.dataset.armed = '1'; btn.textContent = 'Confirm'; btn.classList.add('danger'); setTimeout(()=>{ btn.dataset.armed = ''; btn.textContent = 'Delete'; btn.classList.remove('danger'); }, 5000); return; }
-    USER_SCN.splice(CUR_SCENE - SCENE_DEFS.length, 1); saveUserScn(); CUR_SCENE = -1; buildPanel();
+    confirmDelete(sec.querySelector('#scDel'), ()=>{ USER_SCN.splice(CUR_SCENE - SCENE_DEFS.length, 1); saveUserScn(); CUR_SCENE = -1; buildPanel(); });
   };
   const flat = sec.querySelector('#lyFlat');
   if(flat) flat.onclick = ()=>{ const st = S; CUR_SCENE = -1; setLayers([newLayer(st, BOTTOM)], 0); };

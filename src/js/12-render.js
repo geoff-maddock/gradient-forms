@@ -11,6 +11,15 @@ function compile(type, src){
   if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw shaderError(s, src);
   return s;
 }
+// a small fullscreen-triangle program with the named uniforms looked up
+function quadProgram(fs, names){
+  const pr = gl.createProgram();
+  gl.attachShader(pr, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, fs));
+  gl.bindAttribLocation(pr, 0, 'pos'); gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+  const loc = {}; for(const n of names) loc[n] = gl.getUniformLocation(pr, n);
+  return {pr, loc};
+}
 
 /* Scene programs compile in the background. The first visit to a visualizer starts its compile
    and the last picture stays up (with a "Compiling shaders" badge) until it's ready, instead of
@@ -114,7 +123,7 @@ function drawSceneRaw(st, ph, now, matte){
   const {pr, loc} = P, sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(st.g, GLOBAL, M.g, true), ep = motionApply(st.p, sc.params, M.p);
   gl.viewport(0, 0, viewW(), viewH());
   gl.useProgram(pr);
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  bindQuad();
   const f = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1f(loc[n], v); };
   const v3 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform3fv(loc[n], v); };
   const i1 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1i(loc[n], v); };
@@ -163,16 +172,10 @@ function drawScene(st, ph, now){
   ensureFBSet(matteFBs, 2, w, h);
   for(let k = 0; k < 2; k++){ gl.bindFramebuffer(gl.FRAMEBUFFER, matteFBs[k].fb); drawSceneRaw(st, ph, now, k); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-  if(!matteProg){
-    const pr = gl.createProgram();
-    gl.attachShader(pr, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, MATTE_FS));
-    gl.bindAttribLocation(pr, 0, 'pos'); gl.linkProgram(pr);
-    if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
-    matteProg = {pr, loc:{uA:gl.getUniformLocation(pr, 'uA'), uB:gl.getUniformLocation(pr, 'uB'), uRes:gl.getUniformLocation(pr, 'uRes'), uOpaque:gl.getUniformLocation(pr, 'uOpaque')}};
-  }
+  if(!matteProg) matteProg = quadProgram(MATTE_FS, ['uA', 'uB', 'uRes', 'uOpaque']);
   const {pr, loc} = matteProg;
   gl.useProgram(pr); gl.viewport(0, 0, w, h);
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  bindQuad();
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, matteFBs[0].tex);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, matteFBs[1].tex);
   gl.uniform1i(loc.uA, 1); gl.uniform1i(loc.uB, 2); gl.uniform2f(loc.uRes, w, h);
