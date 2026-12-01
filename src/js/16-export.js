@@ -1,0 +1,217 @@
+/* ============================================================================
+   Export: MP4 / WebM via WebCodecs (frame-exact, offline) and animated GIF
+   ========================================================================== */
+/* @inline lib/gif-encoder.js */
+const MUXERS = {
+  mp4:  {url:'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.2/build/mp4-muxer.js',   global:'Mp4Muxer'},
+  webm: {url:'https://cdn.jsdelivr.net/npm/webm-muxer@5.1.4/build/webm-muxer.js', global:'WebMMuxer'},
+};
+const scriptLoads = {};
+function loadScript(src){
+  if(!scriptLoads[src]) scriptLoads[src] = new Promise((res, rej)=>{
+    const s = document.createElement('script'); s.src = src; s.onload = res;
+    s.onerror = ()=>{ delete scriptLoads[src]; rej(new Error('Could not load the video muxer. Check the network connection and try again.')); };
+    document.head.appendChild(s);
+  });
+  return scriptLoads[src];
+}
+const hasWebCodecs = typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
+const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global' };
+const expEl = document.getElementById('exp');
+const yieldUI = ()=>new Promise(r=>setTimeout(r, 0));
+const even = v => Math.max(2, Math.round(v/2)*2);
+
+function exportSize(){
+  const long = EXP.format==='gif' ? EXP.gifLong : EXP.long, ar = S.aspect;
+  return ar <= 1 ? {w: even(long*ar), h: even(long)} : {w: even(long), h: even(long/ar)};
+}
+function exportPlan(){
+  const fps = EXP.format==='gif' ? EXP.gifFps : EXP.fps;
+  const loopSec = masterLoop() / (EXP.format==='gif' ? EXP.gifSpeed : EXP.speed);
+  const perLoop = Math.max(2, Math.round(loopSec*fps));
+  const repeats = EXP.format==='gif' ? 1 : EXP.repeats;
+  return {fps, perLoop, total: perLoop*repeats, seconds: perLoop*repeats/fps, ...exportSize()};
+}
+const gifBytesPerPx = {ordered:.8, diffuse:.85, none:.5};  // refined after each GIF export
+function fmtBytes(b){ return b > 1e6 ? (b/1e6).toFixed(b>1e8?0:1)+' MB' : Math.round(b/1e3)+' KB'; }
+
+function buildExportDialog(){
+  const plan = exportPlan(), gif = EXP.format==='gif';
+  const sizes = gif ? [240,320,400,480,540,640,720,800] : [480,720,960,1280,1440,1920,2160,2560,3840];
+  const sizeOpts = sizes.map(L=>{ const s = S.aspect<=1 ? {w:even(L*S.aspect),h:even(L)} : {w:even(L),h:even(L/S.aspect)}; return `<option value="${L}" ${L===(gif?EXP.gifLong:EXP.long)?'selected':''}>${s.w} × ${s.h}</option>`; }).join('');
+  const fpsList = gif ? [10,12,15,20,25,30] : [24,25,30,50,60];
+  const estBytes = gif ? plan.w*plan.h*plan.total*gifBytesPerPx[EXP.dither] : EXP.mbps*1e6/8*plan.seconds;
+  const est = `≈ ${fmtBytes(estBytes)}${gif?' (estimate)':''}`;
+  const noCodecs = !hasWebCodecs && !gif;
+  expEl.querySelector('.body').innerHTML = `
+    <div class="seg" id="fmtSeg">
+      <button data-f="mp4">MP4 · H.264</button><button data-f="webm">WebM · VP9</button><button data-f="gif">Animated GIF</button>
+    </div>
+    <div class="erow"><label for="eSize">Size</label><select id="eSize">${sizeOpts}</select></div>
+    <div class="erow"><label for="eFps">Frame rate</label><select id="eFps">${fpsList.map(f=>`<option ${f===plan.fps?'selected':''}>${f}</option>`).join('')}</select></div>
+    <div class="erow"><label for="eSpeed">Playback speed</label><select id="eSpeed">${[.5,.75,1,1.5,2,3,4,6].map(v=>`<option value="${v}" ${v===(gif?EXP.gifSpeed:EXP.speed)?'selected':''}>${v}×</option>`).join('')}</select></div>
+    ${gif ? `
+    <div class="erow"><label for="eDither">Dithering</label><select id="eDither">
+      <option value="ordered">Ordered (steady between frames)</option><option value="diffuse">Error diffusion (finer, can shimmer)</option><option value="none">None (smallest, banded)</option></select></div>
+    <div class="erow"><label for="ePal">Palette</label><select id="ePal">
+      <option value="global">One palette for the loop</option><option value="local">Per frame (best colour, larger)</option></select></div>`
+    : `
+    <div class="erow"><label for="eRep">Repeat loop</label><select id="eRep">${[1,2,3,4,6,8].map(v=>`<option ${v===EXP.repeats?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div class="erow"><label for="eBit">Bitrate</label><select id="eBit">${[4,8,16,24,40,60].map(v=>`<option value="${v}" ${v===EXP.mbps?'selected':''}>${v} Mbps</option>`).join('')}</select></div>`}
+    <div class="hint">${plan.total} frames · ${plan.seconds.toFixed(2)} s${gif?' · loops forever':''} · ${est}.
+      ${gif ? 'GIFs are limited to 256 colours and are exported without grain.' : 'Rendered frame by frame, so the file is smooth even when the preview is not.'}</div>
+    ${gif && estBytes > 25e6 ? '<div class="hint warn">That is a large GIF. A smaller size, lower frame rate or faster playback speed will shrink it a lot.</div>' : ''}
+    ${noCodecs ? `<div class="hint warn">This browser has no WebCodecs, so ${EXP.format==='mp4'?'MP4 export is unavailable. WebM falls back to real-time recording.':'WebM is recorded in real time and may stutter on heavy scenes.'}</div>` : ''}
+    <div class="prog" hidden><div></div></div><div class="hint" id="eStatus"></div>
+    <div class="btns end"><button id="eCancel">Close</button><button id="eGo" class="primary" ${noCodecs&&EXP.format==='mp4'?'disabled':''}>Export ${EXP.format.toUpperCase()}</button></div>`;
+  const q = s=>expEl.querySelector(s);
+  expEl.querySelectorAll('#fmtSeg button').forEach(b=>{ b.classList.toggle('on', b.dataset.f===EXP.format); b.onclick=()=>{ if(exportJob) return; EXP.format=b.dataset.f; buildExportDialog(); }; });
+  q('#eSize').onchange = e=>{ if(gif) EXP.gifLong=+e.target.value; else EXP.long=+e.target.value; buildExportDialog(); };
+  q('#eFps').onchange = e=>{ if(gif) EXP.gifFps=+e.target.value; else EXP.fps=+e.target.value; buildExportDialog(); };
+  q('#eSpeed').onchange = e=>{ if(gif) EXP.gifSpeed=+e.target.value; else EXP.speed=+e.target.value; buildExportDialog(); };
+  if(gif){ q('#eDither').value=EXP.dither; q('#ePal').value=EXP.palette;
+    q('#eDither').onchange=e=>{EXP.dither=e.target.value; buildExportDialog();}; q('#ePal').onchange=e=>{EXP.palette=e.target.value; buildExportDialog();}; }
+  else { q('#eRep').onchange=e=>{EXP.repeats=+e.target.value; buildExportDialog();}; q('#eBit').onchange=e=>{EXP.mbps=+e.target.value; buildExportDialog();}; }
+  q('#eGo').onclick = startExport;
+  q('#eCancel').onclick = ()=>{ if(exportJob){ exportJob.cancel = true; } else expEl.hidden = true; };
+}
+function buildExportEstimate(){ /* status text survives; estimate recomputed on next rebuild */ }
+function openExport(){ if(overviewOn) setOverview(false); buildExportDialog(); expEl.hidden = false; }
+
+let exportJob = null;
+function setProgress(f, msg){
+  const bar = expEl.querySelector('.prog'); bar.hidden = false; bar.firstElementChild.style.width = (100*f).toFixed(1)+'%';
+  if(msg !== undefined) expEl.querySelector('#eStatus').textContent = msg;
+}
+async function startExport(){
+  if(exportJob) return;
+  const plan = exportPlan(), fmt = EXP.format;
+  exportJob = {cancel:false}; recording = exportJob; finishMotionFade();
+  const go = expEl.querySelector('#eGo'), cancel = expEl.querySelector('#eCancel');
+  go.disabled = true; cancel.textContent = 'Cancel';
+  expEl.querySelectorAll('select, #fmtSeg button').forEach(el=>el.disabled = true);
+  const sw = canvas.width, sh = canvas.height, savedPhase = phase;
+  const t0 = performance.now();
+  let blob = null, err = null;
+  try{
+    canvas.width = plan.w; canvas.height = plan.h;
+    if(fmt==='gif'){ grainOverride = 0; blob = await encodeGif(plan); }
+    else if(hasWebCodecs) blob = await encodeVideo(plan, fmt);
+    else blob = await recordRealtime(plan);
+  }catch(e){ err = e; }
+  grainOverride = null;
+  canvas.width = sw; canvas.height = sh; phase = savedPhase; resize();   // resize() also asks for a redraw
+  const cancelled = exportJob.cancel;
+  exportJob = null; recording = null;
+  if(err){ setProgress(0, 'Export failed: ' + (err.message || err)); }
+  else if(cancelled || !blob){ setProgress(0, 'Export cancelled.'); }
+  else {
+    const secs = ((performance.now()-t0)/1000).toFixed(1);
+    setProgress(1, `Done: ${fmtBytes(blob.size)} in ${secs} s. Saving…`);
+    const name = `${fileBase()}-${plan.w}x${plan.h}-${plan.fps}fps.${fmt}`;
+    const res = await saveFile(name, blob);
+    if(fmt==='gif') gifBytesPerPx[EXP.dither] = blob.size/(plan.w*plan.h*plan.total);
+    expEl.querySelector('#eStatus').textContent = res==='saved' ? `Saved ${name} · ${fmtBytes(blob.size)} · rendered in ${secs} s.`
+      : res==='declined' ? `Rendered ${fmtBytes(blob.size)} in ${secs} s, but the save was cancelled. Export again to save it.`
+      : `Rendered ${fmtBytes(blob.size)}, but it could not be saved.`;
+    buildExportEstimate();
+  }
+  go.disabled = false; cancel.textContent = 'Close';
+  expEl.querySelectorAll('select, #fmtSeg button').forEach(el=>el.disabled = false);
+}
+
+async function encodeVideo(plan, fmt){
+  setProgress(0, 'Loading muxer…');
+  await loadScript(MUXERS[fmt].url);
+  const lib = window[MUXERS[fmt].global];
+  const {w, h, fps, perLoop, total} = plan;
+  const codecs = fmt==='mp4' ? ['avc1.640034','avc1.4d0034','avc1.640033','avc1.42003e','avc1.42001f'] : ['vp09.00.41.08','vp09.00.10.08','vp8'];
+  let config = null;
+  for(const codec of codecs){
+    const c = {codec, width:w, height:h, bitrate:EXP.mbps*1e6, framerate:fps, latencyMode:'quality'};
+    if(fmt==='mp4') c.avc = {format:'avc'};
+    try{ const r = await VideoEncoder.isConfigSupported(c); if(r.supported){ config = c; break; } }catch(e){}
+  }
+  if(!config) throw new Error(`this browser cannot encode ${fmt.toUpperCase()} at ${w}×${h}. Try a smaller size${fmt==='mp4'?' or WebM':''}.`);
+  const target = new lib.ArrayBufferTarget();
+  const video = fmt==='mp4' ? {codec:'avc', width:w, height:h, frameRate:fps}
+                            : {codec: config.codec==='vp8' ? 'V_VP8' : 'V_VP9', width:w, height:h, frameRate:fps};
+  const muxer = new lib.Muxer(fmt==='mp4' ? {target, video, fastStart:'in-memory', firstTimestampBehavior:'offset'}
+                                          : {target, video, firstTimestampBehavior:'offset'});
+  let encErr = null;
+  const enc = new VideoEncoder({ output:(chunk, meta)=>muxer.addVideoChunk(chunk, meta), error:e=>{ encErr = e; } });
+  enc.configure(config);
+  const dur = 1e6/fps, gop = Math.max(1, Math.round(fps*2));
+  for(let i=0;i<total;i++){
+    if(exportJob.cancel){ try{ enc.close(); }catch(e){} return null; }
+    if(encErr) throw encErr;
+    draw((i % perLoop)/perLoop, i/fps);
+    const vf = new VideoFrame(canvas, {timestamp: Math.round(i*dur), duration: Math.round(dur), alpha:'discard'});
+    enc.encode(vf, {keyFrame: i % gop === 0});
+    vf.close();
+    while(enc.encodeQueueSize > 6) await new Promise(r=>setTimeout(r, 4));
+    if(i % 3 === 0){ setProgress(i/total, `Rendering frame ${i+1} of ${total}`); await yieldUI(); }
+  }
+  setProgress(1, 'Finishing…');
+  await enc.flush();
+  if(encErr) throw encErr;
+  enc.close();
+  muxer.finalize();
+  return new Blob([target.buffer], {type: fmt==='mp4' ? 'video/mp4' : 'video/webm'});
+}
+
+async function encodeGif(plan){
+  const {w, h, fps, perLoop, total} = plan;
+  const px = new Uint8Array(w*h*4);
+  const grab = (i)=>{ draw((i % perLoop)/perLoop, i/fps); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  let gPal = null, gLut = null;
+  if(EXP.palette === 'global'){
+    setProgress(0, 'Building palette…');
+    const samples = [], n = Math.min(12, total);
+    for(let k=0;k<n;k++){ grab(Math.floor(k*total/n)); GifEnc.sampleRGBA(px, w, h, 6000, samples); if(exportJob.cancel) return null; }
+    gPal = GifEnc.medianCut(samples, 256); gLut = GifEnc.makeLut(gPal);
+    await yieldUI();
+  }
+  const writer = new GifEnc.Writer(w, h, gPal);
+  // (grain is switched off for GIFs: per-pixel noise defeats GIF compression)
+  const idx = new Uint8Array(w*h);
+  let acc = 0;
+  for(let i=0;i<total;i++){
+    if(exportJob.cancel) return null;
+    grab(i);
+    let pal = gPal, lut = gLut;
+    if(!pal){ pal = GifEnc.medianCut(GifEnc.sampleRGBA(px, w, h, 12000, []), 256); lut = GifEnc.makeLut(pal); }
+    GifEnc.setDiffusePalette(pal);
+    GifEnc.quantize(px, w, h, lut, EXP.dither, 12, true, idx);
+    acc += 100/fps; const d = Math.round(acc); acc -= d;
+    writer.frame(idx, d, gPal ? null : pal);
+    setProgress((i+1)/total, `Encoding frame ${i+1} of ${total}`);
+    await yieldUI();
+  }
+  return new Blob([writer.end()], {type:'image/gif'});
+}
+
+// fallback for browsers without WebCodecs: real-time MediaRecorder, paced at the target frame rate
+function recordRealtime(plan){
+  return new Promise((resolve, reject)=>{
+    if(!canvas.captureStream || !window.MediaRecorder) return reject(new Error('this browser cannot record video.'));
+    const {fps, perLoop, total} = plan;
+    const stream = canvas.captureStream(0), track = stream.getVideoTracks()[0];
+    const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+    const mr = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond: EXP.mbps*1e6});
+    const chunks = []; mr.ondataavailable = e=>e.data.size && chunks.push(e.data);
+    mr.onstop = ()=>resolve(exportJob && exportJob.cancel ? null : new Blob(chunks, {type:'video/webm'}));
+    mr.start();
+    let i = 0;
+    const step = ()=>{
+      if(i >= total || exportJob.cancel){ mr.stop(); return; }
+      draw((i % perLoop)/perLoop, i/fps); track.requestFrame && track.requestFrame();
+      setProgress(i/total, `Recording frame ${i+1} of ${total} (real time)`);
+      i++; setTimeout(step, 1000/fps);
+    };
+    step();
+  });
+}
+document.getElementById('expBtn').onclick = openExport;
+expEl.addEventListener('click', e=>{ if(e.target === expEl && !exportJob) expEl.hidden = true; });
+

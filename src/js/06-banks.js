@@ -1,0 +1,175 @@
+/* ============================================================================
+   Preset banks: every visualizer gets its built-in presets (from PRESETS) plus
+   deliberately different variants. A variant starts from bank entry `base`
+   (default 0) and overrides form (p), global (g), palette and background.
+   ========================================================================== */
+const PALS = {
+  neon:['#ff2d95','#ffb000','#20e3b2','#2f6bff','#b84dff'],
+  sunset:['#2a0845','#ff2e63','#ff8a00','#ffd56b','#6a2c70'],
+  ocean:['#001f3f','#0074d9','#39cccc','#b4f8ff','#2ecc71'],
+  ember:['#0d0000','#7a0b00','#ff4500','#ffb347','#fff1c1'],
+  pastel:['#ffd6e0','#c1e7ff','#d4fcd2','#fff4b8','#e4d1ff'],
+  acid:['#c6ff00','#00ffa3','#00b3ff','#ff00e6','#fffb00'],
+  candy:['#ff5fa2','#ffe3f1','#7afcff','#feff9c','#ff9cee'],
+  forest:['#0b2e13','#2e7d32','#a5d6a7','#f9a825','#3e2723'],
+  ice:['#0b132b','#1c2541','#5bc0be','#e0fbfc','#9bb1ff'],
+  vapor:['#ff71ce','#01cdfe','#05ffa1','#b967ff','#fffb96'],
+  gold:['#1a1206','#5c4314','#d4a017','#fff3b0','#8a6d1e'],
+  mono:['#f4f4f4','#1a1a1a'],
+  rgb:['#ff0040','#00ff80','#0040ff'],
+  copper:['#2b1408','#b87333','#ffd2a6','#5a2d0c','#e8b07a'],
+  blood:['#120004','#8a0010','#ff1e3c','#ffc2cc'],
+  royal:['#14004d','#5a2dff','#ffd400','#ffffff','#a000ff'],
+  retro:['#ef476f','#ffd166','#06d6a0','#118ab2','#073b4c'],
+};
+const BGS = {
+  black:{mode:0,c0:'#000000',c1:'#000000'}, ink:{mode:0,c0:'#0b0a18',c1:'#020205'},
+  white:{mode:0,c0:'#f4f2ee',c1:'#e6e2da'}, lilac:{mode:0,c0:'#e6dcff',c1:'#cfc0f5'},
+  sky:{mode:0,c0:'#cfe8ff',c1:'#8fb8e8'}, warm:{mode:0,c0:'#ffe2c4',c1:'#f2b48c'},
+  deep:{mode:0,c0:'#1a0630',c1:'#04010a'}, fromPal:{mode:1,c0:'#000000',c1:'#000000',shift:.4,cycles:1},
+};
+const VARIANTS = {
+  flower:[
+    {n:'Daisy field', p:{petals:32,petalLen:.7,petalWid:.07,petalThk:.05,cup:.1,inner:0,sepals:0,center:.9,spinCycles:2,stemWave:.1,thorns:0}, g:{palCycles:2}, pal:'pastel', bg:'sky'},
+    {n:'Cupped tulip', p:{petals:7,petalLen:.8,petalWid:.32,petalThk:.2,cup:1.2,inner:0,sepals:0,center:0,headTilt:.3,nod:.5,nodCycles:2,thorns:0}, g:{palCycles:3}, pal:'blood', bg:'warm'},
+    {n:'Spiral spin', p:{petals:21,inner:1,innerScale:.8,sepals:1,cup:-.3,spinCycles:3,stemWave:.6,stemFreq:2.5,swayCycles:3,thorns:0}, g:{palCycles:4}, pal:'vapor', bg:'deep'},
+  ],
+  stack:[
+    {n:'Totem', p:{heads:4,spacing:.45,petals:8,petalLen:.3,petalWid:.25,cup:.6,flipCycles:0,spinCycles:2,phase:.6}, pal:'retro', bg:'white'},
+    {n:'Solo flip', p:{heads:1,petals:24,petalLen:.7,petalWid:.12,flipCycles:2,spinCycles:0,center:.8}, pal:'ember', bg:'black'},
+    {n:'Gear stack', p:{heads:3,spacing:.9,petals:30,petalLen:.2,petalWid:.08,petalThk:.3,cup:0,flipCycles:1,spinCycles:-2,phase:3}, pal:'gold', bg:'ink'},
+    {n:'Lily pads', p:{heads:2,spacing:1,petals:10,petalLen:.5,cup:-.6,flipCycles:0,spinCycles:1,headShift:.5}, pal:'forest', bg:'sky'},
+    {n:'Pinwheels', p:{heads:3,petals:6,petalLen:.6,petalWid:.3,cup:1,flipCycles:3,phase:2}, pal:'candy', bg:'lilac'},
+  ],
+  shell:[
+    {n:'Venetian slats', p:{slatMode:1,slices:48,gap:.4,twist:1,stripes:0,shellThk:0,cut:1}, pal:'ocean', bg:'sky'},
+    {n:'Corkscrew', p:{twist:2.5,offset:.5,width:.35,depth:.25,stripes:24,stripesY:12}, pal:'acid', bg:'ink'},
+    {n:'Solid vortex', p:{shellThk:0,cut:1,twist:1.4,taper:.3,stripes:60,sep:.6}, pal:'ember', bg:'black'},
+    {n:'Wide ribbon', p:{width:1.1,depth:.12,offset:.1,twist:.5,stripes:8,sepW:.2}, pal:'pastel', bg:'white'},
+    {n:'Sliced spiral', p:{slatMode:1,slices:120,gap:.7,twist:3,stripes:30,shellThk:0,cut:1}, pal:'royal', bg:'deep'},
+  ],
+  chains:[
+    {n:'Heavy anchor', p:{columns:1,linkR:.55,linkr:.2,elong:.3,spinCycles:0,scrollCycles:1}, pal:'copper', bg:'warm'},
+    {n:'Curtain', p:{columns:6,colSpace:.5,linkR:.18,linkr:.05,scrollCycles:2}, pal:'ice', bg:'ink'},
+    {n:'Spinning pair', p:{columns:2,colSpace:1.2,spinCycles:3,colTwist:1.6}, pal:'neon', bg:'black'},
+    {n:'Slow fall', p:{columns:4,scrollCycles:-1,altDir:0,linkShift:.4}, pal:'gold', bg:'black'},
+    {n:'Fine mesh', p:{columns:5,linkR:.12,linkr:.03,elong:.2,pitch:.8,spinCycles:1}, pal:'mono', bg:'white'},
+  ],
+  pills:[
+    {n:'Confetti', p:{cell:.35,len:.08,rad:.06,tumbleCycles:2}, pal:'candy', bg:'white'},
+    {n:'Big capsules', p:{cell:1.1,len:.35,rad:.25,scrollCycles:0}, pal:'ember', bg:'black'},
+    {n:'Marching grid', p:{stagger:0,tumbleCycles:0,scrollCycles:2,along:1.5}, pal:'acid', bg:'ink'},
+    {n:'Bubbles', p:{len:.02,rad:.2,cell:.6}, pal:'ocean', bg:'sky'},
+    {n:'Rain', p:{cell:.5,len:.3,rad:.05,scrollCycles:-3,tumbleCycles:1,rand:.1}, pal:'ice', bg:'black'},
+  ],
+  hug:[
+    {n:'Donut', p:{len:0,ringR:.6,tubeR:.3,band:1.5}, pal:'candy', bg:'lilac'},
+    {n:'Thin band', p:{len:1,ringR:.4,tubeR:.06,flat:3,wobble:.5}, pal:'neon', bg:'black'},
+    {n:'Fat pill', p:{len:.9,ringR:.2,tubeR:.5,band:.3}, pal:'ember', bg:'black'},
+    {n:'Wobbly halo', p:{ringR:.7,tubeR:.12,wobble:1,wobbleCycles:3}, pal:'ice', bg:'ink'},
+    {n:'Stretched', p:{len:1.2,ringR:.5,tubeR:.25,flat:.4,band:2.5}, pal:'retro', bg:'white'},
+  ],
+  disco:[
+    {n:'Single column', p:{cols:1,rows:12,pulseCycles:3}, pal:'ice', bg:'black'},
+    {n:'Dense grid', p:{cols:10,rows:16,cell:.25,waveX:1,waveY:1,small:0}, pal:'acid', bg:'black'},
+    {n:'Big beats', p:{cols:3,rows:5,cell:.8,minR:.1,pulseCycles:4,waveY:0}, pal:'ember', bg:'black'},
+    {n:'Diagonal wave', p:{cols:6,rows:10,cell:.4,waveX:.6,waveY:.6}, pal:'vapor', bg:'deep'},
+    {n:'Pearls', p:{cols:5,rows:9,minR:.85,size:.9,along:0,rowShift:.02}, pal:'pastel', bg:'white'},
+  ],
+  bubbles:[
+    {n:'Fine ripple', p:{cell:.15,freq:8,waveCycles:4}, pal:'ocean', bg:'sky'},
+    {n:'Big pulse', p:{cell:.5,freq:1.5,minR:0,sharp:3}, pal:'ember', bg:'black'},
+    {n:'Deep waves', p:{depth:1,freq:4}, pal:'vapor', bg:'deep'},
+    {n:'Spotlight', p:{extent:1,cell:.2,sharp:6,ringBand:1}, pal:'gold', bg:'black'},
+    {n:'Inward', p:{waveCycles:-3,freq:5,ringBand:.8}, pal:'neon', bg:'black'},
+  ],
+  ribbonTorus:[
+    {n:'Nested layers', p:{layers:3,layerGap:.14,count:24,width:.09,redFrac:.15}, pal:['#d8e6ff','#3aa0ff'], bg:'ink'},
+    {n:'Gyroscope', p:{count:8,width:.25,arcMin:.9,arcMax:.98,tilt:1,tiltRand:.8,maxSpeed:3,redFrac:.25}, pal:['#f2e6c8','#ffb000'], bg:'black'},
+    {n:'Spike crown', p:{count:80,width:.04,arcMin:.1,arcMax:.3,maxSpeed:6,redFrac:.5}, pal:['#ffffff','#ff2a10'], bg:'black'},
+  ],
+  tiles:[
+    {n:'Neon squares', p:{ringShare:0,cells:8,glowFrac:.4}, pal:['#e8f6ff','#ff3df2'], bg:'black'},
+    {n:'Dense blink', p:{cells:30,flips:96,empty:.6,runLen:1}, pal:['#e8ffe0','#7cff00'], bg:'black'},
+    {n:'Calm rings', p:{ringShare:1,flips:6,glowFrac:.08,runLen:5,haze:.6}, pal:['#e0fbfc','#5bc0be'], bg:'black'},
+    {n:'Red alert', p:{cells:12,glowFrac:.5,glow:2}, pal:['#ffe0e0','#ff1e3c'], bg:'black'},
+    {n:'Paper print', p:{glow:0,haze:0,empty:.3}, g:{invert:1,grain:.06}, pal:'mono', bg:'black'},
+  ],
+  streakTunnel:[
+    {n:'Hyperspace', p:{wiggle:0,dash:1.5,dashLen:.3,flowCycles:8,lines:120}, pal:'ice', bg:'black'},
+    {n:'Spaghetti', p:{wiggle:3,wiggleFreq:2.5,lines:40,width:2}, pal:'candy', bg:'black'},
+    {n:'Vortex twist', p:{twist:1.5,wiggle:.5}, pal:'vapor', bg:'black'},
+    {n:'Ember drift', p:{flowCycles:2,dashLen:.3,lines:50,core:.3}, pal:'ember', bg:'black'},
+    {n:'Thin rays', p:{lines:160,width:.4,wiggle:.2,glow:.2,dashLen:1}, pal:'mono', bg:'black'},
+  ],
+  cubeField:[
+    {n:'Sparse giants', p:{cell:1.4,density:.3,maxSize:.6,sizeBias:1,flyCycles:6,baseShift:.5,accentShift:.75}, pal:'ember', bg:'black'},
+    {n:'Snowfield', p:{cell:.35,density:.9,maxSize:.15,glowAmt:.8,baseShift:.6}, pal:'ice', bg:'black'},
+    {n:'Hyperdrive', p:{flyCycles:40,fog:.05}, pal:'vapor', bg:'black'},
+    {n:'Gold dust', p:{cell:.4,minSize:.03,maxSize:.12,greenFrac:.5,baseShift:.5,accentShift:.7}, pal:'gold', bg:'black'},
+    {n:'Slow drift', p:{flyCycles:2,spinCycles:2,cell:.8}, pal:'neon', bg:'black'},
+  ],
+  petalVortex:[
+    {n:'Iris tunnel', p:{alternate:0,inward:1,petals:20,petalLen:.7,petalWid:.1,cup:.1}, pal:'ice', bg:'ink'},
+    {n:'Flower parade', p:{inward:0,alternate:0,petals:8,petalWid:.3,spacing:1.2}, pal:'candy', bg:'lilac'},
+    {n:'Rave', p:{beats:16,pop:.4,flash:2,maxSpin:4}, pal:'acid', bg:'black'},
+    {n:'Calm drift', p:{beats:0,maxSpin:1,rollCycles:0,breathe:.6,streaks:0,core:.3}, pal:'pastel', bg:'lilac'},
+    {n:'Ember gate', p:{petals:6,petalLen:.9,petalWid:.35,rings:8,spacing:1.4}, pal:'ember', bg:'black'},
+  ],
+  electricCube:[
+    {n:'Storm cage', p:{style:2,subdiv:2,wireThk:.02,bolts:12,strikes:32,reach:.9}, pal:['#0b1030','#7fd8ff','#ffffff','#5a6cff'], bg:'ink'},
+    {n:'Molten core', p:{style:0,sphere:.6,veins:2,veinScale:4,bolts:0,plasma:1.5}, pal:['#1a0500','#ff6a00','#fff1c1','#ff2a00'], bg:'black'},
+  ],
+  gradientGlass:[
+    {n:'Tiny tiles', p:{cols:14,width:.35,slotH:.25,minLen:.8,maxLen:1.2,maxSpeed:2,glow:.2,shadow:.4,blockW:1,blockH:1}, pal:'retro', bg:'white'},
+    {n:'Waterfall', p:{cols:7,maxSpeed:3,blockW:1,blockH:1,wave:.2,waveCycles:2}, pal:'ocean', bg:'ink'},
+    {n:'Horizontal bars', p:{angle:1.5708}, pal:'sunset', bg:'deep'},
+  ],
+  minimalLattice:[
+    {n:'Neovius bone', p:{type:3,scale:4,thickness:.35,shape:0,light:.8}, pal:'mono', bg:'white'},
+    {n:'Coral morph', p:{type:0,morph:3,morphCycles:1,scale:9,thickness:.12}, pal:'candy', bg:'deep'},
+    {n:'Sliced gold', p:{type:2,slice:.8,sliceCycles:2,shape:1}, pal:'gold', bg:'black'},
+  ],
+  retroGrid:[
+    {n:'Dense globe', p:{lat:30,lon:48,sLineW:.12,warp:.02}, pal:['#9fe8ff','#2a6cff'], bg:'black'},
+    {n:'Melting globe', p:{warp:.5,bulge:.15,warpFreq:3,evolve:1.5}, pal:['#ffb347','#ff3b1f'], bg:'black'},
+    {n:'Flicker hall', base:1, p:{axis:0,around:60,along:40,fill:.6,flips:96}, pal:['#c6ff00','#00b36b'], bg:'black'},
+  ],
+  gridStack:[
+    {n:'Mountain range', p:{planes:3,spacing:1,size:1.3,cells:24,amp:1,focusWidth:4,focusRange:0}, pal:['#9fe8ff','#3a6cff'], bg:'black'},
+    {n:'Data towers', p:{planes:20,spacing:.25,cells:6,amp:.35,focusWidth:.4,focusRange:2,focusCycles:2}, pal:['#c6ff00','#00ffa3'], bg:'black'},
+    {n:'Valley flow', p:{valleys:1,sharp:1,amp:.5,spinCycles:1}, pal:['#ffd56b','#ff2e63'], bg:'black'},
+    {n:'Dense print', p:{planes:12,spacing:.35,cells:16}, g:{invert:1,grain:.11}, pal:'mono', bg:'black'},
+  ],
+  streaks:[
+    {n:'Vertical silk', p:{angle:1.5708,rotCycles:0,fold:0,freq:30,noise:.6}, pal:'pastel'},
+    {n:'Kaleido', p:{fold:1,rotCycles:2,freq:6,noise:2}, pal:'vapor'},
+    {n:'Bold bands', p:{freq:2,noise:3,fine:0}, pal:'retro'},
+    {n:'Fine grain', p:{freq:40,fine:1,grad:1.5}, pal:'gold'},
+    {n:'Storm', p:{evolve:3,noise:2.5}, pal:'ice'},
+  ],
+  rays:[
+    {n:'High horizon', p:{cy:.6,gamma:1}, pal:'sunset'},
+    {n:'Starburst', p:{cy:0,gamma:.5,freq:20,noise:1.2,spindle:1}, pal:'acid'},
+    {n:'Soft fan', p:{gamma:3,freq:3,noise:.2,foldDark:0}, pal:'pastel'},
+    {n:'Dark gate', p:{foldDark:1,spindle:0,split:.8}, pal:'blood'},
+    {n:'Electric', p:{freq:28,evolve:3}, pal:'ice'},
+  ],
+  bands:[
+    {n:'Barcode', p:{freq:80,hard:1,steps:200,rough:.3}, pal:'mono'},
+    {n:'Terraces', p:{freq:2,hard:1,steps:8,grad:1}, pal:'forest'},
+    {n:'Diagonal', p:{tilt:.8,freq:6,hard:.2}, pal:'vapor'},
+    {n:'Liquid', p:{hard:0,freq:1.5,evolve:3}, pal:'ocean'},
+  ],
+};
+const BANKS = {}, VIS_ORDER = [];
+for(const pr of PRESETS){ if(!BANKS[pr.scene]){ BANKS[pr.scene] = []; VIS_ORDER.push(pr.scene); } BANKS[pr.scene].push(pr); }
+for(const sc of VIS_ORDER){
+  for(const v of (VARIANTS[sc] || [])){
+    const base = BANKS[sc][v.base || 0];
+    const pal = v.pal ? {mode:1, stops: Array.isArray(v.pal) ? v.pal.slice() : PALS[v.pal].slice()} : JSON.parse(JSON.stringify(base.pal));
+    const bg = Object.assign({}, base.bg, v.bg ? Object.assign({shift:0, cycles:0}, BGS[v.bg]) : {});
+    BANKS[sc].push({name:v.n, scene:sc, p:Object.assign({}, base.p, v.p), g:Object.assign({}, base.g, v.g || {}), pal, bg});
+  }
+}
+

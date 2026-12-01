@@ -1,0 +1,41 @@
+<title>Gradient Forms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Bungee&family=Major+Mono+Display&family=Monoton&family=Orbitron:wght@900&family=Pacifico&family=Playfair+Display:wght@900&family=Press+Start+2P&family=Rubik+Mono+One&family=Space+Grotesk:wght@700&display=swap">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@@CSS@@
+</style>
+<div id="app">
+  <aside id="left">
+    <h1>Gradient Forms</h1>
+    <div class="sub">Raymarched loops coloured by a cyclic gradient indexed on facing&nbsp;ratio, position and time.</div>
+    <ul id="presets"></ul>
+    <div class="sub"><kbd>space</kbd> play/pause · <kbd>R</kbd> randomise · <kbd>S</kbd> save PNG · <kbd>O</kbd> overview · <kbd>E</kbd> export · <kbd>←</kbd><kbd>→</kbd> visualizers · <kbd>1</kbd>–<kbd>0</kbd> presets · <kbd>[</kbd><kbd>]</kbd> prev/next · <kbd>M</kbd> morph · <kbd>T</kbd> motion · <kbd>⇧1</kbd>–<kbd>⇧6</kbd> motion sets · <kbd>{</kbd><kbd>}</kbd> prev/next set · <kbd>L</kbd> next layer · <kbd>Ctrl</kbd>/<kbd>⌘</kbd><kbd>Z</kbd> undo, <kbd>⇧</kbd> redo · double-click a slider to reset it</div>
+  </aside>
+  <main>
+    <div id="stage"><canvas id="c"></canvas><canvas id="ov" hidden></canvas><div id="err"></div>
+      <div id="exp" hidden role="dialog" aria-label="Export"><div class="card"><h2>Export video or GIF</h2><div class="body"></div></div></div>
+    </div>
+    <div id="transport">
+      <button id="play">Pause</button>
+      <input id="scrub" type="range" min="0" max="1" step="0.0005" value="0">
+      <span id="tc">0.00 / 0.00s</span>
+      <select id="aspect" title="Aspect">
+        <option value="0.5625">9:16</option><option value="0.8">4:5</option><option value="1">1:1</option><option value="1.7778">16:9</option>
+      </select>
+      <select id="res" title="Render resolution">
+        <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+      </select>
+      <button id="ovBtn" title="Every preset, live (O)">Overview</button>
+      <button id="png">PNG</button>
+      <button id="expBtn" class="primary" title="Export MP4, WebM or GIF (E)">Export…</button>
+    </div>
+  </main>
+  <aside id="panel"></aside>
+</div>
+
+<script>
+"use strict";
+@@JS@@
+</script>

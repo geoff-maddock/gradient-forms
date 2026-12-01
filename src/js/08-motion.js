@@ -1,0 +1,501 @@
+/* ============================================================================
+   Motion: stackable, loop-locked transforms layered over any visualizer.
+   A motion set is a list of modules; each adds amt × wave(cycles per loop) to
+   one channel: a visualizer parameter (p.*, as a fraction of its slider range),
+   a global (g.*), or a camera / lens / colour channel (m.*, absolute units).
+   Whole cycles per loop keep every loop seamless.
+   ========================================================================== */
+const MO_TAU = Math.PI*2;
+const MCH = {
+  zoom:   {label:'Lens zoom',          min:-1,      max:1,      step:.005, def:['sin',2,.1]},
+  orbit:  {label:'Camera orbit',       min:-6.2832, max:6.2832, step:.01,  def:['ramp',1,6.2832], only:'3d'},
+  roll:   {label:'Roll',               min:-6.2832, max:6.2832, step:.01,  def:['sin',1,.2]},
+  panX:   {label:'Pan X',              min:-1,      max:1,      step:.005, def:['sin',1,.08]},
+  panY:   {label:'Pan Y',              min:-1,      max:1,      step:.005, def:['sin',2,.05]},
+  swirl:  {label:'Swirl',              min:-6,      max:6,      step:.01,  def:['sin',1,1]},
+  bulge:  {label:'Lens bulge',         min:-1.5,    max:1.5,    step:.01,  def:['sin',2,.3]},
+  ripple: {label:'Ripple',             min:-.2,     max:.2,     step:.001, def:['swell',2,.03]},
+  rippleF:{label:'Ripple frequency',   min:-30,     max:30,     step:.1,   def:['sin',1,4], base:12},
+  kal:    {label:'Kaleidoscope',       min:0,       max:16,     step:1,    def:['hold',1,6]},
+  pixel:  {label:'Pixelate',           min:0,       max:.1,     step:.001, def:['gate',4,.015]},
+  hue:    {label:'Hue shift',          min:-1,      max:1,      step:.005, def:['ramp',1,1], group:'Colour & light'},
+  bright: {label:'Brightness',         min:-1,      max:2,      step:.01,  def:['kick',4,.3], group:'Colour & light'},
+};
+const WAVES = {sin:'Sine', dwell:'Sine, pause at zero', tri:'Triangle', saw:'Saw', square:'Square', noise:'Smooth noise', step:'Random steps', spring:'Spring',
+  ramp:'Ramp 0→1', kick:'Kick', bounce:'Bounce', swell:'Swell 0→1→0', gate:'Gate on/off', hold:'Constant'};
+const UNI_WAVES = new Set(['ramp','kick','bounce','swell','gate','hold']);
+const moHash = n => { const s = Math.sin(n*127.1 + 311.7)*43758.5453; return s - Math.floor(s); };
+const NOISE_MUL = [1, 1.618, 2.414, 3.303];
+// p: loop phase 0..1, cyc: whole cycles per loop, off: phase offset in cycles
+function waveAt(kind, p, cyc, off, salt){
+  const x = p*cyc + off, f = x - Math.floor(x);
+  switch(kind){
+    case 'sin': return Math.sin(MO_TAU*x);
+    case 'dwell': { const s2 = 2*x, e = s2 - Math.floor(s2), e1 = e*e*(3 - 2*e), e2 = e1*e1*(3 - 2*e1); return Math.sin(Math.PI*(Math.floor(s2) + (e1 + e2)*.5)); }
+    case 'tri': return 1 - 4*Math.abs(((x + .25) % 1 + 1) % 1 - .5);
+    case 'saw': return 2*f - 1;
+    case 'square': return Math.tanh(Math.sin(MO_TAU*x)*5)/Math.tanh(5);
+    case 'noise': { let v = 0, n = 0; NOISE_MUL.forEach((m, k)=>{ const F = Math.max(1, Math.round(cyc*m)), a = 1/Math.pow(k + 1, .8); v += a*Math.sin(MO_TAU*(F*p + off + moHash(salt*7.13 + k))); n += a; }); return v/n*1.6; }
+    case 'step': { const i = ((Math.floor(x) % cyc) + cyc) % cyc; return moHash(i*13.7 + salt*3.1)*2 - 1; }
+    case 'spring': return Math.exp(-f*5)*Math.cos(f*MO_TAU*3);
+    case 'ramp': return f;
+    case 'kick': return Math.exp(-f*7);
+    case 'bounce': return Math.abs(Math.sin(Math.PI*x));
+    case 'swell': return .5 - .5*Math.cos(MO_TAU*x);
+    case 'gate': return f < .5 ? 1 : 0;
+    case 'hold': return 1;
+  }
+  return 0;
+}
+function modSalt(m, i){ let h = i*17.3 + 1; for(const c of m.tgt) h = (h*1.13 + c.charCodeAt(0)) % 9973; return h; }
+function modWave(m, i, ph){ return waveAt(m.wave, ph, Math.max(1, Math.round(m.cyc || 1)), +m.ph || 0, modSalt(m, i)); }
+
+/* which channels a visualizer can drive */
+const MO_GLOBALS = ['zoom','elev','azim','palScale','stopSoft','fres','coord','idMix','light','ao','spec','glow','grain'];
+function tgtInfo(scene, tgt){
+  const sc = SCENES[scene]; if(!sc || typeof tgt !== 'string') return null;
+  const ns = tgt.slice(0, 2), id = tgt.slice(2);
+  if(ns === 'm.'){
+    const c = MCH[id]; if(!c || (c.only && c.only !== sc.kind)) return null;
+    return {tgt, label:c.label, group:c.group || 'Camera & lens', amin:c.min, amax:c.max, astep:c.step, def:c.def};
+  }
+  if(ns === 'p.'){
+    const d = sc.params.find(d => d[0] === id); if(!d) return null;
+    const k = morphKind(d); if(k === 'switch' || (d[6] === I && k === 'lerp')) return null;
+    return {tgt, label:d[1], group:'This visualizer', amin:-1, amax:1, astep:.005, def:['sin',1,.15], d};
+  }
+  if(ns === 'g.'){
+    const d = GLOBAL.find(d => d[0] === id); if(!d || !MO_GLOBALS.includes(id)) return null;
+    if(!(d[7] === 'all' || d[7] === sc.kind)) return null;
+    if(sc.custom && ['palScale','fres','coord','idMix','light','ao','spec','glow'].includes(id)) return null;
+    return {tgt, label:d[1], group:'Global', amin:-1, amax:1, astep:.005, def:['sin',1,.1], d};
+  }
+  return null;
+}
+function motionTargets(scene){
+  const sc = SCENES[scene], out = [];
+  for(const k of Object.keys(MCH)){ const t = tgtInfo(scene, 'm.' + k); if(t) out.push(t); }
+  for(const d of sc.params){ const t = tgtInfo(scene, 'p.' + d[0]); if(t) out.push(t); }
+  for(const id of MO_GLOBALS){ const t = tgtInfo(scene, 'g.' + id); if(t) out.push(t); }
+  return out;
+}
+
+/* built-in motion sets: 'Name | target wave cycles amount [phase]; ...' */
+const MOTION_DEFS = {
+  petalVortex:[
+    'Deep breath | p.ringR sin 1 .12; p.cup sin 2 .15; m.zoom sin 1 .05',
+    'Corkscrew | p.twist sin 1 .25; m.roll sin 1 .4',
+    'Bass drop | m.zoom kick 8 .12; p.pop kick 8 .3; m.bright kick 8 .3; m.bulge kick 8 .25',
+    'Hyperdrive | p.streakAmt swell 2 .35; p.core swell 2 .3; m.swirl sin 1 1.5; m.hue ramp 1 1',
+    'Petal storm | p.petalLen noise 4 .15; p.petalWid noise 4 .1 .5; m.panX noise 6 .025; m.panY noise 6 .025 .3',
+    'Kaleido tunnel | m.kal hold 1 8; m.roll ramp 1 6.2832; p.glow sin 4 .12',
+  ],
+  retroGrid:[
+    'Wobble sphere | p.warp sin 2 .3; p.warpFreq sin 1 .1',
+    'Heartbeat | p.sRadius kick 4 .1; p.bloom kick 4 .2; m.zoom kick 4 .05',
+    'Gyroscope | p.sTilt sin 1 .3; m.orbit ramp 1 6.2832; g.elev sin 2 .1',
+    'Neon pulse | p.bloom sin 4 .15; p.sLineW sin 2 .08; m.hue sin 1 .1',
+    'Glitch scope | m.panX step 8 .12; m.roll step 8 .15; m.pixel gate 4 .015; p.lineShift step 8 .5',
+    'Lens warp | m.bulge sin 1 .4; m.ripple swell 2 .03; m.swirl sin 1 .8',
+  ],
+  gridStack:[
+    'Earthquake | p.amp kick 8 .25; m.panY noise 16 .02; m.panX noise 16 .015',
+    'Accordion | p.spacing sin 1 .25',
+    'Spin table | p.turn sin 1 .25; g.elev sin 2 .08',
+    'Ridge rider | p.sharp sin 2 .2; p.noiseFreq sin 1 .1; m.zoom sin 1 .08',
+    'Scanner | p.focusRange sin 2 .25; p.glow kick 4 .2; m.hue sin 1 .1',
+    'Overhead orbit | m.orbit ramp 1 6.2832; g.elev sin 1 .1; m.zoom sin 2 .05',
+  ],
+  minimalLattice:[
+    'Shape shifter | p.type swell 1 .9',
+    'Breathing walls | p.thickness sin 2 .15; p.iso sin 1 .12',
+    'Zoom through | p.scale sin 1 .2; m.zoom sin 1 .08',
+    'Slicer | p.slice swell 1 .8; p.sliceAngle sin 1 .2',
+    'Iridescent drift | p.irid sin 2 .4; m.hue ramp 1 1',
+    'Crystal kaleido | m.kal hold 1 6; m.roll ramp 1 6.2832; p.thickness kick 4 .1',
+  ],
+  gradientGlass:[
+    'Tilt sway | p.angle sin 1 .15',
+    'Liquid wave | p.wave swell 1 .5; p.waveFreq sin 1 .1',
+    'Pulse glow | p.glow kick 4 .25; p.glowSize kick 4 .15; m.zoom kick 4 .04',
+    'Gradient slide | p.gradAlong sin 1 .2; m.hue ramp 1 1',
+    'Frosted breath | p.blur sin 2 .4; p.glass sin 1 .3',
+    'Swirl glass | m.swirl sin 1 2; m.roll sin 1 .2; m.bulge sin 2 .2',
+  ],
+  electricCube:[
+    'Morph ball | p.sphere swell 1 .9; p.round sin 2 .2',
+    'Overload | p.boltGlow kick 8 .3; p.reach kick 8 .3; m.bright kick 8 .3; m.panX noise 16 .01; m.panY noise 16 .01 .5',
+    'Taffy | p.twist sin 1 .2; p.bend sin 1 .2 .25',
+    'Jelly | p.wobble swell 2 .4; p.ripple sin 4 .2',
+    'Tesla orbit | m.orbit ramp 1 6.2832; g.elev sin 1 .1; p.plasma sin 2 .2',
+    'Short circuit | m.pixel gate 8 .012; m.panX step 16 .05; p.crackle step 16 .4; m.hue step 8 .2',
+  ],
+  flower:[
+    'Breathing bloom | p.cup sin 1 .25; p.petalLen sin 1 .12 .25; m.zoom sin 1 .06',
+    'Wind gust | p.stemWave noise 2 .3; p.nod sin 3 .25; m.roll sin 1 .06',
+    'Heartbeat | p.petalWid kick 4 .15; m.zoom kick 4 .08; m.bright kick 4 .25',
+    'Orbit & tilt | m.orbit ramp 1 6.2832; g.elev sin 2 .1',
+    'Petal swell | p.hole sin 2 .15; p.center swell 2 .2; m.hue sin 1 .06',
+    'Kaleido bloom | m.kal hold 1 6; m.roll ramp 1 6.2832; p.cup sin 2 .2',
+  ],
+  stack:[
+    'Accordion | p.spacing sin 2 .2',
+    'Blooming | p.cup sin 1 .2; p.petalLen sin 1 .15 .25',
+    'Ripple up | p.phase sin 1 .3',
+    'Beat bounce | p.spacing kick 4 .2; m.zoom kick 4 .06',
+    'Totem orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .1',
+    'Kaleido stack | m.kal hold 1 4; m.zoom sin 1 .1; m.hue sin 1 .1',
+  ],
+  shell:[
+    'Twister | p.twist sin 1 .2',
+    'Fan out | p.gap sin 2 .3; p.offset sin 1 .2',
+    'Taper pulse | p.taper sin 2 .2; p.width kick 4 .1',
+    'Peel | p.cut sin 1 .4',
+    'Orbit | m.orbit ramp 1 6.2832; g.elev sin 1 .1',
+    'Colour scroll | m.hue ramp 1 1; p.along sin 1 .2; m.roll sin 1 .1',
+  ],
+  chains:[
+    'Stretch | p.elong sin 2 .3; p.pitch sin 2 .2',
+    'Braid | p.colTwist sin 1 .25',
+    'Heavy links | p.linkr sin 1 .2; p.linkR sin 1 .1 .5',
+    'Swing | m.roll sin 1 .2; m.panX sin 1 .08',
+    'Beat drop | m.zoom kick 4 .08; p.colSpace kick 4 .15; m.bright kick 4 .2',
+    'Orbit spin | m.orbit ramp 1 6.2832; g.elev sin 2 .1',
+  ],
+  pills:[
+    'Grow | p.len sin 2 .3; p.rad sin 2 .15 .5',
+    'Shuffle | p.stagger sin 1 .4',
+    'Pop | p.rad kick 4 .2; m.zoom kick 4 .05',
+    'Drift | m.panX sin 1 .1; m.panY sin 2 .06; m.roll sin 1 .1',
+    'Chaos | p.rand swell 1 .4; m.swirl sin 1 1',
+    'Kaleido pills | m.kal hold 1 6; m.roll ramp 1 6.2832',
+  ],
+  hug:[
+    'Squash | p.flat sin 2 .2; p.tubeR sin 2 .1 .5',
+    'Stretch | p.len sin 1 .3',
+    'Jelly | p.wobble swell 2 .4',
+    'Heartbeat | p.ringR kick 4 .15; m.bright kick 4 .2',
+    'Spin | m.orbit ramp 1 6.2832; g.elev sin 1 .12',
+    'Hypno | m.kal hold 1 8; m.swirl sin 1 2; m.hue ramp 1 1',
+  ],
+  disco:[
+    'Wave sweep | p.waveX swell 1 .4; p.waveY sin 1 .2',
+    'Shrink | p.size sin 2 .2; p.minR sin 1 .2',
+    'Club kick | p.size kick 8 .15; m.bright kick 8 .25; m.zoom kick 8 .04',
+    'Mirror ball | m.orbit ramp 1 6.2832; g.elev sin 2 .08',
+    'Grid swirl | m.swirl sin 1 1.5; m.bulge sin 2 .2',
+    'Glitter | m.hue step 8 .25; m.pixel gate 8 .01; p.rowShift step 8 .3',
+  ],
+  bubbles:[
+    'Ripple out | p.freq sin 1 .15',
+    'Swell | p.maxR sin 2 .15; p.depth sin 1 .3',
+    'Sharpen | p.sharp sin 2 .2',
+    'Bass | p.maxR kick 8 .1; m.zoom kick 8 .05; m.bright kick 8 .2',
+    'Turntable | m.orbit ramp 1 6.2832; g.elev sin 1 .12',
+    'Liquid lens | m.bulge sin 1 .4; m.ripple swell 2 .03',
+  ],
+  ribbonTorus:[
+    'Breathing torus | p.tubeR sin 2 .15; p.majorR sin 1 .08 .25',
+    'Unfurl | p.arcMax sin 1 .3; p.arcMin sin 1 .2 .5',
+    'Tilt | p.tilt sin 1 .25',
+    'Accent pulse | p.accentGlow kick 4 .3; m.bright kick 4 .15',
+    'Fly-around | m.orbit ramp 1 6.2832; g.elev sin 2 .12',
+    'Band scan | p.bands swell 1 .9; m.hue sin 1 .1',
+  ],
+  tiles:[
+    'Glow breath | p.glow sin 2 .2; p.haze sin 1 .3',
+    'Rings and dots | p.ringShare sin 1 .5',
+    'Beat grid | p.glow kick 8 .3; m.zoom kick 8 .04',
+    'Thin out | p.empty swell 1 .4',
+    'Warp grid | m.bulge sin 1 .4; m.swirl sin 1 .8',
+    'Glitch cuts | m.panX step 8 .2; m.pixel gate 8 .015; m.hue step 8 .3',
+  ],
+  streakTunnel:[
+    'Corkscrew | p.twist sin 1 .3',
+    'Wiggle | p.wiggle swell 2 .3',
+    'Warp speed | p.dashLen sin 2 .3; m.zoom sin 2 .1',
+    'Beat burst | p.glow kick 8 .3; p.core kick 8 .2; m.bulge kick 8 .2',
+    'Barrel roll | m.roll ramp 1 6.2832; m.panX sin 1 .1',
+    'Kaleido star | m.kal hold 1 6; m.hue ramp 1 1',
+  ],
+  cubeField:[
+    'Size pulse | p.maxSize sin 2 .15; p.minSize sin 2 .1 .5',
+    'Fog banks | p.fog sin 1 .3',
+    'Glow kick | p.glowAmt kick 8 .25; m.zoom kick 8 .04',
+    'Barrel roll | m.roll ramp 1 6.2832',
+    'Turbulence | m.panX noise 8 .04; m.panY noise 8 .04 .5; m.roll noise 4 .08',
+    'Spin out | m.swirl sin 1 1.5; m.bulge sin 1 .3',
+  ],
+  streaks:[
+    'Rotate sway | p.angle sin 1 .05',
+    'Fold | p.fold sin 1 .4',
+    'Noise surge | p.noise swell 2 .3',
+    'Frequency sweep | p.freq sin 1 .1',
+    'Lens | m.bulge sin 1 .5; m.zoom sin 2 .1',
+    'Kaleido | m.kal hold 1 6; m.roll ramp 1 6.2832',
+  ],
+  rays:[
+    'Horizon bob | p.cy sin 1 .1',
+    'Rays breathe | p.gamma sin 2 .15',
+    'Split | p.split sin 1 .3',
+    'Beat | p.grad kick 8 .2; m.bright kick 8 .25',
+    'Spin | m.roll ramp 1 6.2832',
+    'Swirl sun | m.swirl sin 1 2; m.ripple swell 2 .02',
+  ],
+  bands:[
+    'Tilt rock | p.tilt sin 1 .3',
+    'Harden | p.hard sin 2 .4',
+    'Frequency sweep | p.freq sin 1 .05',
+    'Ripple | m.ripple swell 2 .03; m.swirl sin 1 .6',
+    'Spin | m.roll ramp 1 6.2832; m.zoom sin 2 .1',
+    'Kaleido | m.kal hold 1 8; m.hue ramp 1 1',
+  ],
+  textEcho:[
+    'Fan sweep | p.angle sin 1 .1',
+    'Accordion | p.spacing sin 2 .25',
+    'Wave | p.wave swell 1 .3',
+    'Twister | p.swirl sin 1 .3',
+    'Beat | p.tsize kick 4 .06; p.glow kick 4 .25; m.bright kick 4 .15',
+    'Spin out | m.roll sin 1 .3; m.zoom sin 2 .1',
+  ],
+  textNeon:[
+    'Hum | p.glow sin 4 .1; p.glowSize sin 2 .1',
+    'Power surge | p.glow kick 8 .25; m.bright kick 8 .2',
+    'Bad wiring | p.flicker swell 1 .6; m.panX noise 16 .005',
+    'Colour cycle | m.hue ramp 1 1',
+    'Swaying sign | m.roll sin 1 .06; m.panY sin 2 .03',
+    'Night drive | m.bulge sin 1 .3; m.zoom sin 1 .1; m.ripple swell 4 .01',
+  ],
+  textGlitch:[
+    'Escalate | p.amount swell 1 .5; p.rgb swell 1 .4',
+    'Data burst | p.rgb kick 8 .3; m.panX step 16 .05',
+    'Scan roll | p.scan sin 2 .4',
+    'Crunch | m.pixel gate 8 .012',
+    'VHS warp | m.ripple sin 1 .03; m.bulge sin 1 .2',
+    'Jump cuts | m.zoom step 8 .2; m.roll step 8 .1; m.hue step 8 .3',
+  ],
+  textRing:[
+    'Gyro | p.tilt sin 1 .2; p.lean sin 1 .15 .25',
+    'Breathing ring | p.radius sin 2 .12',
+    'Wobble | p.wobble swell 2 .4',
+    'Shine | p.spark kick 4 .3; p.chrome sin 1 .2',
+    'Fly-around | m.orbit ramp 1 6.2832; g.elev sin 2 .1',
+    'Kaleido | m.kal hold 1 6; m.roll ramp 1 6.2832',
+  ],
+  textHalftone:[
+    'Dot pulse | p.gain sin 2 .2',
+    'Rotate screen | p.rot sin 1 .2',
+    'Misregistration | p.misreg swell 2 .3',
+    'Ripple | p.ripple swell 1 .4',
+    'Cell zoom | p.cell sin 1 .1; m.zoom sin 1 .08',
+    'Press wobble | m.roll sin 1 .1; m.bulge sin 2 .2',
+  ],
+  textDissolve:[
+    'Wind shift | p.angle sin 1 .1',
+    'Turbulence | p.turb sin 2 .2; p.flow sin 1 .2',
+    'Ember flare | p.ember kick 4 .25; p.sparkle kick 4 .3',
+    'Rise and fall | p.rise sin 1 .3',
+    'Heat haze | m.ripple sin 4 .01; m.bulge sin 1 .15',
+    'Swirl away | m.swirl sin 1 1.5; m.zoom sin 1 .08',
+  ],
+  textSynth:[
+    'Sunrise | p.sunY sin 1 .2; p.sunSize sin 1 .1',
+    'Horizon bob | p.horizon sin 2 .06; p.textY sin 2 .05 .25',
+    'Grid pulse | p.gridGlow kick 4 .3; m.bright kick 4 .1',
+    'Chrome shimmer | p.chromeBands sin 1 .2',
+    'VHS | m.ripple sin 2 .01; m.panX noise 16 .004; m.pixel gate 8 .006',
+    'Title punch | p.tsize kick 4 .05; m.zoom kick 4 .05',
+  ],
+  textBloom:[
+    'Puff | p.inflate sin 2 .3; p.depth sin 1 .15',
+    'Flag | p.wave swell 1 .5',
+    'Twist | p.twist dwell 1 .25',
+    'Arc bend | p.bend swell 1 .5',
+    'Colour wash | p.coordX sin 1 .2; p.idStep sin 2 .2',
+    'Showcase orbit | m.orbit sin 1 .6; g.elev sin 2 .08; m.zoom sin 1 .06',
+  ],
+  wordWarp:[
+    'Deep breath | p.radius sin 1 .12; p.breathe sin 2 .3',
+    'Corkscrew | p.twist sin 1 .2; m.roll sin 1 .4',
+    'Bass drop | m.zoom kick 8 .1; p.pop kick 8 .3; m.bulge kick 8 .2',
+    'Hyperdrive | p.streakAmt swell 2 .3; p.core swell 2 .3; m.swirl sin 1 1.2',
+    'Strobe flicker | p.flicker swell 1 .6; m.bright kick 16 .2',
+    'Kaleido tunnel | m.kal hold 1 6; m.roll ramp 1 6.2832',
+  ],
+};
+function parseMotion(str){
+  const bar = str.indexOf('|');
+  return {name:str.slice(0, bar).trim(), mods:str.slice(bar + 1).split(';').map(s=>s.trim()).filter(Boolean).map(s=>{
+    const [tgt, wave, cyc, amt, ph] = s.split(/\s+/);
+    return {tgt, wave, cyc:+cyc || 1, amt:+amt || 0, ph:+(ph || 0), on:true};
+  })};
+}
+const MOTION_BANKS = {};
+for(const sc of Object.keys(MOTION_DEFS)) MOTION_BANKS[sc] = MOTION_DEFS[sc].map(parseMotion)
+  .map(s=>({name:s.name, mods:s.mods.filter(m=>tgtInfo(sc, m.tgt) && WAVES[m.wave])}));
+
+/* user motion sets, per visualizer, kept in this browser */
+const MO_KEY = 'gradientForms.userMotions.v1';
+let USER_MO = {};
+try{ USER_MO = JSON.parse(localStorage.getItem(MO_KEY) || '{}') || {}; }catch(e){ USER_MO = {}; }
+function saveUserMo(){ try{ localStorage.setItem(MO_KEY, JSON.stringify(USER_MO)); return true; }catch(e){ return false; } }
+function motionList(scene){ return (MOTION_BANKS[scene] || []).concat((USER_MO[scene] || []).map(u=>Object.assign({}, u, {user:true}))); }
+function motionFromSet(scene, idx, on){
+  const L = motionList(scene), i = Math.max(0, Math.min(L.length - 1, idx|0)), e = L[i];
+  return {on:!!on, set:i, mods: e ? clone(e.mods) : []};
+}
+function sanitizeMotion(scene, mo){
+  if(!mo || !Array.isArray(mo.mods)) return motionFromSet(scene, 0, false);
+  mo.mods = mo.mods.filter(m=>m && tgtInfo(scene, m.tgt) && WAVES[m.wave]);
+  mo.set = Math.max(0, Math.min(motionList(scene).length - 1, mo.set|0)); mo.on = !!mo.on;
+  return mo;
+}
+
+/* runtime: master gain fades motion in and out; sets cross-fade when Morph is on */
+let moGain = 0, moFade = null, moLast = performance.now();
+const moMeters = [];
+function stepMotion(now){
+  const dt = Math.min(.1, (now - moLast)/1000); moLast = now;
+  const want = S && S.mo && S.mo.on ? 1 : 0;
+  const rate = 1/(SETTINGS.morph ? Math.max(.25, Math.min(3, SETTINGS.morphDur)) : .35);
+  moGain = want > moGain ? Math.min(want, moGain + dt*rate) : Math.max(want, moGain - dt*rate);
+  if(moFade){ moFade.k = Math.min(1, (now - moFade.t0)/moFade.dur); if(moFade.k >= 1) moFade = null; }
+}
+function finishMotionFade(){ moFade = null; moGain = S && S.mo && S.mo.on ? 1 : 0; }
+function motionOffsets(ph){
+  const out = {p:{}, g:{}, m:{}};
+  if(!S || !S.mo) return out;
+  const isAct = S === activeState(), G = isAct ? moGain : (S.mo.on ? 1 : 0);
+  if(G <= 0) return out;
+  const add = (mods, w)=>{
+    if(!mods || w <= 0) return;
+    mods.forEach((m, i)=>{
+      if(!m.on) return;
+      const o = out[m.tgt[0]], id = m.tgt.slice(2); if(!o) return;
+      o[id] = (o[id] || 0) + m.amt*modWave(m, i, ph)*w;
+    });
+  };
+  const e = G*G*(3 - 2*G);
+  if(moFade && isAct){ const k = moFade.k*moFade.k*(3 - 2*moFade.k); add(S.mo.mods, e*k); add(moFade.from, e*(1 - k)); }
+  else add(S.mo.mods, e);
+  return out;
+}
+// returns obj with offsets applied (fraction of each slider's range), or obj itself when nothing moves
+function motionApply(obj, defs, off, isGlobal){
+  let res = obj;
+  for(const d of defs){
+    const o = off[d[0]]; if(o === undefined) continue;
+    if(res === obj) res = Object.assign({}, obj);
+    let v = +obj[d[0]] + o*(d[3] - d[2]);
+    if(!(isGlobal && d[0] === 'azim')) v = Math.max(d[2], Math.min(d[3], v));
+    if(d[6] === I) v = Math.round(v);
+    res[d[0]] = v;
+  }
+  return res;
+}
+function setMotionUniforms(loc, mm){
+  const mv = k => (mm[k] || 0) + (MCH[k].base || 0);
+  const f = (n, v)=>{ if(loc[n] !== undefined) gl.uniform1f(loc[n], v); };
+  f('uMZoom', mv('zoom')); f('uMOrbit', mv('orbit')); f('uMRoll', mv('roll')); f('uMSwirl', mv('swirl'));
+  f('uMBulge', mv('bulge')); f('uMRipple', mv('ripple')); f('uMRippleF', mv('rippleF')); f('uMKal', mv('kal'));
+  f('uMPixel', Math.max(0, mv('pixel'))); f('uMHue', mv('hue')); f('uMBright', mv('bright'));
+  if(loc.uMPan !== undefined) gl.uniform2f(loc.uMPan, mv('panX'), mv('panY'));
+}
+function updateMotionMeters(ph){
+  if(!moMeters.length) return;
+  const live = S && S.mo && S.mo.on;
+  for(const r of moMeters){
+    let v = r.m.on && live ? modWave(r.m, r.i, ph) : 0;
+    if(UNI_WAVES.has(r.m.wave)){ r.el.style.left = '0'; r.el.style.width = (Math.max(0, Math.min(1, v))*100).toFixed(1) + '%'; }
+    else { v = Math.max(-1, Math.min(1, v)); r.el.style.left = (50 + Math.min(0, v)*50).toFixed(1) + '%'; r.el.style.width = (Math.abs(v)*50).toFixed(1) + '%'; }
+  }
+}
+
+/* actions */
+function loadMotion(idx){
+  const L = motionList(S.scene); if(idx < 0 || idx >= L.length) return;
+  const was = S.mo && S.mo.on ? S.mo.mods : null;
+  S.mo = {on:true, set:idx, mods:clone(L[idx].mods)};
+  moFade = was && SETTINGS.morph ? {from:was, t0:performance.now(), dur:Math.max(50, SETTINGS.morphDur*1000), k:0} : null;
+  buildPanel(); saveHashSoon();
+}
+function setMotionOn(on){
+  S.mo.on = !!on;
+  const t = document.getElementById('moTog'); if(t) t.checked = S.mo.on;
+  const sec = document.getElementById('moList'); if(sec) sec.classList.toggle('paused', !S.mo.on);
+  saveHashSoon();
+}
+
+/* panel section */
+function buildMotionSection(){
+  const sec = section('Motion', true);
+  const L = motionList(S.scene), mo = S.mo, cur = mo.set|0;
+  const keyFor = i => i < 9 ? String(i + 1) : (i === 9 ? '0' : '');
+  const targets = motionTargets(S.scene), groups = {};
+  for(const t of targets) (groups[t.group] || (groups[t.group] = [])).push(t);
+  sec.innerHTML = `
+    <div class="morphRow"><label class="tog"><input type="checkbox" id="moTog" ${mo.on ? 'checked' : ''}> Motion on</label></div>
+    <div class="bank" id="moBank">${L.map((e, i)=>`<button data-i="${i}" class="${i === cur ? 'on' : ''}${e.user ? ' user' : ''}" title="${esc(e.name)}${keyFor(i) ? ' (shift + ' + keyFor(i) + ')' : ''}">${keyFor(i) ? `<kbd>⇧${keyFor(i)}</kbd>` : ''}<span>${esc(e.name)}</span></button>`).join('')}</div>
+    <div class="moList${mo.on ? '' : ' paused'}" id="moList"></div>
+    <select id="moAdd" aria-label="Add a transform"><option value="">+ Add a transform…</option>${Object.entries(groups).map(([g, ts])=>`<optgroup label="${esc(g)}">${ts.map(t=>`<option value="${t.tgt}">${esc(t.label)}</option>`).join('')}</optgroup>`).join('')}</select>
+    <div class="saveRow">
+      <input type="text" id="moName" placeholder="Name for a new motion set" maxlength="40">
+      <button id="moSave">Save new</button>
+    </div>
+    <div class="btns"><button id="moOver" ${L[cur] && L[cur].user ? '' : 'disabled'}>Overwrite this set</button><button id="moDel" ${L[cur] && L[cur].user ? '' : 'disabled'}>Delete</button></div>
+    <div class="hint" id="moMsg"><kbd>⇧1</kbd>–<kbd>⇧6</kbd> load a set · <kbd>{</kbd> <kbd>}</kbd> previous / next · <kbd>T</kbd> motion on/off. Each transform adds a wave on top of the preset, a whole number of cycles per loop; the sliders above keep their values. With Morph on, sets cross-fade.</div>`;
+  sec.querySelector('#moTog').onchange = e=>setMotionOn(e.target.checked);
+  sec.querySelectorAll('#moBank button').forEach(b=>b.onclick = ()=>loadMotion(+b.dataset.i));
+  const list = sec.querySelector('#moList');
+  moMeters.length = 0;
+  if(!mo.mods.length){ const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'No transforms in this set yet. Add one below.'; list.appendChild(h); }
+  mo.mods.forEach((m, i)=>{
+    const info = tgtInfo(S.scene, m.tgt); if(!info) return;
+    const row = document.createElement('div'); row.className = 'mod' + (m.on ? '' : ' off');
+    row.innerHTML = `<div class="mh"><input type="checkbox" ${m.on ? 'checked' : ''} aria-label="Use this transform"><span title="${esc(info.label)} (${esc(info.group)})">${esc(info.label)}</span><button class="x" title="Remove" aria-label="Remove">×</button></div>
+      <div class="mb"><select aria-label="Wave shape">${Object.entries(WAVES).map(([k, v])=>`<option value="${k}"${k === m.wave ? ' selected' : ''}>${v}</option>`).join('')}</select>
+        <label class="cy" title="Cycles per loop">×<input type="number" min="1" max="64" step="1" value="${Math.max(1, Math.round(m.cyc || 1))}" aria-label="Cycles per loop"></label>
+        <input type="range" min="${info.amin}" max="${info.amax}" step="${info.astep}" value="${m.amt}" aria-label="Amount"><span class="av">${fmt(m.amt, info.astep)}</span></div>
+      <div class="meter"><i></i></div>`;
+    const [cb, wv, cy, am] = [row.querySelector('.mh input'), row.querySelector('select'), row.querySelector('input[type=number]'), row.querySelector('input[type=range]')];
+    cb.onchange = ()=>{ m.on = cb.checked; row.classList.toggle('off', !m.on); saveHashSoon(); };
+    wv.onchange = ()=>{ m.wave = wv.value; saveHashSoon(); };
+    cy.onchange = ()=>{ m.cyc = Math.max(1, Math.min(64, Math.round(+cy.value || 1))); cy.value = m.cyc; saveHashSoon(); };
+    am.oninput = ()=>{ m.amt = +am.value; row.querySelector('.av').textContent = fmt(m.amt, info.astep); saveHashSoon(); };
+    row.querySelector('.x').onclick = ()=>{ mo.mods.splice(i, 1); buildPanel(); saveHashSoon(); };
+    moMeters.push({el:row.querySelector('.meter i'), m, i});
+    list.appendChild(row);
+  });
+  sec.querySelector('#moAdd').onchange = e=>{
+    const info = tgtInfo(S.scene, e.target.value); if(!info) return;
+    const [wave, cyc, amt] = info.def;
+    mo.mods.push({tgt:info.tgt, wave, cyc, amt, ph:0, on:true});
+    if(!mo.on) mo.on = true;
+    buildPanel(); saveHashSoon();
+  };
+  const msg = t=>{ sec.querySelector('#moMsg').textContent = t; };
+  sec.querySelector('#moSave').onclick = ()=>{
+    const inp = sec.querySelector('#moName');
+    const list = USER_MO[S.scene] || (USER_MO[S.scene] = []);
+    const name = inp.value.trim() || `Motion ${(MOTION_BANKS[S.scene] || []).length + list.length + 1}`;
+    list.push({name, mods:clone(mo.mods)});
+    const ok = saveUserMo();
+    mo.set = (MOTION_BANKS[S.scene] || []).length + list.length - 1;
+    buildPanel(); saveHashSoon();
+    if(!ok){ const m = document.getElementById('moMsg'); if(m) m.textContent = 'Saved for this session only: this browser is blocking storage.'; }
+  };
+  sec.querySelector('#moName').addEventListener('keydown', e=>{ if(e.key === 'Enter') sec.querySelector('#moSave').click(); });
+  sec.querySelector('#moOver').onclick = ()=>{
+    const e = L[cur]; if(!e || !e.user) return;
+    USER_MO[S.scene][cur - (MOTION_BANKS[S.scene] || []).length] = {name:e.name, mods:clone(mo.mods)}; saveUserMo(); msg(`Updated "${e.name}".`);
+  };
+  sec.querySelector('#moDel').onclick = ()=>{
+    const e = L[cur]; if(!e || !e.user) return;
+    const btn = sec.querySelector('#moDel');
+    if(btn.dataset.armed !== '1'){ btn.dataset.armed = '1'; btn.textContent = 'Confirm'; btn.classList.add('danger'); setTimeout(()=>{ btn.dataset.armed = ''; btn.textContent = 'Delete'; btn.classList.remove('danger'); }, 5000); return; }
+    USER_MO[S.scene].splice(cur - (MOTION_BANKS[S.scene] || []).length, 1); saveUserMo();
+    S.mo = motionFromSet(S.scene, Math.max(0, cur - 1), mo.on);
+    buildPanel(); saveHashSoon();
+  };
+}
+

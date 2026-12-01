@@ -1,0 +1,29 @@
+# Gradient Forms
+
+Seamlessly looping WebGL2 visualizers coloured by cyclic gradients: 30 visualizers (raymarched forms, 2D patterns and text), 6 presets and 6 motion sets each, layering, and frame-exact MP4 / WebM / GIF export. The output is a single self-contained HTML file.
+
+## Working on it
+
+No dependencies beyond Node 18+.
+
+```bash
+npm run build    # src/ → dist/index.html
+npm run watch    # rebuild on every change in src/
+npm test         # build, then check data, motion sets, scenes and the GIF encoder
+```
+
+Open `dist/index.html` straight in a browser (no server needed).
+
+## Layout
+
+- `src/index.html`: the page shell. `@@CSS@@` and `@@JS@@` are filled in by the build.
+- `src/styles.css`: all styles.
+- `src/js/NN-*.js`: the script, in parts concatenated in name order into one `<script>`. They share one scope, so order matters: data first (shaders, scenes, presets, banks), then state, motion, layers, rendering, UI, export, keys and boot last.
+- `src/lib/gif-encoder.js`: the GIF encoder. `16-export.js` pulls it in with `/* @inline lib/gif-encoder.js */`, and the tests `require` it directly.
+- `build.js`: the build script.
+- `tests/run.js`: checks that need no browser.
+
+## Adding things
+
+- **A visualizer**: add its entry to `SCENES` (`02-scenes.js` for forms, `05-text-scenes.js` for text). Each parameter `[id, label, min, max, step, default, type]` becomes the uniform `u_<id>`. Then give it a preset bank in `06-banks.js` and motion sets in `MOTION_DEFS` (`08-motion.js`). `npm test` reports anything missing.
+- **A starter layer scene**: `SCENE_DEFS` in `09-layers.js`.

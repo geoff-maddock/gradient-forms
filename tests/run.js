@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+// Checks the built page (dist/index.html) without a browser: the script parses, every
+// preset / motion set / starter scene refers to things that exist, periodic motion waves
+// loop seamlessly, and the GIF encoder writes a valid file. Run `npm test` (builds first).
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(ROOT, 'dist/index.html'), 'utf8');
+
+let failures = 0, checks = 0;
+const ok = (cond, msg) => { checks++; if (!cond) { failures++; console.log('  FAIL', msg); } };
+const section = name => console.log(name);
+
+/* 1. the page script parses */
+section('script');
+const script = html.slice(html.indexOf('<script>\n') + 9, html.lastIndexOf('</script>'));
+try { new vm.Script(script, {filename: 'dist/index.html'}); ok(true); } catch (e) { ok(false, 'syntax: ' + e.message); }
+
+/* 2. data: everything before the WebGL section runs in Node with a few stubs */
+section('data');
+const cut = script.indexOf('/* ============================================================================\n   WebGL');
+const morphKind = script.slice(script.indexOf('function morphKind'), script.indexOf('function palSample'));
+const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+vm.createContext(ctx);
+vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS};', ctx);
+const R = ctx.R;
+
+ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
+const globalIds = new Set(R.GLOBAL.map(d => d[0]));
+for (const id of R.VIS_ORDER) {
+  const sc = R.SCENES[id], ids = new Set(sc.params.map(p => p[0]));
+  ok(ids.size === sc.params.length, `${id}: duplicate parameter ids`);
+  for (const p of sc.params) {
+    const [pid, , min, max, step, def] = p;
+    ok(min < max && step > 0, `${id}.${pid}: bad range`);
+    if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
+    ok(sc.glsl.includes('u_' + pid), `${id}.${pid}: not used by the shader`);
+  }
+  ok(R.BANKS[id] && R.BANKS[id].length === 6, `${id}: expected 6 presets`);
+  for (const e of R.BANKS[id] || []) {
+    for (const k of Object.keys(e.p || {})) ok(ids.has(k), `${id} / ${e.name}: unknown parameter ${k}`);
+    for (const k of Object.keys(e.g || {})) ok(globalIds.has(k), `${id} / ${e.name}: unknown global ${k}`);
+  }
+}
+
+/* 3. motion sets */
+section('motion');
+for (const [sc, defs] of Object.entries(R.MOTION_DEFS)) {
+  ok(!!R.SCENES[sc], `motion sets for unknown scene ${sc}`);
+  if (!R.SCENES[sc]) continue;
+  ok(defs.length === 6, `${sc}: expected 6 motion sets`);
+  defs.forEach((d, i) => {
+    const p = R.parseMotion(d), kept = R.MOTION_BANKS[sc][i].mods.length;
+    ok(kept === p.mods.length, `${sc} / ${p.name}: targets dropped ${p.mods.filter(m => !R.tgtInfo(sc, m.tgt)).map(m => m.tgt)}`);
+  });
+}
+for (const id of R.VIS_ORDER) ok(!!R.MOTION_DEFS[id], `${id}: no motion sets`);
+const oneShot = new Set(['saw', 'ramp', 'kick', 'spring', 'gate', 'step']); // jump at the seam on purpose
+for (const w of ['sin', 'dwell', 'tri', 'square', 'noise', 'bounce', 'swell', 'hold'])
+  for (const c of [1, 3, 8]) for (const off of [0, .25, .5]) {
+    const a = R.waveAt(w, 0, c, off, 5), b = R.waveAt(w, 1 - 1e-9, c, off, 5);
+    ok(Math.abs(a - b) < 1e-3, `wave ${w} x${c} +${off} is not seamless (${a.toFixed(4)} vs ${b.toFixed(4)})`);
+  }
+ok(oneShot.size === 6);
+
+/* 4. starter scenes */
+section('layers');
+for (const s of R.SCENE_DEFS) for (const l of s.layers) {
+  ok(!!R.SCENES[l.vis], `${s.name}: unknown visualizer ${l.vis}`);
+  if (!R.SCENES[l.vis]) continue;
+  ok((l.preset || 0) < R.BANKS[l.vis].length, `${s.name}: ${l.vis} has no preset ${l.preset}`);
+  ok(l.blend === undefined || (l.blend >= 0 && l.blend < R.BLENDS.length), `${s.name}: bad blend ${l.blend}`);
+  if (l.mo != null) ok(l.mo < R.MOTION_DEFS[l.vis].length, `${s.name}: ${l.vis} has no motion set ${l.mo}`);
+  const ids = new Set(R.SCENES[l.vis].params.map(p => p[0]));
+  for (const k of Object.keys(l.p || {})) ok(ids.has(k), `${s.name}: ${l.vis} has no parameter ${k}`);
+}
+
+/* 5. GIF encoder: a 2-frame 16×8 gradient encodes to a well-formed GIF */
+section('gif');
+const GifEnc = require(path.join(ROOT, 'src/lib/gif-encoder.js'));
+const w = 16, h = 8, px = new Uint8Array(w * h * 4), idx = new Uint8Array(w * h);
+const writer = new GifEnc.Writer(w, h, null);
+for (let f = 0; f < 2; f++) {
+  for (let i = 0; i < w * h; i++) { px[i * 4] = (i * 7 + f * 40) & 255; px[i * 4 + 1] = i * 2; px[i * 4 + 2] = 255 - i; px[i * 4 + 3] = 255; }
+  const pal = GifEnc.medianCut(GifEnc.sampleRGBA(px, w, h, 1000, []), 256), lut = GifEnc.makeLut(pal);
+  GifEnc.setDiffusePalette(pal);
+  GifEnc.quantize(px, w, h, lut, 'ordered', 12, true, idx);
+  writer.frame(idx, 8, pal);
+}
+const gif = writer.end();
+ok(String.fromCharCode(...gif.slice(0, 6)) === 'GIF89a', 'GIF header');
+ok(gif[gif.length - 1] === 0x3b, 'GIF trailer');
+
+/* 6. library file loading (UI calls stubbed) */
+section('library');
+{
+  const grab = (a, b) => script.slice(script.indexOf(a), script.indexOf(b));
+  const store = {};
+  const c2 = {console, performance, localStorage: {getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; }}, document: {}, window: {}};
+  vm.createContext(c2);
+  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + grab('function openLibraryText', 'function syncTextUI') +
+    `\n;let calls = []; function buildPresetList(){} function buildPanel(){} setLayers = function(list, a){ calls.push({n:list.length, active:a, scenes:list.map(l=>l.st.scene)}); };
+    globalThis.T = {openLibraryText, get USER(){ return USER; }, get USER_MO(){ return USER_MO; }, get USER_SCN(){ return USER_SCN; }, calls, stateFromEntry, BANKS};`, c2);
+  const T = c2.T, st = (v, i) => T.stateFromEntry(T.BANKS[v][i], i);
+  const lib = {kind: 'library', v: 1, presets: {flower: [{name: 'Mine', p: {petals: 20}}], nope: [{name: 'x', p: {}}]},
+    motions: {flower: [{name: 'Sway', mods: [{tgt: 'p.petals', wave: 'sin', cyc: 1, amt: .1, ph: 0, on: true}]}]},
+    scenes: [{name: 'S1', layers: [{blend: 0, st: st('flower', 0)}]}, {name: 'empty', layers: []}]};
+  ok(/^Added 1 preset, 1 motion set and 1 scene/.test(T.openLibraryText(JSON.stringify(lib))), 'library merge adds valid entries');
+  ok(/^Added 0 presets, 0 motion sets and 0 scenes/.test(T.openLibraryText(JSON.stringify(lib))), 'library merge skips exact duplicates');
+  ok(!('nope' in T.USER) && T.USER_SCN.length === 1, 'library merge drops unknown visualizers and empty scenes');
+  ok(Object.keys(store).length === 3, 'library merge saves presets, motion sets and scenes');
+  ok(/not valid JSON/.test(T.openLibraryText('{bad')), 'invalid JSON is reported');
+  T.openLibraryText(JSON.stringify(st('shell', 1)));
+  ok(T.calls.at(-1).scenes.join() === 'shell', 'a single look opens');
+  T.openLibraryText(JSON.stringify({v: 2, active: 5, layers: [{st: st('flower', 0)}, {blend: 2, st: st('bands', 0)}]}));
+  ok(T.calls.at(-1).n === 2 && T.calls.at(-1).active === 1, 'a layered look opens with a clamped active layer');
+  ok(/Unknown visualizer/.test(T.openLibraryText('{"scene":"nothing"}')), 'unknown visualizer is reported');
+}
+
+console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
+process.exit(failures ? 1 : 0);

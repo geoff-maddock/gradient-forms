@@ -1,0 +1,333 @@
+/* ============================================================================
+   UI
+   ========================================================================== */
+const panel = document.getElementById('panel');
+const fmt = (v, step) => { const d = step>=1 ? 0 : Math.min(3, (String(step).split('.')[1]||'').length); return (+v).toFixed(d); };
+
+// the value a double-click restores: the loaded preset's value when the slider edits the
+// current look, else the control's own default
+function resetValue(def, obj){
+  const id = def[0];
+  let ref = null;
+  const ce = currentEntry();
+  if(ce && S && (obj === S.p || obj === S.g || obj === S.text || obj === S.bg)){
+    const st = stateFromEntry(ce, S.bank|0);
+    ref = obj === S.p ? st.p : obj === S.g ? st.g : obj === S.text ? st.text : st.bg;
+  }
+  let v = ref && ref[id] !== undefined ? ref[id] : def[5];
+  if(v === undefined && S && obj === S.text) v = TEXT_DEFAULT[id];
+  return v === undefined || isNaN(+v) ? null : +v;
+}
+function sliderRow(def, obj, onChange){
+  const [id,label,min,max,step,,type] = def;
+  const row = document.createElement('div');
+  const tip = `${label} · double-click to reset`;
+  if(type===B){
+    row.className='row chk';
+    row.innerHTML = `<label title="${tip}">${label}</label><input type="checkbox">`;
+    const cb = row.querySelector('input'); cb.checked = +obj[id] > .5;
+    cb.onchange = ()=>{ cancelMorph(); obj[id] = cb.checked?1:0; onChange&&onChange(); };
+    row.querySelector('label').ondblclick = ()=>{ const v = resetValue(def, obj); if(v === null) return; cancelMorph(); obj[id] = v > .5 ? 1 : 0; cb.checked = v > .5; onChange&&onChange(); };
+    sliderReg.push({obj, id, cb});
+    return row;
+  }
+  row.className='row';
+  row.innerHTML = `<label title="${tip}">${label}</label><input type="range" min="${min}" max="${max}" step="${step}" title="${tip}"><input class="v" type="text">`;
+  const r = row.children[1], t = row.children[2];
+  r.value = obj[id]; t.value = fmt(obj[id], step);
+  r.oninput = ()=>{ cancelMorph(); obj[id] = +r.value; t.value = fmt(r.value, step); onChange&&onChange(); };
+  sliderReg.push({obj, id, r, t, step});
+  t.onchange = ()=>{ cancelMorph(); const v = parseFloat(t.value); if(!isNaN(v)){ obj[id]=v; r.value=v; } t.value = fmt(obj[id], step); onChange&&onChange(); };
+  row.ondblclick = (e)=>{
+    if(e.target === t) return;   // double-click in the number box selects its text as usual
+    const v = resetValue(def, obj); if(v === null) return;
+    cancelMorph(); obj[id] = v; r.value = v; t.value = fmt(v, step); onChange&&onChange();
+  };
+  return row;
+}
+// sections remember being opened / closed by hand, across rebuilds and visits
+function section(title, open){
+  const mem = SETTINGS.sections || {};
+  if(title in mem) open = mem[title];
+  const d = document.createElement('details'); if(open) d.open = true;
+  d.dataset.title = title;
+  d.innerHTML = `<summary>${title}</summary><div class="sec"></div>`;
+  d.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>{ (SETTINGS.sections || (SETTINGS.sections = {}))[title] = d.open; saveSettings(); syncCollapseBtn(); }, 0));
+  panel.appendChild(d); return d.querySelector('.sec');
+}
+function syncCollapseBtn(){
+  const b = document.getElementById('collapse'); if(!b) return;
+  b.textContent = [...panel.querySelectorAll('details')].some(d=>d.open) ? 'Collapse all' : 'Expand all';
+}
+function collapseAll(){
+  const ds = [...panel.querySelectorAll('details')], open = !ds.some(d=>d.open);
+  const mem = SETTINGS.sections || (SETTINGS.sections = {});
+  for(const d of ds){ d.open = open; mem[d.dataset.title] = open; }
+  saveSettings(); syncCollapseBtn();
+}
+function palJS(t){
+  const P = S.pal;
+  if(P.mode===0) return [0,1,2].map(i=>Math.max(0,Math.min(1, P.a[i] + P.b[i]*Math.cos(2*Math.PI*(P.c[i]*t + P.d[i])))));
+  const st = P.stops.map(hex2rgb), n = st.length;
+  let x = ((t%1)+1)%1*n, i = Math.floor(x), f = x - i; const sm = f*f*(3-2*f); f = f + (sm-f)*S.g.stopSoft;
+  const a = st[i%n], b = st[(i+1)%n]; return a.map((v,k)=>v+(b[k]-v)*f);
+}
+function drawStrip(){
+  const cv = document.getElementById('palStrip'); if(!cv) return;
+  cv.width = 300; cv.height = 1; const c = cv.getContext('2d');
+  for(let x=0;x<300;x++){ c.fillStyle = rgb2hex(palJS(x/300)); c.fillRect(x,0,1,1); }
+}
+
+function esc(t){ return String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function buildPanel(){
+  panel.innerHTML = '';
+  sliderReg.length = 0;
+  const sc = SCENES[S.scene];
+  const entry = currentEntry();
+  const head = document.createElement('div');
+  head.innerHTML = `<h1>${esc(sc.name)}</h1><div class="sub">${layered() ? `Layer ${ACTIVE + 1} of ${LAYERS.length} · ` : ''}Preset: ${esc(entry ? entry.name : 'Custom')}${entry && entry.user ? ' (yours)' : ''} · ${sc.kind.toUpperCase()}</div>
+    <div class="sec btns"><button id="undo" title="Undo (Ctrl+Z / ⌘Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z / ⌘⇧Z)">Redo</button><button id="rnd">Randomise</button><button id="rndPal">Random palette</button><button id="reset">Reset</button><button id="share">Copy link</button><button id="json">Copy JSON</button><button id="collapse" title="Collapse or expand every section below">Collapse all</button></div>`;
+  panel.appendChild(head);
+  head.querySelector('#rnd').onclick = randomise;
+  head.querySelector('#rndPal').onclick = ()=>{ randomPalette(); buildPanel(); saveHash(); };
+  head.querySelector('#reset').onclick = ()=>loadBank(S.bank|0, {instant:true});
+  head.querySelector('#share').onclick = ()=>{ saveHash(); copyText(location.href,'#share'); };
+  head.querySelector('#json').onclick = ()=>{ copyText(JSON.stringify(S,null,1),'#json'); };
+  head.querySelector('#collapse').onclick = collapseAll;
+  head.querySelector('#undo').onclick = ()=>histGo(-1);
+  head.querySelector('#redo').onclick = ()=>histGo(1);
+  syncUndoBtns();
+
+  buildLayersSection();
+  buildBankSection();
+  buildMotionSection();
+  if(sc.text) buildTextSection();
+  const s1 = section('Form & motion', true);
+  for(const p of sc.params) s1.appendChild(sliderRow(p, S.p, saveHashSoon));
+
+  const s2 = section('Colour', true);
+  s2.innerHTML = `<canvas id="palStrip"></canvas>
+    <div class="seg"><button data-m="1">Gradient stops</button><button data-m="0">Cosine (IQ)</button></div><div id="palBody"></div>`;
+  s2.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', +b.dataset.m===S.pal.mode); b.onclick=()=>{ S.pal.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
+  const body = s2.querySelector('#palBody');
+  if(S.pal.mode===1){
+    const wrap = document.createElement('div'); wrap.className='stops';
+    S.pal.stops.forEach((h,i)=>{ const inp=document.createElement('input'); inp.type='color'; inp.value=h; inp.oninput=()=>{ S.pal.stops[i]=inp.value; drawStrip(); saveHashSoon(); }; wrap.appendChild(inp); });
+    body.appendChild(wrap);
+    const bt = document.createElement('div'); bt.className='btns';
+    bt.innerHTML = `<button id="addS">+ stop</button><button id="remS">− stop</button><button id="revS">Reverse</button><button id="rotS">Rotate</button>`;
+    bt.querySelector('#addS').onclick=()=>{ if(S.pal.stops.length<8){ S.pal.stops.push(rgb2hex(palJS(Math.random()))); buildPanel(); saveHashSoon(); } };
+    bt.querySelector('#remS').onclick=()=>{ if(S.pal.stops.length>2){ S.pal.stops.pop(); buildPanel(); saveHashSoon(); } };
+    bt.querySelector('#revS').onclick=()=>{ S.pal.stops.reverse(); buildPanel(); saveHashSoon(); };
+    bt.querySelector('#rotS').onclick=()=>{ S.pal.stops.push(S.pal.stops.shift()); buildPanel(); saveHashSoon(); };
+    body.appendChild(bt);
+    const h = document.createElement('div'); h.className='hint'; h.textContent='The gradient is cyclic: the last stop blends back into the first.'; body.appendChild(h);
+  } else {
+    const sel = document.createElement('select'); sel.innerHTML = '<option value="">Cosine preset…</option>' + Object.keys(COSINE_PRESETS).map(k=>`<option>${k}</option>`).join('');
+    sel.onchange = ()=>{ const v = COSINE_PRESETS[sel.value]; if(v){ [S.pal.a,S.pal.b,S.pal.c,S.pal.d] = clone(v); buildPanel(); saveHashSoon(); } };
+    body.appendChild(sel);
+    const hint = document.createElement('div'); hint.className='hint'; hint.textContent='colour(t) = a + b·cos(2π(c·t + d)), per RGB channel.'; body.appendChild(hint);
+    for(const key of ['a','b','c','d']){
+      const r = document.createElement('div'); r.className='tri';
+      r.innerHTML = `<span>${key}</span>` + [0,1,2].map(i=>`<input type="range" min="${key==='c'?0:key==='d'?0:-0.5}" max="${key==='c'?3:key==='d'?1:1.5}" step="0.01" value="${S.pal[key][i]}" title="${'rgb'[i]}">`).join('');
+      r.querySelectorAll('input').forEach((inp,i)=>inp.oninput=()=>{ S.pal[key][i]=+inp.value; drawStrip(); saveHashSoon(); });
+      body.appendChild(r);
+    }
+  }
+  const colourDefs = GLOBAL.filter(d=>['palCycles','palScale','stopSoft','fres','coord','idMix'].includes(d[0]) && (d[7]==='all'||d[7]===sc.kind) && !(sc.custom && ['palScale','fres','coord','idMix'].includes(d[0])));
+  for(const d of colourDefs) s2.appendChild(sliderRow(d, S.g, ()=>{ drawStrip(); saveHashSoon(); }));
+
+  if(sc.kind==='3d'){
+    const s3 = section('Shading & camera', false);
+    for(const d of GLOBAL.filter(d=>(sc.custom ? ['zoom','elev','azim','orbit'] : ['light','ao','spec','glow','zoom','elev','azim','orbit']).includes(d[0]))) s3.appendChild(sliderRow(d, S.g, saveHashSoon));
+    bgSection();
+  } else {
+    const s3 = section('View', false);
+    s3.appendChild(sliderRow(GLOBAL.find(d=>d[0]==='zoom'), S.g, saveHashSoon));
+    if(sc.bg) bgSection();
+  }
+  function bgSection(){
+    const s4 = section('Background', !!sc.text || S.bg.mode===2);
+    s4.innerHTML = `<div class="seg"><button data-m="0">Fixed</button><button data-m="1">From palette</button><button data-m="2">Transparent</button></div>`;
+    s4.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', +b.dataset.m===S.bg.mode); b.onclick=()=>{ S.bg.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
+    if(S.bg.mode===0){
+      const w = document.createElement('div'); w.className='stops';
+      w.innerHTML = `<label class="hint" style="margin-right:6px">top</label><input type="color" value="${S.bg.c0}"><label class="hint" style="margin:0 6px">bottom</label><input type="color" value="${S.bg.c1}">`;
+      const [a,b] = w.querySelectorAll('input'); a.oninput=()=>{S.bg.c0=a.value; saveHashSoon();}; b.oninput=()=>{S.bg.c1=b.value; saveHashSoon();};
+      s4.appendChild(w);
+    } else if(S.bg.mode===2){
+      const h = document.createElement('div'); h.className='hint';
+      h.innerHTML = 'No background: only the visualizer itself is drawn, with soft edges on glows. <b>PNG</b> saves with transparency, and in <b>Layers</b> this layer blends by its own shape, so no key is needed. Video and GIF exports put it over black.';
+      s4.appendChild(h);
+    } else {
+      s4.appendChild(sliderRow(['shift','Palette offset',0,1,.005], S.bg, saveHashSoon));
+      s4.appendChild(sliderRow(['cycles','Cycles / loop',-16,16,1,0,I], S.bg, saveHashSoon));
+    }
+  }
+  const s5 = section('Timing & output', true);
+  for(const d of GLOBAL.filter(d=>['loop','grain','seed','invert'].includes(d[0]))) s5.appendChild(sliderRow(d, S.g, saveHashSoon));
+  const h = document.createElement('div'); h.className='hint';
+  h.innerHTML = 'Every motion is a whole number of cycles per loop, so the loop is always seamless. <b>Export…</b> renders whole loops to MP4, WebM or an animated GIF at any size.';
+  s5.appendChild(h);
+  buildLibrarySection();
+  drawStrip();
+  syncCollapseBtn();
+}
+/* library file: your presets, motion sets and scenes in one JSON file, for backup or another
+   browser. Loading also opens a single look (Copy JSON) or a layered one (the link's contents). */
+function buildLibrarySection(){
+  const sec = section('Library', false);
+  const nP = Object.values(USER).reduce((a, l)=>a + (l ? l.length : 0), 0), nM = Object.values(USER_MO).reduce((a, l)=>a + (l ? l.length : 0), 0);
+  sec.innerHTML = `<div class="btns"><button id="libSave">Save library file</button><button id="libLoad">Load file…</button><input type="file" id="libFile" accept=".json,application/json" hidden></div>
+    <div class="hint" id="libMsg">You have ${nP} saved preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'} and ${USER_SCN.length} scene${USER_SCN.length === 1 ? '' : 's'}, kept only in this browser. Save them to a file to back them up or move them. <b>Load file…</b> adds a library to yours (skipping exact duplicates), or opens a look saved with <b>Copy JSON</b>.</div>`;
+  const msg = t=>{ const m = sec.querySelector('#libMsg'); if(m) m.textContent = t; };
+  sec.querySelector('#libSave').onclick = async ()=>{
+    const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN};
+    const res = await saveFile('gradient-forms-library.json', new Blob([JSON.stringify(lib, null, 1)], {type:'application/json'}));
+    if(res === 'saved') msg('Saved gradient-forms-library.json.');
+  };
+  const file = sec.querySelector('#libFile');
+  sec.querySelector('#libLoad').onclick = ()=>file.click();
+  file.onchange = async ()=>{
+    const f = file.files && file.files[0]; if(!f) return;
+    let text = ''; try{ text = await f.text(); }catch(e){ msg('Could not read that file.'); return; }
+    const out = openLibraryText(text);
+    const m = document.getElementById('libMsg'); if(m) m.textContent = out;   // the panel may have been rebuilt
+  };
+}
+function openLibraryText(text){
+  let o; try{ o = JSON.parse(text); }catch(e){ return 'That file is not valid JSON.'; }
+  if(!o || typeof o !== 'object') return 'That is not a Gradient Forms file.';
+  if(o.kind === 'library'){
+    const isEntry = e => e && typeof e === 'object' && typeof e.name === 'string';
+    const addAll = (dst, src, ok)=>{ let n = 0; const seen = new Set(dst.map(e=>JSON.stringify(e))); for(const e of (Array.isArray(src) ? src : [])){ if(!ok(e)) continue; const k = JSON.stringify(e); if(seen.has(k)) continue; seen.add(k); dst.push(e); n++; } return n; };
+    let nP = 0, nM = 0, nS = 0;
+    for(const [scn, list] of Object.entries(o.presets || {})) if(SCENES[scn]) nP += addAll(USER[scn] || (USER[scn] = []), list, e=>isEntry(e) && e.p && typeof e.p === 'object');
+    for(const [scn, list] of Object.entries(o.motions || {})) if(SCENES[scn]) nM += addAll(USER_MO[scn] || (USER_MO[scn] = []), list, e=>isEntry(e) && Array.isArray(e.mods));
+    nS = addAll(USER_SCN, o.scenes, e=>isEntry(e) && Array.isArray(e.layers) && e.layers.some(l=>l && l.st && SCENES[l.st.scene]));
+    const stored = saveUser() & saveUserMo() & saveUserScn();
+    buildPresetList(); buildPanel();
+    return `Added ${nP} preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'} and ${nS} scene${nS === 1 ? '' : 's'}.` + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
+  }
+  if(o.v === 2 && Array.isArray(o.layers)){
+    const list = o.layers.map(l=>{ const st = l && sanitizeState(l.st); return st ? newLayer(st, layerProps(l)) : null; }).filter(Boolean);
+    if(!list.length) return 'That file has no layers this version can open.';
+    CUR_SCENE = -1; setLayers(list, Math.min(list.length - 1, o.active|0));
+    return `Opened a ${list.length}-layer look.`;
+  }
+  if(o.scene){
+    const st = sanitizeState(o);
+    if(!st) return `Unknown visualizer "${String(o.scene).slice(0, 40)}".`;
+    CUR_SCENE = -1; setLayers([newLayer(st, BOTTOM)], 0);
+    return `Opened a ${SCENES[st.scene].name} look.`;
+  }
+  return 'That is not a Gradient Forms file.';
+}
+function buildBankSection(){
+  const sec = section('Presets', true);
+  const L = bankList(S.scene), cur = S.bank|0;
+  const keyFor = i => i < 9 ? String(i+1) : (i === 9 ? '0' : '');
+  sec.innerHTML = `
+    <div class="bank" id="bank">${L.map((e,i)=>`<button data-i="${i}" class="${i===cur?'on':''}${e.user?' user':''}" title="${esc(e.name)}${keyFor(i)?' (key '+keyFor(i)+')':''}">${keyFor(i)?`<kbd>${keyFor(i)}</kbd>`:''}<span>${esc(e.name)}</span></button>`).join('')}</div>
+    <div class="morphRow">
+      <label class="tog"><input type="checkbox" id="morphTog" ${SETTINGS.morph?'checked':''}> Morph between presets</label>
+      <input type="range" id="morphDur" min="0.2" max="12" step="0.1" value="${SETTINGS.morphDur}" aria-label="Morph time"><span id="morphDurV">${(+SETTINGS.morphDur).toFixed(1)}s</span>
+    </div>
+    <div class="prog mprog"><div id="morphProg"></div></div>
+    <div class="saveRow">
+      <input type="text" id="pName" placeholder="Name for a new preset" maxlength="40">
+      <button id="pSave">Save new</button>
+    </div>
+    <div class="btns"><button id="pOver" ${L[cur]&&L[cur].user?'':'disabled'}>Overwrite this preset</button><button id="pDel" ${L[cur]&&L[cur].user?'':'disabled'}>Delete</button></div>
+    <div class="hint" id="pMsg"><kbd>1</kbd>–<kbd>0</kbd> load · <kbd>[</kbd> <kbd>]</kbd> previous / next · <kbd>M</kbd> morph on/off · <kbd>←</kbd> <kbd>→</kbd> visualizers. Your presets are saved in this browser.</div>`;
+  sec.querySelectorAll('#bank button').forEach(b=>b.onclick = ()=>loadBank(+b.dataset.i));
+  sec.querySelector('#morphTog').onchange = e=>{ SETTINGS.morph = e.target.checked; saveSettings(); if(!SETTINGS.morph) cancelMorph(); };
+  const md = sec.querySelector('#morphDur'), mdv = sec.querySelector('#morphDurV');
+  md.oninput = ()=>{ SETTINGS.morphDur = +md.value; mdv.textContent = (+md.value).toFixed(1) + 's'; saveSettings(); };
+  const msg = t=>{ sec.querySelector('#pMsg').textContent = t; };
+  const snapshot = name=>({name, p:clone(S.p), g:clone(S.g), pal:clone(S.pal), bg:clone(S.bg), txt:S.text ? clone(S.text) : undefined});
+  sec.querySelector('#pSave').onclick = ()=>{
+    cancelMorph();
+    const inp = sec.querySelector('#pName');
+    const list = USER[S.scene] || (USER[S.scene] = []);
+    const name = inp.value.trim() || `${sc_name()} ${BANKS[S.scene].length + list.length + 1}`;
+    list.push(snapshot(name));
+    const ok = saveUser();
+    S.bank = BANKS[S.scene].length + list.length - 1;
+    buildPresetList(); buildPanel(); saveHash();
+    if(!ok){ const m = document.getElementById('pMsg'); if(m) m.textContent = 'Saved for this session only: this browser is blocking storage.'; }
+  };
+  sec.querySelector('#pName').addEventListener('keydown', e=>{ if(e.key==='Enter') sec.querySelector('#pSave').click(); });
+  sec.querySelector('#pOver').onclick = ()=>{
+    const e = L[cur]; if(!e || !e.user) return;
+    const ui = cur - BANKS[S.scene].length;
+    USER[S.scene][ui] = snapshot(e.name); saveUser(); msg(`Updated "${e.name}".`);
+  };
+  sec.querySelector('#pDel').onclick = ()=>{
+    const e = L[cur]; if(!e || !e.user) return;
+    const btn = sec.querySelector('#pDel');
+    if(btn.dataset.armed !== '1'){ btn.dataset.armed = '1'; btn.textContent = 'Confirm'; btn.classList.add('danger'); setTimeout(()=>{ btn.dataset.armed=''; btn.textContent='Delete'; btn.classList.remove('danger'); }, 5000); return; }
+    USER[S.scene].splice(cur - BANKS[S.scene].length, 1); saveUser();
+    S.bank = Math.max(0, cur - 1);
+    buildPresetList(); buildPanel(); saveHash();
+  };
+}
+function buildTextSection(){
+  const sec = section('Text', true);
+  sec.innerHTML = `<textarea id="tStr" rows="2" maxlength="80" spellcheck="false" aria-label="Text to show"></textarea>
+    <div class="erow"><label for="tFont">Font</label><select id="tFont">${TEXT_FONTS.map(f=>`<option>${f}</option>`).join('')}</select></div>`;
+  const ta = sec.querySelector('#tStr'), fs = sec.querySelector('#tFont');
+  ta.value = S.text.str; fs.value = S.text.font;
+  let tmr = null;
+  ta.oninput = ()=>{ clearTimeout(tmr); tmr = setTimeout(()=>{ cancelMorph(); S.text.str = ta.value || ' '; saveHashSoon(); }, 180); };
+  fs.onchange = ()=>{ cancelMorph(); S.text.font = fs.value; saveHashSoon(); };
+  sec.appendChild(sliderRow(['track','Letter spacing',-.1,.5,.005], S.text, saveHashSoon));
+  sec.appendChild(sliderRow(['lineH','Line height',.6,1.6,.01], S.text, saveHashSoon));
+  sec.appendChild(sliderRow(['x','Offset X',-3,3,.01], S.text, saveHashSoon));
+  sec.appendChild(sliderRow(['y','Offset Y',-3,3,.01], S.text, saveHashSoon));
+  const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Press Enter for a new line (up to 6 lines).'; sec.appendChild(h);
+}
+function syncTextUI(){
+  const ta = document.getElementById('tStr'), fs = document.getElementById('tFont');
+  if(ta && document.activeElement !== ta) ta.value = S.text.str;
+  if(fs) fs.value = S.text.font;
+}
+function sc_name(){ return SCENES[S.scene].name; }
+function copyText(txt, sel){ try{ navigator.clipboard.writeText(txt).then(()=>flash(sel,'Copied'), ()=>flash(sel,'Blocked')); }catch(e){ flash(sel,'Blocked'); } }
+function flash(sel, txt){ const b = panel.querySelector(sel); if(!b) return; const o=b.textContent; b.textContent=txt; setTimeout(()=>b.textContent=o, 900); }
+
+function buildPresetList(){
+  const ul = document.getElementById('presets'); ul.innerHTML='';
+  let lastSec = null;
+  VIS_ORDER.forEach((sc,i)=>{
+    const sec = SCENES[sc].section || 'forms';
+    if(sec !== lastSec){ const h = document.createElement('li'); h.className = 'hdr'; h.textContent = sec === 'text' ? 'Text' : 'Forms'; ul.appendChild(h); lastSec = sec; }
+    const li = document.createElement('li');
+    li.innerHTML = `<span>${SCENES[sc].name}</span><small>${bankList(sc).length} · ${SCENES[sc].kind}</small>`;
+    li.classList.toggle('on', S && S.scene===sc);
+    li.classList.toggle('inlayer', layered() && LAYERS.some(l=>l.st.scene===sc));
+    li.onclick = ()=>selectVisualizer(sc);
+    ul.appendChild(li);
+  });
+}
+function applyState(next){
+  next.aspect = S ? S.aspect : next.aspect; next.res = S ? S.res : next.res;
+  if(!next.mo){
+    if(S && S.mo && S.scene === next.scene) next.mo = S.mo;
+    else { next.mo = motionFromSet(next.scene, 0, !!(S && S.mo && S.mo.on)); moFade = null; }
+  }
+  S = next;
+  if(LAYERS[ACTIVE]) LAYERS[ACTIVE].st = S; else { LAYERS = [newLayer(S, BOTTOM)]; ACTIVE = 0; }
+  buildPresetList(); buildPanel(); resize(); saveHash();
+}
+function selectVisualizer(sc, idx){ cancelMorph(); applyState(stateFromEntry(bankList(sc)[idx||0], idx||0)); }
+function loadBank(idx, opts){
+  const L = bankList(S.scene);
+  if(idx < 0 || idx >= L.length) return;
+  const target = stateFromEntry(L[idx], idx);
+  const instant = opts && opts.instant;
+  if(SETTINGS.morph && !instant && target.scene === S.scene) startMorph(target);
+  else { cancelMorph(); applyState(target); }
+}
+function loadPreset(i){ const pr = PRESETS[i]; selectVisualizer(pr.scene, BANKS[pr.scene].indexOf(pr)); }
+

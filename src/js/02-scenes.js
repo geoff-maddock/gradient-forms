@@ -1,0 +1,1137 @@
+/* ============================================================================
+   Scenes: geometry + their own parameters (each param becomes uniform u_<id>)
+   ========================================================================== */
+const B = 'bool', I = 'int';
+const SCENES = {
+flower: {
+  name:'Flower', kind:'3d', steps:150, step:.8,
+  cam:{dist:4.6, fov:2.2, target:[0,.15,0]},
+  params:[
+    ['petals','Petals',6,40,1,13,I], ['hole','Ring radius',.04,.7,.005,.24], ['petalLen','Petal length',.08,1.3,.005,.5],
+    ['petalWid','Petal width',.03,.5,.005,.21], ['petalThk','Petal thickness',.02,.4,.005,.16], ['cup','Cup (petal lift)',-1,1.4,.01,.3],
+    ['inner','Inner ring',0,1,1,0,B], ['innerScale','Inner length',.25,1,.01,.6], ['sepals','Spiky sepals',0,1,1,0,B],
+    ['center','Centre dome',0,1.5,.01,.7], ['headY','Head height',-.6,1.6,.01,.85], ['headTilt','Head tilt to camera',-1.6,1.6,.01,.55],
+    ['lockHead','Keep head centred',0,1,.01,.7], ['nod','Nod amount',0,.9,.01,.2], ['nodCycles','Nod cycles / loop',0,8,1,1,I], ['spinCycles','Spin cycles / loop',-6,6,1,0,I],
+    ['stemWave','Stem curve',0,.7,.005,.22], ['stemFreq','Stem frequency',.2,4,.01,1.3], ['swayCycles','Sway cycles / loop',0,6,1,1,I],
+    ['stemThk','Stem thickness',.015,.16,.001,.065], ['stemBand','Stem colour bands',0,4,.01,.8],
+    ['thorns','Thorns',0,1,1,0,B], ['thornLen','Thorn length',.04,.4,.005,.16], ['thornSp','Thorn spacing',.12,.9,.005,.38],
+  ],
+  glsl: HEAD_LIB + `
+float rawX(float y){ return u_stemWave*sin(y*u_stemFreq + T*u_swayCycles + .7)*smoothstep(-2.8,.9,y); }
+float stemX(float y){ return rawX(y) - u_lockHead*rawX(u_headY); }
+vec3 map(vec3 p){
+  float hy = u_headY;
+  float hx = stemX(hy);
+  float dx = (stemX(hy+.01)-stemX(hy-.01))/.02;
+  vec3 q = p - vec3(hx, hy, 0.);
+  q.xy = rot(-atan(dx))*q.xy;
+  q.yz = rot(u_headTilt + u_nod*sin(T*u_nodCycles))*q.yz;
+  q.xz = rot(T*u_spinCycles)*q.xz;
+  vec3 res = flowerHead(q - vec3(0.,.02,0.), u_petals, u_hole, u_petalLen, u_petalWid, u_petalThk, u_cup,
+                        u_inner, u_innerScale, u_sepals, u_center);
+  // stem: tube around x = stemX(y)
+  float sx = stemX(p.y);
+  float sl = (stemX(p.y+.01)-stemX(p.y-.01))/.02;
+  float ds = length(vec2((p.x-sx)/sqrt(1.+sl*sl), p.z)) - u_stemThk;
+  ds = max(ds, p.y - (hy - u_petalThk*1.2));
+  if(u_thorns > .5){
+    float id = round(p.y/u_thornSp);
+    float yc = id*u_thornSp;
+    if(yc < hy - .2){
+      float ang = id*2.39996;
+      vec3 dir = normalize(vec3(cos(ang), .5, sin(ang)));
+      vec3 a = vec3(stemX(yc), yc, 0.);
+      ds = smin(ds, sdTaper(p, a, a + dir*u_thornLen, u_stemThk*.9, .003), .025);
+    }
+  }
+  if(ds < res.x) res = vec3(ds, (hy-p.y)*u_stemBand, .15);
+  return res;
+}`
+},
+stack: {
+  name:'Stacked heads', kind:'3d', steps:150, step:.8,
+  cam:{dist:4.6, fov:3.0, target:[0,0,0]},
+  params:[
+    ['heads','Heads',1,4,1,3,I], ['spacing','Spacing',.3,1.2,.005,.64], ['petals','Petals',6,30,1,12,I],
+    ['hole','Ring radius',.05,.6,.005,.27], ['petalLen','Petal length',.1,.9,.005,.42], ['petalWid','Petal width',.05,.4,.005,.2],
+    ['petalThk','Petal thickness',.04,.35,.005,.17], ['cup','Cup',-.8,1.2,.01,.12], ['center','Centre dome',0,1.4,.01,0],
+    ['flipCycles','Flip cycles / loop',-4,4,1,1,I], ['spinCycles','Spin cycles / loop',-4,4,1,1,I],
+    ['phase','Phase between heads',0,3.2,.01,1.15], ['headShift','Colour shift per head',0,1,.005,.21],
+  ],
+  glsl: HEAD_LIB + `
+vec3 map(vec3 p){
+  vec3 res = vec3(1e9,0.,0.);
+  int n = int(u_heads);
+  for(int i=0;i<4;i++){
+    if(i>=n) break;
+    float fi = float(i);
+    float y = ((float(n)-1.)*.5 - fi)*u_spacing;
+    vec3 q = p - vec3(0., y, 0.);
+    q.yz = rot(T*u_flipCycles + fi*u_phase)*q.yz;
+    q.xz = rot(T*u_spinCycles + fi*1.3)*q.xz;
+    vec3 h = flowerHead(q, u_petals, u_hole, u_petalLen, u_petalWid, u_petalThk, u_cup, 0., 1., 0., u_center);
+    h.z += fi*u_headShift/max(uIdMix,.001);
+    if(h.x < res.x) res = h;
+  }
+  return res;
+}`
+},
+shell: {
+  name:'Twisted ribbon', kind:'3d', steps:200, step:.55,
+  cam:{dist:5.8, fov:3.0, target:[0,0,0]},
+  params:[
+    ['slatMode','Separate slats',0,1,1,0,B], ['slices','Slats (slat mode)',12,140,1,64,I], ['gap','Slat gap',0,.9,.01,.35],
+    ['height','Half height',.5,2.2,.01,1.5], ['width','Blade width',.2,1.4,.005,.62],
+    ['depth','Blade depth',.05,.8,.005,.36], ['offset','Off-axis offset',0,.8,.005,.28], ['twist','Twist (turns)',0,4,.01,.75],
+    ['taper','Taper',.1,2,.01,.7], ['spinCycles','Spin cycles / loop',-4,4,1,1,I],
+    ['shellThk','Sheet thickness (0 = solid)',0,.1,.001,0], ['cut','Open the sheet',-1,1,.01,1],
+    ['stripes','Stripes around',0,80,1,34,I], ['stripesY','Stripes along height',0,80,1,0,I], ['stripeShift','Colour step per stripe',0,1,.005,.14],
+    ['sep','Separator strength',0,1,.01,.85], ['sepW','Separator width',0,1,.01,.42], ['sepShift','Separator colour',0,1,.005,.15],
+    ['along','Colour along stripe',0,4,.01,.6],
+  ],
+  glsl: `
+vec3 map(vec3 p){
+  float H = u_height;
+  float R = u_width + u_offset + .1;
+  float bb = max(length(p.xz) - R, abs(p.y) - H - .05);
+  if(bb > .1) return vec3(bb, 0., 0.);
+  float n = u_slices, sp = 2.*H/n;
+  float yc = u_slatMode > .5 ? clamp(round(p.y/sp), -floor(n*.5), floor(n*.5))*sp : p.y;
+  float u = clamp((yc+H)/(2.*H), 0., 1.);
+  float env = pow(max(sin(PI*u), 0.), u_taper) + .002;
+  float th = u_twist*TAU*u + T*u_spinCycles;
+  vec3 lp = p; lp.xz = rot(th)*lp.xz;
+  lp.x -= u_offset*env;
+  vec2 ab = vec2(u_width, u_depth)*env;
+  float k0 = length(lp.xz/ab), k1 = length(lp.xz/(ab*ab));
+  float e2 = k0*(k0-1.)/max(k1,1e-5);
+  float d;
+  if(u_slatMode > .5){
+    float h = max(sp*(1.-u_gap)*.5, .002);
+    vec2 w = vec2(e2 + h, abs(p.y - yc));
+    d = length(max(w, 0.)) + min(max(w.x, w.y), 0.) - h;
+    d = min(d, sp*.5);
+  } else {
+    d = u_shellThk > 0. ? abs(e2) - u_shellThk*env : e2;
+    if(u_cut < 1.) d = max(d, (lp.z - u_cut*ab.y)*.7);
+    d = max(d, abs(p.y) - H);
+  }
+  float around = atan(lp.z/ab.y, lp.x/ab.x)/TAU + .5;
+  float s = around*u_stripes + u*u_stripesY;
+  float f = fract(s);
+  float aa = .06;
+  gMask = u_sep*(1. - smoothstep(u_sepW - aa, u_sepW + aa, f))*step(.5, u_stripes + u_stripesY);
+  gMaskShift = u_sepShift;
+  return vec3(d, floor(s)*u_stripeShift/max(uCoord,.001) + u*u_along, u);
+}`
+},
+chains: {
+  name:'Chains', kind:'3d', steps:150, step:.8,
+  cam:{dist:9.5, fov:4.0, target:[0,0,0]},
+  params:[
+    ['columns','Columns',1,6,1,3,I], ['colSpace','Column spacing',.4,1.6,.005,.78], ['linkR','Link radius',.12,.6,.005,.3],
+    ['linkr','Wire radius',.03,.25,.005,.1], ['elong','Link elongation',0,.5,.005,.06], ['pitch','Link pitch',.7,1.3,.005,1],
+    ['scrollCycles','Scroll cycles / loop',-6,6,1,1,I], ['altDir','Alternate direction',0,1,1,1,B],
+    ['spinCycles','Spin cycles / loop',-4,4,1,1,I], ['colTwist','Twist per column',0,3.2,.01,.9],
+    ['colOffset','Column offset',0,1,.01,.5], ['linkShift','Colour per link',0,1,.005,.13],
+  ],
+  glsl: `
+vec3 map(vec3 p){
+  float nc = u_columns, cs = u_colSpace;
+  float ci = clamp(round(p.x/cs + (nc-1.)*.5), 0., nc-1.);
+  vec3 q = p - vec3((ci - (nc-1.)*.5)*cs, 0., 0.);
+  float R = u_linkR, r = u_linkr, e = u_elong;
+  float pitch = max(2.*(R+e) - 2.*r, .05)*u_pitch;
+  float dir = (u_altDir > .5 && mod(ci,2.) > .5) ? -1. : 1.;
+  q.y += uPhase*u_scrollCycles*2.*pitch*dir + ci*u_colOffset*pitch;
+  q.xz = rot(T*u_spinCycles*dir + ci*u_colTwist)*q.xz;
+  float id0 = round(q.y/pitch);
+  vec3 res = vec3(1e9, 0., 0.);
+  for(int k=-1;k<=1;k++){
+    float id = id0 + float(k);
+    vec3 lp = q - vec3(0., id*pitch, 0.);
+    if(mod(id,2.) > .5) lp.xz = lp.zx;
+    float d2 = length(vec2(lp.x, max(abs(lp.y)-e, 0.))) - R;
+    float d = length(vec2(d2, lp.z)) - r;
+    if(d < res.x) res = vec3(d, id*u_linkShift, ci*.17);
+  }
+  return res;
+}`
+},
+pills: {
+  name:'Tumbling capsules', kind:'3d', steps:120, step:.85,
+  cam:{dist:12, fov:5.6, target:[0,0,0]},
+  params:[
+    ['cell','Cell size',.3,1.2,.005,.62], ['len','Capsule half-length',.04,.4,.005,.15], ['rad','Capsule radius',.04,.3,.005,.11],
+    ['stagger','Row stagger',0,1,.01,.5], ['tumbleCycles','Tumble cycles / loop',0,4,1,1,I],
+    ['scrollCycles','Scroll (2 rows) / loop',-4,4,1,1,I], ['along','Colour along capsule',0,2,.01,.55], ['rand','Colour per capsule',0,1,.01,.6],
+  ],
+  glsl: `
+vec3 map(vec3 p){
+  float s = u_cell;
+  vec2 g = p.xy;
+  g.y += uPhase*u_scrollCycles*2.*s;
+  float row = round(g.y/s);
+  g.x += mod(row,2.)*s*u_stagger;
+  float col = round(g.x/s);
+  vec2 lc = g - vec2(col,row)*s;
+  vec3 lp = vec3(lc, p.z);
+  vec3 h3 = hash33(vec3(col, row, 3.1));
+  float h = h3.x;
+  vec3 ax = normalize(h3 - .5 + vec3(0.,0.,.001));
+  float turns = (h > .5 ? 1. : -1.)*floor(1. + h3.y*1.99);
+  lp = axisRot(ax, T*u_tumbleCycles*turns + h*TAU)*lp;
+  lp = axisRot(vec3(1.,.3,.2), h3.z*TAU)*lp;
+  float d = sdCapsuleY(lp, u_len, u_rad);
+  vec2 edge = s*.5 - abs(lc);
+  d = min(d, max(min(edge.x, edge.y), 0.) + .02);
+  return vec3(d, lp.y/max(u_len+u_rad,.01)*u_along, h*u_rand/max(uIdMix,.001));
+}`
+},
+hug: {
+  name:'Racetrack ring', kind:'3d', steps:120, step:.8,
+  cam:{dist:4.4, fov:4.0, target:[0,0,0]},
+  params:[
+    ['len','Straight length',0,1.2,.005,.5], ['ringR','Ring radius',.1,.8,.005,.36], ['tubeR','Tube radius',.04,.5,.005,.2],
+    ['flat','Tube flattening',.3,3,.01,1], ['band','Vertical colour bands',0,3,.01,.55],
+    ['wobble','Wobble',0,1,.01,.12], ['wobbleCycles','Wobble cycles / loop',0,4,1,1,I],
+  ],
+  glsl: `
+vec3 map(vec3 p){
+  p.xz = rot(sin(T*u_wobbleCycles)*u_wobble)*p.xz;
+  float d2 = length(vec2(p.x, max(abs(p.y)-u_len, 0.))) - u_ringR;
+  float d = length(vec2(d2, p.z*u_flat))/max(u_flat,1.) - u_tubeR;
+  return vec3(d, p.y*u_band, 0.);
+}`
+},
+disco: {
+  name:'Pulsing sphere grid', kind:'3d', steps:110, step:.85,
+  cam:{dist:14, fov:7.0, target:[0,0,0]},
+  params:[
+    ['cols','Columns',1,10,1,4,I], ['rows','Rows',1,16,1,8,I], ['cell','Cell size',.2,.9,.005,.5],
+    ['size','Max size',.2,1,.005,.98], ['minR','Min size',0,1,.01,.35], ['pulseCycles','Pulse cycles / loop',0,8,1,2,I],
+    ['waveY','Wave per row',0,2,.01,.55], ['waveX','Wave per column',0,2,.01,0], ['small','Interstitial spheres',0,1,1,1,B],
+    ['along','Colour across sphere',0,2,.01,.5], ['rowShift','Colour per row',0,.5,.005,.08],
+  ],
+  glsl: `
+vec3 map(vec3 p){
+  float s = u_cell, nc = u_cols, nr = u_rows;
+  vec2 g = p.xy + vec2(nc-1., nr-1.)*.5*s;
+  vec2 id = clamp(round(g/s), vec2(0.), vec2(nc-1., nr-1.));
+  vec2 lc = g - id*s;
+  float ph = T*u_pulseCycles - (id.y*u_waveY + id.x*u_waveX)*PI;
+  float r = s*.5*u_size*mix(u_minR, 1., .5+.5*sin(ph));
+  vec3 res = vec3(length(vec3(lc, p.z)) - r, lc.y/max(r,.01)*u_along, id.y*u_rowShift/max(uIdMix,.001));
+  if(u_small > .5 && nc > 1. && nr > 1.){
+    vec2 id2 = clamp(floor(g/s), vec2(0.), vec2(nc-2., nr-2.));
+    vec2 lc2 = g - (id2+.5)*s;
+    float r2 = s*.5*u_size*.32*mix(u_minR, 1., .5+.5*sin(ph + PI));
+    float d2 = length(vec3(lc2, p.z)) - r2;
+    if(d2 < res.x) res = vec3(d2, lc2.y/max(r2,.01)*u_along + .5, id2.y*u_rowShift/max(uIdMix,.001));
+  }
+  return res;
+}`
+},
+bubbles: {
+  name:'Radial sphere disc', kind:'3d', steps:140, step:.9,
+  cam:{dist:11, fov:5.4, target:[0,0,0]},
+  params:[
+    ['extent','Disc radius',.6,3,.01,2.1], ['cell','Cell size',.12,.6,.005,.3], ['freq','Wave frequency',.5,12,.05,3.2],
+    ['waveCycles','Wave cycles / loop',-6,6,1,2,I], ['minR','Min size',0,1,.01,.08], ['maxR','Max size',.1,1.3,.01,1.08],
+    ['sharp','Wave sharpness',.2,6,.05,1.4], ['depth','Depth ripple',0,1,.01,.25], ['ringBand','Colour per ring',0,2,.01,.32],
+  ],
+  glsl: `
+vec3 map(vec3 p){
+  float c = u_cell, rh = c*.8660254;
+  float bound = max(length(p.xy) - u_extent - c, abs(p.z) - c*1.5);
+  if(bound > c*.5) return vec3(bound, 0., 0.);
+  vec3 res = vec3(1e9, 0., 0.);
+  float row0 = round(p.y/rh);
+  for(int j=-1;j<=1;j++){
+    float row = row0 + float(j);
+    float off = mod(row, 2.)*.5;
+    float col0 = round(p.x/c - off);
+    for(int i=-1;i<=1;i++){
+      float col = col0 + float(i);
+      vec2 cp = vec2((col + off)*c, row*rh);
+      float cd = length(cp);
+      if(cd > u_extent) continue;
+      float ph = cd*u_freq - T*u_waveCycles;
+      float w = pow(.5+.5*cos(ph), u_sharp);
+      float r = c*.5*mix(u_minR, u_maxR, w);
+      vec3 q = p - vec3(cp, sin(ph)*u_depth*c);
+      float d = length(q) - r;
+      if(d < res.x) res = vec3(d, ph/TAU*u_ringBand*3., 0.);
+    }
+  }
+  return vec3(min(res.x, max(bound, 0.) + c*.5), res.yz);
+}`
+},
+ribbonTorus: {
+  name:'Ribbon torus', kind:'3d', custom:true, steps:190, step:.7,
+  cam:{dist:7.8, fov:2.6, target:[0,0,0]},
+  params:[
+    ['count','Ribbons around',6,90,1,36,I], ['majorR','Torus radius',.4,2,.01,1.05], ['tubeR','Tube radius',.1,1,.005,.48],
+    ['layers','Layers',1,3,1,1,I], ['layerGap','Layer spacing',.03,.4,.005,.12],
+    ['width','Ribbon width',.02,.4,.002,.11], ['thick','Ribbon thickness',.003,.06,.001,.012],
+    ['arcMin','Shortest arc (turns)',.05,1,.01,.3], ['arcMax','Longest arc (turns)',.05,1,.01,.85],
+    ['tilt','Ribbon tilt',-1.2,1.2,.01,.35], ['tiltRand','Tilt randomness',0,1,.01,.2],
+    ['maxSpeed','Fastest spin (cycles / loop)',0,8,1,2,I], ['torusSpin','Torus spin cycles / loop',-4,4,1,1,I],
+    ['redFrac','Accent ribbons',0,1,.01,.2], ['accentGlow','Accent glow',0,3,.01,1.2], ['glowFall','Glow tightness',4,40,.5,16],
+    ['bands','Striped bands',0,1,.01,0], ['bandFreq','Bands per ribbon',1,40,.1,14], ['bandRand','Band randomness',0,1,.01,.6],
+    ['bandScroll','Band scroll cycles / loop',-8,8,1,2,I],
+    ['baseShift','Base colour (palette pos)',0,1,.005,0], ['accentShift','Accent colour (palette pos)',0,1,.005,.5],
+    ['keyLight','Key light',0,2,.01,1.1], ['ambient','Ambient',0,.6,.005,.05], ['occlusion','Occlusion',0,1,.01,.6],
+  ],
+  glsl: `
+#define CUSTOM_SHADE
+#define SCENE_GLOW
+float gGlowD = 1e9;
+float sdArcH(vec2 p, float halfA, float ra, float rb){
+  vec2 sc = vec2(sin(halfA), cos(halfA)); p.x = abs(p.x);
+  return ((sc.y*p.x > sc.x*p.y) ? length(p - sc*ra) : abs(length(p) - ra)) - rb;
+}
+bool isAccent(float hid){ return fract(hid*7.13) < u_redFrac; }
+vec3 map(vec3 p){
+  p.xz = rot(T*u_torusSpin)*p.xz;
+  float R = u_majorR, reach = u_tubeR + u_layerGap*(u_layers-1.) + u_width + .08;
+  float bound = length(vec2(length(p.xz) - R, p.y)) - reach;
+  gGlowD = 1e9;
+  if(bound > .15) return vec3(bound, 0., 0.);
+  float N = u_count, sec = TAU/N;
+  float id0 = floor(atan(p.z, p.x)/sec + .5);
+  vec3 res = vec3(1e9, 0., 0.);
+  for(int k=-1;k<=1;k++){
+    float ang = (id0 + float(k))*sec, id = mod(id0 + float(k), N);
+    vec2 cs = vec2(cos(ang), sin(ang));
+    vec3 q = p - vec3(cs.x*R, 0., cs.y*R);
+    float u = q.x*cs.x + q.z*cs.y;      // radial
+    float w = -q.x*cs.y + q.z*cs.x;     // along the torus
+    for(int L=0; L<3; L++){
+      if(float(L) >= u_layers) break;
+      vec3 h = hash33(vec3(id, float(L)*17.1, 3.3)), h2 = hash33(vec3(id, float(L)*17.1, 9.1));
+      vec2 vw = rot(u_tilt + (h.x-.5)*2.*u_tiltRand)*vec2(q.y, w);
+      float ra = u_tubeR + float(L)*u_layerGap;
+      float halfA = PI*min(mix(u_arcMin, u_arcMax, h.y), .999);
+      float spd = floor((h.z*2.-1.)*(u_maxSpeed + .999));
+      if(spd == 0. && u_maxSpeed > 0.) spd = h.z > .5 ? 1. : -1.;
+      vec2 a = rot(h2.x*TAU + T*spd)*vec2(u, vw.x);
+      float d2 = sdArcH(a, halfA, ra, u_thick);
+      float dw = abs(vw.y) - u_width*.5;
+      float d = length(max(vec2(d2, dw), 0.)) + min(max(d2, dw), 0.);
+      float hid = fract(h2.y + id*.0137 + float(L)*.31);
+      if(d < res.x) res = vec3(d, atan(a.x, a.y)/(2.*halfA) + .5, hid);
+      if(isAccent(hid)) gGlowD = min(gGlowD, d);
+    }
+  }
+  return res;
+}
+float sceneGlowFall(){ return u_glowFall; }
+vec3 sceneGlowColor(){ return pal(u_accentShift + uPhase*uPalCycles)*u_accentGlow*.9; }
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  float hid = m.z;
+  vec3 base = pal(u_baseShift + uPhase*uPalCycles), acc = pal(u_accentShift + uPhase*uPalCycles);
+  vec3 L = normalize(vec3(.55,.8,.45));
+  float dif = abs(dot(n, L));
+  float fill = abs(dot(n, normalize(vec3(-.7,.15,-.5))))*.22;
+  float ao = .5*clamp(map(p+n*.04).x/.04,0.,1.) + .5*clamp(map(p+n*.12).x/.12,0.,1.);
+  ao = mix(1., ao, u_occlusion);
+  bool accent = isAccent(hid);
+  vec3 col = base*(u_ambient + u_keyLight*dif*.85 + fill)*ao + pow(clamp(dot(reflect(rd,n),L),0.,1.),30.)*.35*ao;
+  if(accent) col = acc*(1.05 + .35*dif);
+  if(u_bands > 0.){
+    float f = floor(u_bandFreq*(1. + (fract(hid*3.71)-.5)*2.*u_bandRand)) + 1.;
+    float wv = .5 + .5*sin(m.y*f*TAU + fract(hid*5.3)*TAU + T*u_bandScroll);
+    float mask = smoothstep(.42, .58, wv);
+    vec3 emis = accent ? acc*1.5 : base*1.3;
+    col = mix(col*(1. - .92*u_bands), emis, mask*u_bands);
+  }
+  return col;
+}`
+},
+petalVortex: {
+  name:'Petal vortex', kind:'3d', custom:true, steps:190, step:.7,
+  cam:{dist:.01, fov:1.3, target:[0,0,0]},
+  params:[
+    ['rings','Rings per loop',4,40,1,14,I], ['spacing','Ring spacing',.2,1.5,.01,.5], ['petals','Petals per ring',5,32,1,13,I],
+    ['ringR','Ring radius',.4,2,.01,1.0], ['petalLen','Petal length',.1,1.4,.01,.66], ['petalWid','Petal width',.04,.5,.005,.19],
+    ['petalThk','Petal thickness',.02,.3,.005,.08], ['cup','Petal lean',-1.2,1.2,.01,.3],
+    ['inward','Petals point inward',0,1,1,1,B], ['alternate','Alternate with flowers',0,1,1,1,B],
+    ['breathe','Breathing',0,1,.01,.3], ['breatheCycles','Breaths per loop',0,8,1,2,I], ['waves','Breath waves down the tunnel',0,6,1,2,I],
+    ['maxSpin','Fastest ring spin (cycles / loop)',0,8,1,2,I], ['twist','Twist between rings',0,3.2,.01,.35], ['rollCycles','Tunnel roll cycles / loop',-4,4,1,1,I],
+    ['accentFrac','Glowing rings',0,1,.01,.22], ['glow','Glow',0,3,.01,1.4], ['glowFall','Glow tightness',3,40,.5,9],
+    ['fres','Facing ratio → colour',-3,3,.01,.85], ['ringColorCycles','Colour cycles down the tunnel',0,8,1,2,I],
+    ['accentShift','Glow colour (palette pos)',0,1,.005,.5], ['light','Shading',0,1,.01,.3], ['rim','Rim light',0,1.5,.01,.35], ['fog','Depth fade',0,.4,.005,.07],
+    ['beats','Beats per loop',0,32,1,8,I], ['pop','Petal pop on beat',0,.6,.01,.16], ['kickDecay','Beat decay',1,20,.1,6],
+    ['flash','Flash wave',0,2,.01,1], ['flashSharp','Flash wave sharpness',.2,4,.01,1.1], ['waveRange','Flash wave reach',2,30,.1,13],
+    ['core','End-of-tunnel light',0,2,.01,.9], ['streaks','Warp streaks',0,200,1,90,I], ['streakAmt','Streak brightness',0,2,.01,.8],
+  ],
+  glsl: `
+#define CUSTOM_SHADE
+#define SCENE_GLOW
+#define FAR 30.
+#define SCENE_BG
+float gGlowD = 1e9;
+float gFlare = 0.;
+float beatKick(){ return u_beats > 0. ? exp(-fract(uPhase*u_beats)*u_kickDecay) : 0.; }
+// petal ring around the y axis; dir = -1 points petals toward the axis (an iris), +1 outward (a flower)
+float petalRingD(vec3 q, float N, float R0, float L, float W, float Tk, float cup, float dir){
+  float r = length(q.xz), a = atan(q.z, q.x), sec = TAU/N, id0 = floor(a/sec + .5), d = 1e9;
+  for(int k=-1;k<=1;k++){
+    float la = a - (id0 + float(k))*sec;
+    vec3 lp = vec3(dir*(r*cos(la) - R0), q.y, r*sin(la));
+    lp.xy = rot(cup)*lp.xy;
+    lp.x -= L*.5;
+    d = min(d, sdEllipsoid(lp, vec3(L*.5, Tk, W)));
+  }
+  return d;
+}
+vec3 map(vec3 p){
+  float sp = u_spacing, M = u_rings;
+  p.xy = rot(T*u_rollCycles)*p.xy;
+  float z = p.z - uPhase*M*sp;          // rings travel toward the camera, M rings per loop
+  float id0 = round(z/sp);
+  vec3 res = vec3(1e9, 0., 0.);
+  gGlowD = 1e9;
+  float kick = beatKick();
+  float front = -fract(uPhase*max(u_beats,1.))*u_waveRange;   // flash wave races away from the camera on every beat
+  for(int k=-1;k<=1;k++){
+    float id = id0 + float(k), m = mod(id, M);      // every ring attribute repeats every M rings, so the loop is seamless
+    vec3 h = hash33(vec3(m, 4.1, 9.3));
+    float spin = floor((h.x*2. - 1.)*(u_maxSpin + .999));
+    if(spin == 0. && u_maxSpin > 0.) spin = h.x > .5 ? 1. : -1.;
+    vec3 lp = vec3(p.xy, z - id*sp);
+    lp.xy = rot(T*spin + m*u_twist)*lp.xy;
+    float br = sin(T*u_breatheCycles - m*TAU*u_waves/M);
+    float dir = u_inward > .5 ? -1. : 1.;
+    if(u_alternate > .5 && mod(m, 2.) > .5) dir = -dir;
+    float R0 = dir < 0. ? u_ringR : u_ringR*.42;
+    float d = petalRingD(vec3(lp.x, lp.z, lp.y), u_petals, R0, u_petalLen*(1. + .12*br + u_pop*kick), u_petalWid, u_petalThk, u_cup + u_breathe*br, dir);
+    float acc = step(h.y, u_accentFrac);
+    float zr = id*sp + uPhase*M*sp;                                // this ring's depth
+    float fl = u_beats > 0. ? u_flash*exp(-pow((zr - front)*u_flashSharp, 2.)) : 0.;
+    if(d < res.x){ res = vec3(d, m, acc*10. + h.z); gFlare = fl; }
+    if(acc > .5 || fl > .35) gGlowD = min(gGlowD, d + gMarchT*u_fog*.5 + (acc > .5 ? 0. : (1. - fl)*.3));
+  }
+  return res;
+}
+float sceneGlowFall(){ return u_glowFall; }
+vec3 sceneGlowColor(){ return pal(u_accentShift + uPhase*uPalCycles)*u_glow*.8; }
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  float fr = 1. - abs(dot(n, rd));
+  bool acc = m.z >= 10.;
+  float ringCol = m.y/u_rings*u_ringColorCycles;
+  vec3 col = pal(fr*u_fres + ringCol + uPhase*uPalCycles);
+  float dif = abs(dot(n, normalize(vec3(.4,.7,.6))));
+  col *= mix(1., .45 + .7*dif, u_light);
+  vec3 accC = pal(u_accentShift + ringCol + uPhase*uPalCycles);
+  if(acc) col = accC*1.25 + fr*fr*.45;
+  col += accC*gFlare*(.6 + fr);                 // flash wave passing through this ring
+  col += pow(fr, 3.)*u_rim*pal(u_accentShift + .25 + uPhase*uPalCycles);
+  return col*exp(-gMarchT*u_fog);
+}
+vec3 sceneBackground(vec2 uv, vec3 rd){
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  uv = rot(-T*u_rollCycles)*uv;
+  float r = length(uv), a = atan(uv.y, uv.x), kick = beatKick();
+  if(u_streaks > 0.){
+    float N = u_streaks, z = 1./max(r, .002), px = 2./uRes.y;
+    float i0 = floor(a/TAU*N + .5);
+    for(int k=-1;k<=1;k++){
+      float id = mod(i0 + float(k), N);
+      float ang = (id + (hash11(id*1.7) - .5)*.8)/N*TAU;
+      float d = abs(mod(a - ang + PI, TAU) - PI)*r/px;
+      float sd = fract(z*.35 + uPhase*u_rings*.5 + hash11(id*3.1));
+      float dash = smoothstep(0., .05, sd)*smoothstep(.55, .45, sd);
+      float c = exp(-d*d/1.6)*dash*(.35 + .65*hash11(id*5.3));
+      col += pal(hash11(id*2.3)*.6 + r*.4 + uPhase*uPalCycles)*c*u_streakAmt*smoothstep(.05, .5, r);
+    }
+  }
+  vec3 cc = pal(u_accentShift + uPhase*uPalCycles);
+  col += cc*u_core*(1. + 2.2*kick)*(exp(-r*r*40.) + .25*exp(-r*5.));
+  col += vec3(1.)*u_core*(1. + kick)*exp(-r*r*260.)*.8;
+  return col;
+}`
+},
+electricCube: {
+  name:'Electric cube', kind:'3d', custom:true, steps:230, step:.6,
+  cam:{dist:5.8, fov:2.4, target:[0,0,0]},
+  params:[
+    ['style','Style: solid · wire · cage',0,2,1,1,I], ['size','Size',.3,1.2,.01,.75], ['round','Corner rounding (solid)',0,.5,.005,.06],
+    ['subdiv','Wire subdivisions',1,8,1,3,I], ['wireThk','Wire thickness',.004,.2,.001,.026],
+    ['nested','Nested cubes',1,4,1,1,I], ['nestScale','Nested scale',.3,.9,.01,.58], ['nestSpin','Nested counter-spin (cycles / loop)',-4,4,1,1,I],
+    ['spinX','Spin X (cycles / loop)',-4,4,1,1,I], ['spinY','Spin Y (cycles / loop)',-4,4,1,1,I],
+    ['twist','Twist',-4,4,.01,.9], ['twistCycles','Twist oscillations / loop (0 = fixed)',0,8,1,1,I], ['bend','Bend',-2,2,.01,0],
+    ['ripple','Ripple',0,.2,.001,0], ['rippleFreq','Ripple frequency',1,30,.1,9], ['rippleCycles','Ripple cycles / loop',-8,8,1,2,I],
+    ['wobble','Noise wobble',0,.3,.001,0], ['wobbleFreq','Wobble frequency',.5,8,.05,2.2], ['sphere','Cube → sphere',0,1,.01,0],
+    ['bolts','Lightning bolts',0,12,1,6,I], ['strikes','Strikes per loop',1,48,1,16,I], ['reach','Outward discharges',0,1,.01,.45],
+    ['boltJag','Bolt jaggedness',0,.6,.005,.2], ['boltJagFreq','Bolt kinks',1,30,.1,9], ['boltCrawl','Bolt crawl',0,8,.05,2.5], ['boltFade','Bolt fade per strike',0,1,.01,.7],
+    ['boltGlow','Bolt glow',0,3,.01,1], ['boltFall','Bolt glow tightness',5,120,.5,38],
+    ['plasma','Plasma halo',0,3,.01,.6], ['plasmaFall','Halo tightness',2,60,.5,14], ['crackle','Flicker',0,1,.01,.35],
+    ['veins','Surface veins (solid)',0,3,.01,1.2], ['veinScale','Vein scale',.5,8,.05,2.3], ['rimGlow','Rim glow (solid)',0,2,.01,.8],
+    ['beats','Beats per loop',0,32,1,4,I], ['kickDecay','Beat decay',1,20,.1,5], ['pulse','Beat pulse',0,1.5,.01,.45],
+    ['coreShift','Electric colour (palette pos)',0,1,.005,.25], ['bodyShift','Body colour (palette pos)',0,1,.005,.0], ['nestShift','Colour shift per nested cube',0,1,.005,.2],
+  ],
+  glsl: `
+#define CUSTOM_SHADE
+#define SCENE_GLOW_CUSTOM
+#define FAR 14.
+vec3 gGlowSum = vec3(0.);
+float gBoltD = 1e9, gSurfD = 1e9;
+vec3 gLocal = vec3(0.);
+float kickV(){ return u_beats > 0. ? exp(-fract(uPhase*u_beats)*u_kickDecay) : 0.; }
+vec3 circleT(float r){ return vec3(cos(T), sin(T), 0.)*r; }
+float strikeT(){ return fract(uPhase*u_strikes); }
+float flicker(){ return 1. + u_crackle*(hash11(floor(uPhase*u_strikes*9.) + 3.) - .5)*1.6; }
+// wire lattice: bars on grid lines; surface-only (style 1) or a full internal cage (style 2)
+float latticeD(vec3 p, float b, float n, float e, float style){
+  float s = 2.*b/n;
+  vec3 l = clamp(round((p + b)/s), 0., n)*s - b;
+  vec3 sg = sign(p)*b;
+  vec3 lim = abs(p) - b - e;
+  float d;
+  if(style < 1.5){
+    d =          max(min(length(vec2(p.y-l.y, p.z-sg.z)), length(vec2(p.y-sg.y, p.z-l.z))) - e, lim.x);
+    d = min(d,   max(min(length(vec2(p.x-l.x, p.z-sg.z)), length(vec2(p.x-sg.x, p.z-l.z))) - e, lim.y));
+    d = min(d,   max(min(length(vec2(p.x-l.x, p.y-sg.y)), length(vec2(p.x-sg.x, p.y-l.y))) - e, lim.z));
+  } else {
+    d =        max(length(p.yz - l.yz) - e, lim.x);
+    d = min(d, max(length(p.xz - l.xz) - e, lim.y));
+    d = min(d, max(length(p.xy - l.xy) - e, lim.z));
+  }
+  return d;
+}
+float boltD(vec3 p, vec3 a, vec3 b, float seed, float lt){
+  vec3 ba = b - a; float L = max(length(ba), 1e-3); vec3 dir = ba/L;
+  float t = clamp(dot(p - a, dir)/L, 0., 1.);
+  vec3 u = normalize(cross(dir, abs(dir.y) < .9 ? vec3(0,1,0) : vec3(1,0,0))), v = cross(dir, u);
+  float tt = t*u_boltJagFreq + lt*u_boltCrawl;
+  vec2 o = vec2(noise1(tt, seed) - .5 + .5*(noise1(tt*3.1, seed + 5.) - .5),
+                noise1(tt, seed + 11.) - .5 + .5*(noise1(tt*3.1, seed + 17.) - .5));
+  o *= u_boltJag*L*sin(PI*t)*2.;
+  return length(p - (a + ba*t + u*o.x + v*o.y));
+}
+vec3 map(vec3 p){
+  float kick = kickV();
+  float size = u_size*(1. + u_pulse*.12*kick);
+  vec3 q0 = p;
+  q0.yz = rot(T*u_spinX)*q0.yz;
+  q0.xz = rot(T*u_spinY)*q0.xz;
+  vec3 res = vec3(1e9, 0., 0.);
+  float b = size;
+  float e = u_wireThk*(1. + u_pulse*kick);
+  for(int i=0;i<4;i++){
+    if(float(i) >= u_nested) break;
+    float fi = float(i);
+    vec3 q = q0;
+    if(i > 0){
+      float sgn = mod(fi, 2.) > .5 ? -1. : 1.;
+      q.xz = rot(T*u_nestSpin*sgn + fi*.7)*q.xz;
+      q.xy = rot(T*u_nestSpin*sgn*.5*fi + fi*.4)*q.xy;
+    }
+    float tw = u_twist*(u_twistCycles > 0. ? sin(T*u_twistCycles) : 1.);
+    q.xz = rot(q.y*tw)*q.xz;
+    q.xy = rot(q.x*u_bend)*q.xy;
+    float mc = max(abs(q.x), max(abs(q.y), abs(q.z)));
+    vec3 qs = mix(q, q*length(q)/max(mc, 1e-4), u_sphere);       // cube-ify space: the cube becomes a sphere, wires included
+    float d = u_style < .5 ? sdBoxR(qs, vec3(b), u_round*b) : latticeD(qs, b, u_subdiv, e*(1. - .25*fi), u_style);
+    if(u_ripple > 0.) d += u_ripple*sin(length(q)*u_rippleFreq - T*u_rippleCycles);
+    if(u_wobble > 0.) d += u_wobble*(vnoise3(q*u_wobbleFreq + circleT(1.3)) - .5)*2.;
+    d *= .75/(1. + .9*u_sphere + .5*abs(u_twist)*b + 4.*u_wobble);   // compensate for the space warps so the march never overshoots
+    if(d < res.x){ res = vec3(d, fi, 0.); gLocal = qs/b; }
+    b *= u_nestScale;
+  }
+  gSurfD = res.x;
+  gBoltD = 1e9;
+  if(u_bolts > 0.){
+    float strike = mod(floor(uPhase*u_strikes), u_strikes), lt = strikeT();
+    for(int k=0;k<12;k++){
+      if(float(k) >= u_bolts) break;
+      vec3 h = hash33(vec3(float(k), strike, 2.7)), h2 = hash33(vec3(float(k), strike, 8.1));
+      vec3 a = (step(.5, h)*2. - 1.)*size;
+      vec3 bb = (step(.5, h2)*2. - 1.)*size;
+      if(fract(h.x*7.3 + h2.y) < u_reach) bb = normalize(a + (h2 - .5)*1.4)*size*(1.7 + h2.z*.9);
+      if(distance(a, bb) < .01) bb = -a;
+      gBoltD = min(gBoltD, boltD(q0, a, bb, float(k)*3.7 + strike*13.1, lt));
+    }
+  }
+  return vec3(min(res.x, gBoltD + .012), res.yz);   // bolts only slow the march (for clean glow), they are never hit
+}
+void sceneGlowStep(float sl){
+  float kick = kickV(), fl = flicker();
+  vec3 ec = pal(u_coreShift + uPhase*uPalCycles);
+  gGlowSum += ec*exp(-max(gSurfD, 0.)*u_plasmaFall)*u_plasma*sl*(1. + kick)*fl*.9;
+  if(u_bolts > 0.){
+    float be = mix(1., exp(-strikeT()*3.5), u_boltFade)*fl;
+    gGlowSum += (ec*exp(-gBoltD*u_boltFall)*u_boltGlow*9. + mix(ec, vec3(1.), .7)*exp(-gBoltD*gBoltD*6000.)*45.*u_boltGlow)*sl*be;
+  }
+}
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  float kick = kickV(), fl = flicker();
+  vec3 ec = pal(u_coreShift + m.y*u_nestShift + uPhase*uPalCycles);
+  float fr = 1. - abs(dot(n, rd));
+  vec3 L = normalize(vec3(.5,.8,.6));
+  float dif = clamp(dot(n, L), 0., 1.);
+  vec3 col;
+  if(u_style < .5){
+    vec3 body = pal(u_bodyShift + m.y*u_nestShift + uPhase*uPalCycles);
+    col = body*(.06 + .4*dif) + pow(clamp(dot(reflect(rd, n), L), 0., 1.), 40.)*.7;
+    col += ec*pow(fr, 2.5)*u_rimGlow*fl;
+    float v1 = 1. - abs(vnoise3(gLocal*u_veinScale + circleT(.8))*2. - 1.);
+    float v2 = 1. - abs(vnoise3(gLocal*u_veinScale*2.3 + circleT(.5) + 9.)*2. - 1.);
+    float vein = pow(v1, 14.) + .5*pow(v2, 18.);
+    col += mix(ec, vec3(1.), .35)*vein*u_veins*(1. + kick)*fl;
+  } else {
+    float core = pow(1. - fr, 1.5);
+    col = mix(ec, vec3(1.), core*.75)*(.85 + .3*dif)*(1. + .6*kick)*fl;
+  }
+  return col;
+}`
+},
+gradientGlass: {
+  name:'Gradient glass', kind:'2d', bg:true,
+  params:[
+    ['layout','Layout: columns · rings',0,1,1,0,I], ['angle','Column angle',-1.6,1.6,.01,0], ['cols','Columns across',1.5,16,.1,4.5],
+    ['width','Pill width',.1,.6,.005,.3], ['slotH','Slot length',.1,2,.01,.62], ['minLen','Shortest pill',.2,2,.01,.75], ['maxLen','Longest pill',.2,2.5,.01,1.5],
+    ['jitter','Position jitter',0,1,.01,.35], ['fill','Fill',.1,1,.01,.9], ['blockW','Block width (1 = full)',.1,1,.01,1], ['blockH','Block height (1 = full)',.1,1,.01,1], ['layers','Layers',1,2,1,2,I], ['inner','Rings: inner radius',0,1,.01,.12],
+    ['maxSpeed','Fastest slide (cycles / loop)',0,6,1,1,I], ['wave','Wave',0,.5,.005,0], ['waveFreq','Wave frequency',.2,8,.05,2], ['waveCycles','Wave cycles / loop',-6,6,1,1,I],
+    ['gradAlong','Gradient along pill',0,3,.01,.8], ['gradAcross','Gradient across pill',0,1,.01,.25], ['idShift','Colour variety',0,1,.01,.45],
+    ['soft','Edge softness',0,1,.01,.12], ['blur','Inner blur',0,1,.01,.5], ['shade','Tube shading',0,1,.01,.35], ['spec','Highlight',0,1,.01,.35],
+    ['rim','Glass rim',0,1.5,.01,.7], ['rimInset','Rim inset',0,.5,.005,.14], ['glass','Front layer opacity',.1,1,.01,.55],
+    ['glow','Glow',0,2,.01,.9], ['glowSize','Glow size',.02,1,.005,.28], ['shadow','Shadow',0,1,.01,0], ['shadowSize','Shadow size',.01,.6,.005,.12],
+  ],
+  glsl: `
+float aspectR(){ return uRes.x/uRes.y; }
+// composite one pill (and its glow/shadow) onto col
+void pillOver(inout vec3 col, float d, float along, float lat, float w, float id, float L, float fade){
+  float t = clamp(along, -1., 1.)*u_gradAlong*.5 + id*u_idShift + L*.13 + uPhase*uPalCycles;
+  vec3 c = mix(pal(t), pal(t + .27), smoothstep(-1., 1., lat)*u_gradAcross);
+  // inner blur: blend toward the pill's average colour away from the edge
+  c = mix(c, .5*(pal(t + .1) + pal(t - .1)), u_blur*.5);
+  if(d > 0.){
+    float halo = exp(-d/(u_glowSize*w*4.));
+    col += c*halo*u_glow*.25*fade;
+    col *= 1. - u_shadow*exp(-d/(u_shadowSize*w*4.))*.8*fade;
+    return;
+  }
+  float nz = sqrt(max(1. - lat*lat, 0.));
+  c *= mix(1., .55 + .6*nz, u_shade);
+  c += u_spec*exp(-pow((lat + .45)/.18, 2.))*.5*smoothstep(1., .3, abs(along));
+  float rim = exp(-pow((d + u_rimInset*w)/(.035*w + 1.5/uRes.y), 2.))*u_rim;
+  float edge = exp(-pow(d/(.05*w + 1./uRes.y), 2.))*u_rim*.6;
+  c += vec3(1.)*(rim + edge)*.6;
+  float a = smoothstep(0., -max(u_soft*w, 1.5/uRes.y), d);
+  float op = L > .5 ? u_glass : 1.;
+  col = mix(col, c, a*op*fade);
+}
+vec3 image(vec2 uv){
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float colW = 2.*aspectR()/u_cols;
+  float w = colW*u_width;
+  float H = u_slotH;
+  float M = 8.;                                   // slot pattern repeats every 8 slots, so sliding loops seamlessly
+  for(int Li=0; Li<2; Li++){
+    float L = float(Li);
+    if(L >= u_layers) break;
+    if(u_layout < .5){
+      vec2 p = rot(u_angle)*uv;
+      float c0 = round(p.x/colW - L*.5);
+      for(int i=-1;i<=1;i++){
+        float c = c0 + float(i);
+        float hc = hash12(vec2(c, L*7.1 + 1.));
+        float spd = u_maxSpeed > 0. ? (floor(hc*(u_maxSpeed + .999)) + 1.)*(hash12(vec2(c, L + 9.)) > .5 ? 1. : -1.) : 0.;
+        spd = clamp(spd, -u_maxSpeed, u_maxSpeed);
+        float y = p.y + uPhase*spd*M*H;
+        float j0 = floor(y/H);
+        for(int k=-1;k<=1;k++){
+          float j = j0 + float(k), m = mod(j, M);
+          vec3 h = hash33(vec3(c, m, L*3.7 + 2.));
+          if(h.x > u_fill) continue;
+          float len = H*mix(u_minLen, u_maxLen, h.y);
+          float yc = (j + .5)*H + (h.z - .5)*H*u_jitter;
+          float xc = (c + L*.5)*colW;
+          float ycw = yc - uPhase*spd*M*H;                       // pill centre in screen space
+          float bw = u_blockW*aspectR(), bh = u_blockH*1.05;
+          if(u_blockW < .99 && abs(xc) > bw) continue;
+          float fade = u_blockH < .99 ? smoothstep(bh, bh - H*.6, abs(ycw)) : 1.;
+          if(fade <= 0.) continue;
+          xc += u_wave*sin(yc*u_waveFreq - T*u_waveCycles + c*1.3)*colW;
+          float hl = max(len*.5 - w, 0.);
+          vec2 q = vec2(p.x - xc, y - yc);
+          float d = length(vec2(q.x, max(abs(q.y) - hl, 0.))) - w;
+          if(d > w*4.) continue;
+          pillOver(col, d, q.y/(hl + w), q.x/w, w, fract(h.y*7.3 + c*.37), L, fade);
+        }
+      }
+    } else {
+      float r = length(uv), a = atan(uv.y, uv.x);
+      float k0 = round((r - u_inner)/colW - L*.5);
+      for(int i=-1;i<=1;i++){
+        float kr = max(k0 + float(i), 0.);
+        float R = u_inner + (kr + L*.5)*colW;
+        if(R < w*.6) continue;
+        float slots = max(3., floor(TAU*R/H));
+        float hc = hash12(vec2(kr, L*5.3 + 4.));
+        float spd = u_maxSpeed > 0. ? (floor(hc*(u_maxSpeed + .999)) + 1.)*(mod(kr + L, 2.) > .5 ? 1. : -1.) : 0.;
+        spd = clamp(spd, -u_maxSpeed, u_maxSpeed);
+        float ar = a + uPhase*spd*TAU;
+        float sl = TAU/slots;
+        float j0 = floor(ar/sl);
+        for(int k=-1;k<=1;k++){
+          float j = mod(j0 + float(k), slots);
+          vec3 h = hash33(vec3(kr, j, L*3.7 + 6.));
+          if(h.x > u_fill) continue;
+          float half_ = min(sl*.5*mix(u_minLen, u_maxLen, h.y), PI*.98);
+          float hcap = max(half_ - w/R, 0.);
+          float ac = (j + .5)*sl + (h.z - .5)*sl*u_jitter;
+          float da = mod(ar - ac + PI, TAU) - PI;
+          float Rw = R + u_wave*sin(ac*u_waveFreq*3. - T*u_waveCycles)*colW;
+          float d;
+          if(abs(da) <= hcap) d = abs(r - Rw) - w;
+          else { float ae = ac + sign(da)*hcap - uPhase*spd*TAU; d = length(uv - Rw*vec2(cos(ae), sin(ae))) - w; }
+          if(d > w*4.) continue;
+          pillOver(col, d, clamp(da/(half_ + 1e-4), -1., 1.), (r - Rw)/w, w, fract(h.y*7.3 + kr*.37), L, 1.);
+        }
+      }
+    }
+  }
+  return col;
+}`
+},
+minimalLattice: {
+  name:'Minimal lattice', kind:'3d', custom:true, steps:220, step:.65,
+  cam:{dist:5.6, fov:2.4, target:[0,0,0]},
+  params:[
+    ['type','Surface: gyroid · P · diamond · Neovius',0,3,.01,0], ['morph','Morph range',0,3,.01,0], ['morphCycles','Morph cycles / loop',0,6,1,1,I],
+    ['scale','Cell density',1.5,16,.05,5.5], ['thickness','Sheet thickness',.02,.8,.005,.2], ['iso','Level shift',-1.2,1.2,.01,0],
+    ['isoWave','3D wave strength',0,1,.01,.12], ['waveFreq','Wave frequency',.5,12,.05,4], ['waveCycles','Wave cycles / loop',-6,6,1,1,I],
+    ['flowCycles','Flow-through (cells / loop)',-4,4,1,1,I],
+    ['shape','Bound: sphere · cube · torus',0,2,1,0,I], ['radius','Bound size',.4,1.6,.01,1.1], ['round','Cube rounding',0,.5,.005,.08], ['tube','Torus tube',.1,.9,.01,.45],
+    ['slice','Slice sweep',0,1,.01,0], ['sliceCycles','Slice cycles / loop',1,6,1,1,I], ['sliceAngle','Slice angle',-1.6,1.6,.01,.6],
+    ['spinX','Spin X (cycles / loop)',-4,4,1,0,I], ['spinY','Spin Y (cycles / loop)',-4,4,1,1,I],
+    ['fres','Facing ratio → colour',-3,3,.01,.7], ['sideShift','Inner/outer face colour',0,1,.005,.5], ['depthColor','Colour by radius',-2,2,.01,.35],
+    ['irid','Iridescence',0,1,.01,.45], ['rim','Rim light',0,1.5,.01,.35], ['accentShift','Rim colour (palette pos)',0,1,.005,.2],
+    ['light','Shading',0,1,.01,.55], ['ao','Cavity shadow',0,1,.01,.7], ['fog','Depth fade',0,.5,.005,.0],
+  ],
+  glsl: `
+#define CUSTOM_SHADE
+#define FAR 10.
+// four triply periodic minimal surfaces, amplitudes roughly normalised to +-1.5
+float tpms(vec3 q, float type){
+  vec3 s = sin(q), c = cos(q);
+  float g = s.x*c.y + s.y*c.z + s.z*c.x;
+  float P = (c.x + c.y + c.z)*.5;
+  float D = s.x*s.y*s.z + s.x*c.y*c.z + c.x*s.y*c.z + c.x*c.y*s.z;
+  float N = (3.*(c.x + c.y + c.z) + 4.*c.x*c.y*c.z)*.125;
+  float t = clamp(type, 0., 3.);
+  return t < 1. ? mix(g, P, t) : (t < 2. ? mix(P, D, t - 1.) : mix(D, N, t - 2.));
+}
+float boundD(vec3 p){
+  float R = u_radius;
+  if(u_shape < .5) return length(p) - R;
+  if(u_shape < 1.5) return sdBoxR(p, vec3(R*.82), u_round*R);
+  vec2 q = vec2(length(p.xz) - R*.8, p.y); return length(q) - R*u_tube*.8;
+}
+vec3 map(vec3 p){
+  p.yz = rot(T*u_spinX)*p.yz;
+  p.xz = rot(T*u_spinY)*p.xz;
+  float b = boundD(p);
+  if(b > .2) return vec3(b, 0., 1.);
+  float type = u_type + u_morph*(.5 - .5*cos(T*u_morphCycles));
+  vec3 q = p*u_scale + vec3(0., T*u_flowCycles, 0.);     // one full period per flow cycle, so it loops
+  float wave = sin(length(p)*u_waveFreq - T*u_waveCycles);
+  float f = tpms(q, type) - u_iso - u_isoWave*wave*.6;
+  float th = u_thickness*(1. + u_isoWave*wave);
+  float d = (abs(f) - th)/(u_scale*1.9);
+  d = max(d, b);
+  if(u_slice > 0.){
+    vec3 n = normalize(vec3(sin(u_sliceAngle), .35, cos(u_sliceAngle)));
+    float off = u_radius*(1. - 2.*u_slice*(.5 + .5*sin(T*u_sliceCycles)));
+    d = max(d, dot(p, n) - off);
+  }
+  return vec3(d, length(p)/u_radius, f >= 0. ? 1. : -1.);
+}
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  float fr = 1. - abs(dot(n, rd));
+  float k = fr*u_fres + (m.z > 0. ? 0. : u_sideShift) + m.y*u_depthColor + uPhase*uPalCycles;
+  vec3 col = pal(k);
+  col = mix(col, pal(k + .3 + fr*1.6), u_irid*fr);
+  vec3 L = normalize(vec3(.55, .8, .45));
+  float dif = clamp(dot(n, L), 0., 1.);
+  float ao = .5*clamp(map(p + n*.05).x/.05, 0., 1.) + .5*clamp(map(p + n*.16).x/.16, 0., 1.);
+  col *= mix(1., .35 + .8*dif, u_light);
+  col *= mix(1., .25 + .75*ao, u_ao);
+  col += pow(clamp(dot(reflect(rd, n), L), 0., 1.), 32.)*.45*u_light;
+  col += pow(fr, 3.)*u_rim*pal(u_accentShift + uPhase*uPalCycles);
+  return col*exp(-gMarchT*u_fog);
+}`
+},
+retroGrid: {
+  name:'Wire sphere & tunnel', kind:'3d', custom:true, steps:200, step:.7,
+  cam:{dist:6, fov:2.4, target:[0,0,0]},
+  params:[
+    ['showSphere','Show sphere',0,1,1,1,B], ['sRadius','Sphere radius',.2,1.6,.01,1.05], ['lat','Latitude lines',2,40,1,13,I], ['lon','Longitude lines',2,60,1,18,I],
+    ['sLineW','Sphere line width',.01,.3,.002,.07], ['warp','Line warp',0,.6,.005,.12], ['warpFreq','Warp frequency',.3,6,.05,1.6], ['bulge','Surface bulge',0,.2,.002,.035],
+    ['sSpin','Sphere spin (cycles / loop)',-4,4,1,1,I], ['sTilt','Sphere tilt',-1.6,1.6,.01,.35], ['evolve','Wobble evolve',0,2,.01,.6],
+    ['showTunnel','Show tunnel',0,1,1,0,B], ['axis','Tunnel axis: vertical · horizontal',0,1,1,0,I], ['waist','Tunnel waist radius',.2,2,.01,.9], ['flare','Tunnel flare (smaller = wider)',.2,3,.01,.85],
+    ['halfLen','Tunnel half length',.5,5,.01,2.6], ['around','Cells around',4,80,1,32,I], ['along','Cells along',2,80,1,26,I], ['fill','Filled cells',0,1,.01,.32],
+    ['flips','Cell changes per loop',1,96,1,24,I], ['scrollCycles','Scroll (full lengths / loop)',-4,4,1,0,I], ['spinCycles','Tunnel spin (turns / loop)',-4,4,1,1,I],
+    ['tLineW','Tunnel wire width',.001,.05,.0005,.006], ['shellThk','Shell thickness',.002,.06,.001,.01], ['cutFront','Cut away front half',0,1,1,0,B],
+    ['cellBright','Cell brightness',0,2,.01,.95], ['wireBright','Wire brightness',0,2,.01,.8],
+    ['bloom','Bloom',0,3,.01,.7], ['bloomFall','Bloom tightness',2,60,.5,14], ['lineShift','Line colour (palette pos)',0,1,.005,0],
+    ['bodyShift','Body colour (palette pos)',0,1,.005,.5], ['bodyBright','Body brightness',0,1,.01,.04],
+  ],
+  glsl: `
+#define CUSTOM_SHADE
+#define SCENE_GLOW_CUSTOM
+#define FAR 16.
+vec3 gGlowSum = vec3(0.);
+float gSphD = 1e9, gTunD = 1e9, gTLine = 1e9, gLevel = -1.;
+vec3 gSphQ = vec3(0.);
+int gPart = 0;
+vec3 circ(float r){ return vec3(cos(T), sin(T), 0.)*r; }
+float Rh(float y){ return u_waist*sqrt(1. + (y/u_flare)*(y/u_flare)); }
+float tunnelD(vec3 p){
+  if(u_axis > .5) p = p.yxz;
+  float y = p.y, R = Rh(y);
+  float dR = u_waist*u_waist*y/(u_flare*u_flare*max(R, 1e-3));
+  float g = sqrt(1. + dR*dR);
+  float shell = abs((length(p.xz) - R)/g) - u_shellThk;
+  shell = max(shell, abs(y) - u_halfLen);
+  float th = atan(p.z, p.x) + T*u_spinCycles;
+  float uu = y + uPhase*u_scrollCycles*2.*u_halfLen;
+  float cA = TAU/u_around, cY = 2.*u_halfLen/u_along;
+  float ia = floor(th/cA), iy = floor(uu/cY);
+  float fa = th/cA - ia, fy = uu/cY - iy;
+  float lineD = min(min(fa, 1. - fa)*cA*R, min(fy, 1. - fy)*cY*g);
+  vec2 cid = vec2(mod(ia, u_around), mod(iy, u_along));
+  float k = mod(floor(uPhase*u_flips + hash12(cid + 7.)), u_flips);
+  float h = hash13(vec3(cid, k + 3.));
+  bool filled = h > 1. - u_fill;
+  float mask = filled ? -1. : lineD - u_tLineW;
+  gTLine = lineD;
+  float hl = hash13(vec3(cid, k + 11.));
+  gLevel = filled ? (hl < .5 ? 1. : (hl < .8 ? .55 : .25)) : -1.;
+  float d = max(shell, mask);
+  if(u_cutFront > .5) d = max(d, p.z);
+  return d*.85;
+}
+float sphereD(vec3 p){
+  vec3 q = p;
+  q.xz = rot(T*u_sSpin)*q.xz;
+  q.yz = rot(u_sTilt)*q.yz;
+  gSphQ = q;
+  float wob = (vnoise3(q*u_warpFreq*1.3 + circ(u_evolve)) - .5)*2.;
+  return (length(q) - u_sRadius*(1. + u_bulge*wob))*.8;
+}
+vec3 map(vec3 p){
+  float d = 1e9; gSphD = 1e9; gTunD = 1e9; gPart = 0;
+  if(u_showSphere > .5){ gSphD = sphereD(p); d = gSphD; gPart = 1; }
+  if(u_showTunnel > .5){
+    vec3 sq = gSphQ;
+    gTunD = tunnelD(p);
+    if(gTunD < d){ d = gTunD; gPart = 2; }
+    gSphQ = sq;
+  }
+  return vec3(d, 0., 0.);
+}
+void sceneGlowStep(float sl){
+  vec3 lc = pal(u_lineShift + uPhase*uPalCycles);
+  gGlowSum += lc*(exp(-max(gTunD, 0.)*u_bloomFall)*.6 + exp(-max(gSphD, 0.)*u_bloomFall)*.35)*u_bloom*sl;
+}
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  vec3 lc = pal(u_lineShift + uPhase*uPalCycles);
+  float px = gMarchT*2.2/(uRes.y*uFov);              // world size of a pixel at this depth
+  if(gPart == 2){
+    float line = 1. - smoothstep(u_tLineW, u_tLineW + px, gTLine);
+    vec3 col = gLevel > 0. ? lc*gLevel*u_cellBright*(.75 + .25*abs(dot(n, rd))) : vec3(0.);
+    return max(col, lc*line*u_wireBright);
+  }
+  vec3 q = gSphQ;
+  float r = length(q);
+  vec3 w = circ(u_evolve) + 4.;
+  float lat = asin(clamp(q.y/r, -1., 1.)) + u_warp*(vnoise3(q*u_warpFreq + w) - .5)*2.;
+  float lon = atan(q.z, q.x) + u_warp*(vnoise3(q*u_warpFreq - w + 9.) - .5)*2.;
+  float cl = max(cos(lat), .08);
+  float a1 = lat/PI*u_lat + .5, a2 = lon/TAU*u_lon;
+  float e1 = .5 - abs(fract(a1) - .5), e2 = (.5 - abs(fract(a2) - .5))*cl*TAU/u_lon*u_lat/PI;   // distance to nearest line, in latitude-cell units
+  float e = min(e1, e2);
+  float aa = px/u_sRadius*u_lat/PI;
+  float lw = u_sLineW*.5;
+  float line = 1. - smoothstep(lw, lw + aa*1.5, e);
+  float halo = exp(-max(e - lw, 0.)/(lw*2.5 + aa))*.35*u_bloom;
+  vec3 L = normalize(vec3(.5, .8, .6));
+  vec3 body = pal(u_bodyShift)*u_bodyBright*(.3 + .7*clamp(dot(n, L), 0., 1.));
+  return body + lc*(line + halo*(1. - line));
+}`
+},
+gridStack: {
+  name:'Terrain stack', kind:'3d', custom:true, steps:200, step:.6,
+  cam:{dist:7.5, fov:2.6, target:[0,0,0]},
+  params:[
+    ['planes','Planes',1,24,1,9,I], ['spacing','Plane spacing',.1,1.2,.01,.44], ['size','Plane size',.3,3,.01,1.15], ['cells','Grid cells',2,30,1,10,I],
+    ['wireW','Wire width',.002,.05,.0005,.008], ['amp','Peak height',0,1.5,.01,.62], ['noiseFreq','Noise scale',.2,4,.01,1.4], ['sharp','Peak sharpness',.5,4,.05,1.6],
+    ['valleys','Allow valleys',0,1,.01,.15], ['focusWidth','Displacement focus width',.1,4,.01,.6], ['focusRange','Focus sweep',0,4,.01,1.3], ['focusCycles','Focus sweeps / loop',0,6,1,1,I],
+    ['evolve','Noise evolve',0,3,.01,.9], ['turn','Grid turn',-1.6,1.6,.01,.785], ['spinCycles','Stack spin (cycles / loop)',-4,4,1,0,I],
+    ['glow','Bloom',0,3,.01,.8], ['glowFall','Bloom tightness',5,120,.5,40], ['lineShift','Line colour (palette pos)',0,1,.005,0], ['depthFade','Depth fade',0,.5,.005,.06],
+  ],
+  glsl: `
+#define CUSTOM_SHADE
+#define SCENE_GLOW_CUSTOM
+#define FAR 18.
+vec3 gGlowSum = vec3(0.);
+float gWire = 1e9;
+float vtx(vec2 v, float pl){
+  vec3 c = vec3(cos(T), sin(T), 0.)*u_evolve;
+  float n = (vnoise3(vec3(v*u_noiseFreq*.35 + pl*7.31, pl*1.7) + c) - .5)*2.;
+  float up = pow(max(n, 0.), u_sharp), dn = pow(max(-n, 0.), u_sharp)*u_valleys;
+  return up - dn;
+}
+float planeWire(vec3 q, float pl, float amp){
+  float N = u_cells, cs = 2.*u_size/N;
+  vec2 g = clamp((q.xz + u_size)/cs, 0., N);
+  vec2 gi = clamp(floor(g), 0., N - 1.), f = g - gi;
+  vec2 rl = clamp(round(g), 0., N);
+  // wire running along x at z = rl.y
+  float h0 = vtx(vec2(gi.x, rl.y), pl)*amp, h1 = vtx(vec2(gi.x + 1., rl.y), pl)*amp;
+  float hx = mix(h0, h1, f.x), sx = (h1 - h0)/cs;
+  float dz = (g.y - rl.y)*cs;
+  float d1 = length(vec2(dz, (q.y - hx)/sqrt(1. + sx*sx)));
+  // wire running along z at x = rl.x
+  float k0 = vtx(vec2(rl.x, gi.y), pl)*amp, k1 = vtx(vec2(rl.x, gi.y + 1.), pl)*amp;
+  float hz = mix(k0, k1, f.y), sz = (k1 - k0)/cs;
+  float dx = (g.x - rl.x)*cs;
+  float d2 = length(vec2(dx, (q.y - hz)/sqrt(1. + sz*sz)));
+  float d = min(d1, d2) - u_wireW;
+  vec2 o = max(abs(q.xz) - u_size, 0.);
+  return length(vec2(max(d, 0.), length(o))) + min(d, 0.);
+}
+vec3 map(vec3 p){
+  p.xz = rot(u_turn + T*u_spinCycles)*p.xz;
+  float N = u_planes, sp = u_spacing;
+  float focus = sin(T*u_focusCycles)*u_focusRange;
+  float i0 = round(p.y/sp + (N - 1.)*.5);
+  float d = 1e9;
+  for(int k=-3;k<=1;k++){
+    float i = i0 + float(k);
+    if(i < 0. || i > N - 1.) continue;
+    float yi = (i - (N - 1.)*.5)*sp;
+    float amp = u_amp*exp(-pow((yi - focus)/u_focusWidth, 2.));
+    d = min(d, planeWire(p - vec3(0., yi, 0.), i, amp));
+  }
+  gWire = d;
+  return vec3(d*.7, 0., 0.);
+}
+void sceneGlowStep(float sl){
+  gGlowSum += pal(u_lineShift + uPhase*uPalCycles)*exp(-max(gWire, 0.)*u_glowFall)*u_glow*sl*1.6;
+}
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  return pal(u_lineShift + uPhase*uPalCycles)*1.15*exp(-gMarchT*u_depthFade);
+}`
+},
+tiles: {
+  name:'Flicker tiles', kind:'2d',
+  params:[
+    ['cells','Rows of tiles',3,40,1,10,I], ['empty','Empty share',0,.95,.01,.42], ['glowFrac','Glowing share',0,1,.01,.16],
+    ['flips','Changes per loop',1,120,1,48,I], ['runLen','Vertical run length',1,8,1,2,I], ['ringShare','Rings vs squares',0,1,.01,.5],
+    ['outer','Ring outer radius',.2,.5,.005,.43], ['inner','Ring inner radius',.05,.4,.005,.22], ['dot','Centre dot',0,.2,.005,.07],
+    ['glow','Glow strength',0,3,.01,1.1], ['glowFall','Glow tightness',.2,6,.05,1.2], ['haze','Background haze',0,1,.01,.35],
+    ['rough','Edge grain',0,1,.01,.5], ['baseShift','Tile colour (palette pos)',0,1,.005,0], ['accentShift','Glow colour (palette pos)',0,1,.005,.5],
+  ],
+  glsl: `
+// one state per vertical run of cells; changes u_flips times per loop at a per-run offset, so it loops
+vec4 tileState(vec2 id){
+  float runId = floor((id.y + 31.*hash11(id.x + 3.7))/u_runLen);
+  vec2 run = vec2(id.x, runId);
+  float k = mod(floor(uPhase*u_flips + hash12(run + 17.)), u_flips);
+  vec3 h = hash33(vec3(run, k + 3.));
+  float vis = step(u_empty, h.x);
+  float glow = step(1. - u_glowFrac, h.y)*vis;
+  float hs = hash12(id + k*1.7);
+  float lv = hs < .55 ? 1. : (hs < .8 ? .55 : .22);
+  float style = step(u_ringShare, hash12(id*1.3 + k));
+  return vec4(vis, glow, style, glow > .5 ? 1. : lv);
+}
+vec3 image(vec2 p){
+  vec2 g = p*u_cells*.5;
+  vec2 id = floor(g), q = fract(g) - .5;
+  vec3 base = pal(u_baseShift + uPhase*uPalCycles), acc = pal(u_accentShift + uPhase*uPalCycles);
+  float aa = 1.6*u_cells*.5*2./uRes.y;
+  float r = length(q) + (hash12(gl_FragCoord.xy + floor(uTime*24.)) - .5)*u_rough*.05;
+  vec4 st = tileState(id);
+  float ring = smoothstep(u_outer+aa, u_outer-aa, r)*smoothstep(u_inner-aa, u_inner+aa, r);
+  float cdot = smoothstep(u_dot+aa, u_dot-aa, r);
+  vec2 bq = abs(q) - .46 + .06; float box = smoothstep(aa, -aa, length(max(bq,0.)) + min(max(bq.x,bq.y),0.) - .06);
+  float cut = smoothstep(u_outer*.86+aa, u_outer*.86-aa, r)*smoothstep(u_inner*.9-aa, u_inner*.9+aa, r);
+  float shape = st.z < .5 ? max(ring, cdot) : box*(1. - cut)*(1. - cdot*.85);
+  vec3 col = acc*u_haze*.25*(.4 + .6*vnoise3(vec3(p*1.3, uPhase*0.)))*smoothstep(1.6, 0., length(p));
+  vec3 tint = st.y > .5 ? mix(acc, vec3(1.), .28 - .28*smoothstep(.0, .45, r)) : base*st.w;
+  col = mix(col, tint, shape*st.x);
+  float gl = 0.;
+  for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){
+    vec2 o = vec2(x,y); vec4 n = tileState(id + o);
+    if(n.y > .5){ vec2 dv = g - (id + o + .5); gl += exp(-dot(dv,dv)*u_glowFall); }
+  }
+  col += acc*gl*u_glow*.35;
+  return col;
+}`
+},
+streakTunnel: {
+  name:'Streak tunnel', kind:'2d',
+  params:[
+    ['lines','Wires per layer',8,160,1,64,I], ['layers','Layers',1,3,1,3,I], ['width','Wire width',.3,4,.05,1.2],
+    ['wiggle','Wiggle',0,3,.01,1.1], ['wiggleFreq','Wiggle frequency',.1,4,.01,1.3], ['dash','Dash frequency',.05,3,.01,.45],
+    ['dashLen','Dash length',.05,1,.01,.7], ['flowCycles','Flow cycles / loop',-12,12,1,4,I], ['core','Dark core radius',0,.6,.005,.17],
+    ['colorRad','Colour across radius',0,3,.01,.75], ['glow','Glow',0,2,.01,.6], ['twist','Twist',-2,2,.01,0],
+  ],
+  glsl: `
+float wireAngle(float zz, float id, float L, float N, float r){
+  float base = (id + (hash11(id*1.31 + L*7.)-.5)*.6)/N*TAU;
+  float c = u_flowCycles;
+  float w = mix(noise1(zz + uPhase*c, id + L*13.), noise1(zz + (uPhase-1.)*c, id + L*13.), uPhase) - .5;
+  return base + w*u_wiggle*TAU/N*2.*smoothstep(u_core, u_core + .7, r);
+}
+vec3 image(vec2 p){
+  float r = length(p), a = atan(p.y, p.x);
+  vec3 col = vec3(0.);
+  float px = 2./uRes.y;
+  for(int L=0; L<3; L++){
+    float fl = float(L);
+    if(fl >= u_layers) break;
+    float N = floor(u_lines*(1. + fl*.35));
+    float z = (1. + fl*.45)/max(r, 1e-3);           // depth on a tube of radius 1+0.45L
+    float zz = r*u_wiggleFreq*4. + fl*3.1;
+    float ang = a + z*u_twist*.1;
+    float i0 = floor(ang/TAU*N + .5);
+    for(int k=-2;k<=2;k++){
+      float id = mod(i0 + float(k), N);
+      float wa = wireAngle(zz, id, fl, N, r);
+      float da = mod(ang - wa + PI, TAU) - PI;
+      float d = abs(da)*r/px;                         // distance in pixels
+      float wpx = u_width*(.6 + .8*hash11(id + fl*3.));
+      float s = z*u_dash + uPhase*u_flowCycles + hash11(id*2.7 + fl);
+      float fs = fract(s);
+      float dashM = smoothstep(0., .06, fs)*smoothstep(u_dashLen, u_dashLen - .06, fs);
+      if(u_dashLen > .99) dashM = 1.;
+      float bright = (.45 + .55*hash11(id*5.1 + fl*9.))*dashM;
+      float core = exp(-d*d/(wpx*wpx));
+      float halo = exp(-d/(wpx*7.))*u_glow*.35;
+      vec3 c = pal(r*u_colorRad + fl*.04 + uPhase*uPalCycles);
+      col += c*(core + halo)*bright;
+    }
+  }
+  col *= smoothstep(u_core, u_core + .06, r);
+  return col;
+}`
+},
+cubeField: {
+  name:'Glowing cube field', kind:'3d', custom:true, steps:170, step:.85,
+  cam:{dist:.01, fov:1.6, target:[0,0,0]},
+  params:[
+    ['cell','Spacing',.3,2,.01,.75], ['density','Density',.05,1,.01,.55], ['minSize','Smallest cube',.02,.6,.005,.06],
+    ['maxSize','Largest cube',.05,.8,.005,.34], ['sizeBias','Small-cube bias',.5,6,.05,2.6], ['flyCycles','Fly-through (cells / loop)',0,40,1,12,I],
+    ['spinCycles','Cube spin cycles / loop',0,4,1,1,I], ['greenFrac','Accent cubes',0,1,.01,.22], ['fog','Depth fade',0,.5,.005,.11],
+    ['edge','Edge brightness',0,1,.01,.6], ['clear','Clear flight path',0,1.5,.01,.3], ['glowAmt','Glow',0,3,.01,1.1], ['glowFall','Glow tightness',4,60,.5,22],
+    ['baseShift','Cube colour (palette pos)',0,1,.005,0], ['accentShift','Accent colour (palette pos)',0,1,.005,.5],
+  ],
+  glsl: `
+#define CUSTOM_SHADE
+#define SCENE_GLOW
+#define FAR 28.
+float gGlowD = 1e9;
+vec3 gLocal = vec3(0.); float gSize = 1.;
+vec3 map(vec3 p){
+  float c = u_cell;
+  vec3 q = p + vec3(c*.5, c*.5, 0.);   // keep the camera off cell boundaries
+  q.z += uPhase*u_flyCycles*c;
+  vec3 id = floor(q/c), l = q - (id + .5)*c;
+  vec3 h = hash33(id), h2 = hash33(id + 19.7);
+  float sz = c*.5*mix(u_minSize, u_maxSize, pow(h.y, u_sizeBias));
+  vec3 off = (h2 - .5)*(c - 2.*sz)*.9;
+  float spin = floor(1. + h2.x*1.99)*(h2.y > .5 ? 1. : -1.);
+  vec3 lp = axisRot(h2*2. - 1. + vec3(.01), h.z*TAU + T*u_spinCycles*spin)*(l - off);
+  vec2 cxy = (id.xy + .5)*c + off.xy - c*.5;
+  bool keep = h.x < u_density && length(cxy) > u_clear;
+  float d = keep ? sdBoxR(lp, vec3(sz), sz*.12) : 1e9;
+  vec3 e = c*.5 - abs(l);
+  float guard = max(min(min(e.x, e.y), e.z), 0.) + c*.03;
+  gGlowD = d + gMarchT*u_fog*.6;
+  gLocal = lp; gSize = sz;
+  return vec3(min(d, guard), 0., fract(h.z*13.7 + h.x*3.1));
+}
+float sceneGlowFall(){ return u_glowFall; }
+vec3 sceneGlowColor(){ return pal(u_baseShift + uPhase*uPalCycles)*u_glowAmt*.9; }
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  vec3 b = abs(gLocal)/gSize;
+  float mx = max(b.x, max(b.y, b.z)), mn = min(b.x, min(b.y, b.z)), mid = b.x + b.y + b.z - mx - mn;
+  float edge = smoothstep(.72, 1., mid);
+  bool accent = fract(m.z*5.3) < u_greenFrac;
+  vec3 c = pal((accent ? u_accentShift : u_baseShift) + uPhase*uPalCycles);
+  float fr = 1. - abs(dot(n, rd));
+  float lv = .6 + .6*fract(m.z*9.1);
+  vec3 col = c*lv*(.7 + u_edge*.9*edge + .45*fr);
+  col = mix(col, vec3(1.), .18*edge*lv);
+  return col*exp(-gMarchT*u_fog);
+}`
+},
+streaks: {
+  name:'Streak field', kind:'2d',
+  params:[
+    ['angle','Angle',-3.15,3.15,.01,.35], ['rotCycles','Rotate ½-turns / loop',-4,4,1,1,I], ['fold','Mirror fold',0,1,.01,1],
+    ['grad','Gradient slope',0,4,.01,.4], ['freq','Streak frequency',.5,40,.1,6], ['noise','Streak strength',0,3,.01,1.2],
+    ['fine','Fine lines',0,1,.01,.45], ['evolve','Evolve amount',0,3,.01,.8],
+  ],
+  glsl: `
+vec3 image(vec2 p){
+  float ang = u_angle + uPhase*PI*u_rotCycles;
+  vec2 q = vec2(mix(p.x, abs(p.x), u_fold), p.y);
+  float s = dot(q, vec2(cos(ang), sin(ang)));
+  float n = .6*lnoise(s*u_freq, u_evolve, 0.) + .3*lnoise(s*u_freq*3.7, u_evolve, 5.) + .1*lnoise(s*u_freq*11., u_evolve, 9.);
+  float g = s*u_grad + n*u_noise;
+  vec3 col = pal(g*uPalScale + uPhase*uPalCycles);
+  col *= mix(1., .55 + .45*lnoise(s*u_freq*29., u_evolve*.5, 13.), u_fine);
+  return col;
+}`
+},
+rays: {
+  name:'Vanishing rays', kind:'2d',
+  params:[
+    ['cy','Vanishing point Y',-.8,.8,.005,.05], ['gamma','Ray compression',.2,4,.01,1.6], ['grad','Gradient slope',0,4,.01,1.1],
+    ['freq','Ray frequency',.5,30,.1,7], ['noise','Ray strength',0,3,.01,.9], ['split','Top/bottom offset',0,1,.005,.37],
+    ['foldDark','Horizon darkening',0,1,.01,.35], ['spindle','Spindle glow',0,1,.01,.6], ['evolve','Evolve amount',0,3,.01,.9],
+  ],
+  glsl: `
+vec3 image(vec2 p){
+  vec2 q = p - vec2(0., u_cy);
+  float top = step(0., q.y);
+  float th = atan(abs(q.x), abs(q.y) + 1e-4)/(PI*.5);
+  float s = pow(th, u_gamma);
+  float n = .65*lnoise(s*u_freq, u_evolve, top*7.) + .35*lnoise(s*u_freq*3.3, u_evolve, 3. + top*7.);
+  float g = s*u_grad + n*u_noise + top*u_split;
+  vec3 col = pal(g*uPalScale + uPhase*uPalCycles);
+  col *= mix(1., smoothstep(0., .08, abs(q.y)) *.6 + .4, u_foldDark);
+  float e = length(q*vec2(9., 1.6));
+  col = mix(col, pal(g*uPalScale + uPhase*uPalCycles + .5), u_spindle*exp(-e*e*3.));
+  return col;
+}`
+},
+bands: {
+  name:'Spectral bands', kind:'2d',
+  params:[
+    ['freq','Band frequency',.5,80,.1,3], ['rough','Roughness',.1,.9,.01,.55], ['hard','Hard edges',0,1,.01,.6],
+    ['steps','Step count',2,200,1,22,I], ['grad','Vertical gradient',0,3,.01,.25], ['evolve','Evolve amount',0,4,.01,1.2],
+    ['tilt','Tilt',-1,1,.005,0],
+  ],
+  glsl: `
+vec3 image(vec2 p){
+  float y = p.y + p.x*u_tilt;
+  float yq = mix(y, floor(y*u_steps)/u_steps, u_hard);
+  float n = 0., a = 1., f = 1., tot = 0.;
+  for(int i=0;i<5;i++){ n += a*lnoise(yq*u_freq*f, u_evolve, float(i)*4.1); tot += a; a *= u_rough; f *= 2.63; }
+  n /= tot;
+  float g = n*1.6 + y*u_grad;
+  return pal(g*uPalScale + uPhase*uPalCycles);
+}`
+},
+};
+
