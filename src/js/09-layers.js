@@ -103,8 +103,10 @@ function loadScene(i){
     ? e.layers.map(l=>{ const st = sanitizeState(clone(l.st)); return st ? newLayer(st, layerProps(l)) : null; }).filter(Boolean)
     : e.layers.map(layerFromDef);
   if(!list.length) return;
+  const from = SETTINGS.morph && SETTINGS.xfKind !== 'cut' && !recording ? xfSnapshot() : null;   // with Morph on, scenes crossfade in too
   CUR_SCENE = i;
   setLayers(list, list.length - 1);
+  if(from) startXfade(from, SETTINGS.xfKind, SETTINGS.morphDur*1000);
 }
 function setActiveLayer(i){
   if(i < 0 || i >= LAYERS.length || i === ACTIVE) return;
@@ -245,7 +247,12 @@ function compositeLayer(L, baseTex, first, grain, now){
 // entry point used by the live view, PNG and every exporter; the result goes to OUT_FB (null = the canvas)
 function scenesInUse(){ return layered() ? LAYERS.filter(l=>l.on).map(l=>l.st.scene) : [S.scene]; }
 function draw(ph, now){
-  if(!scenesReady(scenesInUse())) return;   // keep the last picture until every shader is compiled
+  if(!scenesReady(scenesInUse().concat(xfScenes()))) return;   // keep the last picture until every shader is compiled
+  if(xfade){ drawXfade(ph, now); return; }   // a transition between two looks (09b-crossfade.js)
+  drawStack(ph, now);
+}
+// the current look (one visualizer or the layer stack) into OUT_FB
+function drawStack(ph, now){
   if(!layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   const w = canvas.width, h = canvas.height;
   ensureLayerFBs(w, h);

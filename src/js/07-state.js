@@ -43,6 +43,7 @@ try{ Object.assign(SETTINGS, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
 SETTINGS.keep = Object.assign({form:false, colour:false, motion:true, text:true}, SETTINGS.keep);
 if(!(SETTINGS.variation >= 0)) SETTINGS.variation = .5;
 if(!(SETTINGS.audioSens >= 0)) SETTINGS.audioSens = .5;
+if(!['fade', 'wipe', 'luma', 'iris', 'dip', 'cut'].includes(SETTINGS.xfKind)) SETTINGS.xfKind = 'fade';   // how Morph switches between visualizers
 function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(SETTINGS)); }catch(e){} }
 function bankList(scene){ return BANKS[scene].concat((USER[scene] || []).map(u=>Object.assign({}, u, {scene, user:true}))); }
 function currentEntry(){ const L = bankList(S.scene); return L[Math.max(0, Math.min(L.length - 1, S.bank|0))]; }

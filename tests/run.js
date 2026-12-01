@@ -297,7 +297,7 @@ section('transparency');
 /* 14. layer precision and grain */
 section('layers: precision and grain');
 {
-  const fbs = fnSource('ensureFBSet'), dr = fnSource('draw');
+  const fbs = fnSource('ensureFBSet'), dr = fnSource('drawStack');
   ok(/RGBA16F/.test(fbs) && /RGBA8/.test(fbs), 'layer/matte buffers are half-float with an 8-bit fallback');
   ok(/checkFramebufferStatus/.test(fbs), 'an incomplete half-float framebuffer falls back to 8-bit');
   ok(/grainOverride = 0/.test(dr) && /grainOverride = keepGrain/.test(dr), 'layers render without grain, and the setting is restored');
@@ -390,7 +390,7 @@ section('palette links');
   ok(L1.palLink === 2 && L2.palLink === 1, 'Contrast alternates complementary and match');
   K.linkAllLayers('own');
   ok([L1, L2].every(l => l.palLink === 0 && l.palTurn === 0), 'Unlink all');
-  ok(/withLinkedPal\(L, \(\)=>drawScene\(L\.st/.test(fnSource('draw')), 'the layer stack draws each layer with its linked palette');
+  ok(/withLinkedPal\(L, \(\)=>drawScene\(L\.st/.test(fnSource('drawStack')), 'the layer stack draws each layer with its linked palette');
   ok(/effectivePal\(S\)/.test(script.slice(script.indexOf('const palJS'), script.indexOf('function drawStrip'))), 'the palette strip shows the linked colours');
 }
 
@@ -614,7 +614,7 @@ section('sequencer');
     function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
     const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
     script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
-    ';globalThis.Q = {SEQ, seqAdd, seqUpdate, stepTiming, seqStatus, fmtDur, seqApply, seqOnLoop, seqStart, seqExportPlan, canMorph, layersFromLook, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, setLayers, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get seqPlay(){ return seqPlay; }};', c);
+    ';globalThis.Q = {SEQ, seqAdd, seqUpdate, stepTiming, seqStatus, fmtDur, seqApply, seqOnLoop, seqStart, seqExportPlan, canMorph, layersFromLook, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, setLayers, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get seqPlay(){ return seqPlay; }, get xfade(){ return xfade; }, XF_IDS, XF_KINDS, xfSnapshot, startXfade};', c);
   const Q = c.Q;
   const look = (id, i) => { const st = Q.stateFromEntry(Q.BANKS[id][i], i); st.mo = Q.motionFromSet(id, 0, false); st.aspect = .5625; st.res = 1; Q.set(st); Q.seqAdd(); };
   look('petalVortex', 0); look('flower', 1); look('flower', 3);
@@ -646,6 +646,29 @@ section('sequencer');
   ok(Q.stepTiming(1) === `${Q.fmtDur(L1)} loop × 1 = ${Q.fmtDur(L1)} · cuts in`, `a cut step's row shows loop × loops (${Q.stepTiming(1)})`);
   ok(Q.stepTiming(2) === `${Q.fmtDur(L2)} loop × 2 = ${Q.fmtDur(L2 * 2)} · morphs in over its first loop (${Q.fmtDur(L2)})`, 'a morph step\'s row says how long the morph takes');
   ok(/starts the sequence$/.test(Q.stepTiming(0)), 'the first step says it starts the sequence');
+  // crossfades: between any two looks, live over the step's first loop, exact per frame in exports
+  ok(Q.XF_IDS.join() === 'fade,wipe,luma,iris,dip', 'five transitions');
+  Q.SEQ.steps[1].trans = 'wipe';
+  ok(Q.stepTiming(1) === `${Q.fmtDur(L1)} loop × 1 = ${Q.fmtDur(L1)} · wipe over its first loop (${Q.fmtDur(L1)})`, `a transition step's row says how long it takes (${Q.stepTiming(1)})`);
+  Q.seqStart(); Q.seqOnLoop(); Q.seqOnLoop();
+  ok(Q.seqPlay.idx === 1 && Q.S.scene === 'flower' && Q.xfade && Q.xfade.kind === 'wipe' && Q.xfade.from.s.scene === 'petalVortex', 'live: step 2 wipes in from Petal vortex, a different visualizer');
+  ok(Math.abs(Q.xfade.dur - L1 * 1000) < 1e-6 && Q.xfade.k === 0, 'over the step\'s first loop, starting from the outgoing look');
+  Q.seqOnLoop(); ok(Q.morph && Q.morph.to.bank === 3, 'a morph step after it still uses the morph engine');
+  Q.seqStop && Q.seqStop();
+  const P2 = Q.seqExportPlan(30, 1), s2 = per[0] * 2;
+  P2.phaseAt(s2 - 1); ok(Q.xfade === null, 'export: no transition before step 2');
+  P2.phaseAt(s2); ok(Q.xfade && Q.xfade.k === 0 && Q.xfade.from.s.scene === 'petalVortex' && Q.S.scene === 'flower', 'export: step 2 starts fully on the outgoing look');
+  P2.phaseAt(s2 + per[1] / 2); ok(Q.xfade && Math.abs(Q.xfade.k - .5) < .02, `export: halfway through the first loop the wipe is half way (${Q.xfade && Q.xfade.k.toFixed(3)})`);
+  P2.phaseAt(s2 + per[1]); ok(Q.xfade === null && Q.S.scene === 'flower' && Q.S.bank === 3, 'export: the transition ends with its loop');
+  Q.SEQ.steps[0].trans = 'fade'; Q.SEQ.steps[1].trans = 'cut';
+  const P3 = Q.seqExportPlan(30, 1); P3.phaseAt(0); P3.phaseAt(5);
+  ok(Q.xfade === null, 'the first step never fades (there is nothing before it)');
+  Q.SEQ.steps[0].trans = 'cut';
+  // the snapshot keeps the outgoing look while the current one changes
+  const snap = Q.xfSnapshot(), before = snap.s;
+  Q.set(Q.layersFromLook(Q.SEQ.steps[0].look)[0].st);
+  ok(snap.s === before && snap.layers[0].st === before && Q.S !== before, 'a snapshot keeps the outgoing look after the current one is replaced');
+
   ok(Q.fmtDur(3) === '3 s' && Q.fmtDur(2.5) === '2.5 s' && Q.fmtDur(28) === '28 s' && Q.fmtDur(64) === '1 min 4 s', 'durations read naturally');
   Q.seqStart(); Q.seqOnLoop();
   ok(Q.seqStatus() === 'Step 1/3 · loop 2/2', `the readout says which step and loop is playing (${Q.seqStatus()})`);
@@ -714,6 +737,20 @@ const linkTests = (async () => {
   ok(h2.startsWith('j1.') && c2.H.expandLook(await c2.H.decodeHash(h2)).scene === 'bands', 'without compression support links fall back to plain JSON');
 })();
 
+/* 23. crossfade between visualizers: wiring */
+section('crossfade');
+{
+  const xf = script.slice(script.indexOf('const XF_FS'), script.indexOf('let xfProg'));
+  ok(['uKind == 1', 'uKind == 2', 'uKind == 3', 'uKind == 4'].every(k => xf.includes(k)), 'the transition shader has wipe, luma, iris and dip');
+  ok(/if\(xfade\)\{ drawXfade\(ph, now\); return; \}/.test(fnSource('draw')) && /xfScenes\(\)/.test(fnSource('draw')), 'draw() blends two looks while a transition runs, waiting for both looks\' shaders');
+  ok(/sc !== S\.scene/.test(fnSource('selectVisualizer')) && /startXfade\(from, SETTINGS\.xfKind/.test(fnSource('selectVisualizer')), 'with Morph on, picking another visualizer crossfades');
+  ok(/startXfade\(from, SETTINGS\.xfKind/.test(fnSource('loadScene')), 'so does loading a starter scene');
+  ok(/stepXfade\(now\)/.test(fnSource('tick')) && /morph \|\| xfade/.test(fnSource('tick')), 'the render loop times the transition and keeps drawing while it runs');
+  ok(/cancelXfade\(\)/.test(fnSource('startExport')), 'exports drop a live transition (sequence exports drive their own)');
+  ok(/forgetXfade\(\)/.test(fnSource('forgetGLResources')), 'a restored graphics context rebuilds the transition buffers');
+  ok(/id="xfKind"/.test(script), 'the Presets section picks the transition (Between visualizers)');
+}
+
 /* 22. PNG-sequence export: a store-only zip that unzip tools accept, and transparency kept */
 const zipTests = (async () => {
   section('png sequence');
@@ -750,7 +787,7 @@ const zipTests = (async () => {
   ok(/EXP\.format==='png' \? 1 : EXP\.repeats/.test(fnSource('exportPlan')), 'a sequence is one loop, never repeated');
   const comp = script.slice(script.indexOf('const COMP_FS'), script.indexOf('let compProg'));
   ok(/uAlpha > \.5/.test(comp) && /as \+ ab\*\(1\. - as\)/.test(comp), 'the layer compositor carries the stack\'s transparency in alpha mode');
-  ok(/clearColor\(0, 0, 0, recording && recording\.alpha \? 0 : 1\)/.test(fnSource('draw')), 'layers start from transparent, not black, in alpha mode');
+  ok(/clearColor\(0, 0, 0, recording && recording\.alpha \? 0 : 1\)/.test(fnSource('drawStack')), 'layers start from transparent, not black, in alpha mode');
 })();
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

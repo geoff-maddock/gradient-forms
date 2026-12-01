@@ -127,7 +127,8 @@ async function startExport(){
   if(exportJob) return;
   if(!glReady()){ setProgress(0, gl ? 'The graphics context is being restored; export again in a moment.' : 'WebGL2 is not available in this browser, so nothing can be exported.'); return; }
   const plan = exportPlan(), fmt = EXP.format;
-  exportJob = {cancel:false, alpha: fmt === 'png'}; recording = exportJob; finishMotionFade();   // alpha: keep transparency instead of flattening over black
+  exportJob = {cancel:false, alpha: fmt === 'png'}; recording = exportJob; finishMotionFade();
+  cancelXfade();   // a live transition would change under the export; sequence exports set their own   // alpha: keep transparency instead of flattening over black
   const go = expEl.querySelector('#eGo'), cancel = expEl.querySelector('#eCancel');
   go.disabled = true; cancel.textContent = 'Cancel';
   expEl.querySelectorAll('select, #fmtSeg button').forEach(el=>el.disabled = true);
@@ -146,6 +147,7 @@ async function startExport(){
   }catch(e){ err = e; }
   grainOverride = null;
   canvas.width = sw; canvas.height = sh; phase = savedPhase;
+  cancelXfade();
   if(keepLook){ const list = layersFromLook(keepLook.look); if(list.length){ histRestoring = true; try{ setLayers(list, keepLook.look.active|0); } finally{ histRestoring = false; } CUR_SCENE = keepLook.scene; buildPanel(); } }
   resize();   // resize() also asks for a redraw
   const cancelled = exportJob.cancel, lost = !!exportJob.lost;

@@ -1,12 +1,14 @@
 /* ============================================================================
    Sequencer: a list of steps, each a complete look (all layers) that plays for a
-   whole number of loops. A step enters with a cut, or with a morph across its
-   first loop when it is the same single visualizer as the step before. Playing
+   whole number of loops. A step enters with a cut, a morph across its first loop
+   (when it is the same single visualizer as the step before), or a transition from
+   09b-crossfade.js (crossfade, wipe, luma fade, iris, dip) across its first loop,
+   between any two looks. Playing
    live switches at loop boundaries; exporting renders the whole sequence frame
    by frame, so every join is clean.
    ========================================================================== */
 const SEQ_KEY = 'gradientForms.sequence.v1';
-let SEQ = {steps: []};   // step: {name, loops, trans: 'cut' | 'morph', look: {active, layers: [{...layer props, st}]}}
+let SEQ = {steps: []};   // step: {name, loops, trans: 'cut' | 'morph' | a crossfade kind (XF_IDS), look: {active, layers: [{...layer props, st}]}}
 try{ const o = JSON.parse(localStorage.getItem(SEQ_KEY) || 'null'); if(o && Array.isArray(o.steps)) SEQ.steps = o.steps.filter(s => s && s.look && Array.isArray(s.look.layers)); }catch(e){}
 function saveSeq(){ try{ localStorage.setItem(SEQ_KEY, JSON.stringify({steps: SEQ.steps})); return true; }catch(e){ return false; } }
 let seqPlay = null;   // {idx, loopsDone} while the sequence plays live
@@ -48,7 +50,8 @@ const fmtDur = s => s >= 60 ? `${Math.floor(s/60)} min ${Math.round(s % 60)} s` 
 // what a step's row says about its timing
 function stepTiming(i){
   const s = SEQ.steps[i], loop = stepLoopSec(s), n = stepLoops(s);
-  const how = i === 0 ? 'starts the sequence' : s.trans === 'morph' && canMorph(SEQ.steps[i - 1], s) ? `morphs in over its first loop (${fmtDur(loop)})` : 'cuts in';
+  const how = i === 0 ? 'starts the sequence' : s.trans === 'morph' && canMorph(SEQ.steps[i - 1], s) ? `morphs in over its first loop (${fmtDur(loop)})`
+    : XF_IDS.includes(s.trans) ? `${xfLabel(s.trans).toLowerCase()} over its first loop (${fmtDur(loop)})` : 'cuts in';
   return `${fmtDur(loop)} loop × ${n} = ${fmtDur(loop*n)} · ${how}`;
 }
 // the readout's sequence part while it plays: "Step 2/3 · loop 1/2"
@@ -68,6 +71,7 @@ function seqApply(i, quiet){
     moFade = null; moGain = S.mo && S.mo.on ? 1 : 0;
     return true;
   }
+  cancelXfade();
   histRestoring = true;
   try{ CUR_SCENE = -1; setLayers(list, active); }
   finally{ histRestoring = false; }
@@ -98,7 +102,7 @@ function seqStart(){
   seqPlay = {idx: 0, loopsDone: 0};
   seqApply(0); phase = 0; setPlaying(true);
 }
-function seqStop(){ seqPlay = null; cancelMorph(); buildPanel(); }
+function seqStop(){ seqPlay = null; cancelMorph(); cancelXfade(); buildPanel(); }
 // the main loop just wrapped: count it, and move on when the step has played its loops
 function seqOnLoop(){
   if(!seqPlay || !SEQ.steps.length){ seqPlay = null; return; }
@@ -112,6 +116,10 @@ function seqOnLoop(){
     S.mo = target.mo; S.bank = target.bank;
     morph = {from: clone(S), to: target, t0: performance.now(), dur: stepLoopSec(next)*1000};   // stepMorph carries it out
     buildPanel();
+  } else if(SEQ.steps.length > 1 && XF_IDS.includes(next.trans)){
+    const from = xfSnapshot();
+    seqApply(nextIdx);
+    startXfade(from, next.trans, stepLoopSec(next)*1000);   // stepXfade carries it out
   } else seqApply(nextIdx);
 }
 
@@ -119,20 +127,29 @@ function seqOnLoop(){
 function seqExportPlan(fps, speed){
   const segs = []; let total = 0;
   SEQ.steps.forEach((s, i)=>{ const perLoop = Math.max(2, Math.round(stepLoopSec(s)/speed*fps)), n = perLoop*stepLoops(s); segs.push({i, start: total, perLoop, n}); total += n; });
-  let applied = -1, blended = false, from = null, to = null;
+  let applied = -1, blended = false, from = null, to = null, xfFrom = null;
   const plan = {total, seconds: total/fps, segs, frame: segs.length ? 1/segs[0].perLoop : .05};
   plan.phaseAt = idx=>{
     let g = segs[segs.length - 1];
     for(const s of segs) if(idx < s.start + s.n){ g = s; break; }
     const j = idx - g.start, step = SEQ.steps[g.i], prev = SEQ.steps[g.i - 1];
     const morphing = g.i > 0 && step.trans === 'morph' && canMorph(prev, step) && j < g.perLoop;
+    const fading = g.i > 0 && XF_IDS.includes(step.trans) && j < g.perLoop;
     plan.frame = 1/g.perLoop;
     if(applied !== g.i || (blended && !morphing)){
       seqApply(g.i, true); applied = g.i; blended = false;
       from = morphing || (g.i > 0 && step.trans === 'morph' && canMorph(prev, step)) ? layersFromLook(prev.look)[0].st : null;
       to = from ? layersFromLook(step.look)[0].st : null;
+      xfFrom = null;
+      if(g.i > 0 && XF_IDS.includes(step.trans)){   // the step before, as it looked, to fade out of
+        const layers = layersFromLook(prev.look), act = Math.max(0, Math.min(layers.length - 1, prev.look.active|0));
+        for(const l of layers){ l.st.aspect = S.aspect; l.st.res = S.res; }
+        if(layers.length) xfFrom = {layers, active: act, s: layers[act].st};
+      }
     }
     if(morphing && from && to){ const x = j/g.perLoop; morphBlendInto(from, to, x*x*(3 - 2*x)); blended = true; }
+    const x = j/g.perLoop;
+    xfade = fading && xfFrom ? {from: xfFrom, kind: step.trans, k: x*x*(3 - 2*x)} : null;   // draw() blends; k is exact per frame
     return (j % g.perLoop)/g.perLoop;
   };
   plan.scenes = [...new Set(SEQ.steps.flatMap(s => s.look.layers.map(l => l.st.scene)))].filter(id => SCENES[id]);
@@ -148,12 +165,12 @@ function buildSequenceSection(){
       return `<div class="seqStep${seqPlay && seqPlay.idx === i ? ' on' : ''}" data-i="${i}">
         <button class="seqName" data-a="go" title="Show this step">${i + 1}. ${esc(s.name)}</button>
         <label class="seqLoops" title="How many times this step's loop plays">×<input type="number" min="1" max="64" step="1" value="${stepLoops(s)}" data-a="loops" aria-label="Loops for step ${i + 1}"></label>
-        <select data-a="trans" aria-label="How step ${i + 1} starts" ${i === 0 ? 'disabled title="The first step always starts with a cut"' : ''}><option value="cut" ${s.trans !== 'morph' ? 'selected' : ''}>Cut</option><option value="morph" ${s.trans === 'morph' ? 'selected' : ''} ${morphOk ? '' : 'disabled'}>Morph${morphOk ? '' : ' (same visualizer only)'}</option></select>
+        <select data-a="trans" aria-label="How step ${i + 1} starts" ${i === 0 ? 'disabled title="The first step always starts with a cut"' : ''}><option value="cut" ${s.trans !== 'morph' ? 'selected' : ''}>Cut</option><option value="morph" ${s.trans === 'morph' ? 'selected' : ''} ${morphOk ? '' : 'disabled'}>Morph${morphOk ? '' : ' (same visualizer only)'}</option>${XF_KINDS.map(([v, t])=>`<option value="${v}" ${s.trans === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <button data-a="up" title="Move earlier" aria-label="Move step ${i + 1} earlier" ${i === 0 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move later" aria-label="Move step ${i + 1} later" ${i === n - 1 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove" aria-label="Remove step ${i + 1}">×</button>
         <div class="seqMeta"><span>${stepTiming(i)}</span><button data-a="upd" title="Replace this step with the look as it is now, including its loop length. Keeps the loops and transition." aria-label="Update step ${i + 1} to the current look">Update</button></div>
       </div>`; }).join('')}</div>
     <div class="btns"><button id="seqAdd" title="Saves the look as it is now, including its Loop length (Timing &amp; output)">+ Add current look</button>${n ? `<button id="seqPlay" class="${seqPlay ? 'on' : ''}">${seqPlay ? '■ Stop sequence' : '▶ Play sequence'}</button><button id="seqClear">Clear</button>` : ''}</div>
-    <div class="hint">${n ? `<b>${n} step${n === 1 ? '' : 's'} · ${fmtDur(seqSeconds())}.</b> A step lasts its loop length × its loops. The loop length is the look's <b>Loop length</b> (Timing &amp; output), saved when you add the step; change it, then press <b>Update</b> on the step. A morph fills the step's first loop, and only works between two looks of the same visualizer. Export the whole thing from <b>Export…</b> → Whole sequence.` : 'Chain looks into a longer piece: set up a look, press <b>+ Add current look</b>, change it, add again. Each step plays its look\'s <b>Loop length</b> (Timing &amp; output) a whole number of times, so set that first.'}</div>`;
+    <div class="hint">${n ? `<b>${n} step${n === 1 ? '' : 's'} · ${fmtDur(seqSeconds())}.</b> A step lasts its loop length × its loops. The loop length is the look's <b>Loop length</b> (Timing &amp; output), saved when you add the step; change it, then press <b>Update</b> on the step. A morph or a transition (crossfade, wipe, luma fade, iris, dip to black) fills the step's first loop; a morph only works between two looks of the same visualizer, transitions work between any. Export the whole thing from <b>Export…</b> → Whole sequence.` : 'Chain looks into a longer piece: set up a look, press <b>+ Add current look</b>, change it, add again. Each step plays its look\'s <b>Loop length</b> (Timing &amp; output) a whole number of times, so set that first.'}</div>`;
   sec.querySelector('#seqAdd').onclick = ()=>{ seqAdd(); buildPanel(); };
   const play = sec.querySelector('#seqPlay'); if(play) play.onclick = ()=>{ if(seqPlay) seqStop(); else seqStart(); };
   const clr = sec.querySelector('#seqClear'); if(clr) clr.onclick = ()=>confirmDelete(clr, ()=>{ SEQ.steps = []; seqPlay = null; saveSeq(); buildPanel(); });
