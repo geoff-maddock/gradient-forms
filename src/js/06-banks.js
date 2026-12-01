@@ -190,6 +190,13 @@ const VARIANTS = {
     {n:'Contour trace', p:{layout:0,style:2,contours:8,contourGap:.01,core:.28,holes:.25,width:.16,size:1.15,shadow:0,labels:0,boxes:0,cross:0,network:0,cuts:3,morph:.7}},
     {n:'Automata', p:{automata:1,layout:1,cols:3,rows:4,cell:.045,traces:5,lineW:.014,invert:1,labels:1,boxes:0,cross:0,network:0,shadow:0,cuts:4,morph:.6}, pal:['#050506','#56616c','#cde0ee','#56616c']},
   ],
+  gradField:[
+    {n:'Radial pulse', p:{shape:1,scale:2,pulse:.25,pulseCycles:2,flow:1}, pal:['#14002e','#7a2cff','#ff5fd2','#ffe08a']},
+    {n:'Conic spin', p:{shape:2,scale:2,mirror:1,spin:1,flow:0}, pal:['#00e5ff','#1b1464','#ff2e88','#1b1464']},
+    {n:'Spiral bands', p:{shape:1,scale:3,spiral:3,bands:8,mirror:0,flow:1}, pal:['#f7f3e8','#e4572e','#29335c','#f3a712'], g:{stopSoft:0}},
+    {n:'Liquid noise', p:{shape:4,scale:1.2,warp:.35,warpScale:1.2,warpCycles:1,flow:1}, pal:['#03071e','#3a86ff','#8338ec','#ff006e','#ffbe0b']},
+    {n:'Spotlight mask', p:{shape:1,scale:1.4,falloff:.45,falloffSoft:.7,fade:.4,orbit:.35,orbitCycles:1,flow:1}, pal:['#ffffff','#9be7ff','#ff9be0']},
+  ],
 };
 const BANKS = {}, VIS_ORDER = [];
 for(const pr of PRESETS){ if(!BANKS[pr.scene]){ BANKS[pr.scene] = []; VIS_ORDER.push(pr.scene); } BANKS[pr.scene].push(pr); }

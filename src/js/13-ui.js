@@ -171,9 +171,17 @@ function buildPanel(){
   }
   function bgSection(){
     const s4 = section('Background', !!sc.text || S.bg.mode===2);
-    s4.innerHTML = `<div class="seg"><button data-m="0">Fixed</button><button data-m="1">From palette</button><button data-m="2">Transparent</button></div>`;
-    s4.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', +b.dataset.m===S.bg.mode); b.onclick=()=>{ S.bg.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
-    if(S.bg.mode===0){
+    // ink-on-paper scenes (bgPaper) paint their own paper from the palette: the choice is paper or none
+    const paperOnly = !!sc.bgPaper, on = m => paperOnly ? (m === 2) === (S.bg.mode === 2) : m === S.bg.mode;
+    s4.innerHTML = paperOnly
+      ? `<div class="seg"><button data-m="0">Paper colour</button><button data-m="2">Transparent</button></div>`
+      : `<div class="seg"><button data-m="0">Fixed</button><button data-m="1">From palette</button><button data-m="2">Transparent</button></div>`;
+    s4.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', on(+b.dataset.m)); b.onclick=()=>{ S.bg.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
+    if(paperOnly && S.bg.mode!==2){
+      const h = document.createElement('div'); h.className='hint';
+      h.innerHTML = 'The paper is <b>Paper colour (palette pos)</b> under Form &amp; motion. <b>Transparent</b> drops it, keeping the ink, shadows and line work with soft edges.';
+      s4.appendChild(h);
+    } else if(S.bg.mode===0){
       const w = document.createElement('div'); w.className='stops';
       w.innerHTML = `<label class="hint" style="margin-right:6px">top</label><input type="color" value="${S.bg.c0}"><label class="hint" style="margin:0 6px">bottom</label><input type="color" value="${S.bg.c1}">`;
       const [a,b] = w.querySelectorAll('input'); a.oninput=()=>{S.bg.c0=a.value; saveHashSoon();}; b.oninput=()=>{S.bg.c1=b.value; saveHashSoon();};

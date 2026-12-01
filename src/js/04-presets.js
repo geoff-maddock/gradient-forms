@@ -206,5 +206,10 @@ const PRESETS = [
      labels:1,boxes:1,cross:1,network:1,inkPos:0,paperPos:.5,shadowPos:.25,invert:0},
   g:{loop:16,palCycles:0,palScale:1,grain:.03,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#0a0a0a','#8c8c90','#f2f2f0','#8c8c90']},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}}, {name:'Soft sweep', scene:'gradField',
+  p:{shape:0,angle:.6,cx:0,cy:0,scale:1,mirror:1,spiral:0,bias:1,bands:0,offset:0,flow:1,spin:0,pulse:0,pulseCycles:2,
+     orbit:0,orbitCycles:1,warp:0,warpScale:1.5,warpCycles:1,falloff:0,falloffSoft:.6,fade:0,dither:.5},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#ff4d8d','#ffb36b','#5ad1c8','#3b4bd8']},
   bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];
