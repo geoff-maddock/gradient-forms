@@ -164,5 +164,45 @@ section('sampling');
   ok(A.samplesFor(1, .5) === A.BLUR_MIN_SAMPLES && A.samplesFor(16, .5) === 16, 'motion blur raises samples to the minimum');
 }
 
+/* 9. background shader compile (fake GL: tests the bookkeeping, not real compiles) */
+section('shader compile');
+{
+  const mk = (ext) => {
+    const made = [];
+    const gl = {VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, LINK_STATUS: 3, COMPILE_STATUS: 4, ACTIVE_UNIFORMS: 5,
+      createShader: () => ({}), shaderSource() {}, compileShader() {}, createProgram: () => { const p = {done: false, ok: true}; made.push(p); return p; },
+      attachShader() {}, bindAttribLocation() {}, linkProgram() {}, detachShader() {}, deleteShader() {},
+      getProgramParameter: (p, k) => k === 99 ? p.done : k === 3 ? p.ok : 0, getShaderParameter: () => false,
+      getShaderInfoLog: () => 'ERROR: 0:2: oops', getProgramInfoLog: () => 'link failed', getActiveUniform: () => null, getUniformLocation: () => null,
+      getExtension: n => n === 'KHR_parallel_shader_compile' && ext ? {COMPLETION_STATUS_KHR: 99} : null};
+    const c = {console, gl, VS: 'vs', progCache: {}, buildSource: id => 'void main(){}\n' + id};
+    vm.createContext(c);
+    vm.runInContext(script.slice(script.indexOf('function shaderError'), script.indexOf('function drawSceneRaw')).replace(/^function resize[\s\S]*$/m, '') +
+      '\n;globalThis.P = {programState, getProgram, pollPrograms, finishProgramsNow, scenesReady, progPending, progFailed, resetFrame(){ startsThisFrame = 0; }, get drawPending(){ return drawPending; }};', c);
+    return {P: c.P, made, cache: c.progCache};
+  };
+  { // with the extension: pending until the driver says done, then ready
+    const {P, made, cache} = mk(true);
+    ok(P.programState('a') === 'pending' && P.getProgram('a') === null, 'ext: first use starts a compile and draws nothing');
+    ok(P.scenesReady(['a']) === false && P.drawPending, 'ext: frame marked as waiting');
+    P.pollPrograms(); ok(!cache.a, 'ext: still compiling until the driver reports completion');
+    made[0].done = true; P.pollPrograms();
+    ok(!!cache.a && P.programState('a') === 'ready', 'ext: ready once complete');
+    P.resetFrame(); ['b', 'c', 'd', 'e', 'f'].forEach(P.programState);
+    ok(Object.keys(P.progPending).length === 4, 'ext: at most 4 compiles start per frame');
+    made[1].ok = false; made[1].done = true; P.pollPrograms();
+    ok(P.programState('b') === 'failed' && /oops/.test(P.progFailed.b), 'ext: a failed compile keeps its error');
+    let threw = false; try { P.getProgram('b'); } catch (e) { threw = /oops/.test(e.message); } ok(threw, 'ext: failed program throws its error when used');
+  }
+  { // without the extension: collected on the second poll, one start per frame
+    const {P, cache} = mk(false);
+    P.resetFrame(); P.programState('a'); P.programState('b');
+    ok(Object.keys(P.progPending).length === 1, 'no ext: one compile starts per frame');
+    P.pollPrograms(); ok(!cache.a, 'no ext: not collected on the first poll (the badge gets a frame)');
+    P.pollPrograms(); ok(!!cache.a, 'no ext: collected on the second poll');
+    P.finishProgramsNow(['b']); ok(!!cache.b, 'finishProgramsNow compiles immediately');
+  }
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);

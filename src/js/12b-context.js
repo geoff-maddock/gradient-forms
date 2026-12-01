@@ -7,7 +7,7 @@
    ========================================================================== */
 function forgetGLResources(){
   // the old handles belong to the lost context: drop them (deleting is pointless), they are recreated on use
-  for(const k of Object.keys(progCache)) delete progCache[k];
+  for(const o of [progCache, progPending, progFailed]) for(const k of Object.keys(o)) delete o[k];
   compProg = null; layerFBs.length = 0;
   matteProg = null; matteFBs.length = 0;
   textCache.clear();
@@ -24,6 +24,7 @@ if(gl){
   canvas.addEventListener('webglcontextrestored', ()=>{
     forgetGLResources();
     initGLResources();
+    pscExt = gl.getExtension('KHR_parallel_shader_compile');
     glLost = false;
     errBox.style.display = 'none';
     requestDraw();

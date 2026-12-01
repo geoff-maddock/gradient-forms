@@ -213,7 +213,9 @@ function compositeLayer(L, baseTex, first){
   gl.activeTexture(gl.TEXTURE0);
 }
 // entry point used by the live view, PNG and every exporter; the result goes to OUT_FB (null = the canvas)
+function scenesInUse(){ return layered() ? LAYERS.filter(l=>l.on).map(l=>l.st.scene) : [S.scene]; }
 function draw(ph, now){
+  if(!scenesReady(scenesInUse())) return;   // keep the last picture until every shader is compiled
   if(!layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(ph, now); return; }
   const w = canvas.width, h = canvas.height;
   ensureLayerFBs(w, h);
