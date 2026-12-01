@@ -306,5 +306,28 @@ section('layers: precision and grain');
   ok(/fbFloat = null/.test(fnSource('forgetGLResources')), 'a restored context re-checks half-float support');
 }
 
+/* 15. perceptual (OKLab) palette blending */
+section('oklab');
+{
+  const c = {console};
+  vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const hex2rgb'), script.indexOf('const clone')) + fnSource('palSample') +
+    script.slice(script.indexOf('const srgbToLinear'), script.indexOf('function oklabToRgb')) + fnSource('oklabToRgb') +
+    ';globalThis.K = {palSample, rgbToOklab, oklabToRgb, hex2rgb};', c);
+  const K = c.K, near = (a, b, e = 2e-3) => a.every((v, i) => Math.abs(v - b[i]) < e);
+  ok(near(K.rgbToOklab([1, 1, 1]), [1, 0, 0]), 'white is L=1 with no colour');
+  ok(near(K.rgbToOklab([1, 0, 0]), [.62796, .22486, .12585]), 'pure red matches the published OKLab value');
+  let worst = 0;
+  for (let i = 0; i < 300; i++) { const rgb = [Math.random(), Math.random(), Math.random()], back = K.oklabToRgb(K.rgbToOklab(rgb)); worst = Math.max(worst, ...rgb.map((v, k) => Math.abs(v - back[k]))); }
+  ok(worst < 1e-5, `round trip RGB -> OKLab -> RGB is exact to well under one 8-bit step (worst ${worst.toExponential(1)})`);
+  const P = space => ({mode: 1, space, stops: ['#ff0000', '#00ff00']});
+  const mid = space => K.palSample(P(space), 0, .25), lum = ([r, g, b]) => .2126*r + .7152*g + .0722*b;
+  const rgbMid = mid(0), labMid = mid(1);
+  ok(near(rgbMid, [.5, .5, 0]), 'RGB blend: red to green passes through dark olive');
+  ok(lum(labMid) > lum(rgbMid) + .15 && labMid[0] > .6 && labMid[1] > .6, `OKLab blend keeps it bright: (${labMid.map(v => v.toFixed(2))})`);
+  ok(near(K.palSample(P(1), 0, 0), [1, 0, 0]) && near(K.palSample(P(1), 0, .5), [0, 1, 0]), 'OKLab blend still hits each stop exactly');
+  ok(/uPalSpace/.test(script) && /oklabToSrgb/.test(script), 'the shader blends in OKLab when asked');
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);

@@ -7,9 +7,26 @@ const clone = o => JSON.parse(JSON.stringify(o));
 // the palette as the shader's pal() computes it, on the CPU (strip preview, morphing, new stops)
 function palSample(P, soft, t){
   if(P.mode===0) return [0,1,2].map(i=>Math.max(0,Math.min(1, P.a[i] + P.b[i]*Math.cos(2*Math.PI*(P.c[i]*t + P.d[i])))));
-  const st = P.stops.map(hex2rgb), n = st.length;
+  const lab = P.space === 1, st = P.stops.map(h => lab ? rgbToOklab(hex2rgb(h)) : hex2rgb(h)), n = st.length;
   let x = ((t%1)+1)%1*n, i = Math.floor(x), f = x - i; const sm = f*f*(3-2*f); f = f + (sm-f)*soft;
-  const a = st[i%n], b = st[(i+1)%n]; return a.map((v,k)=>v+(b[k]-v)*f);
+  const a = st[i%n], b = st[(i+1)%n], c = a.map((v,k)=>v+(b[k]-v)*f);
+  return lab ? oklabToRgb(c) : c;
+}
+/* OKLab: a perceptual colour space, so blends between stops keep their lightness and saturation
+   (red to green passes through yellow instead of brown). Matches oklabToSrgb in the shader. */
+const srgbToLinear = v => v <= .04045 ? v/12.92 : Math.pow((v + .055)/1.055, 2.4);
+const linearToSrgb = v => v <= .0031308 ? 12.92*v : 1.055*Math.pow(v, 1/2.4) - .055;
+function rgbToOklab(rgb){
+  const [r, g, b] = rgb.map(srgbToLinear);
+  const l = Math.cbrt(.4122214708*r + .5363325363*g + .0514459929*b);
+  const m = Math.cbrt(.2119034982*r + .6806995451*g + .1073969566*b);
+  const s = Math.cbrt(.0883024619*r + .2817188376*g + .6299787005*b);
+  return [.2104542553*l + .7936177850*m - .0040720468*s, 1.9779984951*l - 2.4285922050*m + .4505937099*s, .0259040371*l + .7827717662*m - .8086757660*s];
+}
+function oklabToRgb([L, A, B]){
+  const l = (L + .3963377774*A + .2158037573*B)**3, m = (L - .1055613458*A - .0638541728*B)**3, s = (L - .0894841775*A - 1.2914855480*B)**3;
+  return [4.0767416621*l - 3.3077115913*m + .2309699292*s, -1.2684380046*l + 2.6097574011*m - .3413193965*s, -.0041960863*l - .7034186147*m + 1.7076147010*s]
+    .map(v => linearToSrgb(Math.max(0, Math.min(1, v))));
 }
 let S = null;   // current state
 

@@ -132,9 +132,10 @@ function drawSceneRaw(st, ph, now, matte, single){
   i1('uPalMode', st.pal.mode);
   v3('uPa', st.pal.a); v3('uPb', st.pal.b); v3('uPc', st.pal.c); v3('uPd', st.pal.d);
   const stops = st.pal.stops.slice(0,8); const flat = new Float32Array(24);
-  stops.forEach((h,i)=>flat.set(hex2rgb(h), i*3));
+  const lab = st.pal.space === 1;
+  stops.forEach((h,i)=>flat.set(lab ? rgbToOklab(hex2rgb(h)) : hex2rgb(h), i*3));
   if(loc.uStops) gl.uniform3fv(loc.uStops, flat);
-  i1('uNStops', stops.length); f('uStopSoft', g.stopSoft);
+  i1('uNStops', stops.length); f('uStopSoft', g.stopSoft); f('uPalSpace', lab ? 1 : 0);
   f('uPalCycles', g.palCycles); f('uPalScale', g.palScale); f('uFres', g.fres); f('uCoord', g.coord); f('uIdMix', g.idMix);
   f('uLight', g.light); f('uAO', g.ao); f('uSpec', g.spec); f('uGlow', g.glow); f('uGrain', grainOverride ?? g.grain);
   f('uInvert', g.invert || 0); f('uZoom', g.zoom); f('uElev', g.elev); f('uAzim', g.azim); f('uOrbit', g.orbit);

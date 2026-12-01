@@ -113,6 +113,10 @@ function buildPanel(){
   s2.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', +b.dataset.m===S.pal.mode); b.onclick=()=>{ S.pal.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
   const body = s2.querySelector('#palBody');
   if(S.pal.mode===1){
+    const sp = document.createElement('div'); sp.className = 'seg';
+    sp.innerHTML = `<button data-s="0" title="Blend neighbouring stops in RGB (the original look)">Blend in RGB</button><button data-s="1" title="Blend in OKLab: midpoints keep their brightness and saturation">Perceptual blend</button>`;
+    sp.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on', +b.dataset.s === (S.pal.space === 1 ? 1 : 0)); b.onclick = ()=>{ cancelMorph(); S.pal.space = +b.dataset.s; buildPanel(); saveHashSoon(); }; });
+    body.appendChild(sp);
     const wrap = document.createElement('div'); wrap.className='stops';
     S.pal.stops.forEach((h,i)=>{ const inp=document.createElement('input'); inp.type='color'; inp.value=h; inp.oninput=()=>{ S.pal.stops[i]=inp.value; drawStrip(); saveHashSoon(); }; wrap.appendChild(inp); });
     body.appendChild(wrap);
