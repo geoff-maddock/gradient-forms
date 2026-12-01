@@ -1186,6 +1186,135 @@ vec3 image(vec2 p){
   float k = (u_inkShift + floor(u)*u_ringShift + r*u_radShift)*uPalScale + uPhase*uPalCycles;
   return mix(pal(k + .5), pal(k), white);
 }`
+},cutup: {
+  name:'Cut-up collage', kind:'2d',
+  params:[
+    ['cuts','Cuts / loop',1,32,1,8,I], ['punch','Zoom punch on each cut',0,.6,.01,.12], ['flash','Invert flash on each cut',0,1,1,0,B], ['mirror','Mirror left / right',0,1,1,0,B],
+    ['panels','Panels',0,12,1,7,I], ['panelSize','Panel size',.1,1.2,.01,.55], ['slide','Panel slide',0,1.5,.01,.3],
+    ['stripes','Striped panels (share)',0,1,.01,.35], ['stripeFreq','Stripe density',4,80,.5,22], ['stripeAngle','Stripe angle',-1.5,1.5,.01,.7], ['band','Diagonal band width',0,.8,.01,.22],
+    ['shards','Shards',0,40,1,12,I], ['shardLen','Shard length',.1,2.2,.01,.9], ['shardWidth','Shard width',.01,.4,.005,.1], ['shardShade','Shard shading',0,1,.01,.6], ['shardSpin','Shard spin turns / loop',-4,4,1,0,I],
+    ['hud','HUD linework',0,1,1,1,B], ['lineW','Line width',.001,.02,.0005,.004], ['rings','HUD rings',0,6,1,3,I], ['dots','Dot grids',0,3,1,1,I],
+    ['glitch','Slice glitch',0,.5,.005,.1], ['glitchRows','Glitch rows',4,120,1,40], ['glitchRate','Glitch re-rolls / cut',1,8,1,2,I],
+    ['blocks','Pixel blocks',0,1,.01,.3], ['blockSize','Block size',.01,.15,.002,.035],
+    ['inkShift','Colour offset (stops)',0,1,.005,0], ['spread','Colour spread',0,1,.01,1],
+  ],
+  glsl: `
+// Cut-up collage: hard-cut poster compositions in the Y2K motion-graphics vein. Every cut (a whole
+// number per loop, so the loop stays seamless) rolls a new layout from its index: flat panels that
+// slide, striped fills, a diagonal hazard band, radiating shards, pixel-block clusters and thin HUD
+// linework (rings, dashed frames, corner brackets, crosshairs, dot grids), with sliced-row glitches.
+// Flat fills land exactly on palette stops, so each colour is one of the stops.
+// Edges are smoothed over one pixel (cPx, measured once at the top). fwidth() inside the per-panel
+// and per-shard branches would be undefined where neighbouring pixels take different branches.
+float cS, cT, cPx;   // this cut's seed, time within the cut (0..1), and pixel size in p units
+float h2(float a, float b){ return hash12(vec2(a + cS*1.37, b + cS*.71)); }
+float fillIn(float d){ return 1. - smoothstep(-cPx, cPx, d); }
+float lineOn(float d){ return 1. - smoothstep(u_lineW - cPx, u_lineW + cPx, abs(d)); }
+float stripeOn(float x, float duty, float scale){ float w = cPx*scale, e = abs(fract(x) - .5); return 1. - smoothstep(duty*.5 - w, duty*.5 + w, e); }
+float boxD(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+vec3 ink(float h){
+  float n = uPalMode == 0 ? 6. : float(uNStops);
+  float k = floor(h*n*max(u_spread, .001))/n + floor(u_inkShift*n + .5)/n;
+  return pal(k*uPalScale + uPhase*uPalCycles);
+}
+vec3 image(vec2 p){
+  float cuts = max(1., floor(u_cuts + .5)), c = floor(uPhase*cuts);
+  cT = fract(uPhase*cuts); cS = c*13.7 + 1.;
+  float asp = uRes.x/uRes.y;
+  p *= 1. - u_punch*exp(-cT*7.);
+  cPx = length(fwidth(p))*.6;
+  if(u_mirror > .5) p.x = abs(p.x);
+  // sliced-row glitch: some rows jump sideways, re-rolled a few times per cut
+  float gr = floor(cT*max(1., floor(u_glitchRate + .5)));
+  float row = floor(p.y*u_glitchRows*.5);
+  if(h2(row, 50. + gr*7.1) < u_glitch*1.6) p.x += (h2(row + 3.3, 51. + gr) - .5)*u_glitch*2.;
+  vec3 col = ink(h2(1., 1.));
+  // flat panels, some striped, drifting sideways or up and down through the cut
+  for(int i = 0; i < 12; i++){
+    float fi = float(i); if(fi >= u_panels) break;
+    vec2 ctr = vec2((h2(fi, 2.) - .5)*2.*asp, (h2(fi, 3.) - .5)*2.);
+    vec2 hs = vec2(.12 + h2(fi, 4.), .12 + h2(fi, 5.))*u_panelSize;
+    float sp = (h2(fi, 6.) - .5)*2.*u_slide*(cT - .5);
+    ctr += h2(fi, 7.) < .5 ? vec2(sp, 0.) : vec2(0., sp);
+    vec2 q = p - ctr;
+    float m = fillIn(boxD(q, hs));
+    if(m <= 0.) continue;
+    vec3 pc = ink(h2(fi, 8.));
+    if(h2(fi, 9.) < u_stripes){
+      float a = u_stripeAngle*(h2(fi, 10.) < .5 ? 1. : -1.);
+      pc = mix(pc, ink(h2(fi, 11.)), stripeOn(dot(q, vec2(cos(a), sin(a)))*u_stripeFreq + cT*2., .5, u_stripeFreq));
+    }
+    col = mix(col, pc, m);
+  }
+  // diagonal hazard band across the frame
+  if(u_band > 0. && h2(20., 20.) < .8){
+    float a = u_stripeAngle + (h2(21., 21.) - .5)*1.2;
+    float d = abs(dot(p, vec2(-sin(a), cos(a))) - (h2(22., 22.) - .5)*1.2 - (cT - .5)*u_slide*.4) - u_band*.5;
+    float st = stripeOn(dot(p, vec2(cos(a + .8), sin(a + .8)))*u_stripeFreq*.5 - cT*3., .5, u_stripeFreq*.5);
+    col = mix(col, mix(ink(h2(23., 23.)), ink(h2(24., 24.)), st), fillIn(d));
+  }
+  // shards: kite-shaped blades radiating from a point near the centre, lit on one facet, shadowed on the other
+  vec2 sc = vec2(h2(30., 30.) - .5, h2(31., 31.) - .5)*.6;
+  for(int j = 0; j < 40; j++){
+    float fj = float(j); if(fj >= u_shards) break;
+    float a = h2(fj, 32.)*TAU + T*floor(u_shardSpin + .5)*(h2(fj, 33.) < .5 ? 1. : -1.);
+    vec2 q = (p - sc)*rot(a);   // x along the blade, y across it
+    float r0 = h2(fj, 34.)*.5, L = u_shardLen*(.35 + .65*h2(fj, 35.))*(.55 + .45*smoothstep(0., .3, cT));
+    float t = (q.x - r0)/L;
+    if(t < 0. || t > 1.) continue;
+    float w = u_shardWidth*(.4 + .6*h2(fj, 36.))*min(t/.18, (1. - t)/.82);
+    float m = fillIn(abs(q.y) - w);
+    if(m <= 0.) continue;
+    float lit = smoothstep(-cPx, cPx, q.y*(h2(fj, 38.) < .5 ? 1. : -1.));   // the ridge splits two flat facets
+    float tone = mix(.15 + .35*t, .95 - .25*t, lit);
+    col = mix(col, mix(ink(h2(fj, 37.)), vec3(tone), .6*u_shardShade), m);
+  }
+  // pixel-block clusters
+  if(u_blocks > 0.){
+    vec2 cell = floor(p/(u_blockSize*6.)), fine = floor(p/u_blockSize);
+    float fl = floor(cT*3.);
+    if(h2(cell.x + cell.y*17.1, 40.) < u_blocks*.35 && hash12(fine + cS + fl*3.3) < .55){
+      vec2 f = fract(p/u_blockSize) - .5;
+      col = mix(col, ink(hash12(fine*.37 + cS)), fillIn((max(abs(f.x), abs(f.y)) - .42)*u_blockSize));
+    }
+  }
+  // HUD linework in a contrasting stop
+  if(u_hud > .5){
+    vec3 lc = ink(fract(h2(1., 1.) + .5));
+    float lm = 0.;
+    for(int k = 0; k < 6; k++){
+      float fk = float(k); if(fk >= u_rings) break;
+      vec2 q = p - vec2((h2(fk, 60.) - .5)*1.6*asp, (h2(fk, 61.) - .5)*1.6);
+      float R = .15 + h2(fk, 62.)*.8, ang = atan(q.y, q.x);
+      float arc = h2(fk, 63.) < .5 ? 1. : step(fract(ang/TAU + h2(fk, 64.) + cT*.15), .3 + .6*h2(fk, 65.));
+      float dash = h2(fk, 66.) < .35 ? stripeOn(ang/TAU*60., .55, 60./(TAU*max(length(q), .05))) : 1.;
+      lm = max(lm, lineOn(length(q) - R)*arc*dash);
+    }
+    // a dashed frame and corner brackets
+    vec2 fq = p - vec2((h2(70., 70.) - .5)*.8*asp, (h2(71., 71.) - .5)*.8);
+    vec2 fh = vec2(.3 + .5*h2(72., 72.), .2 + .5*h2(73., 73.));
+    lm = max(lm, lineOn(boxD(fq, fh))*stripeOn((fq.x + fq.y)*24., .6, 34.));
+    vec2 bh = vec2(asp, 1.)*.86, bq = abs(p);
+    float corner = step(bh.x - .14, bq.x) + step(bh.y - .14, bq.y);
+    lm = max(lm, lineOn(boxD(p, bh))*step(1.5, corner));
+    // crosshair lines through a point
+    vec2 cp = vec2((h2(74., 74.) - .5)*1.6*asp, (h2(75., 75.) - .5)*1.6);
+    lm = max(lm, max(lineOn(p.y - cp.y)*step(abs(p.x - cp.x), .5), lineOn(p.x - cp.x)*step(abs(p.y - cp.y), .35)));
+    // dot grids
+    for(int k = 0; k < 3; k++){
+      float fk = float(k); if(fk >= u_dots) break;
+      vec2 q = p - vec2((h2(fk, 80.) - .5)*1.6*asp, (h2(fk, 81.) - .5)*1.6);
+      vec2 gh = vec2(.1 + .2*h2(fk, 82.), .06 + .15*h2(fk, 83.));
+      if(abs(q.x) < gh.x && abs(q.y) < gh.y){
+        vec2 g = fract(q/.045) - .5;
+        col = mix(col, lc, fillIn(length(g)*.045 - .009));
+      }
+    }
+    col = mix(col, lc, lm);
+  }
+  if(u_flash > .5 && cT < .07) col = 1. - col;
+  return col;
+}`
 },
 };
 

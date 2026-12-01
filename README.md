@@ -1,6 +1,6 @@
 # Gradient Forms
 
-Seamlessly looping WebGL2 visualizers coloured by cyclic gradients: 30 visualizers (raymarched forms, 2D patterns and text), 6 presets and 6 motion sets each, layering, and frame-exact MP4 / WebM / GIF export. The output is a single self-contained HTML file.
+Seamlessly looping WebGL2 visualizers coloured by cyclic gradients: 32 visualizers (raymarched forms, 2D patterns and text), 6 presets and 6 motion sets each, layering, and frame-exact MP4 / WebM / GIF export. The output is a single self-contained HTML file.
 
 ## Working on it
 

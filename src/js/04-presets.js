@@ -187,5 +187,11 @@ const PRESETS = [
      twist:0,spinCycles:0,inkShift:0,ringShift:0,radShift:0},
   g:{loop:16,palCycles:0,palScale:1,grain:.02,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#ffffff','#000000']},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}}, {name:'Y2K cut-up', scene:'cutup',
+  p:{cuts:8,punch:.12,flash:0,mirror:0,panels:7,panelSize:.55,slide:.3,stripes:.35,stripeFreq:22,stripeAngle:.7,band:.22,
+     shards:12,shardLen:.9,shardWidth:.1,shardShade:.6,shardSpin:0,hud:1,lineW:.004,rings:3,dots:1,
+     glitch:.1,glitchRows:40,glitchRate:2,blocks:.3,blockSize:.035,inkShift:0,spread:1},
+  g:{loop:8,palCycles:0,palScale:1,grain:.02,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#d8ff2a','#ff3fb4','#9a8cff','#7dffb8','#d6d6dc','#1f3cff','#0b0b10','#fff23a']},
   bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];
