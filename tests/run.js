@@ -424,6 +424,33 @@ const vendorTests = (async () => {
   ok(/try\{ await loadVendor\(m\.vendor\); \}catch\(e\)\{ await loadScript\(m\.url\); \}/.test(script), 'export uses the bundled muxer first and the CDN only as a fallback');
 })();
 
+/* 21. Overview modes */
+section('overview');
+{
+  const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c);
+  vm.runInContext(script.slice(0, cut) + morphKind + script.slice(script.indexOf('let ovMode'), script.indexOf('// Tiles render at one pixel')) +
+    `;let picked = null; function loadBank(i){ picked = 'bank ' + i; } function selectVisualizer(sc){ picked = 'vis ' + sc; }
+    globalThis.O = {overviewEntries, setMode(m){ ovMode = m; }, setS(st){ S = st; }, stateFromEntry, motionFromSet, BANKS, USER, get picked(){ return picked; }};`, c);
+  const O = c.O;
+  const st = O.stateFromEntry(O.BANKS.textBloom[2], 2); st.mo = O.motionFromSet('textBloom', 1, true); st.text.str = 'MY WORDS'; O.setS(st);
+  O.setMode('all');
+  let e = O.overviewEntries();
+  ok(e.length === R.VIS_ORDER.length && e.filter(x => x.current).length === 1 && e.find(x => x.current).scene === 'textBloom', 'All visualizers: one tile each, the current one marked');
+  e[3].pick(); ok(O.picked === 'vis ' + R.VIS_ORDER[3], 'clicking a visualizer tile opens that visualizer');
+  O.USER.textBloom = [{name: 'Mine', p: {tsize: .5}, g: {}, bg: {}, pal: {mode: 1, stops: ['#fff', '#000']}}];
+  O.setMode('presets');
+  e = O.overviewEntries();
+  ok(e.length === O.BANKS.textBloom.length + 1 && e[e.length - 1].label === 'Mine', 'Presets: every built-in preset plus yours');
+  ok(e[2].current && e.filter(x => x.current).length === 1, 'the preset you are on is marked');
+  ok(e.every(x => x.st.mo && x.st.mo.on && x.st.mo.set === 1), 'preset tiles use your current motion');
+  ok(e.every(x => x.st.text.str === 'MY WORDS'), 'text preset tiles show your words');
+  e[4].pick(); ok(O.picked === 'bank 4', 'clicking a preset tile loads that preset');
+  st.mo.on = false; e = O.overviewEntries();
+  ok(e.every(x => !x.st.mo), 'with motion off, preset tiles are still');
+  delete O.USER.textBloom;
+}
+
 /* 18. short share links (async, so run after the synchronous checks) */
 const linkTests = (async () => {
   section('share links');

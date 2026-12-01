@@ -14,7 +14,7 @@
     <div class="sub"><kbd>space</kbd> play/pause · <kbd>R</kbd> randomise · <kbd>S</kbd> save PNG · <kbd>O</kbd> overview · <kbd>E</kbd> export · <kbd>←</kbd><kbd>→</kbd> visualizers · <kbd>1</kbd>–<kbd>0</kbd> presets · <kbd>[</kbd><kbd>]</kbd> prev/next · <kbd>M</kbd> morph · <kbd>T</kbd> motion · <kbd>⇧1</kbd>–<kbd>⇧6</kbd> motion sets · <kbd>{</kbd><kbd>}</kbd> prev/next set · <kbd>L</kbd> next layer · <kbd>Ctrl</kbd>/<kbd>⌘</kbd><kbd>Z</kbd> undo, <kbd>⇧</kbd> redo · double-click a slider to reset it</div>
   </aside>
   <main>
-    <div id="stage"><canvas id="c" role="img" aria-label="Animation preview"></canvas><canvas id="ov" hidden aria-label="Overview of every visualizer: click a tile to open it, Escape to close"></canvas><div id="err"></div><div id="busy" hidden>Compiling shaders…</div>
+    <div id="stage"><canvas id="c" role="img" aria-label="Animation preview"></canvas><canvas id="ov" hidden aria-label="Overview of every visualizer: click a tile to open it, Escape to close"></canvas><div id="ovBar" hidden><div class="seg"><button data-m="all">All visualizers</button><button data-m="presets">Presets of this visualizer</button></div></div><div id="err"></div><div id="busy" hidden>Compiling shaders…</div>
       <div id="exp" hidden role="dialog" aria-label="Export"><div class="card"><h2>Export video or GIF</h2><div class="body"></div></div></div>
     </div>
     <div id="transport">
