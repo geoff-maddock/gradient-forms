@@ -6,7 +6,7 @@ const SHORTCUTS = [
   ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧6'), 'Motion set 1–6'], [K('{', '}'), 'Previous / next motion set']]],
   ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer']]],
   ['Edit', [[K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
-  ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video or GIF']]],
+  ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video, GIF or PNG frames']]],
   ['Help', [[K('?'), 'Show / hide this list']]],
 ];
 const helpEl = document.getElementById('help');

@@ -140,13 +140,15 @@ out vec4 fragColor;
 uniform sampler2D uBase, uLayer;
 uniform vec2 uRes, uOff;
 uniform int uBlend, uFirst;
-uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr, uGrain, uTime;
+uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr, uGrain, uTime, uAlpha;   // uAlpha: carry the stack's transparency (PNG-sequence export)
 float grainHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
 vec3 ovl(vec3 b, vec3 l){ return mix(2.*b*l, 1. - 2.*(1. - b)*(1. - l), step(.5, b)); }
 vec3 sft(vec3 b, vec3 l){ return mix(2.*b*l + b*b*(1. - 2.*l), sqrt(b)*(2.*l - 1.) + 2.*b*(1. - l), step(.5, l)); }
 void main(){
   vec2 st = gl_FragCoord.xy/uRes;
-  vec3 b = uFirst == 1 ? vec3(0.) : texture(uBase, st).rgb;
+  vec4 bt = uFirst == 1 ? vec4(0.) : texture(uBase, st);
+  float ab = uAlpha > .5 ? bt.a : 1.;               // backdrop alpha; the backdrop is premultiplied in alpha mode
+  vec3 b = uAlpha > .5 ? bt.rgb/max(bt.a, .0001) : bt.rgb;
   vec2 ls = (st - .5 - uOff*.5)/uScale + .5;
   float inside = step(0., ls.x)*step(ls.x, 1.)*step(0., ls.y)*step(ls.y, 1.);
   vec4 lt = texture(uLayer, clamp(ls, 0., 1.));
@@ -172,6 +174,14 @@ void main(){
     c = uBlend == 10 ? b*k : b*(1. - k); a = 1.;
   }
   else c = min(b/max(1. - l, .001), vec3(1.));
+  if(uAlpha > .5){
+    // W3C compositing: the blend only applies where there is a backdrop, then source-over; output premultiplied
+    if(uBlend == 10 || uBlend == 11){ float k = uTr > .5 ? inside*la*m : inside*(uKey > 0. ? m : kl); k = uBlend == 10 ? k : 1. - k; fragColor = bt*mix(1., k, uOpacity); return; }
+    float as = clamp(a*uOpacity, 0., 1.);
+    vec3 cr = clamp(mix(l, c, ab), 0., 1.);
+    fragColor = vec4(as*cr + (1. - as)*ab*b, as + ab*(1. - as));
+    return;
+  }
   vec3 o = clamp(mix(b, c, a*uOpacity), 0., 1.);
   // film grain for the whole stack, added once on the last layer (layers themselves render without it)
   if(uGrain > 0.) o = clamp(o + (grainHash(gl_FragCoord.xy + fract(uTime*7.13)*311.) - .5)*uGrain, 0., 1.);
@@ -180,7 +190,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 /* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
@@ -226,6 +236,7 @@ function compositeLayer(L, baseTex, first, grain, now){
   gl.uniform1f(loc.uOpacity, +L.opacity); gl.uniform1f(loc.uKey, +L.key); gl.uniform1f(loc.uSoft, +L.soft);
   gl.uniform1f(loc.uKinv, +L.kinv || 0); gl.uniform1f(loc.uTr, isTransparent(L.st) ? 1 : 0); gl.uniform1f(loc.uScale, Math.max(.05, +L.scale || 1));
   gl.uniform1f(loc.uGrain, grain || 0); gl.uniform1f(loc.uTime, now || 0);
+  gl.uniform1f(loc.uAlpha, recording && recording.alpha ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -247,7 +258,7 @@ function draw(ph, now){
   try{
     vis.forEach((L, k)=>{
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
-      gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
       const r = Math.max(1, Math.round(+L.rate || 1)), lp = ((ph*r + (+L.off || 0)) % 1 + 1) % 1;
       withLinkedPal(L, ()=>drawScene(L.st, lp, now));
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];

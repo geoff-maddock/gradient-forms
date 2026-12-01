@@ -714,7 +714,46 @@ const linkTests = (async () => {
   ok(h2.startsWith('j1.') && c2.H.expandLook(await c2.H.decodeHash(h2)).scene === 'bands', 'without compression support links fall back to plain JSON');
 })();
 
-Promise.all([linkTests, vendorTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
+/* 22. PNG-sequence export: a store-only zip that unzip tools accept, and transparency kept */
+const zipTests = (async () => {
+  section('png sequence');
+  const ZipWriter = require(path.join(ROOT, 'src/lib/zip-writer.js')), zlib = require('zlib'), os = require('os'), cp = require('child_process');
+  ok(ZipWriter.crc32(new TextEncoder().encode('123456789')) === 0xcbf43926, 'CRC-32 matches the standard check value');
+  const files = [['clip_0001.png', new Uint8Array([137, 80, 78, 71, 1, 2, 3])], ['clip_0002.png', new Uint8Array(70000).map((_, i) => i * 7)]];
+  const zw = new ZipWriter.Writer(new Date(2026, 11, 1, 12, 30, 10));
+  for (const [n, b] of files) zw.add(n, b, new Blob([b]));
+  const buf = Buffer.from(await zw.end().arrayBuffer());
+  ok(buf.readUInt32LE(0) === 0x04034b50 && buf.readUInt32LE(buf.length - 22) === 0x06054b50, 'local header first, end-of-directory record last');
+  const cdOff = buf.readUInt32LE(buf.length - 6), n = buf.readUInt16LE(buf.length - 12);
+  ok(n === 2 && buf.readUInt32LE(cdOff) === 0x02014b50, 'the central directory lists both files');
+  let p = cdOff, allOk = true;
+  for (const [name, data] of files) {
+    const crc = buf.readUInt32LE(p + 16), size = buf.readUInt32LE(p + 24), nl = buf.readUInt16LE(p + 28), off = buf.readUInt32LE(p + 42);
+    const nm = buf.slice(p + 46, p + 46 + nl).toString(), lnl = buf.readUInt16LE(off + 26);
+    const body = buf.slice(off + 30 + lnl, off + 30 + lnl + size);
+    allOk = allOk && nm === name && size === data.length && crc === zlib.crc32(data) && Buffer.compare(body, Buffer.from(data)) === 0;
+    p += 46 + nl;
+  }
+  ok(allOk, 'each entry\'s name, size, CRC and bytes are right');
+  // an independent reader agrees
+  const tmp = path.join(os.tmpdir(), 'gf-zip-test-' + process.pid + '.zip');
+  fs.writeFileSync(tmp, buf);
+  let py = null; try { py = cp.execFileSync('python3', ['-I', '-c', 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip() is None and ",".join(z.namelist()))', tmp], {encoding: 'utf8'}).trim(); } catch (e) { py = 'skip'; }
+  fs.unlinkSync(tmp);
+  ok(py === 'skip' || py === 'clip_0001.png,clip_0002.png', `Python's zipfile reads it back intact (${py})`);
+  // wiring
+  const ex = script.slice(script.indexOf('function alphaExport'), script.indexOf('// fallback for browsers without WebCodecs'));
+  ok(/data-f="png"/.test(script) && /encodePngSequence\(plan\)/.test(fnSource('startExport')), 'PNG sequence is an export format');
+  ok(/alpha: fmt === 'png'/.test(fnSource('startExport')) && /grainOverride = 0; blob = await encodePngSequence/.test(fnSource('startExport')), 'it records with alpha and without grain');
+  ok(/!recording\.alpha && target === OUT_FB/.test(fnSource('drawScene')), 'a transparent look is not flattened over black while it records');
+  ok(/canvas\.toBlob/.test(ex) && /padStart\(digits, '0'\)/.test(ex), 'frames are PNGs from the canvas (straight alpha), numbered with zero padding');
+  ok(/EXP\.format==='png' \? 1 : EXP\.repeats/.test(fnSource('exportPlan')), 'a sequence is one loop, never repeated');
+  const comp = script.slice(script.indexOf('const COMP_FS'), script.indexOf('let compProg'));
+  ok(/uAlpha > \.5/.test(comp) && /as \+ ab\*\(1\. - as\)/.test(comp), 'the layer compositor carries the stack\'s transparency in alpha mode');
+  ok(/clearColor\(0, 0, 0, recording && recording\.alpha \? 0 : 1\)/.test(fnSource('draw')), 'layers start from transparent, not black, in alpha mode');
+})();
+
+Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
 });
