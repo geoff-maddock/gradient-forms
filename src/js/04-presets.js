@@ -200,5 +200,11 @@ const PRESETS = [
      shade:0,bevel:.08,tone:.5,inkPos:0,paperPos:.5,invert:0},
   g:{loop:12,palCycles:0,palScale:1,grain:.03,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#0b0b0b','#f1f1ec']},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}}, {name:'Specimen grid', scene:'glyphSynth',
+  p:{layout:1,cols:3,rows:3,size:1,automata:0,modules:8,reach:.95,width:.14,cluster:.35,angle:.6,core:.2,holes:.5,jag:.4,
+     cell:.04,traces:5,lineW:.012,cuts:4,morph:.5,sway:.25,style:0,pix:.014,contours:5,contourGap:.012,shadow:.02,shadowAng:-.8,
+     labels:1,boxes:1,cross:1,network:1,inkPos:0,paperPos:.5,shadowPos:.25,invert:0},
+  g:{loop:16,palCycles:0,palScale:1,grain:.03,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#0a0a0a','#8c8c90','#f2f2f0','#8c8c90']},
   bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];
