@@ -350,7 +350,7 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
 }`
 },
 petalVortex: {
-  name:'Petal vortex', kind:'3d', custom:true, steps:190, step:.7,
+  name:'Petal vortex', kind:'3d', groups:{rings:'Shape'}, custom:true, steps:190, step:.7,
   cam:{dist:.01, fov:1.3, target:[0,0,0]},
   params:[
     ['rings','Rings per loop',4,40,1,14,I], ['spacing','Ring spacing',.2,1.5,.01,.5], ['petals','Petals per ring',5,32,1,13,I],

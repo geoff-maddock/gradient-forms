@@ -363,5 +363,29 @@ section('randomise');
   ok(Object.keys(preset).every(k => Math.abs(st.p[k] - preset[k]) <= steps[k] / 2 + 1e-9), 'variation 0: parameters stay on the preset (to the slider step)');
 }
 
+/* 17. grouped Form & motion sliders */
+section('slider groups');
+{
+  const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c);
+  vm.runInContext(script.slice(0, cut) + morphKind + script.slice(script.indexOf('const PARAM_GROUPS'), script.indexOf('function buildGroupedParams')) +
+    ';globalThis.G = {groupParams, paramGroup, PARAM_GROUPS};', c);
+  const G = c.G;
+  for (const id of R.VIS_ORDER) {
+    const sc = R.SCENES[id];
+    for (const [k, g] of Object.entries(sc.groups || {})) {
+      ok(sc.params.some(d => d[0] === k), `${id}: group override for unknown parameter ${k}`);
+      ok(G.PARAM_GROUPS.includes(g), `${id}: unknown group ${g}`);
+    }
+    if (sc.params.length <= 15) continue;
+    const groups = G.groupParams(id), n = groups.reduce((a, [, d]) => a + d.length, 0);
+    ok(n === sc.params.length, `${id}: every slider is in exactly one group`);
+    ok(groups.length >= 2, `${id}: ${sc.params.length} sliders split into ${groups.length} groups`);
+    ok(groups.every(([, d]) => d.length < sc.params.length), `${id}: no group holds everything`);
+  }
+  ok(G.paramGroup('petalVortex', R.SCENES.petalVortex.params.find(d => d[0] === 'rings')) === 'Shape', 'per-scene overrides win over the label rules');
+  ok(G.paramGroup('jaggedRings', ['beats', 'Beats / loop']) === 'Beat' && G.paramGroup('jaggedRings', ['x', 'Colour cycles down the tunnel']) === 'Colour & shading', 'beat and colour labels win over "loop"');
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);
