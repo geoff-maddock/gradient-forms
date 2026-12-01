@@ -99,6 +99,7 @@ function setProgress(f, msg){
 }
 async function startExport(){
   if(exportJob) return;
+  if(!glReady()){ setProgress(0, gl ? 'The graphics context is being restored; export again in a moment.' : 'WebGL2 is not available in this browser, so nothing can be exported.'); return; }
   const plan = exportPlan(), fmt = EXP.format;
   exportJob = {cancel:false}; recording = exportJob; finishMotionFade();
   const go = expEl.querySelector('#eGo'), cancel = expEl.querySelector('#eCancel');
@@ -115,9 +116,10 @@ async function startExport(){
   }catch(e){ err = e; }
   grainOverride = null;
   canvas.width = sw; canvas.height = sh; phase = savedPhase; resize();   // resize() also asks for a redraw
-  const cancelled = exportJob.cancel;
+  const cancelled = exportJob.cancel, lost = !!exportJob.lost;
   exportJob = null; recording = null;
-  if(err){ setProgress(0, 'Export failed: ' + (err.message || err)); }
+  if(lost){ setProgress(0, 'Export stopped: the graphics context was lost (a GPU reset or not enough graphics memory). Export again once the picture is back; a smaller size or fewer anti-aliasing samples uses less memory.'); }
+  else if(err){ setProgress(0, 'Export failed: ' + (err.message || err)); }
   else if(cancelled || !blob){ setProgress(0, 'Export cancelled.'); }
   else {
     const secs = ((performance.now()-t0)/1000).toFixed(1);

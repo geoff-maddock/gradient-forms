@@ -35,6 +35,7 @@ function fileBase(){
   return parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'gradient-forms';
 }
 function savePNG(){
+  if(!glReady()){ alertBox(gl ? 'The graphics context is being restored; try again in a moment.' : 'WebGL2 is not available, so there is nothing to save.'); return; }
   renderFrame(phase, performance.now()/1000, {samples: EXP.aa});   // follows the export Anti-aliasing setting (off by default)
   canvas.toBlob(b=>saveFile(fileBase()+'.png', b), 'image/png');
 }

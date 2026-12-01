@@ -1,0 +1,31 @@
+/* ============================================================================
+   GPU context loss. Browsers drop the WebGL context on GPU resets, driver
+   updates, switching graphics cards, or when graphics memory runs out (big
+   exports). Drawing stops, a notice explains, a running export is stopped, and
+   when the browser restores the context every GPU resource is rebuilt: shader
+   programs, the fullscreen triangle, offscreen buffers and text textures.
+   ========================================================================== */
+function forgetGLResources(){
+  // the old handles belong to the lost context: drop them (deleting is pointless), they are recreated on use
+  for(const k of Object.keys(progCache)) delete progCache[k];
+  compProg = null; layerFBs.length = 0;
+  matteProg = null; matteFBs.length = 0;
+  textCache.clear();
+  accState = null; accProg = null; resolveProg = null;
+}
+if(gl){
+  canvas.addEventListener('webglcontextlost', e=>{
+    e.preventDefault();   // tells the browser we can handle a restore
+    glLost = true;
+    if(exportJob){ exportJob.cancel = true; exportJob.lost = true; }
+    errBox.style.display = 'block';
+    errBox.textContent = 'The graphics context was lost (a GPU reset, a driver change, or not enough graphics memory). Waiting for the browser to restore it… If the picture does not come back, reload the page: your look is kept in the link.';
+  });
+  canvas.addEventListener('webglcontextrestored', ()=>{
+    forgetGLResources();
+    initGLResources();
+    glLost = false;
+    errBox.style.display = 'none';
+    requestDraw();
+  });
+}
