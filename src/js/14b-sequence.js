@@ -32,6 +32,30 @@ function seqAdd(){
   SEQ.steps.push({name: describeLook(look), loops: 2, trans: 'cut', look});
   saveSeq();
 }
+// replace step i with the look as it is now (loop length included), keeping its loops and transition where possible
+function seqUpdate(i){
+  const step = SEQ.steps[i]; if(!step) return false;
+  step.look = lookOfNow(); step.name = describeLook(step.look);
+  seqFixTrans(); saveSeq();
+  return true;
+}
+// the first step always cuts, and a morph falls back to a cut when the step before is no longer the same visualizer
+function seqFixTrans(){
+  SEQ.steps.forEach((s, k)=>{ if(s.trans === 'morph' && !canMorph(SEQ.steps[k - 1], s)) s.trans = 'cut'; });
+}
+// durations for labels: "3 s", "2.5 s", "1 min 4 s"
+const fmtDur = s => s >= 60 ? `${Math.floor(s/60)} min ${Math.round(s % 60)} s` : `${+(+s).toFixed(s < 10 ? 1 : 0)} s`;
+// what a step's row says about its timing
+function stepTiming(i){
+  const s = SEQ.steps[i], loop = stepLoopSec(s), n = stepLoops(s);
+  const how = i === 0 ? 'starts the sequence' : s.trans === 'morph' && canMorph(SEQ.steps[i - 1], s) ? `morphs in over its first loop (${fmtDur(loop)})` : 'cuts in';
+  return `${fmtDur(loop)} loop × ${n} = ${fmtDur(loop*n)} · ${how}`;
+}
+// the readout's sequence part while it plays: "Step 2/3 · loop 1/2"
+function seqStatus(){
+  if(!seqPlay || !SEQ.steps[seqPlay.idx]) return '';
+  return `Step ${seqPlay.idx + 1}/${SEQ.steps.length} · loop ${Math.min(seqPlay.loopsDone + 1, stepLoops(SEQ.steps[seqPlay.idx]))}/${stepLoops(SEQ.steps[seqPlay.idx])}`;
+}
 // show step i: normally through setLayers (panel and canvas follow, no undo step); quiet during exports
 function seqApply(i, quiet){
   const step = SEQ.steps[i]; if(!step) return false;
@@ -118,18 +142,18 @@ function seqExportPlan(fps, speed){
 /* panel section */
 function buildSequenceSection(){
   const sec = section('Sequence', SEQ.steps.length > 0 && !!seqPlay), n = SEQ.steps.length;
-  const fmtSec = s => s >= 60 ? `${Math.floor(s/60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`;
   sec.innerHTML = `
     <div class="seqList">${SEQ.steps.map((s, i)=>{
       const prev = SEQ.steps[i - 1], morphOk = i > 0 && canMorph(prev, s);
       return `<div class="seqStep${seqPlay && seqPlay.idx === i ? ' on' : ''}" data-i="${i}">
         <button class="seqName" data-a="go" title="Show this step">${i + 1}. ${esc(s.name)}</button>
-        <label class="seqLoops" title="Loops this step plays">×<input type="number" min="1" max="64" step="1" value="${stepLoops(s)}" data-a="loops" aria-label="Loops for step ${i + 1}"></label>
+        <label class="seqLoops" title="How many times this step's loop plays">×<input type="number" min="1" max="64" step="1" value="${stepLoops(s)}" data-a="loops" aria-label="Loops for step ${i + 1}"></label>
         <select data-a="trans" aria-label="How step ${i + 1} starts" ${i === 0 ? 'disabled title="The first step always starts with a cut"' : ''}><option value="cut" ${s.trans !== 'morph' ? 'selected' : ''}>Cut</option><option value="morph" ${s.trans === 'morph' ? 'selected' : ''} ${morphOk ? '' : 'disabled'}>Morph${morphOk ? '' : ' (same visualizer only)'}</option></select>
         <button data-a="up" title="Move earlier" aria-label="Move step ${i + 1} earlier" ${i === 0 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move later" aria-label="Move step ${i + 1} later" ${i === n - 1 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove" aria-label="Remove step ${i + 1}">×</button>
+        <div class="seqMeta"><span>${stepTiming(i)}</span><button data-a="upd" title="Replace this step with the look as it is now, including its loop length. Keeps the loops and transition." aria-label="Update step ${i + 1} to the current look">Update</button></div>
       </div>`; }).join('')}</div>
-    <div class="btns"><button id="seqAdd">+ Add current look</button>${n ? `<button id="seqPlay" class="${seqPlay ? 'on' : ''}">${seqPlay ? '■ Stop sequence' : '▶ Play sequence'}</button><button id="seqClear">Clear</button>` : ''}</div>
-    <div class="hint">${n ? `${n} step${n === 1 ? '' : 's'} · ${fmtSec(seqSeconds())}. Steps switch at loop ends; a step can morph in when it's the same visualizer as the one before. Export the whole thing from <b>Export…</b> → Whole sequence.` : 'Chain looks into a longer piece: set up a look, press <b>+ Add current look</b>, change it, add again. Each step plays a whole number of loops.'}</div>`;
+    <div class="btns"><button id="seqAdd" title="Saves the look as it is now, including its Loop length (Timing &amp; output)">+ Add current look</button>${n ? `<button id="seqPlay" class="${seqPlay ? 'on' : ''}">${seqPlay ? '■ Stop sequence' : '▶ Play sequence'}</button><button id="seqClear">Clear</button>` : ''}</div>
+    <div class="hint">${n ? `<b>${n} step${n === 1 ? '' : 's'} · ${fmtDur(seqSeconds())}.</b> A step lasts its loop length × its loops. The loop length is the look's <b>Loop length</b> (Timing &amp; output), saved when you add the step; change it, then press <b>Update</b> on the step. A morph fills the step's first loop, and only works between two looks of the same visualizer. Export the whole thing from <b>Export…</b> → Whole sequence.` : 'Chain looks into a longer piece: set up a look, press <b>+ Add current look</b>, change it, add again. Each step plays its look\'s <b>Loop length</b> (Timing &amp; output) a whole number of times, so set that first.'}</div>`;
   sec.querySelector('#seqAdd').onclick = ()=>{ seqAdd(); buildPanel(); };
   const play = sec.querySelector('#seqPlay'); if(play) play.onclick = ()=>{ if(seqPlay) seqStop(); else seqStart(); };
   const clr = sec.querySelector('#seqClear'); if(clr) clr.onclick = ()=>confirmDelete(clr, ()=>{ SEQ.steps = []; seqPlay = null; saveSeq(); buildPanel(); });
@@ -137,13 +161,13 @@ function buildSequenceSection(){
     const i = +row.dataset.i;
     row.querySelector('[data-a="go"]').onclick = ()=>{ seqPlay = null; seqApply(i); };
     row.querySelector('[data-a="loops"]').onchange = e=>{ SEQ.steps[i].loops = Math.max(1, Math.min(64, Math.round(+e.target.value) || 1)); saveSeq(); buildPanel(); };
-    row.querySelector('[data-a="trans"]').onchange = e=>{ SEQ.steps[i].trans = e.target.value; saveSeq(); };
+    row.querySelector('[data-a="trans"]').onchange = e=>{ SEQ.steps[i].trans = e.target.value; saveSeq(); buildPanel(); };
+    row.querySelector('[data-a="upd"]').onclick = ()=>{ seqUpdate(i); buildPanel(); };
     row.querySelectorAll('button[data-a="up"], button[data-a="dn"], button[data-a="x"]').forEach(b=>b.onclick = ()=>{
       const a = b.dataset.a;
       if(a === 'x') SEQ.steps.splice(i, 1);
       else { const j = i + (a === 'up' ? -1 : 1); [SEQ.steps[i], SEQ.steps[j]] = [SEQ.steps[j], SEQ.steps[i]]; }
-      if(SEQ.steps[0]) SEQ.steps[0].trans = 'cut';
-      SEQ.steps.forEach((s, k)=>{ if(s.trans === 'morph' && !canMorph(SEQ.steps[k - 1], s)) s.trans = 'cut'; });   // keep morphs possible after reordering
+      seqFixTrans();   // keep morphs possible after reordering
       if(seqPlay) seqPlay = null;
       saveSeq(); buildPanel();
     });

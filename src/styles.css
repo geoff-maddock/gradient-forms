@@ -41,6 +41,9 @@
   .seqStep .seqName{background:none;border:0;padding:2px 0;text-align:left;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .seqStep button{padding:0 6px;line-height:18px;font-size:12px}
   .seqStep select{padding:2px 3px;font-size:11px;min-width:0}
+  .seqMeta{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:11px}
+  .seqMeta span{min-width:0}
+  .seqMeta button{flex:none}
   .seqLoops{display:flex;align-items:center;gap:2px;color:var(--muted);font:11px ui-monospace,monospace}
   .seqLoops input{width:100%;min-width:0;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:2px;font:11px ui-monospace,monospace}
   .audioRow{margin:2px 0 6px}
