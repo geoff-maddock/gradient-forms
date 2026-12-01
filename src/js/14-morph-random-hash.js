@@ -105,12 +105,73 @@ function randomise(){
   return true;
 }
 
-/* URL hash persistence */
-let hashTimer = null;
+/* URL hash persistence. A link holds only what differs from the look's built-in preset, as
+   '#z1.' + base64url(deflate-raw(JSON)) — or '#j1.' + base64url(JSON) when that is shorter or the
+   browser can't compress. Old '#<base64 JSON>' links still open. Looks based on one of your own
+   presets are stored relative to the visualizer's first preset, so links work in any browser. */
+let hashTimer = null, hashSeq = 0;
+const LAYER_DEFAULTS = {blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true};
+const round6 = v => typeof v === 'number' ? Number(v.toPrecision(6)) : v;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function diffFields(cur, base){
+  let o;
+  for(const k of Object.keys(cur || {})) if(!same(round6(cur[k]), round6(base ? base[k] : undefined))) (o = o || {})[k] = round6(cur[k]);
+  return o;
+}
+function lookBase(scene, bank){
+  const e = bankList(scene)[bank], builtin = !!e && !e.user && bank < BANKS[scene].length, b = builtin ? bank : 0;
+  const st = stateFromEntry(BANKS[scene][b], b);
+  st.mo = motionFromSet(scene, 0, false);
+  return {b: builtin ? bank : -1, st};
+}
+function compactLook(st){
+  const {b, st: base} = lookBase(st.scene, st.bank|0), o = {s: st.scene};
+  if(b) o.b = b;
+  const p = diffFields(st.p, base.p), g = diffFields(st.g, base.g), t = st.text && diffFields(st.text, base.text);
+  if(p) o.p = p; if(g) o.g = g; if(t) o.t = t;
+  if(!same(st.pal, base.pal)) o.pal = st.pal;
+  if(!same(st.bg, base.bg)) o.bg = st.bg;
+  if(st.mo && !same(st.mo, base.mo)) o.mo = st.mo;
+  if(st.aspect !== .5625) o.ar = st.aspect;
+  if(st.res !== 1) o.r = st.res;
+  return o;
+}
+function expandLook(o){
+  if(!o || !SCENES[o.s]) return null;
+  const b = (o.b|0) > 0 && (o.b|0) < BANKS[o.s].length ? o.b|0 : 0;
+  const st = stateFromEntry(BANKS[o.s][b], b);
+  st.mo = motionFromSet(o.s, 0, false);
+  Object.assign(st.p, o.p); Object.assign(st.g, o.g); if(st.text && o.t) Object.assign(st.text, o.t);
+  if(o.pal) st.pal = o.pal; if(o.bg) st.bg = o.bg; if(o.mo) st.mo = o.mo;
+  st.aspect = o.ar ?? .5625; st.res = o.r ?? 1;
+  return sanitizeState(st);
+}
+function linkObject(){
+  if(!layered()) return compactLook(S);
+  return {a: ACTIVE, L: LAYERS.map(l=>Object.assign(diffFields(layerProps(l), LAYER_DEFAULTS) || {}, {st: compactLook(l.st)}))};
+}
+const b64url = bytes => { let s = ''; for(const c of bytes) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64url = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function encodeHash(obj){
+  const json = JSON.stringify(obj), plain = 'j1.' + b64url(new TextEncoder().encode(json));
+  if(typeof CompressionStream !== 'function') return plain;
+  try{
+    const z = 'z1.' + b64url(new Uint8Array(await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()));
+    return z.length < plain.length ? z : plain;
+  }catch(e){ return plain; }
+}
+async function decodeHash(h){
+  if(h.startsWith('z1.')) return JSON.parse(await new Response(new Blob([unb64url(h.slice(3))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+  if(h.startsWith('j1.')) return JSON.parse(new TextDecoder().decode(unb64url(h.slice(3))));
+  return JSON.parse(decodeURIComponent(escape(atob(h))));   // links from before short links
+}
 function saveHash(){
-  try{ const o = layered() ? {v:2, active:ACTIVE, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:l.st}))} : S; history.replaceState(null,'','#'+btoa(unescape(encodeURIComponent(JSON.stringify(o))))); }catch(e){}
+  let o = null; try{ o = linkObject(); }catch(e){}
+  if(o){ const seq = ++hashSeq; encodeHash(o).then(h=>{ if(seq === hashSeq) try{ history.replaceState(null, '', '#' + h); }catch(e){} }); }
   histRecord();
 }
+// Copy link: make sure the address bar holds the current look before copying it
+async function linkForNow(){ const h = await encodeHash(linkObject()); hashSeq++; try{ history.replaceState(null, '', '#' + h); }catch(e){} return location.href; }
 function saveHashSoon(){ clearTimeout(hashTimer); hashTimer = setTimeout(()=>{ hashTimer = null; saveHash(); }, 400); }
 
 /* undo / redo: every saved change (the same moments the link updates) records a snapshot of
@@ -148,16 +209,14 @@ function syncUndoBtns(){
   if(u) u.disabled = histIdx <= 0;
   if(r) r.disabled = histIdx >= hist.length - 1;
 }
-function loadHash(){
+async function loadHash(){
   try{
     if(location.hash.length<2) return false;
-    const o = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))));
-    if(o && o.v === 2 && Array.isArray(o.layers)){
-      const list = o.layers.map(l=>{ const st = sanitizeState(l.st); return st ? newLayer(st, layerProps(l)) : null; }).filter(Boolean);
-      if(!list.length) return false;
-      LAYERS = list; ACTIVE = Math.max(0, Math.min(list.length - 1, o.active|0)); S = LAYERS[ACTIVE].st;
-      return true;
-    }
+    const o = await decodeHash(location.hash.slice(1));
+    const useLayers = list=>{ list = list.filter(Boolean); if(!list.length) return false; LAYERS = list; ACTIVE = Math.max(0, Math.min(list.length - 1, (o.a ?? o.active)|0)); S = LAYERS[ACTIVE].st; return true; };
+    if(o && Array.isArray(o.L)) return useLayers(o.L.map(l=>{ const st = expandLook(l.st); return st ? newLayer(st, layerProps(l)) : null; }));
+    if(o && o.s) { const st = expandLook(o); if(!st) return false; S = st; return true; }
+    if(o && o.v === 2 && Array.isArray(o.layers)) return useLayers(o.layers.map(l=>{ const st = sanitizeState(l.st); return st ? newLayer(st, layerProps(l)) : null; }));
     if(!sanitizeState(o)) return false;
     S = o; return true;
   }catch(e){ return false; }
