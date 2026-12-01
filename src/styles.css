@@ -33,6 +33,12 @@
   .bank button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
   .bank button.on{background:#2c3550;border-color:#6a7fc0;color:#fff}
   .bank button.user{border-style:dashed}
+  .audioRow{margin:2px 0 6px}
+  .audioRow .btns{margin:4px 0}
+  .audioRow button.on{background:#2c3550;border-color:#4a5a88}
+  .aumeters{display:flex;gap:4px;height:22px;align-items:flex-end;margin:2px 0}
+  .aumeters span{flex:1;height:100%;background:#1b1e25;border-radius:2px;display:flex;align-items:flex-end;overflow:hidden}
+  .aumeters i{display:block;width:100%;height:0;background:var(--accent)}
   .moList{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}
   .moList.paused .mod{opacity:.55}
   .mod{border:1px solid var(--line);border-radius:6px;padding:6px 8px 5px;background:#15171c}
