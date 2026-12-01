@@ -227,6 +227,11 @@ function draw(ph, now){
   } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
 }
 
+// how many scene renders one frame of the stack takes (a transparent layer renders twice)
+function layerCostText(){
+  const vis = LAYERS.filter(l=>l.on), passes = vis.reduce((n, l)=>n + (isTransparent(l.st) ? 2 : 1), 0), tr = vis.filter(l=>isTransparent(l.st)).length;
+  return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (transparent layers count twice)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try Resolution: Auto' : ''}.`;
+}
 /* panel section */
 function buildLayersSection(){
   const sec = section('Layers', layered());
@@ -251,7 +256,7 @@ function buildLayersSection(){
     <div class="saveRow"><input type="text" id="scName" placeholder="Name for a new scene" maxlength="40"><button id="scSave">Save scene</button></div>
     <div class="btns"><button id="scOver" ${scn[CUR_SCENE] && scn[CUR_SCENE].user ? '' : 'disabled'}>Overwrite this scene</button><button id="scDel" ${scn[CUR_SCENE] && scn[CUR_SCENE].user ? '' : 'disabled'}>Delete</button>${N > 1 ? '<button id="lyFlat" title="Keep only the selected layer">Single visualizer</button>' : ''}</div>
     <div class="hint" id="scMsg">${N > 1
-      ? 'Everything below this section edits the highlighted layer; clicking a visualizer on the left swaps that layer. <kbd>L</kbd> selects the next layer. Each extra layer costs a full render.'
+      ? `Everything below this section edits the highlighted layer; clicking a visualizer on the left swaps that layer. <kbd>L</kbd> selects the next layer. ${layerCostText()}`
       : 'Optional: add layers to stack visualizers into one scene, or load a starter scene.'}</div>`;
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;

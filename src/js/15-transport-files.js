@@ -37,8 +37,12 @@ function fileBase(){
 function savePNG(){
   if(!glReady()){ alertBox(gl ? 'The graphics context is being restored; try again in a moment.' : 'WebGL2 is not available, so there is nothing to save.'); return; }
   finishProgramsNow(scenesInUse());
+  // Auto resolution may have lowered the live view: a PNG is always saved at full size
+  const keep = autoIdx, scaled = autoRes() && autoIdx < AUTO_STEPS.length - 1;
+  if(scaled){ autoIdx = AUTO_STEPS.length - 1; resize(); }
   renderFrame(phase, performance.now()/1000, {samples: EXP.aa});   // follows the export Anti-aliasing setting (off by default)
-  canvas.toBlob(b=>saveFile(fileBase()+'.png', b), 'image/png');
+  canvas.toBlob(b=>saveFile(fileBase()+'.png', b), 'image/png');   // copies the pixels now, so the view can shrink again
+  if(scaled){ autoIdx = keep; resize(); }
 }
 document.getElementById('png').onclick = savePNG;
 

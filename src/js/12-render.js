@@ -103,7 +103,7 @@ function resize(){
   let w = W, h = W/ar; if(h > H){ h = H; w = H*ar; }
   w = Math.max(50, Math.floor(w)); h = Math.max(50, Math.floor(h));
   canvas.style.width = w+'px'; canvas.style.height = h+'px';
-  const dpr = Math.min(window.devicePixelRatio||1, 2) * S.res;
+  const dpr = Math.min(window.devicePixelRatio||1, 2) * renderScale();
   canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
   requestDraw();   // setting the size clears the canvas, even when it is unchanged
 }
@@ -221,8 +221,38 @@ function prewarmStep(now){
     if(SCENES[id] && !progCache[id] && !progFailed[id]){ startProgram(id); prewarmAt = now; break; }
   }
 }
+/* Frame rate and Auto resolution. While playing, frame times are averaged over the last ~1.5 s.
+   With the resolution menu on Auto (S.res = 0), the render scale steps down from 1× towards 0.5×
+   when the frame rate drops below 48 fps, and steps back up once frames arrive at the display's
+   own rate (estimated from the smoothed frame rate, since single frames jitter). A scale that proved too slow is not retried for 20 s, so it doesn't oscillate.
+   Exports and PNGs always render at full size. */
+const AUTO_STEPS = [.5, .6, .7, .85, 1];
+let autoIdx = AUTO_STEPS.length - 1, autoHoldUntil = 0, autoCapIdx = AUTO_STEPS.length - 1, autoCapUntil = 0;
+let fpsNow = 0, refreshEst = 60;   // refresh: the highest smoothed frame rate seen lately (vsync), slowly forgotten
+const frameTimes = [];
+const autoRes = ()=> !!S && !(S.res > 0);
+const renderScale = ()=> autoRes() ? AUTO_STEPS[autoIdx] : S.res;
+function setAutoStep(i, now){ autoIdx = i; frameTimes.length = 0; autoHoldUntil = now + 1500; resize(); }
+function trackFrame(rawDt, now, drew){
+  if(!drew || !playing || recording || overviewOn || rawDt > .25){ if(rawDt > .25 || !playing) frameTimes.length = 0; return; }
+  frameTimes.push(rawDt); if(frameTimes.length > 90) frameTimes.shift();
+  if(frameTimes.length < 30) return;
+  fpsNow = frameTimes.length/frameTimes.reduce((a, b)=>a + b, 0);
+  refreshEst = Math.max(fpsNow, refreshEst - .01);
+  if(!autoRes() || now < autoHoldUntil) return;
+  const refresh = refreshEst;
+  if(fpsNow < 48 && autoIdx > 0){ autoCapIdx = autoIdx - 1; autoCapUntil = now + 20000; setAutoStep(autoIdx - 1, now); }
+  else if(fpsNow >= 55 && fpsNow > refresh*.93 && autoIdx < AUTO_STEPS.length - 1 && (autoIdx < autoCapIdx || now > autoCapUntil)) setAutoStep(autoIdx + 1, now);
+}
+function statusText(){
+  let t = (phase*masterLoop()).toFixed(2) + ' / ' + masterLoop().toFixed(2) + 's';
+  if(SETTINGS.showFps) t += playing && fpsNow ? ` · ${Math.round(fpsNow)} fps` : ' · paused';
+  if(autoRes()) t += ` · ${AUTO_STEPS[autoIdx]}×`;
+  return t;
+}
 function tick(now){
-  const dt = Math.min(.1, (now - lastNow)/1000); lastNow = now;
+  const rawDt = (now - lastNow)/1000, dt = Math.min(.1, rawDt); lastNow = now;
+  let drew = false;
   stepMorph(now); stepMotion(now);
   if(playing && !recording) phase = (phase + dt/masterLoop()) % 1;
   if(!recording && glReady()){
@@ -234,6 +264,7 @@ function tick(now){
     if(busy || sig !== lastSig){
       if(overviewOn) drawOverview(phase, now/1000);
       else draw(phase, now/1000);
+      drew = !drawPending;
       if(drawPending) sig = '';   // try again next frame; the last picture stays up meanwhile
     }
     lastSig = sig;
@@ -242,7 +273,8 @@ function tick(now){
   } else showCompiling(false, now);   // exports wait for their own shaders; a lost context has its own notice
   scrub.value = phase; updateMotionMeters(phase);
   canvas.classList.toggle('transp', !layered() && isTransparent(S));
-  tc.textContent = (phase*masterLoop()).toFixed(2)+' / '+masterLoop().toFixed(2)+'s';
+  trackFrame(rawDt, now, drew);
+  tc.textContent = statusText();
   requestAnimationFrame(tick);
 }
 
