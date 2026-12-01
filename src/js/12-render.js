@@ -1,26 +1,90 @@
+function shaderError(s, src){
+  const log = gl.getShaderInfoLog(s) || 'shader failed to compile';
+  const lines = src.split('\n');
+  const m = /ERROR: \d+:(\d+)/.exec(log);
+  const ctx = m ? '\n\n' + lines.slice(Math.max(0,+m[1]-4), +m[1]+2).map((l,i)=>(Math.max(0,+m[1]-4)+i+1)+': '+l).join('\n') : '';
+  return new Error(log + ctx);
+}
+// synchronous compile, for the small helper programs (compositor, matte, accumulation)
 function compile(type, src){
   const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)){
-    const log = gl.getShaderInfoLog(s);
-    const lines = src.split('\n');
-    const m = /ERROR: \d+:(\d+)/.exec(log);
-    const ctx = m ? '\n\n' + lines.slice(Math.max(0,+m[1]-4), +m[1]+2).map((l,i)=>(Math.max(0,+m[1]-4)+i+1)+': '+l).join('\n') : '';
-    throw new Error(log + ctx);
-  }
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw shaderError(s, src);
   return s;
 }
-function getProgram(id){
-  if(progCache[id]) return progCache[id];
+
+/* Scene programs compile in the background. The first visit to a visualizer starts its compile
+   and the last picture stays up (with a "Compiling shaders" badge) until it's ready, instead of
+   the page freezing. With KHR_parallel_shader_compile the driver compiles on its own threads and
+   we only ask whether it's done; without it, the result is collected a frame later, which still
+   lets the badge show before the wait. */
+let pscExt = gl ? gl.getExtension('KHR_parallel_shader_compile') : null;
+const progPending = {}, progFailed = {};
+let startsThisFrame = 0;
+const startsPerFrame = ()=> pscExt ? 4 : 1;
+function startProgram(id){
+  if(progCache[id] || progPending[id] || progFailed[id] || startsThisFrame >= startsPerFrame()) return;
+  startsThisFrame++;
+  const src = buildSource(id), vs = gl.createShader(gl.VERTEX_SHADER), fs = gl.createShader(gl.FRAGMENT_SHADER);
+  gl.shaderSource(vs, VS); gl.compileShader(vs);
+  gl.shaderSource(fs, src); gl.compileShader(fs);
   const pr = gl.createProgram();
-  gl.attachShader(pr, compile(gl.VERTEX_SHADER, VS));
-  gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, buildSource(id)));
+  gl.attachShader(pr, vs); gl.attachShader(pr, fs);
   gl.bindAttribLocation(pr, 0, 'pos');
-  gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+  gl.linkProgram(pr);   // no status query here: that would wait for the compile
+  progPending[id] = {pr, vs, fs, src, polls: 0};
+}
+// collect a pending program (waits for the driver if it isn't done yet)
+function finishProgram(id){
+  const P = progPending[id]; if(!P) return;
+  delete progPending[id];
+  if(!gl.getProgramParameter(P.pr, gl.LINK_STATUS)){
+    const err = !gl.getShaderParameter(P.fs, gl.COMPILE_STATUS) ? shaderError(P.fs, P.src)
+      : !gl.getShaderParameter(P.vs, gl.COMPILE_STATUS) ? shaderError(P.vs, VS) : new Error(gl.getProgramInfoLog(P.pr));
+    progFailed[id] = err.message;
+    return;
+  }
   const loc = {};
-  const n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS);
-  for(let i=0;i<n;i++){ const info = gl.getActiveUniform(pr, i); const name = info.name.replace(/\[0\]$/,''); loc[name] = gl.getUniformLocation(pr, info.name); }
-  return progCache[id] = {pr, loc};
+  const n = gl.getProgramParameter(P.pr, gl.ACTIVE_UNIFORMS);
+  for(let i=0;i<n;i++){ const info = gl.getActiveUniform(P.pr, i); const name = info.name.replace(/\[0\]$/,''); loc[name] = gl.getUniformLocation(P.pr, info.name); }
+  gl.detachShader(P.pr, P.vs); gl.detachShader(P.pr, P.fs); gl.deleteShader(P.vs); gl.deleteShader(P.fs);
+  progCache[id] = {pr: P.pr, loc};
+}
+function pollPrograms(){
+  for(const id of Object.keys(progPending)){
+    const P = progPending[id]; P.polls++;
+    if(pscExt ? gl.getProgramParameter(P.pr, pscExt.COMPLETION_STATUS_KHR) : P.polls > 1) finishProgram(id);
+  }
+}
+// 'ready' | 'pending' | 'failed', starting a compile when there is none yet
+function programState(id){
+  if(progCache[id]) return 'ready';
+  if(progFailed[id]) return 'failed';
+  startProgram(id);
+  return 'pending';
+}
+// the ready program, or null while it compiles; throws the compile error of a failed one
+function getProgram(id){
+  const st = programState(id);
+  if(st === 'failed') throw new Error(progFailed[id]);
+  return st === 'ready' ? progCache[id] : null;
+}
+// exports and PNGs: compile right now, waiting if needed
+function finishProgramsNow(ids){ for(const id of ids){ if(!progCache[id] && !progFailed[id]){ startsThisFrame = 0; startProgram(id); finishProgram(id); } } }
+async function waitForPrograms(ids){
+  for(;;){
+    startsThisFrame = 0;
+    ids.forEach(programState); pollPrograms();
+    if(ids.every(id => progCache[id] || progFailed[id])) return;
+    await new Promise(r=>setTimeout(r, 30));
+  }
+}
+let drawPending = false;   // set when a frame was skipped because a shader is still compiling
+// true when every listed scene can draw now (failed ones draw nothing and show their error)
+function scenesReady(ids){
+  let ok = true;
+  for(const id of ids) if(programState(id) === 'pending') ok = false;
+  if(!ok) drawPending = true;
+  return ok;
 }
 
 function resize(){
@@ -42,8 +106,10 @@ let grainOverride = null;
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 function drawSceneRaw(ph, now, matte){
   let P;
-  try { P = getProgram(S.scene); errBox.style.display='none'; }
+  try { P = getProgram(S.scene); }
   catch(e){ errBox.style.display='block'; errBox.textContent = e.message; return; }
+  if(!P){ drawPending = true; return; }
+  errBox.style.display='none';
   const {pr, loc} = P, sc = SCENES[S.scene], M = motionOffsets(ph), g = motionApply(S.g, GLOBAL, M.g, true), ep = motionApply(S.p, sc.params, M.p);
   gl.viewport(0, 0, viewW(), viewH());
   gl.useProgram(pr);
@@ -125,19 +191,51 @@ function frameSig(){
   return phase + '|' + canvas.width + 'x' + canvas.height + '|' + overviewOn + '|' + drawGen + '|' + Object.keys(progCache).length + '|' + JSON.stringify(st);
 }
 const scrub = document.getElementById('scrub'), tc = document.getElementById('tc');
+// "Compiling shaders" badge: only when a wait lasts long enough to notice
+const busyEl = document.getElementById('busy');
+let pendingSince = 0;
+function showCompiling(on, now){
+  if(!on){ pendingSince = 0; if(busyEl && !busyEl.hidden) busyEl.hidden = true; return; }
+  if(!pendingSince) pendingSince = now;
+  if(busyEl && busyEl.hidden && now - pendingSince > 120) busyEl.hidden = false;
+}
+/* pre-warm: while idle, compile the visualizers next to the current one and those in the
+   starter scenes, so arrow-key browsing and scene loading rarely wait (background compile only) */
+const prewarmQueue = [];
+let prewarmFor = null, prewarmAt = 0, prewarmSeeded = false;
+function prewarmStep(now){
+  if(!pscExt || recording || !S) return;
+  if(!prewarmSeeded){ prewarmSeeded = true; for(const d of SCENE_DEFS) for(const l of d.layers) prewarmQueue.push(l.vis); }
+  if(S.scene !== prewarmFor){
+    prewarmFor = S.scene;
+    const i = VIS_ORDER.indexOf(S.scene), n = VIS_ORDER.length;
+    if(i >= 0) prewarmQueue.unshift(VIS_ORDER[(i + 1) % n], VIS_ORDER[(i + n - 1) % n]);
+  }
+  if(now - prewarmAt < 250 || Object.keys(progPending).length) return;
+  while(prewarmQueue.length){
+    const id = prewarmQueue.shift();
+    if(SCENES[id] && !progCache[id] && !progFailed[id]){ startProgram(id); prewarmAt = now; break; }
+  }
+}
 function tick(now){
   const dt = Math.min(.1, (now - lastNow)/1000); lastNow = now;
   stepMorph(now); stepMotion(now);
   if(playing && !recording) phase = (phase + dt/masterLoop()) % 1;
   if(!recording && glReady()){
+    startsThisFrame = 0;
+    pollPrograms();
     const busy = playing || morph || moFade || (moGain > 0 && moGain < 1);
-    const sig = busy ? '' : frameSig();
+    let sig = busy ? '' : frameSig();
+    drawPending = false;
     if(busy || sig !== lastSig){
       if(overviewOn) drawOverview(phase, now/1000);
       else draw(phase, now/1000);
+      if(drawPending) sig = '';   // try again next frame; the last picture stays up meanwhile
     }
     lastSig = sig;
-  }
+    showCompiling(drawPending, now);
+    prewarmStep(now);
+  } else showCompiling(false, now);   // exports wait for their own shaders; a lost context has its own notice
   scrub.value = phase; updateMotionMeters(phase);
   canvas.classList.toggle('transp', !layered() && isTransparent(S));
   tc.textContent = (phase*masterLoop()).toFixed(2)+' / '+masterLoop().toFixed(2)+'s';

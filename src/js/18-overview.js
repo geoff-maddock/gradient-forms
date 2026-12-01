@@ -21,14 +21,13 @@ function drawOverview(ph, now){
   octx.font = (11*dpr)+'px ui-monospace,monospace'; octx.textBaseline='top';
   octx.imageSmoothingQuality = 'high';
   ovTiles = [];
-  let compiledThisFrame = 0;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   VIEW = [rw, rh];
   try{
     VIS_ORDER.forEach((scn,i)=>{
       const x = (i%cols)*tw + gap/2, y = Math.floor(i/cols)*th + gap/2;
       ovTiles.push({x:x/dpr, y:y/dpr, w:w/dpr, h:h/dpr, i});
-      if(!progCache[scn]){ if(compiledThisFrame++ > 0) return; }   // compile at most one new shader per frame
+      if(programState(scn) !== 'ready'){ if(!progFailed[scn]) drawPending = true; return; }   // compiling in the background
       S = ovStates[scn] || (ovStates[scn] = stateFromEntry(BANKS[scn][0], 0));
       S.aspect = saved.aspect;
       drawScene(ph, now);

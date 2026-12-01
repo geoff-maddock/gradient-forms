@@ -109,6 +109,7 @@ async function startExport(){
   const t0 = performance.now();
   let blob = null, err = null;
   try{
+    if(scenesInUse().some(id => !progCache[id] && !progFailed[id])){ setProgress(0, 'Compiling shaders…'); await waitForPrograms(scenesInUse()); }
     canvas.width = plan.w; canvas.height = plan.h;
     if(fmt==='gif'){ grainOverride = 0; blob = await encodeGif(plan); }
     else if(hasWebCodecs) blob = await encodeVideo(plan, fmt);

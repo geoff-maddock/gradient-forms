@@ -80,6 +80,8 @@
   .hint.warn{color:#ffb38a}
   button.primary{background:#2c3550;border-color:#4a5a88}
   button:disabled,select:disabled{opacity:.5;cursor:default}
+  #busy{position:absolute;left:28px;top:28px;padding:4px 10px;border-radius:999px;background:rgba(14,15,18,.78);color:var(--muted);font-size:11px;pointer-events:none;z-index:3}
+  #busy[hidden]{display:none}
   #err{position:absolute;left:16px;right:16px;bottom:16px;max-height:40%;overflow:auto;background:#300;color:#fbb;font:11px ui-monospace,monospace;padding:10px;border-radius:6px;white-space:pre-wrap;display:none}
   #transport{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
   #transport input[type=range]{flex:1;min-width:120px}
