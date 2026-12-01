@@ -328,6 +328,7 @@ function buildBankSection(){
       <label class="tog"><input type="checkbox" id="morphTog" ${SETTINGS.morph?'checked':''}> Morph between presets</label>
       <input type="range" id="morphDur" min="0.2" max="12" step="0.1" value="${SETTINGS.morphDur}" aria-label="Morph time"><span id="morphDurV">${(+SETTINGS.morphDur).toFixed(1)}s</span>
     </div>
+    <div class="erow" title="With Morph on, switching to another visualizer or a starter scene uses this transition, over the same time"><label for="xfKind">Between visualizers</label><select id="xfKind">${XF_KINDS.concat([['cut', 'Cut']]).map(([v, t])=>`<option value="${v}" ${v === SETTINGS.xfKind ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="prog mprog"><div id="morphProg"></div></div>
     <div class="saveRow">
       <input type="text" id="pName" placeholder="Name for a new preset" maxlength="40">
@@ -336,7 +337,8 @@ function buildBankSection(){
     <div class="btns"><button id="pOver" ${L[cur]&&L[cur].user?'':'disabled'}>Overwrite this preset</button><button id="pDel" ${L[cur]&&L[cur].user?'':'disabled'}>Delete</button></div>
     <div class="hint" id="pMsg"><kbd>1</kbd>–<kbd>0</kbd> load · <kbd>[</kbd> <kbd>]</kbd> previous / next · <kbd>M</kbd> morph on/off · <kbd>←</kbd> <kbd>→</kbd> visualizers. Your presets are saved in this browser.</div>`;
   sec.querySelectorAll('#bank button').forEach(b=>b.onclick = ()=>loadBank(+b.dataset.i));
-  sec.querySelector('#morphTog').onchange = e=>{ SETTINGS.morph = e.target.checked; saveSettings(); if(!SETTINGS.morph) cancelMorph(); };
+  sec.querySelector('#morphTog').onchange = e=>{ SETTINGS.morph = e.target.checked; saveSettings(); if(!SETTINGS.morph){ cancelMorph(); cancelXfade(); } };
+  sec.querySelector('#xfKind').onchange = e=>{ SETTINGS.xfKind = e.target.value; saveSettings(); };
   const md = sec.querySelector('#morphDur'), mdv = sec.querySelector('#morphDurV');
   md.oninput = ()=>{ SETTINGS.morphDur = +md.value; mdv.textContent = (+md.value).toFixed(1) + 's'; saveSettings(); };
   const msg = t=>{ sec.querySelector('#pMsg').textContent = t; };
@@ -445,7 +447,13 @@ function applyState(next){
   if(LAYERS[ACTIVE]) LAYERS[ACTIVE].st = S; else { LAYERS = [newLayer(S, BOTTOM)]; ACTIVE = 0; }
   buildPresetList(); buildPanel(); resize(); saveHash();
 }
-function selectVisualizer(sc, idx){ cancelMorph(); applyState(stateFromEntry(bankList(sc)[idx||0], idx||0)); }
+function selectVisualizer(sc, idx){
+  cancelMorph();
+  // with Morph on, a different visualizer crossfades in (Between visualizers) instead of cutting
+  const from = SETTINGS.morph && SETTINGS.xfKind !== 'cut' && sc !== S.scene && !recording ? xfSnapshot() : null;
+  applyState(stateFromEntry(bankList(sc)[idx||0], idx||0));
+  if(from) startXfade(from, SETTINGS.xfKind, SETTINGS.morphDur*1000);
+}
 function loadBank(idx, opts){
   const L = bankList(S.scene);
   if(idx < 0 || idx >= L.length) return;

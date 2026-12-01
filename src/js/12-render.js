@@ -263,12 +263,12 @@ function statusText(){
 function tick(now){
   const rawDt = (now - lastNow)/1000, dt = Math.min(.1, rawDt); lastNow = now;
   let drew = false;
-  stepMorph(now); stepMotion(now); audioStep(now); updateAudioMeters();
+  stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
   if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev) seqOnLoop(); }   // loop wrapped: the sequencer may move on
   if(!recording && glReady()){
     startsThisFrame = 0;
     pollPrograms();
-    const busy = playing || morph || moFade || (moGain > 0 && moGain < 1) || audioActive();   // live audio keeps a paused frame moving
+    const busy = playing || morph || xfade || moFade || (moGain > 0 && moGain < 1) || audioActive();   // live audio keeps a paused frame moving
     let sig = busy ? '' : frameSig();
     drawPending = false;
     if(busy || sig !== lastSig){

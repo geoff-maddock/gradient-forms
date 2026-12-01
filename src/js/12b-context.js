@@ -10,6 +10,7 @@ function forgetGLResources(){
   for(const o of [progCache, progPending, progFailed]) for(const k of Object.keys(o)) delete o[k];
   compProg = null; layerFBs.length = 0; fbFloat = null;
   matteProg = null; matteFBs.length = 0;
+  forgetXfade();
   textCache.clear();
   accState = null; accProg = null; resolveProg = null;
 }
