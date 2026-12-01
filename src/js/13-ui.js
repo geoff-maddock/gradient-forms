@@ -77,8 +77,9 @@ function drawStrip(){
 // two-step delete: the first click arms the button (red "Confirm" for 5 s), the second runs onConfirm
 function confirmDelete(btn, onConfirm){
   if(btn.dataset.armed === '1'){ onConfirm(); return; }
+  const label = btn.textContent;   // put the button's own label back if it isn't confirmed in time
   btn.dataset.armed = '1'; btn.textContent = 'Confirm'; btn.classList.add('danger');
-  setTimeout(()=>{ btn.dataset.armed = ''; btn.textContent = 'Delete'; btn.classList.remove('danger'); }, 5000);
+  setTimeout(()=>{ btn.dataset.armed = ''; btn.textContent = label; btn.classList.remove('danger'); }, 5000);
 }
 const saveOnEnter = (input, button)=> input.addEventListener('keydown', e=>{ if(e.key === 'Enter') button.click(); });
 function esc(t){ return String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -109,6 +110,7 @@ function buildPanel(){
   syncUndoBtns();
 
   buildLayersSection();
+  buildSequenceSection();
   buildBankSection();
   buildMotionSection();
   if(sc.text) buildTextSection();

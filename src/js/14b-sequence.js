@@ -1,0 +1,151 @@
+/* ============================================================================
+   Sequencer: a list of steps, each a complete look (all layers) that plays for a
+   whole number of loops. A step enters with a cut, or with a morph across its
+   first loop when it is the same single visualizer as the step before. Playing
+   live switches at loop boundaries; exporting renders the whole sequence frame
+   by frame, so every join is clean.
+   ========================================================================== */
+const SEQ_KEY = 'gradientForms.sequence.v1';
+let SEQ = {steps: []};   // step: {name, loops, trans: 'cut' | 'morph', look: {active, layers: [{...layer props, st}]}}
+try{ const o = JSON.parse(localStorage.getItem(SEQ_KEY) || 'null'); if(o && Array.isArray(o.steps)) SEQ.steps = o.steps.filter(s => s && s.look && Array.isArray(s.look.layers)); }catch(e){}
+function saveSeq(){ try{ localStorage.setItem(SEQ_KEY, JSON.stringify({steps: SEQ.steps})); return true; }catch(e){ return false; } }
+let seqPlay = null;   // {idx, loopsDone} while the sequence plays live
+
+function lookOfNow(){
+  return JSON.parse(JSON.stringify({active: ACTIVE, layers: LAYERS.map(l=>Object.assign(layerProps(l), {st: l.st}))}, (k, v)=> k === 'aspect' || k === 'res' ? undefined : v));
+}
+function describeLook(look){
+  const L = look.layers, top = L[Math.min(L.length - 1, look.active|0)].st, e = bankList(top.scene)[top.bank|0];
+  return L.length > 1 ? `${L.length} layers: ${L.map(l => SCENES[l.st.scene] ? SCENES[l.st.scene].name : '?').join(' + ')}` : `${SCENES[top.scene].name} · ${e ? e.name : 'custom'}`;
+}
+function layersFromLook(look){
+  return look.layers.map(l=>{ const st = sanitizeState(clone(l.st)); return st ? newLayer(st, layerProps(l)) : null; }).filter(Boolean);
+}
+const stepLoopSec = step => Math.max(.5, +(step.look.layers[0] && step.look.layers[0].st.g && step.look.layers[0].st.g.loop) || 12);
+const stepLoops = step => Math.max(1, Math.min(64, step.loops|0 || 1));
+// a morph needs both looks to be the same single visualizer (the morph engine blends one state's sliders)
+const canMorph = (a, b) => !!a && !!b && a.look.layers.length === 1 && b.look.layers.length === 1 && a.look.layers[0].st.scene === b.look.layers[0].st.scene;
+const seqSeconds = () => SEQ.steps.reduce((t, s) => t + stepLoopSec(s)*stepLoops(s), 0);
+
+function seqAdd(){
+  const look = lookOfNow();
+  SEQ.steps.push({name: describeLook(look), loops: 2, trans: 'cut', look});
+  saveSeq();
+}
+// show step i: normally through setLayers (panel and canvas follow, no undo step); quiet during exports
+function seqApply(i, quiet){
+  const step = SEQ.steps[i]; if(!step) return false;
+  const list = layersFromLook(step.look); if(!list.length) return false;
+  const active = Math.max(0, Math.min(list.length - 1, step.look.active|0));
+  if(quiet){
+    const aspect = S.aspect, res = S.res;
+    LAYERS = list; ACTIVE = active; S = LAYERS[ACTIVE].st;
+    for(const l of LAYERS){ l.st.aspect = aspect; l.st.res = res; }
+    moFade = null; moGain = S.mo && S.mo.on ? 1 : 0;
+    return true;
+  }
+  histRestoring = true;
+  try{ CUR_SCENE = -1; setLayers(list, active); }
+  finally{ histRestoring = false; }
+  return true;
+}
+// the blend the morph engine uses, at an explicit amount k (0 = from, 1 = to), written into S
+function morphBlendInto(from, to, k){
+  const lerp = (a, b)=> (+a) + ((+b) - (+a))*k;
+  for(const def of SCENES[to.scene].params){
+    const id = def[0], kind = morphKind(def), a = from.p[id], b = to.p[id];
+    S.p[id] = kind==='switch' ? (k < .5 ? a : b) : kind==='round' ? Math.round(lerp(a, b)) : lerp(a, b);
+  }
+  for(const def of GLOBAL){
+    const id = def[0], kind = morphKind(def), a = from.g[id], b = to.g[id];
+    S.g[id] = kind==='switch' ? (k < .5 ? a : b) : lerp(a, b);
+  }
+  const N = 8;
+  S.pal = {mode:1, a:[.5,.5,.5], b:[.5,.5,.5], c:[1,1,1], d:[0,.33,.67],
+    stops: Array.from({length:N}, (_,i)=>{ const ca = palSample(from.pal, from.g.stopSoft, i/N), cb = palSample(to.pal, to.g.stopSoft, i/N); return rgb2hex(ca.map((v,j)=>v + (cb[j]-v)*k)); })};
+  Object.assign(S.bg, {mode: k < .5 ? from.bg.mode : to.bg.mode, c0:mixHex(from.bg.c0, to.bg.c0, k), c1:mixHex(from.bg.c1, to.bg.c1, k),
+    shift: lerp(from.bg.shift||0, to.bg.shift||0), cycles: lerp(from.bg.cycles||0, to.bg.cycles||0)});
+  if(to.text){ const nt = k < .5 ? from.text : to.text; if(nt && JSON.stringify(S.text) !== JSON.stringify(nt)) S.text = clone(nt); }
+}
+
+/* live playback */
+function seqStart(){
+  if(!SEQ.steps.length) return;
+  seqPlay = {idx: 0, loopsDone: 0};
+  seqApply(0); phase = 0; setPlaying(true);
+}
+function seqStop(){ seqPlay = null; cancelMorph(); buildPanel(); }
+// the main loop just wrapped: count it, and move on when the step has played its loops
+function seqOnLoop(){
+  if(!seqPlay || !SEQ.steps.length){ seqPlay = null; return; }
+  const cur = SEQ.steps[seqPlay.idx];
+  if(!cur || ++seqPlay.loopsDone < stepLoops(cur)) return;
+  const nextIdx = (seqPlay.idx + 1) % SEQ.steps.length, next = SEQ.steps[nextIdx];
+  seqPlay = {idx: nextIdx, loopsDone: 0};
+  if(SEQ.steps.length > 1 && next.trans === 'morph' && canMorph(cur, next)){
+    const target = layersFromLook(next.look)[0].st;
+    target.aspect = S.aspect; target.res = S.res;
+    S.mo = target.mo; S.bank = target.bank;
+    morph = {from: clone(S), to: target, t0: performance.now(), dur: stepLoopSec(next)*1000};   // stepMorph carries it out
+    buildPanel();
+  } else seqApply(nextIdx);
+}
+
+/* export: which step and phase a given frame shows, applying the look (quietly) as needed */
+function seqExportPlan(fps, speed){
+  const segs = []; let total = 0;
+  SEQ.steps.forEach((s, i)=>{ const perLoop = Math.max(2, Math.round(stepLoopSec(s)/speed*fps)), n = perLoop*stepLoops(s); segs.push({i, start: total, perLoop, n}); total += n; });
+  let applied = -1, blended = false, from = null, to = null;
+  const plan = {total, seconds: total/fps, segs, frame: segs.length ? 1/segs[0].perLoop : .05};
+  plan.phaseAt = idx=>{
+    let g = segs[segs.length - 1];
+    for(const s of segs) if(idx < s.start + s.n){ g = s; break; }
+    const j = idx - g.start, step = SEQ.steps[g.i], prev = SEQ.steps[g.i - 1];
+    const morphing = g.i > 0 && step.trans === 'morph' && canMorph(prev, step) && j < g.perLoop;
+    plan.frame = 1/g.perLoop;
+    if(applied !== g.i || (blended && !morphing)){
+      seqApply(g.i, true); applied = g.i; blended = false;
+      from = morphing || (g.i > 0 && step.trans === 'morph' && canMorph(prev, step)) ? layersFromLook(prev.look)[0].st : null;
+      to = from ? layersFromLook(step.look)[0].st : null;
+    }
+    if(morphing && from && to){ const x = j/g.perLoop; morphBlendInto(from, to, x*x*(3 - 2*x)); blended = true; }
+    return (j % g.perLoop)/g.perLoop;
+  };
+  plan.scenes = [...new Set(SEQ.steps.flatMap(s => s.look.layers.map(l => l.st.scene)))].filter(id => SCENES[id]);
+  return plan;
+}
+
+/* panel section */
+function buildSequenceSection(){
+  const sec = section('Sequence', SEQ.steps.length > 0 && !!seqPlay), n = SEQ.steps.length;
+  const fmtSec = s => s >= 60 ? `${Math.floor(s/60)} min ${Math.round(s % 60)} s` : `${Math.round(s)} s`;
+  sec.innerHTML = `
+    <div class="seqList">${SEQ.steps.map((s, i)=>{
+      const prev = SEQ.steps[i - 1], morphOk = i > 0 && canMorph(prev, s);
+      return `<div class="seqStep${seqPlay && seqPlay.idx === i ? ' on' : ''}" data-i="${i}">
+        <button class="seqName" data-a="go" title="Show this step">${i + 1}. ${esc(s.name)}</button>
+        <label class="seqLoops" title="Loops this step plays">×<input type="number" min="1" max="64" step="1" value="${stepLoops(s)}" data-a="loops" aria-label="Loops for step ${i + 1}"></label>
+        <select data-a="trans" aria-label="How step ${i + 1} starts" ${i === 0 ? 'disabled title="The first step always starts with a cut"' : ''}><option value="cut" ${s.trans !== 'morph' ? 'selected' : ''}>Cut</option><option value="morph" ${s.trans === 'morph' ? 'selected' : ''} ${morphOk ? '' : 'disabled'}>Morph${morphOk ? '' : ' (same visualizer only)'}</option></select>
+        <button data-a="up" title="Move earlier" aria-label="Move step ${i + 1} earlier" ${i === 0 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move later" aria-label="Move step ${i + 1} later" ${i === n - 1 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove" aria-label="Remove step ${i + 1}">×</button>
+      </div>`; }).join('')}</div>
+    <div class="btns"><button id="seqAdd">+ Add current look</button>${n ? `<button id="seqPlay" class="${seqPlay ? 'on' : ''}">${seqPlay ? '■ Stop sequence' : '▶ Play sequence'}</button><button id="seqClear">Clear</button>` : ''}</div>
+    <div class="hint">${n ? `${n} step${n === 1 ? '' : 's'} · ${fmtSec(seqSeconds())}. Steps switch at loop ends; a step can morph in when it's the same visualizer as the one before. Export the whole thing from <b>Export…</b> → Whole sequence.` : 'Chain looks into a longer piece: set up a look, press <b>+ Add current look</b>, change it, add again. Each step plays a whole number of loops.'}</div>`;
+  sec.querySelector('#seqAdd').onclick = ()=>{ seqAdd(); buildPanel(); };
+  const play = sec.querySelector('#seqPlay'); if(play) play.onclick = ()=>{ if(seqPlay) seqStop(); else seqStart(); };
+  const clr = sec.querySelector('#seqClear'); if(clr) clr.onclick = ()=>confirmDelete(clr, ()=>{ SEQ.steps = []; seqPlay = null; saveSeq(); buildPanel(); });
+  sec.querySelectorAll('.seqStep').forEach(row=>{
+    const i = +row.dataset.i;
+    row.querySelector('[data-a="go"]').onclick = ()=>{ seqPlay = null; seqApply(i); };
+    row.querySelector('[data-a="loops"]').onchange = e=>{ SEQ.steps[i].loops = Math.max(1, Math.min(64, Math.round(+e.target.value) || 1)); saveSeq(); buildPanel(); };
+    row.querySelector('[data-a="trans"]').onchange = e=>{ SEQ.steps[i].trans = e.target.value; saveSeq(); };
+    row.querySelectorAll('button[data-a="up"], button[data-a="dn"], button[data-a="x"]').forEach(b=>b.onclick = ()=>{
+      const a = b.dataset.a;
+      if(a === 'x') SEQ.steps.splice(i, 1);
+      else { const j = i + (a === 'up' ? -1 : 1); [SEQ.steps[i], SEQ.steps[j]] = [SEQ.steps[j], SEQ.steps[i]]; }
+      if(SEQ.steps[0]) SEQ.steps[0].trans = 'cut';
+      SEQ.steps.forEach((s, k)=>{ if(s.trans === 'morph' && !canMorph(SEQ.steps[k - 1], s)) s.trans = 'cut'; });   // keep morphs possible after reordering
+      if(seqPlay) seqPlay = null;
+      saveSeq(); buildPanel();
+    });
+  });
+}
