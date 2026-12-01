@@ -178,23 +178,41 @@ function buildPanel(){
 function buildLibrarySection(){
   const sec = section('Library', false);
   const nP = Object.values(USER).reduce((a, l)=>a + (l ? l.length : 0), 0), nM = Object.values(USER_MO).reduce((a, l)=>a + (l ? l.length : 0), 0);
-  sec.innerHTML = `<div class="btns"><button id="libSave">Save library file</button><button id="libLoad">Load file…</button><input type="file" id="libFile" accept=".json,application/json" hidden></div>
-    <div class="hint" id="libMsg">You have ${nP} saved preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'} and ${USER_SCN.length} scene${USER_SCN.length === 1 ? '' : 's'}, kept only in this browser. Save them to a file to back them up or move them. <b>Load file…</b> adds a library to yours (skipping exact duplicates), or opens a look saved with <b>Copy JSON</b>.</div>`;
+  sec.innerHTML = `<div class="btns"><button id="libSave">Save library file</button><button id="libLoad">Load file…</button><button id="libPasteTog">Paste…</button><input type="file" id="libFile" accept=".json,application/json" hidden></div>
+    <div id="libPaste" hidden><textarea id="libText" rows="4" spellcheck="false" placeholder="Paste a library file's contents, or a look from Copy JSON" aria-label="Library or look JSON"></textarea><div class="btns"><button id="libOpen" class="primary">Open pasted JSON</button></div></div>
+    <div class="hint" id="libMsg">You have ${nP} saved preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'} and ${USER_SCN.length} scene${USER_SCN.length === 1 ? '' : 's'}, kept only in this browser. Save them to a file to back them up or move them. <b>Load file…</b> (or drop a .json file anywhere on the page) adds a library to yours, skipping exact duplicates, or opens a look saved with <b>Copy JSON</b>. <b>Paste…</b> does the same with pasted text.</div>`;
   const msg = t=>{ const m = sec.querySelector('#libMsg'); if(m) m.textContent = t; };
   sec.querySelector('#libSave').onclick = async ()=>{
     const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN};
     const res = await saveFile('gradient-forms-library.json', new Blob([JSON.stringify(lib, null, 1)], {type:'application/json'}));
-    if(res === 'saved') msg('Saved gradient-forms-library.json.');
+    msg(res === 'saved' ? 'Saved gradient-forms-library.json.' : res === 'declined' ? 'Save cancelled.' : 'The library file could not be saved.');
   };
   const file = sec.querySelector('#libFile');
   sec.querySelector('#libLoad').onclick = ()=>file.click();
-  file.onchange = async ()=>{
-    const f = file.files && file.files[0]; if(!f) return;
-    let text = ''; try{ text = await f.text(); }catch(e){ msg('Could not read that file.'); return; }
-    const out = openLibraryText(text);
-    const m = document.getElementById('libMsg'); if(m) m.textContent = out;   // the panel may have been rebuilt
-  };
+  file.onchange = async ()=>{ const f = file.files && file.files[0]; file.value = ''; if(f) openLibraryFile(f); };
+  const box = sec.querySelector('#libPaste'), ta = sec.querySelector('#libText');
+  sec.querySelector('#libPasteTog').onclick = ()=>{ box.hidden = !box.hidden; if(!box.hidden) ta.focus(); };
+  sec.querySelector('#libOpen').onclick = ()=>{ if(ta.value.trim()) showLibraryMsg(openLibraryText(ta.value)); };
 }
+// the panel is rebuilt after loading, so find the message line again and make sure it is visible
+function showLibraryMsg(text){
+  const d = panel.querySelector('details[data-title="Library"]'); if(d) d.open = true;
+  const m = document.getElementById('libMsg'); if(m){ m.textContent = text; m.scrollIntoView({block:'nearest'}); }
+}
+async function openLibraryFile(f){
+  let text = '';
+  try{ text = await f.text(); }catch(e){ showLibraryMsg('Could not read that file.'); return; }
+  showLibraryMsg(openLibraryText(text));
+}
+// drop a library or look .json anywhere on the page
+window.addEventListener('dragover', e=>{ if(e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+window.addEventListener('drop', e=>{
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if(!f) return;
+  e.preventDefault();
+  if(/\.json$/i.test(f.name) || f.type === 'application/json') openLibraryFile(f);
+  else showLibraryMsg(`"${f.name}" is not a .json file.`);
+});
 function openLibraryText(text){
   let o; try{ o = JSON.parse(text); }catch(e){ return 'That file is not valid JSON.'; }
   if(!o || typeof o !== 'object') return 'That is not a Gradient Forms file.';
@@ -268,8 +286,7 @@ function buildBankSection(){
     const btn = sec.querySelector('#pDel');
     if(btn.dataset.armed !== '1'){ btn.dataset.armed = '1'; btn.textContent = 'Confirm'; btn.classList.add('danger'); setTimeout(()=>{ btn.dataset.armed=''; btn.textContent='Delete'; btn.classList.remove('danger'); }, 5000); return; }
     USER[S.scene].splice(cur - BANKS[S.scene].length, 1); saveUser();
-    S.bank = Math.max(0, cur - 1);
-    buildPresetList(); buildPanel(); saveHash();
+    loadBank(Math.max(0, cur - 1), {instant:true});   // show the preset that is now selected, not the deleted one's look
   };
 }
 function buildTextSection(){

@@ -118,5 +118,23 @@ section('library');
   ok(/Unknown visualizer/.test(T.openLibraryText('{"scene":"nothing"}')), 'unknown visualizer is reported');
 }
 
+/* 7. export / PNG file names */
+section('file names');
+{
+  const c3 = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c3);
+  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + script.slice(script.indexOf('// file names:'), script.indexOf('function savePNG')) +
+    `\n;globalThis.F = {fileBase, set(st, layers, cur){ S = st; LAYERS = layers; CUR_SCENE = cur; }, stateFromEntry, BANKS, newLayer, BOTTOM, SCENE_DEFS};`, c3);
+  const F = c3.F, st = (v, i) => F.stateFromEntry(F.BANKS[v][i], i);
+  const neon = st('textNeon', 0); F.set(neon, [F.newLayer(neon, F.BOTTOM)], -1);
+  ok(F.fileBase() === 'neon-sign', `single look whose preset shares the visualizer name: ${F.fileBase()}`);
+  const shell = st('shell', 1); F.set(shell, [F.newLayer(shell, F.BOTTOM)], -1);
+  ok(/^[a-z0-9]+(-[a-z0-9]+)+$/.test(F.fileBase()) && F.fileBase().split('-').length > 2, `visualizer + preset: ${F.fileBase()}`);
+  const pv = st('petalVortex', 0); F.set(neon, [F.newLayer(pv, F.BOTTOM), F.newLayer(neon)], 0);
+  ok(F.fileBase() === F.SCENE_DEFS[0].name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), `named layered scene: ${F.fileBase()}`);
+  F.set(neon, [F.newLayer(pv, F.BOTTOM), F.newLayer(neon)], -1);
+  ok(F.fileBase() === 'petal-vortex-neon-sign', `unnamed layer stack: ${F.fileBase()}`);
+}
+
 console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
 process.exit(failures ? 1 : 0);
