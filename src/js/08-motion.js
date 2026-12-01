@@ -370,10 +370,10 @@ function stepMotion(now){
   if(moFade){ moFade.k = Math.min(1, (now - moFade.t0)/moFade.dur); if(moFade.k >= 1) moFade = null; }
 }
 function finishMotionFade(){ moFade = null; moGain = S && S.mo && S.mo.on ? 1 : 0; }
-function motionOffsets(ph){
+function motionOffsets(st, ph){
   const out = {p:{}, g:{}, m:{}};
-  if(!S || !S.mo) return out;
-  const isAct = S === activeState(), G = isAct ? moGain : (S.mo.on ? 1 : 0);
+  if(!st || !st.mo) return out;
+  const isAct = st === activeState(), G = isAct ? moGain : (st.mo.on ? 1 : 0);
   if(G <= 0) return out;
   const add = (mods, w)=>{
     if(!mods || w <= 0) return;
@@ -384,8 +384,8 @@ function motionOffsets(ph){
     });
   };
   const e = G*G*(3 - 2*G);
-  if(moFade && isAct){ const k = moFade.k*moFade.k*(3 - 2*moFade.k); add(S.mo.mods, e*k); add(moFade.from, e*(1 - k)); }
-  else add(S.mo.mods, e);
+  if(moFade && isAct){ const k = moFade.k*moFade.k*(3 - 2*moFade.k); add(st.mo.mods, e*k); add(moFade.from, e*(1 - k)); }
+  else add(st.mo.mods, e);
   return out;
 }
 // returns obj with offsets applied (fraction of each slider's range), or obj itself when nothing moves

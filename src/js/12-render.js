@@ -104,13 +104,14 @@ const viewW = ()=> VIEW ? VIEW[0] : canvas.width, viewH = ()=> VIEW ? VIEW[1] : 
 
 let grainOverride = null;
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
-function drawSceneRaw(ph, now, matte){
+// st: the state to draw (a layer, an Overview tile or the current look); nothing here reads the global S
+function drawSceneRaw(st, ph, now, matte){
   let P;
-  try { P = getProgram(S.scene); }
+  try { P = getProgram(st.scene); }
   catch(e){ errBox.style.display='block'; errBox.textContent = e.message; return; }
   if(!P){ drawPending = true; return; }
   errBox.style.display='none';
-  const {pr, loc} = P, sc = SCENES[S.scene], M = motionOffsets(ph), g = motionApply(S.g, GLOBAL, M.g, true), ep = motionApply(S.p, sc.params, M.p);
+  const {pr, loc} = P, sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(st.g, GLOBAL, M.g, true), ep = motionApply(st.p, sc.params, M.p);
   gl.viewport(0, 0, viewW(), viewH());
   gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
@@ -119,9 +120,9 @@ function drawSceneRaw(ph, now, matte){
   const i1 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1i(loc[n], v); };
   if(loc.uRes) gl.uniform2f(loc.uRes, viewW(), viewH());
   f('uPhase', ph); f('uTime', now); f('uSeed', g.seed);
-  i1('uPalMode', S.pal.mode);
-  v3('uPa', S.pal.a); v3('uPb', S.pal.b); v3('uPc', S.pal.c); v3('uPd', S.pal.d);
-  const stops = S.pal.stops.slice(0,8); const flat = new Float32Array(24);
+  i1('uPalMode', st.pal.mode);
+  v3('uPa', st.pal.a); v3('uPb', st.pal.b); v3('uPc', st.pal.c); v3('uPd', st.pal.d);
+  const stops = st.pal.stops.slice(0,8); const flat = new Float32Array(24);
   stops.forEach((h,i)=>flat.set(hex2rgb(h), i*3));
   if(loc.uStops) gl.uniform3fv(loc.uStops, flat);
   i1('uNStops', stops.length); f('uStopSoft', g.stopSoft);
@@ -129,12 +130,12 @@ function drawSceneRaw(ph, now, matte){
   f('uLight', g.light); f('uAO', g.ao); f('uSpec', g.spec); f('uGlow', g.glow); f('uGrain', grainOverride ?? g.grain);
   f('uInvert', g.invert || 0); f('uZoom', g.zoom); f('uElev', g.elev); f('uAzim', g.azim); f('uOrbit', g.orbit);
   if(sc.cam){ f('uCamDist', sc.cam.dist); f('uFov', sc.cam.fov); v3('uTarget', sc.cam.target); }
-  i1('uBgMode', S.bg.mode); v3('uBg0', hex2rgb(S.bg.c0)); v3('uBg1', hex2rgb(S.bg.c1)); f('uBgShift', S.bg.shift); f('uBgCycles', S.bg.cycles);
+  i1('uBgMode', st.bg.mode); v3('uBg0', hex2rgb(st.bg.c0)); v3('uBg1', hex2rgb(st.bg.c1)); f('uBgShift', st.bg.shift); f('uBgCycles', st.bg.cycles);
   for(const p of sc.params) f('u_'+p[0], +ep[p[0]]);
   setMotionUniforms(loc, M.m);
   if(loc.uJitter) gl.uniform2f(loc.uJitter, JITTER[0], JITTER[1]);
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
-  if(sc.text) bindText(loc);
+  if(sc.text) bindText(st, loc);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
 
@@ -156,11 +157,11 @@ let matteProg = null;
 const matteFBs = [];
 const hasBg = id => SCENES[id].kind === '3d' || !!SCENES[id].bg;
 const isTransparent = st => !!(st && st.bg && st.bg.mode === 2 && hasBg(st.scene));
-function drawScene(ph, now){
-  if(!isTransparent(S)){ drawSceneRaw(ph, now, -1); return; }
+function drawScene(st, ph, now){
+  if(!isTransparent(st)){ drawSceneRaw(st, ph, now, -1); return; }
   const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = viewW(), h = viewH();
   ensureFBSet(matteFBs, 2, w, h);
-  for(let k = 0; k < 2; k++){ gl.bindFramebuffer(gl.FRAMEBUFFER, matteFBs[k].fb); drawSceneRaw(ph, now, k); }
+  for(let k = 0; k < 2; k++){ gl.bindFramebuffer(gl.FRAMEBUFFER, matteFBs[k].fb); drawSceneRaw(st, ph, now, k); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, target);
   if(!matteProg){
     const pr = gl.createProgram();

@@ -93,8 +93,8 @@ function getTextField(t){
   while(textCache.size > 24){ const [k, v] = textCache.entries().next().value; gl.deleteTexture(v.tex); textCache.delete(k); }
   return e;
 }
-function bindText(loc){
-  const T = getTextField(S.text || TEXT_DEFAULT);
+function bindText(st, loc){
+  const T = getTextField(st.text || TEXT_DEFAULT);
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, T.tex);
   if(loc.uText) gl.uniform1i(loc.uText, 0);
@@ -102,7 +102,7 @@ function bindText(loc){
   if(loc.uTextTexSize) gl.uniform2f(loc.uTextTexSize, T.size[0], T.size[1]);
   if(loc.uTextInk) gl.uniform2f(loc.uTextInk, T.ink[0], T.ink[1]);
   if(loc.uCharCount) gl.uniform1f(loc.uCharCount, T.chars);
-  const tx = S.text || TEXT_DEFAULT;
+  const tx = st.text || TEXT_DEFAULT;
   if(loc.uTextOff) gl.uniform2f(loc.uTextOff, +tx.x || 0, +tx.y || 0);
   const ar = viewW()/viewH();
   if(loc.uTextFit) gl.uniform1f(loc.uTextFit, Math.min(.88*ar/(T.ink[0]/2), .62/(T.ink[1]/2)));
