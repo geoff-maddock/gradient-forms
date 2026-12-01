@@ -538,7 +538,7 @@ section('sequencer');
     function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
     const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
     script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
-    ';globalThis.Q = {SEQ, seqAdd, seqApply, seqOnLoop, seqStart, seqExportPlan, canMorph, layersFromLook, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, setLayers, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get seqPlay(){ return seqPlay; }};', c);
+    ';globalThis.Q = {SEQ, seqAdd, seqUpdate, stepTiming, seqStatus, fmtDur, seqApply, seqOnLoop, seqStart, seqExportPlan, canMorph, layersFromLook, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, setLayers, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get seqPlay(){ return seqPlay; }};', c);
   const Q = c.Q;
   const look = (id, i) => { const st = Q.stateFromEntry(Q.BANKS[id][i], i); st.mo = Q.motionFromSet(id, 0, false); st.aspect = .5625; st.res = 1; Q.set(st); Q.seqAdd(); };
   look('petalVortex', 0); look('flower', 1); look('flower', 3);
@@ -565,6 +565,20 @@ section('sequencer');
   P.phaseAt(s3 + per[2] + 1);
   ok(Math.abs(Q.S.p[key] - to.p[key]) < 1e-9, 'after the morph loop, step 3 shows exactly its own look');
   ok(P.scenes.includes('petalVortex') && P.scenes.includes('flower'), 'the export compiles every visualizer the sequence uses');
+  // labels: each row spells out where its length comes from
+  const L1 = Q.stepLoopSec(Q.SEQ.steps[1]), L2 = Q.stepLoopSec(Q.SEQ.steps[2]);
+  ok(Q.stepTiming(1) === `${Q.fmtDur(L1)} loop × 1 = ${Q.fmtDur(L1)} · cuts in`, `a cut step's row shows loop × loops (${Q.stepTiming(1)})`);
+  ok(Q.stepTiming(2) === `${Q.fmtDur(L2)} loop × 2 = ${Q.fmtDur(L2 * 2)} · morphs in over its first loop (${Q.fmtDur(L2)})`, 'a morph step\'s row says how long the morph takes');
+  ok(/starts the sequence$/.test(Q.stepTiming(0)), 'the first step says it starts the sequence');
+  ok(Q.fmtDur(3) === '3 s' && Q.fmtDur(2.5) === '2.5 s' && Q.fmtDur(28) === '28 s' && Q.fmtDur(64) === '1 min 4 s', 'durations read naturally');
+  Q.seqStart(); Q.seqOnLoop();
+  ok(Q.seqStatus() === 'Step 1/3 · loop 2/2', `the readout says which step and loop is playing (${Q.seqStatus()})`);
+  // Update: replaces the look (loop length included), keeps loops and transition
+  { const st = Q.layersFromLook(Q.SEQ.steps[2].look)[0].st; st.g.loop = 3; st.aspect = .5625; st.res = 1; Q.set(st); }
+  ok(Q.seqUpdate(2) && Q.stepLoopSec(Q.SEQ.steps[2]) === 3 && Q.SEQ.steps[2].loops === 2 && Q.SEQ.steps[2].trans === 'morph', 'Update takes the new loop length and keeps loops and the morph');
+  { const st = Q.stateFromEntry(Q.BANKS.petalVortex[1], 1); st.mo = Q.motionFromSet('petalVortex', 0, false); st.aspect = .5625; st.res = 1; Q.set(st); }
+  Q.seqUpdate(2);
+  ok(Q.SEQ.steps[2].look.layers[0].st.scene === 'petalVortex' && /Petal vortex/.test(Q.SEQ.steps[2].name) && Q.SEQ.steps[2].trans === 'cut', 'updating to a different visualizer renames the step and turns its morph into a cut');
 }
 
 /* 18. short share links (async, so run after the synchronous checks) */
