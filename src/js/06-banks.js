@@ -176,6 +176,13 @@ const VARIANTS = {
     {n:'Poster yellow', p:{band:.42,stripes:.5,stripeFreq:30,panels:5,panelSize:.7,shards:10,shardSpin:1,rings:2,chevrons:6,boxes:3,burst:20,crenel:.05,discs:2,grad:.5}, pal:['#fff200','#ff3fa4','#7b6cff','#1d1d22','#ffffff','#2a4bff']},
     {n:'Kaleido bloom', p:{kaleido:8,kaleidoSize:.75,discs:5,grad:.9,crenel:.06,text:2,shards:4,panels:4,stripes:.2,band:0,boxes:2,streaks:0,glitch:.04,blocks:.1,traces:1,slide:.6}, pal:['#2b2b30','#b6ff3b','#f4ffc8','#2f4bff','#7dffb0','#2b2b30']},
   ],
+  sigil:[
+    {n:'Acid lime', p:{layout:3,copies:7,spineLen:.5,blades:5,bladeLen:.45,bladeW:.07,melt:.12,holes:.15,splatter:14,tendrils:0,barbs:.5,bladeAngle:.6}, pal:['#0a0a0a','#c4ff1c']},
+    {n:'Chrome relic', p:{shade:1,bevel:.12,tone:.5,inkPos:0,paperPos:0,holes:.45,melt:.05,splatter:4,tendrils:0,blades:8,bladeW:.11,barbs:.25,spineW:.09}, pal:['#060607','#f4f4f7'], g:{grain:.02}},
+    {n:'Mirror pair', p:{layout:1,gap:.62,size:.62,blot:.8,blades:6,bladeLen:.38,bladeAngle:.1,melt:.12,meltScale:2.4,holes:.45,splatter:3,tendrils:0,bend:.5,spineW:.08}},
+    {n:'Specimen sheet', p:{layout:2,copies:4,size:.95,spineLen:1,blades:9,bladeLen:.5,bladeW:.06,melt:.14,meltScale:4,holes:.2,splatter:14,tendrils:6,lineW:.008,evolve:1}, pal:['#cfcfcc','#161616'], g:{grain:.05}},
+    {n:'Stipple form', p:{shade:2,bevel:.22,blot:.75,blades:3,bladeLen:.4,bladeW:.12,melt:.16,meltScale:2,holes:.55,splatter:0,tendrils:0,barbs:0,echo:4,echoGap:.05}, pal:['#111111','#f3f1ea']},
+  ],
 };
 const BANKS = {}, VIS_ORDER = [];
 for(const pr of PRESETS){ if(!BANKS[pr.scene]){ BANKS[pr.scene] = []; VIS_ORDER.push(pr.scene); } BANKS[pr.scene].push(pr); }

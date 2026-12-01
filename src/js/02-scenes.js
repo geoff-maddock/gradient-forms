@@ -1501,6 +1501,138 @@ vec3 image(vec2 p){
   if(u_flash > .5 && cT < .07) col = 1. - col;
   return col;
 }`
+},sigil: {
+  name:'Sigil bloom', kind:'2d',
+  params:[
+    ['layout','Layout: emblem · pair · stack · star',0,3,1,0,I], ['copies','Copies (stack rows, star arms)',2,8,1,5,I], ['gap','Pair gap',0,1.5,.01,.55], ['size','Size',.2,1.6,.01,.85],
+    ['spineLen','Spine length',0,1.2,.01,.85], ['spineW','Spine width',0,.25,.005,.06],
+    ['blades','Blades',0,16,1,7,I], ['bladeLen','Blade length',.1,1.4,.01,.6], ['bladeW','Blade width',.01,.3,.005,.09],
+    ['bladeAngle','Blade angle',-1.4,1.4,.01,.35], ['spread','Angle spread',0,1.5,.01,.6], ['bend','Blade curl',-1,1,.01,.35],
+    ['barbs','Serration',0,1,.01,.35], ['barbFreq','Serration teeth',2,24,.5,6],
+    ['melt','Melt',0,.4,.005,.07], ['meltScale','Melt scale',.5,10,.1,3], ['holes','Holes',0,1,.01,.3], ['blot','Ink blot',0,1,.01,0],
+    ['splatter','Droplets',0,40,1,8,I], ['tendrils','Tendrils',0,12,1,3,I], ['echo','Echo outlines',0,10,1,0,I], ['echoGap','Echo spacing',.01,.15,.002,.035], ['lineW','Line width',.002,.03,.0005,.006],
+    ['evolve','Evolve cycles / loop',0,4,1,1,I], ['sway','Blade sway',0,1,.01,.3], ['bloom','Bloom pulse',0,1,.01,.2], ['spin','Spin turns / loop',-2,2,1,0,I],
+    ['shade','Shading: flat · chrome · stipple',0,2,1,0,I], ['bevel','Bevel width',.01,.3,.005,.08], ['tone','Shading range (palette)',0,1,.01,.5],
+    ['inkPos','Ink colour (palette pos)',0,1,.005,0], ['paperPos','Paper colour (palette pos)',0,1,.005,.5], ['invert','Swap ink and paper',0,1,1,0,B],
+  ],
+  groups:{melt:'Glow & effects', meltScale:'Glow & effects', holes:'Glow & effects', blot:'Glow & effects', splatter:'Glow & effects', tendrils:'Glow & effects',
+    echo:'Glow & effects', echoGap:'Glow & effects', lineW:'Glow & effects', bevel:'Colour & shading'},
+  glsl: `
+// Sigil bloom: a procedurally grown neo-tribal glyph. A tapered spine carries serrated, curling blades,
+// mirrored left/right (or not, for the pair and stack layouts), and the whole plane is warped by looping
+// noise so the edges melt like ink. Holes open in the thick parts, an optional Rorschach blot swells
+// around the spine, droplets and thin tendrils scatter round it, and echo outlines ring it.
+// Layouts: one emblem, a mirrored pair facing each other, a specimen sheet of variants in rows, or a star.
+// Rendered flat (ink on paper), as chrome (a bevelled height from the distance, reflecting a horizon)
+// or stippled (dots thinning toward the light). Noise moves round a closed path, so the loop is seamless.
+float gS;   // seed of the copy being drawn
+float sh(float a, float b){ return hash12(vec2(a + gS*3.17, b - gS*1.91)); }
+float sfbm(vec2 q, float salt){
+  float ev = floor(u_evolve + .5);
+  vec3 x = vec3(q, 0.) + vec3(cos(T*ev), sin(T*ev), cos(T*ev + 1.3)*.7)*.9 + vec3(salt*7.1, salt*3.3, gS*1.7);
+  return (.5*vnoise3(x) + .25*vnoise3(x*2.03 + 5.2) + .125*vnoise3(x*4.01 + 9.7))/.875;
+}
+// one blade from the origin along +x: a leaf profile with a sharp tip, curled, with saw teeth leaning back
+float blade(vec2 q, float L, float W, float bend){
+  float t = clamp(q.x/max(L, .001), 0., 1.);
+  float v = q.y - bend*L*t*t;
+  float prof = W*(sin(PI*pow(t, .6)) + .3*(1. - t));
+  prof *= 1. + u_barbs*(fract(t*u_barbFreq + (v > 0. ? 0. : .5))*1.3 - .45);
+  return max(abs(v) - prof, max(-q.x, q.x - L));
+}
+float sLine;   // distance to the thin strokes (tendrils), filled alongside the glyph
+float glyph(vec2 q, bool mir){
+  vec2 m = mir ? vec2(abs(q.x), q.y) : q;
+  m += u_melt*(vec2(sfbm(m*u_meltScale, 1.), sfbm(m*u_meltScale, 2.)) - .5)*2.;
+  float L = u_spineLen;
+  float y = clamp(m.y, -L, L);
+  float d = length(m - vec2(0., y)) - u_spineW*(1. - .6*abs(y)/max(L, .001));
+  for(int i = 0; i < 16; i++){
+    float fi = float(i); if(fi >= u_blades) break;
+    float y0 = mix(-L, L, (fi + .5)/u_blades) + (sh(fi, 1.) - .5)*L/u_blades;
+    float a = u_bladeAngle + (sh(fi, 2.) - .5)*u_spread*2. + u_sway*.35*sin(T + fi*1.7 + sh(fi, 3.)*TAU);
+    float len = u_bladeLen*(.45 + .55*sh(fi, 4.))*(1. - u_bloom*.5*(.5 + .5*cos(T + fi*.6)));
+    float side = mir ? 1. : (sh(fi, 7.) < .5 ? 1. : -1.);
+    vec2 r = m - vec2(0., y0); r.x *= side;
+    vec2 bq = (r - vec2(u_spineW*.4, 0.))*rot(-a);
+    d = smin(d, blade(bq, len, u_bladeW*(.6 + .4*sh(fi, 5.)), u_bend*(sh(fi, 6.) < .5 ? 1. : -1.)), .025);
+  }
+  // Rorschach blot swelling round the spine
+  if(u_blot > 0.){
+    float bn = sfbm(m*vec2(1.6, 1.1)*u_meltScale*.5, 4.);
+    d = smin(d, (.35 + length(m*vec2(1.2, .8))*.45 - bn*u_blot*1.2)*1.2, .03);   // steep enough to keep a crisp edge
+  }
+  // holes in the thick parts, kept away from the edge so the outline stays whole
+  if(u_holes > 0.){
+    float hd = ((.75 - u_holes*.35) - sfbm(m*u_meltScale*1.7, 3.))*.6 + smoothstep(-.07, -.015, d);
+    d = max(d, -hd);
+  }
+  // droplets flung round the glyph
+  for(int i = 0; i < 40; i++){
+    float fi = float(i); if(fi >= u_splatter) break;
+    float a = sh(fi, 20.)*TAU, rr = .35 + 1.1*sh(fi, 21.);
+    vec2 c = vec2(cos(a), sin(a))*rr*vec2(.8, 1.1)*(1. + .04*sin(T + fi));
+    d = min(d, length(m - c) - (.008 + .04*sh(fi, 22.)*sh(fi, 22.)));
+  }
+  // tendrils: thin arcs looping round it
+  sLine = 1e3;
+  for(int i = 0; i < 12; i++){
+    float fi = float(i); if(fi >= u_tendrils) break;
+    vec2 c = vec2((sh(fi, 30.) - .5)*1.4, (sh(fi, 31.) - .5)*1.8);
+    float R = .15 + .5*sh(fi, 32.), an = atan(m.y - c.y, m.x - c.x);
+    float arc = step(fract(an/TAU + sh(fi, 33.) + .05*sin(T + fi)), .25 + .5*sh(fi, 34.));
+    sLine = min(sLine, abs(length((m - c)*vec2(1., .6 + .5*sh(fi, 35.))) - R) + (1. - arc)*1e3);
+  }
+  return d;
+}
+vec3 image(vec2 p){
+  p *= rot(T*floor(u_spin + .5));
+  float n = max(1., floor(u_copies + .5)), lay = floor(u_layout + .5), sz = u_size;
+  vec2 q = p/sz; bool mir = true; gS = 0.;
+  // edges are smoothed over a pixel measured here, once: the distances jump where an arc starts or a
+  // saw tooth steps, and fwidth() of them there would smear a hairline across the frame
+  float px = length(fwidth(q))*.6;
+  if(lay == 1.){ q.x = abs(p.x)/sz - u_gap; mir = false; }   // a pair facing each other
+  else if(lay == 2.){                                        // specimen sheet: one variant per row, lying sideways
+    float h = 2./n, row = clamp(floor((p.y + 1.)/h), 0., n - 1.);
+    q = vec2(p.y + 1. - (row + .5)*h, p.x)/(sz*h*.5); mir = false; gS = row + 1.;
+  } else if(lay == 3.){                                      // star: one mirrored arm per sector, rooted at the centre
+    float sec = TAU/n, an = abs(mod(atan(q.x, q.y) + sec*.5, sec) - sec*.5);
+    q = length(q)*vec2(sin(an), cos(an)) - vec2(0., u_spineLen*.85);
+  }
+  float d = glyph(q, mir);
+  float aa = px*(lay == 2. ? n : 1.), aaL = aa;   // stack rows are drawn n times larger
+  vec3 paper = pal(u_paperPos + uPhase*uPalCycles), inkC = pal(u_inkPos + uPhase*uPalCycles);
+  if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
+  float ink = 1. - smoothstep(-aa, aa, d);
+  float ln = 1. - smoothstep(u_lineW - aaL, u_lineW + aaL, sLine);
+  if(u_echo > 0.){
+    float e = d - u_echoGap*floor(d/u_echoGap + .5);
+    ln = max(ln, (1. - smoothstep(u_lineW*.6 - aa, u_lineW*.6 + aa, abs(e)))*step(u_echoGap*.5, d)*step(d, u_echoGap*(u_echo + .5)));
+  }
+  vec3 fillC = inkC;
+  float shd = floor(u_shade + .5);
+  if(shd > 0.){
+    vec2 g = vec2(dFdx(d), dFdy(d));
+    vec2 n2 = g/max(length(g), 1e-6);                      // outward in the plane
+    float t = clamp(-d/u_bevel, 0., 1.);
+    vec3 nn = normalize(vec3(n2*2.2*(1. - t), 1.));         // a rounded bevel: steep at the edge, flat inside
+    if(shd == 1.){
+      vec3 r = reflect(vec3(0., 0., -1.), nn);
+      float e = .5 + .5*r.y + .12*sin(r.x*5. + T);
+      e = mix(e, step(.52, e)*.85 + .08, .6);                // a hard horizon line, as on polished metal
+      e += .5*pow(max(dot(r, normalize(vec3(-.45, .6, .65))), 0.), 30.);
+      fillC = pal(u_inkPos + clamp(e, 0., 1.)*u_tone + uPhase*uPalCycles);
+      if(u_invert > .5) fillC = mix(inkC, paper, clamp(e, 0., 1.));
+    } else {
+      float lit = clamp(dot(nn, normalize(vec3(-.5, .55, .65)))*1.15 - .1, 0., 1.);
+      float dots = hash12(floor(p*uRes.y*.5));
+      fillC = mix(inkC, paper, step(dots, lit*lit*.9));      // fewer dots where the light falls
+    }
+  }
+  vec3 col = mix(paper, fillC, ink);
+  return mix(col, inkC, ln*(1. - ink));
+}`
 },
 };
 
