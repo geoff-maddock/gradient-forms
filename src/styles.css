@@ -93,6 +93,11 @@
   summary::after{content:"+";color:var(--muted)}
   details[open] summary::after{content:"–"}
   .sec{padding:0 14px 12px}
+  details.sub{border:0;margin:0}
+  details.sub>summary{padding:8px 0 3px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  details.sub>summary small{font-weight:400;margin-left:4px;letter-spacing:0}
+  .pfilter{width:100%;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit;font-size:12px;margin:2px 0 2px}
+  .row[hidden]{display:none}
   .row{display:grid;grid-template-columns:118px 1fr 46px;align-items:center;gap:8px;margin:5px 0}
   .row label{color:var(--muted);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .row input[type=range]{width:100%}

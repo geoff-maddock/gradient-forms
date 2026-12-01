@@ -57,10 +57,10 @@ function section(title, open){
 }
 function syncCollapseBtn(){
   const b = document.getElementById('collapse'); if(!b) return;
-  b.textContent = [...panel.querySelectorAll('details')].some(d=>d.open) ? 'Collapse all' : 'Expand all';
+  b.textContent = [...panel.querySelectorAll(':scope > details')].some(d=>d.open) ? 'Collapse all' : 'Expand all';
 }
 function collapseAll(){
-  const ds = [...panel.querySelectorAll('details')], open = !ds.some(d=>d.open);
+  const ds = [...panel.querySelectorAll(':scope > details')], open = !ds.some(d=>d.open);
   const mem = SETTINGS.sections || (SETTINGS.sections = {});
   for(const d of ds){ d.open = open; mem[d.dataset.title] = open; }
   saveSettings(); syncCollapseBtn();
@@ -112,7 +112,8 @@ function buildPanel(){
   buildMotionSection();
   if(sc.text) buildTextSection();
   const s1 = section('Form & motion', true);
-  for(const p of sc.params) s1.appendChild(sliderRow(p, S.p, saveHashSoon));
+  if(sc.params.length > 15) buildGroupedParams(s1, S.scene);
+  else for(const p of sc.params) s1.appendChild(sliderRow(p, S.p, saveHashSoon));
 
   const s2 = section('Colour', true);
   s2.innerHTML = `<canvas id="palStrip"></canvas>
@@ -254,6 +255,50 @@ function openLibraryText(text){
     return `Opened a ${SCENES[st.scene].name} look.`;
   }
   return 'That is not a Gradient Forms file.';
+}
+/* Long slider lists are grouped by their labels (a scene can override with groups:{id:'Group'}),
+   each group a collapsible sub-section, with a filter box on top. */
+const PARAM_GROUPS = ['Shape', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'];
+const GROUP_RULES = [
+  ['Beat', /beat|kick|flash|pop on|strike/],
+  ['Colour & shading', /colou?r|palette pos/],
+  ['Animation', /loop|cycle|spin|speed|evolve|\bflow\b|flow-through|scroll|sway|swing|\bnod|wobble|flicker|drift|breath|pulse|\bbob|pause/],
+  ['Glow & effects', /glow|bloom|tightness|halo|plasma|bolt|spark|streak|core|vein|smoke|trail|discharge|end-of-tunnel/],
+  ['Colour & shading', /fres|facing|irid|accent|bright|\brim\b|shad|\blight\b|highlight|\bspec|ambient|occlusion|cavity|depth fade|fog|gradient|\bink\b|hue|tint|gloss|chrome|shift/],
+];
+function paramGroup(sceneId, def){
+  const o = SCENES[sceneId].groups; if(o && o[def[0]]) return o[def[0]];
+  const t = String(def[1]).toLowerCase();
+  for(const [g, re] of GROUP_RULES) if(re.test(t)) return g;
+  return 'Shape';
+}
+function groupParams(sceneId){
+  const by = {};
+  for(const d of SCENES[sceneId].params) (by[paramGroup(sceneId, d)] = by[paramGroup(sceneId, d)] || []).push(d);
+  return PARAM_GROUPS.filter(g => by[g]).map(g => [g, by[g]]);
+}
+function buildGroupedParams(sec, sceneId){
+  const filter = document.createElement('input');
+  filter.type = 'search'; filter.className = 'pfilter'; filter.placeholder = 'Filter sliders…'; filter.setAttribute('aria-label', 'Filter sliders');
+  sec.appendChild(filter);
+  const mem = SETTINGS.sections || {}, subs = [];
+  for(const [g, defs] of groupParams(sceneId)){
+    const key = 'Form & motion › ' + g, d = document.createElement('details');
+    d.className = 'sub'; d.dataset.title = key; d.open = key in mem ? mem[key] : true;
+    d.innerHTML = `<summary><span>${g} <small>${defs.length}</small></span></summary>`;
+    d.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>{ if(filter.value) return; (SETTINGS.sections || (SETTINGS.sections = {}))[key] = d.open; saveSettings(); syncCollapseBtn(); }, 0));
+    for(const p of defs) d.appendChild(sliderRow(p, S.p, saveHashSoon));
+    sec.appendChild(d); subs.push(d);
+  }
+  filter.oninput = ()=>{
+    const q = filter.value.trim().toLowerCase();
+    for(const d of subs){
+      let any = false;
+      d.querySelectorAll('.row').forEach(r=>{ const hit = !q || r.querySelector('label').textContent.toLowerCase().includes(q); r.hidden = !hit; any = any || hit; });
+      d.hidden = !any;
+      d.open = q ? true : (d.dataset.title in (SETTINGS.sections || {}) ? SETTINGS.sections[d.dataset.title] : true);
+    }
+  };
 }
 function buildBankSection(){
   const sec = section('Presets', true);

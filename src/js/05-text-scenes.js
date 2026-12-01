@@ -483,7 +483,7 @@ PRESETS.push(
    beat kicks, flash wave and warp streaks; Chrome text ring's circular text;
    Flower's facing-ratio gradient; Neon sign's per-letter flicker. */
 SCENES.wordWarp = {
-  name:'Word warp', kind:'3d', custom:true, text:true, section:'text', steps:190, step:.65,
+  name:'Word warp', kind:'3d', groups:{rings:'Shape'}, custom:true, text:true, section:'text', steps:190, step:.65,
   cam:{dist:.01, fov:1.3, target:[0,0,0]},
   params:[
     ['rings','Rings per loop',4,30,1,12,I], ['spacing','Ring spacing',.3,2,.01,.9], ['radius','Ring radius',.4,2,.01,1.1],
