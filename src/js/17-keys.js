@@ -1,6 +1,30 @@
+/* every shortcut, grouped: the help overlay (? or the sidebar button) is built from this list */
+const K = (...keys) => keys.map(k => `<kbd>${k}</kbd>`).join(' ');   // fixed text only, no user input
+const SHORTCUTS = [
+  ['Playback', [[K('Space'), 'Play / pause'], [K('O'), 'Overview of every visualizer'], [K('Esc'), 'Close Overview or a dialog']]],
+  ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")']]],
+  ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧6'), 'Motion set 1–6'], [K('{', '}'), 'Previous / next motion set']]],
+  ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer']]],
+  ['Edit', [[K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
+  ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video or GIF']]],
+  ['Help', [[K('?'), 'Show / hide this list']]],
+];
+const helpEl = document.getElementById('help');
+function buildHelp(){
+  helpEl.querySelector('.hgrid').innerHTML = SHORTCUTS.map(([g, items])=>`<section><h3>${esc(g)}</h3>${items.map(([k, d])=>`<div class="hk"><span>${k}</span><span>${esc(d)}</span></div>`).join('')}</section>`).join('');
+}
+function setHelp(v){
+  helpEl.hidden = !v;
+  if(v){ buildHelp(); document.getElementById('helpClose').focus(); }
+  else { const b = document.getElementById('helpBtn'); if(b) b.focus(); }
+}
+document.getElementById('helpBtn').onclick = ()=>setHelp(true);
+document.getElementById('helpClose').onclick = ()=>setHelp(false);
+helpEl.addEventListener('click', e=>{ if(e.target === helpEl) setHelp(false); });
 function alertBox(msg){ errBox.style.display='block'; errBox.textContent=msg; setTimeout(()=>errBox.style.display='none', 4000); }
 
 window.addEventListener('keydown', e=>{
+  if(!helpEl.hidden){ if(e.key === 'Escape' || e.key === '?'){ e.preventDefault(); setHelp(false); } return; }
   if(!expEl.hidden){ if(e.key==='Escape' && !exportJob) expEl.hidden = true; return; }
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type!=='range' && document.activeElement.type!=='checkbox') return;
   // Space and Enter belong to the focused control (buttons, checkboxes, list items, section headers)
@@ -14,6 +38,7 @@ window.addEventListener('keydown', e=>{
     return;   // leave every other browser shortcut alone (Ctrl+S used to save a PNG too)
   }
   if(e.altKey) return;
+  if(e.key === '?'){ e.preventDefault(); setHelp(true); return; }
   if(e.code==='Space'){ e.preventDefault(); setPlaying(!playing); }
   else if(e.key==='r'||e.key==='R') randomise();
   else if(e.key==='s'||e.key==='S') savePNG();

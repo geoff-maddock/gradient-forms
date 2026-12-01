@@ -72,6 +72,16 @@
   .mprog{height:3px;margin:2px 0 10px}
   .saveRow{display:grid;grid-template-columns:1fr auto;gap:6px;margin:6px 0}
   .saveRow input{background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;min-width:0}
+  #help{position:absolute;inset:0;background:rgba(8,9,12,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:6}
+  #help[hidden]{display:none}
+  #help .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;width:min(620px,100%);max-height:100%;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  #help h2{font-size:14px;margin:0 0 10px}
+  #help .hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 22px}
+  #help h3{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+  #help .hk{display:grid;grid-template-columns:minmax(104px,max-content) 1fr;gap:14px;align-items:baseline;font-size:12px;padding:2px 0}
+  #help kbd{font-size:11px;padding:1px 5px;color:var(--text);white-space:nowrap}
+  .linkish{background:none;border:0;padding:0;color:var(--muted);font-size:11px;cursor:pointer}
+  .linkish:hover{color:var(--text)}
   #exp{position:absolute;inset:0;background:rgba(8,9,12,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
   #exp[hidden]{display:none}
   #exp .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;width:min(440px,100%);box-shadow:0 20px 60px rgba(0,0,0,.5)}

@@ -451,6 +451,24 @@ section('overview');
   delete O.USER.textBloom;
 }
 
+/* 22. keyboard shortcut list matches the key handler */
+section('shortcuts');
+{
+  const c = {console};
+  vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const K = '), script.indexOf('const helpEl')) + ';globalThis.SC = SHORTCUTS;', c);
+  const text = JSON.stringify(c.SC);
+  const handler = script.slice(script.indexOf("window.addEventListener('keydown'"), script.indexOf('/* overview: every preset'));
+  for (const k of ['r', 's', 'o', 'e', 't', 'l', 'm']) {
+    ok(new RegExp(`e\\.key ?=== ?'${k}'`).test(handler), `the key handler handles ${k.toUpperCase()}`);
+    ok(new RegExp(`<kbd>(⇧)?${k.toUpperCase()}</kbd>`).test(text), `the shortcut list documents ${k.toUpperCase()}`);
+  }
+  for (const [k, label] of [['?', '?'], ['[', '['], [']', ']'], ['{', '{'], ['}', '}']]) ok(text.includes(`<kbd>${label}</kbd>`) && handler.includes(`'${k}'`), `${label} is handled and documented`);
+  ok(/Space/.test(text) && /Ctrl\/⌘ Z/.test(text) && /ArrowRight/.test(handler), 'Space, undo and the arrow keys are documented');
+  ok(c.SC.every(([g, items]) => typeof g === 'string' && items.length && items.every(([k, d]) => k && d)), 'every group has entries with keys and descriptions');
+  ok(/id="helpBtn"/.test(html) && !/<kbd>space<\/kbd> play\/pause/.test(html), 'the sidebar has a shortcuts button instead of the dense list');
+}
+
 /* 18. short share links (async, so run after the synchronous checks) */
 const linkTests = (async () => {
   section('share links');
