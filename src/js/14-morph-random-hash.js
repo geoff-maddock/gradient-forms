@@ -20,21 +20,8 @@ function stepMorph(now){
   if(!morph) return;
   const {from, to} = morph;
   const x = Math.min(1, (now - morph.t0)/morph.dur), k = x*x*(3 - 2*x);
-  const lerp = (a, b)=> (+a) + ((+b) - (+a))*k;
-  for(const def of SCENES[to.scene].params){
-    const id = def[0], kind = morphKind(def), a = from.p[id], b = to.p[id];
-    S.p[id] = kind==='switch' ? (k < .5 ? a : b) : kind==='round' ? Math.round(lerp(a, b)) : lerp(a, b);
-  }
-  for(const def of GLOBAL){
-    const id = def[0], kind = morphKind(def), a = from.g[id], b = to.g[id];
-    S.g[id] = kind==='switch' ? (k < .5 ? a : b) : lerp(a, b);
-  }
-  const N = 8;
-  S.pal = {mode:1, a:[.5,.5,.5], b:[.5,.5,.5], c:[1,1,1], d:[0,.33,.67],
-    stops: Array.from({length:N}, (_,i)=>{ const ca = palSample(from.pal, from.g.stopSoft, i/N), cb = palSample(to.pal, to.g.stopSoft, i/N); return rgb2hex(ca.map((v,j)=>v + (cb[j]-v)*k)); })};
-  Object.assign(S.bg, {mode: k < .5 ? from.bg.mode : to.bg.mode, c0:mixHex(from.bg.c0, to.bg.c0, k), c1:mixHex(from.bg.c1, to.bg.c1, k),
-    shift: lerp(from.bg.shift||0, to.bg.shift||0), cycles: lerp(from.bg.cycles||0, to.bg.cycles||0)});
-  if(to.text){ const nt = k < .5 ? from.text : to.text; if(nt && S.text !== nt){ S.text = clone(nt); syncTextUI(); } }
+  morphBlendInto(from, to, k);   // shared with sequence exports (14b-sequence.js)
+  if(to.text) syncTextUI();
   refreshSliders();
   if(x >= 1){
     S.p = clone(to.p); S.g = clone(to.g); S.pal = clone(to.pal); S.bg = clone(to.bg); if(to.text) S.text = clone(to.text);
@@ -184,7 +171,7 @@ function histSnap(){
   return JSON.stringify(o, (k, v)=> k === 'aspect' || k === 'res' ? undefined : v);
 }
 function histRecord(){
-  if(histRestoring || morph || !LAYERS.length) return;
+  if(histRestoring || morph || seqPlay || !LAYERS.length) return;   // a playing sequence isn't an edit
   const s = histSnap(); if(s === hist[histIdx]) return;
   hist = hist.slice(0, histIdx + 1); hist.push(s);
   if(hist.length > HIST_MAX) hist.shift();

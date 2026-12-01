@@ -528,6 +528,45 @@ section('image input');
   ok(I.sanitizeState(JSON.parse(JSON.stringify(good))).text.image === png, 'a real inline image survives loading');
 }
 
+/* 25. sequencer */
+section('sequencer');
+{
+  const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c);
+  vm.runInContext(script.slice(0, cut) + morphKind +
+    `;let histRestoring = false, morph = null, phase = 0, playing = false;
+    function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
+    const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
+    script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
+    ';globalThis.Q = {SEQ, seqAdd, seqApply, seqOnLoop, seqStart, seqExportPlan, canMorph, layersFromLook, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, setLayers, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get seqPlay(){ return seqPlay; }};', c);
+  const Q = c.Q;
+  const look = (id, i) => { const st = Q.stateFromEntry(Q.BANKS[id][i], i); st.mo = Q.motionFromSet(id, 0, false); st.aspect = .5625; st.res = 1; Q.set(st); Q.seqAdd(); };
+  look('petalVortex', 0); look('flower', 1); look('flower', 3);
+  Q.SEQ.steps[0].loops = 2; Q.SEQ.steps[1].loops = 1; Q.SEQ.steps[2].loops = 2; Q.SEQ.steps[2].trans = 'morph';
+  ok(Q.SEQ.steps.length === 3 && /Petal vortex/.test(Q.SEQ.steps[0].name) && /Flower/.test(Q.SEQ.steps[1].name), 'steps keep their looks and names');
+  ok(!Q.canMorph(Q.SEQ.steps[0], Q.SEQ.steps[1]) && Q.canMorph(Q.SEQ.steps[1], Q.SEQ.steps[2]), 'morphs only between steps of the same visualizer');
+  // live: loop wraps advance the steps
+  Q.seqStart();
+  ok(Q.S.scene === 'petalVortex' && Q.seqPlay.idx === 0, 'playing starts at step 1');
+  Q.seqOnLoop(); ok(Q.seqPlay.idx === 0, 'step 1 plays its 2 loops (still on step 1 after one)');
+  Q.seqOnLoop(); ok(Q.seqPlay.idx === 1 && Q.S.scene === 'flower' && Q.S.bank === 1, 'then cuts to step 2');
+  Q.seqOnLoop(); ok(Q.seqPlay.idx === 2 && Q.morph && Q.morph.to.bank === 3, 'step 3 morphs in from step 2 (same visualizer)');
+  Q.seqOnLoop(); Q.seqOnLoop(); ok(Q.seqPlay.idx === 0 && Q.S.scene === 'petalVortex', 'after the last step it starts over');
+  // export: frames map to steps and phases; the morph blends across step 3's first loop
+  const P = Q.seqExportPlan(30, 1), per = Q.SEQ.steps.map(s => Math.round(Q.stepLoopSec(s) * 30));
+  ok(P.total === per[0] * 2 + per[1] + per[2] * 2, `the export covers every loop of every step (${P.total} frames)`);
+  ok(P.phaseAt(0) === 0 && Q.S.scene === 'petalVortex' && Math.abs(P.phaseAt(per[0] + 5) - 5 / per[0]) < 1e-9, 'frames step through each loop from 0');
+  P.phaseAt(per[0] * 2); ok(Q.S.scene === 'flower' && Q.S.bank === 1, 'step 2 starts on its first frame');
+  const s3 = per[0] * 2 + per[1], from = Q.layersFromLook(Q.SEQ.steps[1].look)[0].st, to = Q.layersFromLook(Q.SEQ.steps[2].look)[0].st;
+  const key = Object.keys(to.p).find(k => typeof to.p[k] === 'number' && Math.abs(to.p[k] - from.p[k]) > 1e-3 && R.SCENES.flower.params.find(d => d[0] === k && !d[6]));
+  P.phaseAt(s3 + Math.floor(per[2] / 2));
+  const mid = Q.S.p[key];
+  ok(key && mid > Math.min(from.p[key], to.p[key]) && mid < Math.max(from.p[key], to.p[key]), `halfway through the morph, ${key} sits between the two steps (${from.p[key]} → ${mid.toFixed(3)} → ${to.p[key]})`);
+  P.phaseAt(s3 + per[2] + 1);
+  ok(Math.abs(Q.S.p[key] - to.p[key]) < 1e-9, 'after the morph loop, step 3 shows exactly its own look');
+  ok(P.scenes.includes('petalVortex') && P.scenes.includes('flower'), 'the export compiles every visualizer the sequence uses');
+}
+
 /* 18. short share links (async, so run after the synchronous checks) */
 const linkTests = (async () => {
   section('share links');
