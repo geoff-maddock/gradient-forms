@@ -118,8 +118,7 @@ function drawScene(ph, now){
 }
 
 /* draw on demand: while paused, a frame is drawn only when something visible changed */
-let drawGen = 0, lastSig = '', lastChange = 0, refined = false;
-const REFINE_DELAY = 350, REFINE_SAMPLES = 8;   // ms of stillness before the paused frame is redrawn anti-aliased
+let drawGen = 0, lastSig = '';
 function requestDraw(){ drawGen++; }
 function frameSig(){
   const st = layered() ? LAYERS.map(l=>[layerProps(l), l.st]) : S;
@@ -136,11 +135,6 @@ function tick(now){
     if(busy || sig !== lastSig){
       if(overviewOn) drawOverview(phase, now/1000);
       else draw(phase, now/1000);
-      lastChange = now; refined = false;
-    } else if(!refined && !overviewOn && now - lastChange > REFINE_DELAY){
-      // a paused picture that has settled gets one anti-aliased redraw
-      renderFrame(phase, now/1000, {samples: REFINE_SAMPLES});
-      refined = true;
     }
     lastSig = sig;
   }

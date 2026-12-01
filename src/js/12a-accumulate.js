@@ -2,7 +2,8 @@
    Anti-aliasing and motion blur by sub-frame accumulation. One output frame is
    the average of several renders, each nudged by a sub-pixel offset (anti-
    aliasing) and, with motion blur, placed at a different moment inside the
-   frame's shutter time. Exports, PNGs and the refined paused frame use it.
+   frame's shutter time. Exports and PNGs use it when the export dialog's
+   Anti-aliasing / Motion blur options are on (both off by default).
    Averaging happens in linear light when half-float buffers are available.
    ========================================================================== */
 let JITTER = [0, 0];   // sub-pixel offset the shaders add to gl_FragCoord (pixels)
