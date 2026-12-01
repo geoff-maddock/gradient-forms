@@ -1,5 +1,6 @@
-/* boot */
-if(!loadHash()) S = stateFromEntry(BANKS[VIS_ORDER[0]][0], 0);
+/* boot (async: a short link is decompressed first) */
+(async ()=>{
+if(!(await loadHash())) S = stateFromEntry(BANKS[VIS_ORDER[0]][0], 0);
 if(!S.mo) S.mo = motionFromSet(S.scene, 0, false);
 if(!LAYERS.length){ LAYERS = [newLayer(S, BOTTOM)]; ACTIVE = 0; }
 for(const l of LAYERS){ l.st.aspect = S.aspect; l.st.res = S.res; }
@@ -8,3 +9,4 @@ aspectSel.value = String(S.aspect); resSel.value = String(S.res);
 buildPresetList(); buildPanel(); resize();
 histRecord();
 requestAnimationFrame(tick);
+})();

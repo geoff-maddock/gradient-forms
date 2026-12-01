@@ -387,5 +387,64 @@ section('slider groups');
   ok(G.paramGroup('jaggedRings', ['beats', 'Beats / loop']) === 'Beat' && G.paramGroup('jaggedRings', ['x', 'Colour cycles down the tunnel']) === 'Colour & shading', 'beat and colour labels win over "loop"');
 }
 
-console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
-process.exit(failures ? 1 : 0);
+/* 18. short share links (async, so run after the synchronous checks) */
+const linkTests = (async () => {
+  section('share links');
+  const asyncFn = name => { const i = script.indexOf('async function ' + name + '('); let d = 0; for (let k = script.indexOf('{', i); k < script.length; k++) { if (script[k] === '{') d++; else if (script[k] === '}' && --d === 0) return script.slice(i, k + 1) + '\n'; } return ''; };
+  const mk = (compress) => {
+    const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {},
+      Blob, Response, TextEncoder, TextDecoder, atob, btoa, location: {hash: '', href: ''}, history: {replaceState(a, b, h) { c.location.hash = h; }}};
+    if (compress) { c.CompressionStream = CompressionStream; c.DecompressionStream = DecompressionStream; }
+    vm.createContext(c);
+    vm.runInContext(script.slice(0, cut) + '\n' + morphKind + script.slice(script.indexOf('/* URL hash persistence'), script.indexOf('function saveHash(')) + asyncFn('loadHash') +
+      ';globalThis.H = {encodeHash, decodeHash, linkObject, compactLook, expandLook, loadHash, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, USER, set(st, layers, a){ S = st; LAYERS = layers; ACTIVE = a; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get ACTIVE(){ return ACTIVE; }};', c);
+    return c;
+  };
+  const c = mk(true), H = c.H;
+  const look = (id, i = 0) => { const st = H.stateFromEntry(H.BANKS[id][i], i); st.mo = H.motionFromSet(id, 0, false); st.aspect = .5625; st.res = 1; return st; };
+  const key = st => JSON.stringify({s: st.scene, p: st.p, g: st.g, pal: st.pal, bg: st.bg, mo: st.mo, t: st.text, ar: st.aspect, r: st.res}, (k, v) => typeof v === 'number' ? Number(v.toPrecision(6)) : v);
+  const single = async st => { H.set(st, [H.newLayer(st, H.BOTTOM)], 0); return H.encodeHash(H.linkObject()); };
+  // unmodified preset
+  let st = look('petalVortex', 2), h = await single(st);
+  ok(h.length < 60, `an unmodified preset is a short link (${h.length} chars: #${h})`);
+  ok(key(H.expandLook(await H.decodeHash(h))) === key(st), 'it opens as the same look');
+  // a tweaked look with text, palette, background, motion and aspect
+  st = look('textBloom', 1);
+  st.p.twist = 1.234567; st.p.tsize = .8; st.text.str = 'HELLO\nWORLD'; st.text.font = 'Monoton';
+  st.pal = Object.assign({}, st.pal, {mode: 1, space: 1, stops: ['#112233', '#ffcc00', '#00ffaa']}); st.bg = {mode: 2, c0: '#000000', c1: '#000000', shift: 0, cycles: 1};
+  st.mo = H.motionFromSet('textBloom', 3, true); st.aspect = 1; st.res = 0; st.g.seed = 42;
+  h = await single(st);
+  { const got = JSON.parse(key(H.expandLook(await H.decodeHash(h)))), want = JSON.parse(key(st));
+    const bad = Object.keys(want).filter(k => JSON.stringify(got[k]) !== JSON.stringify(want[k]));
+    ok(!bad.length, `a tweaked look round-trips exactly (${h.length} chars)${bad.length ? ': differs in ' + bad.map(k => k + ' got ' + JSON.stringify(got[k]).slice(0, 160) + ' want ' + JSON.stringify(want[k]).slice(0, 160)).join('; ') : ''}`); }
+  const legacy = btoa(unescape(encodeURIComponent(JSON.stringify(st))));
+  ok(h.length < legacy.length * .4, `much shorter than the old format (${h.length} vs ${legacy.length})`);
+  // layered scene through loadHash
+  const a = look('streakTunnel'), b = look('textGlitch', 1); b.bg.mode = 2; b.text.str = 'RAVE';
+  H.set(b, [H.newLayer(a, H.BOTTOM), H.newLayer(b, {blend: 11, key: 0, scale: 1.3, rate: 2})], 1);
+  h = await H.encodeHash(H.linkObject());
+  c.location.hash = '#' + h; H.set(null, [], 0);
+  ok(await H.loadHash() && H.LAYERS.length === 2 && H.ACTIVE === 1, `a layered link opens both layers (${h.length} chars)`);
+  ok(H.LAYERS[1].blend === 11 && H.LAYERS[1].scale === 1.3 && H.LAYERS[1].rate === 2 && H.LAYERS[0].blend === 0, 'layer blend, scale and rate survive');
+  ok(key(H.LAYERS[1].st) === key(b) && key(H.LAYERS[0].st) === key(a), 'each layer\'s look survives');
+  // a look based on your own preset is self-contained
+  H.USER.flower = [{name: 'Mine', p: {petals: 9, petalLen: .9}, g: {}, bg: {}, pal: {mode: 1, stops: ['#ff0000', '#0000ff']}}];
+  st = H.stateFromEntry(Object.assign({scene: 'flower', user: true}, H.USER.flower[0]), H.BANKS.flower.length); st.mo = H.motionFromSet('flower', 0, false); st.aspect = .5625; st.res = 1;
+  const o = H.compactLook(st);
+  ok(o.b === -1 && o.p.petals === 9, 'a look from your own preset is stored relative to a built-in one');
+  delete H.USER.flower;
+  const back = H.expandLook(JSON.parse(JSON.stringify(o)));
+  ok(back.p.petals === 9 && back.pal.stops[1] === '#0000ff' && back.bank === 0, 'and opens in a browser that doesn\'t have that preset');
+  // links from before
+  c.location.hash = '#' + legacy; H.set(null, [], 0);
+  ok(await H.loadHash() && H.S.scene === 'textBloom' && H.S.p.twist === 1.234567 && H.S.text.font === 'Monoton', 'an old-format link still opens');
+  // no CompressionStream: plain JSON links
+  const c2 = mk(false); c2.H.set(look('bands'), [c2.H.newLayer(look('bands'), c2.H.BOTTOM)], 0);
+  const h2 = await c2.H.encodeHash(c2.H.linkObject());
+  ok(h2.startsWith('j1.') && c2.H.expandLook(await c2.H.decodeHash(h2)).scene === 'bands', 'without compression support links fall back to plain JSON');
+})();
+
+linkTests.catch(e => { failures++; console.log('  FAIL link tests threw', e); }).finally(() => {
+  console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
+  process.exit(failures ? 1 : 0);
+});

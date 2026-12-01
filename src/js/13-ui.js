@@ -100,7 +100,7 @@ function buildPanel(){
   head.appendChild(keepRow);
   head.querySelector('#rndPal').onclick = ()=>{ randomPalette(); buildPanel(); saveHash(); };
   head.querySelector('#reset').onclick = ()=>loadBank(S.bank|0, {instant:true});
-  head.querySelector('#share').onclick = ()=>{ saveHash(); copyText(location.href,'#share'); };
+  head.querySelector('#share').onclick = async ()=>{ copyText(await linkForNow(), '#share'); };
   head.querySelector('#json').onclick = ()=>{ copyText(JSON.stringify(S,null,1),'#json'); };
   head.querySelector('#collapse').onclick = collapseAll;
   head.querySelector('#undo').onclick = ()=>histGo(-1);
