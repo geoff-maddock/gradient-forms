@@ -20,6 +20,7 @@ uniform float uMRoll, uMSwirl, uMRipple, uMRippleF, uMKal, uMZoom, uMHue, uMBrig
 uniform vec2 uMPan;
 uniform float uTransp, uMatte;
 uniform vec2 uJitter;   // sub-pixel sample offset (anti-aliasing passes); zero for a normal frame
+uniform float uSingleTr, uOpaqueOut;   // single-pass transparency (3D scenes without their own background)
 #define PI 3.14159265359
 #define TAU 6.28318530718
 float T;
@@ -59,6 +60,15 @@ mat3 axisRot(vec3 ax, float a){
 }
 float hash11(float p){ p=fract(p*.1031+uSeed*.0137); p*=p+33.33; p*=p+p; return fract(p); }
 float hash12(vec2 p){ vec3 p3=fract(vec3(p.xyx)*.1031+uSeed*.0173); p3+=dot(p3,p3.yzx+33.33); return fract((p3.x+p3.y)*p3.z); }
+// brightness motion, invert and grain: the last steps before output, shared by both mains
+vec3 finishColor(vec3 c, vec2 fc){
+  c *= 1. + uMBright;
+  if(uInvert > .5){
+    bool inv = uInvert < 1.5 || (uInvert < 2.5 ? fc.x < uRes.x*.5 : fc.x >= uRes.x*.5);
+    if(inv) c = 1. - clamp(c, 0., 1.);
+  }
+  return c + (hash12(gl_FragCoord.xy + fract(uTime*7.13)*311.) - .5)*uGrain;   // unjittered, so grain survives averaging
+}
 float hash13(vec3 p3){ p3=fract(p3*.1031+uSeed*.0191); p3+=dot(p3,p3.zyx+31.32); return fract((p3.x+p3.y)*p3.z); }
 vec3 hash33(vec3 p3){ p3=fract(p3*vec3(.1031,.1030,.0973)+uSeed*.011); p3+=dot(p3,p3.yxz+33.33); return fract((p3.xxy+p3.yxx)*p3.zyx); }
 float vnoise3(vec3 x){
@@ -152,6 +162,7 @@ void main(){
 #else
   col = background(fc/uRes);
 #endif
+  float cover = 0.;   // 1 where the ray hit a surface (the background can't show through)
   float t = max(0., dist-6.), hit = -1., minD = 1e9, tmax = dist + FAR;
 #ifdef SCENE_GLOW
   float glowAcc = 0.;
@@ -169,6 +180,7 @@ void main(){
     t += d*STEP; if(t > tmax) break;
   }
   if(hit > 0.){
+    cover = 1.;
     vec3 p = ro + rd*hit; gMarchT = hit; vec3 n = calcNormal(p); vec3 m = map(p);
 #ifdef CUSTOM_SHADE
     col = sceneShade(p, n, rd, m);
@@ -195,13 +207,17 @@ void main(){
 #ifdef SCENE_GLOW_CUSTOM
   col += gGlowSum;
 #endif
-  col *= 1. + uMBright;
-  if(uInvert > .5){
-    bool inv = uInvert < 1.5 || (uInvert < 2.5 ? fc.x < uRes.x*.5 : fc.x >= uRes.x*.5);
-    if(inv) col = 1. - clamp(col, 0., 1.);
+  vec3 a = clamp(finishColor(col, fc), 0., 1.);
+  if(uSingleTr > .5){
+    // transparent background in one pass: col was drawn over black (uMatte = 0); the same pixel over
+    // white differs only where no surface was hit. Alpha and premultiplied colour then follow exactly
+    // as in the two-pass matte (MATTE_FS), without rendering the scene twice.
+    vec3 b = clamp(finishColor(col + (1. - cover), fc), 0., 1.);
+    float al = clamp(1. - dot(b - a, vec3(1./3.)), 0., 1.);
+    fragColor = vec4(min(a, vec3(al)), uOpaqueOut > .5 ? 1. : al);
+    return;
   }
-  col += (hash12(gl_FragCoord.xy + fract(uTime*7.13)*311.) - .5)*uGrain;   // unjittered, so grain survives averaging
-  fragColor = vec4(clamp(col,0.,1.), 1.);
+  fragColor = vec4(a, 1.);
 }
 `;
 
@@ -210,14 +226,7 @@ void main(){
   T = uPhase*TAU;
   vec2 fc = gl_FragCoord.xy + uJitter;
   vec2 uv = motionUV((2.*fc - uRes)/uRes.y);
-  vec3 col = image(uv/uZoom);
-  col *= 1. + uMBright;
-  if(uInvert > .5){
-    bool inv = uInvert < 1.5 || (uInvert < 2.5 ? fc.x < uRes.x*.5 : fc.x >= uRes.x*.5);
-    if(inv) col = 1. - clamp(col, 0., 1.);
-  }
-  col += (hash12(gl_FragCoord.xy + fract(uTime*7.13)*311.) - .5)*uGrain;   // unjittered, so grain survives averaging
-  fragColor = vec4(clamp(col,0.,1.), 1.);
+  fragColor = vec4(clamp(finishColor(image(uv/uZoom), fc), 0., 1.), 1.);
 }
 `;
 
