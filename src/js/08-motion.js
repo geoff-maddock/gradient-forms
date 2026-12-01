@@ -264,9 +264,9 @@ const MOTION_DEFS = {
     'Punch | m.zoom kick 8 .06; m.bright kick 8 .12',
     'Glitch storm | p.glitch swell 2 .2; m.panX step 16 .02',
     'Drift | p.slide sin 1 .4; m.roll sin 1 .05',
-    'Strobe | m.bright gate 8 .25',
+    'Flicker | m.bright gate 8 .2; p.burst square 8 12',
     'Scramble | m.panX step 8 .08; m.roll step 8 .08; m.pixel gate 4 .01',
-    'Shard sweep | p.shardLen sin 2 .3; p.shardWidth sin 4 .04',
+    'Kaleido turn | m.roll ramp 1 6.2832; p.kaleidoSize sin 2 .2; p.contourWarp swell 1 .4',
   ],
   textEcho:[
     'Fan sweep | p.angle sin 1 .1',

@@ -169,11 +169,12 @@ const VARIANTS = {
     {n:'Spiral spikes', p:{twist:1.4,spinCycles:1,fold:5,lobes:5,lobeIn:.15,rings:10,gamma:.7,jag:.7,flowCycles:-2,beats:0}, pal:['#fff1c1','#1a0300']},
   ],
   cutup:[
-    {n:'Chrome shards', p:{shards:32,shardLen:1.5,shardWidth:.14,shardShade:.9,panels:3,stripes:0,band:0,mirror:1,glitch:.05,blocks:.12,rings:2,dots:0,punch:.2}, pal:['#ffffff','#bdbdc4','#6e6e78','#1a1a1f','#e8e8ee','#000000']},
-    {n:'Mint HUD', p:{rings:6,dots:3,shards:5,panels:6,stripes:.2,band:.12,lineW:.003,glitch:.06}, pal:['#8dffc1','#c9c9d1','#ff5fa8','#2b3cff','#f2f2f5','#1b1b20']},
-    {n:'Hot pink glitch', p:{cuts:12,glitch:.3,glitchRows:70,glitchRate:4,blocks:.65,blockSize:.025,flash:1,shards:8}, pal:['#ff2e97','#ffd1ea','#7dffb8','#0d0d12','#ff7ac2','#ffffff']},
-    {n:'Poster yellow', p:{band:.42,stripes:.5,stripeFreq:30,panels:5,panelSize:.7,shards:10,shardSpin:1,rings:2}, pal:['#fff200','#ff3fa4','#7b6cff','#1d1d22','#ffffff','#2a4bff']},
-    {n:'Slow drift', p:{cuts:2,slide:.9,punch:0,glitch:.03,blocks:.15,shards:6,panels:9}, g:{loop:12}},
+    {n:'Chrome shards', p:{shards:32,shardLen:1.5,shardWidth:.14,shardShade:.9,panels:4,stripes:0,hatch:.35,band:0,mirror:1,glitch:.05,blocks:.12,rings:2,dots:0,punch:.2,
+      grad:1,contours:14,contourWarp:.7,burst:10,discs:1,boxes:0,streaks:2,icons:0,text:1}, pal:['#ffffff','#bdbdc4','#6e6e78','#1a1a1f','#e8e8ee','#000000']},
+    {n:'Mint HUD', p:{rings:6,dots:3,shards:5,panels:6,stripes:.2,hatch:.3,band:.12,lineW:.003,glitch:.06,traces:8,text:5,icons:1,discs:2,boxes:0,arches:0}, pal:['#8dffc1','#c9c9d1','#ff5fa8','#2b3cff','#f2f2f5','#1b1b20']},
+    {n:'Hot pink glitch', p:{cuts:12,glitch:.3,glitchRows:70,glitchRate:4,blocks:.65,blockSize:.025,flash:1,shards:8,split:3,arches:4,text:3,grad:.6,boxes:0}, pal:['#ff2e97','#ffd1ea','#7dffb8','#0d0d12','#ff7ac2','#ffffff']},
+    {n:'Poster yellow', p:{band:.42,stripes:.5,stripeFreq:30,panels:5,panelSize:.7,shards:10,shardSpin:1,rings:2,chevrons:6,boxes:3,burst:20,crenel:.05,discs:2,grad:.5}, pal:['#fff200','#ff3fa4','#7b6cff','#1d1d22','#ffffff','#2a4bff']},
+    {n:'Kaleido bloom', p:{kaleido:8,kaleidoSize:.75,discs:5,grad:.9,crenel:.06,text:2,shards:4,panels:4,stripes:.2,band:0,boxes:2,streaks:0,glitch:.04,blocks:.1,traces:1,slide:.6}, pal:['#2b2b30','#b6ff3b','#f4ffc8','#2f4bff','#7dffb0','#2b2b30']},
   ],
 };
 const BANKS = {}, VIS_ORDER = [];
