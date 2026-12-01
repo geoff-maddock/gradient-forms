@@ -268,6 +268,14 @@ const MOTION_DEFS = {
     'Scramble | m.panX step 8 .08; m.roll step 8 .08; m.pixel gate 4 .01',
     'Kaleido turn | m.roll ramp 1 6.2832; p.kaleidoSize sin 2 .2; p.contourWarp swell 1 .4',
   ],
+  sigil:[
+    'Grow | p.bladeLen sin 1 .2; p.spineLen sin 1 .1',
+    'Melt wave | p.melt swell 2 .08',
+    'Pulse | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Turn | m.roll ramp 1 6.2832',
+    'Serrate | p.barbs sin 2 .3; p.bend sin 1 .3',
+    'Echo ripple | p.echo step 4 4; p.echoGap sin 2 .01',
+  ],
   textEcho:[
     'Fan sweep | p.angle sin 1 .1',
     'Accordion | p.spacing sin 2 .25',
