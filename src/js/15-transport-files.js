@@ -35,7 +35,7 @@ function fileBase(){
   return parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'gradient-forms';
 }
 function savePNG(){
-  draw(phase, performance.now()/1000);
+  renderFrame(phase, performance.now()/1000, {samples: 8});   // anti-aliased still
   canvas.toBlob(b=>saveFile(fileBase()+'.png', b), 'image/png');
 }
 document.getElementById('png').onclick = savePNG;
