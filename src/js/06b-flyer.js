@@ -399,7 +399,7 @@ function flyerBlast(ctx, W, H, p, f, A){
 const GLYPHS = '01#$%&*+<>/\\=:;{}[]ABCDEFXZ0123456789';   // ASCII only: every monospace font has these
 function flyerTerminal(ctx, W, H, p, f, A){
   A = A || FLYER_NO_ASSETS;
-  const s = Math.min(W, H*.8)/1000, m = Math.max(24*s, W*.045), x0 = m + 34*s, mw = W - 2*x0;
+  const s = Math.min(W, H*.8)/1000, m = Math.max(24*s, Math.min(W, H)*.045), x0 = m + 34*s, mw = W - 2*x0;   // the margin follows the short side, so wide frames keep the title bar clear
   const green = '#39ff14', amber = '#ffb000', dim = 'rgba(57,255,20,.55)';
   ctx.fillStyle = 'rgba(0,10,2,.62)'; ctx.fillRect(0, 0, W, H);
   // falling glyphs: each column falls a whole number of screens per loop
@@ -430,7 +430,7 @@ function flyerTerminal(ctx, W, H, p, f, A){
     const g = fhead(A, i, W/2, mw, Math.min(118*s, H*.074), 24*s, 'right'), logo = A.logo(i), size = ffit(ctx, up(hd.name), 'Press Start 2P', 76*s, g.nw*.92);
     const b = logo ? flogoBox(A, logo, g.nw*.8, Math.min(size*1.7, H*.1)) : null, half = b ? b.h/2 : size*.5;
     return {g, b, up: Math.max(half, g.ph/2 + 16*s), down: Math.max(half + (hd.tag ? 40*s : 0), g.ph/2 + 10*s)};
-  }), ys = frows(A, geo, .24, .345, H, .19, .43);
+  }), ys = frows({fit: true}, geo, .24, .345, H, .19, .43);   // always by real heights: the fixed spread crowds a logo and its tag in short frames
   heads.forEach((hd, i)=>{
     const y = ys[i], name = up(hd.name), logo = A.logo(i), photo = A.photo(i), g = geo[i].g;
     const n = cleared ? 0 : Math.min(name.length, Math.max(0, shown)); shown -= name.length;
