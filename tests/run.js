@@ -994,6 +994,33 @@ const zipTests = (async () => {
   ok(/clearColor\(0, 0, 0, recording && recording\.alpha \? 0 : 1\)/.test(fnSource('drawStack')), 'layers start from transparent, not black, in alpha mode');
 })();
 
+/* Shape visualizer (#59) */
+section('shape');
+{
+  const sc = R.SCENES.shape, g = sc.glsl;
+  ok(sc && sc.kind === '2d' && R.groupOf('shape') === 'layer', 'Shape is a 2D layer tool');
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'shape')).join() === 'circle,ring,polygon,star,line,cross,rounded square', 'shapes: circle, ring, polygon, star, line, cross, rounded square');
+  ok(opts(sc.params.find(d => d[0] === 'repeat')).join() === 'single,grid,radial', 'repeats: single, grid, radial');
+  ok(['outline', 'width', 'soft', 'glow', 'sides', 'cols', 'rows', 'count', 'radius', 'stagger', 'colStep'].every(id => sc.params.some(d => d[0] === id)), 'fill / outline, soft edge, glow, grid and radial controls, stagger and colour step');
+  // seamless loop: every motion turns a whole number of times (floor(x + .5)) per loop
+  for (const id of ['spin', 'ringSpin', 'pulseCycles', 'orbitCycles']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === R.SCENES.gradField.params.find(p => p[0] === 'spin')[6], `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  ok(/T\*spin/.test(g) && /T\*floor\(u_ringSpin \+ \.5\)/.test(g) && /T\*pc - o/.test(g) && /T\*oc - o/.test(g), 'all motion runs on T times a whole count');
+  ok(/o = u_stagger\*TAU\*i\/N/.test(g), 'stagger is a phase offset by repeat index');
+  ok(/pal\(u_offset \+ i\*u_colStep/.test(g), 'colour comes from the palette by repeat index');
+  // transparent by default, and it can be
+  ok(sc.bg === true && /background\(gl_FragCoord\.xy\/uRes\)/.test(g), 'Shape draws over background(), so it can be transparent');
+  ok(R.BANKS.shape.every(p => p.bg.mode === 2), 'every Shape preset has a transparent background');
+  ok(R.BANKS.shape.length === 6 && R.MOTION_DEFS.shape.length === 6, 'six presets and six motion sets');
+  ok(/for\(int j = 0; j < 64; j\+\+\)/.test(g) && sc.params.find(d => d[0] === 'cols')[3] * sc.params.find(d => d[0] === 'rows')[3] <= 64 && sc.params.find(d => d[0] === 'count')[3] <= 64, 'the repeat loop covers the largest grid and ring');
+  ok(Object.values(sc.groups).every(gname => /PARAM_GROUPS = \[[^\]]*'/.test(script) && script.match(/PARAM_GROUPS = \[([^\]]*)\]/)[1].includes(`'${gname}'`)), 'every slider group Shape names is shown in the panel');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'shape')), 'a starter scene layers Shape over another visualizer');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
