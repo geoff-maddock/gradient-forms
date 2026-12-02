@@ -197,6 +197,13 @@ const VARIANTS = {
     {n:'Liquid noise', p:{shape:4,scale:1.2,warp:.35,warpScale:1.2,warpCycles:1,flow:1}, pal:['#03071e','#3a86ff','#8338ec','#ff006e','#ffbe0b']},
     {n:'Spotlight mask', p:{shape:1,scale:1.4,falloff:.45,falloffSoft:.7,fade:.4,orbit:.35,orbitCycles:1,flow:1}, pal:['#ffffff','#9be7ff','#ff9be0']},
   ],
+  shape:[
+    {n:'Dot grid', p:{shape:0,repeat:1,cols:5,rows:8,spacing:.2,size:.06,pulse:.7,pulseCycles:1,stagger:1,spin:0,glow:0,colStep:.04}, g:{palCycles:0}, pal:['#f72585','#7209b7','#3a0ca3','#4cc9f0']},
+    {n:'Triangle ring', p:{shape:2,sides:3,repeat:2,count:12,radius:.4,size:.09,round:.2,face:1,ringSpin:1,spin:0,pulse:0,glow:.2,colStep:.0833}, pal:['#ffbe0b','#fb5607','#ff006e','#8338ec','#3a86ff']},
+    {n:'Ripple rings', p:{shape:1,repeat:2,count:6,radius:0,size:.34,thick:.02,pulse:1,pulseCycles:1,stagger:1,spin:0,glow:.25,glowSize:.05,colStep:.1667}, pal:['#00f5d4','#00bbf9','#9b5de5','#f15bb5']},
+    {n:'Line burst', p:{shape:4,repeat:2,count:16,radius:.36,size:.11,thick:.016,angle:1.5708,face:1,pulse:.8,pulseCycles:2,stagger:1,spin:0,glow:.3,glowSize:.06,colStep:.0625}, pal:['#ffffff','#9bf6ff','#ffadad']},
+    {n:'Orbiting squares', p:{shape:6,round:.35,outline:1,width:.018,repeat:2,count:6,radius:.3,size:.1,orbit:.08,orbitCycles:2,spin:-1,stagger:1,pulse:0,glow:.4,glowSize:.1,colStep:.1667}, pal:['#e0aaff','#c77dff','#7b2cbf','#ffd60a']},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

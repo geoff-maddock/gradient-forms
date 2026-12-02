@@ -1882,5 +1882,90 @@ vec3 image(vec2 p){
   return col + (hash12(floor(p*uRes.y*.5) + fract(uPhase)*61.) - .5)*u_dither*(3./255.);
 }`
 },
+shape: {
+  name:'Shape', kind:'2d', group:'layer', bg:true,
+  params:[
+    ['shape','Shape: circle · ring · polygon · star · line · cross · rounded square',0,6,1,0,I],
+    ['sides','Sides / star points',3,12,1,5,I], ['size','Size',.02,1.5,.005,.35],
+    ['inner','Star inner radius',.1,1,.005,.45], ['thick','Thickness (ring, line, cross)',.005,.5,.001,.08],
+    ['round','Corner rounding',0,1,.01,.15], ['angle','Angle',-3.14,3.14,.01,0],
+    ['outline','Outline instead of fill',0,1,1,0,B], ['width','Outline width',.002,.2,.001,.02],
+    ['soft','Soft edge',0,.3,.002,0], ['glow','Glow amount',0,2,.01,0], ['glowSize','Glow size',.01,1,.005,.15],
+    ['repeat','Repeat: single · grid · radial',0,2,1,0,I],
+    ['cols','Grid columns',1,8,1,4,I], ['rows','Grid rows',1,8,1,3,I], ['spacing','Grid spacing',.05,2,.005,.5],
+    ['count','Radial count',1,24,1,8,I], ['radius','Radial radius',0,1.5,.005,.6], ['face','Face outward (radial)',0,1,1,1,B],
+    ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
+    ['spin','Rotate turns / loop',-4,4,1,0,I], ['ringSpin','Radial ring turns / loop',-4,4,1,0,I],
+    ['pulse','Pulse amount',0,1,.01,0], ['pulseCycles','Pulse cycles / loop',1,16,1,2,I],
+    ['orbit','Orbit radius',0,1,.005,0], ['orbitCycles','Orbit cycles / loop',-4,4,1,1,I],
+    ['stagger','Stagger across repeats',0,1,.01,0],
+    ['colStep','Colour step per repeat (palette)',0,1,.005,.125], ['offset','Colour offset (palette pos)',0,1,.005,0],
+  ],
+  groups:{repeat:'Layout', cols:'Layout', rows:'Layout', spacing:'Layout', count:'Layout', radius:'Layout', face:'Layout', cx:'Layout', cy:'Layout',
+    spin:'Animation', ringSpin:'Animation', pulse:'Animation', pulseCycles:'Animation', orbit:'Animation', orbitCycles:'Animation', stagger:'Animation',
+    colStep:'Colour & shading', offset:'Colour & shading', soft:'Glow & effects', glow:'Glow & effects', glowSize:'Glow & effects'},
+  glsl: `
+// Shape: a plain shape source for layering, like the shape generators in VJ tools. A circle, ring,
+// polygon, star, line, cross or rounded square, filled or outlined, with a soft edge and a glow,
+// drawn once, in a grid or in a radial ring. Each repeat takes its colour from the palette by index.
+// Everything that moves turns a whole number of times per loop: the shapes rotate, pulse and orbit,
+// the radial ring turns, and Stagger delays those motions from one repeat to the next (a phase
+// offset, so the loop stays seamless). The background is transparent by default.
+// star (or polygon, k = cos(PI/n)): fold into one sector, then the distance to the edge from the
+// outer vertex to the inner one; a vertex points up
+float shpStar(vec2 p, float r, float n, float k){
+  float an = PI/n;
+  float b = mod(atan(p.x, p.y) + an, 2.*an) - an;
+  p = length(p)*vec2(cos(b), abs(sin(b)));
+  vec2 A = vec2(r, 0.), e = k*r*vec2(cos(an), sin(an)) - A, w = p - A;
+  float h = clamp(dot(w, e)/dot(e, e), 0., 1.);
+  return length(w - e*h)*(e.x*w.y - e.y*w.x > 0. ? -1. : 1.);
+}
+float shpBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+float shpDist(vec2 p, float sh, float s){
+  float rr = u_round*s*.5, th = u_thick*.5, n = floor(u_sides + .5);
+  if(sh < .5) return length(p) - s;
+  if(sh < 1.5) return abs(length(p) - s) - th;
+  if(sh < 2.5) return shpStar(p, s - rr, n, cos(PI/n)) - rr;
+  if(sh < 3.5) return shpStar(p, s - rr, n, u_inner) - rr*.5;
+  if(sh < 4.5) return length(vec2(p.x - clamp(p.x, -s, s), p.y)) - th;
+  if(sh < 5.5){ float r = min(rr, th); return min(shpBox(p, vec2(s, th) - r), shpBox(p, vec2(th, s) - r)) - r; }
+  float r = min(u_round, 1.)*s; return shpBox(p, vec2(s - r)) - r;
+}
+vec3 image(vec2 p){
+  float sh = floor(u_shape + .5), rep = floor(u_repeat + .5);
+  float cols = floor(u_cols + .5), rows = floor(u_rows + .5), cnt = floor(u_count + .5);
+  float N = rep < .5 ? 1. : rep < 1.5 ? cols*rows : cnt;
+  float spin = floor(u_spin + .5), pc = floor(u_pulseCycles + .5), oc = floor(u_orbitCycles + .5);
+  float px = length(fwidth(p))*.7 + 1e-5;
+  vec3 col = background(gl_FragCoord.xy/uRes), glow = vec3(0.);
+  p -= vec2(u_cx, u_cy);
+  for(int j = 0; j < 64; j++){
+    float i = float(j);
+    if(i >= N) break;
+    float o = u_stagger*TAU*i/N;              // this repeat's delay, as a phase
+    vec2 c = vec2(0.);
+    float a = u_angle + T*spin + (spin != 0. ? o*sign(spin) : 0.);
+    if(rep > .5 && rep < 1.5){
+      float ix = mod(i, cols), iy = floor(i/cols);
+      c = (vec2(ix, iy) - .5*vec2(cols - 1., rows - 1.))*u_spacing*vec2(1., -1.);
+    } else if(rep > 1.5){
+      float ra = TAU*i/N + T*floor(u_ringSpin + .5);
+      c = u_radius*vec2(sin(ra), cos(ra));
+      if(u_face > .5) a -= ra;            // ra runs clockwise from the top
+    }
+    c += u_orbit*vec2(cos(T*oc - o), sin(T*oc - o));
+    float s = u_size*max(.02, 1. + u_pulse*.5*sin(T*pc - o));
+    vec2 q = rot(a)*(p - c);
+    float d = shpDist(q, sh, s);
+    if(u_outline > .5) d = abs(d) - u_width*.5;
+    vec3 ci = pal(u_offset + i*u_colStep + uPhase*uPalCycles);
+    float cov = 1. - smoothstep(-px - u_soft, px + u_soft, d);
+    col = mix(col, ci, cov);
+    if(u_glow > 0.) glow += ci*u_glow*exp(-max(d, 0.)/u_glowSize)*(1. - cov);
+  }
+  return col + glow;
+}`
+},
 };
 

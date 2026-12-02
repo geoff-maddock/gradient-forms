@@ -211,5 +211,11 @@ const PRESETS = [
      orbit:0,orbitCycles:1,warp:0,warpScale:1.5,warpCycles:1,falloff:0,falloffSoft:.6,fade:0,dither:.5},
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#ff4d8d','#ffb36b','#5ad1c8','#3b4bd8']},
-  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}}, {name:'Spinning star', scene:'shape',
+  p:{shape:3,sides:5,size:.42,inner:.45,thick:.08,round:.1,angle:0,outline:0,width:.02,soft:0,glow:.35,glowSize:.12,
+     repeat:0,cols:4,rows:3,spacing:.5,count:8,radius:.6,face:1,cx:0,cy:0,spin:1,ringSpin:0,pulse:.2,pulseCycles:2,
+     orbit:0,orbitCycles:1,stagger:0,colStep:.125,offset:0},
+  g:{loop:8,palCycles:1,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#ff2e88','#ffd166','#06d6a0','#4cc9f0']},
+  bg:{mode:2,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];

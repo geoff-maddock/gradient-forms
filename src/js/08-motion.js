@@ -292,6 +292,14 @@ const MOTION_DEFS = {
     'Turn | m.roll ramp 1 6.2832',
     'Band steps | p.bands step 4 4; p.bias sin 1 .4',
   ],
+  shape:[
+    'Breathe | p.size sin 2 .06',
+    'Turn | m.roll ramp 1 6.2832',
+    'Spread | p.spacing sin 1 .08; p.radius sin 1 .12',
+    'Kick | p.size kick 4 .05; m.bright kick 4 .06',
+    'Glow pulse | p.glow swell 4 .5',
+    'Point steps | p.sides step 4 3; p.inner sin 1 .15',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

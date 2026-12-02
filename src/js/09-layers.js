@@ -71,6 +71,9 @@ const SCENE_DEFS = [
   {name:'Spotlit vortex', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'gradField', preset:5, blend:5, key:0, opacity:.85}]},
+  {name:'Ripple rings', layers:[
+    {vis:'petalVortex', preset:0, ...BOTTOM},
+    {vis:'shape', preset:3, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
