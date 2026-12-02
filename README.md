@@ -2,8 +2,10 @@
 
 An offshoot of Gradient Forms for animated show flyers. Your line-up is set as moving type over a looping visual, and the type goes into every PNG, MP4, WebM and GIF export. The **Flyer** tab has four ready-made looks (Signal corruption, Hypno vortex, Birthday blast, Terminal waveform) and the show details, which are saved in this browser. Set the poster shape with the aspect menu: 4:5 for a feed post, 9:16 for a story, or 1:1. Export at 1350 px for 1080 × 1350.
 
-- `src/js/06b-flyer.js`: the details, the four type layouts (each a pure function of a 2D context, the frame size and the loop phase), and the looks.
-- `src/js/12c-flyer-overlay.js`: draws the layout into a canvas and lays it over each frame in `draw()`; also the Flyer tab.
+Each headliner can have a logo, which replaces the name, and a photo, which sits beside it. Each look treats them its own way (a glitch duotone, a round sticker, a polaroid, green pixels). Choose them under **Images** on the Flyer tab, where they're saved in this browser. You can also publish a `show-pack.json` beside the page with default pictures: `{"images": {"logo0": "data:image/png;base64,...", "photo0": ..., "photo1": ...}}`, where the slots are `logo0`–`logo3` and `photo0`–`photo3` in headliner order. A show pack holds artists' pictures, so it's gitignored and never committed to this public repo.
+
+- `src/js/06b-flyer.js`: the details, the four type layouts (each a pure function of a 2D context, the frame size, the loop phase and the images), and the looks.
+- `src/js/12c-flyer-overlay.js`: draws the layout into a canvas and lays it over each frame in `draw()`; loads the images and the show pack; and builds the Flyer tab.
 
 Everything below is inherited from Gradient Forms.
 

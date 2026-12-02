@@ -28,6 +28,53 @@ function loadFlyerFonts(){
 if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', ()=>{ flyerGen++; requestDraw(); });
 const flyerFontsOrTimeout = ms => Promise.race([loadFlyerFonts(), new Promise(r => setTimeout(r, ms))]);
 
+/* headliner logos and photos: data URLs decoded once into images; the layouts get them through `flyerAssets` */
+const flyerImgs = new Map();   // data URL -> {img, ok, p}
+function flyerImg(url){
+  if(!url) return null;
+  let e = flyerImgs.get(url);
+  if(!e){
+    e = {img: new Image(), ok: false};
+    e.p = new Promise(res => { e.img.onload = ()=>{ e.ok = true; flyerGen++; requestDraw(); res(); }; e.img.onerror = ()=>res(); });
+    e.img.src = url; flyerImgs.set(url, e);
+  }
+  return e.ok ? e.img : null;
+}
+const flyerAssets = {
+  logo: i => flyerImg(flyerImageUrl('logo' + i)),
+  photo: i => flyerImg(flyerImageUrl('photo' + i)),
+  mk: (w, h)=>{ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; },
+  cache: new WeakMap(),
+};
+// exports wait for the slots in use to decode (briefly), like the fonts
+function flyerImagesOrTimeout(ms){
+  const ps = [];
+  for(let i = 0; i < 4; i++) for(const k of ['logo', 'photo']){ const u = flyerImageUrl(k + i); if(u){ flyerImg(u); ps.push(flyerImgs.get(u).p); } }
+  return Promise.race([Promise.all(ps), new Promise(r => setTimeout(r, ms))]);
+}
+/* the show pack: show-pack.json published beside the page carries the default images ({images: {logo0: dataURL, ...}}),
+   so the artists' pictures live with the artifact and not in the public repo. Opened from a file, there is none. */
+function loadShowPack(){
+  if(typeof fetch !== 'function' || location.protocol === 'file:') return Promise.resolve();
+  return fetch('show-pack.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(j => {
+    if(!j || typeof j.images !== 'object') return;
+    for(const [k, v] of Object.entries(j.images)) if(FLYER_SLOT.test(k) && typeof v === 'string' && SAFE_IMAGE.test(v)) FLYER_PACK.images[k] = v;
+    flyerGen++; requestDraw();
+    if(curTab() === 'flyer' && document.getElementById('flImages')) buildPanel();   // show the pack's pictures in the picker
+  }).catch(()=>{});
+}
+// a picked file becomes a modest data URL: logos keep transparency (PNG), photos go to JPEG
+async function flyerImageFile(f, kind){
+  const url = URL.createObjectURL(f);
+  try{
+    const img = await new Promise((res, rej)=>{ const i = new Image(); i.onload = ()=>res(i); i.onerror = ()=>rej(new Error('not an image this browser can read')); i.src = url; });
+    const max = kind === 'logo' ? 800 : 640, w = img.naturalWidth || max, h = img.naturalHeight || max, k = Math.min(1, max/Math.max(w, h));
+    const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w*k)); cv.height = Math.max(1, Math.round(h*k));
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    return kind === 'logo' ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', .85);
+  } finally { URL.revokeObjectURL(url); }
+}
+
 // lay the flyer over what draw() just put in OUT_FB (never over Overview tiles or thumbnails)
 function drawFlyerOverlay(ph){
   if(!flyerActive() || VIEW) return;
@@ -44,7 +91,7 @@ function drawFlyerOverlay(ph){
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, flyerTex);
   if(key !== flyerKey){
     flyerCtx.setTransform(1, 0, 0, 1, 0, 0); flyerCtx.clearRect(0, 0, w, h);
-    try{ drawFlyer(flyerCtx, w, h, ph, FLYER); }catch(e){ console.warn('flyer layout failed', e); }
+    try{ drawFlyer(flyerCtx, w, h, ph, FLYER, flyerAssets); }catch(e){ console.warn('flyer layout failed', e); }
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, flyerCv);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -96,5 +143,35 @@ function buildFlyerSection(){
     `<div class="btns"><button id="flReset" title="Back to the details this flyer shipped with">Reset details</button></div>`;
   for(const [k] of FLYER_FIELDS){ const el = det.querySelector('#fl_' + k); el.oninput = ()=>{ FLYER.fields[k] = el.value; flyerChanged(); }; }
   det.querySelector('#flReset').onclick = b => confirmDelete(b.currentTarget, ()=>{ FLYER.fields = Object.assign({}, FLYER_DEFAULT); flyerChanged(); buildPanel(); });
+  buildFlyerImages();
+}
+/* Images: a logo (set in place of the name) and a photo (beside it) for each headliner */
+function buildFlyerImages(){
+  const sec = section('Images', true), heads = flyerHeads(Object.assign({}, FLYER_DEFAULT, FLYER.fields));
+  const slot = (k, i, label)=>{
+    const u = flyerImageUrl(k + i), own = typeof FLYER.images[k + i] === 'string';
+    return `<div class="flyerImg" data-slot="${k + i}"><div class="flyerThumb ${k}">${u ? `<img src="${u}" alt="">` : '<span>none</span>'}</div>
+      <div class="btns"><button data-pick="${k + i}" title="Choose an image file">${u ? 'Change' : 'Add'} ${label}…</button>${u ? `<button data-drop="${k + i}" title="Show no ${label} for this headliner">×</button>` : ''}${own && FLYER_PACK.images[k + i] ? `<button data-pack="${k + i}" title="Back to the show pack's ${label}">Pack</button>` : ''}</div></div>`;
+  };
+  sec.id = 'flImages';
+  sec.innerHTML = `<div class="hint">A logo is set in place of the headliner's name; a photo sits beside it, treated to match the look.</div>` +
+    (heads.length ? heads.map((h, i)=>`<div class="flyerHead"><div class="flyerHeadName">${esc(h.name)}</div>${slot('logo', i, 'logo')}${slot('photo', i, 'photo')}</div>`).join('') : '<div class="hint">Add headliners under Show details first.</div>') +
+    `<label class="flyerOn"><input type="checkbox" id="flLogos" ${FLYER.useLogos ? 'checked' : ''}> Use logos</label>
+    <label class="flyerOn"><input type="checkbox" id="flPhotos" ${FLYER.usePhotos ? 'checked' : ''}> Show photos</label>
+    <div class="hint" id="flImgMsg"></div><input type="file" id="flImgIn" accept="image/*" hidden>`;
+  const input = sec.querySelector('#flImgIn'), msg = sec.querySelector('#flImgMsg');
+  let target = null;
+  const set = (k, v)=>{ if(v === undefined) delete FLYER.images[k]; else FLYER.images[k] = v; flyerGen++; if(!saveFlyer()) msg.textContent = 'That image is too big to keep after a reload; it’s used for now.'; requestDraw(); buildPanel(); };
+  sec.querySelectorAll('[data-pick]').forEach(b => b.onclick = ()=>{ target = b.dataset.pick; input.value = ''; input.click(); });
+  sec.querySelectorAll('[data-drop]').forEach(b => b.onclick = ()=>set(b.dataset.drop, ''));
+  sec.querySelectorAll('[data-pack]').forEach(b => b.onclick = ()=>set(b.dataset.pack, undefined));
+  input.onchange = async ()=>{
+    const f = input.files[0]; if(!f || !target) return;
+    try{ set(target, await flyerImageFile(f, target.startsWith('logo') ? 'logo' : 'photo')); }
+    catch(e){ msg.textContent = 'Couldn’t use that file (' + e.message + ').'; }
+  };
+  sec.querySelector('#flLogos').onchange = e=>{ FLYER.useLogos = e.target.checked; flyerChanged(); };
+  sec.querySelector('#flPhotos').onchange = e=>{ FLYER.usePhotos = e.target.checked; flyerChanged(); };
 }
 loadFlyerFonts();
+loadShowPack();

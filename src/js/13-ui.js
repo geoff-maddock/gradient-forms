@@ -79,7 +79,7 @@ function sliderRow(def, obj, onChange){
 }
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
 const PANEL_TABS = [['flyer', 'Flyer'], ['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live']];
-const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Live': 'live', 'Transitions': 'live'};
+const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Live': 'live', 'Transitions': 'live'};
 const tabOf = title => TAB_OF[title] || 'look';
 const curTab = () => PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'flyer';
 function setTab(t){
