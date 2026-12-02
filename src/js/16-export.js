@@ -61,7 +61,7 @@ function fmtBytes(b){ return b > 1e6 ? (b/1e6).toFixed(b>1e8?0:1)+' MB' : Math.r
 function buildExportDialog(){
   const plan = exportPlan(), gif = EXP.format==='gif', png = EXP.format==='png';
   const cur = gif ? EXP.gifLong : EXP.long;   // the current size is always listed, so the menu shows what will be exported
-  const sizes = [...new Set((gif ? [240,320,360,400,480,540,640,720,800] : [480,720,960,1280,1440,1920,2160,2560,3840]).concat(cur))].sort((a, b)=>a - b);
+  const sizes = [...new Set((gif ? [240,320,360,400,480,540,640,720,800] : [480,720,960,1280,1350,1440,1920,2160,2560,3840]).concat(cur))].sort((a, b)=>a - b);
   const sizeOpts = sizes.map(L=>{ const s = S.aspect<=1 ? {w:even(L*S.aspect),h:even(L)} : {w:even(L),h:even(L/S.aspect)}; return `<option value="${L}" ${L===(gif?EXP.gifLong:EXP.long)?'selected':''}>${s.w} × ${s.h}</option>`; }).join('');
   const fpsList = gif ? [10,12,15,20,25,30] : [24,25,30,50,60];
   const estBytes = gif ? plan.w*plan.h*plan.total*gifBytesPerPx[EXP.dither] : png ? plan.w*plan.h*plan.total*pngBytesPerPx[alphaExport().on ? 'alpha' : 'opaque'] : EXP.mbps*1e6/8*plan.seconds;
@@ -139,6 +139,7 @@ async function startExport(){
   try{
     const need = plan.sequence ? plan.scenes : scenesInUse();
     if(need.some(id => !progCache[id] && !progFailed[id])){ setProgress(0, 'Compiling shaders…'); await waitForPrograms(need); }
+    if(flyerActive()) await flyerFontsOrTimeout(4000);   // the flyer's web fonts, so frame 1 isn't set in a fallback
     canvas.width = plan.w; canvas.height = plan.h;
     if(fmt==='gif'){ grainOverride = 0; blob = await encodeGif(plan); }
     else if(fmt==='png'){ grainOverride = 0; blob = await encodePngSequence(plan); }   // grain would speckle the transparent areas

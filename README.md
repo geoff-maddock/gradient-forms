@@ -1,4 +1,13 @@
-# Gradient Forms
+# Gradient Flyers
+
+An offshoot of Gradient Forms for animated show flyers. Your line-up is set as moving type over a looping visual, and the type goes into every PNG, MP4, WebM and GIF export. The **Flyer** tab has four ready-made looks (Signal corruption, Hypno vortex, Birthday blast, Terminal waveform) and the show details, which are saved in this browser. Set the poster shape with the aspect menu: 4:5 for a feed post, 9:16 for a story, or 1:1. Export at 1350 px for 1080 × 1350.
+
+- `src/js/06b-flyer.js`: the details, the four type layouts (each a pure function of a 2D context, the frame size and the loop phase), and the looks.
+- `src/js/12c-flyer-overlay.js`: draws the layout into a canvas and lays it over each frame in `draw()`; also the Flyer tab.
+
+Everything below is inherited from Gradient Forms.
+
+## Gradient Forms
 
 Seamlessly looping WebGL2 visualizers coloured by cyclic gradients: 35 visualizers (raymarched forms, 2D patterns and text), 6 presets and 6 motion sets each, layering with crossfades, a sequencer, live mode (clean output, a projector window, MIDI learn), and frame-exact MP4 / WebM / GIF / PNG-sequence export. The output is a single self-contained HTML file.
 

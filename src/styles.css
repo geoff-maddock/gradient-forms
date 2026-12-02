@@ -235,3 +235,12 @@ body.live #stage{padding:0;background:#000;cursor:none}
 .row.mode:has(.seg) label{grid-column:1/-1;margin-bottom:-3px}
 .row.mode select{width:100%}
 
+/* Flyer tab (Gradient Flyers) */
+.flyerLooks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.flyerLooks button{text-align:left;padding:7px 8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flyerLooks button.on{background:#2c3550;border-color:#4a5a88}
+.flyerOn{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:6px 0}
+.flyerField{display:flex;flex-direction:column;gap:3px;margin:0 0 8px}
+.flyerField label{color:var(--muted);font-size:12px}
+.flyerField input,.flyerField textarea{width:100%;box-sizing:border-box;background:#0f1320;color:inherit;border:1px solid #2a3350;border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px}
+.flyerField textarea{resize:vertical;min-height:52px}
