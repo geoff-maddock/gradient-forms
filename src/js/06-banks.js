@@ -27,6 +27,7 @@ const BGS = {
   white:{mode:0,c0:'#f4f2ee',c1:'#e6e2da'}, lilac:{mode:0,c0:'#e6dcff',c1:'#cfc0f5'},
   sky:{mode:0,c0:'#cfe8ff',c1:'#8fb8e8'}, warm:{mode:0,c0:'#ffe2c4',c1:'#f2b48c'},
   deep:{mode:0,c0:'#1a0630',c1:'#04010a'}, fromPal:{mode:1,c0:'#000000',c1:'#000000',shift:.4,cycles:1},
+  clear:{mode:2,c0:'#000000',c1:'#000000'},   // transparent
 };
 const VARIANTS = {
   flower:[
@@ -203,6 +204,13 @@ const VARIANTS = {
     {n:'Ripple rings', p:{shape:1,repeat:2,count:6,radius:0,size:.34,thick:.02,pulse:1,pulseCycles:1,stagger:1,spin:0,glow:.25,glowSize:.05,colStep:.1667}, pal:['#00f5d4','#00bbf9','#9b5de5','#f15bb5']},
     {n:'Line burst', p:{shape:4,repeat:2,count:16,radius:.36,size:.11,thick:.016,angle:1.5708,face:1,pulse:.8,pulseCycles:2,stagger:1,spin:0,glow:.3,glowSize:.06,colStep:.0625}, pal:['#ffffff','#9bf6ff','#ffadad']},
     {n:'Orbiting squares', p:{shape:6,round:.35,outline:1,width:.018,repeat:2,count:6,radius:.3,size:.1,orbit:.08,orbitCycles:2,spin:-1,stagger:1,pulse:0,glow:.4,glowSize:.1,colStep:.1667}, pal:['#e0aaff','#c77dff','#7b2cbf','#ffd60a']},
+  ],
+  lines:[
+    {n:'Graph paper', p:{mode:1,spacing:.1,duty:.05,angle:0,scroll:1}, pal:['#2f5fa8','#f4f1e6']},
+    {n:'Halftone dots', p:{mode:2,spacing:.045,duty:.62,angle:.26,scroll:0,pulse:.25,pulseCycles:2}, pal:['#101010','#f5f2ea']},
+    {n:'Checker spin', p:{mode:3,spacing:.22,soft:.08,angle:0,scroll:0,spin:1}, pal:['#000000','#ffffff']},
+    {n:'Target rings', p:{mode:4,spacing:.07,duty:.5,scroll:-2,colStep:.125,paperPos:.5}, pal:['#ff3c78','#ffb000','#00c2a8','#4361ee'], g:{palCycles:0}, bg:'clear'},
+    {n:'Moiré drift', p:{mode:5,spacing:.022,duty:.45,angle:0,angle2:.05,ratio:1.015,drift:.04,driftCycles:1,scroll:0}, pal:['#0d0d0d','#f2f0ea']},
   ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},

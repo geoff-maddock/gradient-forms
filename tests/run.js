@@ -1021,6 +1021,32 @@ section('shape');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'shape')), 'a starter scene layers Shape over another visualizer');
 }
 
+/* Lines & grids visualizer (#60) */
+section('lines & grids');
+{
+  const sc = R.SCENES.lines, g = sc.glsl;
+  ok(sc && sc.kind === '2d' && R.groupOf('lines') === 'layer', 'Lines & grids is a 2D layer tool');
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'mode')).join() === 'stripes,grid,dots,checkerboard,rings,moiré', 'modes: stripes, grid, dots, checkerboard, rings, moiré');
+  ok(['spacing', 'duty', 'angle', 'soft', 'scroll', 'spin', 'pulse', 'drift', 'angle2', 'ratio'].every(id => sc.params.some(d => d[0] === id)), 'spacing, width / duty, angle, softness; scroll, rotate, spacing pulse, moiré drift');
+  // antialiasing: the pixel width is taken once, before any branch, and patterns fade to their average coverage when dense
+  const body = g.slice(g.indexOf('vec3 image('));
+  ok((g.match(/fwidth/g) || []).length === 1 && body.indexOf('fwidth') < body.indexOf('if('), 'fwidth is called once, before any branch');
+  ok(/mix\(c, duty, smoothstep\(\.35, \.8, k\)\)/.test(g) && /PI\*rad\*rad/.test(g) && /mix\(\.5 - \.5\*sq\.x\*sq\.y, \.5/.test(g), 'dense patterns fade to their average coverage instead of aliasing');
+  // seamless loop
+  for (const id of ['scroll', 'spin', 'pulseCycles', 'driftCycles']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === R.SCENES.gradField.params.find(p => p[0] === 'spin')[6], `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  ok(/sc = uPhase\*floor\(u_scroll/.test(g), 'scroll moves by whole periods per loop');
+  // ink on paper, or transparent
+  ok(sc.bg && sc.bgPaper && /if\(uTransp > \.5\) paper = vec3\(uMatte\)/.test(g), 'paper colour or transparent, like the other ink-on-paper scenes');
+  ok(R.BANKS.lines.length === 6 && R.MOTION_DEFS.lines.length === 6, 'six presets and six motion sets');
+  ok(R.BANKS.lines.some(p => p.bg.mode === 2) && R.BANKS.lines.some(p => p.bg.mode === 0), 'presets include paper and transparent ones');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'lines' && R.BLENDS[l.blend] === 'Multiply')), 'a starter scene multiplies Lines & grids over another visualizer');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

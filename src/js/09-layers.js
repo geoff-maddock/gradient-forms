@@ -74,6 +74,9 @@ const SCENE_DEFS = [
   {name:'Ripple rings', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'shape', preset:3, blend:0, key:0}]},
+  {name:'Halftone vortex', layers:[
+    {vis:'petalVortex', preset:0, ...BOTTOM},
+    {vis:'lines', preset:2, blend:3, key:0, p:{spacing:.03}}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
