@@ -232,5 +232,11 @@ const PRESETS = [
      spin:0,drift:0,colSpan:.5,flow:1,offset:0,glow:.2},
   g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#ff2d95','#ffb000','#20e3b2','#2f6bff']},
-  bg:{mode:0,c0:'#0b0a14',c1:'#05040a',shift:0,cycles:0}},
+  bg:{mode:0,c0:'#0b0a14',c1:'#05040a',shift:0,cycles:0}}, {name:'Phase drift', scene:'lissajous',
+  p:{mode:0,a:3,b:2,phase:.25,phaseCycles:1,ring:7,wheel:3,pen:.8,decay:.35,detune:.02,swings:12,size:.46,stretch:1,
+     angle:0,cx:0,cy:0,spin:0,lineW:.006,glow:.35,glowSize:.04,trail:1,trailCycles:1,taper:.8,repeats:1,repPhase:.1,
+     repScale:0,repRot:0,colSpan:.6,flow:1,colStep:.125,offset:0,detail:14},
+  g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#4cc9f0','#b388ff','#ff4d8d','#ffd166']},
+  bg:{mode:2,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];
