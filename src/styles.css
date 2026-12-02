@@ -161,7 +161,21 @@
   .seg button:first-child{border-radius:6px 0 0 6px}
   .seg button:last-child{border-radius:0 6px 6px 0}
   .seg button.on{background:#2c3550;border-color:#4a5a88}
-  .keepRow{display:flex;flex-direction:column;gap:2px;margin-top:-4px}
+  .keepRow{display:flex;flex-direction:column;gap:2px}
+  .phead{position:relative}
+  .headBar{display:flex;align-items:center;gap:6px;padding-top:2px}
+  .headBar button.icon{width:30px;padding:5px 0;font-size:15px;line-height:1}
+  .headBar #more{margin-left:auto;font-size:16px;letter-spacing:.05em}
+  .headBar button.on{background:#2c3550;border-color:#4a5a88}
+  .split{display:inline-flex}
+  .split #rnd{border-top-right-radius:0;border-bottom-right-radius:0}
+  .split .arrow{border-top-left-radius:0;border-bottom-left-radius:0;border-left:0;padding:6px 7px;font-size:11px}
+  .pop{position:absolute;left:14px;right:14px;z-index:6;background:#1a1d24;border:1px solid #3a4050;border-radius:8px;padding:10px 12px;box-shadow:0 12px 32px rgba(0,0,0,.55)}
+  .pop[hidden]{display:none}
+  .pop .btns{margin:8px 0 0}
+  .pop.menu{left:auto;width:180px;padding:4px;display:flex;flex-direction:column}
+  .pop.menu button{border:0;background:none;text-align:left;padding:7px 10px}
+  .pop.menu button:hover,.pop.menu button:focus-visible{background:#262a35}
   .keepRow .seg{margin:2px 0}
   .keepRow .seg button{padding:4px 6px;font-size:11.5px}
   .keepRow .hint{margin:0}

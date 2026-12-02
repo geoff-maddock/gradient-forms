@@ -807,6 +807,24 @@ section('visualizer list');
   ok(/storeThumb\(t\.scene/.test(fnSource('drawOverview')), 'Overview tiles fill the thumbnail cache too');
 }
 
+/* 57. panel header */
+section('panel header');
+{
+  const bp = fnSource('buildPanel'), hd = bp.slice(0, bp.indexOf('buildTabBar()'));
+  ok(/id="undo" class="icon" aria-label="Undo"/.test(hd) && /id="redo" class="icon" aria-label="Redo"/.test(hd), 'Undo and Redo are small labelled icon buttons');
+  ok(/class="split"><button id="rnd"/.test(hd) && /id="rndMore" class="arrow" aria-haspopup/.test(hd), 'Randomise is a split button with an options arrow');
+  const pop = hd.slice(hd.indexOf('id="rndPop"'));
+  ok(/rp\.appendChild\(keepRow\)/.test(hd) && /id="rndPal"/.test(hd) && /sliderRow\(\['variation'/.test(hd), 'the Keeps toggles, Variation and Random palette live in the Randomise pop-up');
+  const menu = hd.slice(hd.indexOf('id="moreMenu"'), hd.indexOf('</div>`', hd.indexOf('id="moreMenu"')));
+  ok(['reset', 'share', 'json', 'collapse'].every(id => menu.includes(`role="menuitem" id="${id}"`)), 'Reset, Copy link, Copy JSON and Collapse all are in the ⋯ menu');
+  const bar = hd.slice(hd.indexOf('class="sec headBar"'), hd.indexOf('id="rndPop"'));
+  ok((bar.match(/<button/g) || []).length === 5, 'the header bar is down to five buttons (was eight plus a row of toggles)');
+  ok(/syncHeadPop\(\)/.test(hd) && /let headPop = null/.test(script), 'an open pop-up stays open when a Keeps toggle rebuilds the panel');
+  ok(/aria-expanded/.test(fnSource('syncHeadPop')) && /\.focus\(\)/.test(fnSource('setHeadPop')), 'pop-ups report their state and move focus in and back out');
+  ok(/e\.key === 'Escape' && headPop/.test(script) && /closest\('\.pop, #rndMore, #more'\)/.test(script), 'Escape or a click elsewhere closes them');
+  ok(/getElementById\('collapse'\)/.test(fnSource('syncCollapseBtn')) && /getElementById\('undo'\)/.test(fnSource('syncUndoBtns')) && /flash\('#rnd'/.test(script), 'existing helpers still find their buttons');
+}
+
 /* 54. panel tabs */
 section('panel tabs');
 {

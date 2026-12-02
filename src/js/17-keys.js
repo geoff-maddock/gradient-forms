@@ -30,6 +30,7 @@ window.addEventListener('keydown', e=>{
   // Space and Enter belong to the focused control (buttons, checkboxes, list items, section headers)
   const ae = document.activeElement;
   if((e.code === 'Space' || e.key === 'Enter') && ae && ae !== document.body && ae.matches('button, summary, a, [role=button], input[type=checkbox]')) return;
+  if(e.key === 'Escape' && headPop){ setHeadPop(null, true); return; }
   if(e.key === 'Escape' && overviewOn){ setOverview(false); return; }
   if(e.key === 'Escape' && liveOn){ setLive(false); return; }
   if(e.ctrlKey || e.metaKey){
