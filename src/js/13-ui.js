@@ -147,30 +147,65 @@ function confirmDelete(btn, onConfirm){
 }
 const saveOnEnter = (input, button)=> input.addEventListener('keydown', e=>{ if(e.key === 'Enter') button.click(); });
 function esc(t){ return String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* the header's pop-ups (#57): which one is open survives buildPanel (a Keeps toggle rebuilds the panel) */
+let headPop = null;   // null | 'rnd' | 'more'
+function syncHeadPop(){
+  for(const [k, pop, btn] of [['rnd', 'rndPop', 'rndMore'], ['more', 'moreMenu', 'more']]){
+    const p = document.getElementById(pop), b = document.getElementById(btn); if(!p || !b) continue;
+    p.hidden = headPop !== k; b.setAttribute('aria-expanded', headPop === k ? 'true' : 'false'); b.classList.toggle('on', headPop === k);
+  }
+}
+// refocus: put the focus back on the button that opened it (Escape, or a menu item that closes it)
+function setHeadPop(k, refocus){
+  const was = headPop; headPop = k; syncHeadPop();
+  if(k === 'more'){ const f = document.querySelector('#moreMenu button'); if(f) f.focus(); }
+  else if(!k && refocus && was){ const b = document.getElementById(was === 'rnd' ? 'rndMore' : 'more'); if(b) b.focus(); }
+}
+// a click anywhere else closes it
+document.addEventListener('click', e=>{ if(headPop && !e.target.closest('.pop, #rndMore, #more')) setHeadPop(null); });
 function buildPanel(){
   panel.innerHTML = '';
   sliderReg.length = 0;
   const sc = SCENES[S.scene];
   const entry = currentEntry();
-  const head = document.createElement('div');
+  const head = document.createElement('div'); head.className = 'phead';
+  // the header (#57): Undo / Redo icons, Randomise with its options behind ▾, everything else behind ⋯
   head.innerHTML = `<h1>${esc(sc.name)}</h1><div class="sub">${layered() ? `Layer ${ACTIVE + 1} of ${LAYERS.length} · ` : ''}Preset: ${esc(entry ? entry.name : 'Custom')}${entry && entry.user ? ' (yours)' : ''} · ${sc.kind.toUpperCase()}</div>
-    <div class="sec btns"><button id="undo" title="Undo (Ctrl+Z / ⌘Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z / ⌘⇧Z)">Redo</button><button id="rnd">Randomise</button><button id="rndPal">Random palette</button><button id="reset">Reset</button><button id="share">Copy link</button><button id="json">Copy JSON</button><button id="collapse" title="Collapse or expand every section below">Collapse all</button></div>`;
+    <div class="sec headBar">
+      <button id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z / ⌘Z)">↶</button><button id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z / ⌘⇧Z)">↷</button>
+      <span class="split"><button id="rnd" title="Randomise (R)">Randomise</button><button id="rndMore" class="arrow" aria-haspopup="dialog" aria-controls="rndPop" aria-label="Randomise options" title="What Randomise keeps, how far it goes, a random palette">▾</button></span>
+      <button id="more" class="icon" aria-haspopup="menu" aria-controls="moreMenu" aria-label="More: reset, copy link, copy JSON, collapse all" title="Reset, copy link, copy JSON, collapse all">⋯</button>
+    </div>
+    <div id="rndPop" class="pop" role="dialog" aria-label="Randomise options" hidden></div>
+    <div id="moreMenu" class="pop menu" role="menu" hidden><button role="menuitem" id="reset" title="Back to the preset as saved">Reset to preset</button><button role="menuitem" id="share">Copy link</button><button role="menuitem" id="json">Copy JSON</button><button role="menuitem" id="collapse" title="Collapse or expand every section on this tab">Collapse all</button></div>`;
   panel.appendChild(head);
   head.querySelector('#rnd').onclick = randomise;
-  // what Randomise keeps: toggles (remembered across visits) and how far it moves the form
-  const keepRow = document.createElement('div'); keepRow.className = 'sec keepRow';
+  // the Randomise pop-up: what Randomise keeps (toggles remembered across visits), how far it moves the form, a random palette
+  const keepRow = document.createElement('div'); keepRow.className = 'keepRow';
   const groups = [['form','Form'], ['colour','Colour'], ['motion','Motion']].concat(sc.text ? [['text','Text']] : []);
-  keepRow.innerHTML = `<span class="hint">Randomise keeps</span><div class="seg">${groups.map(([k, t])=>`<button data-k="${k}" class="${SETTINGS.keep[k] ? 'on' : ''}" title="${SETTINGS.keep[k] ? 'Kept: Randomise leaves' : 'Randomise changes'} the ${t.toLowerCase()}">${SETTINGS.keep[k] ? '🔒 ' : ''}${t}</button>`).join('')}</div>`;
+  keepRow.innerHTML = `<span class="hint">Randomise keeps</span><div class="seg">${groups.map(([k, t])=>`<button data-k="${k}" class="${SETTINGS.keep[k] ? 'on' : ''}" aria-pressed="${SETTINGS.keep[k] ? 'true' : 'false'}" title="${SETTINGS.keep[k] ? 'Kept: Randomise leaves' : 'Randomise changes'} the ${t.toLowerCase()}">${SETTINGS.keep[k] ? '🔒 ' : ''}${t}</button>`).join('')}</div>`;
   keepRow.querySelectorAll('button').forEach(b=>b.onclick = ()=>{ SETTINGS.keep[b.dataset.k] = !SETTINGS.keep[b.dataset.k]; saveSettings(); buildPanel(); });
   keepRow.appendChild(sliderRow(['variation','Variation',0,1,.01,.5], SETTINGS, saveSettings));
-  head.appendChild(keepRow);
+  const rp = head.querySelector('#rndPop');
+  rp.appendChild(keepRow);
+  rp.insertAdjacentHTML('beforeend', '<div class="btns"><button id="rndPal">Random palette</button></div>');
   head.querySelector('#rndPal').onclick = ()=>{ randomPalette(); buildPanel(); saveHash(); };
-  head.querySelector('#reset').onclick = ()=>loadBank(S.bank|0, {instant:true});
+  head.querySelector('#rndMore').onclick = ()=>setHeadPop(headPop === 'rnd' ? null : 'rnd');
+  head.querySelector('#more').onclick = ()=>setHeadPop(headPop === 'more' ? null : 'more');
+  // menu items: Reset and Collapse close the menu; the copies stay open long enough to show "Copied"
+  head.querySelector('#reset').onclick = ()=>{ setHeadPop(null, true); loadBank(S.bank|0, {instant:true}); };
   head.querySelector('#share').onclick = async ()=>{ copyText(await linkForNow(), '#share'); };
   head.querySelector('#json').onclick = ()=>{ copyText(JSON.stringify(S,null,1),'#json'); };
-  head.querySelector('#collapse').onclick = collapseAll;
+  head.querySelector('#collapse').onclick = ()=>{ collapseAll(); setHeadPop(null, true); };
+  head.querySelector('#moreMenu').onkeydown = e=>{   // arrow keys move through the menu
+    if(e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const items = [...head.querySelectorAll('#moreMenu button')], n = items.length, k = items.indexOf(document.activeElement), down = e.key === 'ArrowDown';
+    items[k < 0 ? (down ? 0 : n - 1) : (k + (down ? 1 : n - 1)) % n].focus();
+  };
   head.querySelector('#undo').onclick = ()=>histGo(-1);
   head.querySelector('#redo').onclick = ()=>histGo(1);
+  syncHeadPop();
   syncUndoBtns();
   buildTabBar();
 
