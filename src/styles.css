@@ -179,4 +179,10 @@ body.live #stage{padding:0;background:#000;cursor:none}
 .ptabs button.on{color:var(--text);border-bottom-color:var(--accent)}
 .ptabs small{font-weight:500;color:var(--accent);margin-left:2px}
 .morphNote{display:flex;gap:4px;align-items:center;margin:2px 0}
+/* mode settings: a label over a row of buttons, or a label beside a menu */
+.row.mode{grid-template-columns:118px 1fr}
+.row.mode .seg{margin:0;grid-column:1/-1}
+.row.mode .seg button{padding:5px 1px;font-size:11px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.mode:has(.seg) label{grid-column:1/-1;margin-bottom:-3px}
+.row.mode select{width:100%}
 

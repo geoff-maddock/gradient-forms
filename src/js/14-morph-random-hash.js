@@ -31,7 +31,8 @@ function stepMorph(now){
 function refreshSliders(){
   for(const r of sliderReg){
     const v = r.obj[r.id];
-    if(r.cb) r.cb.checked = +v > .5;
+    if(r.set) r.set(v);   // a mode row (buttons or a menu)
+    else if(r.cb) r.cb.checked = +v > .5;
     else { r.r.value = v; r.t.value = fmt(v, r.step); }
   }
   const pr = document.getElementById('morphProg');

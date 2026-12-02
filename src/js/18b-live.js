@@ -92,11 +92,12 @@ function targetOf(el){
   const row = el.closest('.row'), bankBtn = el.closest('#bank button'), vis = el.closest('#presets li[role=button]');
   if(row && panel.contains(row)){
     const ctl = row.querySelector('input[type=range], input[type=checkbox]');
-    const reg = ctl && sliderReg.find(r => r.r === ctl || r.cb === ctl);
+    const reg = sliderReg.find(r => r.row === row) || (ctl && sliderReg.find(r => r.r === ctl || r.cb === ctl));
     if(!reg) return null;
     const scope = reg.obj === S.p ? 'p' : reg.obj === S.g ? 'g' : reg.obj === S.bg ? 'bg' : reg.obj === S.text ? 'text' : LAYERS[ACTIVE] && reg.obj === LAYERS[ACTIVE] ? 'layer' : null;
     if(!scope) return null;
     const label = row.querySelector('label').textContent;
+    if(reg.def) return {t: 'slider', scope, id: reg.id, min: reg.def[2], max: reg.def[3], step: 1, label};   // a mode row: a knob steps through the modes
     return ctl.type === 'checkbox' ? {t: 'slider', scope, id: reg.id, min: 0, max: 1, step: 1, label} : {t: 'slider', scope, id: reg.id, min: +ctl.min, max: +ctl.max, step: +ctl.step || 0, label};
   }
   if(bankBtn) return {t: 'preset', i: +bankBtn.dataset.i, label: `Preset ${+bankBtn.dataset.i + 1}`};
