@@ -109,13 +109,14 @@ function ftint(A, img, color){
     return c;
   });
 }
-// a square crop mapped through colour stops by brightness; px > 0 renders it that many pixels across (chunky)
-function fduo(A, img, stops, size, px){
-  return fcached(A, img, 'duo' + stops.join() + '|' + (px || size), ()=>{
-    const n = px || size, c = A.mk(n, n), x = c.getContext('2d');
-    fcover(x, img, 0, 0, n, n, .3);
+// a w × h crop mapped through colour stops by brightness (a small w and h give chunky pixels)
+function fduo(A, img, stops, w, h){
+  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h || w));
+  return fcached(A, img, 'duo' + stops.join() + '|' + w + 'x' + h, ()=>{
+    const c = A.mk(w, h), x = c.getContext('2d');
+    fcover(x, img, 0, 0, w, h, .3);
     if(typeof x.getImageData === 'function'){
-      const d = x.getImageData(0, 0, n, n), a = d.data, st = stops.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
+      const d = x.getImageData(0, 0, w, h), a = d.data, st = stops.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
       for(let i = 0; i < a.length; i += 4){
         const l = Math.min(.9999, (a[i]*.299 + a[i + 1]*.587 + a[i + 2]*.114)/255)*(st.length - 1), k = Math.floor(l), t = l - k;
         for(let j = 0; j < 3; j++) a[i + j] = st[k][j] + (st[k + 1][j] - st[k][j])*t;
@@ -125,11 +126,35 @@ function fduo(A, img, stops, size, px){
     return c;
   });
 }
+/* "Fit layout to images" (A.fit): photo frames take the photo's own shape, logos are sized by area so a square or
+   tall one isn't dwarfed by a wide one, and the headliner rows are spaced by their real heights. Off, it's all fixed. */
+function fphotoBox(A, img, P){
+  if(!A.fit || !img) return {pw: P, ph: P};
+  const q = Math.sqrt(fclamp((img.width || 1)/(img.height || 1), .62, 1.6)), k = Math.min(1, P*1.2/(P/q), P*1.4/(P*q));
+  return {pw: P*q*k, ph: P/q*k};
+}
+function flogoBox(A, logo, maxW, maxH){
+  const b = ffitBox(logo, maxW, maxH);
+  if(!A.fit) return b;
+  const r = (logo.width || 1)/(logo.height || 1), area = maxH*maxH*2.2, w = Math.sqrt(area*r), h = Math.sqrt(area/r), k = Math.min(1, maxW/w, maxH*1.4/h);
+  return w*h*k*k > b.w*b.h ? {w: w*k, h: h*k} : b;
+}
+// row centres: the layout's fixed spread, or (fit) rows of extent {up, down} stacked with even gaps, centred in the same
+// band (or between lo and hi, fractions of H, where the layout has lines close above or below)
+function frows(A, ext, a, b, H, lo, hi){
+  const n = ext.length;
+  if(!A.fit || !n) return ext.map((e, i)=>H*fspread(i, n, a, b));
+  const pad = (b - a)*H/(2*Math.max(1, n - 1)), top = lo != null ? lo*H : a*H - pad, bot = hi != null ? hi*H : b*H + pad, sum = ext.reduce((t, e)=>t + e.up + e.down, 0);
+  const gap = n > 1 ? fclamp((bot - top - sum)/(n - 1), 0, pad*.5) : 0;
+  let y = (top + bot)/2 - (sum + gap*(n - 1))/2;
+  return ext.map(e => { const c = y + e.up; y += e.up + e.down + gap; return c; });
+}
 // where headliner i's name sits when a photo goes beside it: alternating sides, or always 'right'
 function fhead(A, i, cx, mw, P, gap, side){
-  if(!A.photo(i)) return {nx: cx, nw: mw, px: 0, P: 0};
-  const right = side === 'right' || (side !== 'left' && i % 2 === 1), off = (P + gap)/2;
-  return {nx: right ? cx - off : cx + off, nw: mw - P - gap, px: right ? cx + mw/2 - P/2 : cx - mw/2 + P/2, P};
+  const img = A.photo(i);
+  if(!img) return {nx: cx, nw: mw, px: 0, P: 0, pw: 0, ph: 0};
+  const {pw, ph} = fphotoBox(A, img, P), right = side === 'right' || (side !== 'left' && i % 2 === 1), off = (pw + gap)/2;
+  return {nx: right ? cx - off : cx + off, nw: mw - pw - gap, px: right ? cx + mw/2 - pw/2 : cx - mw/2 + pw/2, P, pw, ph};
 }
 
 /* ---- 01 Signal corruption: neon on black, names split into RGB and glitch ---- */
@@ -154,9 +179,13 @@ function flyerSignal(ctx, W, H, p, f, A){
   ftext(ctx, up(f.date), cx, H*.135, {fam:'Rubik Mono One', size:58*s, color:'#ff2d95', maxW:mw, track:.04});
   // headliners: three offset colour passes, sliced sideways during glitch bursts
   const heads = flyerHeads(f), seg = fseg(p, 32);
+  const geo = heads.map((hd, i)=>{
+    const g = fhead(A, i, cx, mw, Math.min(200*s, H*.16), 26*s), logo = A.logo(i), size = ffit(ctx, up(hd.name), 'Rubik Mono One', 150*s, g.nw*.92);
+    const b = logo ? flogoBox(A, logo, g.nw*.92, Math.min(size*1.8, H*.15)) : null, half = b ? b.h/2 : size*.6;
+    return {g, b, up: Math.max(half, g.ph/2 - 6*s), down: Math.max(half + (hd.tag ? 34*s : 0), g.ph/2 + 6*s)};
+  }), ys = frows(A, geo, .3, .47, H);
   heads.forEach((hd, i)=>{
-    const y = H*fspread(i, heads.length, .3, .47), name = up(hd.name), logo = A.logo(i), photo = A.photo(i);
-    const g = fhead(A, i, cx, mw, Math.min(200*s, H*.16), 26*s);
+    const y = ys[i], name = up(hd.name), logo = A.logo(i), photo = A.photo(i), g = geo[i].g;
     const size = ffit(ctx, name, 'Rubik Mono One', 150*s, g.nw*.92);
     const burst = fhash(seg, 3 + i) > .72, jit = (3 + 3*fwave(p, 6, i*.37))*s, dx = jit + (burst ? 16*s*fhash(seg, 9 + i) : 0);
     const sliced = (draw, top, hgt)=>{
@@ -165,14 +194,14 @@ function flyerSignal(ctx, W, H, p, f, A){
       for(let k = 0; k < n; k++){ ctx.save(); ctx.beginPath(); ctx.rect(0, top + k*hh, W, hh + 1); ctx.clip(); draw((fhash(seg*7 + k, 11 + i) - .5)*60*s); ctx.restore(); }
     };
     if(photo){
-      const P = g.P, x0 = g.px - P/2, y0 = y - P/2 + 6*s, img = fduo(A, photo, ['#12001a', '#ff2d95', '#00ffe0'], 256);
-      sliced(ox => img ? ctx.drawImage(img, x0 + ox, y0, P, P) : fcover(ctx, photo, x0 + ox, y0, P, P), y0, P);
-      ctx.fillStyle = 'rgba(0,0,0,.3)'; for(let yy = y0; yy < y0 + P; yy += 4*s) ctx.fillRect(x0, yy, P, 1.5*s);
-      ctx.lineWidth = 3*s; ctx.strokeStyle = '#ff0040'; ctx.strokeRect(x0 - dx, y0, P, P); ctx.strokeStyle = '#00ffe0'; ctx.strokeRect(x0 + dx, y0, P, P);
+      const pw = g.pw, ph = g.ph, x0 = g.px - pw/2, y0 = y - ph/2 + 6*s, img = fduo(A, photo, ['#12001a', '#ff2d95', '#00ffe0'], 256, 256*ph/pw);
+      sliced(ox => img ? ctx.drawImage(img, x0 + ox, y0, pw, ph) : fcover(ctx, photo, x0 + ox, y0, pw, ph), y0, ph);
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; for(let yy = y0; yy < y0 + ph; yy += 4*s) ctx.fillRect(x0, yy, pw, 1.5*s);
+      ctx.lineWidth = 3*s; ctx.strokeStyle = '#ff0040'; ctx.strokeRect(x0 - dx, y0, pw, ph); ctx.strokeStyle = '#00ffe0'; ctx.strokeRect(x0 + dx, y0, pw, ph);
     }
     let half = size*.62;
     if(logo){
-      const b = ffitBox(logo, g.nw*.92, Math.min(size*1.8, H*.15)), lx = g.nx - b.w/2, ly = y - b.h/2;
+      const b = geo[i].b, lx = g.nx - b.w/2, ly = y - b.h/2;
       const tints = [['#ff0040', -dx], ['#00ff6a', 0], ['#2f6bff', dx]].map(([c, o]) => [ftint(A, logo, c), o*1.6]);
       sliced(ox => {
         ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .75;
@@ -217,13 +246,16 @@ function flyerHypno(ctx, W, H, p, f, A){
   const ps = ffit(ctx, up(f.presenter), 'Archivo Black', 28*s, mw*.8, .14), pw = ctx.measureText(up(f.presenter)).width;
   ctx.fillStyle = '#ffffff'; frrect(ctx, cx - pw/2 - 22*s, H*.115 - ps*.85, pw + 44*s, ps*1.7, ps*.85); ctx.fill();
   ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(f.presenter), cx, H*.115);
+  const geo = heads.map((hd, i)=>{
+    const g = fhead(A, i, cx, mw, Math.min(200*s, H*.16), 34*s), logo = A.logo(i), size = ffit(ctx, up(hd.name), 'Bungee', 120*s, g.nw*.78);
+    const b = logo ? flogoBox(A, logo, g.nw*.8, Math.min(size*1.6, H*.13)) : null, lh = b ? b.h + 26*s : size*1.25;
+    return {g, b, lh, up: Math.max(lh/2, g.ph/2 + 6*s), down: Math.max(lh/2 + (hd.tag ? 48*s : 0), g.ph/2 + 18*s)};
+  }), ys = frows(A, geo, .3, .49, H);
   heads.forEach((hd, i)=>{
-    const y = H*fspread(i, heads.length, .3, .49), name = up(hd.name), logo = A.logo(i), photo = A.photo(i);
-    const g = fhead(A, i, cx, mw, Math.min(200*s, H*.16), 34*s);
+    const y = ys[i], name = up(hd.name), logo = A.logo(i), photo = A.photo(i), g = geo[i].g;
     const size = ffit(ctx, name, 'Bungee', 120*s, g.nw*.78), w = ctx.measureText(name).width;
     const ang = .045*fwave(p, 2, i*.25), sc = 1 + .035*fwave(p, 4, i*.5);
-    const b = logo ? ffitBox(logo, g.nw*.8, Math.min(size*1.6, H*.13)) : null;
-    const lw = (b ? b.w : w) + 70*s, lh = b ? b.h + 26*s : size*1.25;
+    const b = geo[i].b, lw = (b ? b.w : w) + 70*s, lh = geo[i].lh;
     ctx.save(); ctx.translate(g.nx, y); ctx.rotate(ang); ctx.scale(sc, sc);
     ctx.fillStyle = i % 2 ? '#5fffc8' : '#ff4fa3'; frrect(ctx, -lw/2 + 14*s, -lh/2 + 14*s, lw, lh, 18*s); ctx.fill();
     ctx.fillStyle = '#ffffff'; frrect(ctx, -lw/2, -lh/2, lw, lh, 18*s); ctx.fill();
@@ -232,12 +264,13 @@ function flyerHypno(ctx, W, H, p, f, A){
     else { ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name, 0, size*.06); }
     ctx.restore();
     if(photo){
-      const r = g.P/2, img = fduo(A, photo, ['#0a0a0a', '#0a0a0a', '#ff4fa3', '#ffffff'], 256);
+      const rx = g.pw/2, ry = g.ph/2, img = fduo(A, photo, ['#0a0a0a', '#0a0a0a', '#ff4fa3', '#ffffff'], 256, 256*ry/rx);
+      const oval = d => { ctx.beginPath(); ctx.ellipse(0, 0, rx + d, ry + d, 0, 0, TAU); };   // a round sticker, or an oval one for a fitted photo
       ctx.save(); ctx.translate(g.px, y + 6*s); ctx.rotate(-ang*1.6); ctx.scale(sc, sc);
-      ctx.fillStyle = i % 2 ? '#ff4fa3' : '#5fffc8'; ctx.beginPath(); ctx.arc(0, 0, r + 12*s, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#0a0a0a'; ctx.beginPath(); ctx.arc(0, 0, r + 5*s, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
-      if(img) ctx.drawImage(img, -r, -r, 2*r, 2*r); else fcover(ctx, photo, -r, -r, 2*r, 2*r);
+      ctx.fillStyle = i % 2 ? '#ff4fa3' : '#5fffc8'; oval(12*s); ctx.fill();
+      ctx.fillStyle = '#0a0a0a'; oval(5*s); ctx.fill();
+      oval(0); ctx.clip();
+      if(img) ctx.drawImage(img, -rx, -ry, 2*rx, 2*ry); else fcover(ctx, photo, -rx, -ry, 2*rx, 2*ry);
       ctx.restore();
     }
     if(hd.tag){
@@ -317,21 +350,25 @@ function flyerBlast(ctx, W, H, p, f, A){
     if(rest.length) ftext(ctx, up(rest.join(' ')), 0, br*.36, {fam:'Archivo Black', size:br*.24, color:'#3b0d00', maxW:br*1.1, track:.1});
     ctx.restore();
   }
+  const geo = heads.map((hd, i)=>{
+    const g = fhead(A, i, cx, mw, Math.min(196*s, H*.155), 26*s), logo = A.logo(i), size = ffit(ctx, up(hd.name), 'Anton', 148*s, g.nw*.86, .02);
+    const b = logo ? flogoBox(A, logo, g.nw*.92, Math.min(size*1.8, H*.16)) : null, half = b ? b.h/2 : size*.58;
+    return {g, b, up: Math.max(half*1.1, g.ph/2 + g.P*.05), down: Math.max(half + (hd.tag ? 36*s : 0), g.ph/2 + g.P*.16)};
+  }), ys = frows(A, geo, .33, .525, H);
   heads.forEach((hd, i)=>{
-    const y = H*fspread(i, heads.length, .33, .525), name = up(hd.name), logo = A.logo(i), photo = A.photo(i);
-    const g = fhead(A, i, cx, mw, Math.min(196*s, H*.155), 26*s);
+    const y = ys[i], name = up(hd.name), logo = A.logo(i), photo = A.photo(i), g = geo[i].g;
     const size = ffit(ctx, name, 'Anton', 148*s, g.nw*.86, .02);
     if(photo){   // a polaroid, tilted and bouncing on the beat
-      const P = g.P, ang = (i % 2 ? .08 : -.08) + .03*fwave(p, 2, i*.3), by = -Math.abs(Math.sin(Math.PI*(4*p + i*.5)))*P*.05;
+      const P = g.P, pw = g.pw, ph = g.ph, fh = ph + P*.16, ang = (i % 2 ? .08 : -.08) + .03*fwave(p, 2, i*.3), by = -Math.abs(Math.sin(Math.PI*(4*p + i*.5)))*P*.05;
       ctx.save(); ctx.translate(g.px, y + by); ctx.rotate(ang);
-      ctx.fillStyle = 'rgba(59,13,0,.55)'; ctx.fillRect(-P/2 + 10*s, -P/2 + 12*s, P, P*1.16);
-      ctx.fillStyle = '#fffdf5'; ctx.fillRect(-P/2, -P/2, P, P*1.16);
-      fcover(ctx, photo, -P/2 + 10*s, -P/2 + 10*s, P - 20*s, P - 20*s, .3);
+      ctx.fillStyle = 'rgba(59,13,0,.55)'; ctx.fillRect(-pw/2 + 10*s, -ph/2 + 12*s, pw, fh);
+      ctx.fillStyle = '#fffdf5'; ctx.fillRect(-pw/2, -ph/2, pw, fh);
+      fcover(ctx, photo, -pw/2 + 10*s, -ph/2 + 10*s, pw - 20*s, ph - 20*s, .3);
       ctx.restore();
     }
     let half = size*.58;
     if(logo){   // the logo bounces as one piece, extruded like the type
-      const b = ffitBox(logo, g.nw*.92, Math.min(size*1.8, H*.16)), by = -Math.abs(Math.sin(Math.PI*(4*p + i*.11)))*b.h*.1, x = g.nx - b.w/2, yy = y - b.h/2 + by;
+      const b = geo[i].b, by = -Math.abs(Math.sin(Math.PI*(4*p + i*.11)))*b.h*.1, x = g.nx - b.w/2, yy = y - b.h/2 + by;
       const dark = ftint(A, logo, '#3b0d00'), mid = ftint(A, logo, '#8a2a00');
       for(let d = 8; d >= 1; d--){ const t = d === 8 ? dark : mid; if(t) ctx.drawImage(t, x + d*b.h*.012, yy + d*b.h*.012, b.w, b.h); }
       const rim = ftint(A, logo, '#fff3a0'), o = Math.max(2, b.h*.022);   // a cream sticker edge so red reads on orange
@@ -385,14 +422,18 @@ function flyerTerminal(ctx, W, H, p, f, A){
   const heads = flyerHeads(f), total = heads.reduce((n, h) => n + h.name.length, 0) || 1;
   const typing = p >= .5 && p < .9, cleared = p >= .5 && p < .53;
   let shown = typing ? Math.floor(fclamp((p - .53)/.3, 0, 1)*total) : total, cursorAt = null;
+  const geo = heads.map((hd, i)=>{
+    const g = fhead(A, i, W/2, mw, Math.min(118*s, H*.074), 24*s, 'right'), logo = A.logo(i), size = ffit(ctx, up(hd.name), 'Press Start 2P', 76*s, g.nw*.92);
+    const b = logo ? flogoBox(A, logo, g.nw*.8, Math.min(size*1.7, H*.1)) : null, half = b ? b.h/2 : size*.5;
+    return {g, b, up: Math.max(half, g.ph/2 + 16*s), down: Math.max(half + (hd.tag ? 40*s : 0), g.ph/2 + 10*s)};
+  }), ys = frows(A, geo, .24, .345, H, .19, .43);
   heads.forEach((hd, i)=>{
-    const y = H*fspread(i, heads.length, .24, .345), name = up(hd.name), logo = A.logo(i), photo = A.photo(i);
+    const y = ys[i], name = up(hd.name), logo = A.logo(i), photo = A.photo(i), g = geo[i].g;
     const n = cleared ? 0 : Math.min(name.length, Math.max(0, shown)); shown -= name.length;
-    const g = fhead(A, i, W/2, mw, Math.min(118*s, H*.074), 24*s, 'right');
     const size = ffit(ctx, name, 'Press Start 2P', 76*s, g.nw*.92);
     let half = size*.5;
     if(logo){   // the logo in phosphor green, revealed left to right as it "types"
-      const b = ffitBox(logo, g.nw*.8, Math.min(size*1.7, H*.1)), t = ftint(A, logo, green), frac = n/Math.max(1, name.length);
+      const b = geo[i].b, t = ftint(A, logo, green), frac = n/Math.max(1, name.length);
       if(frac > 0){
         ctx.save(); ctx.beginPath(); ctx.rect(x0, y - b.h/2 - 4*s, b.w*frac, b.h + 8*s); ctx.clip();
         ctx.shadowColor = green; ctx.shadowBlur = 18*s; ctx.drawImage(t || logo, x0, y - b.h/2, b.w, b.h); ctx.restore(); ctx.shadowBlur = 0;
@@ -405,10 +446,10 @@ function flyerTerminal(ctx, W, H, p, f, A){
       if(n < name.length && cursorAt === null) cursorAt = {x: x0 + ctx.measureText(name.slice(0, n)).width, y, size};
     }
     if(photo && !cleared){   // chunky green pixels in a framed box, named like a file
-      const P = g.P, x1 = g.px - P/2, y1 = y - P/2 + 10*s, img = fduo(A, photo, ['#001400', '#0b5a00', '#39ff14', '#d8ffcc'], 0, 44);
-      ctx.save(); ctx.imageSmoothingEnabled = false; if(img) ctx.drawImage(img, x1, y1, P, P); else fcover(ctx, photo, x1, y1, P, P); ctx.restore();
-      ctx.lineWidth = 2*s; ctx.strokeStyle = amber; ctx.strokeRect(x1, y1, P, P);
-      ftext(ctx, (hd.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'img') + '.jpg', g.px, y1 - 13*s, {fam:'mono', size:16*s, color:amber, maxW:P*1.3});
+      const pw = g.pw, ph = g.ph, x1 = g.px - pw/2, y1 = y - ph/2 + 10*s, img = fduo(A, photo, ['#001400', '#0b5a00', '#39ff14', '#d8ffcc'], 44, 44*ph/pw);
+      ctx.save(); ctx.imageSmoothingEnabled = false; if(img) ctx.drawImage(img, x1, y1, pw, ph); else fcover(ctx, photo, x1, y1, pw, ph); ctx.restore();
+      ctx.lineWidth = 2*s; ctx.strokeStyle = amber; ctx.strokeRect(x1, y1, pw, ph);
+      ftext(ctx, (hd.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'img') + '.jpg', g.px, y1 - 13*s, {fam:'mono', size:16*s, color:amber, maxW:pw*1.3});
     }
     if(hd.tag && n === name.length) line('  > ' + up(hd.tag).replace(/ · /g, ' // '), y + half + 26*s, amber, 24*s);
   });
@@ -440,7 +481,7 @@ const FLYER_LAYOUTS = {
 function drawFlyer(ctx, W, H, p, fl, assets){
   const L = FLYER_LAYOUTS[fl.layout]; if(!L) return;
   const f = Object.assign({}, FLYER_DEFAULT, fl.fields);
-  const A = assets ? {logo: i => fl.useLogos !== false ? assets.logo(i) : null, photo: i => fl.usePhotos !== false ? assets.photo(i) : null, mk: assets.mk, cache: assets.cache} : FLYER_NO_ASSETS;
+  const A = assets ? {logo: i => fl.useLogos !== false ? assets.logo(i) : null, photo: i => fl.usePhotos !== false ? assets.photo(i) : null, mk: assets.mk, cache: assets.cache, fit: fl.fit === true} : FLYER_NO_ASSETS;
   ctx.save(); L.draw(ctx, W, H, ffract(p), f, A); ctx.restore();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0;
 }
@@ -461,7 +502,7 @@ const FLYER_LOOKS = [
    published page) supplies defaults; FLYER.images holds the viewer's own choices, '' meaning "none". */
 const FLYER_SLOT = /^(logo|photo)[0-3]$/;
 const FLYER_PACK = {images: {}};
-let FLYER = {on:true, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true};
+let FLYER = {on:true, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false};
 function flyerImageUrl(slot){
   const own = FLYER.images[slot];
   const u = typeof own === 'string' ? own : FLYER_PACK.images[slot];
@@ -475,7 +516,7 @@ try{
     if(saved.look >= 0 && saved.look < FLYER_LOOKS.length) FLYER.look = saved.look|0;
     for(const [k] of FLYER_FIELDS) if(typeof (saved.fields || {})[k] === 'string') FLYER.fields[k] = saved.fields[k];
     for(const [k, v] of Object.entries(saved.images || {})) if(FLYER_SLOT.test(k) && typeof v === 'string' && (v === '' || SAFE_IMAGE.test(v))) FLYER.images[k] = v;
-    FLYER.useLogos = saved.useLogos !== false; FLYER.usePhotos = saved.usePhotos !== false;
+    FLYER.useLogos = saved.useLogos !== false; FLYER.usePhotos = saved.usePhotos !== false; FLYER.fit = saved.fit === true;
   }
 }catch(e){}
 function saveFlyer(){ try{ localStorage.setItem(FLYER_KEY, JSON.stringify(FLYER)); return true; }catch(e){ return false; } }

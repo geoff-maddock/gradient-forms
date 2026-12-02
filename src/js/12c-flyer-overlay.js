@@ -156,7 +156,8 @@ function buildFlyerImages(){
   sec.id = 'flImages';
   sec.innerHTML = `<div class="hint">A logo is set in place of the headliner's name; a photo sits beside it, treated to match the look.</div>` +
     (heads.length ? heads.map((h, i)=>`<div class="flyerHead"><div class="flyerHeadName">${esc(h.name)}</div>${slot('logo', i, 'logo')}${slot('photo', i, 'photo')}</div>`).join('') : '<div class="hint">Add headliners under Show details first.</div>') +
-    `<label class="flyerOn"><input type="checkbox" id="flLogos" ${FLYER.useLogos ? 'checked' : ''}> Use logos</label>
+    `<div class="btns"><button id="flFit" class="${FLYER.fit ? 'on' : ''}" aria-pressed="${FLYER.fit}" title="Shape each photo frame to its photo, size logos by area so square or tall ones aren't small, and space the headliners by their real heights">Fit layout to images</button></div>
+    <label class="flyerOn"><input type="checkbox" id="flLogos" ${FLYER.useLogos ? 'checked' : ''}> Use logos</label>
     <label class="flyerOn"><input type="checkbox" id="flPhotos" ${FLYER.usePhotos ? 'checked' : ''}> Show photos</label>
     <div class="hint" id="flImgMsg"></div><input type="file" id="flImgIn" accept="image/*" hidden>`;
   const input = sec.querySelector('#flImgIn'), msg = sec.querySelector('#flImgMsg');
@@ -170,6 +171,7 @@ function buildFlyerImages(){
     try{ set(target, await flyerImageFile(f, target.startsWith('logo') ? 'logo' : 'photo')); }
     catch(e){ msg.textContent = 'Couldn’t use that file (' + e.message + ').'; }
   };
+  sec.querySelector('#flFit').onclick = ()=>{ FLYER.fit = !FLYER.fit; flyerChanged(); buildPanel(); };
   sec.querySelector('#flLogos').onchange = e=>{ FLYER.useLogos = e.target.checked; flyerChanged(); };
   sec.querySelector('#flPhotos').onchange = e=>{ FLYER.usePhotos = e.target.checked; flyerChanged(); };
 }
