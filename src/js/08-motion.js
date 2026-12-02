@@ -324,6 +324,14 @@ const MOTION_DEFS = {
     'Centre wander | p.cx sin 1 .4; p.cy sin 2 .3',
     'Warp gate | p.amount gate 4 .1',
   ],
+  fxWire:[
+    'Warp breathe | p.warp sin 2 .25',
+    'Beat facets | p.warp kick 4 .4',
+    'Line pulse | p.line swell 2 .3',
+    'Shape sweep | p.shape sin 1 .15',
+    'Cell steps | p.cells step 4 .15',
+    'Tilt sway | p.tilt sin 1 .25; p.angle sin 1 .1',
+  ],
   textEcho:[
     'Fan sweep | p.angle sin 1 .1',
     'Accordion | p.spacing sin 2 .25',

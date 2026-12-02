@@ -65,6 +65,9 @@ const SCENE_DEFS = [
   {name:'Whirlpool sigil', layers:[
     {vis:'sigil', preset:0, ...BOTTOM},
     {vis:'fxDisplace', preset:2, blend:0, key:0, p:{amount:.35}}]},
+  {name:'Wireframe tunnel', layers:[
+    {vis:'streakTunnel', preset:0, ...BOTTOM},
+    {vis:'fxWire', preset:3, blend:0, key:0}]},
   {name:'Spotlit vortex', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'gradField', preset:5, blend:5, key:0, opacity:.85}]},

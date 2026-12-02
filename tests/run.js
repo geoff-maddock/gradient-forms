@@ -836,7 +836,7 @@ section('panel tabs');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace', `four effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire', `five effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -853,6 +853,16 @@ section('effect layers');
   ok(/Effects \(change the layers below\)/.test(fnSource('buildLayersSection')), 'the add-a-layer menu has an Effects group');
   ok(/sc\.kind === 'fx'/.test(fnSource('buildPanel')), 'an effect layer\'s panel skips palette, view and background');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fxKaleido')) && R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fxPixel')), 'starter scenes show effects off');
+  // wireframe warp: a continuous shape morph (a slider, not mode buttons), lines from none to thick, every motion whole-cycle
+  const wire = R.SCENES.fxWire, wp = id => wire.params.find(d => d[0] === id);
+  ok(wp('shape') && wp('shape')[6] !== 'int' && !/:/.test(wp('shape')[1]) && wp('shape')[3] === 6, 'fxWire: the shape morphs on a slider (0 to 6, 6 wraps back to the grid)');
+  ok(wp('line')[2] === 0 && /u_line <= 0\. \? -1\./.test(wire.glsl), 'fxWire: line weight 0 draws no lines (pure warp)');
+  ok(['lens', 'lineCol'].every(id => wp(id)[6] === 'int' && /:.*·/.test(wp(id)[1])), 'fxWire: warp falloff and line colour are mode buttons');
+  ok(['morphCycles', 'spin', 'pulseCycles'].every(id => new RegExp(`floor\\(u_${id} \\+ \\.5\\)`).test(wire.glsl)), 'fxWire: morph, spin and pulse cycles are whole numbers per loop');
+  const wimg = wire.glsl.slice(wire.glsl.indexOf('vec3 image('));
+  ok((wire.glsl.match(/fwidth/g) || []).length === 1 && wimg.indexOf('fwidth') < wimg.indexOf('wcell('), 'fxWire: pixel size measured once, before any shape branch');
+  ok(R.BANKS.fxWire.length === 6 && R.MOTION_DEFS.fxWire.length === 6, 'fxWire: six presets and six motion sets');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fxWire')), 'fxWire: a starter scene shows it off');
 }
 
 /* 21. live performance: MIDI parsing, mapping and the wiring for clean output and the output window */
