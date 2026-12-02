@@ -148,6 +148,7 @@ function drawSceneRaw(st, ph, now, matte, single){
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
   f('uSingleTr', single ? 1 : 0); f('uOpaqueOut', single === 2 ? 1 : 0);
   if(sc.text) bindText(st, loc);
+  if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', audioActive() && !recording ? 1 : 0); }   // Spectrum: live audio, or its own loop in exports
   const fx = sc.kind === 'fx' && loc.uSrc;   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
   if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC); gl.uniform1i(loc.uSrc, 4); gl.activeTexture(gl.TEXTURE0); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);

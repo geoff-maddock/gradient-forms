@@ -235,6 +235,13 @@ const VARIANTS = {
     {n:'Target rings', p:{mode:4,spacing:.07,duty:.5,scroll:-2,colStep:.125,paperPos:.5}, pal:['#ff3c78','#ffb000','#00c2a8','#4361ee'], g:{palCycles:0}, bg:'clear'},
     {n:'Moiré drift', p:{mode:5,spacing:.022,duty:.45,angle:0,angle2:.05,ratio:1.015,drift:.04,driftCycles:1,scroll:0}, pal:['#0d0d0d','#f2f0ea']},
   ],
+  spectrum:[
+    {n:'Mirror EQ', p:{mode:1,bars:64,gap:.35,cy:0,height:1.1,colourBy:1,colSpan:.9,glow:.4}, pal:['#00f5d4','#00bbf9','#9b5de5','#f15bb5','#fee440']},
+    {n:'Radial burst', p:{mode:2,bars:72,gap:.3,cy:0,radius:.26,height:.9,glow:.5,capH:.008}, pal:'vapor'},
+    {n:'Scope', p:{mode:3,cy:0,width:.95,height:1,lineW:.01,glow:.8,caps:0}, pal:['#0b3d0b','#39ff14','#b6ff9e'], bg:'black'},
+    {n:'Halo wave', p:{mode:4,cy:0,radius:.4,lineW:.012,height:1.2,glow:.6,spin:1,caps:0}, pal:'ice'},
+    {n:'Thin lines', p:{mode:0,bars:128,gap:.5,caps:0,height:1.2,cy:-.8,smooth:.7,colourBy:1,colSpan:.6,glow:0}, pal:['#ffffff','#7ae7ff','#3a86ff'], bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

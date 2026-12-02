@@ -11,6 +11,68 @@ const AUDIO = {ctx:null, analyser:null, src:null, stream:null, el:null, url:null
   bass:0, mid:0, treble:0, level:0, onset:0, prevBass:0, peaks:{bass:.05, mid:.05, treble:.05, level:.05}};
 const audioActive = ()=> !!AUDIO.analyser;
 
+/* The Spectrum visualizer (#61) reads the analyser through a 256×4 texture, one row each:
+   0 the spectrum (log frequency, 30 Hz–16 kHz), 1 the same with a slow fall-off, 2 peak caps
+   (held, then falling), 3 the waveform (triggered on a rising zero crossing, so it stands still).
+   Without audio, and in exports, the shader draws its own looping spectrum instead. */
+const SPEC_W = 256, SPEC_LO = 30, SPEC_HI = 16000;
+Object.assign(AUDIO, {spec: new Uint8Array(SPEC_W*4), slow: new Float32Array(SPEC_W), peak: new Float32Array(SPEC_W), hold: new Float32Array(SPEC_W), wave: null, specDirty: true});
+// byte spectrum → W columns on a log-frequency axis (0–1); each column takes the loudest bin it covers
+function spectrumColumns(freq, sampleRate, fftSize, W){
+  const hz = sampleRate/fftSize, out = new Float32Array(W), r = SPEC_HI/SPEC_LO;
+  for(let j = 0; j < W; j++){
+    const b0 = SPEC_LO*Math.pow(r, j/W)/hz, b1 = SPEC_LO*Math.pow(r, (j + 1)/W)/hz;
+    let v;
+    if(b1 - b0 < 1){   // narrower than a bin (the bass end): interpolate
+      const b = Math.min(freq.length - 1.001, (b0 + b1)/2), i = Math.floor(b), f = b - i;
+      v = freq[i]*(1 - f) + freq[i + 1]*f;
+    } else {
+      v = 0; for(let i = Math.floor(b0), e = Math.min(freq.length - 1, Math.ceil(b1)); i <= e; i++) v = Math.max(v, freq[i]);
+    }
+    out[j] = v/255;
+  }
+  return out;
+}
+// the first rising zero crossing in the first half of a byte waveform (128 = zero), or 0
+function triggerStart(wave){
+  for(let i = 1, n = wave.length >> 1; i < n; i++) if(wave[i - 1] < 128 && wave[i] >= 128) return i;
+  return 0;
+}
+// fall-off: rises at once, falls ~1.2 per second; caps hold half a second, then fall
+function spectrumStep(cols, dt){
+  const W = SPEC_W, s = AUDIO.spec;
+  for(let j = 0; j < W; j++){
+    const v = cols[j];
+    AUDIO.slow[j] = Math.max(v, AUDIO.slow[j] - dt*1.2);
+    if(v >= AUDIO.peak[j]){ AUDIO.peak[j] = v; AUDIO.hold[j] = .5; }
+    else if((AUDIO.hold[j] -= dt) < 0) AUDIO.peak[j] = Math.max(v, AUDIO.peak[j] - dt*.6);
+    s[j] = v*255; s[W + j] = AUDIO.slow[j]*255; s[2*W + j] = AUDIO.peak[j]*255;
+  }
+  const an = AUDIO.analyser;
+  if(an && an.getByteTimeDomainData){
+    if(!AUDIO.wave || AUDIO.wave.length !== an.fftSize) AUDIO.wave = new Uint8Array(an.fftSize);
+    an.getByteTimeDomainData(AUDIO.wave);
+    const w = AUDIO.wave, st = triggerStart(w), step = Math.max(1, Math.floor((w.length - st)/W/2));   // ~half the buffer after the trigger
+    for(let j = 0; j < W; j++) s[3*W + j] = w[Math.min(w.length - 1, st + j*step)];
+  }
+  AUDIO.specDirty = true;
+}
+let specTex = null;
+// bind the spectrum texture on unit 5 for a scene that reads it (uAudio), uploading new data once per frame
+function bindSpectrum(loc){
+  if(!specTex || !gl.isTexture(specTex)){
+    specTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, specTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, SPEC_W, 4, 0, gl.RED, gl.UNSIGNED_BYTE, null);
+    for(const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    AUDIO.specDirty = true;
+  }
+  gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, specTex);
+  if(AUDIO.specDirty){ gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SPEC_W, 4, gl.RED, gl.UNSIGNED_BYTE, AUDIO.spec); AUDIO.specDirty = false; }
+  gl.uniform1i(loc.uAudio, 5);
+  gl.activeTexture(gl.TEXTURE0);
+}
+
 // average of each band in a byte spectrum (getByteFrequencyData: 0–255, dB-scaled), as 0–1
 function bandsFromSpectrum(freq, sampleRate, fftSize){
   const hz = sampleRate/fftSize, out = {};
@@ -29,6 +91,7 @@ function audioStep(now){
   if(!AUDIO.analyser){ for(const k of AUDIO_KEYS) AUDIO[k] = 0; AUDIO.onset = 0; return; }
   AUDIO.analyser.getByteFrequencyData(AUDIO.data);
   const b = bandsFromSpectrum(AUDIO.data, AUDIO.ctx.sampleRate, AUDIO.analyser.fftSize);
+  spectrumStep(spectrumColumns(AUDIO.data, AUDIO.ctx.sampleRate, AUDIO.analyser.fftSize, SPEC_W), dt);
   const sens = Math.max(0, Math.min(1, +SETTINGS.audioSens >= 0 ? +SETTINGS.audioSens : .5)), shape = 2 - 1.5*sens;
   for(const k of AUDIO_KEYS){
     const p = AUDIO.peaks[k] = Math.max(.02, b[k], AUDIO.peaks[k]*(1 - dt*.25));   // peaks fade over ~4 s

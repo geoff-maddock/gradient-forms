@@ -222,5 +222,10 @@ const PRESETS = [
      drift:0,driftCycles:1,inkPos:0,paperPos:.5,colStep:0,invert:0},
   g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#141414','#f2efe8']},
-  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}}, {name:'Club bars', scene:'spectrum',
+  p:{mode:0,bars:48,gap:.25,height:1,smooth:.4,caps:1,capH:.012,lineW:.008,radius:.3,width:.9,cx:0,cy:-.75,spin:0,
+     colourBy:0,colSpan:1,offset:0,glow:.3,beats:8,energy:.7,evolve:1},
+  g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#ff2d95','#ffb000','#20e3b2','#2f6bff','#b84dff']},
+  bg:{mode:0,c0:'#07060c',c1:'#000000',shift:0,cycles:0}},
 ];
