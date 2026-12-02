@@ -272,6 +272,7 @@ function tick(now){
   if(!recording && glReady()){
     startsThisFrame = 0;
     pollPrograms();
+    if(thumbStep(now)) requestDraw();   // a list thumbnail was drawn into the canvas corner: draw the frame over it
     const busy = playing || morph || xfade || moFade || (moGain > 0 && moGain < 1) || audioActive();   // live audio keeps a paused frame moving
     let sig = busy ? '' : frameSig();
     drawPending = false;

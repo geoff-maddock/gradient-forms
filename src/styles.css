@@ -6,13 +6,23 @@
   :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   #presets li:focus-visible,.lyr:focus-visible,summary:focus-visible{outline-offset:-2px}
   html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-size:13px}
-  #app{display:grid;grid-template-columns:200px 1fr 330px;height:100%;overflow:hidden}
+  #app{display:grid;grid-template-columns:216px 1fr 330px;height:100%;overflow:hidden}
   aside{background:var(--panel);overflow-y:auto;border-right:1px solid var(--line)}
   aside#panel{border-right:0;border-left:1px solid var(--line)}
   h1{font-size:13px;font-weight:600;margin:0;padding:14px 14px 4px;letter-spacing:.02em}
   .sub{color:var(--muted);font-size:11px;padding:0 14px 10px;line-height:1.4}
   #presets{list-style:none;margin:0;padding:4px 8px 14px}
-  #presets li{padding:7px 8px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:6px}
+  #presets li{padding:5px 6px;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:8px}
+  #presets li .thumb{flex:none;width:44px;height:25px;border-radius:3px;background:#0b0c0f center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--line)}
+  #presets li .nm{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+  #presets li .nm small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #presets li.none{cursor:default;color:var(--muted);font-size:11px;padding:10px 8px}
+  #presets li.none:hover{background:none}
+  .visSearch{position:relative;margin:2px 14px 0}
+  .visSearch input{width:100%;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 26px 6px 8px;font-size:12px;font-family:inherit}
+  .visSearch input::placeholder{color:var(--muted)}
+  .visSearch kbd{position:absolute;right:7px;top:50%;transform:translateY(-50%);pointer-events:none}
+  .visSearch input:focus + kbd,.visSearch input:not(:placeholder-shown) + kbd{display:none}
   #presets li:hover{background:#1d2027}
   #presets li.on{background:#232838;color:#fff}
   #presets li.hdr{cursor:default;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:12px 8px 4px}
@@ -162,6 +172,7 @@
     #app{grid-template-columns:1fr;grid-template-rows:auto 70vh auto;height:auto;overflow:visible}
     aside{border:0}
     #presets{display:flex;flex-wrap:wrap}
+    #presets li.hdr,#presets li.none{flex-basis:100%}
   }
 /* live: clean output fills the screen; MIDI learn marks the picked control */
 body.live #left, body.live #panel, body.live #transport{display:none}

@@ -227,7 +227,23 @@ const VARIANTS = {
   ],
 };
 const BANKS = {}, VIS_ORDER = [];
-const PICK_ORDER = () => VIS_ORDER.filter(v => !isFx(v));   // the visualizer list, arrows and Overview (effects are added as layers)
+/* The visualizer list's groups (#56). A scene names its own with `group`; otherwise text
+   scenes are Text, 3D scenes 3D forms and the rest 2D patterns. */
+const VIS_GROUPS = [['forms', '3D forms'], ['patterns', '2D patterns'], ['graphic', 'Graphic & glyph'], ['layer', 'Layer tools'], ['text', 'Text']];
+const groupOf = id => { const sc = SCENES[id]; return sc.group || (sc.section === 'text' ? 'text' : sc.kind === '3d' ? 'forms' : 'patterns'); };
+const groupLabel = g => (VIS_GROUPS.find(x => x[0] === g) || [g, g])[1];
+// the visualizer list, arrows and Overview, group by group (effects are added as layers, so they're left out)
+let pickOrder = null;
+const PICK_ORDER = () => pickOrder || (pickOrder = VIS_GROUPS.flatMap(([g]) => VIS_ORDER.filter(v => !isFx(v) && groupOf(v) === g)));
+// list search: every word must appear in the visualizer's name or in one preset's name (or across the two).
+// null: no match; preset -1: the name matched (or no query); otherwise the index of the first preset that matched
+function visMatch(q, name, presets){
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const has = s => { s = String(s).toLowerCase(); return words.every(w => s.includes(w)); };
+  if(!words.length || has(name)) return {preset: -1};
+  const i = presets.findIndex(p => has(name + ' ' + p));
+  return i >= 0 ? {preset: i} : null;
+}
 for(const pr of PRESETS){ if(!BANKS[pr.scene]){ BANKS[pr.scene] = []; VIS_ORDER.push(pr.scene); } BANKS[pr.scene].push(pr); }
 for(const sc of VIS_ORDER){
   for(const v of (VARIANTS[sc] || [])){

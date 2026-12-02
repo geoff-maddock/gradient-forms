@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -776,6 +776,35 @@ section('mode settings');
   ok(/obj\[id\] = min \+ k/.test(mr), 'the value stays a whole number, so presets, links and motion are unchanged');
   ok(/ondblclick/.test(mr), 'double-click the label to reset it');
   ok(/r\.row === row/.test(fnSource('targetOf')) && /reg\.def\) return \{t: 'slider'.*step: 1/.test(fnSource('targetOf')), 'MIDI learn maps a mode row to a knob that steps through the modes');
+}
+
+/* 56. visualizer list: groups, search, thumbnails */
+section('visualizer list');
+{
+  const order = R.PICK_ORDER(), gids = R.VIS_GROUPS.map(g => g[0]);
+  ok(order.length === R.VIS_ORDER.filter(v => !R.isFx(v)).length && new Set(order).size === order.length, 'the list holds every visualizer once, and no effects');
+  ok(order.every(v => gids.includes(R.groupOf(v))), 'every visualizer is in one of the groups');
+  const gi = order.map(v => gids.indexOf(R.groupOf(v)));
+  ok(gi.every((g, i) => !i || g >= gi[i - 1]), 'the list (and the arrow keys and Overview) go group by group');
+  ok(['cutup', 'sigil', 'glyphSynth'].every(v => R.groupOf(v) === 'graphic') && R.groupOf('gradField') === 'layer', 'collage, sigil and glyphs are Graphic & glyph; Gradient field is a layer tool');
+  ok(R.groupOf('textRing') === 'text' && R.groupOf('wordWarp') === 'text' && R.groupOf('flower') === 'forms' && R.groupOf('tiles') === 'patterns', 'text, 3D and 2D scenes fall into Text, 3D forms and 2D patterns');
+  ok(gids.every(g => order.some(v => R.groupOf(v) === g)), 'no group is empty');
+  const m = R.visMatch, names = ['Thorns', 'Bloom', 'Daisy field'];
+  ok(m('', 'Flower', names).preset === -1 && m('  ', 'Flower', names).preset === -1, 'an empty search matches everything');
+  ok(m('FLOW', 'Flower', names).preset === -1, 'the name matches, ignoring case');
+  ok(m('daisy', 'Flower', names).preset === 2, 'a preset name matches, and says which preset to open');
+  ok(m('flower bloom', 'Flower', names).preset === 1, 'words can span the visualizer and preset names');
+  ok(m('tulip', 'Flower', names) === null && m('bloom thorns', 'Flower', names) === null, 'no match when a word is missing (every word must match one name)');
+  const bl = fnSource('buildPresetList');
+  ok(/visMatch\(visQuery/.test(bl) && /groupLabel\(grp\)/.test(bl) && /selectVisualizer\(sc, pi\)/.test(bl), 'the list filters by the search, heads each group, and opens a matched preset');
+  ok(/esc\(names\[m\.preset\]\)/.test(bl) && /esc\(SCENES\[sc\]\.name\)/.test(bl), 'names are escaped (your own presets can be called anything)');
+  ok(/class="thumb"/.test(bl) && /No visualizer or preset matches/.test(bl), 'each entry has a thumbnail, and an empty search says so');
+  ok(/id="visSearch"/.test(html) && /e\.key === '\/'/.test(script) && /K\('\/'\)/.test(script), 'a search box, focused with /, listed in the shortcuts');
+  const tk = fnSource('tick');
+  ok(tk.indexOf('thumbStep(now)') >= 0 && tk.indexOf('thumbStep(now)') < tk.indexOf('frameSig()'), 'thumbnails render before the frame, which is then drawn over them');
+  const ts = fnSource('thumbStep');
+  ok(/recording \|\| liveOn \|\| overviewOn/.test(ts) && /pscExt && !Object\.keys\(progPending\)\.length/.test(ts) && /VIEW = null/.test(ts), 'thumbnails wait while exporting, live or in Overview, compile one shader at a time without stalling, and restore the view');
+  ok(/storeThumb\(t\.scene/.test(fnSource('drawOverview')), 'Overview tiles fill the thumbnail cache too');
 }
 
 /* 54. panel tabs */
