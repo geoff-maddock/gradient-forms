@@ -87,8 +87,54 @@ function fshade(ctx, W, H, y0, y1, a0, a1, rgb){
   ctx.fillStyle = g; ctx.fillRect(0, Math.min(y0, y1), W, Math.abs(y1 - y0));
 }
 
+/* ---- images: headliner logos and photos ----
+   A = {logo(i), photo(i), mk(w, h) → canvas, cache: WeakMap}. Every image is optional: without one a layout
+   sets the name in type as before. Treated versions (tints, duotones) are drawn once into small canvases. */
+const FLYER_NO_ASSETS = {logo: ()=>null, photo: ()=>null, mk: null, cache: null};
+function fcover(ctx, img, x, y, w, h, fy){
+  const iw = img.width || 1, ih = img.height || 1, sc = Math.max(w/iw, h/ih), sw = w/sc, sh = h/sc;
+  ctx.drawImage(img, (iw - sw)/2, (ih - sh)*(fy == null ? .3 : fy), sw, sh, x, y, w, h);
+}
+function ffitBox(img, maxW, maxH){ const sc = Math.min(maxW/(img.width || 1), maxH/(img.height || 1)); return {w: (img.width || 1)*sc, h: (img.height || 1)*sc}; }
+function fcached(A, img, key, make){
+  if(!A.mk || !A.cache) return null;
+  let m = A.cache.get(img); if(!m) A.cache.set(img, m = {});
+  return m[key] || (m[key] = make());
+}
+// the image as a flat silhouette in one colour (RGB passes, extrusions, phosphor)
+function ftint(A, img, color){
+  return fcached(A, img, 'tint' + color, ()=>{
+    const c = A.mk(img.width, img.height), x = c.getContext('2d');
+    x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, img.width, img.height);
+    return c;
+  });
+}
+// a square crop mapped through colour stops by brightness; px > 0 renders it that many pixels across (chunky)
+function fduo(A, img, stops, size, px){
+  return fcached(A, img, 'duo' + stops.join() + '|' + (px || size), ()=>{
+    const n = px || size, c = A.mk(n, n), x = c.getContext('2d');
+    fcover(x, img, 0, 0, n, n, .3);
+    if(typeof x.getImageData === 'function'){
+      const d = x.getImageData(0, 0, n, n), a = d.data, st = stops.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
+      for(let i = 0; i < a.length; i += 4){
+        const l = Math.min(.9999, (a[i]*.299 + a[i + 1]*.587 + a[i + 2]*.114)/255)*(st.length - 1), k = Math.floor(l), t = l - k;
+        for(let j = 0; j < 3; j++) a[i + j] = st[k][j] + (st[k + 1][j] - st[k][j])*t;
+      }
+      x.putImageData(d, 0, 0);
+    }
+    return c;
+  });
+}
+// where headliner i's name sits when a photo goes beside it: alternating sides, or always 'right'
+function fhead(A, i, cx, mw, P, gap, side){
+  if(!A.photo(i)) return {nx: cx, nw: mw, px: 0, P: 0};
+  const right = side === 'right' || (side !== 'left' && i % 2 === 1), off = (P + gap)/2;
+  return {nx: right ? cx - off : cx + off, nw: mw - P - gap, px: right ? cx + mw/2 - P/2 : cx - mw/2 + P/2, P};
+}
+
 /* ---- 01 Signal corruption: neon on black, names split into RGB and glitch ---- */
-function flyerSignal(ctx, W, H, p, f){
+function flyerSignal(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
   const s = Math.min(W, H*.8)/1000, cx = W/2, mw = Math.min(W*.9, 940*s);
   fshade(ctx, W, H, 0, H*.24, .7, 0); fshade(ctx, W, H, H*.58, H, 0, .85);
   fscan(ctx, W, H, s, p, .16);
@@ -109,21 +155,41 @@ function flyerSignal(ctx, W, H, p, f){
   // headliners: three offset colour passes, sliced sideways during glitch bursts
   const heads = flyerHeads(f), seg = fseg(p, 32);
   heads.forEach((hd, i)=>{
-    const y = H*fspread(i, heads.length, .3, .47), name = up(hd.name);
-    const size = ffit(ctx, name, 'Rubik Mono One', 150*s, mw*.92);
+    const y = H*fspread(i, heads.length, .3, .47), name = up(hd.name), logo = A.logo(i), photo = A.photo(i);
+    const g = fhead(A, i, cx, mw, Math.min(200*s, H*.16), 26*s);
+    const size = ffit(ctx, name, 'Rubik Mono One', 150*s, g.nw*.92);
     const burst = fhash(seg, 3 + i) > .72, jit = (3 + 3*fwave(p, 6, i*.37))*s, dx = jit + (burst ? 16*s*fhash(seg, 9 + i) : 0);
-    const passes = [['#ff0040', -dx, 0], ['#00ff6a', 0, burst ? -2*s : 0], ['#2f6bff', dx, 0]];
-    const draw = ox => { ctx.globalCompositeOperation = 'lighter'; for(const [c, px, py] of passes){ ctx.fillStyle = c; ctx.fillText(name, cx + px + ox, y + py); } ctx.globalCompositeOperation = 'source-over'; };
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if(!burst) draw(0);
-    else {
-      const n = 5, top = y - size*.55, hgt = size*1.1/n;
-      for(let k = 0; k < n; k++){ ctx.save(); ctx.beginPath(); ctx.rect(0, top + k*hgt, W, hgt + 1); ctx.clip(); draw((fhash(seg*7 + k, 11 + i) - .5)*60*s); ctx.restore(); }
+    const sliced = (draw, top, hgt)=>{
+      if(!burst){ draw(0); return; }
+      const n = 5, hh = hgt/n;
+      for(let k = 0; k < n; k++){ ctx.save(); ctx.beginPath(); ctx.rect(0, top + k*hh, W, hh + 1); ctx.clip(); draw((fhash(seg*7 + k, 11 + i) - .5)*60*s); ctx.restore(); }
+    };
+    if(photo){
+      const P = g.P, x0 = g.px - P/2, y0 = y - P/2 + 6*s, img = fduo(A, photo, ['#12001a', '#ff2d95', '#00ffe0'], 256);
+      sliced(ox => img ? ctx.drawImage(img, x0 + ox, y0, P, P) : fcover(ctx, photo, x0 + ox, y0, P, P), y0, P);
+      ctx.fillStyle = 'rgba(0,0,0,.3)'; for(let yy = y0; yy < y0 + P; yy += 4*s) ctx.fillRect(x0, yy, P, 1.5*s);
+      ctx.lineWidth = 3*s; ctx.strokeStyle = '#ff0040'; ctx.strokeRect(x0 - dx, y0, P, P); ctx.strokeStyle = '#00ffe0'; ctx.strokeRect(x0 + dx, y0, P, P);
+    }
+    let half = size*.62;
+    if(logo){
+      const b = ffitBox(logo, g.nw*.92, Math.min(size*1.8, H*.15)), lx = g.nx - b.w/2, ly = y - b.h/2;
+      const tints = [['#ff0040', -dx], ['#00ff6a', 0], ['#2f6bff', dx]].map(([c, o]) => [ftint(A, logo, c), o*1.6]);
+      sliced(ox => {
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .75;
+        for(const [t, o] of tints) if(t) ctx.drawImage(t, lx + o + ox, ly, b.w, b.h);
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+        ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = 22*s; ctx.drawImage(logo, lx + ox, ly, b.w, b.h); ctx.shadowBlur = 0;
+      }, ly, b.h);
+      half = b.h/2;
+    } else {
+      const passes = [['#ff0040', -dx, 0], ['#00ff6a', 0, burst ? -2*s : 0], ['#2f6bff', dx, 0]];
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      sliced(ox => { ctx.globalCompositeOperation = 'lighter'; for(const [c, px, py] of passes){ ctx.fillStyle = c; ctx.fillText(name, g.nx + px + ox, y + py); } ctx.globalCompositeOperation = 'source-over'; }, y - size*.55, size*1.1);
     }
     if(hd.tag){
-      const ts = ffit(ctx, up(hd.tag), 'Space Grotesk', 30*s, mw*.8, .3), tw = ctx.measureText(up(hd.tag)).width, ty = y + size*.62 + 10*s;
-      ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(cx - tw/2 - 14*s, ty - ts*.75, tw + 28*s, ts*1.5);
-      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.fillText(up(hd.tag), cx, ty);
+      const ts = ffit(ctx, up(hd.tag), 'Space Grotesk', 30*s, g.nw*.86, .3), tw = ctx.measureText(up(hd.tag)).width, ty = y + half + 10*s;
+      ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(g.nx - tw/2 - 14*s, ty - ts*.75, tw + 28*s, ts*1.5);
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(hd.tag), g.nx, ty);
     }
   });
   ftext(ctx, 'W/ ' + up(f.support), cx, H*.635, {fam:'Space Grotesk', size:40*s, color:'#ffffff', maxW:mw, track:.12});
@@ -142,7 +208,8 @@ function fticker(ctx, W, y, h, text, fam, size, fg, bg, k, p){
   ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   for(let x = x0; x < W + seg; x += seg) ctx.fillText(text, x, y);
 }
-function flyerHypno(ctx, W, H, p, f){
+function flyerHypno(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
   const s = Math.min(W, H*.8)/1000, cx = W/2, mw = Math.min(W*.9, 940*s), heads = flyerHeads(f);
   const tick = `${up(f.date)} ✦ ${heads.map(h => up(h.name)).join(' ✦ ')} ✦ ${up(f.venue)} ✦ `;
   fticker(ctx, W, 30*s, 60*s, tick, 'Archivo Black', 30*s, '#5fffc8', '#0a0a0a', 2, p);
@@ -151,20 +218,32 @@ function flyerHypno(ctx, W, H, p, f){
   ctx.fillStyle = '#ffffff'; frrect(ctx, cx - pw/2 - 22*s, H*.115 - ps*.85, pw + 44*s, ps*1.7, ps*.85); ctx.fill();
   ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(f.presenter), cx, H*.115);
   heads.forEach((hd, i)=>{
-    const y = H*fspread(i, heads.length, .3, .49), name = up(hd.name);
-    const size = ffit(ctx, name, 'Bungee', 120*s, mw*.78), w = ctx.measureText(name).width;
+    const y = H*fspread(i, heads.length, .3, .49), name = up(hd.name), logo = A.logo(i), photo = A.photo(i);
+    const g = fhead(A, i, cx, mw, Math.min(200*s, H*.16), 34*s);
+    const size = ffit(ctx, name, 'Bungee', 120*s, g.nw*.78), w = ctx.measureText(name).width;
     const ang = .045*fwave(p, 2, i*.25), sc = 1 + .035*fwave(p, 4, i*.5);
-    ctx.save(); ctx.translate(cx, y); ctx.rotate(ang); ctx.scale(sc, sc);
-    const lw = w + 70*s, lh = size*1.25;
+    const b = logo ? ffitBox(logo, g.nw*.8, Math.min(size*1.6, H*.13)) : null;
+    const lw = (b ? b.w : w) + 70*s, lh = b ? b.h + 26*s : size*1.25;
+    ctx.save(); ctx.translate(g.nx, y); ctx.rotate(ang); ctx.scale(sc, sc);
     ctx.fillStyle = i % 2 ? '#5fffc8' : '#ff4fa3'; frrect(ctx, -lw/2 + 14*s, -lh/2 + 14*s, lw, lh, 18*s); ctx.fill();
     ctx.fillStyle = '#ffffff'; frrect(ctx, -lw/2, -lh/2, lw, lh, 18*s); ctx.fill();
     ctx.lineWidth = 5*s; ctx.strokeStyle = '#0a0a0a'; ctx.stroke();
-    ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name, 0, size*.06);
+    if(b) ctx.drawImage(logo, -b.w/2, -b.h/2, b.w, b.h);
+    else { ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(name, 0, size*.06); }
     ctx.restore();
+    if(photo){
+      const r = g.P/2, img = fduo(A, photo, ['#0a0a0a', '#0a0a0a', '#ff4fa3', '#ffffff'], 256);
+      ctx.save(); ctx.translate(g.px, y + 6*s); ctx.rotate(-ang*1.6); ctx.scale(sc, sc);
+      ctx.fillStyle = i % 2 ? '#ff4fa3' : '#5fffc8'; ctx.beginPath(); ctx.arc(0, 0, r + 12*s, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#0a0a0a'; ctx.beginPath(); ctx.arc(0, 0, r + 5*s, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.clip();
+      if(img) ctx.drawImage(img, -r, -r, 2*r, 2*r); else fcover(ctx, photo, -r, -r, 2*r, 2*r);
+      ctx.restore();
+    }
     if(hd.tag){
-      const ts = ffit(ctx, up(hd.tag), 'Archivo Black', 26*s, mw*.7, .12), tw = ctx.measureText(up(hd.tag)).width, ty = y + lh/2 + 26*s;
-      ctx.fillStyle = '#0a0a0a'; frrect(ctx, cx - tw/2 - 18*s, ty - ts*.8, tw + 36*s, ts*1.6, ts*.8); ctx.fill();
-      ctx.fillStyle = '#5fffc8'; ctx.textAlign = 'center'; ctx.fillText(up(hd.tag), cx, ty);
+      const ts = ffit(ctx, up(hd.tag), 'Archivo Black', 26*s, g.nw*.8, .12), tw = ctx.measureText(up(hd.tag)).width, ty = y + lh/2 + 26*s;
+      ctx.fillStyle = '#0a0a0a'; frrect(ctx, g.nx - tw/2 - 18*s, ty - ts*.8, tw + 36*s, ts*1.6, ts*.8); ctx.fill();
+      ctx.fillStyle = '#5fffc8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(hd.tag), g.nx, ty);
     }
   });
   // support on a mint label, tilted the other way
@@ -204,7 +283,8 @@ function fbounce(ctx, text, cx, y, size, p, depth, k){
     x += ws[i];
   });
 }
-function flyerBlast(ctx, W, H, p, f){
+function flyerBlast(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
   const s = Math.min(W, H*.8)/1000, cx = W/2, mw = Math.min(W*.9, 940*s), heads = flyerHeads(f);
   // sparkles
   for(let i = 0; i < 16; i++){
@@ -238,13 +318,31 @@ function flyerBlast(ctx, W, H, p, f){
     ctx.restore();
   }
   heads.forEach((hd, i)=>{
-    const y = H*fspread(i, heads.length, .33, .525), name = up(hd.name);
-    const size = ffit(ctx, name, 'Anton', 148*s, mw*.86, .02);
-    fbounce(ctx, name, cx, y, size, p, 9, 2);
+    const y = H*fspread(i, heads.length, .33, .525), name = up(hd.name), logo = A.logo(i), photo = A.photo(i);
+    const g = fhead(A, i, cx, mw, Math.min(196*s, H*.155), 26*s);
+    const size = ffit(ctx, name, 'Anton', 148*s, g.nw*.86, .02);
+    if(photo){   // a polaroid, tilted and bouncing on the beat
+      const P = g.P, ang = (i % 2 ? .08 : -.08) + .03*fwave(p, 2, i*.3), by = -Math.abs(Math.sin(Math.PI*(4*p + i*.5)))*P*.05;
+      ctx.save(); ctx.translate(g.px, y + by); ctx.rotate(ang);
+      ctx.fillStyle = 'rgba(59,13,0,.55)'; ctx.fillRect(-P/2 + 10*s, -P/2 + 12*s, P, P*1.16);
+      ctx.fillStyle = '#fffdf5'; ctx.fillRect(-P/2, -P/2, P, P*1.16);
+      fcover(ctx, photo, -P/2 + 10*s, -P/2 + 10*s, P - 20*s, P - 20*s, .3);
+      ctx.restore();
+    }
+    let half = size*.58;
+    if(logo){   // the logo bounces as one piece, extruded like the type
+      const b = ffitBox(logo, g.nw*.92, Math.min(size*1.8, H*.16)), by = -Math.abs(Math.sin(Math.PI*(4*p + i*.11)))*b.h*.1, x = g.nx - b.w/2, yy = y - b.h/2 + by;
+      const dark = ftint(A, logo, '#3b0d00'), mid = ftint(A, logo, '#8a2a00');
+      for(let d = 8; d >= 1; d--){ const t = d === 8 ? dark : mid; if(t) ctx.drawImage(t, x + d*b.h*.012, yy + d*b.h*.012, b.w, b.h); }
+      const rim = ftint(A, logo, '#fff3a0'), o = Math.max(2, b.h*.022);   // a cream sticker edge so red reads on orange
+      if(rim) for(let k = 0; k < 8; k++) ctx.drawImage(rim, x + Math.cos(k*TAU/8)*o, yy + Math.sin(k*TAU/8)*o, b.w, b.h);
+      ctx.drawImage(logo, x, yy, b.w, b.h);
+      half = b.h/2;
+    } else fbounce(ctx, name, g.nx, y, size, p, 9, 2);
     if(hd.tag){
-      const ts = ffit(ctx, up(hd.tag), 'Archivo Black', 26*s, mw*.7, .12), tw = ctx.measureText(up(hd.tag)).width, ty = y + size*.58 + 14*s;
-      ctx.fillStyle = '#3b0d00'; frrect(ctx, cx - tw/2 - 18*s, ty - ts*.8, tw + 36*s, ts*1.6, ts*.8); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(hd.tag), cx, ty);
+      const ts = ffit(ctx, up(hd.tag), 'Archivo Black', 26*s, g.nw*.8, .12), tw = ctx.measureText(up(hd.tag)).width, ty = y + half + 14*s;
+      ctx.fillStyle = '#3b0d00'; frrect(ctx, g.nx - tw/2 - 18*s, ty - ts*.8, tw + 36*s, ts*1.6, ts*.8); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(hd.tag), g.nx, ty);
     }
   });
   ctx.fillStyle = 'rgba(59,13,0,.78)'; frrect(ctx, cx - mw/2, H*.63, mw, H*.31, 28*s); ctx.fill();
@@ -258,7 +356,8 @@ function flyerBlast(ctx, W, H, p, f){
 
 /* ---- 04 Terminal waveform: names type themselves out, EQ bars, falling glyphs ---- */
 const GLYPHS = '01#$%&*+<>/\\=:;{}[]ABCDEFXZ0123456789';   // ASCII only: every monospace font has these
-function flyerTerminal(ctx, W, H, p, f){
+function flyerTerminal(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
   const s = Math.min(W, H*.8)/1000, m = Math.max(24*s, W*.045), x0 = m + 34*s, mw = W - 2*x0;
   const green = '#39ff14', amber = '#ffb000', dim = 'rgba(57,255,20,.55)';
   ctx.fillStyle = 'rgba(0,10,2,.62)'; ctx.fillRect(0, 0, W, H);
@@ -287,13 +386,31 @@ function flyerTerminal(ctx, W, H, p, f){
   const typing = p >= .5 && p < .9, cleared = p >= .5 && p < .53;
   let shown = typing ? Math.floor(fclamp((p - .53)/.3, 0, 1)*total) : total, cursorAt = null;
   heads.forEach((hd, i)=>{
-    const y = H*fspread(i, heads.length, .24, .345), name = up(hd.name);
+    const y = H*fspread(i, heads.length, .24, .345), name = up(hd.name), logo = A.logo(i), photo = A.photo(i);
     const n = cleared ? 0 : Math.min(name.length, Math.max(0, shown)); shown -= name.length;
-    const size = ffit(ctx, name, 'Press Start 2P', 76*s, mw*.92);
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.shadowColor = green; ctx.shadowBlur = 18*s; ctx.fillStyle = green; ctx.fillText(name.slice(0, n), x0, y); ctx.shadowBlur = 0;
-    if(n < name.length && cursorAt === null) cursorAt = {x: x0 + ctx.measureText(name.slice(0, n)).width, y, size};
-    if(hd.tag && n === name.length) line('  > ' + up(hd.tag).replace(/ · /g, ' // '), y + size*.95, amber, 24*s);
+    const g = fhead(A, i, W/2, mw, Math.min(118*s, H*.074), 24*s, 'right');
+    const size = ffit(ctx, name, 'Press Start 2P', 76*s, g.nw*.92);
+    let half = size*.5;
+    if(logo){   // the logo in phosphor green, revealed left to right as it "types"
+      const b = ffitBox(logo, g.nw*.8, Math.min(size*1.7, H*.1)), t = ftint(A, logo, green), frac = n/Math.max(1, name.length);
+      if(frac > 0){
+        ctx.save(); ctx.beginPath(); ctx.rect(x0, y - b.h/2 - 4*s, b.w*frac, b.h + 8*s); ctx.clip();
+        ctx.shadowColor = green; ctx.shadowBlur = 18*s; ctx.drawImage(t || logo, x0, y - b.h/2, b.w, b.h); ctx.restore(); ctx.shadowBlur = 0;
+      }
+      if(n < name.length && cursorAt === null) cursorAt = {x: x0 + b.w*frac, y, size};
+      half = b.h/2;
+    } else {
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.shadowColor = green; ctx.shadowBlur = 18*s; ctx.fillStyle = green; ctx.fillText(name.slice(0, n), x0, y); ctx.shadowBlur = 0;
+      if(n < name.length && cursorAt === null) cursorAt = {x: x0 + ctx.measureText(name.slice(0, n)).width, y, size};
+    }
+    if(photo && !cleared){   // chunky green pixels in a framed box, named like a file
+      const P = g.P, x1 = g.px - P/2, y1 = y - P/2 + 10*s, img = fduo(A, photo, ['#001400', '#0b5a00', '#39ff14', '#d8ffcc'], 0, 44);
+      ctx.save(); ctx.imageSmoothingEnabled = false; if(img) ctx.drawImage(img, x1, y1, P, P); else fcover(ctx, photo, x1, y1, P, P); ctx.restore();
+      ctx.lineWidth = 2*s; ctx.strokeStyle = amber; ctx.strokeRect(x1, y1, P, P);
+      ftext(ctx, (hd.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'img') + '.jpg', g.px, y1 - 13*s, {fam:'mono', size:16*s, color:amber, maxW:P*1.3});
+    }
+    if(hd.tag && n === name.length) line('  > ' + up(hd.tag).replace(/ · /g, ' // '), y + half + 26*s, amber, 24*s);
   });
   if(cursorAt && fseg(p, 16) % 2 === 0){ ctx.fillStyle = green; ctx.fillRect(cursorAt.x + 4*s, cursorAt.y - cursorAt.size*.5, cursorAt.size*.6, cursorAt.size); }
   line('$ cat show.txt', H*.475, amber);
@@ -320,10 +437,11 @@ const FLYER_LAYOUTS = {
   terminal:{name:'Terminal waveform', draw: flyerTerminal},
 };
 // the whole overlay for one frame (p is the loop phase, 0..1)
-function drawFlyer(ctx, W, H, p, fl){
+function drawFlyer(ctx, W, H, p, fl, assets){
   const L = FLYER_LAYOUTS[fl.layout]; if(!L) return;
   const f = Object.assign({}, FLYER_DEFAULT, fl.fields);
-  ctx.save(); L.draw(ctx, W, H, ffract(p), f); ctx.restore();
+  const A = assets ? {logo: i => fl.useLogos !== false ? assets.logo(i) : null, photo: i => fl.usePhotos !== false ? assets.photo(i) : null, mk: assets.mk, cache: assets.cache} : FLYER_NO_ASSETS;
+  ctx.save(); L.draw(ctx, W, H, ffract(p), f, A); ctx.restore();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0;
 }
 
@@ -339,7 +457,16 @@ const FLYER_LOOKS = [
   {name:'Terminal waveform', layout:'terminal', loop:8, layers:[
     {vis:'tiles', preset:1, blend:0, key:0, p:{cells:24, empty:.7, glowFrac:.25, haze:.15}, pal:['#0b3d0b', '#39ff14', '#ffb000'], g:{stopSoft:.3}}]},
 ];
-let FLYER = {on:true, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT)};
+/* images: per headliner slot (logo0, photo0, logo1, ...), as data URLs. A show pack (show-pack.json beside the
+   published page) supplies defaults; FLYER.images holds the viewer's own choices, '' meaning "none". */
+const FLYER_SLOT = /^(logo|photo)[0-3]$/;
+const FLYER_PACK = {images: {}};
+let FLYER = {on:true, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true};
+function flyerImageUrl(slot){
+  const own = FLYER.images[slot];
+  const u = typeof own === 'string' ? own : FLYER_PACK.images[slot];
+  return u && SAFE_IMAGE.test(u) ? u : null;
+}
 try{
   const saved = JSON.parse(localStorage.getItem(FLYER_KEY) || 'null');
   if(saved && typeof saved === 'object'){
@@ -347,6 +474,8 @@ try{
     if(FLYER_LAYOUTS[saved.layout]) FLYER.layout = saved.layout;
     if(saved.look >= 0 && saved.look < FLYER_LOOKS.length) FLYER.look = saved.look|0;
     for(const [k] of FLYER_FIELDS) if(typeof (saved.fields || {})[k] === 'string') FLYER.fields[k] = saved.fields[k];
+    for(const [k, v] of Object.entries(saved.images || {})) if(FLYER_SLOT.test(k) && typeof v === 'string' && (v === '' || SAFE_IMAGE.test(v))) FLYER.images[k] = v;
+    FLYER.useLogos = saved.useLogos !== false; FLYER.usePhotos = saved.usePhotos !== false;
   }
 }catch(e){}
-function saveFlyer(){ try{ localStorage.setItem(FLYER_KEY, JSON.stringify(FLYER)); }catch(e){} }
+function saveFlyer(){ try{ localStorage.setItem(FLYER_KEY, JSON.stringify(FLYER)); return true; }catch(e){ return false; } }
