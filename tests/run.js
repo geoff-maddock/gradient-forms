@@ -1282,7 +1282,7 @@ section('flyers');
       get(t, k) {
         if (k in t) return t[k];
         if (k in st) return st[k];
-        return (...a) => { log.push([k, ...a]); if (k === 'fillText' || k === 'strokeText') texts.push({t: String(a[0]), x: a[1], y: a[2], align: st.textAlign, w: target.measureText(a[0]).width, stroke: k === 'strokeText'}); };
+        return (...a) => { log.push([k, ...a]); if (k === 'fillText' || k === 'strokeText') texts.push({t: String(a[0]), x: a[1] + tx, y: a[2] + ty, align: st.textAlign, w: target.measureText(a[0]).width, stroke: k === 'strokeText'}); };
       },
       set(t, k, v) { st[k] = v; log.push(['=' + String(k), v]); return true; },
       has(t, k) { return k === 'letterSpacing' || k in t || k in st; },
@@ -1353,10 +1353,40 @@ section('flyers');
       ok(dist(noPhoto.log, frame(layout, W, H, .2).log, W) === 0, `${layout}: with logos and photos off, it draws exactly the type-only flyer`);
     }
     ok(dist(frame('signal', 1080, 1350, .2).log, (()=>{ const m = mockCtx(); R.drawFlyer(m.ctx, 1080, 1350, .2, Object.assign({}, fl), {logo: () => null, photo: () => null, mk, cache: new WeakMap()}); return m.log; })(), 1080) === 0, 'with no images in any slot a layout draws the type-only flyer');
+    // "Fit layout to images": frames take the photo's shape, square logos grow, rows still fit, the loop still closes
+    {
+      const tall = {width: 480, height: 720}, sq = {width: 400, height: 400};
+      const fitAssets = () => ({logo: i => i === 0 ? sq : null, photo: i => i < 2 ? tall : null, mk, cache: new WeakMap()});
+      const ff = (layout, W, H, p, extra) => { const m = mockCtx(); R.drawFlyer(m.ctx, W, H, p, Object.assign({}, fl, {layout}, extra || {}), fitAssets()); return m; };
+      const portrait = m => m.imgs.some(x => x.w > 20 && x.h/x.w > 1.15 && x.h/x.w < 1.7);
+      const logoArea = m => Math.max(0, ...m.imgs.filter(x => Math.abs(x.w - x.h) < 1).map(x => x.w*x.h));
+      for (const layout of Object.keys(R.FLYER_LAYOUTS)) {
+        ok(!portrait(ff(layout, 1080, 1350, .2)) && portrait(ff(layout, 1080, 1350, .2, {fit: true})), `${layout}: fit gives a portrait photo a portrait frame (and off, a square one)`);
+        const a0 = logoArea(ff(layout, 1080, 1350, .2, {usePhotos: false})), a1 = logoArea(ff(layout, 1080, 1350, .2, {usePhotos: false, fit: true}));
+        ok(a1 > a0*1.3, `${layout}: fit sizes a square logo up by area (${Math.round(a0)} → ${Math.round(a1)})`);
+        for (const [W, H] of sizes) {
+          let m = null;
+          try { m = ff(layout, W, H, .2, {fit: true}); } catch (e) { ok(false, `${layout} ${W}×${H} fitted threw: ${e.message}`); continue; }
+          const out = m.imgs.filter(x => x.x < -W*.03 || x.y < -H*.03 || x.x + x.w > W*1.03 || x.y + x.h > H*1.03);
+          ok(!out.length, `${layout} ${W}×${H} fitted: an image runs off the frame`);
+          const over = m.texts.filter(t => t.t.length > 1 && !/✦/.test(t.t) && (t.align === 'center' ? t.w > W*.97 : t.align === 'left' ? t.x + t.w > W*1.005 : false));
+          ok(!over.length, `${layout} ${W}×${H} fitted: type runs past the frame: ${over.slice(0, 3).map(t => t.t).join(' | ')}`);
+          // headliner blocks keep clear of each other: Xanopticon's name sits below Baseck's logo
+          const xa = m.texts.find(t => t.t === 'XANOPTICON'), lg = m.imgs.filter(x => Math.abs(x.w - x.h) < 1 && x.w > 40).sort((a, b) => b.w - a.w)[0];
+          ok(!xa || !lg || xa.y > lg.y + lg.h, `${layout} ${W}×${H} fitted: the second headliner overlaps the first one's logo`);
+        }
+        const N = 48, frames = [];
+        for (let i = 0; i < N; i++) frames.push(ff(layout, 1080, 1350, i/N, {fit: true}).log);
+        let worst = 0; for (let i = 0; i + 1 < N; i++) worst = Math.max(worst, dist(frames[i], frames[i + 1], 1080));
+        ok(dist(frames[N - 1], frames[0], 1080) <= worst*1.25 + 1e-9, `${layout} fitted: the loop seam jumps`);
+      }
+      ok(/FLYER\.fit = !FLYER\.fit/.test(fnSource('buildFlyerImages')) && /id="flFit"/.test(fnSource('buildFlyerImages')), 'the Images section has a "Fit layout to images" button that toggles fit');
+      ok(/fit: fl\.fit === true/.test(fnSource('drawFlyer')), 'fit reaches the layouts only when it is switched on');
+    }
     // duotone: brightness runs through the stops, black to the first and white to the last
     const px = new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 255]); let put = null;
     const dc = {width: 2, height: 1, getContext: () => ({drawImage() {}, getImageData: () => ({data: px}), putImageData: d => { put = d.data; }})};
-    R.fduo({mk: () => dc, cache: new WeakMap()}, photo, ['#102030', '#ff0000', '#f0e0d0'], 2);
+    R.fduo({mk: () => dc, cache: new WeakMap()}, photo, ['#102030', '#ff0000', '#f0e0d0'], 2, 1);
     ok(put && put[0] === 0x10 && put[1] === 0x20 && put[2] === 0x30 && Math.abs(put[4] - 0xf0) <= 3 && Math.abs(put[6] - 0xd0) <= 3, 'a duotone maps black to the first stop and white to the last');
     const cache = new WeakMap(); let made = 0; const A1 = {mk: (w, h) => { made++; return mk(w, h); }, cache};
     R.ftint(A1, logo, '#ff0000'); R.ftint(A1, logo, '#ff0000'); R.ftint(A1, logo, '#00ff00');
