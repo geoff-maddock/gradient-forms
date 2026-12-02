@@ -324,6 +324,14 @@ const MOTION_DEFS = {
     'Colour drift | p.offset ramp 1 1',
     'Flip ease | p.flipDur sin 1 .2',
   ],
+  lissajous:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Breathe | p.size sin 2 .05',
+    'Stretch sway | p.stretch sin 1 .25',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Pen swing | p.pen sin 1 .3; p.decay sin 2 .1',
+    'Colour drift | p.offset ramp 1 1',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

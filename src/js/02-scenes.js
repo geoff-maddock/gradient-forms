@@ -2250,5 +2250,109 @@ vec3 image(vec2 p){
   return col + glow;
 }`
 },
+lissajous: {
+  name:'Lissajous / spirograph', kind:'2d', group:'layer', bg:true,
+  params:[
+    ['mode','Mode: Lissajous · spirograph · harmonograph · rose',0,3,1,0,I],
+    ['a','Frequency a (Lissajous x, harmonograph, rose petals n)',1,12,1,3,I],
+    ['b','Frequency b (Lissajous y, harmonograph, rose n/d: d)',1,12,1,2,I],
+    ['phase','Phase (turns)',0,1,.005,.25], ['phaseCycles','Phase turns / loop',-4,4,1,1,I],
+    ['ring','Spirograph: ring teeth R',2,24,1,7,I], ['wheel','Spirograph: wheel teeth r',1,23,1,3,I],
+    ['pen','Spirograph: pen distance (share of wheel)',0,2,.01,.8],
+    ['decay','Harmonograph: decay',0,1,.01,.35], ['detune','Harmonograph: detune',0,.2,.001,.02],
+    ['swings','Harmonograph: swings drawn',1,40,1,12,I],
+    ['size','Size',.05,1.5,.005,.7], ['stretch','Stretch X',.3,2.5,.01,1],
+    ['angle','Angle',-3.14,3.14,.01,0], ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
+    ['spin','Rotate turns / loop',-4,4,1,0,I],
+    ['lineW','Line width',.001,.05,.0005,.006], ['glow','Glow',0,2,.01,.3], ['glowSize','Glow size',.005,.3,.001,.04],
+    ['trail','Trail length (1 = whole curve)',.02,1,.005,1], ['trailCycles','Trail laps / loop',-8,8,1,1,I],
+    ['taper','Trail taper',0,1,.01,.8],
+    ['repeats','Repeats',1,8,1,1,I], ['repPhase','Repeat: phase offset (turns)',0,1,.005,.1],
+    ['repScale','Repeat: shrink',0,.3,.002,0], ['repRot','Repeat: rotation',-3.14,3.14,.01,0],
+    ['colSpan','Colour span along the curve (palette)',0,2,.01,.6], ['flow','Colour flow cycles / loop',-8,8,1,1,I],
+    ['colStep','Colour step per repeat (palette)',0,1,.005,.125], ['offset','Colour offset (palette pos)',0,1,.005,0],
+    ['detail','Smoothness (segments per lobe)',4,48,1,14,I],
+  ],
+  groups:{size:'Layout', stretch:'Layout', angle:'Layout', cx:'Layout', cy:'Layout',
+    repeats:'Layout', repPhase:'Layout', repScale:'Layout', repRot:'Layout',
+    phaseCycles:'Animation', spin:'Animation', trail:'Animation', trailCycles:'Animation', taper:'Animation',
+    lineW:'Glow & effects', glow:'Glow & effects', glowSize:'Glow & effects',
+    colSpan:'Colour & shading', flow:'Colour & shading', colStep:'Colour & shading', offset:'Colour & shading'},
+  glsl: `
+// Lissajous / spirograph: clean parametric line art for layering. A Lissajous figure (a:b and a
+// phase), a spirograph (a hypotrochoid: a wheel of r teeth rolling inside a ring of R, the pen d
+// out), a harmonograph (two decaying pendulums per axis, slightly detuned so the figure spirals in)
+// or a rose curve (r = cos(n/d θ)). Drawn as a distance field: the curve is sampled into short
+// segments and each pixel takes its distance to the nearest one. A trail draws a moving stretch of
+// the curve instead of all of it, and repeats copy it with a phase, scale and turn offset.
+// Seamless: whole-number frequencies close every curve, the phase turns a whole number of times per
+// loop, the trail laps and the colour flows a whole number of times, and the figure rotates whole
+// turns. The background is transparent by default.
+float ljGcd(float a, float b){ for(int i = 0; i < 24; i++){ if(b < .5) break; float t = mod(a, b); a = b; b = t; } return max(a, 1.); }
+// a point on the curve at parameter t; every mode fits within the unit square
+vec2 ljCurve(float t, float m, float A, float B, float R, float r, float dl, float tTot){
+  if(m < .5) return vec2(sin(A*t + dl), sin(B*t));
+  if(m < 1.5){
+    float pd = u_pen*r, k = (R - r)/r;
+    return ((R - r)*vec2(cos(t), sin(t)) + pd*vec2(cos(k*t + dl), -sin(k*t + dl)))/(R - r + pd);
+  }
+  if(m < 2.5){
+    float env = exp(-u_decay*4.*t/tTot)*.5, dt = u_detune;
+    return env*vec2(sin(A*t + dl) + sin((B + dt)*t + 1.3), sin(B*t) + sin((A + dt*1.7)*t + dl*2. + .4));
+  }
+  float th = t, rr = cos(A/B*th + dl);
+  return rr*vec2(cos(th), sin(th));
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p))*.7 + 1e-6;   // once, outside every branch
+  float m = floor(u_mode + .5), A = floor(u_a + .5), B = floor(u_b + .5);
+  float R = floor(u_ring + .5), r = min(floor(u_wheel + .5), R - 1.), g = ljGcd(R, r);
+  // parameter range that closes the curve, and how many wiggles it has (sets the segment count)
+  float tTot = TAU, fs = A + B;
+  if(m > .5 && m < 1.5){ tTot = TAU*r/g; fs = R/g + 1.; }
+  else if(m > 1.5 && m < 2.5){ tTot = TAU*floor(u_swings + .5); fs = (A + B)*.5*floor(u_swings + .5); }
+  else if(m > 2.5){ tTot = mod(A*B, 2.) > .5 ? PI*B : TAU*B; fs = (A + B)*tTot/(TAU*B); }
+  bool open = m > 1.5 && m < 2.5;            // the harmonograph doesn't close: never join its ends
+  vec3 col = background(gl_FragCoord.xy/uRes), glow = vec3(0.);
+  float NR = floor(u_repeats + .5), vis = clamp(u_trail, .02, 1.), flowPh = uPhase*floor(u_flow + .5);
+  float reach = u_lineW + (u_glow > 0. ? u_glowSize*6. : 0.) + 2.*px;
+  float n = clamp(floor(u_detail*fs*vis), 8., 1023.), dt = vis*tTot/n;
+  for(int j = 0; j < 8; j++){
+    float i = float(j);
+    if(i >= NR) break;
+    float sc = u_size*max(.05, 1. - i*u_repScale);
+    vec2 S = sc*vec2(u_stretch, 1.);
+    vec2 q = rot(u_angle + T*floor(u_spin + .5) + i*u_repRot)*(p - vec2(u_cx, u_cy));
+    if(length(q) > 1.415*max(S.x, S.y) + reach) continue;   // outside this copy's reach
+    float dl = TAU*(u_phase + uPhase*floor(u_phaseCycles + .5) + i*u_repPhase);
+    float head = vis < 1. ? fract(uPhase*floor(u_trailCycles + .5) + i*u_repPhase) + 1. : 1.;
+    float t0 = (head - vis)*tTot;
+    vec2 a = ljCurve(open ? mod(t0, tTot) : t0, m, A, B, R, r, dl, tTot)*S;
+    // the line is the nearest edge of the tapered stroke; the glow is the brightest over the whole
+    // stroke (taking it from the nearest segment alone would cut it off where a dim tail is nearer)
+    float d = 1e9, bs = 0., gBest = 0., gs = 0.;
+    for(int k = 1; k < 1024; k++){
+      if(float(k) > n) break;
+      float t = t0 + float(k)*dt, tw = open ? mod(t, tTot) : t;
+      vec2 b = ljCurve(tw, m, A, B, R, r, dl, tTot)*S;
+      vec2 pa = q - a, ba = b - a;
+      float h = clamp(dot(pa, ba)/max(dot(ba, ba), 1e-12), 0., 1.);
+      if(!(open && tw < mod(t - dt, tTot))){
+        float sk = (float(k) - 1. + h)/n, tp = vis < 1. ? mix(1., sk, u_taper) : 1.;   // the trail narrows to its tail
+        float de = length(pa - ba*h) - u_lineW*.5*tp;
+        if(de < d){ d = de; bs = sk; }
+        if(u_glow > 0.){ float gv = tp*exp(-max(de, 0.)/u_glowSize); if(gv > gBest){ gBest = gv; gs = sk; } }
+      }
+      a = b;
+    }
+    float u = (t0 + bs*vis*tTot)/tTot, ug = (t0 + gs*vis*tTot)/tTot, c0 = u_offset + i*u_colStep + uPhase*uPalCycles;
+    vec3 ci = pal(c0 + u_colSpan*(.5 - .5*cos(TAU*(u + flowPh))));
+    float cov = 1. - smoothstep(-px, px, d);
+    col = mix(col, ci, cov);
+    if(u_glow > 0.) glow += pal(c0 + u_colSpan*(.5 - .5*cos(TAU*(ug + flowPh))))*u_glow*.5*gBest*(1. - cov);
+  }
+  return col + glow;
+}`
+},
 };
 

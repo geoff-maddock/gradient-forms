@@ -83,6 +83,9 @@ const SCENE_DEFS = [
   {name:'Truchet glow', layers:[
     {vis:'gradField', preset:4, ...BOTTOM},
     {vis:'truchet', preset:5, blend:0, key:0}]},
+  {name:'Comet over vortex', layers:[
+    {vis:'petalVortex', preset:0, ...BOTTOM},
+    {vis:'lissajous', preset:4, blend:2, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

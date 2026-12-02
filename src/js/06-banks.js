@@ -249,6 +249,13 @@ const VARIANTS = {
     {n:'Multi-scale', p:{style:3,scale:.4,depth:3,subdiv:.5,lineW:.17,fill:1,fillPos:.5,colSpan:0,glow:0}, pal:['#111111','#f4f1ea'], bg:'white'},
     {n:'Beat flips', p:{style:0,scale:.1,lineW:.08,onBeat:1,beats:16,flips:4,flipDur:.2,colSpan:1,flow:2,glow:.6}, pal:'neon', bg:'clear'},
   ],
+  lissajous:[
+    {n:'Spirograph', p:{mode:1,ring:9,wheel:4,pen:.9,size:.48,stretch:1,phaseCycles:1,spin:1,colSpan:1,lineW:.004,glow:.25,detail:12}, pal:['#ff006e','#fb5607','#ffbe0b','#3a86ff','#8338ec']},
+    {n:'Harmonograph', p:{mode:2,a:2,b:3,decay:.55,detune:.012,swings:18,size:.5,stretch:1,phaseCycles:1,lineW:.003,glow:.15,colSpan:1.2,detail:22}, pal:['#f4f1ea','#9ad1d4','#3e7cb1'], bg:'ink'},
+    {n:'Rose', p:{mode:3,a:5,b:3,size:.5,stretch:1,phaseCycles:0,spin:1,lineW:.005,glow:.4,colSpan:.8,flow:2,detail:12}, pal:'vapor'},
+    {n:'Comet trail', p:{mode:0,a:5,b:4,phaseCycles:0,stretch:1,size:.48,trail:.22,trailCycles:2,taper:1,lineW:.014,glow:.8,glowSize:.06,colSpan:1,detail:16}, pal:'neon', bg:'clear'},
+    {n:'Echo rings', p:{mode:1,ring:5,wheel:2,pen:1.2,size:.5,repeats:6,repPhase:.04,repScale:.12,repRot:.3,colStep:.16,colSpan:0,lineW:.004,glow:.2,spin:-1,phaseCycles:0,detail:10}, pal:['#00f5d4','#00bbf9','#9b5de5','#f15bb5','#fee440'], bg:'deep'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

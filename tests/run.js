@@ -1157,6 +1157,35 @@ section('truchet');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'truchet')), 'a starter scene uses Truchet tiles');
 }
 
+/* Lissajous / spirograph visualizer (#63) */
+section('lissajous');
+{
+  const sc = R.SCENES.lissajous, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'mode')).join() === 'Lissajous,spirograph,harmonograph,rose', 'modes: Lissajous, spirograph, harmonograph, rose');
+  ok(sc.group === 'layer' && sc.bg === true, 'a layer tool drawn over the background');
+  ok(['lineW', 'glow', 'trail', 'taper', 'repeats', 'repPhase', 'repScale', 'repRot', 'ring', 'wheel', 'pen', 'decay', 'detune'].every(id => sc.params.some(d => d[0] === id)), 'line width, glow, trail, repeats with offsets, spirograph R/r/d, harmonograph decay/detune');
+  // seamless: whole-number frequencies and whole turns per loop
+  for (const id of ['a', 'b', 'ring', 'wheel', 'swings', 'phaseCycles', 'spin', 'trailCycles', 'flow']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  ok(/tTot = TAU\*r\/g/.test(g) && /float ljGcd/.test(g), 'the spirograph runs until the wheel returns (r / gcd(R, r) turns), so it closes');
+  ok(/mod\(A\*B, 2\.\) > \.5 \? PI\*B : TAU\*B/.test(g), 'the rose runs a full period (πd when n·d is odd, 2πd otherwise)');
+  ok(/float dl = TAU\*\(u_phase \+ uPhase\*floor\(u_phaseCycles \+ \.5\)/.test(g), 'the phase turns a whole number of times per loop');
+  ok(/fract\(uPhase\*floor\(u_trailCycles \+ \.5\)/.test(g), 'the trail laps the curve a whole number of times per loop');
+  ok(/open && tw < mod\(t - dt, tTot\)/.test(g), 'the harmonograph (an open curve) never joins its two ends');
+  ok(/r = min\(floor\(u_wheel \+ \.5\), R - 1\.\)/.test(g), 'the wheel is always smaller than the ring');
+  ok(/clamp\(floor\(u_detail\*fs\*vis\), 8\., 1023\.\)/.test(g) && /k < 1024/.test(g), 'segment count follows the curve\'s complexity, within the loop bound');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.lissajous.length === 6 && R.MOTION_DEFS.lissajous.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.lissajous.map(p => p.p.mode)).size === 4, 'the presets cover all four modes');
+  ok(R.BANKS.lissajous[0].bg.mode === 2, 'transparent background by default');
+  ok(R.BANKS.lissajous.some(p => p.p.trail < 1) && R.BANKS.lissajous.some(p => p.p.repeats > 1), 'presets show the trail and repeats');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'lissajous')), 'a starter scene uses Lissajous / spirograph');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
