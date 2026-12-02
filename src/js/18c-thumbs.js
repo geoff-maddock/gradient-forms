@@ -12,21 +12,54 @@ const thumbStates = {};
 let thumbAt = 0;
 const thumbCanvas = document.createElement('canvas'); thumbCanvas.width = THUMB_W; thumbCanvas.height = THUMB_H;
 const thumbCtx = thumbCanvas.getContext('2d');
-// copy the middle of a source rectangle (cropped to the thumbnail's shape) into the cache and the list
-function storeThumb(sc, src, sx, sy, sw, sh){
+// the middle of a source rectangle, cropped to the thumbnail's shape, as a data URL (null if the canvas can't be read)
+function thumbData(src, sx, sy, sw, sh){
   const ar = THUMB_W/THUMB_H;
   if(sw/sh > ar){ const w = sh*ar; sx += (sw - w)/2; sw = w; } else { const h = sw/ar; sy += (sh - h)/2; sh = h; }
   thumbCtx.fillStyle = '#000'; thumbCtx.fillRect(0, 0, THUMB_W, THUMB_H);
   thumbCtx.drawImage(src, sx, sy, sw, sh, 0, 0, THUMB_W, THUMB_H);
-  try{ THUMBS[sc] = thumbCanvas.toDataURL('image/jpeg', .85); } catch(e){ return; }
+  try{ return thumbCanvas.toDataURL('image/jpeg', .85); } catch(e){ return null; }
+}
+// into the visualizer list's cache, and onto its entry
+function storeThumb(sc, src, sx, sy, sw, sh){
+  const d = thumbData(src, sx, sy, sw, sh); if(!d) return;
+  THUMBS[sc] = d;
   const el = document.querySelector(`#presets li[data-sc="${sc}"] .thumb`);
-  if(el) el.style.backgroundImage = `url(${THUMBS[sc]})`;
+  if(el) el.style.backgroundImage = `url(${d})`;
+}
+// draw a state square into the canvas corner and read the middle back
+function renderThumb(st){
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  VIEW = [THUMB_W, THUMB_W];
+  try{ drawScene(st, .2, 0); } finally { VIEW = null; }
+  return thumbData(canvas, 0, canvas.height - THUMB_W, THUMB_W, THUMB_W);
+}
+/* Layer rows (#58): a still of each layer as it is now (its own preset, palette, linked colours,
+   words), redrawn whenever the layer changes. Effect layers have nothing of their own to show. */
+const layerThumbKey = l => { const pal = linkedPal(l) || l.st.pal; return JSON.stringify(Object.assign({}, l.st, {pal, mo: null})); };
+function layerThumbStep(){
+  if(!layered()) return false;
+  const first = document.querySelector('.lyr .lthumb'); if(!first || !first.offsetParent) return false;
+  for(const l of LAYERS){
+    if(isFx(l.st.scene)) continue;
+    const key = layerThumbKey(l);
+    if(l._thumbKey === key || programState(l.st.scene) !== 'ready') continue;
+    const d = renderThumb(Object.assign({}, l.st, {pal: linkedPal(l) || l.st.pal, aspect: 1}));
+    Object.defineProperty(l, '_thumbKey', {value: key, writable: true, configurable: true});   // not enumerable: never saved or copied
+    Object.defineProperty(l, '_thumb', {value: d, writable: true, configurable: true});
+    const el = document.querySelector(`.lyr[data-i="${LAYERS.indexOf(l)}"] .lthumb`);
+    if(el && d) el.style.backgroundImage = `url(${d})`;
+    return true;
+  }
+  return false;
 }
 // called by tick() before the frame is drawn; true when it drew into the canvas, so the frame must be drawn again
 function thumbStep(now){
   if(recording || liveOn || overviewOn || now - thumbAt < 150 || now < 1500) return false;
   const list = document.getElementById('presets');
-  if(!list || !list.offsetParent || canvas.width < THUMB_W || canvas.height < THUMB_W) return false;
+  if(canvas.width < THUMB_W || canvas.height < THUMB_W) return false;
+  if(layerThumbStep()){ thumbAt = now; return true; }   // the layer rows first: they show what you're editing
+  if(!list || !list.offsetParent) return false;
   const todo = PICK_ORDER().filter(sc => !THUMBS[sc] && !progFailed[sc]);
   if(!todo.length) return false;
   const sc = todo.find(id => progCache[id]);
@@ -37,9 +70,7 @@ function thumbStep(now){
   thumbAt = now;
   const st = thumbStates[sc] || (thumbStates[sc] = stateFromEntry(BANKS[sc][0], 0));
   st.aspect = 1;   // square, then the middle is cropped out: the subject fills more of the small tile
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  VIEW = [THUMB_W, THUMB_W];
-  try{ drawScene(st, .2, 0); } finally { VIEW = null; }
-  storeThumb(sc, canvas, 0, canvas.height - THUMB_W, THUMB_W, THUMB_W);
+  const d = renderThumb(st);
+  if(d){ THUMBS[sc] = d; const el = document.querySelector(`#presets li[data-sc="${sc}"] .thumb`); if(el) el.style.backgroundImage = `url(${d})`; }
   return true;
 }

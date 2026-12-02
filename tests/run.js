@@ -803,8 +803,35 @@ section('visualizer list');
   const tk = fnSource('tick');
   ok(tk.indexOf('thumbStep(now)') >= 0 && tk.indexOf('thumbStep(now)') < tk.indexOf('frameSig()'), 'thumbnails render before the frame, which is then drawn over them');
   const ts = fnSource('thumbStep');
-  ok(/recording \|\| liveOn \|\| overviewOn/.test(ts) && /pscExt && !Object\.keys\(progPending\)\.length/.test(ts) && /VIEW = null/.test(ts), 'thumbnails wait while exporting, live or in Overview, compile one shader at a time without stalling, and restore the view');
+  ok(/recording \|\| liveOn \|\| overviewOn/.test(ts) && /pscExt && !Object\.keys\(progPending\)\.length/.test(ts) && /VIEW = null/.test(fnSource('renderThumb')), 'thumbnails wait while exporting, live or in Overview, compile one shader at a time without stalling, and restore the view');
   ok(/storeThumb\(t\.scene/.test(fnSource('drawOverview')), 'Overview tiles fill the thumbnail cache too');
+}
+
+/* 58. layer list */
+section('layer list');
+{
+  const c = {console};
+  vm.createContext(c);
+  vm.runInContext(fnSource('dropIndex') + ';globalThis.dropIndex = dropIndex;', c);
+  // three layers shown top to bottom as 2, 1, 0
+  ok(c.dropIndex(0, 0, 3) === 2 && c.dropIndex(3, 2, 3) === 0, 'dragging the bottom layer to the top, and the top one to the bottom');
+  ok(c.dropIndex(2, 0, 3) === 0 && c.dropIndex(3, 0, 3) === 0 && c.dropIndex(0, 2, 3) === 2 && c.dropIndex(1, 2, 3) === 2, 'dropping a layer next to itself leaves it where it is');
+  ok(c.dropIndex(1, 0, 3) === 1 && c.dropIndex(2, 2, 3) === 1, 'one step up or down');
+  const bl = fnSource('buildLayersSection');
+  ok(/class="lthumb/.test(bl) && /l\._thumb/.test(bl) && /layerDragStart\(e, i/.test(bl), 'each row has a thumbnail, which is the drag handle');
+  ok(/data-a="up"/.test(bl) && /data-a="dn"/.test(bl), '↑ ↓ stay for keyboards');
+  ok(/data-a="solo"/.test(bl) && /aria-pressed/.test(bl) && /performance\.now\(\) - h\.t > 350/.test(bl) && /e\.detail === 0/.test(bl), 'Solo toggles on a click, peeks while held, and works from the keyboard');
+  ok(/class="lop"/.test(bl) && /LAYERS\[i\]\.opacity = \+op\.value; refreshSliders\(\)/.test(bl) && /sliderReg\.push\(\{obj: LAYERS\[i\], id: 'opacity'/.test(bl), 'opacity sits in the row and stays in step with the settings slider');
+  ok(/soloLayers\(\) \|\| LAYERS\.filter/.test(fnSource('drawStack')) && /soloLayers\(\) \|\|/.test(fnSource('scenesInUse')), 'Solo changes what the stack draws');
+  const sl = fnSource('soloLayers');
+  ok(/recording\) return null/.test(sl), 'exports always render the whole stack, soloed or not');
+  ok(/isFx\(SOLO\.st\.scene\) \? LAYERS\.slice\(0, i \+ 1\)/.test(sl), 'a soloed effect shows over the layers below it');
+  ok(/if\(SOLO && !list\.includes\(SOLO\)\) SOLO = null/.test(fnSource('setLayers')), 'Solo ends when its layer is removed');
+  const mt = fnSource('moveLayerTo');
+  ok(/LAYERS\.splice\(i, 1\)/.test(mt) && /LAYERS\.indexOf\(act\)/.test(mt), 'reordering keeps the selected layer selected');
+  const lt = fnSource('layerThumbStep');
+  ok(/isFx\(l\.st\.scene\)\) continue/.test(lt) && /linkedPal\(l\)/.test(lt) && /enumerable|defineProperty/.test(lt), 'layer thumbnails show linked colours, skip effects, and are never saved');
+  ok(/layerThumbStep\(\)/.test(fnSource('thumbStep')), 'layer thumbnails come before the list\'s');
 }
 
 /* 57. panel header */
