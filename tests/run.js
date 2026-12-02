@@ -751,6 +751,33 @@ section('crossfade');
   ok(/id="xfKind"/.test(fnSource('buildTransitionsSection')), 'the Transitions section picks the transition (Between visualizers)');
 }
 
+/* 55. mode settings as buttons */
+section('mode settings');
+{
+  const c = {console, I: 'int', B: 'bool'};
+  vm.createContext(c);
+  vm.runInContext(fnSource('modeOptions') + ';globalThis.modeOptions = modeOptions;', c);
+  const all = [...Object.values(R.SCENES).flatMap(sc => sc.params), ...R.GLOBAL];
+  const modes = all.filter(d => c.modeOptions(d));
+  ok(modes.length >= 19, `${modes.length} settings are choices of modes`);
+  const sh = c.modeOptions(R.SCENES.gradField.params.find(d => d[0] === 'shape'));
+  ok(sh && sh.name === 'Shape' && sh.opts.join() === 'linear,radial,angular,diamond,noise', 'Gradient field Shape: five named modes');
+  const inv = c.modeOptions(R.GLOBAL.find(d => d[0] === 'invert'));
+  ok(inv && inv.opts.join() === 'off,all,left,right', 'the global Invert setting is a mode choice too');
+  const surf = all.find(d => /^Surface:/.test(d[1]));
+  ok(surf && !c.modeOptions(surf), 'a continuous setting that blends between named shapes (Surface) stays a slider');
+  ok(!c.modeOptions(['kickJag', 'Beat: spike burst', 0, 1.5, .01, 0]) && !c.modeOptions(['x', 'Rings: inner radius', 0, 1, .01, 0]), 'a colon in an ordinary label doesn\'t make it a mode');
+  ok(!c.modeOptions(['x', 'Mode: a · b · c', 0, 1, 1, 0, 'int']), 'the names must match the number of values');
+  ok(modes.every(d => d[5] >= d[2] && d[5] <= d[3]), 'every mode setting\'s default is one of its modes');
+  ok(/if\(mo\) return modeRow\(def, obj, onChange, mo\)/.test(fnSource('sliderRow')), 'sliderRow hands mode settings to modeRow');
+  const mr = fnSource('modeRow');
+  ok(/opts\.length <= 5/.test(mr) && /<select/.test(mr) && /role="group"/.test(mr) && /aria-pressed/.test(mr), 'short lists are buttons (a labelled group, pressed state), long ones a menu');
+  ok(/sliderReg\.push\(\{obj, id, set, row, def\}\)/.test(mr) && /if\(r\.set\) r\.set\(v\)/.test(fnSource('refreshSliders')), 'morphs, motion and MIDI keep the buttons in step');
+  ok(/obj\[id\] = min \+ k/.test(mr), 'the value stays a whole number, so presets, links and motion are unchanged');
+  ok(/ondblclick/.test(mr), 'double-click the label to reset it');
+  ok(/r\.row === row/.test(fnSource('targetOf')) && /reg\.def\) return \{t: 'slider'.*step: 1/.test(fnSource('targetOf')), 'MIDI learn maps a mode row to a knob that steps through the modes');
+}
+
 /* 54. panel tabs */
 section('panel tabs');
 {

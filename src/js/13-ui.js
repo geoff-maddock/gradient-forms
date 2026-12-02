@@ -19,8 +19,39 @@ function resetValue(def, obj){
   return v === undefined || isNaN(+v) ? null : +v;
 }
 let ctlSeq = 0;   // unique ids, so each label is tied to its control (screen readers announce it)
+// a whole-number setting labelled "Name: a · b · c", one name per value, is a choice of modes: shown as buttons, not a slider
+function modeOptions(def){
+  const [, label, min, max, step, , type] = def;
+  if(type !== I || +step !== 1) return null;
+  const i = String(label).indexOf(':'); if(i < 0) return null;
+  const opts = label.slice(i + 1).split('·').map(s => s.trim()).filter(Boolean);
+  return opts.length >= 2 && opts.length === max - min + 1 ? {name: label.slice(0, i).trim(), opts} : null;
+}
+function modeRow(def, obj, onChange, mo){
+  const [id, label, min] = def;
+  const row = document.createElement('div'), cid = 'ctl' + (++ctlSeq);
+  const seg = mo.opts.length <= 5 && mo.opts.join('').length <= 32;   // short lists as buttons, longer ones as a menu
+  row.className = 'row mode';
+  const cur = () => Math.round(+obj[id]) - min;
+  row.innerHTML = `<label ${seg ? '' : `for="${cid}"`} title="${esc(label)} · double-click to reset">${esc(mo.name)}</label>` + (seg
+    ? `<div class="seg" role="group" aria-label="${esc(mo.name)}">${mo.opts.map((o, k)=>`<button type="button" data-k="${k}">${esc(o)}</button>`).join('')}</div>`
+    : `<select id="${cid}">${mo.opts.map((o, k)=>`<option value="${k}">${esc(o)}</option>`).join('')}</select>`);
+  const set = v => {
+    const k = Math.round(+v) - min;
+    if(seg) row.querySelectorAll('button').forEach(b=>{ const on = +b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    else row.querySelector('select').value = String(k);
+  };
+  const pick = k => { cancelMorph(); obj[id] = min + k; set(obj[id]); onChange && onChange(); };
+  if(seg) row.querySelectorAll('button').forEach(b => b.onclick = ()=>pick(+b.dataset.k));
+  else row.querySelector('select').onchange = e => pick(+e.target.value);
+  row.querySelector('label').ondblclick = ()=>{ const v = resetValue(def, obj); if(v === null) return; pick(Math.round(v) - min); };
+  set(obj[id]);
+  sliderReg.push({obj, id, set, row, def});   // morphs, motion and MIDI update it through refreshSliders
+  return row;
+}
 function sliderRow(def, obj, onChange){
   const [id,label,min,max,step,,type] = def;
+  const mo = modeOptions(def); if(mo) return modeRow(def, obj, onChange, mo);
   const row = document.createElement('div'), cid = 'ctl' + (++ctlSeq);
   const tip = `${label} · double-click to reset`;
   if(type===B){
