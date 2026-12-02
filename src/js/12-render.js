@@ -112,6 +112,7 @@ let VIEW = null;
 const viewW = ()=> VIEW ? VIEW[0] : canvas.width, viewH = ()=> VIEW ? VIEW[1] : canvas.height;
 
 let grainOverride = null;
+let FX_SRC = null;   // the stack below an effect layer, set by drawStack while it draws that layer
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 // st: the state to draw (a layer, an Overview tile or the current look); nothing here reads the global S
 function drawSceneRaw(st, ph, now, matte, single){
@@ -147,7 +148,10 @@ function drawSceneRaw(st, ph, now, matte, single){
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
   f('uSingleTr', single ? 1 : 0); f('uOpaqueOut', single === 2 ? 1 : 0);
   if(sc.text) bindText(st, loc);
+  const fx = sc.kind === 'fx' && loc.uSrc;   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
+  if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC); gl.uniform1i(loc.uSrc, 4); gl.activeTexture(gl.TEXTURE0); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }   // unbound before that buffer is drawn into again
 }
 
 /* transparent background: render over black and over white, alpha = 1 - (white - black). Most 3D
@@ -221,8 +225,8 @@ function prewarmStep(now){
   if(!prewarmSeeded){ prewarmSeeded = true; for(const d of SCENE_DEFS) for(const l of d.layers) prewarmQueue.push(l.vis); }
   if(S.scene !== prewarmFor){
     prewarmFor = S.scene;
-    const i = VIS_ORDER.indexOf(S.scene), n = VIS_ORDER.length;
-    if(i >= 0) prewarmQueue.unshift(VIS_ORDER[(i + 1) % n], VIS_ORDER[(i + n - 1) % n]);
+    const L = PICK_ORDER(), i = L.indexOf(S.scene), n = L.length;
+    if(i >= 0) prewarmQueue.unshift(L[(i + 1) % n], L[(i + n - 1) % n]);
   }
   if(now - prewarmAt < 250 || Object.keys(progPending).length) return;
   while(prewarmQueue.length){

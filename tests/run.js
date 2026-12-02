@@ -512,7 +512,7 @@ section('overview');
   const st = O.stateFromEntry(O.BANKS.textBloom[2], 2); st.mo = O.motionFromSet('textBloom', 1, true); st.text.str = 'MY WORDS'; O.setS(st);
   O.setMode('all');
   let e = O.overviewEntries();
-  ok(e.length === R.VIS_ORDER.length && e.filter(x => x.current).length === 1 && e.find(x => x.current).scene === 'textBloom', 'All visualizers: one tile each, the current one marked');
+  ok(e.length === R.VIS_ORDER.filter(id => R.SCENES[id].kind !== 'fx').length && e.filter(x => x.current).length === 1 && e.find(x => x.current).scene === 'textBloom', 'All visualizers: one tile each, the current one marked');
   e[3].pick(); ok(O.picked === 'vis ' + R.VIS_ORDER[3], 'clicking a visualizer tile opens that visualizer');
   O.USER.textBloom = [{name: 'Mine', p: {tsize: .5}, g: {}, bg: {}, pal: {mode: 1, stops: ['#fff', '#000']}}];
   O.setMode('presets');
@@ -749,6 +749,29 @@ section('crossfade');
   ok(/cancelXfade\(\)/.test(fnSource('startExport')), 'exports drop a live transition (sequence exports drive their own)');
   ok(/forgetXfade\(\)/.test(fnSource('forgetGLResources')), 'a restored graphics context rebuilds the transition buffers');
   ok(/id="xfKind"/.test(script), 'the Presets section picks the transition (Between visualizers)');
+}
+
+/* 53. effect layers */
+section('effect layers');
+{
+  const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace', `four effects (${fx.join(', ')})`);
+  for (const id of fx) {
+    const g = R.SCENES[id].glsl;
+    ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
+    ok(R.SCENES[id].section === 'fx', `${id}: listed under Effects`);
+  }
+  const lib = script.slice(script.indexOf('const FX_LIB'), script.indexOf('const isFx'));
+  ok(/uniform sampler2D uSrc/.test(lib) && /1\. - abs\(1\. - mod\(st, 2\.\)\)/.test(lib), 'effects sample the stack, mirrored outside the frame so warps show no edge');
+  ok(/sc\.kind==='fx'\) return PRELUDE \+ uni \+ FX_LIB/.test(fnSource('buildSource')), 'effect shaders get the stack sampler');
+  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ FX_SRC = null; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
+  const raw = fnSource('drawSceneRaw');
+  ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
+  ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
+  ok(/PICK_ORDER\(\)\.forEach/.test(fnSource('buildPresetList')) && /PICK_ORDER\(\)\.map/.test(script.slice(script.indexOf('/* ===') , script.length)) && /const L = PICK_ORDER\(\)/.test(script), 'effects stay out of the visualizer list, Overview and the arrow keys');
+  ok(/Effects \(change the layers below\)/.test(fnSource('buildLayersSection')), 'the add-a-layer menu has an Effects group');
+  ok(/sc\.kind === 'fx'/.test(fnSource('buildPanel')), 'an effect layer\'s panel skips palette, view and background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fxKaleido')) && R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fxPixel')), 'starter scenes show effects off');
 }
 
 /* 21. live performance: MIDI parsing, mapping and the wiring for clean output and the output window */

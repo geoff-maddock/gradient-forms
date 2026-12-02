@@ -197,8 +197,37 @@ const VARIANTS = {
     {n:'Liquid noise', p:{shape:4,scale:1.2,warp:.35,warpScale:1.2,warpCycles:1,flow:1}, pal:['#03071e','#3a86ff','#8338ec','#ff006e','#ffbe0b']},
     {n:'Spotlight mask', p:{shape:1,scale:1.4,falloff:.45,falloffSoft:.7,fade:.4,orbit:.35,orbitCycles:1,flow:1}, pal:['#ffffff','#9be7ff','#ff9be0']},
   ],
+  fxKaleido:[
+    {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
+    {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
+    {n:'Mirror pair', p:{mode:1, drift:.2}},
+    {n:'Four-way tiles', p:{mode:3, scale:.7, drift:.3, driftCycles:2}},
+    {n:'Off-centre', p:{segments:5, cx:.35, cy:-.25, spin:1, scale:1.6}},
+  ],
+  fxPixel:[
+    {n:'LED wall', p:{cell:.018, shape:3, gap:.2, glow:.6}},
+    {n:'Dot screen', p:{cell:.022, shape:1, gap:.15, glow:.3}},
+    {n:'8-bit', p:{cell:.04, gap:0, levels:4}},
+    {n:'Pulse rings', p:{cell:.035, shape:1, gap:.2, wave:.8, waveFreq:2.5, waveCycles:2}},
+    {n:'Diamonds', p:{cell:.05, shape:2, gap:.12, levels:6}},
+  ],
+  fxRgb:[
+    {n:'Lens fringe', p:{mode:1, amount:.05}},
+    {n:'Spinning split', p:{mode:2, amount:.03, spin:2}},
+    {n:'Glitch slices', p:{amount:.03, slices:.7, sliceRows:40, wobbleCycles:8}},
+    {n:'Wobble', p:{amount:.025, wobble:.8, wobbleCycles:4}},
+    {n:'Heavy shift', p:{amount:.09, angle:.6}},
+  ],
+  fxDisplace:[
+    {n:'Ripples', p:{source:1, amount:.05, scale:6, cycles:2}},
+    {n:'Whirlpool', p:{source:2, amount:.12, scale:3, cycles:1}},
+    {n:'Bulge', p:{source:3, amount:.25, scale:2, cycles:2}},
+    {n:'Self melt', p:{source:4, amount:.15, scale:2, cycles:1}},
+    {n:'Big noise', p:{source:0, amount:.2, scale:.8, cycles:1}},
+  ],
 };
 const BANKS = {}, VIS_ORDER = [];
+const PICK_ORDER = () => VIS_ORDER.filter(v => !isFx(v));   // the visualizer list, arrows and Overview (effects are added as layers)
 for(const pr of PRESETS){ if(!BANKS[pr.scene]){ BANKS[pr.scene] = []; VIS_ORDER.push(pr.scene); } BANKS[pr.scene].push(pr); }
 for(const sc of VIS_ORDER){
   for(const v of (VARIANTS[sc] || [])){

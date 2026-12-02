@@ -17,7 +17,7 @@ function overviewEntries(){
       return {scene: sc, st, label: e.name, current: i === (S.bank|0), pick: ()=>loadBank(i, {instant:true})};
     });
   }
-  return VIS_ORDER.map(sc=>({scene: sc, st: ovStates[sc] || (ovStates[sc] = stateFromEntry(BANKS[sc][0], 0)), label: SCENES[sc].name, current: !!S && S.scene === sc, pick: ()=>selectVisualizer(sc)}));
+  return PICK_ORDER().map(sc=>({scene: sc, st: ovStates[sc] || (ovStates[sc] = stateFromEntry(BANKS[sc][0], 0)), label: SCENES[sc].name, current: !!S && S.scene === sc, pick: ()=>selectVisualizer(sc)}));
 }
 // Tiles render at one pixel per CSS pixel into the bottom-left corner of the main canvas, which
 // is never resized here (resizing reallocated and cleared it twice a frame), then get copied out.
