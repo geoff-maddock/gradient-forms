@@ -118,6 +118,15 @@ function buildPanel(){
   if(sc.params.length > 15) buildGroupedParams(s1, S.scene);
   else for(const p of sc.params) s1.appendChild(sliderRow(p, S.p, saveHashSoon));
 
+  if(sc.kind === 'fx'){   // an effect layer works on the picture below: no palette, view or background of its own
+    const s5 = section('Timing & output', true);
+    for(const d of GLOBAL.filter(d=>['loop','seed'].includes(d[0]))) s5.appendChild(sliderRow(d, S.g, saveHashSoon));
+    const h = document.createElement('div'); h.className='hint';
+    h.innerHTML = `An effect changes the layers below it. Its <b>Loop length</b> only paces its own motion; the bottom layer sets the loop.${LAYERS[0] && LAYERS[0].st === S ? ' <b>It is the bottom layer, so it has nothing to work on yet:</b> add a visualizer below it (↓).' : ''}`;
+    s5.appendChild(h);
+    buildLiveSection(); buildLibrarySection(); syncCollapseBtn();
+    return;
+  }
   const s2 = section('Colour', true);
   s2.innerHTML = `<canvas id="palStrip"></canvas>
     <div class="seg"><button data-m="1">Gradient stops</button><button data-m="0">Cosine (IQ)</button></div><div id="palBody"></div>`;
@@ -423,7 +432,7 @@ function flash(sel, txt){ const b = panel.querySelector(sel); if(!b) return; con
 function buildPresetList(){
   const ul = document.getElementById('presets'); ul.innerHTML='';
   let lastSec = null;
-  VIS_ORDER.forEach((sc,i)=>{
+  PICK_ORDER().forEach((sc,i)=>{
     const sec = SCENES[sc].section || 'forms';
     if(sec !== lastSec){ const h = document.createElement('li'); h.className = 'hdr'; h.textContent = sec === 'text' ? 'Text' : 'Forms'; ul.appendChild(h); lastSec = sec; }
     const li = document.createElement('li'), on = !!S && S.scene===sc;

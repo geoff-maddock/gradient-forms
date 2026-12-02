@@ -55,8 +55,8 @@ window.addEventListener('keydown', e=>{
   else if(e.key === '['){ const n = bankList(S.scene).length; loadBank(((S.bank|0) - 1 + n) % n); }
   else if(e.key==='m'||e.key==='M'){ SETTINGS.morph = !SETTINGS.morph; saveSettings(); if(!SETTINGS.morph) cancelMorph(); const t = document.getElementById('morphTog'); if(t) t.checked = SETTINGS.morph; }
   else if((e.key==='ArrowRight' || e.key==='ArrowLeft') && document.activeElement.type !== 'range'){
-    const i = VIS_ORDER.indexOf(S.scene), n = VIS_ORDER.length;
-    selectVisualizer(VIS_ORDER[(i + (e.key==='ArrowRight' ? 1 : n - 1)) % n]);
+    const L = PICK_ORDER(), i = L.indexOf(S.scene), n = L.length;
+    selectVisualizer(L[(Math.max(i, 0) + (e.key==='ArrowRight' ? 1 : n - 1)) % n]);
   }
 });
 

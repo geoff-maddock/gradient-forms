@@ -53,6 +53,18 @@ const SCENE_DEFS = [
   {name:'Sigil on gradient', layers:[
     {vis:'gradField', preset:4, ...BOTTOM},
     {vis:'sigil', preset:0, blend:0, key:0, bg:{mode:2}}]},
+  {name:'Kaleido bloom flowers', layers:[
+    {vis:'flower', preset:0, ...BOTTOM},
+    {vis:'fxKaleido', preset:1, blend:0, key:0}]},
+  {name:'LED wall rave', layers:[
+    {vis:'streakTunnel', preset:0, ...BOTTOM},
+    {vis:'fxPixel', preset:1, blend:0, key:0}]},
+  {name:'Glitch fringe', layers:[
+    {vis:'textGlitch', preset:0, ...BOTTOM},
+    {vis:'fxRgb', preset:3, blend:0, key:0}]},
+  {name:'Whirlpool sigil', layers:[
+    {vis:'sigil', preset:0, ...BOTTOM},
+    {vis:'fxDisplace', preset:2, blend:0, key:0, p:{amount:.35}}]},
   {name:'Spotlit vortex', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'gradField', preset:5, blend:5, key:0, opacity:.85}]},
@@ -119,7 +131,7 @@ function addLayer(vis){
   const L = LAYERS.length ? LAYERS : [newLayer(S, BOTTOM)];
   const st = stateFromEntry(bankList(vis)[0], 0);
   st.mo = motionFromSet(vis, 0, false);
-  L.push(newLayer(st));
+  L.push(newLayer(st, isFx(vis) ? {blend:0, key:0} : undefined));   // an effect replaces what's below (Normal), with nothing keyed out
   setLayers(L, L.length - 1);
 }
 function removeLayer(i){
@@ -267,7 +279,8 @@ function drawStack(ph, now){
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
       const r = Math.max(1, Math.round(+L.rate || 1)), lp = ((ph*r + (+L.off || 0)) % 1 + 1) % 1;
-      withLinkedPal(L, ()=>drawScene(L.st, lp, now));
+      FX_SRC = base;   // effect layers read the stack so far (null under the bottom layer: black)
+      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now)); } finally { FX_SRC = null; }
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
       compositeLayer(L, base, k === 0, k === vis.length - 1 ? stackGrain : 0, now);
@@ -295,7 +308,7 @@ function buildLayersSection(){
       <button data-a="up" title="Move up" aria-label="Move up" ${i === N - 1 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move down" aria-label="Move down" ${i === 0 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove layer" aria-label="Remove layer" ${N < 2 ? 'disabled' : ''}>×</button>
     </div>`);
   }
-  const visOpts = ['forms','text'].map(g=>`<optgroup label="${g === 'text' ? 'Text' : 'Forms'}">${VIS_ORDER.filter(v=>(SCENES[v].section || 'forms') === g).map(v=>`<option value="${v}">${esc(SCENES[v].name)}</option>`).join('')}</optgroup>`).join('');
+  const visOpts = ['forms','text','fx'].map(g=>`<optgroup label="${g === 'text' ? 'Text' : g === 'fx' ? 'Effects (change the layers below)' : 'Forms'}">${VIS_ORDER.filter(v=>(SCENES[v].section || 'forms') === g).map(v=>`<option value="${v}">${esc(SCENES[v].name)}</option>`).join('')}</optgroup>`).join('');
   sec.innerHTML = `
     <div class="layers">${rows.join('')}</div>
     <select id="lyAdd" aria-label="Add a layer"><option value="">+ Add a layer on top…</option>${visOpts}</select>
