@@ -2152,5 +2152,103 @@ vec3 image(vec2 p){
   return col + glow;
 }`
 },
+truchet: {
+  name:'Truchet tiles', kind:'2d', bg:true,
+  params:[
+    ['style','Style: quarter arcs · diagonals · triangles · multi-scale',0,3,1,0,I],
+    ['scale','Tile size',.03,.6,.005,.12], ['lineW','Line width (share of tile; gap on triangles)',.01,.5,.005,.14],
+    ['fill','Fill alternate regions',0,1,1,0,B], ['fillPos','Fill colour (palette pos)',0,1,.005,.5],
+    ['subdiv','Multi-scale: subdivide chance',0,1,.01,.45], ['depth','Multi-scale: levels',1,3,1,2,I],
+    ['angle','Angle',-3.14,3.14,.01,0],
+    ['flips','Flips / loop (even, so every tile returns)',0,16,2,2,I], ['flipDur','Flip duration (share of the wait)',0,1,.01,.35],
+    ['onBeat','Flip on the beat',0,1,1,0,B], ['beats','Beats / loop',1,32,1,8,I],
+    ['spin','Rotate turns / loop',-4,4,1,0,I], ['drift','Drift (tiles / loop)',-8,8,1,0,I],
+    ['colSpan','Colour span along paths (palette)',0,2,.01,.5], ['flow','Colour flow cycles / loop',-8,8,1,1,I],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['glow','Glow',0,2,.01,0],
+  ],
+  groups:{onBeat:'Beat', beats:'Beat', flipDur:'Animation', flips:'Animation', fillPos:'Colour & shading', colSpan:'Colour & shading'},
+  glsl: `
+// Truchet tiles: a grid of tiles, each in one of two orientations, whose marks join into continuous
+// paths. Quarter arcs (winding paths), diagonals (a maze), half-square triangles, or multi-scale
+// (tiles that subdivide into four, each level swapping the fill colours). Each tile flips with an
+// animated quarter turn at its own moment (or on a beat), there and back, and the number of flips
+// per loop is even, so every tile is back where it started when the loop wraps. Alternate regions
+// can be filled (two-coloured, consistent across tiles), and colour runs along the paths: it repeats
+// once per tile, so it meets itself wherever two tiles' paths join, and flows a whole number of
+// cycles per loop.
+float tcBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+// flip: a quarter turn there and back, at this tile's own moment (ho); an even count per loop
+float tcFlip(float ho){
+  float n = floor(u_flips*.5 + .5)*2.;
+  if(n < 1.) return 0.;
+  float o = ho;
+  if(u_onBeat > .5){ float m = max(1., floor(floor(u_beats + .5)/n)); o = floor(ho*m)/m; }   // flips finish on beats
+  float u = uPhase*n + o;
+  float s = floor(u) + (u_flipDur > .001 ? smoothstep(1. - u_flipDur, 1., fract(u)) : 0.);
+  float r = mod(s, 2.); return r < 1. ? r : 2. - r;
+}
+// one diagonal tile's line (corner to corner, round ends) at g, from the tile at cell
+float tcDiag(vec2 g, vec2 cell, out float sp){
+  float hb = hash12(cell + 1.7), ho = hash12(cell*1.73 + 9.2);
+  vec2 lq = rot(tcFlip(ho)*PI*.5)*(g - cell - .5);
+  vec2 aq = hb > .5 ? vec2(-lq.x, lq.y) : lq;
+  float t = clamp((aq.x + aq.y)*.5, -.5, .5);
+  sp = t + .5;
+  return length(aq - vec2(t)) - u_lineW*.5;
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p))*.7 + 1e-6;   // once, outside every branch
+  float st = floor(u_style + .5);
+  vec2 g = rot(u_angle + T*floor(u_spin + .5))*p/u_scale + vec2(uPhase*floor(u_drift + .5), 0.);
+  vec2 cell = floor(g), q = fract(g) - .5;
+  float size = 1., lvl = 0.;
+  if(st > 2.5){                             // multi-scale: split into quarters, up to three times
+    float D = floor(u_depth + .5);
+    for(int k = 0; k < 3; k++){
+      if(float(k) >= D || hash12(cell*1.31 + float(k)*17.7 + 5.3) >= u_subdiv) break;
+      vec2 ch = step(0., q);
+      cell = cell*2. + ch; q = (q - (ch - .5)*.5)*2.; size *= .5; lvl += 1.;
+    }
+  }
+  float hb = hash12(cell + lvl*31.7 + 1.7), ho = hash12(cell*1.73 + lvl*13.1 + 9.2);
+  float a = tcFlip(ho);
+  float pxl = px/(u_scale*size), flip = step(.5, hb), inv = mod(lvl, 2.), flowPh = uPhase*floor(u_flow + .5);
+  vec3 col = background(gl_FragCoord.xy/uRes), glow = vec3(0.);
+  vec3 fillC = pal(u_fillPos + uPhase*uPalCycles);
+  if(st > 1.5 && st < 2.5){                 // triangles: half of each tile filled, four orientations
+    vec2 lq = rot((floor(hb*4.) + a)*PI*.5)*q;
+    float bx = tcBox(lq, vec2(.5 - u_lineW*.5)), dh = (lq.x - lq.y)*.7071;
+    vec3 tc = pal(u_offset + u_colSpan*hash12(cell*2.9 + lvl) + flowPh + uPhase*uPalCycles);
+    if(u_fill > .5) col = mix(col, fillC, 1. - smoothstep(-pxl, pxl, max(-dh, bx)));
+    float d = max(dh, bx);
+    col = mix(col, tc, 1. - smoothstep(-pxl, pxl, d));
+    glow += tc*u_glow*.3*exp(-max(d, 0.)*10.);
+    return col + glow;
+  }
+  vec2 lq = rot(a*PI*.5)*q;
+  vec2 aq = flip > .5 ? vec2(-lq.x, lq.y) : lq;
+  float d, sp, par;
+  if(st < .5 || st > 2.5){                  // quarter arcs round two opposite corners
+    vec2 c1 = aq - .5, c2 = aq + .5;
+    float r1 = length(c1), r2 = length(c2);
+    d = min(abs(r1 - .5), abs(r2 - .5)) - u_lineW*.5;
+    sp = r1 < r2 ? atan(-c1.y, -c1.x)/(PI*.5) : atan(c2.y, c2.x)/(PI*.5);   // 0 → 1 along the arc
+    // two-colouring: each region holds a grid corner; colour it by that corner's parity
+    par = mod(cell.x + cell.y + flip + (r1 < .5 || r2 < .5 ? 0. : 1.) + inv, 2.);
+  } else {                                  // diagonals: a maze; neighbours too, so lines meeting at a corner join cleanly
+    d = 1e9; sp = 0.;
+    for(int k = 0; k < 9; k++){
+      float s2, dk = tcDiag(g, cell + vec2(float(k - 3*(k/3)) - 1., float(k/3) - 1.), s2);
+      if(dk < d){ d = dk; sp = s2; }
+    }
+    par = mod(cell.x + cell.y + flip + step(aq.x, aq.y), 2.);
+  }
+  if(u_fill > .5) col = mix(col, fillC, abs(par - a));   // mid-flip the two colours cross-fade
+  vec3 pc = pal(u_offset + u_colSpan*(.5 - .5*cos(TAU*(sp + flowPh))) + uPhase*uPalCycles);
+  col = mix(col, pc, 1. - smoothstep(-pxl, pxl, d));
+  glow += pc*u_glow*.3*exp(-max(d, 0.)*10.);
+  return col + glow;
+}`
+},
 };
 

@@ -242,6 +242,13 @@ const VARIANTS = {
     {n:'Halo wave', p:{mode:4,cy:0,radius:.4,lineW:.012,height:1.2,glow:.6,spin:1,caps:0}, pal:'ice'},
     {n:'Thin lines', p:{mode:0,bars:128,gap:.5,caps:0,height:1.2,cy:-.8,smooth:.7,colourBy:1,colSpan:.6,glow:0}, pal:['#ffffff','#7ae7ff','#3a86ff'], bg:'clear'},
   ],
+  truchet:[
+    {n:'Two-tone weave', p:{style:0,scale:.16,lineW:.05,fill:1,fillPos:.5,colSpan:0,glow:0}, pal:['#1d3557','#e9d8a6'], bg:'white'},
+    {n:'Diagonal maze', p:{style:1,scale:.07,lineW:.18,onBeat:1,beats:8,flipDur:.25,colSpan:0,glow:0}, pal:['#a9a1ff','#7b68ee'], bg:'deep'},
+    {n:'Triangle quilt', p:{style:2,scale:.18,lineW:.05,fill:1,fillPos:.5,colSpan:1,flow:0,glow:0}, pal:'retro', bg:'ink'},
+    {n:'Multi-scale', p:{style:3,scale:.4,depth:3,subdiv:.5,lineW:.17,fill:1,fillPos:.5,colSpan:0,glow:0}, pal:['#111111','#f4f1ea'], bg:'white'},
+    {n:'Beat flips', p:{style:0,scale:.1,lineW:.08,onBeat:1,beats:16,flips:4,flipDur:.2,colSpan:1,flow:2,glow:.6}, pal:'neon', bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
