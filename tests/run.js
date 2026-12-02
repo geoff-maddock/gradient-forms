@@ -1238,6 +1238,15 @@ section('flyers');
       ok(/FLYER\.fit = !FLYER\.fit/.test(fnSource('buildFlyerImages')) && /id="flFit"/.test(fnSource('buildFlyerImages')), 'the Images section has a "Fit layout to images" button that toggles fit');
       ok(/fit: fl\.fit === true/.test(fnSource('drawFlyer')), 'fit reaches the layouts only when it is switched on');
     }
+    // Terminal in every shape: a logo's tag line clears the next name, and the first line clears the title bar
+    for (const [W, H] of sizes) {
+      const sc = Math.min(W, H*.8)/1000, m = iframe('terminal', W, H, .2);
+      const tag = m.texts.find(t => t.t.includes('LOS ANGELES')), xa = m.texts.find(t => t.t === 'XANOPTICON');
+      ok(tag && xa && xa.y - tag.y > 50*sc, `Terminal ${W}×${H}: Baseck's tag line crowds XANOPTICON (${tag && xa ? Math.round(xa.y - tag.y) : '?'} px apart)`);
+      const fm = frame('terminal', W, H, .2), top = fm.texts.find(t => t.t.startsWith('// '));
+      const barCall = fm.log.find(c => c[0] === 'fillRect' && Math.abs(c[4] - 2*sc) < 1e-6 && c[3] > W/2), bar = barCall ? barCall[2] + barCall[4] : Infinity;   // the amber rule under the title bar
+      ok(top && top.y - 14*sc > bar, `Terminal ${W}×${H}: the first line runs into the window's title bar`);
+    }
     // Illustrated: the art is the hero, inside the frame, with the details it lacks set as type around it
     {
       const art = {width: 1672, height: 941};
