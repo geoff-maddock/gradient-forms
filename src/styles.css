@@ -168,6 +168,16 @@
   input[type=range]{accent-color:var(--accent);height:16px}
   #palStrip{width:100%;height:22px;border-radius:4px;display:block;margin:6px 0 10px}
   .stops{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .palSets{margin:2px 0 8px}
+  .palGroup{font-size:10.5px;color:var(--muted);margin:6px 0 3px}
+  .palGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .palItem{position:relative;display:block}
+  .palSw{display:block;width:100%;height:20px;padding:0;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+  .palSw:hover{border-color:var(--muted)}
+  .palSw.on{outline:2px solid var(--accent);outline-offset:1px}
+  .palDel{position:absolute;top:-6px;right:-6px;width:16px;height:16px;padding:0;border-radius:50%;font-size:11px;line-height:14px;display:none}
+  .palItem:hover .palDel,.palDel:focus{display:block}
+  .palSets .btns{margin-top:8px}
   .stops input[type=color]{width:34px;height:28px;border:1px solid var(--line);border-radius:5px;padding:0;background:none;cursor:pointer}
   .btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
   .seg{display:flex;gap:0;margin:6px 0}

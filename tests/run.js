@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -1045,6 +1045,50 @@ section('lines & grids');
   ok(R.BANKS.lines.length === 6 && R.MOTION_DEFS.lines.length === 6, 'six presets and six motion sets');
   ok(R.BANKS.lines.some(p => p.bg.mode === 2) && R.BANKS.lines.some(p => p.bg.mode === 0), 'presets include paper and transparent ones');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'lines' && R.BLENDS[l.blend] === 'Multiply')), 'a starter scene multiplies Lines & grids over another visualizer');
+}
+
+/* gradient presets in the Colour section */
+section('gradient presets');
+{
+  const sets = R.GRADIENT_SETS, all = sets.flatMap(([, l]) => l);
+  ok(sets.length >= 6 && sets.every(([g, l]) => g && l.length >= 4), 'presets come in families of at least four');
+  ok(all.length >= 40, `at least 40 gradient presets (${all.length})`);
+  ok(all.every(([n, s]) => n && Array.isArray(s) && s.length >= 2 && s.length <= 8 && s.every(h => /^#[0-9a-f]{6}$/i.test(h))), 'each has a name and 2 to 8 hex stops (the stop editor\'s limits)');
+  ok(new Set(all.map(([n]) => n)).size === all.length, 'preset names are unique');
+  ok(new Set(all.map(([, s]) => s.join().toLowerCase())).size === all.length, 'no two presets have the same stops');
+  ok(Object.values(R.PALS).every(p => all.some(([, s]) => s === p)), 'every built-in palette (PALS) is in the picker');
+  // the picker's logic, run with stubs
+  const a = script.indexOf('/* Gradient presets: a swatch grid'), b = script.indexOf('function palPresetsUI(');
+  ok(a > 0 && b > a, 'picker code found');
+  const store = {}, calls = [];
+  const c = {GRADIENT_SETS: sets, localStorage: {getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }},
+    S: {pal: {mode: 1, stops: ['#111111', '#eeeeee']}, g: {stopSoft: .6}},
+    palSample: (pal, soft, t) => [t, t, t], rgb2hex: c3 => '#' + c3.map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''),
+    cancelMorph: () => calls.push('cancel'), buildPanel: () => calls.push('build'), saveHashSoon: () => calls.push('hash')};
+  vm.createContext(c);
+  vm.runInContext(script.slice(a, b) + ';globalThis.T = {applyGradient, saveGradient, gradCss, ownStops, get users(){ return USER_PALS; }, UPAL_MAX};', c);
+  const P = c.T;
+  ok(P.gradCss(['#000000', '#ffffff']) === 'linear-gradient(90deg, #000000, #ffffff, #000000)', 'a swatch shows the cyclic gradient, ending where it starts');
+  c.S.pal.mode = 0; const src = ['#ff0000', '#00ff00', '#0000ff'];
+  P.applyGradient(src);
+  ok(c.S.pal.mode === 1 && c.S.pal.stops.join() === src.join() && c.S.pal.stops !== src, 'a click switches to gradient stops and copies the preset\'s stops');
+  ok(calls.join() === 'cancel,build,hash', 'it cancels a running morph, rebuilds the panel and saves (so it can be undone)');
+  ok(P.saveGradient() && P.users.length === 1 && P.users[0].n === 'Saved 1' && JSON.parse(store['gradientForms.userPals.v1'])[0].stops.join() === src.join(), 'Save keeps the current stops in this browser');
+  ok(!P.saveGradient() && P.users.length === 1, 'the same colours are not saved twice');
+  c.S.pal.mode = 0;
+  ok(P.ownStops().length === 6 && P.ownStops()[0] === '#000000', 'a cosine palette saves as six sampled stops');
+  ok(P.saveGradient() && P.users[1].n === 'Saved 2', 'saved gradients are numbered');
+  for (let i = 0; i < 40; i++) { c.S.pal.mode = 1; c.S.pal.stops = ['#' + (i + 16).toString(16).padStart(6, '0'), '#ffffff']; P.saveGradient(); }
+  ok(P.users.length === P.UPAL_MAX, `at most ${P.UPAL_MAX} saved gradients`);
+  // reload: bad entries are dropped
+  const c2 = Object.assign({}, c, {localStorage: {getItem: () => JSON.stringify([{n: 'ok', stops: ['#000000', '#ffffff']}, {n: 'bad', stops: ['red']}, null]), setItem() {}}});
+  vm.createContext(c2); vm.runInContext(script.slice(a, b) + ';globalThis.U = USER_PALS;', c2);
+  ok(c2.U.length === 1 && c2.U[0].n === 'ok', 'malformed saved gradients are ignored on load');
+  // wiring
+  const ui = fnSource('palPresetsUI');
+  ok(/body\.before\(palPresetsUI\(\)\)/.test(fnSource('buildPanel')), 'the picker sits in the Colour section, above the stop editor');
+  ok(/aria-pressed/.test(ui) && /stopsKey\(stops\) === cur/.test(ui), 'the swatch matching the current stops is marked');
+  ok(/'Saved'/.test(ui) && /USER_PALS\.splice\(i, 1\)/.test(ui) && /Remove ' \+ n/.test(ui), 'saved gradients have their own group, each with a remove button');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

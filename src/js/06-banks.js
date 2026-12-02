@@ -22,6 +22,29 @@ const PALS = {
   royal:['#14004d','#5a2dff','#ffd400','#ffffff','#a000ff'],
   retro:['#ef476f','#ffd166','#06d6a0','#118ab2','#073b4c'],
 };
+/* Gradient presets for the Colour section's picker, by family: [name, stops]. The gradient is
+   cyclic, so the last stop blends back into the first (duotones go there and back). */
+const GRADIENT_SETS = [
+  ['Vivid', [['Neon', PALS.neon], ['Acid', PALS.acid], ['Vapor', PALS.vapor], ['Retro', PALS.retro], ['Royal', PALS.royal], ['RGB', PALS.rgb],
+    ['Hyper', ['#ff006e','#8338ec','#3a86ff','#06d6a0']], ['Electric', ['#00f5ff','#7b2ff7','#f107a3']]]],
+  ['Warm', [['Sunset', PALS.sunset], ['Ember', PALS.ember], ['Gold', PALS.gold], ['Copper', PALS.copper], ['Blood', PALS.blood],
+    ['Magma', ['#000004','#3b0f70','#8c2981','#de4968','#fe9f6d','#fcfdbf']], ['Peach', ['#ffcdb2','#ffb4a2','#e5989b','#b5838d','#6d6875']],
+    ['Desert', ['#3d2c2e','#a0522d','#e2a76f','#f6e7cb']]]],
+  ['Cool', [['Ocean', PALS.ocean], ['Ice', PALS.ice], ['Viridis', ['#440154','#3b528b','#21918c','#5ec962','#fde725']],
+    ['Deep sea', ['#03045e','#0077b6','#00b4d8','#90e0ef','#caf0f8']], ['Aurora', ['#011627','#2ec4b6','#7fffd4','#9d4edd','#3c096c']],
+    ['Glacier', ['#e0fbfc','#c2dfe3','#9db4c0','#5c6b73','#253237']], ['Midnight', ['#0f0c29','#302b63','#24243e','#7f5af0']],
+    ['Mint', ['#d8f3dc','#95d5b2','#52b788','#2d6a4f'] ]]],
+  ['Soft', [['Pastel', PALS.pastel], ['Candy', PALS.candy], ['Cotton', ['#cdb4db','#ffc8dd','#ffafcc','#bde0fe','#a2d2ff']],
+    ['Mist', ['#e8e8f0','#c9d6df','#f0e6ef','#d8e2dc']], ['Blush', ['#fff0f3','#ffccd5','#ff8fa3','#c9184a']],
+    ['Lavender', ['#f3e8ff','#d8b4fe','#a78bfa','#6d28d9']], ['Butter', ['#fff8dc','#ffe8a3','#ffd166','#f4a261']], ['Seafoam', ['#e0fff4','#b8f2e6','#5ec2b7','#2f8f9d']]]],
+  ['Nature', [['Forest', PALS.forest], ['Moss', ['#283618','#606c38','#fefae0','#dda15e','#bc6c25']],
+    ['Lagoon', ['#264653','#2a9d8f','#e9c46a','#f4a261','#e76f51']], ['Autumn', ['#3d0c02','#9b2226','#ca6702','#ee9b00','#e9d8a6']],
+    ['Bloom', ['#590d22','#c9184a','#ff758f','#ffccd5','#fff0f3']], ['Earth', ['#3e2723','#795548','#bcaaa4','#8d6e63']],
+    ['Meadow', ['#1b4332','#74c69d','#f9dc5c','#fff3b0']], ['Dusk', ['#22223b','#4a4e69','#9a8c98','#c9ada7','#f2e9e4']]]],
+  ['Duotone & mono', [['Mono', PALS.mono], ['Ink & paper', ['#111111','#f2efe8']], ['Greyscale', ['#000000','#555555','#aaaaaa','#ffffff']],
+    ['Blueprint', ['#0b2545','#e0f2ff']], ['Risograph', ['#ff48b0','#0078bf']], ['Night shift', ['#0f0c29','#ff7e5f']],
+    ['Sepia', ['#2b1d0e','#d9b98c']], ['Acid duo', ['#0a0a0a','#c6ff00']]]],
+];
 const BGS = {
   black:{mode:0,c0:'#000000',c1:'#000000'}, ink:{mode:0,c0:'#0b0a18',c1:'#020205'},
   white:{mode:0,c0:'#f4f2ee',c1:'#e6e2da'}, lilac:{mode:0,c0:'#e6dcff',c1:'#cfc0f5'},
