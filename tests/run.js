@@ -1133,6 +1133,30 @@ section('spectrum');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'spectrum')), 'a starter scene uses Spectrum');
 }
 
+/* Truchet tiles visualizer (#62) */
+section('truchet');
+{
+  const sc = R.SCENES.truchet, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'quarter arcs,diagonals,triangles,multi-scale', 'styles: quarter arcs, diagonals, triangles, multi-scale');
+  ok(['lineW', 'fill', 'colSpan', 'flow', 'flips', 'flipDur', 'onBeat', 'beats'].every(id => sc.params.some(d => d[0] === id)), 'line width, fill alternate regions, colour along paths; flips, flip duration, on the beat');
+  // seamless: an even number of there-and-back flips, so every tile returns
+  const fl = sc.params.find(d => d[0] === 'flips');
+  ok(fl[2] % 2 === 0 && fl[3] % 2 === 0 && fl[4] === 2 && fl[5] % 2 === 0, 'the flips slider only offers even counts');
+  ok(/n = floor\(u_flips\*\.5 \+ \.5\)\*2\./.test(g), 'the shader rounds flips to an even count (motion can\'t make it odd)');
+  ok(/tcDiag\(g, cell \+ vec2/.test(g) && /for\(int k = 0; k < 9; k\+\+\)/.test(g), 'diagonal tiles also draw their neighbours\' line ends, so lines meet cleanly at corners');
+  ok(/float r = mod\(s, 2\.\); return r < 1\. \? r : 2\. - r;/.test(g), 'each flip is a quarter turn there and back, so two flips return a tile');
+  ok(/float u = uPhase\*n \+ o;/.test(g) && /o = floor\(ho\*m\)\/m/.test(g), 'tiles flip at their own moment, or on beats');
+  for (const id of ['spin', 'drift', 'flow', 'beats']) { const d = sc.params.find(p => p[0] === id); ok(d[4] === 1 && d[6] === R.SCENES.gradField.params.find(p => p[0] === 'spin')[6], `${id} is a whole number`); ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`); }
+  ok(/cos\(TAU\*\(sp \+ flowPh\)\)/.test(g), 'colour along a path repeats once per tile, so it meets itself where paths join');
+  ok(/par = mod\(cell\.x \+ cell\.y \+ flip/.test(g) && /abs\(par - a\)/.test(g), 'alternate regions are two-coloured by grid parity, cross-fading mid-flip');
+  ok(/hash12\(cell\*1\.31/.test(g) && /size \*= \.5/.test(g) && /inv = mod\(lvl, 2\.\)/.test(g), 'multi-scale tiles subdivide, each level swapping the fill colours');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.truchet.length === 6 && R.MOTION_DEFS.truchet.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.truchet.map(p => p.p.style)).size === 4, 'the presets cover all four styles');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'truchet')), 'a starter scene uses Truchet tiles');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

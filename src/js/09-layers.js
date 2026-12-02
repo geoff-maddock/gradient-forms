@@ -80,6 +80,9 @@ const SCENE_DEFS = [
   {name:'Tunnel EQ', layers:[
     {vis:'streakTunnel', preset:0, ...BOTTOM},
     {vis:'spectrum', preset:2, blend:2, key:0}]},
+  {name:'Truchet glow', layers:[
+    {vis:'gradField', preset:4, ...BOTTOM},
+    {vis:'truchet', preset:5, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

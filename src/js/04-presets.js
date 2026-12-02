@@ -227,5 +227,10 @@ const PRESETS = [
      colourBy:0,colSpan:1,offset:0,glow:.3,beats:8,energy:.7,evolve:1},
   g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#ff2d95','#ffb000','#20e3b2','#2f6bff','#b84dff']},
-  bg:{mode:0,c0:'#07060c',c1:'#000000',shift:0,cycles:0}},
+  bg:{mode:0,c0:'#07060c',c1:'#000000',shift:0,cycles:0}}, {name:'Arc maze', scene:'truchet',
+  p:{style:0,scale:.12,lineW:.14,fill:0,fillPos:.5,subdiv:.45,depth:2,angle:0,flips:2,flipDur:.35,onBeat:0,beats:8,
+     spin:0,drift:0,colSpan:.5,flow:1,offset:0,glow:.2},
+  g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#ff2d95','#ffb000','#20e3b2','#2f6bff']},
+  bg:{mode:0,c0:'#0b0a14',c1:'#05040a',shift:0,cycles:0}},
 ];

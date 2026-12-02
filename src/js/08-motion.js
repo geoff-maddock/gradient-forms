@@ -316,6 +316,14 @@ const MOTION_DEFS = {
     'Colour sweep | p.offset ramp 1 1',
     'Radius swell | p.radius sin 2 .06',
   ],
+  truchet:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Breathe | p.scale sin 2 .015',
+    'Line swell | p.lineW sin 2 .05',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Flip ease | p.flipDur sin 1 .2',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',
