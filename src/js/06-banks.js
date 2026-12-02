@@ -225,6 +225,13 @@ const VARIANTS = {
     {n:'Self melt', p:{source:4, amount:.15, scale:2, cycles:1}},
     {n:'Big noise', p:{source:0, amount:.2, scale:.8, cycles:1}},
   ],
+  fxWire:[
+    {n:'Hex hairlines', p:{shape:2, cells:11, line:.02, lens:2, warp:.55, glow:.15}, pal:'neon'},
+    {n:'Invisible prisms', p:{shape:1, cells:6, line:0, glow:0, lens:0, warp:.6, jitter:.45, pulseCycles:1}},
+    {n:'Spider web', p:{shape:3, sides:9, cells:7, line:.32, lens:3, warp:.55, lineCol:1, glow:.45, spin:1}},
+    {n:'Cube floor', p:{shape:5, cells:9, tilt:.62, line:.55, lens:0, warp:.4, lineCol:2, glow:0}},
+    {n:'Shape shifter', p:{shape:0, morph:6, morphCycles:1, cells:7, line:.22, lens:1, warp:.45, glow:.5, pulse:.5, pulseCycles:2}, pal:'vapor'},
+  ],
 };
 const BANKS = {}, VIS_ORDER = [];
 const PICK_ORDER = () => VIS_ORDER.filter(v => !isFx(v));   // the visualizer list, arrows and Overview (effects are added as layers)

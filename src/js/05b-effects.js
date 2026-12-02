@@ -114,6 +114,106 @@ vec3 image(vec2 p){
   return src(p + d*u_amount*2.);
 }`
 },
+fxWire: {
+  name:'Wireframe warp', kind:'fx', section:'fx',
+  params:[
+    ['shape','Shape (0 grid, 1 triangles, 2 hexagons, 3 web, 4 polygons, 5 cubes, 6 grid again)',0,6,.01,0], ['cells','Cells',1,40,.1,8],
+    ['sides','Sides (web and polygons)',3,12,1,6,I], ['angle','Angle',-3.14,3.14,.01,0], ['tilt','Perspective tilt',-.9,.9,.01,0],
+    ['line','Line weight (0 = none)',0,1,.005,.15],
+    ['warp','Warp strength',0,1,.005,.35], ['lens','Warp in each cell: facet lens · pinch · bulge · twist',0,3,1,0,I], ['jitter','Jitter',0,1,.01,0],
+    ['glow','Line glow',0,1,.01,.2], ['lineCol','Line colour: palette · source · inverted',0,2,1,0,I],
+    ['morph','Morph travel (shapes)',0,6,.01,0], ['morphCycles','Morph cycles / loop',0,8,1,1,I], ['spin','Spin turns / loop',-4,4,1,0,I],
+    ['pulse','Pulse',0,1,.01,0], ['pulseCycles','Pulse and jitter cycles / loop',1,16,1,2,I],
+  ],
+  groups:{shape:'Shape', cells:'Shape', sides:'Shape', angle:'Shape', tilt:'Shape', line:'Shape',
+    warp:'Glow & effects', lens:'Glow & effects', jitter:'Glow & effects', glow:'Glow & effects', lineCol:'Colour & shading',
+    morph:'Animation', morphCycles:'Animation', spin:'Animation', pulse:'Animation', pulseCycles:'Animation'},
+  glsl: `
+// Wireframe warp: lay a geometric wireframe (grid, triangles, hexagons, polar web, concentric polygons, isometric cubes)
+// over the picture below, possibly tilted into perspective, and refract the picture through its cells. The shape
+// morphs continuously (6 wraps back to the grid), and the lines go from none through hairlines to thick bars.
+// wcell: the cell of tiling k round g (cell units). Returns the offset from the cell centre (xy), the distance to the
+// nearest edge (z) and the cell's inner radius (w); id names the cell, face is a cube face's shade (-1..1).
+vec4 wcell(float k, vec2 g, float n, out vec2 id, out float face){
+  face = 0.;
+  if(k < .5){   // square grid
+    id = floor(g); vec2 o = g - id - .5;
+    return vec4(o, .5 - max(abs(o.x), abs(o.y)), .5);
+  }
+  if(k < 1.5){   // equilateral triangles, side 1.2
+    vec2 h = g/1.2, s = vec2(h.x - h.y*.57735, h.y*1.1547), i = floor(s), f = s - i;
+    bool up = f.x + f.y > 1.;
+    vec3 b = up ? vec3(1. - f.x, 1. - f.y, f.x + f.y - 1.) : vec3(f, 1. - f.x - f.y);
+    vec2 cs = i + (up ? vec2(2./3.) : vec2(1./3.));
+    id = i*2. + (up ? 1. : 0.);
+    return vec4((h - vec2(cs.x + cs.y*.5, cs.y*.866025))*1.2, min(b.x, min(b.y, b.z))*.866025*1.2, .3464);
+  }
+  vec2 hs = vec2(1., 1.732051);
+  vec4 hc = floor(vec4(g, g - vec2(.5, 1.))/hs.xyxy) + .5;
+  vec4 hh = vec4(g - hc.xy*hs, g - (hc.zw + .5)*hs);
+  bool ha = dot(hh.xy, hh.xy) < dot(hh.zw, hh.zw);
+  vec2 ho = ha ? hh.xy : hh.zw, hid = ha ? hc.xy : hc.zw + .5;
+  float hex = .5 - max(dot(abs(ho), vec2(.5, .866025)), abs(ho.x));   // pointy-top hexagons, inner radius .5
+  if(k < 2.5){ id = hid; return vec4(ho, hex, .5); }
+  if(k < 4.5){   // polar web (spokes and straight-sided rings) or concentric polygons (rings only)
+    float sec = TAU/n, a = atan(g.y, g.x), si = floor(a/sec), da = a - (si + .5)*sec, r = length(g);
+    float rp = r*cos(da), ri = floor(rp);
+    vec2 dir = vec2(cos((si + .5)*sec), sin((si + .5)*sec));
+    float ring = .5 - abs(rp - ri - .5);
+    if(k < 3.5){
+      id = vec2(si, ri);
+      float rc = ri + .5;
+      return vec4(g - dir*rc, min(ring, r*sin(sec*.5 - abs(da))), min(.5, rc*tan(sec*.5)));
+    }
+    id = vec2(0., ri);
+    return vec4(dir*(rp - ri - .5), ring, .5);
+  }
+  // isometric cubes: each hexagon split into three rhombi meeting at its centre
+  float a = atan(ho.y, ho.x), fi = mod(floor((a - PI/6.)/(TAU/3.)), 3.);
+  float fa = PI*.5 + fi*TAU/3.;   // the face's middle direction: up, lower left, lower right
+  vec2 d1 = vec2(cos(fa - PI/3.), sin(fa - PI/3.)), d2 = vec2(cos(fa + PI/3.), sin(fa + PI/3.));
+  float e1 = abs(ho.x*d1.y - ho.y*d1.x), e2 = abs(ho.x*d2.y - ho.y*d2.x);
+  id = hid*3. + fi; face = fi < .5 ? 1. : fi < 1.5 ? -.2 : -.8;
+  return vec4(ho - vec2(cos(fa), sin(fa))*.2887, min(hex, min(e1, e2)), .25);
+}
+// how the warp falls across a cell: o offset, R inner radius, h the cell's random number, w strength
+vec2 wbend(vec2 o, float R, float h, float w, float lens, float jit){
+  float uu = min(dot(o, o)/(R*R), 1.), fall = 1. - uu;
+  float pc = floor(u_pulseCycles + .5);
+  vec2 jv = vec2(cos(h*TAU + T*pc), sin(h*TAU*1.7 + T*pc))*jit*R*.6;
+  if(lens < .5) return (-o + vec2(cos(h*TAU), sin(h*TAU))*R*.7)*w + jv;   // facet lens: each cell a magnified, shifted copy
+  if(lens < 1.5) return o*w*fall*1.6 + jv*fall;                            // pinch: the picture squeezes toward each centre
+  if(lens < 2.5) return -o*w*fall*1.2 + jv*fall;                           // bulge: each centre swells
+  return (rot(w*PI*1.5*fall*fall)*o - o) + jv*fall;                        // twist: each cell swirls, edges still
+}
+vec3 image(vec2 p){
+  float ang = u_angle + T*floor(u_spin + .5), tl = u_tilt, cs = u_cells*.5, n = floor(u_sides + .5);
+  float den = max(.05, 1. - tl*p.y);
+  vec2 g = rot(ang)*(p/den)*cs;          // onto the (tilted) plane, in cell units
+  float pg = length(fwidth(g))*.7;        // one pixel in cell units, measured once, outside any branch
+  float mc = floor(u_morphCycles + .5);
+  float sh = mod(u_shape + u_morph*(.5 - .5*cos(T*mc)), 6.), k0 = floor(sh), k1 = mod(k0 + 1., 6.), f = smoothstep(0., 1., sh - k0);
+  vec2 id0, id1; float fc0, fc1;
+  vec4 c0 = wcell(k0, g, n, id0, fc0), c1 = wcell(k1, g, n, id1, fc1);
+  float h0 = hash12(id0 + k0*17.31), h1 = hash12(id1 + k1*17.31);
+  float pc = floor(u_pulseCycles + .5);
+  float pul = 1. + u_pulse*sin(T*pc - length(g)*.5);
+  float w = u_warp*pul, lens = floor(u_lens + .5);
+  vec2 dg = mix(wbend(c0.xy, c0.w, h0, w, lens, u_jitter), wbend(c1.xy, c1.w, h1, w, lens, u_jitter), f);
+  vec2 q = rot(-ang)*((g + dg)/cs);       // back off the plane into the picture
+  vec2 ps = q/max(.05, 1. + tl*q.y);
+  vec3 col = src(ps)*(1. + mix(fc0, fc1, f)*w*.35);   // cube faces shade with the warp
+  // lines: 0 = none, low = hairline, high = thick bars; they fade where perspective packs cells under a pixel
+  float lw = u_line <= 0. ? -1. : (pg*.6 + u_line*u_line*.32)*(1. + u_pulse*.5*sin(T*pc - length(g)*.5));
+  float m0 = 1. - smoothstep(lw - pg, lw + pg, c0.z), m1 = 1. - smoothstep(lw - pg, lw + pg, c1.z);
+  float fade = 1. - smoothstep(.15, .6, pg);
+  float mk = mix(m0, m1, f)*fade*step(0., lw);
+  float gl = u_glow*mix(exp(-max(c0.z - max(lw, 0.), 0.)/(c0.w*.35)), exp(-max(c1.z - max(lw, 0.), 0.)/(c1.w*.35)), f)*fade;
+  float lc = floor(u_lineCol + .5);
+  vec3 ln = lc < .5 ? pal(length(p)*.35 + sh/6.) : lc < 1.5 ? min(src(p)*1.6 + .08, 1.) : 1. - src(ps);
+  return mix(col, ln, mk) + ln*gl*.8;
+}`
+},
 });
 
 // presets: one base preset each here, five variants each in 06-banks.js
@@ -124,5 +224,7 @@ vec3 image(vec2 p){
     FX('Square pixels', 'fxPixel', {cell:.03, shape:0, gap:.1, levels:0, wave:0, waveFreq:3, waveCycles:1, glow:0}),
     FX('RGB fringe', 'fxRgb', {mode:0, amount:.02, angle:0, spin:1, wobble:0, wobbleCycles:4, slices:0, sliceRows:30}),
     FX('Liquid warp', 'fxDisplace', {source:0, amount:.08, scale:2, angle:0, cycles:1, cx:0, cy:0}),
+    Object.assign(FX('Glass grid', 'fxWire', {shape:0, cells:8, sides:6, angle:0, tilt:0, line:.15, warp:.35, lens:0, jitter:0, glow:.2, lineCol:0, morph:0, morphCycles:1, spin:0, pulse:0, pulseCycles:2}),
+      {pal:{mode:1, stops:['#e0fbfc','#5bc0be','#9bb1ff']}}),   // the wireframe's palette lines need colours, not the default white-to-black
   );
 }
