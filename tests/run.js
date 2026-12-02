@@ -748,7 +748,32 @@ section('crossfade');
   ok(/stepXfade\(now\)/.test(fnSource('tick')) && /morph \|\| xfade/.test(fnSource('tick')), 'the render loop times the transition and keeps drawing while it runs');
   ok(/cancelXfade\(\)/.test(fnSource('startExport')), 'exports drop a live transition (sequence exports drive their own)');
   ok(/forgetXfade\(\)/.test(fnSource('forgetGLResources')), 'a restored graphics context rebuilds the transition buffers');
-  ok(/id="xfKind"/.test(script), 'the Presets section picks the transition (Between visualizers)');
+  ok(/id="xfKind"/.test(fnSource('buildTransitionsSection')), 'the Transitions section picks the transition (Between visualizers)');
+}
+
+/* 54. panel tabs */
+section('panel tabs');
+{
+  const c = {console, SETTINGS: {}, saveSettings(){}, LAYERS: [{}, {}], SEQ: {steps: [1, 2, 3]}, seqPlay: null, liveOn: false, outWin: null, midiState: 'off'};
+  vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const PANEL_TABS'), script.indexOf('function setTab')) + fnSource('tabBadge') + ';globalThis.T = {PANEL_TABS, tabOf, curTab, tabBadge};', c);
+  const T = c.T;
+  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Look,Layers,Sequence,Live', 'four tabs: Look, Layers, Sequence, Live');
+  ok(T.tabOf('Layers') === 'layers' && T.tabOf('Sequence') === 'sequence' && T.tabOf('Live') === 'live' && T.tabOf('Transitions') === 'live', 'Layers, Sequence, Live and Transitions each go to their tab');
+  ok(['Presets', 'Motion', 'Form & motion', 'Colour', 'Background', 'Timing & output', 'Library', 'Text'].every(t => T.tabOf(t) === 'look'), 'everything about the look itself goes to Look');
+  ok(T.curTab() === 'look', 'Look is the default tab');
+  c.SETTINGS.tab = 'live'; ok(T.curTab() === 'live', 'the open tab is remembered in settings');
+  c.SETTINGS.tab = 'bogus'; ok(T.curTab() === 'look', 'an unknown remembered tab falls back to Look');
+  ok(T.tabBadge('layers') === '2' && T.tabBadge('sequence') === '3' && T.tabBadge('live') === '', 'tabs show the layer and step counts');
+  c.SETTINGS.morph = true; ok(T.tabBadge('live') === '●', 'the Live tab shows a dot while something there is on (Morph, clean output, the output window, MIDI)');
+  c.LAYERS = [{}]; c.SEQ.steps = []; ok(T.tabBadge('layers') === '' && T.tabBadge('sequence') === '', 'no badge with one layer or no steps');
+  const sec = fnSource('section');
+  ok(/d\.dataset\.tab = tabOf\(title\); d\.hidden = d\.dataset\.tab !== curTab\(\)/.test(sec), 'each section is tagged with its tab and hidden when another tab is shown');
+  ok(/buildTabBar\(\);\n\n  buildLayersSection\(\)/.test(fnSource('buildPanel')), 'the tab bar sits under the header, above the sections');
+  ok(/details:not\(\[hidden\]\)/.test(fnSource('collapseAll')) && /details:not\(\[hidden\]\)/.test(fnSource('syncCollapseBtn')), 'Collapse all works on the current tab');
+  ok(/role="tab"/.test(fnSource('buildTabBar')) && /ArrowRight/.test(fnSource('buildTabBar')) && /aria-selected/.test(fnSource('setTab')), 'tabs are a proper tab list: roles, selection state, arrow keys');
+  ok(/id="morphTog"/.test(fnSource('buildTransitionsSection')) && !/id="morphTog"/.test(fnSource('buildBankSection')) && /setTab\('live'\)/.test(fnSource('buildBankSection')), 'the morph controls moved to Transitions (Live tab); Presets links to them');
+  ok(/buildTransitionsSection\(\)/.test(fnSource('buildPanel').split("sc.kind === 'fx'")[1]), 'effect-layer panels keep the Live tab complete');
 }
 
 /* 53. effect layers */

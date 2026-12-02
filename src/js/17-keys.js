@@ -53,7 +53,7 @@ window.addEventListener('keydown', e=>{
   else if(/^[0-9]$/.test(e.key)){ loadBank(e.key === '0' ? 9 : +e.key - 1); }
   else if(e.key === ']'){ const n = bankList(S.scene).length; loadBank(((S.bank|0) + 1) % n); }
   else if(e.key === '['){ const n = bankList(S.scene).length; loadBank(((S.bank|0) - 1 + n) % n); }
-  else if(e.key==='m'||e.key==='M'){ SETTINGS.morph = !SETTINGS.morph; saveSettings(); if(!SETTINGS.morph) cancelMorph(); const t = document.getElementById('morphTog'); if(t) t.checked = SETTINGS.morph; }
+  else if(e.key==='m'||e.key==='M'){ SETTINGS.morph = !SETTINGS.morph; saveSettings(); if(!SETTINGS.morph){ cancelMorph(); cancelXfade(); } buildPanel(); }
   else if((e.key==='ArrowRight' || e.key==='ArrowLeft') && document.activeElement.type !== 'range'){
     const L = PICK_ORDER(), i = L.indexOf(S.scene), n = L.length;
     selectVisualizer(L[(Math.max(i, 0) + (e.key==='ArrowRight' ? 1 : n - 1)) % n]);

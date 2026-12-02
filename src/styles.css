@@ -172,4 +172,11 @@ body.live #stage{padding:0;background:#000;cursor:none}
 .midiMap{display:flex;flex-direction:column;gap:3px;margin-top:6px}
 .midiRow{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;font-size:11px;color:var(--muted)}
 .midiRow span:nth-child(2){color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* panel tabs */
+.ptabs{display:flex;position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--line);padding:0 8px}
+.ptabs button{flex:1;border:0;border-radius:0;background:none;padding:10px 4px 9px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;white-space:nowrap}
+.ptabs button:hover{color:var(--text)}
+.ptabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+.ptabs small{font-weight:500;color:var(--accent);margin-left:2px}
+.morphNote{display:flex;gap:4px;align-items:center;margin:2px 0}
 

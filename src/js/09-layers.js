@@ -296,7 +296,7 @@ function layerCostText(){
 }
 /* panel section */
 function buildLayersSection(){
-  const sec = section('Layers', layered());
+  const sec = section('Layers', true);   // it has its own tab
   const N = LAYERS.length, scn = sceneList();
   const rows = [];
   for(let i = N - 1; i >= 0; i--){
