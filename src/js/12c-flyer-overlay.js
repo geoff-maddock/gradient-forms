@@ -43,13 +43,15 @@ function flyerImg(url){
 const flyerAssets = {
   logo: i => flyerImg(flyerImageUrl('logo' + i)),
   photo: i => flyerImg(flyerImageUrl('photo' + i)),
+  art: ()=>flyerImg(flyerImageUrl('art')),
   mk: (w, h)=>{ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; },
   cache: new WeakMap(),
 };
 // exports wait for the slots in use to decode (briefly), like the fonts
 function flyerImagesOrTimeout(ms){
   const ps = [];
-  for(let i = 0; i < 4; i++) for(const k of ['logo', 'photo']){ const u = flyerImageUrl(k + i); if(u){ flyerImg(u); ps.push(flyerImgs.get(u).p); } }
+  const slots = ['art']; for(let i = 0; i < 4; i++) slots.push('logo' + i, 'photo' + i);
+  for(const k of slots){ const u = flyerImageUrl(k); if(u){ flyerImg(u); ps.push(flyerImgs.get(u).p); } }
   return Promise.race([Promise.all(ps), new Promise(r => setTimeout(r, ms))]);
 }
 /* the show pack: show-pack.json published beside the page carries the default images ({images: {logo0: dataURL, ...}}),
@@ -68,10 +70,10 @@ async function flyerImageFile(f, kind){
   const url = URL.createObjectURL(f);
   try{
     const img = await new Promise((res, rej)=>{ const i = new Image(); i.onload = ()=>res(i); i.onerror = ()=>rej(new Error('not an image this browser can read')); i.src = url; });
-    const max = kind === 'logo' ? 800 : 640, w = img.naturalWidth || max, h = img.naturalHeight || max, k = Math.min(1, max/Math.max(w, h));
+    const max = kind === 'logo' ? 800 : kind === 'art' ? 1600 : 640, w = img.naturalWidth || max, h = img.naturalHeight || max, k = Math.min(1, max/Math.max(w, h));
     const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w*k)); cv.height = Math.max(1, Math.round(h*k));
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-    return kind === 'logo' ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', .85);
+    return kind === 'logo' ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', kind === 'art' ? .88 : .85);
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -149,12 +151,13 @@ function buildFlyerSection(){
 function buildFlyerImages(){
   const sec = section('Images', true), heads = flyerHeads(Object.assign({}, FLYER_DEFAULT, FLYER.fields));
   const slot = (k, i, label)=>{
-    const u = flyerImageUrl(k + i), own = typeof FLYER.images[k + i] === 'string';
-    return `<div class="flyerImg" data-slot="${k + i}"><div class="flyerThumb ${k}">${u ? `<img src="${u}" alt="">` : '<span>none</span>'}</div>
-      <div class="btns"><button data-pick="${k + i}" title="Choose an image file">${u ? 'Change' : 'Add'} ${label}…</button>${u ? `<button data-drop="${k + i}" title="Show no ${label} for this headliner">×</button>` : ''}${own && FLYER_PACK.images[k + i] ? `<button data-pack="${k + i}" title="Back to the show pack's ${label}">Pack</button>` : ''}</div></div>`;
+    const id = k + (i == null ? '' : i), u = flyerImageUrl(id), own = typeof FLYER.images[id] === 'string';
+    return `<div class="flyerImg" data-slot="${id}"><div class="flyerThumb ${k}">${u ? `<img src="${u}" alt="">` : '<span>none</span>'}</div>
+      <div class="btns"><button data-pick="${id}" title="Choose an image file">${u ? 'Change' : 'Add'} ${label}…</button>${u ? `<button data-drop="${id}" title="Use no ${label}">×</button>` : ''}${own && FLYER_PACK.images[id] ? `<button data-pack="${id}" title="Back to the show pack's ${label}">Pack</button>` : ''}</div></div>`;
   };
   sec.id = 'flImages';
   sec.innerHTML = `<div class="hint">A logo is set in place of the headliner's name; a photo sits beside it, treated to match the look.</div>` +
+    `<div class="flyerHead"><div class="flyerHeadName">Illustration <span class="hintInline">(the Illustrated look)</span></div>${slot('art', null, 'illustration')}</div>` +
     (heads.length ? heads.map((h, i)=>`<div class="flyerHead"><div class="flyerHeadName">${esc(h.name)}</div>${slot('logo', i, 'logo')}${slot('photo', i, 'photo')}</div>`).join('') : '<div class="hint">Add headliners under Show details first.</div>') +
     `<div class="btns"><button id="flFit" class="${FLYER.fit ? 'on' : ''}" aria-pressed="${FLYER.fit}" title="Shape each photo frame to its photo, size logos by area so square or tall ones aren't small, and space the headliners by their real heights">Fit layout to images</button></div>
     <label class="flyerOn"><input type="checkbox" id="flLogos" ${FLYER.useLogos ? 'checked' : ''}> Use logos</label>
@@ -168,7 +171,7 @@ function buildFlyerImages(){
   sec.querySelectorAll('[data-pack]').forEach(b => b.onclick = ()=>set(b.dataset.pack, undefined));
   input.onchange = async ()=>{
     const f = input.files[0]; if(!f || !target) return;
-    try{ set(target, await flyerImageFile(f, target.startsWith('logo') ? 'logo' : 'photo')); }
+    try{ set(target, await flyerImageFile(f, target.startsWith('logo') ? 'logo' : target === 'art' ? 'art' : 'photo')); }
     catch(e){ msg.textContent = 'Couldn’t use that file (' + e.message + ').'; }
   };
   sec.querySelector('#flFit').onclick = ()=>{ FLYER.fit = !FLYER.fit; flyerChanged(); buildPanel(); };
