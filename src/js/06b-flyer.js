@@ -11,16 +11,18 @@ const FLYER_DEFAULT = {
   presenter:'BXC × LAZERCRUNK present',
   heads:'Baseck | Live · Los Angeles\nXanopticon | Live · San Francisco',
   support:'Frogonbough · Keebs · Cutups',
-  extra:'Lasers + visuals by Keebs',
+  extra:'Live + DJ sets all night · Lasers + visuals by Keebs',
   date:'Sat Dec 12 2026',
   venue:'Collapse · Pittsburgh',
   times:'Doors 9:30 · Music 10PM–3AM',
-  details:'21+ · BYOB · $20',
+  details:'21+ · BYOB · $20 · Free water!',
   tickets:'tickets.mnmlevents.com',
   tagline:'a brain-defrag hyper-on-experience lazer rave',
   banner:"Cutups' 50th Birthday Bash",
   badge:'50 years',
 };
+// earlier defaults: a saved flyer still holding one of these takes the new default instead
+const FLYER_OLD_DEFAULTS = {extra:['Lasers + visuals by Keebs'], details:['21+ · BYOB · $20']};
 const FLYER_FIELDS = [
   ['presenter','Presented by'], ['heads','Headliners (one per line: Name | tag)', 'area'], ['support','Support'], ['extra','Extra line'],
   ['date','Date'], ['venue','Venue · city'], ['times','Times'], ['details','Entry details'], ['tickets','Tickets'],
@@ -90,7 +92,7 @@ function fshade(ctx, W, H, y0, y1, a0, a1, rgb){
 /* ---- images: headliner logos and photos ----
    A = {logo(i), photo(i), mk(w, h) → canvas, cache: WeakMap}. Every image is optional: without one a layout
    sets the name in type as before. Treated versions (tints, duotones) are drawn once into small canvases. */
-const FLYER_NO_ASSETS = {logo: ()=>null, photo: ()=>null, mk: null, cache: null};
+const FLYER_NO_ASSETS = {logo: ()=>null, photo: ()=>null, art: ()=>null, mk: null, cache: null};
 function fcover(ctx, img, x, y, w, h, fy){
   const iw = img.width || 1, ih = img.height || 1, sc = Math.max(w/iw, h/ih), sw = w/sc, sh = h/sc;
   ctx.drawImage(img, (iw - sw)/2, (ih - sh)*(fy == null ? .3 : fy), sw, sh, x, y, w, h);
@@ -285,7 +287,9 @@ function flyerHypno(ctx, W, H, p, f, A){
   ctx.fillStyle = '#5fffc8'; frrect(ctx, -sw/2 - 24*s, -ss*.85, sw + 48*s, ss*1.7, 10*s); ctx.fill(); ctx.lineWidth = 4*s; ctx.strokeStyle = '#0a0a0a'; ctx.stroke();
   ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+ ' + up(f.support), 0, 0);
   ctx.restore();
-  ftext(ctx, up(f.extra), cx, H*.69, {fam:'Archivo Black', size:26*s, color:'#ffffff', stroke:'#0a0a0a', strokeW:.2, maxW:mw, track:.1});
+  { const t = up(f.extra), es = ffit(ctx, t, 'Archivo Black', 24*s, mw*.86, .1), ew = ctx.measureText(t).width;   // on a black pill, so it stays crisp when long
+    ctx.fillStyle = '#0a0a0a'; frrect(ctx, cx - ew/2 - 18*s, H*.69 - es*.85, ew + 36*s, es*1.7, es*.85); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, cx, H*.69); }
   // details panel
   ctx.fillStyle = 'rgba(10,10,10,.82)'; frrect(ctx, cx - mw/2, H*.725, mw, H*.2, 24*s); ctx.fill();
   ftext(ctx, up(f.date), cx, H*.775, {fam:'Bungee', size:62*s, color:'#ff4fa3', maxW:mw*.9});
@@ -471,17 +475,87 @@ function flyerTerminal(ctx, W, H, p, f, A){
   fscan(ctx, W, H, s, p, .14);
 }
 
+/* ---- 05 Illustrated: your own illustrated flyer is the hero, framed, punching on the beat and glitching in bursts, with
+   the details it doesn't carry set around it. Without an illustration a type panel stands in, so it still says it all. ---- */
+function flyerIllustrated(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
+  const s = Math.min(W, H*.8)/1000, cx = W/2, wide = W/H > 1.2, art = A.art(), ar = art ? (art.width || 16)/(art.height || 9) : 16/9;
+  const mw = wide ? W*.9 : Math.min(W*.92, 980*s);
+  const info = wide ? [[up(f.times) + '  ·  ' + up(f.details), 30, '#ffffff'], [up(f.extra), 24, '#d7ff1f']]
+                    : [[up(f.times), 34, '#ffffff'], [up(f.details), 34, '#ffffff'], [up(f.extra), 24, '#d7ff1f']];
+  const banner = up(String(f.banner || '').trim()), bh = banner ? 76*s : 0, tk = 64*s;
+  let gap = 26*s;
+  const infoH = info.reduce((t, l) => t + l[1]*s*1.6, 0) + 24*s;
+  let aw = Math.min(W*(wide ? .82 : .94), H*(wide ? .66 : .5)*ar), ah = aw/ar;
+  const stack = () => bh + (bh ? gap : 0) + ah + gap*1.4 + infoH + gap*.7 + tk;
+  if(stack() > H*.95){ ah = Math.max(ah*.6, ah - (stack() - H*.95)); aw = ah*ar; }   // short frames give up some art
+  gap += fclamp((H*.86 - stack())/((bh ? 1 : 0) + 2.1), 0, 70*s);   // tall frames breathe
+  let y = (H - stack())/2;
+  const kick = Math.pow(1 - ffract(8*p), 3), seg = fseg(p, 32), burst = fhash(seg, 41) > .76;
+  // banner ribbon
+  if(banner){
+    const bs = ffit(ctx, banner, 'Bungee', 46*s, mw*.8, .02), bw = ctx.measureText(banner).width + 70*s;
+    ctx.save(); ctx.translate(cx, y + bh/2); ctx.rotate(-.025 + .012*fwave(p, 2));
+    ctx.fillStyle = '#00e5ff'; frrect(ctx, -bw/2 + 8*s, -bh/2 + 8*s, bw, bh, 14*s); ctx.fill();
+    ctx.fillStyle = '#ff2bd6'; frrect(ctx, -bw/2, -bh/2, bw, bh, 14*s); ctx.fill(); ctx.lineWidth = 5*s; ctx.strokeStyle = '#120318'; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(banner, 0, bs*.05);
+    ctx.restore();
+    y += bh + gap;
+  }
+  // the art, in a thick frame with an offset shadow; it punches on every beat and slices sideways in bursts
+  const ay = y + ah/2, sc = 1 + .022*kick, ang = .012*fwave(p, 1, .1), fr = 9*s;
+  ctx.save(); ctx.translate(cx, ay); ctx.rotate(ang); ctx.scale(sc, sc);
+  ctx.fillStyle = burst ? '#d7ff1f' : '#00e5ff'; ctx.fillRect(-aw/2 - fr + 18*s, -ah/2 - fr + 18*s, aw + 2*fr, ah + 2*fr);
+  ctx.fillStyle = '#120318'; ctx.fillRect(-aw/2 - fr, -ah/2 - fr, aw + 2*fr, ah + 2*fr);
+  const paint = ox => {
+    if(art) fcover(ctx, art, -aw/2 + ox, -ah/2, aw, ah, .5);
+    else {   // a type panel stands in for the illustration
+      ctx.fillStyle = '#2a0a3a'; ctx.fillRect(-aw/2 + ox, -ah/2, aw, ah);
+      const hs = flyerHeads(f), tw = aw*.86;
+      ftext(ctx, up(f.presenter), ox, -ah*.38, {fam:'Space Grotesk', size:24*s, color:'#00e5ff', maxW:tw, track:.2});
+      hs.forEach((hd, i) => ftext(ctx, up(hd.name), ox, ah*(fspread(i, hs.length, -.2, .06)), {fam:'Bungee', size:96*s, color:'#d7ff1f', maxW:tw, stroke:'#120318', strokeW:.14}));
+      ftext(ctx, up(f.date), ox, ah*.24, {fam:'Rubik Mono One', size:40*s, color:'#ff2bd6', maxW:tw});
+      ftext(ctx, up(f.venue), ox, ah*.38, {fam:'Archivo Black', size:30*s, color:'#ffffff', maxW:tw, track:.08});
+    }
+  };
+  if(!burst) paint(0);
+  else {
+    const n = 7, hh = ah/n;
+    for(let k = 0; k < n; k++){
+      ctx.save(); ctx.beginPath(); ctx.rect(-aw/2, -ah/2 + k*hh, aw, hh + 1); ctx.clip();
+      paint((fhash(seg*7 + k, 43) - .5)*56*s); ctx.restore();
+    }
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35;
+    for(let k = 0; k < 3; k++){ ctx.fillStyle = ['#ff2bd6', '#00e5ff', '#d7ff1f'][k]; ctx.fillRect(-aw/2, -ah/2 + ah*fhash(seg + k, 47), aw, 6*s + 18*s*fhash(seg + k, 53)); }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
+  y += ah + gap*1.4;
+  // what the art doesn't say, on a dark card
+  ctx.fillStyle = 'rgba(18,3,24,.8)'; frrect(ctx, cx - mw/2, y - 12*s, mw, infoH, 20*s); ctx.fill();
+  let ly = y;
+  for(const [t, k, col] of info){ const h = k*s*1.6; ftext(ctx, t, cx, ly + h/2, {fam: k > 26 ? 'Archivo Black' : 'Space Grotesk', size:k*s, color:col, maxW:mw*.92, track:.06}); ly += h; }
+  y += infoH - 12*s + gap*.7;
+  // tickets, pulsing with the beat
+  const ts = ffit(ctx, up(f.tickets), 'Archivo Black', 32*s, mw*.8, .08), tw = ctx.measureText(up(f.tickets)).width + 64*s, tsc = 1 + .04*kick;
+  ctx.save(); ctx.translate(cx, y + tk/2); ctx.scale(tsc, tsc);
+  ctx.fillStyle = '#d7ff1f'; frrect(ctx, -tw/2, -tk/2, tw, tk, tk/2); ctx.fill(); ctx.lineWidth = 4*s; ctx.strokeStyle = '#120318'; ctx.stroke();
+  ctx.fillStyle = '#120318'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(f.tickets), 0, ts*.05);
+  ctx.restore();
+}
+
 const FLYER_LAYOUTS = {
   signal:  {name:'Signal corruption', draw: flyerSignal},
   hypno:   {name:'Hypno vortex',      draw: flyerHypno},
   blast:   {name:'Birthday blast',    draw: flyerBlast},
   terminal:{name:'Terminal waveform', draw: flyerTerminal},
+  illustrated:{name:'Illustrated',   draw: flyerIllustrated},
 };
 // the whole overlay for one frame (p is the loop phase, 0..1)
 function drawFlyer(ctx, W, H, p, fl, assets){
   const L = FLYER_LAYOUTS[fl.layout]; if(!L) return;
   const f = Object.assign({}, FLYER_DEFAULT, fl.fields);
-  const A = assets ? {logo: i => fl.useLogos !== false ? assets.logo(i) : null, photo: i => fl.usePhotos !== false ? assets.photo(i) : null, mk: assets.mk, cache: assets.cache, fit: fl.fit === true} : FLYER_NO_ASSETS;
+  const A = assets ? {logo: i => fl.useLogos !== false ? assets.logo(i) : null, photo: i => fl.usePhotos !== false ? assets.photo(i) : null, art: ()=>assets.art ? assets.art() : null, mk: assets.mk, cache: assets.cache, fit: fl.fit === true} : FLYER_NO_ASSETS;
   ctx.save(); L.draw(ctx, W, H, ffract(p), f, A); ctx.restore();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0;
 }
@@ -497,10 +571,12 @@ const FLYER_LOOKS = [
     {vis:'jaggedRings', preset:0, blend:0, key:0, p:{fold:16, lobes:16, lobeOut:.7, lobeSharp:5, lobeIn:0, lobeCycles:2, rings:7, gamma:.55, jag:.25, flowCycles:2, spinCycles:1, ringShift:.5, beats:0}, pal:['#ff7a00', '#ffd000', '#ff3d00', '#fff3a0'], g:{stopSoft:.15}}]},
   {name:'Terminal waveform', layout:'terminal', loop:8, layers:[
     {vis:'tiles', preset:1, blend:0, key:0, p:{cells:24, empty:.7, glowFrac:.25, haze:.15}, pal:['#0b3d0b', '#39ff14', '#ffb000'], g:{stopSoft:.3}}]},
+  {name:'Illustrated', layout:'illustrated', loop:8, layers:[
+    {vis:'tiles', preset:0, blend:0, key:0, p:{cells:30, empty:.12, glowFrac:.3, flips:96, runLen:3, ringShare:.25, glow:1.4, haze:.2}, pal:['#1a0628', '#ff2bd6', '#00e5ff', '#d7ff1f', '#ff5a1f', '#7a1cff'], g:{stopSoft:.1}}]},
 ];
 /* images: per headliner slot (logo0, photo0, logo1, ...), as data URLs. A show pack (show-pack.json beside the
    published page) supplies defaults; FLYER.images holds the viewer's own choices, '' meaning "none". */
-const FLYER_SLOT = /^(logo|photo)[0-3]$/;
+const FLYER_SLOT = /^((logo|photo)[0-3]|art)$/;   // art: an illustration for the Illustrated look
 const FLYER_PACK = {images: {}};
 let FLYER = {on:true, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false};
 function flyerImageUrl(slot){
@@ -514,7 +590,7 @@ try{
     FLYER.on = saved.on !== false;
     if(FLYER_LAYOUTS[saved.layout]) FLYER.layout = saved.layout;
     if(saved.look >= 0 && saved.look < FLYER_LOOKS.length) FLYER.look = saved.look|0;
-    for(const [k] of FLYER_FIELDS) if(typeof (saved.fields || {})[k] === 'string') FLYER.fields[k] = saved.fields[k];
+    for(const [k] of FLYER_FIELDS){ const v = (saved.fields || {})[k]; if(typeof v === 'string' && !(FLYER_OLD_DEFAULTS[k] || []).includes(v)) FLYER.fields[k] = v; }
     for(const [k, v] of Object.entries(saved.images || {})) if(FLYER_SLOT.test(k) && typeof v === 'string' && (v === '' || SAFE_IMAGE.test(v))) FLYER.images[k] = v;
     FLYER.useLogos = saved.useLogos !== false; FLYER.usePhotos = saved.usePhotos !== false; FLYER.fit = saved.fit === true;
   }

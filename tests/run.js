@@ -1096,7 +1096,7 @@ section('gradient presets');
 section('flyers');
 {
   const hexOk = h => /^#[0-9a-f]{6}$/i.test(h);
-  ok(R.FLYER_LOOKS.length === 4, 'four ready-made flyer looks');
+  ok(R.FLYER_LOOKS.length === 5 && R.FLYER_LOOKS.map(l => l.layout).join() === Object.keys(R.FLYER_LAYOUTS).join(), 'five ready-made flyer looks, one per layout');
   for (const look of R.FLYER_LOOKS) {
     ok(!!R.FLYER_LAYOUTS[look.layout], `${look.name}: unknown layout ${look.layout}`);
     const loopDef = R.GLOBAL.find(d => d[0] === 'loop');
@@ -1115,6 +1115,8 @@ section('flyers');
   ok(R.FLYER_FIELDS.every(([k]) => typeof R.FLYER_DEFAULT[k] === 'string') && Object.keys(R.FLYER_DEFAULT).length === R.FLYER_FIELDS.length, 'every show detail has a field and a default');
   const d = R.FLYER_DEFAULT;
   ok(/Baseck/.test(d.heads) && /Xanopticon/.test(d.heads) && /Collapse/.test(d.venue) && /Dec 12 2026/.test(d.date) && d.tickets === 'tickets.mnmlevents.com', 'the shipped details are the Dec 12 Baseck × Xanopticon show at Collapse');
+  ok(/Live \+ DJ sets all night/.test(d.extra) && /Free water!/.test(d.details) && /Cutups' 50th/.test(d.banner), 'the extra details from the event notes ship too (all-night sets, free water, Cutups\' 50th)');
+  ok(/FLYER_OLD_DEFAULTS\[k\] \|\| \[\]\)\.includes\(v\)/.test(script), 'a saved flyer still on an old default picks up the new one');
   ok(R.flyerHeads({heads: 'A | x\n\n  B  \nC|y|z'}).map(h => h.name + '/' + h.tag).join() === 'A/x,B/,C/y', 'headliner lines parse as "Name | tag", skipping blanks');
   // a recording 2D context: every call and property write, with a crude text width
   function mockCtx() {
@@ -1183,7 +1185,8 @@ section('flyers');
     const assets = () => ({logo: i => i === 0 ? logo : null, photo: i => i < 2 ? photo : null, mk, cache: new WeakMap()});
     const iframe = (layout, W, H, p, extra) => { const m = mockCtx(); R.drawFlyer(m.ctx, W, H, p, Object.assign({}, fl, {layout}, extra || {}), assets()); return m; };
     const draws = m => m.imgs;
-    for (const layout of Object.keys(R.FLYER_LAYOUTS)) {
+    const headLayouts = Object.keys(R.FLYER_LAYOUTS).filter(k => k !== 'illustrated');   // Illustrated uses the art slot instead
+    for (const layout of headLayouts) {
       for (const [W, H] of sizes) {
         let m = null;
         try { m = iframe(layout, W, H, .2); } catch (e) { ok(false, `${layout} ${W}×${H} with images threw: ${e.message}`); continue; }
@@ -1212,7 +1215,7 @@ section('flyers');
       const ff = (layout, W, H, p, extra) => { const m = mockCtx(); R.drawFlyer(m.ctx, W, H, p, Object.assign({}, fl, {layout}, extra || {}), fitAssets()); return m; };
       const portrait = m => m.imgs.some(x => x.w > 20 && x.h/x.w > 1.15 && x.h/x.w < 1.7);
       const logoArea = m => Math.max(0, ...m.imgs.filter(x => Math.abs(x.w - x.h) < 1).map(x => x.w*x.h));
-      for (const layout of Object.keys(R.FLYER_LAYOUTS)) {
+      for (const layout of headLayouts) {
         ok(!portrait(ff(layout, 1080, 1350, .2)) && portrait(ff(layout, 1080, 1350, .2, {fit: true})), `${layout}: fit gives a portrait photo a portrait frame (and off, a square one)`);
         const a0 = logoArea(ff(layout, 1080, 1350, .2, {usePhotos: false})), a1 = logoArea(ff(layout, 1080, 1350, .2, {usePhotos: false, fit: true}));
         ok(a1 > a0*1.3, `${layout}: fit sizes a square logo up by area (${Math.round(a0)} → ${Math.round(a1)})`);
@@ -1234,6 +1237,27 @@ section('flyers');
       }
       ok(/FLYER\.fit = !FLYER\.fit/.test(fnSource('buildFlyerImages')) && /id="flFit"/.test(fnSource('buildFlyerImages')), 'the Images section has a "Fit layout to images" button that toggles fit');
       ok(/fit: fl\.fit === true/.test(fnSource('drawFlyer')), 'fit reaches the layouts only when it is switched on');
+    }
+    // Illustrated: the art is the hero, inside the frame, with the details it lacks set as type around it
+    {
+      const art = {width: 1672, height: 941};
+      const af = (W, H, p, a) => { const m = mockCtx(); R.drawFlyer(m.ctx, W, H, p, Object.assign({}, fl, {layout: 'illustrated'}), {logo: () => null, photo: () => null, art: () => a, mk, cache: new WeakMap()}); return m; };
+      for (const [W, H] of sizes) {
+        const m = af(W, H, .2, art), all = m.texts.map(t => t.t).join('\n'), a = m.imgs.filter(x => x.src === art);
+        ok(a.length >= 1 && a[0].w > W*.5, `Illustrated ${W}×${H}: the illustration is drawn large`);
+        ok(a.every(x => x.x > -W*.03 && x.y > -H*.03 && x.x + x.w < W*1.03 && x.y + x.h < H*1.03), `Illustrated ${W}×${H}: the illustration stays inside the frame`);
+        ok(['TICKETS.MNMLEVENTS.COM', '$20', '21+', 'DOORS 9:30', 'FREE WATER!', 'LIVE + DJ SETS ALL NIGHT', "CUTUPS' 50TH"].every(w => all.includes(w)), `Illustrated ${W}×${H}: doors, entry, tickets, the extras and the banner are set around the art`);
+        ok(!all.includes('BASECK'), `Illustrated ${W}×${H}: the names are left to the art`);
+        const over = m.texts.filter(t => t.t.length > 1 && t.align === 'center' && t.w > W*.97);
+        ok(!over.length, `Illustrated ${W}×${H}: type runs past the frame: ${over.map(t => t.t).join(' | ')}`);
+      }
+      const N = 48, frames = [];
+      for (let i = 0; i < N; i++) frames.push(af(1080, 1350, i/N, art).log);
+      let worst = 0; for (let i = 0; i + 1 < N; i++) worst = Math.max(worst, dist(frames[i], frames[i + 1], 1080));
+      ok(dist(frames[N - 1], frames[0], 1080) <= worst*1.25 + 1e-9, 'Illustrated with art: the loop seam jumps');
+      ok(R.FLYER_SLOT.test('art') && !R.FLYER_SLOT.test('art0'), 'the illustration has its own image slot');
+      ok(/slot\('art', null, 'illustration'\)/.test(fnSource('buildFlyerImages')), 'the Images section has an Illustration slot');
+      ok(/'art'/.test(fnSource('flyerImagesOrTimeout')), 'exports wait for the illustration too');
     }
     // duotone: brightness runs through the stops, black to the first and white to the last
     const px = new Uint8ClampedArray([0, 0, 0, 255, 255, 255, 255, 255]); let put = null;
