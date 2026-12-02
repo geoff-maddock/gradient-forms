@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -742,7 +742,7 @@ section('crossfade');
 {
   const xf = script.slice(script.indexOf('const XF_FS'), script.indexOf('let xfProg'));
   ok(['uKind == 1', 'uKind == 2', 'uKind == 3', 'uKind == 4'].every(k => xf.includes(k)), 'the transition shader has wipe, luma, iris and dip');
-  ok(/if\(xfade\)\{ drawXfade\(ph, now\); return; \}/.test(fnSource('draw')) && /xfScenes\(\)/.test(fnSource('draw')), 'draw() blends two looks while a transition runs, waiting for both looks\' shaders');
+  ok(/if\(xfade\) drawXfade\(ph, now\);\s*\/\/[^\n]*\n\s*else drawStack\(ph, now\);/.test(fnSource('draw')) && /xfScenes\(\)/.test(fnSource('draw')), 'draw() blends two looks while a transition runs, waiting for both looks\' shaders');
   ok(/sc !== S\.scene/.test(fnSource('selectVisualizer')) && /startXfade\(from, SETTINGS\.xfKind/.test(fnSource('selectVisualizer')), 'with Morph on, picking another visualizer crossfades');
   ok(/startXfade\(from, SETTINGS\.xfKind/.test(fnSource('loadScene')), 'so does loading a starter scene');
   ok(/stepXfade\(now\)/.test(fnSource('tick')) && /morph \|\| xfade/.test(fnSource('tick')), 'the render loop times the transition and keeps drawing while it runs');
@@ -859,18 +859,19 @@ section('panel tabs');
   vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const PANEL_TABS'), script.indexOf('function setTab')) + fnSource('tabBadge') + ';globalThis.T = {PANEL_TABS, tabOf, curTab, tabBadge};', c);
   const T = c.T;
-  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Look,Layers,Sequence,Live', 'four tabs: Look, Layers, Sequence, Live');
+  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Flyer,Look,Layers,Sequence,Live', 'five tabs: Flyer, Look, Layers, Sequence, Live');
+  ok(T.tabOf('Flyer') === 'flyer' && T.tabOf('Show details') === 'flyer', 'Flyer and Show details go to the Flyer tab');
   ok(T.tabOf('Layers') === 'layers' && T.tabOf('Sequence') === 'sequence' && T.tabOf('Live') === 'live' && T.tabOf('Transitions') === 'live', 'Layers, Sequence, Live and Transitions each go to their tab');
   ok(['Presets', 'Motion', 'Form & motion', 'Colour', 'Background', 'Timing & output', 'Library', 'Text'].every(t => T.tabOf(t) === 'look'), 'everything about the look itself goes to Look');
-  ok(T.curTab() === 'look', 'Look is the default tab');
+  ok(T.curTab() === 'flyer', 'Flyer is the default tab');
   c.SETTINGS.tab = 'live'; ok(T.curTab() === 'live', 'the open tab is remembered in settings');
-  c.SETTINGS.tab = 'bogus'; ok(T.curTab() === 'look', 'an unknown remembered tab falls back to Look');
+  c.SETTINGS.tab = 'bogus'; ok(T.curTab() === 'flyer', 'an unknown remembered tab falls back to Flyer');
   ok(T.tabBadge('layers') === '2' && T.tabBadge('sequence') === '3' && T.tabBadge('live') === '', 'tabs show the layer and step counts');
   c.SETTINGS.morph = true; ok(T.tabBadge('live') === '●', 'the Live tab shows a dot while something there is on (Morph, clean output, the output window, MIDI)');
   c.LAYERS = [{}]; c.SEQ.steps = []; ok(T.tabBadge('layers') === '' && T.tabBadge('sequence') === '', 'no badge with one layer or no steps');
   const sec = fnSource('section');
   ok(/d\.dataset\.tab = tabOf\(title\); d\.hidden = d\.dataset\.tab !== curTab\(\)/.test(sec), 'each section is tagged with its tab and hidden when another tab is shown');
-  ok(/buildTabBar\(\);\n\n  buildLayersSection\(\)/.test(fnSource('buildPanel')), 'the tab bar sits under the header, above the sections');
+  ok(/buildTabBar\(\);\n\n  buildFlyerSection\(\);\n  buildLayersSection\(\)/.test(fnSource('buildPanel')), 'the tab bar sits under the header, above the sections');
   ok(/details:not\(\[hidden\]\)/.test(fnSource('collapseAll')) && /details:not\(\[hidden\]\)/.test(fnSource('syncCollapseBtn')), 'Collapse all works on the current tab');
   ok(/role="tab"/.test(fnSource('buildTabBar')) && /ArrowRight/.test(fnSource('buildTabBar')) && /aria-selected/.test(fnSource('setTab')), 'tabs are a proper tab list: roles, selection state, arrow keys');
   ok(/id="morphTog"/.test(fnSource('buildTransitionsSection')) && !/id="morphTog"/.test(fnSource('buildBankSection')) && /setTab\('live'\)/.test(fnSource('buildBankSection')), 'the morph controls moved to Transitions (Live tab); Presets links to them');
@@ -1089,6 +1090,102 @@ section('gradient presets');
   ok(/body\.before\(palPresetsUI\(\)\)/.test(fnSource('buildPanel')), 'the picker sits in the Colour section, above the stop editor');
   ok(/aria-pressed/.test(ui) && /stopsKey\(stops\) === cur/.test(ui), 'the swatch matching the current stops is marked');
   ok(/'Saved'/.test(ui) && /USER_PALS\.splice\(i, 1\)/.test(ui) && /Remove ' \+ n/.test(ui), 'saved gradients have their own group, each with a remove button');
+}
+
+/* flyers (Gradient Flyers): looks, layouts, seamless loops, wiring */
+section('flyers');
+{
+  const hexOk = h => /^#[0-9a-f]{6}$/i.test(h);
+  ok(R.FLYER_LOOKS.length === 4, 'four ready-made flyer looks');
+  for (const look of R.FLYER_LOOKS) {
+    ok(!!R.FLYER_LAYOUTS[look.layout], `${look.name}: unknown layout ${look.layout}`);
+    const loopDef = R.GLOBAL.find(d => d[0] === 'loop');
+    ok(look.loop >= loopDef[2] && look.loop <= loopDef[3], `${look.name}: loop ${look.loop} outside the slider`);
+    look.layers.forEach((l, i) => {
+      const sc = R.SCENES[l.vis];
+      ok(!!sc, `${look.name}: unknown visualizer ${l.vis}`); if (!sc) return;
+      ok((l.preset || 0) < R.BANKS[l.vis].length, `${look.name}: ${l.vis} has no preset ${l.preset}`);
+      const ids = new Map(sc.params.map(p => [p[0], p]));
+      for (const [k, v] of Object.entries(l.p || {})) { const d = ids.get(k); ok(!!d && v >= d[2] && v <= d[3], `${look.name}: ${l.vis}.${k} = ${v} unknown or out of range`); }
+      for (const [k, v] of Object.entries(l.g || {})) { const d = R.GLOBAL.find(g => g[0] === k); ok(!!d && v >= d[2] && v <= d[3], `${look.name}: global ${k} = ${v} unknown or out of range`); }
+      ok(!l.pal || (l.pal.length >= 2 && l.pal.length <= 8 && l.pal.every(hexOk)), `${look.name}: gradient stops must be 2-8 hex colours`);
+      ok(i > 0 || !R.isFx(l.vis), `${look.name}: an effect can't be the bottom layer`);
+    });
+  }
+  ok(R.FLYER_FIELDS.every(([k]) => typeof R.FLYER_DEFAULT[k] === 'string') && Object.keys(R.FLYER_DEFAULT).length === R.FLYER_FIELDS.length, 'every show detail has a field and a default');
+  const d = R.FLYER_DEFAULT;
+  ok(/Baseck/.test(d.heads) && /Xanopticon/.test(d.heads) && /Collapse/.test(d.venue) && /Dec 12 2026/.test(d.date) && d.tickets === 'tickets.mnmlevents.com', 'the shipped details are the Dec 12 Baseck × Xanopticon show at Collapse');
+  ok(R.flyerHeads({heads: 'A | x\n\n  B  \nC|y|z'}).map(h => h.name + '/' + h.tag).join() === 'A/x,B/,C/y', 'headliner lines parse as "Name | tag", skipping blanks');
+  // a recording 2D context: every call and property write, with a crude text width
+  function mockCtx() {
+    const log = [], st = {font: '10px x', textAlign: 'start', letterSpacing: '0px'}, stack = [];
+    const size = () => parseFloat((/([\d.]+)px/.exec(st.font) || [0, 10])[1]);
+    const grad = {addColorStop() {}};
+    const target = {
+      measureText: t => ({width: [...String(t)].length*size()*.6 + [...String(t)].length*parseFloat(st.letterSpacing || 0)}),
+      createLinearGradient: (...a) => { log.push(['grad', ...a]); return grad; },
+      save: () => { stack.push(Object.assign({}, st)); log.push(['save']); }, restore: () => { Object.assign(st, stack.pop() || {}); log.push(['restore']); },
+    };
+    const texts = [];
+    const ctx = new Proxy(target, {
+      get(t, k) {
+        if (k in t) return t[k];
+        if (k in st) return st[k];
+        return (...a) => { log.push([k, ...a]); if (k === 'fillText' || k === 'strokeText') texts.push({t: String(a[0]), x: a[1], y: a[2], align: st.textAlign, w: target.measureText(a[0]).width, stroke: k === 'strokeText'}); };
+      },
+      set(t, k, v) { st[k] = v; log.push(['=' + String(k), v]); return true; },
+      has(t, k) { return k === 'letterSpacing' || k in t || k in st; },
+    });
+    return {ctx, log, texts};
+  }
+  const fl = {on: true, layout: 'signal', fields: Object.assign({}, d)};
+  const frame = (layout, W, H, p) => { const m = mockCtx(); R.drawFlyer(m.ctx, W, H, p, Object.assign({}, fl, {layout})); return m; };
+  // distance between two frames' call logs: changed numbers (relative to the frame), changed strings, changed structure
+  function dist(a, b, W) {
+    let dd = Math.abs(a.length - b.length)*10;
+    for (let i = 0; i < Math.min(a.length, b.length); i++) {
+      const x = a[i], y = b[i];
+      if (x[0] !== y[0] || x.length !== y.length) { dd += 10; continue; }
+      for (let j = 1; j < x.length; j++) {
+        if (typeof x[j] === 'number' && typeof y[j] === 'number') dd += Math.abs(x[j] - y[j])/W;
+        else if (x[j] !== y[j] && typeof x[j] !== 'object') dd += 1;
+      }
+    }
+    return dd;
+  }
+  const sizes = [[1080, 1920], [1080, 1350], [1080, 1080], [1920, 1080]];
+  for (const layout of Object.keys(R.FLYER_LAYOUTS)) {
+    for (const [W, H] of sizes) {
+      let m = null;
+      try { m = frame(layout, W, H, .2); } catch (e) { ok(false, `${layout} ${W}×${H} threw: ${e.message}`); continue; }
+      const all = m.texts.map(t => t.t.toUpperCase()).join('\n') + '\n' + m.texts.filter(t => t.stroke).map(t => t.t.toUpperCase()).join('');   // letter-by-letter type (bouncing names) is stroked once per letter
+      ok(['BASECK', 'XANOPTICON', 'COLLAPSE', 'DEC 12', 'TICKETS.MNMLEVENTS.COM', '$20', '21+'].every(w => all.includes(w)), `${layout} ${W}×${H}: names, venue, date, tickets and entry all appear`);
+      // centred and left-set type fits the frame (tickers and falling glyphs run off it on purpose; the glitch slices are briefly offset)
+      const over = m.texts.filter(t => t.t.length > 1 && !/✦/.test(t.t) && (t.align === 'center' ? t.w > W*.97 : t.align === 'left' ? t.x + t.w > W*1.005 : false));
+      ok(!over.length, `${layout} ${W}×${H}: type runs past the frame: ${over.slice(0, 3).map(t => t.t).join(' | ')}`);
+    }
+    // the loop's last frame leads into its first as smoothly as any two neighbouring frames
+    const W = 1080, H = 1350, N = 48, frames = [];
+    for (let i = 0; i < N; i++) frames.push(frame(layout, W, H, i/N).log);
+    let worst = 0; for (let i = 0; i + 1 < N; i++) worst = Math.max(worst, dist(frames[i], frames[i + 1], W));
+    const wrap = dist(frames[N - 1], frames[0], W);
+    ok(wrap <= worst*1.25 + 1e-9, `${layout}: the loop seam jumps (${wrap.toFixed(2)} vs at most ${worst.toFixed(2)} between neighbours)`);
+    ok(dist(frame(layout, W, H, .37).log, frame(layout, W, H, 1.37).log, W) < 1e-6, `${layout}: phase is periodic`);
+    ok(dist(frame(layout, W, H, .37).log, frame(layout, W, H, .37).log, W) === 0, `${layout}: the same phase draws the same frame`);
+  }
+  { const m = frame('terminal', 1080, 1350, 0), all = m.texts.map(t => t.t).join('\n'); ok(all.includes('BASECK') && all.includes('XANOPTICON'), 'Terminal waveform: a still at phase 0 shows the names fully typed'); }
+  ok(frame('nope', 1080, 1350, 0).log.length === 0, 'an unknown layout draws nothing');
+  ok(Object.keys(R.FLYER_FONTS).every(f => html.includes('family=' + f.replace(/ /g, '+'))), 'every flyer font is in the page\'s font link');
+  // wiring
+  ok(/drawFlyerOverlay\(ph\);/.test(fnSource('draw')), 'draw() lays the flyer over every frame (preview, PNG, exports)');
+  const ov = fnSource('drawFlyerOverlay');
+  ok(/if\(!flyerActive\(\) \|\| VIEW\) return;/.test(ov), 'the overlay skips Overview tiles and thumbnails');
+  ok(/bindFramebuffer\(gl\.FRAMEBUFFER, OUT_FB\)/.test(ov) && /blendFunc\(gl\.ONE, gl\.ONE_MINUS_SRC_ALPHA\)/.test(ov) && /UNPACK_PREMULTIPLY_ALPHA_WEBGL, true/.test(ov) && /UNPACK_FLIP_Y_WEBGL, false/.test(ov), 'it goes over OUT_FB as premultiplied alpha and resets the unpack flags');
+  ok(/key !== flyerKey/.test(ov), 'the 2D layout is redrawn only when the phase, size, details or fonts change');
+  ok(/await flyerFontsOrTimeout\(/.test(fnSource('startExport')), 'exports wait (briefly) for the flyer fonts');
+  ok(/applyFlyerLook\(FLYER\.look\)/.test(script.slice(script.indexOf('/* boot'))) && /S\.aspect = \.8/.test(script.slice(script.indexOf('/* boot'))), 'a fresh visit opens the last flyer look as a 4:5 post');
+  ok(/1280,1350,1440/.test(fnSource('buildExportDialog')), 'export offers 1350 px (1080 × 1350 at 4:5)');
+  ok(/<title>Gradient Flyers<\/title>/.test(html), 'the page is titled Gradient Flyers');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

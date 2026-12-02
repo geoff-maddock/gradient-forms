@@ -293,8 +293,9 @@ function compositeLayer(L, baseTex, first, grain, now){
 function scenesInUse(){ return layered() ? (soloLayers() || LAYERS.filter(l=>l.on)).map(l=>l.st.scene) : [S.scene]; }
 function draw(ph, now){
   if(!scenesReady(scenesInUse().concat(xfScenes()))) return;   // keep the last picture until every shader is compiled
-  if(xfade){ drawXfade(ph, now); return; }   // a transition between two looks (09b-crossfade.js)
-  drawStack(ph, now);
+  if(xfade) drawXfade(ph, now);   // a transition between two looks (09b-crossfade.js)
+  else drawStack(ph, now);
+  drawFlyerOverlay(ph);   // the show's type on top (12c-flyer-overlay.js)
 }
 // the current look (one visualizer or the layer stack) into OUT_FB
 function drawStack(ph, now){
