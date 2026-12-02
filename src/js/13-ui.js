@@ -131,6 +131,65 @@ function collapseAll(){
   saveSettings(); syncCollapseBtn();
 }
 const palJS = t => palSample(effectivePal(S), S.g.stopSoft, t);   // the current look's palette (a linked layer's derived one)
+/* Gradient presets: a swatch grid of GRADIENT_SETS (06-banks.js) by family, plus the user's saved
+   gradients (kept in this browser). A click sets this look's own palette to those stops. */
+const UPAL_KEY = 'gradientForms.userPals.v1', UPAL_MAX = 24;
+let USER_PALS = [];
+try{ USER_PALS = JSON.parse(localStorage.getItem(UPAL_KEY) || '[]') || []; if(!Array.isArray(USER_PALS)) USER_PALS = []; }catch(e){ USER_PALS = []; }
+USER_PALS = USER_PALS.filter(u => u && Array.isArray(u.stops) && u.stops.length >= 2 && u.stops.every(s => /^#[0-9a-f]{6}$/i.test(s)));
+function saveUserPals(){ try{ localStorage.setItem(UPAL_KEY, JSON.stringify(USER_PALS)); return true; }catch(e){ return false; } }
+const stopsKey = stops => stops.map(s => String(s).toLowerCase()).join();
+const gradCss = stops => `linear-gradient(90deg, ${stops.concat(stops[0]).join(', ')})`;   // cyclic: it ends where it starts
+// this look's own colours as stops: the stops themselves, or six samples of a cosine palette
+const ownStops = () => S.pal.mode === 1 ? S.pal.stops.slice() : [0, 1, 2, 3, 4, 5].map(i => rgb2hex(palSample(S.pal, S.g.stopSoft, i/6)));
+function applyGradient(stops){
+  cancelMorph();
+  S.pal.mode = 1; S.pal.stops = stops.slice();
+  buildPanel(); saveHashSoon();
+}
+function saveGradient(){
+  if(USER_PALS.length >= UPAL_MAX) return false;
+  const stops = ownStops(), k = stopsKey(stops);
+  if(USER_PALS.some(u => stopsKey(u.stops) === k)) return false;
+  let n = USER_PALS.length + 1; while(USER_PALS.some(u => u.n === 'Saved ' + n)) n++;
+  USER_PALS.push({n: 'Saved ' + n, stops});
+  saveUserPals(); return true;
+}
+function palPresetsUI(){
+  const key = 'Colour › Gradient presets', mem = SETTINGS.sections || {};
+  const d = document.createElement('details'); d.className = 'sub palSets'; d.open = key in mem ? mem[key] : true;
+  d.innerHTML = `<summary><span>Gradient presets</span></summary>`;
+  d.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>{ (SETTINGS.sections || (SETTINGS.sections = {}))[key] = d.open; saveSettings(); }, 0));
+  const cur = S.pal.mode === 1 ? stopsKey(S.pal.stops) : '';
+  const groups = GRADIENT_SETS.concat(USER_PALS.length ? [['Saved', USER_PALS.map(u => [u.n, u.stops, true])]] : []);
+  for(const [g, list] of groups){
+    const h = document.createElement('div'); h.className = 'palGroup'; h.textContent = g; d.appendChild(h);
+    const grid = document.createElement('div'); grid.className = 'palGrid'; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', g + ' gradients');
+    list.forEach(([n, stops, user], i)=>{
+      const it = document.createElement('span'); it.className = 'palItem';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'palSw';
+      b.title = n; b.setAttribute('aria-label', n); b.style.background = gradCss(stops);
+      const on = stopsKey(stops) === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.onclick = ()=>applyGradient(stops);
+      it.appendChild(b);
+      if(user){
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'palDel'; x.textContent = '×';
+        x.title = 'Remove ' + n; x.setAttribute('aria-label', 'Remove ' + n);
+        x.onclick = ()=>{ USER_PALS.splice(i, 1); saveUserPals(); buildPanel(); };
+        it.appendChild(x);
+      }
+      grid.appendChild(it);
+    });
+    d.appendChild(grid);
+  }
+  const bt = document.createElement('div'); bt.className = 'btns';
+  const full = USER_PALS.length >= UPAL_MAX, have = USER_PALS.some(u => stopsKey(u.stops) === stopsKey(ownStops()));
+  bt.innerHTML = `<button id="savePal"${full || have ? ' disabled' : ''}>Save these colours</button>`;
+  bt.querySelector('#savePal').title = full ? `You have ${UPAL_MAX} saved gradients: remove one first` : have ? 'These colours are already saved' : 'Keep these colours as a gradient preset (in this browser)';
+  bt.querySelector('#savePal').onclick = ()=>{ if(saveGradient()) buildPanel(); };
+  d.appendChild(bt);
+  return d;
+}
 function drawStrip(){
   const cv = document.getElementById('palStrip'); if(!cv) return;
   cv.width = 300; cv.height = 1; const c = cv.getContext('2d');
@@ -238,6 +297,7 @@ function buildPanel(){
     s2.querySelector('#palStrip').after(n);
   }
   const body = s2.querySelector('#palBody');
+  body.before(palPresetsUI());
   if(S.pal.mode===1){
     const sp = document.createElement('div'); sp.className = 'seg';
     sp.innerHTML = `<button data-s="0" title="Blend neighbouring stops in RGB (the original look)">Blend in RGB</button><button data-s="1" title="Blend in OKLab: midpoints keep their brightness and saturation">Perceptual blend</button>`;
