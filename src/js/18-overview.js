@@ -47,6 +47,7 @@ function drawOverview(ph, now){
       t.st.aspect = S.aspect;
       drawScene(t.st, ph, now);
       octx.drawImage(canvas, 0, canvas.height - rh, rw, rh, x, y, w, h);
+      if(ovMode === 'all' && !THUMBS[t.scene]) storeThumb(t.scene, canvas, 0, canvas.height - rh, rw, rh);   // the list's still, for free
       if(t.current){ octx.strokeStyle = '#9fb4ff'; octx.lineWidth = 2*dpr; octx.strokeRect(x + dpr, y + dpr, w - 2*dpr, h - 2*dpr); }
       const m = octx.measureText(t.label).width;
       octx.fillStyle='rgba(0,0,0,.55)'; octx.fillRect(x, y, m+10*dpr, 16*dpr);

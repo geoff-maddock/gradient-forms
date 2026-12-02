@@ -504,23 +504,44 @@ function sc_name(){ return SCENES[S.scene].name; }
 function copyText(txt, sel){ try{ navigator.clipboard.writeText(txt).then(()=>flash(sel,'Copied'), ()=>flash(sel,'Blocked')); }catch(e){ flash(sel,'Blocked'); } }
 function flash(sel, txt){ const b = panel.querySelector(sel); if(!b) return; const o=b.textContent; b.textContent=txt; setTimeout(()=>b.textContent=o, 900); }
 
+/* the visualizer list (#56): grouped, searchable, with a still of each visualizer (18c-thumbs.js) */
+let visQuery = '';
+const THUMBS = {};   // scene id -> data URL of its still
+const thumbStyle = sc => THUMBS[sc] ? ` style="background-image:url(${THUMBS[sc]})"` : '';
 function buildPresetList(){
   const ul = document.getElementById('presets'); ul.innerHTML='';
-  let lastSec = null;
-  PICK_ORDER().forEach((sc,i)=>{
-    const sec = SCENES[sc].section || 'forms';
-    if(sec !== lastSec){ const h = document.createElement('li'); h.className = 'hdr'; h.textContent = sec === 'text' ? 'Text' : 'Forms'; ul.appendChild(h); lastSec = sec; }
-    const li = document.createElement('li'), on = !!S && S.scene===sc;
-    li.innerHTML = `<span>${SCENES[sc].name}</span><small>${bankList(sc).length} · ${SCENES[sc].kind}</small>`;
+  let lastGrp = null, shown = 0;
+  PICK_ORDER().forEach(sc=>{
+    const names = bankList(sc).map(e => e.name), m = visMatch(visQuery, SCENES[sc].name, names);
+    if(!m) return;
+    const grp = groupOf(sc);
+    if(grp !== lastGrp){ const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = groupLabel(grp); ul.appendChild(h); lastGrp = grp; }
+    const li = document.createElement('li'), on = !!S && S.scene===sc, n = names.length, pi = Math.max(0, m.preset);
+    const sub = m.preset >= 0 ? '\u21b3 ' + esc(names[m.preset]) : `${n} presets`;   // a search that matched a preset opens it
+    li.dataset.sc = sc;
+    li.innerHTML = `<span class="thumb"${thumbStyle(sc)}></span><span class="nm"><span>${esc(SCENES[sc].name)}</span><small>${sub}</small></span>`;
+    li.title = `${SCENES[sc].name} \u00b7 ${SCENES[sc].kind === '3d' ? '3D' : '2D'} \u00b7 ${n} presets`;
     li.classList.toggle('on', on);
     li.classList.toggle('inlayer', layered() && LAYERS.some(l=>l.st.scene===sc));
     // a real control for keyboards and screen readers: Tab to it, Enter or Space to open
     li.tabIndex = 0; li.setAttribute('role', 'button'); li.setAttribute('aria-pressed', on ? 'true' : 'false');
-    li.setAttribute('aria-label', `${SCENES[sc].name}, ${bankList(sc).length} presets`);
-    li.onclick = ()=>selectVisualizer(sc);
-    li.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectVisualizer(sc); const n = document.querySelector('#presets li.on'); if(n) n.focus(); } };
-    ul.appendChild(li);
+    li.setAttribute('aria-label', m.preset >= 0 ? `${SCENES[sc].name}, preset ${names[m.preset]}` : `${SCENES[sc].name}, ${n} presets`);
+    li.onclick = ()=>selectVisualizer(sc, pi);
+    li.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectVisualizer(sc, pi); const n = document.querySelector('#presets li.on'); if(n) n.focus(); } };
+    ul.appendChild(li); shown++;
   });
+  if(!shown){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No visualizer or preset matches.'; ul.appendChild(li); }
+}
+// the search box: type to filter, Enter opens the first match, \u2193 moves into the list, Esc clears
+{
+  const box = document.getElementById('visSearch');
+  box.oninput = ()=>{ visQuery = box.value; buildPresetList(); };
+  box.onkeydown = e=>{
+    const first = document.querySelector('#presets li[data-sc]');
+    if(e.key === 'Enter' && first){ e.preventDefault(); first.click(); }
+    else if(e.key === 'ArrowDown' && first){ e.preventDefault(); first.focus(); }
+    else if(e.key === 'Escape'){ e.preventDefault(); if(box.value){ box.value = ''; visQuery = ''; buildPresetList(); } else box.blur(); }
+  };
 }
 function applyState(next){
   next.aspect = S ? S.aspect : next.aspect; next.res = S ? S.res : next.res;

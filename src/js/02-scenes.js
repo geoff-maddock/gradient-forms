@@ -1187,7 +1187,7 @@ vec3 image(vec2 p){
   return mix(pal(k + .5), pal(k), white);
 }`
 },cutup: {
-  name:'Cut-up collage', kind:'2d',
+  name:'Cut-up collage', kind:'2d', group:'graphic',
   params:[
     ['cuts','Cuts / loop',1,32,1,8,I], ['punch','Zoom punch on each cut',0,.6,.01,.12], ['flash','Invert flash on each cut',0,1,1,0,B], ['mirror','Mirror left / right',0,1,1,0,B],
     ['split','Split-screen strips',1,4,1,1,I], ['kaleido','Kaleidoscope folds (0 = off)',0,12,1,0,I], ['kaleidoSize','Kaleidoscope radius',.1,2.5,.01,.8],
@@ -1502,7 +1502,7 @@ vec3 image(vec2 p){
   return col;
 }`
 },sigil: {
-  name:'Sigil bloom', kind:'2d', bg:true, bgPaper:true,
+  name:'Sigil bloom', kind:'2d', group:'graphic', bg:true, bgPaper:true,
   params:[
     ['layout','Layout: emblem · pair · stack · star',0,3,1,0,I], ['copies','Copies (stack rows, star arms)',2,8,1,5,I], ['gap','Pair gap',0,1.5,.01,.55], ['size','Size',.2,1.6,.01,.85],
     ['spineLen','Spine length',0,1.2,.01,.85], ['spineW','Spine width',0,.25,.005,.06],
@@ -1635,7 +1635,7 @@ vec3 image(vec2 p){
   return mix(col, inkC, ln*(1. - ink));
 }`
 },glyphSynth: {
-  name:'Glyph synthesis', kind:'2d', bg:true, bgPaper:true,
+  name:'Glyph synthesis', kind:'2d', group:'graphic', bg:true, bgPaper:true,
   params:[
     ['layout','Layout: single · grid · rows · close-up',0,3,1,1,I], ['cols','Columns',1,6,1,3,I], ['rows','Rows',1,8,1,3,I], ['size','Glyph size',.3,1.6,.01,1],
     ['automata','Automata generator',0,1,1,0,B],
@@ -1830,7 +1830,7 @@ vec3 image(vec2 p){
   return col;
 }`
 },gradField: {
-  name:'Gradient field', kind:'2d',
+  name:'Gradient field', kind:'2d', group:'layer',
   params:[
     ['shape','Shape: linear · radial · angular · diamond · noise',0,4,1,0,I],
     ['angle','Angle',-3.14,3.14,.01,.6], ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
