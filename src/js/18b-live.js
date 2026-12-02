@@ -149,7 +149,7 @@ document.addEventListener('click', e=>{
 }, true);
 
 function buildLiveSection(){
-  const sec = section('Live', liveOn || !!outWin || !!midiLearn);
+  const sec = section('Live', true);   // it has its own tab
   sec.classList.add('liveSec');
   const outOpen = !!(outWin && !outWin.closed);
   const stateText = {off: 'Not connected.', on: midiInputs().length ? 'Inputs: ' + midiInputs().join(', ') : 'Connected, but no MIDI inputs found. Plug one in.', unsupported: 'This browser has no Web MIDI (Chrome and Edge have it).', denied: 'MIDI was blocked. An embedded page may not be allowed to use it: open the HTML file on its own.'}[midiState];

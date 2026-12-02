@@ -158,7 +158,7 @@ function seqExportPlan(fps, speed){
 
 /* panel section */
 function buildSequenceSection(){
-  const sec = section('Sequence', SEQ.steps.length > 0 && !!seqPlay), n = SEQ.steps.length;
+  const sec = section('Sequence', true), n = SEQ.steps.length;   // it has its own tab
   sec.innerHTML = `
     <div class="seqList">${SEQ.steps.map((s, i)=>{
       const prev = SEQ.steps[i - 1], morphOk = i > 0 && canMorph(prev, s);

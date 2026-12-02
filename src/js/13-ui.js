@@ -46,22 +46,55 @@ function sliderRow(def, obj, onChange){
   };
   return row;
 }
+/* panel tabs: every section belongs to one; only the current tab's sections are shown */
+const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live']];
+const TAB_OF = {'Layers': 'layers', 'Sequence': 'sequence', 'Live': 'live', 'Transitions': 'live'};
+const tabOf = title => TAB_OF[title] || 'look';
+const curTab = () => PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';
+function setTab(t){
+  SETTINGS.tab = t; saveSettings();
+  panel.querySelectorAll(':scope > details[data-tab]').forEach(d => d.hidden = d.dataset.tab !== t);
+  panel.querySelectorAll('.ptabs [role=tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on); });
+  syncCollapseBtn();
+}
+// a small count or dot on a tab, so what's going on in the others stays visible
+function tabBadge(t){
+  if(t === 'layers') return LAYERS.length > 1 ? String(LAYERS.length) : '';
+  if(t === 'sequence') return SEQ.steps.length ? String(SEQ.steps.length) + (seqPlay ? ' ▶' : '') : '';
+  if(t === 'live') return liveOn || (outWin && !outWin.closed) || midiState === 'on' || SETTINGS.morph ? '●' : '';
+  return '';
+}
+function buildTabBar(){
+  const bar = document.createElement('div'); bar.className = 'ptabs'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Panel sections');
+  const cur = curTab();
+  bar.innerHTML = PANEL_TABS.map(([id, name])=>{ const b = tabBadge(id); return `<button role="tab" data-tab="${id}" aria-selected="${id === cur}" tabindex="${id === cur ? 0 : -1}" class="${id === cur ? 'on' : ''}">${name}${b ? ` <small>${esc(b)}</small>` : ''}</button>`; }).join('');
+  const tabs = [...bar.querySelectorAll('[role=tab]')];
+  tabs.forEach((b, i)=>{
+    b.onclick = ()=>setTab(b.dataset.tab);
+    b.onkeydown = e=>{   // arrow keys move between tabs, as tab lists do
+      const k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if(!k) return;
+      e.preventDefault(); e.stopPropagation();
+      const n = tabs[(i + k + tabs.length) % tabs.length]; setTab(n.dataset.tab); n.focus();
+    };
+  });
+  panel.appendChild(bar);
+}
 // sections remember being opened / closed by hand, across rebuilds and visits
 function section(title, open){
   const mem = SETTINGS.sections || {};
   if(title in mem) open = mem[title];
   const d = document.createElement('details'); if(open) d.open = true;
-  d.dataset.title = title;
+  d.dataset.title = title; d.dataset.tab = tabOf(title); d.hidden = d.dataset.tab !== curTab();
   d.innerHTML = `<summary>${title}</summary><div class="sec"></div>`;
   d.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>{ (SETTINGS.sections || (SETTINGS.sections = {}))[title] = d.open; saveSettings(); syncCollapseBtn(); }, 0));
   panel.appendChild(d); return d.querySelector('.sec');
 }
 function syncCollapseBtn(){
   const b = document.getElementById('collapse'); if(!b) return;
-  b.textContent = [...panel.querySelectorAll(':scope > details')].some(d=>d.open) ? 'Collapse all' : 'Expand all';
+  b.textContent = [...panel.querySelectorAll(':scope > details:not([hidden])')].some(d=>d.open) ? 'Collapse all' : 'Expand all';
 }
 function collapseAll(){
-  const ds = [...panel.querySelectorAll(':scope > details')], open = !ds.some(d=>d.open);
+  const ds = [...panel.querySelectorAll(':scope > details:not([hidden])')], open = !ds.some(d=>d.open);   // the current tab's sections
   const mem = SETTINGS.sections || (SETTINGS.sections = {});
   for(const d of ds){ d.open = open; mem[d.dataset.title] = open; }
   saveSettings(); syncCollapseBtn();
@@ -108,6 +141,7 @@ function buildPanel(){
   head.querySelector('#undo').onclick = ()=>histGo(-1);
   head.querySelector('#redo').onclick = ()=>histGo(1);
   syncUndoBtns();
+  buildTabBar();
 
   buildLayersSection();
   buildSequenceSection();
@@ -124,7 +158,7 @@ function buildPanel(){
     const h = document.createElement('div'); h.className='hint';
     h.innerHTML = `An effect changes the layers below it. Its <b>Loop length</b> only paces its own motion; the bottom layer sets the loop.${LAYERS[0] && LAYERS[0].st === S ? ' <b>It is the bottom layer, so it has nothing to work on yet:</b> add a visualizer below it (↓).' : ''}`;
     s5.appendChild(h);
-    buildLiveSection(); buildLibrarySection(); syncCollapseBtn();
+    buildLiveSection(); buildTransitionsSection(); buildLibrarySection(); syncCollapseBtn();
     return;
   }
   const s2 = section('Colour', true);
@@ -211,6 +245,7 @@ function buildPanel(){
   h.innerHTML = 'Every motion is a whole number of cycles per loop, so the loop is always seamless. <b>Export…</b> renders whole loops to MP4, WebM or an animated GIF at any size.';
   s5.appendChild(h);
   buildLiveSection();
+  buildTransitionsSection();
   buildLibrarySection();
   drawStrip();
   syncCollapseBtn();
@@ -328,17 +363,29 @@ function buildGroupedParams(sec, sceneId){
     }
   };
 }
+// how looks change: morph between presets, and the transition between visualizers and scenes (global settings)
+function buildTransitionsSection(){
+  const sec = section('Transitions', true);
+  sec.innerHTML = `
+    <div class="morphRow">
+      <label class="tog"><input type="checkbox" id="morphTog" ${SETTINGS.morph?'checked':''}> Morph between presets</label>
+      <input type="range" id="morphDur" min="0.2" max="12" step="0.1" value="${SETTINGS.morphDur}" aria-label="Morph time"><span id="morphDurV">${(+SETTINGS.morphDur).toFixed(1)}s</span>
+    </div>
+    <div class="erow" title="With Morph on, switching to another visualizer or a starter scene uses this transition, over the same time"><label for="xfKind">Between visualizers</label><select id="xfKind">${XF_KINDS.concat([['cut', 'Cut']]).map(([v, t])=>`<option value="${v}" ${v === SETTINGS.xfKind ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="hint">With Morph on, a preset of the same visualizer morphs its sliders over the time set here (<kbd>M</kbd> toggles it), and another visualizer or a starter scene uses the transition above. Motion sets cross-fade over the same time.</div>`;
+  sec.querySelector('#morphTog').onchange = e=>{ SETTINGS.morph = e.target.checked; saveSettings(); if(!SETTINGS.morph){ cancelMorph(); cancelXfade(); } buildPanel(); };
+  sec.querySelector('#xfKind').onchange = e=>{ SETTINGS.xfKind = e.target.value; saveSettings(); };
+  const md = sec.querySelector('#morphDur'), mdv = sec.querySelector('#morphDurV');
+  md.oninput = ()=>{ SETTINGS.morphDur = +md.value; mdv.textContent = (+md.value).toFixed(1) + 's'; saveSettings(); };
+  md.onchange = ()=>buildPanel();   // refresh the note in Presets and the Live tab's dot
+}
 function buildBankSection(){
   const sec = section('Presets', true);
   const L = bankList(S.scene), cur = S.bank|0;
   const keyFor = i => i < 9 ? String(i+1) : (i === 9 ? '0' : '');
   sec.innerHTML = `
     <div class="bank" id="bank">${L.map((e,i)=>`<button data-i="${i}" class="${i===cur?'on':''}${e.user?' user':''}" title="${esc(e.name)}${keyFor(i)?' (key '+keyFor(i)+')':''}">${keyFor(i)?`<kbd>${keyFor(i)}</kbd>`:''}<span>${esc(e.name)}</span></button>`).join('')}</div>
-    <div class="morphRow">
-      <label class="tog"><input type="checkbox" id="morphTog" ${SETTINGS.morph?'checked':''}> Morph between presets</label>
-      <input type="range" id="morphDur" min="0.2" max="12" step="0.1" value="${SETTINGS.morphDur}" aria-label="Morph time"><span id="morphDurV">${(+SETTINGS.morphDur).toFixed(1)}s</span>
-    </div>
-    <div class="erow" title="With Morph on, switching to another visualizer or a starter scene uses this transition, over the same time"><label for="xfKind">Between visualizers</label><select id="xfKind">${XF_KINDS.concat([['cut', 'Cut']]).map(([v, t])=>`<option value="${v}" ${v === SETTINGS.xfKind ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="hint morphNote">${SETTINGS.morph ? `Morph on · ${(+SETTINGS.morphDur).toFixed(1)} s` : 'Presets switch instantly'} · <button class="linkish" id="toTrans">Transitions…</button></div>
     <div class="prog mprog"><div id="morphProg"></div></div>
     <div class="saveRow">
       <input type="text" id="pName" placeholder="Name for a new preset" maxlength="40">
@@ -347,10 +394,7 @@ function buildBankSection(){
     <div class="btns"><button id="pOver" ${L[cur]&&L[cur].user?'':'disabled'}>Overwrite this preset</button><button id="pDel" ${L[cur]&&L[cur].user?'':'disabled'}>Delete</button></div>
     <div class="hint" id="pMsg"><kbd>1</kbd>–<kbd>0</kbd> load · <kbd>[</kbd> <kbd>]</kbd> previous / next · <kbd>M</kbd> morph on/off · <kbd>←</kbd> <kbd>→</kbd> visualizers. Your presets are saved in this browser.</div>`;
   sec.querySelectorAll('#bank button').forEach(b=>b.onclick = ()=>loadBank(+b.dataset.i));
-  sec.querySelector('#morphTog').onchange = e=>{ SETTINGS.morph = e.target.checked; saveSettings(); if(!SETTINGS.morph){ cancelMorph(); cancelXfade(); } };
-  sec.querySelector('#xfKind').onchange = e=>{ SETTINGS.xfKind = e.target.value; saveSettings(); };
-  const md = sec.querySelector('#morphDur'), mdv = sec.querySelector('#morphDurV');
-  md.oninput = ()=>{ SETTINGS.morphDur = +md.value; mdv.textContent = (+md.value).toFixed(1) + 's'; saveSettings(); };
+  sec.querySelector('#toTrans').onclick = ()=>{ setTab('live'); const t = panel.querySelector('details[data-title="Transitions"]'); if(t){ t.open = true; t.scrollIntoView({block: 'start'}); } };
   const msg = t=>{ sec.querySelector('#pMsg').textContent = t; };
   const snapshot = name=>({name, p:clone(S.p), g:clone(S.g), pal:clone(S.pal), bg:clone(S.bg), txt:S.text ? clone(S.text) : undefined});
   sec.querySelector('#pSave').onclick = ()=>{
