@@ -204,13 +204,16 @@ vec3 image(vec2 p){
   vec2 ps = q/max(.05, 1. + tl*q.y);
   vec3 col = src(ps)*(1. + mix(fc0, fc1, f)*w*.35);   // cube faces shade with the warp
   // lines: 0 = none, low = hairline, high = thick bars; they fade where perspective packs cells under a pixel
-  float lw = u_line <= 0. ? -1. : (pg*.6 + u_line*u_line*.32)*(1. + u_pulse*.5*sin(T*pc - length(g)*.5));
+  float lw = u_line <= 0. ? -1. : (pg*.6 + pow(u_line, 1.5)*.3)*(1. + u_pulse*.5*sin(T*pc - length(g)*.5));
   float m0 = 1. - smoothstep(lw - pg, lw + pg, c0.z), m1 = 1. - smoothstep(lw - pg, lw + pg, c1.z);
   float fade = 1. - smoothstep(.15, .6, pg);
   float mk = mix(m0, m1, f)*fade*step(0., lw);
   float gl = u_glow*mix(exp(-max(c0.z - max(lw, 0.), 0.)/(c0.w*.35)), exp(-max(c1.z - max(lw, 0.), 0.)/(c1.w*.35)), f)*fade;
   float lc = floor(u_lineCol + .5);
-  vec3 ln = lc < .5 ? pal(length(p)*.35 + sh/6.) : lc < 1.5 ? min(src(p)*1.6 + .08, 1.) : 1. - src(ps);
+  vec3 sl = src(p); float sm = max(sl.r, max(sl.g, sl.b));
+  vec3 ln = lc < .5 ? pal(length(p)*.35 + sh/6.)
+          : lc < 1.5 ? mix(vec3(.85), sl/max(sm, .05), smoothstep(.02, .25, sm))   // source: its hue at full brightness (pale where it's black)
+          : 1. - src(ps);
   return mix(col, ln, mk) + ln*gl*.8;
 }`
 },
