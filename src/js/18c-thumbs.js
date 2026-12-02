@@ -26,7 +26,7 @@ function storeThumb(sc, src, sx, sy, sw, sh){
 function thumbStep(now){
   if(recording || liveOn || overviewOn || now - thumbAt < 150 || now < 1500) return false;
   const list = document.getElementById('presets');
-  if(!list || !list.offsetParent || canvas.width < THUMB_W || canvas.height < THUMB_H) return false;
+  if(!list || !list.offsetParent || canvas.width < THUMB_W || canvas.height < THUMB_W) return false;
   const todo = PICK_ORDER().filter(sc => !THUMBS[sc] && !progFailed[sc]);
   if(!todo.length) return false;
   const sc = todo.find(id => progCache[id]);
@@ -36,10 +36,10 @@ function thumbStep(now){
   }
   thumbAt = now;
   const st = thumbStates[sc] || (thumbStates[sc] = stateFromEntry(BANKS[sc][0], 0));
-  st.aspect = THUMB_W/THUMB_H;
+  st.aspect = 1;   // square, then the middle is cropped out: the subject fills more of the small tile
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  VIEW = [THUMB_W, THUMB_H];
+  VIEW = [THUMB_W, THUMB_W];
   try{ drawScene(st, .2, 0); } finally { VIEW = null; }
-  storeThumb(sc, canvas, 0, canvas.height - THUMB_H, THUMB_W, THUMB_H);
+  storeThumb(sc, canvas, 0, canvas.height - THUMB_W, THUMB_W, THUMB_W);
   return true;
 }
