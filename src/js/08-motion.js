@@ -300,6 +300,14 @@ const MOTION_DEFS = {
     'Glow pulse | p.glow swell 4 .5',
     'Point steps | p.sides step 4 3; p.inner sin 1 .15',
   ],
+  lines:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Duty swell | p.duty sin 2 .15',
+    'Angle sway | p.angle sin 1 .3',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Moiré sway | p.angle2 sin 1 .04',
+    'Centre drift | p.cx sin 1 .2; p.cy sin 2 .15',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

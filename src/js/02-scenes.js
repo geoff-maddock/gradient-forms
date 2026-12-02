@@ -1967,5 +1967,75 @@ vec3 image(vec2 p){
   return col + glow;
 }`
 },
+lines: {
+  name:'Lines & grids', kind:'2d', group:'layer', bg:true, bgPaper:true,
+  params:[
+    ['mode','Mode: stripes · grid · dots · checkerboard · rings · moiré',0,5,1,0,I],
+    ['spacing','Spacing',.005,.6,.001,.06], ['duty','Line width (duty cycle)',.01,.99,.005,.3], ['soft','Softness',0,1,.01,0],
+    ['angle','Angle',-3.14,3.14,.01,0], ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
+    ['angle2','Moiré: second set angle',-.5,.5,.001,.05], ['ratio','Moiré: second set spacing',.8,1.25,.001,1],
+    ['scroll','Scroll (periods / loop)',-8,8,1,1,I], ['spin','Rotate turns / loop',-4,4,1,0,I],
+    ['pulse','Spacing pulse amount',0,1,.01,0], ['pulseCycles','Spacing pulse cycles / loop',1,16,1,1,I],
+    ['drift','Moiré drift amount',0,.3,.001,0], ['driftCycles','Moiré drift cycles / loop',1,8,1,1,I],
+    ['inkPos','Ink colour (palette pos)',0,1,.005,0], ['paperPos','Paper colour (palette pos)',0,1,.005,.5],
+    ['colStep','Colour step per line (palette)',0,1,.005,0], ['invert','Swap ink and paper',0,1,1,0,B],
+  ],
+  groups:{drift:'Animation', driftCycles:'Animation'},
+  glsl: `
+// Lines & grids: pattern overlays for Multiply, Screen or masking. Stripes, a grid, dots, a
+// checkerboard, concentric rings, or moiré (two overlaid line sets, the second turned and rescaled).
+// Ink on paper from the palette; Transparent drops the paper. Antialiased at any density: the pixel
+// width is taken once, before any branch, and each pattern fades to its average coverage as its
+// period nears a pixel, so fine lines grey out instead of aliasing. Everything that moves turns a
+// whole number of times per loop: the pattern scrolls by whole periods, rotates whole turns, and the
+// spacing pulse and moiré drift are sines of whole cycles, so the loop is seamless.
+// one line set across u (in periods): ink within duty/2 of each whole number, edge half-width w;
+// k is the period in pixels, inverted (pixels per period)
+float lnSet(float u, float duty, float w, float k){
+  float c = 1. - smoothstep(duty*.5 - w, duty*.5 + w, abs(fract(u + .5) - .5));
+  return mix(c, duty, smoothstep(.35, .8, k));
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p))*.7 + 1e-6;   // once, outside every branch
+  float m = floor(u_mode + .5), duty = u_duty;
+  float s = u_spacing*max(.05, 1. + u_pulse*.5*sin(T*floor(u_pulseCycles + .5)));
+  float sc = uPhase*floor(u_scroll + .5);
+  vec2 q = rot(u_angle + T*floor(u_spin + .5))*(p - vec2(u_cx, u_cy));
+  float k = px/s, w = .5*k + u_soft*.25;
+  vec3 paper = pal(u_paperPos + uPhase*uPalCycles), inkC = pal(u_inkPos + uPhase*uPalCycles);
+  if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
+  if(uTransp > .5) paper = vec3(uMatte);   // transparent background: drawn over black and white, alpha from the difference
+  float cov, idx = 0.;
+  if(m < .5){                                     // stripes
+    float u = q.x/s + sc; cov = lnSet(u, duty, w, k); idx = floor(u + .5);
+  } else if(m < 1.5){                             // grid
+    float ux = q.x/s + sc, uy = q.y/s;
+    cov = max(lnSet(ux, duty, w, k), lnSet(uy, duty, w, k)); idx = floor(ux + .5) + floor(uy + .5);
+  } else if(m < 2.5){                             // dots
+    vec2 g = q/s + vec2(sc, 0.), cell = floor(g + .5);
+    float rad = duty*.5;
+    cov = mix(1. - smoothstep(rad - w, rad + w, length(g - cell)), min(1., PI*rad*rad), smoothstep(.35, .8, k));
+    idx = cell.x + cell.y;
+  } else if(m < 3.5){                             // checkerboard: two smoothed square waves
+    vec2 g = q/s + vec2(sc, 0.);
+    vec2 t = abs(fract(g*.5) - .5)*4. - 1.;       // +1 on even cells, -1 on odd ones
+    vec2 sq = clamp(t/(2.*w), -1., 1.);
+    cov = mix(.5 - .5*sq.x*sq.y, .5, smoothstep(.35, .8, k));
+    idx = floor(g.x) + floor(g.y);
+  } else if(m < 4.5){                             // concentric rings, flowing outward
+    float u = length(q)/s - sc; cov = lnSet(u, duty, w, k); idx = floor(u + .5);
+  } else {                                        // moiré: a second set, turned, rescaled and drifting
+    float a = lnSet(q.x/s + sc, duty, w, k);
+    vec2 q2 = rot(u_angle2 + u_drift*sin(T*floor(u_driftCycles + .5)))*q;
+    float s2 = s*u_ratio, k2 = px/s2;
+    float b = lnSet(q2.x/s2 + sc, duty, .5*k2 + u_soft*.25, k2);
+    vec3 inkB = u_invert < .5 ? pal(u_inkPos + u_colStep + uPhase*uPalCycles) : inkC;   // colour step tints the second set
+    return mix(mix(paper, inkC, a), inkB, b);
+  }
+  // colour step: each line (ring, cell) takes the next palette colour; swapped ink stays one colour
+  vec3 ink = u_colStep > 0. && u_invert < .5 ? pal(u_inkPos + idx*u_colStep + uPhase*uPalCycles) : inkC;
+  return mix(paper, ink, cov);
+}`
+},
 };
 

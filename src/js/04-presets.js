@@ -217,5 +217,10 @@ const PRESETS = [
      orbit:0,orbitCycles:1,stagger:0,colStep:.125,offset:0},
   g:{loop:8,palCycles:1,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#ff2e88','#ffd166','#06d6a0','#4cc9f0']},
-  bg:{mode:2,c0:'#000',c1:'#000',shift:0,cycles:0}},
+  bg:{mode:2,c0:'#000',c1:'#000',shift:0,cycles:0}}, {name:'Fine stripes', scene:'lines',
+  p:{mode:0,spacing:.05,duty:.3,soft:0,angle:.785,cx:0,cy:0,angle2:.05,ratio:1,scroll:1,spin:0,pulse:0,pulseCycles:1,
+     drift:0,driftCycles:1,inkPos:0,paperPos:.5,colStep:0,invert:0},
+  g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#141414','#f2efe8']},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];
