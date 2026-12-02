@@ -80,13 +80,27 @@
   #moAdd{width:100%;margin:2px 0 4px}
   #c.transp{background-color:#2a2d35;background-image:linear-gradient(45deg,#3a3e48 25%,transparent 25%,transparent 75%,#3a3e48 75%),linear-gradient(45deg,#3a3e48 25%,transparent 25%,transparent 75%,#3a3e48 75%);background-size:16px 16px;background-position:0 0,8px 8px}
   .layers{display:flex;flex-direction:column;gap:4px;margin:6px 0}
-  .lyr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:6px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:#15171c;cursor:pointer;font-size:12px}
+  .layers{position:relative}
+  .lyr{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"chk th ln btns" "chk th op op";column-gap:7px;row-gap:1px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:5px 7px;background:#15171c;cursor:pointer;font-size:12px}
+  .lyr > input[type=checkbox]{grid-area:chk}
+  .lyr .lthumb{grid-area:th;width:40px;height:40px;border-radius:4px;background:#0b0c0f center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--line);cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:center;font:600 10px ui-monospace,monospace;color:var(--muted);letter-spacing:.05em}
+  .lyr .lthumb.fx{background:repeating-linear-gradient(135deg,#1b1f29 0 5px,#161920 5px 10px)}
+  .lyr .ln{grid-area:ln;min-width:0}
+  .lyr .lbtns{grid-area:btns;display:flex;gap:2px}
+  .lyr .lop{grid-area:op;width:100%;height:12px;margin:0}
   .lyr.on{border-color:#6a7fc0;background:#1d2233}
-  .lyr.hid .ln{opacity:.45}
+  .lyr.hid .ln,.lyr.hid .lthumb{opacity:.45}
   .lyr .ln b{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lyr .ln small{color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px}
   .lyr button{padding:0 6px;line-height:18px;font-size:12px;color:var(--muted)}
+  .lyr button[data-a="solo"]{font-weight:700;font-size:10.5px}
+  .lyr button[data-a="solo"].on{background:#f2c94c;border-color:#f2c94c;color:#1a1300}
   .lyr button:disabled{opacity:.25;cursor:default}
+  .layers.soloing .lyr:not(.solo) .ln,.layers.soloing .lyr:not(.solo) .lthumb{opacity:.35}
+  .lyr.solo{box-shadow:inset 3px 0 0 #f2c94c}
+  .lyr.dragging{opacity:.5}
+  .lyrDrop{position:absolute;left:0;right:0;height:2px;border-radius:1px;background:var(--accent);pointer-events:none}
+  .lyrDrop[hidden]{display:none}
   #lyAdd{width:100%;margin:4px 0}
   #presets li.inlayer small::before{content:"● ";color:var(--accent)}
   #scDel{min-width:72px}

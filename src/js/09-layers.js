@@ -107,6 +107,7 @@ function setLayers(list, active){
   cancelMorph();
   const aspect = S ? S.aspect : .5625, res = S ? S.res : 1;
   LAYERS = list; ACTIVE = Math.max(0, Math.min(list.length - 1, active));
+  if(SOLO && !list.includes(SOLO)) SOLO = null;
   for(const l of LAYERS){ l.st.aspect = aspect; l.st.res = res; }
   S = LAYERS[ACTIVE].st;
   moFade = null; moGain = S.mo && S.mo.on ? 1 : 0;
@@ -148,6 +149,29 @@ function moveLayer(i, dir){
   [LAYERS[i], LAYERS[j]] = [LAYERS[j], LAYERS[i]];
   const a = ACTIVE === i ? j : ACTIVE === j ? i : ACTIVE;
   setLayers(LAYERS, a);
+}
+// drag to reorder (#58): take layer i out and put it at position j; the selected layer stays selected
+function moveLayerTo(i, j){
+  const n = LAYERS.length; j = Math.max(0, Math.min(n - 1, j));
+  if(i === j || i < 0 || i >= n) return;
+  const act = LAYERS[ACTIVE], [l] = LAYERS.splice(i, 1);
+  LAYERS.splice(j, 0, l);
+  setLayers(LAYERS, LAYERS.indexOf(act));
+}
+/* Solo (#58): preview one layer on its own, toggled or held (a live aid: exports always render the
+   whole stack). An effect layer has nothing of its own, so soloing it shows it over the layers below.
+   It holds the layer itself, so reordering keeps it; it ends when that layer is removed. */
+let SOLO = null;
+function soloLayers(){
+  const i = LAYERS.indexOf(SOLO);
+  if(i < 0 || recording) return null;
+  return isFx(SOLO.st.scene) ? LAYERS.slice(0, i + 1).filter(l => l.on || l === SOLO) : [SOLO];
+}
+function setSolo(l){
+  SOLO = l && LAYERS.includes(l) ? l : null;
+  document.querySelectorAll('.lyr').forEach(r=>{ const on = LAYERS[+r.dataset.i] === SOLO; r.classList.toggle('solo', on); const b = r.querySelector('[data-a="solo"]'); if(b){ b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } });
+  const list = document.querySelector('.layers'); if(list) list.classList.toggle('soloing', !!SOLO);
+  requestDraw();
 }
 
 /* GPU: each layer renders into an offscreen texture, then a blend pass merges it onto the stack */
@@ -260,7 +284,7 @@ function compositeLayer(L, baseTex, first, grain, now){
   gl.activeTexture(gl.TEXTURE0);
 }
 // entry point used by the live view, PNG and every exporter; the result goes to OUT_FB (null = the canvas)
-function scenesInUse(){ return layered() ? LAYERS.filter(l=>l.on).map(l=>l.st.scene) : [S.scene]; }
+function scenesInUse(){ return layered() ? (soloLayers() || LAYERS.filter(l=>l.on)).map(l=>l.st.scene) : [S.scene]; }
 function draw(ph, now){
   if(!scenesReady(scenesInUse().concat(xfScenes()))) return;   // keep the last picture until every shader is compiled
   if(xfade){ drawXfade(ph, now); return; }   // a transition between two looks (09b-crossfade.js)
@@ -271,7 +295,7 @@ function drawStack(ph, now){
   if(!layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   const w = canvas.width, h = canvas.height;
   ensureLayerFBs(w, h);
-  const vis = LAYERS.filter(l => l.on);
+  const vis = soloLayers() || LAYERS.filter(l => l.on);   // Solo previews one layer (never in exports)
   if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   let base = null;
   // grain once for the whole stack: the strongest Grain among the visible layers (GIF exports turn it off)
@@ -305,10 +329,13 @@ function buildLayersSection(){
   for(let i = N - 1; i >= 0; i--){
     const l = LAYERS[i], st = l.st, e = bankList(st.scene)[st.bank|0];
     const meta = i === 0 && N > 1 ? 'bottom · sets the loop length' : BLENDS[l.blend|0].split(':')[0];
-    rows.push(`<div class="lyr${i === ACTIVE ? ' on' : ''}${l.on ? '' : ' hid'}" data-i="${i}">
+    const fx = isFx(st.scene), th = l._thumb && !fx ? ` style="background-image:url(${l._thumb})"` : '';
+    rows.push(`<div class="lyr${i === ACTIVE ? ' on' : ''}${l.on ? '' : ' hid'}${l === SOLO ? ' solo' : ''}" data-i="${i}">
       <input type="checkbox" ${l.on ? 'checked' : ''} title="Show this layer" aria-label="Show layer ${i + 1}">
+      <span class="lthumb${fx ? ' fx' : ''}"${th} title="Drag to reorder" aria-hidden="true">${fx ? 'FX' : ''}</span>
       <span class="ln"><b>${i + 1}. ${esc(SCENES[st.scene].name)}</b><small>${esc(e ? e.name : 'Custom')} · ${esc(meta)}${st.mo && st.mo.on ? ' · motion' : ''}${i > 0 && linkSpec(l) ? ' · colours: ' + esc(linkLabel(l)) : ''}</small></span>
-      <button data-a="up" title="Move up" aria-label="Move up" ${i === N - 1 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move down" aria-label="Move down" ${i === 0 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove layer" aria-label="Remove layer" ${N < 2 ? 'disabled' : ''}>×</button>
+      <span class="lbtns"><button data-a="solo" class="${l === SOLO ? 'on' : ''}" aria-pressed="${l === SOLO ? 'true' : 'false'}" title="Solo: show only this layer (click to toggle, hold to peek)" aria-label="Solo layer ${i + 1}" ${N < 2 ? 'disabled' : ''}>S</button><button data-a="up" title="Move up" aria-label="Move up" ${i === N - 1 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move down" aria-label="Move down" ${i === 0 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove layer" aria-label="Remove layer" ${N < 2 ? 'disabled' : ''}>×</button></span>
+      <input type="range" class="lop" min="0" max="1" step="0.01" value="${+l.opacity}" title="Opacity (double-click: 100%)" aria-label="Layer ${i + 1} opacity">
     </div>`);
   }
   const visOpts = ['forms','text','fx'].map(g=>`<optgroup label="${g === 'text' ? 'Text' : g === 'fx' ? 'Effects (change the layers below)' : 'Forms'}">${VIS_ORDER.filter(v=>(SCENES[v].section || 'forms') === g).map(v=>`<option value="${v}">${esc(SCENES[v].name)}</option>`).join('')}</optgroup>`).join('');
@@ -329,7 +356,23 @@ function buildLayersSection(){
     row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-label', `Edit layer ${i + 1}: ${SCENES[LAYERS[i].st.scene].name}`);
     row.onkeydown = e=>{ if(e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); setActiveLayer(i); const n = document.querySelector('.lyr.on'); if(n) n.focus(); };
     row.querySelector('input').onchange = e=>{ LAYERS[i].on = e.target.checked; row.classList.toggle('hid', !LAYERS[i].on); saveHashSoon(); };
-    row.querySelectorAll('button').forEach(b=>b.onclick = ()=>{ const a = b.dataset.a; if(a === 'up') moveLayer(i, 1); else if(a === 'dn') moveLayer(i, -1); else removeLayer(i); });
+    row.querySelectorAll('button').forEach(b=>{ if(b.dataset.a !== 'solo') b.onclick = ()=>{ const a = b.dataset.a; if(a === 'up') moveLayer(i, 1); else if(a === 'dn') moveLayer(i, -1); else removeLayer(i); }; });
+    // Solo: a quick click toggles it; holding it shows the layer alone until you let go
+    const sb = row.querySelector('[data-a="solo"]');
+    let held = null;
+    sb.onpointerdown = e=>{ if(e.button !== 0) return; held = {prev: SOLO, t: performance.now()}; setSolo(LAYERS[i]); };
+    const release = ()=>{ if(!held) return; const h = held; held = null;
+      if(performance.now() - h.t > 350) setSolo(h.prev === LAYERS[i] ? null : h.prev);   // held: back to how it was
+      else if(h.prev === LAYERS[i]) setSolo(null); };                                      // clicked again: off
+    sb.onpointerup = release; sb.onpointercancel = release; sb.onpointerleave = release;
+    sb.onclick = e=>{ if(e.detail === 0) setSolo(SOLO === LAYERS[i] ? null : LAYERS[i]); };   // keyboard (Enter / Space)
+    // opacity in the row: the same value as the slider in the layer's settings below
+    const op = row.querySelector('.lop');
+    op.oninput = ()=>{ LAYERS[i].opacity = +op.value; refreshSliders(); saveHashSoon(); };
+    op.ondblclick = ()=>{ LAYERS[i].opacity = 1; op.value = 1; refreshSliders(); saveHashSoon(); };
+    sliderReg.push({obj: LAYERS[i], id: 'opacity', r: op, t: {}, step: .01});   // morphs and the settings slider keep it in step
+    // drag the thumbnail to reorder (pointer events, so it works with touch too)
+    row.querySelector('.lthumb').onpointerdown = e=>layerDragStart(e, i, sec.querySelector('.layers'));
   });
   sec.querySelector('#lyAdd').onchange = e=>{ if(SCENES[e.target.value]) addLayer(e.target.value); };
   if(N > 1){
@@ -340,7 +383,7 @@ function buildLayersSection(){
     box.appendChild(head);
     for(const d of LAYER_DEFS){
       if(ACTIVE === 0 && ['rate'].includes(d[0])) continue;
-      box.appendChild(sliderRow(d, L, saveHashSoon));
+      box.appendChild(sliderRow(d, L, d[0] === 'opacity' ? ()=>{ refreshSliders(); saveHashSoon(); } : saveHashSoon));   // opacity: the row's slider follows
     }
     box.appendChild(paletteLinkControls(L));
   }
@@ -366,4 +409,37 @@ function buildLayersSection(){
   const flat = sec.querySelector('#lyFlat');
   if(flat) flat.onclick = ()=>{ const st = S; CUR_SCENE = -1; setLayers([newLayer(st, BOTTOM)], 0); };
 }
-
+// rows run top (layer N-1) to bottom (layer 0); dropping layer i into gap g (above row g, or g = N below the
+// last row) gives the layer index it ends up with
+function dropIndex(g, i, N){ const p = N - 1 - i, q = g > p ? g - 1 : g; return Math.max(0, Math.min(N - 1, N - 1 - q)); }
+// drag a layer row by its thumbnail; a line shows where it will land, Escape or dropping outside cancels
+function layerDragStart(e, i, list){
+  if(e.button !== 0 || !list) return;
+  e.preventDefault();
+  const src = e.target.closest('.lyr'), mark = document.createElement('div'); mark.className = 'lyrDrop';
+  let to = null, moved = false;
+  const x0 = e.clientX, y0 = e.clientY;
+  src.setPointerCapture(e.pointerId);
+  const rows = ()=>[...list.querySelectorAll('.lyr')];
+  const move = ev=>{
+    if(!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+    if(!moved){ moved = true; src.classList.add('dragging'); list.appendChild(mark); }
+    const rs = rows(), lr = list.getBoundingClientRect();
+    if(ev.clientX < lr.left - 40 || ev.clientX > lr.right + 40){ to = null; mark.hidden = true; return; }
+    // rows run top (highest index) to bottom (index 0): find the gap the pointer is nearest
+    let gap = rs.length;
+    for(let k = 0; k < rs.length; k++){ const b = rs[k].getBoundingClientRect(); if(ev.clientY < b.top + b.height/2){ gap = k; break; } }
+    to = dropIndex(gap, i, rs.length);
+    const y = gap < rs.length ? rs[gap].offsetTop - 3 : rs[rs.length - 1].offsetTop + rs[rs.length - 1].offsetHeight + 1;
+    mark.hidden = to === i; mark.style.top = y + 'px';
+  };
+  const end = ev=>{
+    src.removeEventListener('pointermove', move); src.removeEventListener('pointerup', end); src.removeEventListener('pointercancel', end);
+    window.removeEventListener('keydown', esc, true);
+    src.classList.remove('dragging'); mark.remove();
+    if(moved && ev && ev.type === 'pointerup' && to !== null && to !== i) moveLayerTo(i, to);
+  };
+  const esc = ev=>{ if(ev.key === 'Escape'){ ev.stopPropagation(); to = null; end(); } };
+  src.addEventListener('pointermove', move); src.addEventListener('pointerup', end); src.addEventListener('pointercancel', end);
+  window.addEventListener('keydown', esc, true);
+}
