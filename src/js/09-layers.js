@@ -77,6 +77,9 @@ const SCENE_DEFS = [
   {name:'Halftone vortex', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'lines', preset:2, blend:3, key:0, p:{spacing:.03}}]},
+  {name:'Tunnel EQ', layers:[
+    {vis:'streakTunnel', preset:0, ...BOTTOM},
+    {vis:'spectrum', preset:2, blend:2, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

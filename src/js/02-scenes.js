@@ -2037,5 +2037,120 @@ vec3 image(vec2 p){
   return mix(paper, ink, cov);
 }`
 },
+spectrum: {
+  name:'Spectrum', kind:'2d', bg:true,
+  params:[
+    ['mode','Mode: bars · mirrored bars · radial · oscilloscope · circular wave',0,4,1,0,I],
+    ['bars','Bar count',4,128,1,48,I], ['gap','Bar gap',0,.9,.01,.25], ['height','Height scale',.1,3,.01,1],
+    ['smooth','Smoothing / fall-off',0,1,.01,.4], ['caps','Peak caps',0,1,1,1,B], ['capH','Peak cap height',.002,.05,.001,.012],
+    ['lineW','Line width (scope, circle)',.002,.05,.001,.008], ['radius','Radius (radial, circle)',.05,1,.005,.3],
+    ['width','Width (bars, scope)',.2,1,.005,.9], ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Baseline / centre Y',-1,1,.005,-.7],
+    ['spin','Spin turns / loop (radial, circle)',-4,4,1,0,I],
+    ['colourBy','Colour by: frequency · height',0,1,1,0,I], ['colSpan','Colour span (palette)',0,2,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0],
+    ['glow','Glow',0,2,.01,.3],
+    ['beats','Synthetic beats / loop',1,32,1,8,I], ['energy','Synthetic energy',0,1,.01,.7], ['evolve','Synthetic evolve cycles / loop',1,8,1,1,I],
+  ],
+  groups:{colourBy:'Colour & shading', colSpan:'Colour & shading', beats:'Animation', energy:'Animation', evolve:'Animation', smooth:'Animation'},
+  glsl: `
+// Spectrum: the classic audio visualizer. Bars, mirrored bars, a radial spectrum, an oscilloscope
+// line or a circular waveform, coloured by frequency or by height, with a fall-off and peak caps.
+// With live audio it reads uAudio, a 256×4 texture (08a-audio.js): the log-frequency spectrum, the
+// same with a slow fall-off, held peak caps and a triggered waveform. Without audio, and in every
+// export, it draws its own spectrum: looping noise (a closed path through noise space), a kick in
+// the bass and off-beat hats in the treble, all whole numbers per loop, so it loops seamlessly.
+uniform sampler2D uAudio;
+uniform float uAudioOn;
+float spRow(float x, float row){ return textureLod(uAudio, vec2(clamp(x, 0., 1.), (row + .5)/4.), 0.).r; }
+float spSynth(float x, float ph){
+  float t = ph*TAU, ev = floor(u_evolve + .5), bt = floor(u_beats + .5);
+  float base = mix(.85, .3, pow(x, .7));                       // louder bass, like music
+  float n = vnoise3(vec3(x*9., cos(t*ev)*1.5, sin(t*ev)*1.5));
+  float n2 = vnoise3(vec3(x*23. + 7., cos(t*ev*2.)*1.2, sin(t*ev*2.)*1.2));
+  float kick = exp(-fract(ph*bt)*7.)*smoothstep(.45, 0., x);
+  float hat = exp(-fract(ph*bt*2. + .5)*14.)*smoothstep(.55, 1., x)*.5;
+  return clamp((base*(.45 + .55*n) + .25*n2 - .1 + kick*.6 + hat)*u_energy*1.1, 0., 1.);
+}
+// level (with fall-off) and peak cap at a position along the spectrum, 0 = bass
+vec2 spLevel(float x){
+  if(uAudioOn > .5) return vec2(mix(spRow(x, 0.), spRow(x, 1.), u_smooth), spRow(x, 2.));
+  float s0 = spSynth(x, uPhase), s1 = spSynth(x, uPhase - .015), s2 = spSynth(x, uPhase - .03), s3 = spSynth(x, uPhase - .045);
+  float lv = mix(s0, (s0 + s1 + s2 + s3)*.25, u_smooth);
+  return vec2(lv, max(max(lv, s1 - .02), max(s2 - .05, s3 - .09)));   // caps: recent highs, falling
+}
+float spWave(float x){
+  if(uAudioOn > .5) return spRow(x, 3.)*2. - 1.;
+  float kick = exp(-fract(uPhase*floor(u_beats + .5))*5.);
+  return (.55*sin(TAU*3.*x + T*2.) + .25*sin(TAU*7.*x - T*3.) + .12*sin(TAU*17.*x + T*5.))*u_energy*(.5 + .5*kick);
+}
+float spBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+vec3 spCol(float t){ return pal(u_offset + t*u_colSpan + uPhase*uPalCycles); }
+vec3 image(vec2 p){
+  float px = length(fwidth(p))*.7 + 1e-6;   // once, outside every branch
+  float m = floor(u_mode + .5), N = floor(u_bars + .5), ar = uRes.x/uRes.y;
+  vec3 col = background(gl_FragCoord.xy/uRes), glow = vec3(0.);
+  vec2 c = vec2(u_cx, u_cy);
+  int K = u_glow > 0. ? 1 : 0;              // neighbouring bars only matter for the glow
+  if(m < 1.5){                              // bars, mirrored bars
+    float W = ar*u_width, bw = 2.*W/N, hw = .5*bw*(1. - u_gap), i0 = floor((p.x - u_cx + W)/bw);
+    for(int k = -1; k <= 1; k++){
+      float i = i0 + float(k);
+      if(abs(k) > K || i < 0. || i >= N) continue;
+      float x = (i + .5)/N;
+      vec2 lp = spLevel(x);
+      float H = lp.x*u_height*1.6, P = max(lp.y, lp.x)*u_height*1.6;
+      vec2 q = p - vec2(u_cx - W + (i + .5)*bw, u_cy);
+      float d = m < .5 ? spBox(q - vec2(0., H*.5), vec2(hw, H*.5)) : spBox(q, vec2(hw, H*.5));
+      vec3 bc = spCol(u_colourBy < .5 ? x : lp.x);
+      col = mix(col, bc, 1. - smoothstep(-px, px, d));
+      if(u_caps > .5){
+        float yc = (m < .5 ? P : P*.5) + u_capH*2.;
+        float dc = spBox(q - vec2(0., yc), vec2(hw, u_capH*.5));
+        if(m > .5) dc = min(dc, spBox(q + vec2(0., yc), vec2(hw, u_capH*.5)));
+        col = mix(col, mix(bc, vec3(1.), .45), 1. - smoothstep(-px, px, dc));
+        d = min(d, dc);
+      }
+      glow += bc*u_glow*.35*exp(-max(d, 0.)/.035);
+    }
+  } else if(m < 2.5){                       // radial: bars round a circle, bass at the bottom, mirrored left / right
+    vec2 q = rot(T*floor(u_spin + .5))*(p - c);
+    float r = length(q), s = fract(atan(q.x, q.y)/TAU)*N, i0 = floor(s), arc = TAU*max(r, 1e-3)/N;
+    for(int k = -1; k <= 1; k++){
+      if(abs(k) > K) continue;
+      float i = i0 + float(k), f = s - i - .5, iw = mod(i, N);
+      float x = abs(2.*(iw + .5)/N - 1.);
+      vec2 lp = spLevel(x);
+      float H = lp.x*u_height*.8, P = max(lp.y, lp.x)*u_height*.8;
+      float da = abs(f)*arc - .5*(1. - u_gap)*arc;
+      float d = max(da, abs(r - u_radius - H*.5) - H*.5);
+      vec3 bc = spCol(u_colourBy < .5 ? x : lp.x);
+      col = mix(col, bc, 1. - smoothstep(-px, px, d));
+      if(u_caps > .5){
+        float dc = max(da, abs(r - u_radius - P - u_capH*2.) - u_capH*.5);
+        col = mix(col, mix(bc, vec3(1.), .45), 1. - smoothstep(-px, px, dc));
+        d = min(d, dc);
+      }
+      glow += bc*u_glow*.35*exp(-max(d, 0.)/.035);
+    }
+  } else {                                  // oscilloscope line, circular waveform
+    float d, t;
+    if(m < 3.5){
+      float W = ar*u_width, xs = clamp((p.x - u_cx + W)/(2.*W), 0., 1.), w = spWave(xs);
+      float dy = (spWave(min(xs + .002, 1.)) - w)*u_height*.5/(.004*W);   // slope, for an even line width
+      float dl = abs(p.y - u_cy - w*u_height*.5)/sqrt(1. + dy*dy);
+      d = length(vec2(max(abs(p.x - u_cx) - W, 0.), dl)) - u_lineW*.5;
+      t = u_colourBy < .5 ? xs : abs(w);
+    } else {
+      vec2 q = rot(T*floor(u_spin + .5))*(p - c);
+      float x = abs(2.*fract(atan(q.x, q.y)/TAU) - 1.), w = spWave(x);   // mirrored, so the ring has no seam
+      d = abs(length(q) - u_radius - w*u_height*.15) - u_lineW*.5;
+      t = u_colourBy < .5 ? x : abs(w);
+    }
+    vec3 lc = spCol(t);
+    col = mix(col, lc, 1. - smoothstep(-px, px, d));
+    glow += lc*u_glow*.6*exp(-max(d, 0.)/.03);
+  }
+  return col + glow;
+}`
+},
 };
 

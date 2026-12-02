@@ -308,6 +308,14 @@ const MOTION_DEFS = {
     'Moiré sway | p.angle2 sin 1 .04',
     'Centre drift | p.cx sin 1 .2; p.cy sin 2 .15',
   ],
+  spectrum:[
+    'Breathe | p.height sin 2 .15',
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .08',
+    'Gap pulse | p.gap sin 2 .15',
+    'Colour sweep | p.offset ramp 1 1',
+    'Radius swell | p.radius sin 2 .06',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

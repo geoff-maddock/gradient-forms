@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -1089,6 +1089,48 @@ section('gradient presets');
   ok(/body\.before\(palPresetsUI\(\)\)/.test(fnSource('buildPanel')), 'the picker sits in the Colour section, above the stop editor');
   ok(/aria-pressed/.test(ui) && /stopsKey\(stops\) === cur/.test(ui), 'the swatch matching the current stops is marked');
   ok(/'Saved'/.test(ui) && /USER_PALS\.splice\(i, 1\)/.test(ui) && /Remove ' \+ n/.test(ui), 'saved gradients have their own group, each with a remove button');
+}
+
+/* Spectrum / waveform visualizer (#61) */
+section('spectrum');
+{
+  const sc = R.SCENES.spectrum, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'mode')).join() === 'bars,mirrored bars,radial,oscilloscope,circular wave', 'modes: bars, mirrored bars, radial, oscilloscope, circular wave');
+  ok(['bars', 'gap', 'smooth', 'caps', 'height', 'colourBy'].every(id => sc.params.some(d => d[0] === id)) && opts(sc.params.find(d => d[0] === 'colourBy')).join() === 'frequency,height', 'bar count, gap, smoothing / fall-off, peak caps, height scale, colour by frequency or height');
+  // live audio comes in through a texture; exports and silence use the synthetic loop
+  ok(/uniform sampler2D uAudio;/.test(g) && /if\(uAudioOn > \.5\)/.test(g), 'reads live audio from the uAudio texture when it is on');
+  ok(/bindSpectrum\(loc\); f\('uAudioOn', audioActive\(\) && !recording \? 1 : 0\)/.test(fnSource('drawSceneRaw')), 'live audio is off while recording, so exports use the seamless synthetic spectrum');
+  const syn = g.slice(g.indexOf('float spSynth'), g.indexOf('vec2 spLevel'));
+  ok(/cos\(t\*ev\)/.test(syn) && /sin\(t\*ev\)/.test(syn) && /fract\(ph\*bt\)/.test(syn) && /fract\(ph\*bt\*2\. \+ \.5\)/.test(syn), 'the synthetic spectrum loops: noise on a closed path, kicks and hats on whole beats');
+  ok(/floor\(u_evolve \+ \.5\)/.test(syn) && /floor\(u_beats \+ \.5\)/.test(syn), 'evolve and beats are rounded');
+  ok(/sin\(TAU\*3\.\*x \+ T\*2\.\) \+ \.25\*sin\(TAU\*7\.\*x - T\*3\.\)/.test(g), 'the synthetic waveform moves a whole number of cycles per loop');
+  for (const id of ['beats', 'evolve', 'spin']) { const d = sc.params.find(p => p[0] === id); ok(d[4] === 1 && d[6] === R.SCENES.gradField.params.find(p => p[0] === 'spin')[6], `${id} is a whole number`); }
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.spectrum.length === 6 && R.MOTION_DEFS.spectrum.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.spectrum.map(p => p.p.mode)).size === 5, 'the presets cover all five modes');
+  // analysis helpers
+  const W = 64, fft = 2048, sr = 48000, freq = new Uint8Array(fft / 2);
+  freq[Math.round(1000 / (sr / fft))] = 255;   // a 1 kHz tone
+  const cols = R.spectrumColumns(freq, sr, fft, W);
+  const at = Math.log(1000 / 30) / Math.log(16000 / 30) * W;
+  ok(cols.length === W && Math.max(...cols) === 1 && Math.abs(cols.indexOf(1) - at) <= 1.5, `a 1 kHz tone lands on the log axis where it should (column ${cols.indexOf(1)}, expected ~${at.toFixed(1)})`);
+  ok(cols.every((v, i) => v === 0 || Math.abs(i - at) < 3), 'and nowhere else');
+  const flat = R.spectrumColumns(new Uint8Array(fft / 2).fill(128), sr, fft, W);
+  ok(flat.every(v => Math.abs(v - 128 / 255) < 1e-6), 'bass columns narrower than a bin interpolate (no gaps)');
+  const wave = new Uint8Array(32).fill(100); wave[5] = 140; wave[4] = 120;
+  ok(R.triggerStart(wave) === 5 && R.triggerStart(new Uint8Array(32).fill(200)) === 0, 'the waveform triggers on the first rising zero crossing');
+  const A = R.AUDIO, N = R.SPEC_W, one = new Float32Array(N).fill(1), zero = new Float32Array(N);
+  A.analyser = null; A.slow.fill(0); A.peak.fill(0); A.hold.fill(0);
+  R.spectrumStep(one, .016);
+  ok(A.spec[0] === 255 && A.spec[N] === 255 && A.spec[2 * N] === 255, 'rows: level, fall-off and peak all jump up at once');
+  R.spectrumStep(zero, .25);
+  ok(A.spec[0] === 0 && Math.abs(A.spec[N] - 255 * (1 - .3)) < 2 && A.spec[2 * N] === 255, 'the fall-off row falls ~1.2/s; caps hold');
+  R.spectrumStep(zero, .5);
+  ok(Math.abs(A.spec[2 * N] - 255 * .7) < 2, 'after the half-second hold the caps fall (~0.6/s)');
+  ok(A.specDirty === true, 'new data is uploaded on the next draw');
+  ok(/texSubImage2D/.test(fnSource('bindSpectrum')) && /gl\.isTexture\(specTex\)/.test(fnSource('bindSpectrum')), 'the texture is updated in place, and rebuilt after a lost context');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'spectrum')), 'a starter scene uses Spectrum');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
