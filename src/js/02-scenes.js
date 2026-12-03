@@ -3652,5 +3652,148 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+gyroid: {
+  name:'Gyroid cathedral', kind:'2d', group:'forms', bg:true,
+  params:[
+    ['shapeA','Surface A: gyroid · Schwarz P · diamond',0,2,1,0,I], ['shapeB','Surface B: gyroid · Schwarz P · diamond',0,2,1,1,I],
+    ['morph','Morph A → B',0,1,.005,0], ['morphCycles','Morph cycles / loop (0 = hold)',0,8,1,0,I],
+    ['walls','Walls: thin sheet · solid labyrinth',0,1,1,0,I],
+    ['thick','Wall thickness (sheet) / level (solid)',-.8,.45,.005,.07],
+    ['cell','Lattice cell (world units)',.5,6,.01,2],
+    ['speed','Cells flown / loop',0,12,1,1,I], ['sway','Path sway (cells)',0,.3,.002,.02], ['swayCycles','Sway cycles / loop',1,6,1,1,I],
+    ['roll','Roll turns / loop',-4,4,1,0,I], ['lens','Lens (focal length)',.5,3,.01,.9],
+    ['tunnel','Tunnel carved round the path',0,1.5,.005,0],
+    ['steps','March steps',30,200,1,110,I], ['stepF','Step size (lower = safer)',.3,1,.01,.75], ['far','View distance',2,40,.1,14],
+    ['shading','Shading: palette · iridescent',0,1,1,0,I],
+    ['colSpan','Colour span (palette)',0,2,.01,.6], ['depthCol','Colour shift with depth',0,.5,.002,.04], ['film','Iridescent film (palette turns at the edges)',.1,4,.01,1.3],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['sun','Sunlight',0,2,.01,1.1], ['sunAz','Sun direction',-3.14,3.14,.01,.7], ['sunEl','Sun height',.1,1.5,.01,1],
+    ['shadow','Sun shadows',0,1,.01,.8], ['lamp','Lamp at the camera',0,1,.01,.45],
+    ['spec','Highlight',0,2,.01,.5], ['rim','Rim light',0,2,.01,.35], ['ao','Occlusion (from the step count)',0,1.5,.01,.6],
+    ['seams','Glowing seams',0,3,.01,.7], ['seamW','Seam width',.002,.1,.001,.012], ['seamFreq','Seam density',1,4,1,2,I],
+    ['seamPos','Seam colour (palette pos)',0,1,.005,.5], ['seamPulse','Seam pulse',0,1,.01,.5], ['pulseCycles','Pulses / loop',0,8,1,2,I],
+    ['shafts','Light shafts',0,3,.01,1], ['shaftPos','Shaft colour (palette pos)',0,1,.005,.2],
+    ['fog','Fog',0,1,.005,.12],
+  ],
+  groups:{shapeB:'Shape', morph:'Shape', walls:'Shape', thick:'Shape', cell:'Layout', lens:'Layout', tunnel:'Layout', steps:'Layout', stepF:'Layout', far:'Layout',
+    shading:'Colour & shading', film:'Colour & shading', sun:'Colour & shading', sunAz:'Colour & shading', sunEl:'Colour & shading', lamp:'Colour & shading',
+    seams:'Glow & effects', seamW:'Glow & effects', seamFreq:'Glow & effects', seamPulse:'Glow & effects', pulseCycles:'Glow & effects',
+    shafts:'Glow & effects', shaftPos:'Glow & effects', fog:'Colour & shading'},
+  glsl: `
+// Gyroid cathedral: flying through a triply periodic minimal surface (gyroid, Schwarz P or diamond),
+// endless curved caverns like a cathedral's vaults. Each surface is a level set f = 0 of a periodic
+// field; a thin sheet |f| < thickness (two interleaved labyrinths) or a solid f < level is raymarched
+// with distance f / |∇f| (analytic gradients). Each surface is placed so a straight channel runs along
+// the flight axis, so the camera flies clear. Palette or iridescent shading by normal and depth, the
+// two sides of a sheet in different colours, sunlight with soft shadows, glowing seams along a
+// lattice of curves on the walls, and volumetric light shafts where the sun gets through.
+// Seamless: the lattice repeats every cell, and the camera flies a whole number of cells per loop;
+// sway, roll, the morph between surfaces and the seam pulses all run whole cycles.
+float gyA, gyB, gyM, gyD;
+vec2 gyPath(float z){                           // the flight path's sideways offset, periodic in the loop
+  float a = TAU*z/gyD*floor(u_swayCycles + .5);
+  return u_sway*u_cell*vec2(sin(a), .6*sin(2.*a + 1.3));
+}
+vec4 gySh(float k, vec3 u){                     // (f, ∇f) of one surface, in lattice units (period 2π)
+  if(k < .5){                                   // gyroid, shifted so the line (π/2, 0, z) — where f = 1 — runs down the axis
+    vec3 q = u + vec3(PI*.5, 0., 0.), s = sin(q), c = cos(q);
+    return vec4(s.x*c.y + s.y*c.z + s.z*c.x, c.x*c.y - s.z*s.x, c.y*c.z - s.x*s.y, c.z*c.x - s.y*s.z);
+  }
+  if(k < 1.5){                                  // Schwarz P: f = (2 + cos z)/2 ≥ 1/2 down the axis
+    vec3 s = sin(u), c = cos(u);
+    return vec4(c.x + c.y + c.z, -s)*.5;
+  }
+  // diamond: its straight channels run along <110>, so turn one onto the axis (× √2 keeps period 2π)
+  vec3 q = vec3(u.x + u.z, u.z - u.x, 1.4142136*u.y + PI*.5), s = sin(q), c = cos(q);
+  float f = s.x*s.y*s.z + s.x*c.y*c.z + c.x*s.y*c.z + c.x*c.y*s.z;
+  vec3 g = vec3(c.x*s.y*s.z + c.x*c.y*c.z - s.x*s.y*c.z - s.x*c.y*s.z,
+                s.x*c.y*s.z - s.x*s.y*c.z + c.x*c.y*c.z - c.x*s.y*s.z,
+                s.x*s.y*c.z - s.x*c.y*s.z - c.x*s.y*s.z + c.x*c.y*c.z);
+  return vec4(f, g.x - g.y, 1.4142136*g.z, g.x + g.y);
+}
+vec2 gyMap(vec3 w){                             // (distance, field value: its sign tells the sheet's sides apart)
+  vec3 u = w*TAU/u_cell;
+  vec4 F = gyM > .999 ? gySh(gyB, u) : gySh(gyA, u);
+  if(gyM > .001 && gyM <= .999) F = mix(F, gySh(gyB, u), gyM);
+  float gl = max(length(F.yzw), .35);
+  float d = (u_walls < .5 ? abs(F.x) - max(u_thick, .01) : F.x - u_thick)/gl*u_cell/TAU;
+  if(u_tunnel > 0.) d = max(d, u_tunnel - length(w.xy - gyPath(w.z)));
+  return vec2(d, F.x);
+}
+float gySoft(vec3 p, vec3 L, float ns){         // soft shadow toward the sun
+  float res = 1., t = .02*u_cell;
+  for(int i = 0; i < 16; i++){
+    if(float(i) >= ns) break;
+    float h = gyMap(p + L*t).x;
+    res = min(res, 6.*h/t);
+    t += clamp(h, .03*u_cell, .35*u_cell);
+    if(res < .02) break;
+  }
+  return clamp(res, 0., 1.);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  gyA = floor(u_shapeA + .5); gyB = floor(u_shapeB + .5);
+  float mc = floor(u_morphCycles + .5), sp = floor(u_speed + .5);
+  gyM = mc > .5 ? u_morph*(.5 - .5*cos(T*mc)) : u_morph;
+  gyD = max(sp, 1.)*u_cell;
+  // camera: sp cells per loop down the channel, looking ahead along the swaying path
+  float zc = uPhase*sp*u_cell, la = .4*u_cell;
+  vec3 ro = vec3(gyPath(zc), zc), ww = normalize(vec3(gyPath(zc + la), zc + la) - ro);
+  float rl = T*floor(u_roll + .5);
+  vec3 uu = normalize(cross(ww, vec3(sin(rl), cos(rl), 0.))), vv = cross(uu, ww);
+  vec3 rd = normalize(p.x*uu + p.y*vv + u_lens*ww);
+  float N = floor(u_steps + .5), off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles), pa = px/u_lens;
+  float t = 0., hit = -1., i = 0.;
+  for(int k = 0; k < 200; k++){
+    if(float(k) >= N) break;
+    float d = gyMap(ro + rd*t).x;
+    if(d < max(.0005, t*pa*.5)){ hit = t; break; }
+    t += min(d*u_stepF, .25*u_cell); i += 1.;
+    if(t > u_far) break;
+  }
+  if(hit < 0. && t <= u_far) hit = t;           // out of steps in a crevice: shade it (occlusion darkens it)
+  vec3 L = normalize(vec3(cos(u_sunEl)*cos(u_sunAz), sin(u_sunEl), cos(u_sunEl)*sin(u_sunAz)));
+  vec3 bg = background(gl_FragCoord.xy/uRes), col = bg;
+  if(hit > 0.){
+    vec3 pos = ro + rd*hit;
+    vec2 h = vec2(1., -1.)*max(.0005, hit*pa)*.5;
+    vec3 n = normalize(h.xyy*gyMap(pos + h.xyy).x + h.yyx*gyMap(pos + h.yyx).x + h.yxy*gyMap(pos + h.yxy).x + h.xxx*gyMap(pos + h.xxx).x);
+    float side = gyMap(pos).y, ndv = clamp(dot(n, -rd), 0., 1.), fr = pow(1. - ndv, 3.);
+    float so = (u_walls < .5 && side < 0.) ? .5*u_colSpan : 0.;   // the sheet's two faces, two colours
+    vec3 base = u_shading < .5 ? pal(off + so + (dot(n, vec3(.42, .74, .52))*.5 + .5)*.5*u_colSpan + hit*u_depthCol)
+                               : pal(off + so + u_film*(1. - ndv) + hit*u_depthCol)*(.75 + .25*fr) + .2*fr;
+    float sh = u_shadow > 0. ? mix(1., gySoft(pos + n*.003*u_cell, L, 14.), u_shadow) : 1.;
+    float ao = 1./(1. + u_ao*i*.04), dif = clamp(dot(n, L), 0., 1.);
+    float spc = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 40.)*sh;
+    col = base*((.16 + .1*n.y)*ao + u_sun*dif*sh + u_lamp*ndv*ao) + u_spec*u_sun*spc + u_rim*fr*pal(off + u_seamPos)*ao;
+    // seams: curves where a finer P-lattice field crosses zero on the walls (|g|/|∇g| ≈ distance to them)
+    vec3 u = pos*TAU/u_cell;
+    float k = floor(u_seamFreq + .5), gS = cos(k*u.x) + cos(k*u.y) + cos(k*u.z);
+    float gd = abs(gS)/max(k*length(sin(k*u)), .3)*u_cell/TAU, aa = max(hit*pa/max(ndv, .1), 1e-4);   // the pixel on the wall, longer at grazing angles
+    float pulse = max(1. + u_seamPulse*sin(u.z - T*floor(u_pulseCycles + .5)), 0.);
+    float sl = (1. - smoothstep(u_seamW*.5 - aa, u_seamW*.5 + aa, gd))*min(1., u_seamW/(2.*aa));   // thinner than a pixel: fade to its share
+    col += pal(off + u_seamPos)*u_seams*pulse*(sl + .4*exp(-gd/(u_seamW*2.)))*ao;
+    // far away the walls get thinner than a pixel and the lattice aliases: fade to the walls' average look
+    float feat = u_walls < .5 ? max(u_thick, .01)*u_cell/PI : u_cell*.1;
+    vec3 lodC = pal(off + .25*u_colSpan + hit*u_depthCol)*(.2 + .35*u_sun + .25*u_lamp);
+    col = mix(col, lodC, smoothstep(.6, 2.5, hit*pa/feat)*.85);
+    col = mix(col, bg, max(1. - exp(-hit*u_fog), smoothstep(u_far*.6, u_far, hit)));
+  }
+  if(u_shafts > 0.){                            // light shafts: sunlight scattered where the sun reaches the air
+    float tE = hit > 0. ? hit : u_far, jit = hash12(gl_FragCoord.xy), acc = 0.;
+    for(int j = 0; j < 12; j++){
+      float tj = tE*(float(j) + jit)/12.;
+      vec3 q = ro + rd*tj;
+      float v = gyMap(q).x > 0. ? gySoft(q, L, 6.) : 0.;
+      acc += v*exp(-tj*u_fog*1.5);
+    }
+    acc *= tE/12./u_cell;
+    float phs = .35 + .65*pow(max(dot(rd, L), 0.), 4.);
+    col += pal(off + u_shaftPos)*u_shafts*acc*phs*.25;
+  }
+  return col;
+}`
+},
 };
 

@@ -119,6 +119,9 @@ const SCENE_DEFS = [
   {name:'Op pulse', layers:[
     {vis:'opArt', preset:2, ...BOTTOM},
     {vis:'opArt', preset:5, blend:2, key:0}]},
+  {name:'Cathedral foam', layers:[
+    {vis:'gyroid', preset:0, ...BOTTOM},
+    {vis:'iridescent', preset:5, blend:0, key:0, bg:{mode:2}}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

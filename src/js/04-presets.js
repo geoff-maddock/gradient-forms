@@ -309,4 +309,11 @@ const PRESETS = [
   g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#111111','#f4f1ea','#e63946','#1d3557']},
   bg:{mode:0,c0:'#f4f1ea',c1:'#e6e2da',shift:0,cycles:0}},
+ {name:'Gyroid nave', scene:'gyroid',
+  p:{shapeA:0,shapeB:1,morph:0,morphCycles:0,walls:0,thick:.07,cell:2,speed:1,sway:.02,swayCycles:1,roll:0,lens:.9,tunnel:0,steps:110,stepF:.75,far:14,
+     shading:0,colSpan:.9,depthCol:.04,film:1.3,offset:0,flow:0,sun:1.1,sunAz:.7,sunEl:1,shadow:.8,lamp:.45,spec:.5,rim:.35,ao:.6,
+     seams:.7,seamW:.012,seamFreq:2,seamPos:.5,seamPulse:.5,pulseCycles:2,shafts:1,shaftPos:.2,fog:.12},
+  g:{loop:12,palCycles:0,palScale:1,grain:.02,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#e9d8a6','#ca6702','#9b2226','#3d405b','#81b29a']},
+  bg:{mode:0,c0:'#14101e',c1:'#050308',shift:0,cycles:0}},
 ];
