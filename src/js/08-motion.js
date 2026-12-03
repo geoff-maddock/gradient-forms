@@ -436,6 +436,14 @@ const MOTION_DEFS = {
     'Seam flare | p.seams sin 4 .5',
     'Sun swing | p.sunAz sin 1 .6',
   ],
+  jellyfish:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Pulse swell | p.pulse sin 1 .3',
+    'Glow breathe | p.glow sin 2 .4',
+    'Sway swell | p.sway sin 1 .2',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

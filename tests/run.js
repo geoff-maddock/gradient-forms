@@ -1870,6 +1870,58 @@ section('gyroid');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'gyroid')), 'a starter scene uses the Gyroid cathedral');
 }
 
+section('jellyfish');
+{
+  const sc = R.SCENES.jellyfish, g = sc.glsl;
+  ok(sc.group === 'forms' && sc.bg === true, 'listed with the 3D forms, over an optional (transparent) background');
+  for (const id of ['count', 'size', 'pulse', 'tentLen', 'fog', 'snow', 'tentacles', 'arms', 'canals', 'gonads']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const id of ['count', 'layout', 'pulseCycles', 'tentacles', 'swayCycles', 'arms', 'driftCycles', 'orbit', 'canals', 'shimmerCycles', 'flow', 'snowFall', 'steps']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  ok(sc.params.find(d => d[0] === 'count')[3] <= 7 && /vec4 jfA\[7\], jfB\[7\];/.test(g), 'up to seven jellies, each worked out once per pixel');
+  // bell: a thin shell of a squashed sphere (iq's ellipse distance), upper half, pulsing with a sharp contraction
+  ok(/de = k0\*\(k0 - 1\.\)\/max\(k1, 1e-5\)/.test(g) && /float bell = max\(abs\(de\) - u_thick, -q\.y\);/.test(g), 'the bell is a thin shell of the upper half of a squashed sphere');
+  const ell = (x, y, a, b) => { const k0 = Math.hypot(x / a, y / b), k1 = Math.hypot(x / (a * a), y / (b * b)); return k0 * (k0 - 1) / k1; };
+  let ee = 0;
+  for (let i = 0; i < 64; i++) { const th = i / 64 * Math.PI, a = .4, b = .28; ee = Math.max(ee, Math.abs(ell(a * Math.cos(th), b * Math.sin(th), a, b))); }
+  ok(ee < 1e-12 && Math.abs(ell(.6, 0, .4, .28) - .2) < 1e-9 && Math.abs(ell(0, .38, .4, .28) - .1) < 1e-9, 'the ellipse distance is zero on the bell and exact along its axes');
+  ok(/pow\(\.5 \+ \.5\*cos\(T\*floor\(u_pulseCycles \+ \.5\) \+ jfPh\), 3\.\)/.test(g), 'bells pulse whole cycles per loop (each with its own phase), contracting sharply');
+  // strands: tapered, swaying curves from a ring, polar-repeated; the neighbouring sector is checked only near its edge
+  ok(/float rad = w\*\(1\. - \.7\*u\/L\)/.test(g) && /k\*u - wc \+ ph/.test(g) && /wc = T\*floor\(u_swayCycles \+ \.5\)/.test(g), 'tentacles taper and sway as waves running down them, whole cycles per loop');
+  ok(/if\(i == 1 && abs\(a - s0\*sec\) < sec\*\.5 - reach\) break;/.test(g), 'a strand can only reach into the next sector near its edge, so the neighbour is checked only there');
+  ok(/qt\.xz \+= jfV\.xz\*u_trail/.test(g), 'tentacles and oral arms trail the drift');
+  ok(/u_frill\*\.6\*sin|fr\*\.6\*sin/.test(g) && /jfHang\(qt - vec3\(0\., \.25\*He, 0\.\), na, Re\*\.12/.test(g), 'frilled oral arms hang from the middle of the bell');
+  // drift: whole-number Lissajous frequencies, velocity is the derivative of the path
+  const drift = (Tt, fa, fb, p1, p2) => [.6 * Math.sin(Tt * fa + p1), .4 * Math.sin(Tt * fb + p2), .3 * Math.sin(Tt * fa + p2)];
+  const vel = (Tt, fa, fb, p1, p2) => [.6 * fa * Math.cos(Tt * fa + p1), .4 * fb * Math.cos(Tt * fb + p2), .3 * fa * Math.cos(Tt * fa + p2)];
+  let ve = 0, loopGap = 0;
+  for (const [Tt, fa, fb] of [[.3, 1, -2], [2.1, 3, 2], [5.5, 2, -1]]) {
+    const e = 1e-6, v = vel(Tt, fa, fb, .7, 1.9), a1 = drift(Tt + e, fa, fb, .7, 1.9), a0 = drift(Tt - e, fa, fb, .7, 1.9);
+    for (let i = 0; i < 3; i++) ve = Math.max(ve, Math.abs(v[i] - (a1[i] - a0[i]) / (2 * e)));
+    const s = drift(0, fa, fb, .7, 1.9), f = drift(2 * Math.PI, fa, fb, .7, 1.9);
+    for (let i = 0; i < 3; i++) loopGap = Math.max(loopGap, Math.abs(s[i] - f[i]));
+  }
+  ok(/jfV = u_drift\*vec3\(\.6\*fa\*cos\(T\*fa \+ p1\), \.4\*fb\*cos\(T\*fb \+ p2\), \.3\*fa\*cos\(T\*fa \+ p2\)\);/.test(g) && ve < 1e-5, 'the drift velocity (for tilt and trailing) is the derivative of the drift path');
+  ok(loopGap < 1e-9 && /fa = 1\. \+ floor\(hash11\(s \+ 6\.1\)\*dc\)/.test(g), 'jellies drift on whole-number Lissajous paths, back where they started each loop');
+  // light, not surfaces: glow gathered along the ray, so grazing edges shine and jellies behind show through
+  ok(/float g = m\.x < 0\. \? 1\. \+ u_body\*3\. : exp\(-m\.x\*u_edge\);/.test(g) && /em \+= c\*g\*min\(dt, \.05\)/.test(g), 'glow is gathered along the ray (translucent, brightest at grazing edges)');
+  ok(/vec3 col = bg \+ em\*u_glow\*5\.;/.test(g), 'the glow adds to the background, so the Transparent background layers it over others');
+  ok(/pow\(abs\(cos\(a\*nc\*\.5\)\), 30\.\)/.test(g) && /exp\(-q\.y\/\(\.08\*He\)\)/.test(g) && /cos\(4\.\*a\)/.test(g), 'radial canals, a ring canal at the rim and the four-leaf gonads glow in palette colours');
+  // speed: ray-sphere culling, a step per glow falloff, jittered
+  ok(/jfI\[i\] = h > 0\. \? vec2\(max\(-b - sqrt\(h\), 0\.\), -b \+ sqrt\(h\)\) : vec2\(1e9, -1e9\);/.test(g) && /if\(t < jfI\[i\]\.x\)/.test(g), 'each ray marches only through the jellies\' bounding spheres');
+  ok(/t \+= hash12\(gl_FragCoord\.xy\)\*\.8\/u_edge;/.test(g), 'a jittered start turns coarse glow steps into grain, not bands');
+  // marine snow falls whole cells per loop; wobble whole cycles
+  ok(/uPhase\*floor\(u_snowFall \+ \.5\)\*\(L \+ 1\.\)/.test(g) && /sin\(T \+ h\*TAU\*7\.\)/.test(g), 'marine snow falls a whole number of cells per loop, wobbling whole cycles');
+  ok(/T\*floor\(u_orbit \+ \.5\)/.test(g) && /T\*floor\(u_shimmerCycles \+ \.5\)/.test(g), 'the camera orbits and the shimmer runs whole cycles');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.jellyfish.length === 6 && R.MOTION_DEFS.jellyfish.length === 6, 'six presets and six motion sets');
+  ok(R.BANKS.jellyfish.some(p => p.p.count === 1) && R.BANKS.jellyfish.some(p => p.p.count >= 6), 'presets range from one big jelly to a swarm');
+  ok(R.BANKS.jellyfish.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'jellyfish')), 'a starter scene uses the jellyfish');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

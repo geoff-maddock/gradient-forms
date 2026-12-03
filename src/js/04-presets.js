@@ -316,4 +316,13 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.02,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#e9d8a6','#ca6702','#9b2226','#3d405b','#81b29a']},
   bg:{mode:0,c0:'#14101e',c1:'#050308',shift:0,cycles:0}},
+ {name:'Moon jellies', scene:'jellyfish',
+  p:{count:3,spread:1.3,depthSpread:1.6,layout:0,size:.42,sizeVar:.45,bellH:.7,thick:.018,scallop:.04,pulse:.6,pulseCycles:4,
+     tentacles:16,tentLen:3.5,tentW:.018,sway:.35,swayK:1.5,swayCycles:2,arms:4,armLen:1.6,armW:.09,frill:.5,
+     drift:.3,driftCycles:1,trail:.7,tilt:.35,orbit:0,camDist:3.5,camY:-.3,lens:1.4,glow:1,edge:56,body:.25,
+     canals:8,canalGlow:1,gonads:.7,shimmer:.4,shimmerCycles:4,colSpan:.15,tentPos:.3,canalPos:.55,offset:0,flow:0,fog:.15,
+     snow:.6,snowFall:1,snowSize:1,steps:140},
+  g:{loop:12,palCycles:0,palScale:1,grain:.02,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#7bdff2','#b2f7ef','#f7d6e0','#f2b5d4','#5e60ce']},
+  bg:{mode:0,c0:'#03132a',c1:'#000308',shift:0,cycles:0}},
 ];

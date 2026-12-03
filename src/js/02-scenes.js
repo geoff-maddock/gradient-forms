@@ -3795,5 +3795,175 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+jellyfish: {
+  name:'Bioluminescent jellyfish', kind:'2d', group:'forms', bg:true,
+  params:[
+    ['count','Jellyfish',1,7,1,3,I], ['spread','Spread',0,3,.01,1.3], ['depthSpread','Depth spread',0,4,.01,1.6], ['layout','Arrangement',0,20,1,0,I],
+    ['size','Bell size',.15,1,.005,.42], ['sizeVar','Size variation',0,1,.01,.45], ['bellH','Bell height (share of the radius)',.3,1.4,.01,.7],
+    ['thick','Bell thickness',.005,.08,.001,.018], ['scallop','Rim scallops',0,.15,.002,.04],
+    ['pulse','Pulse',0,1,.01,.6], ['pulseCycles','Pulses / loop',1,16,1,4,I],
+    ['tentacles','Tentacles',0,32,1,16,I], ['tentLen','Tentacle length (bell radii)',0,8,.01,3.5], ['tentW','Tentacle width (bell radii)',.005,.08,.001,.018],
+    ['sway','Tentacle sway',0,1,.01,.35], ['swayK','Sway waves along a tentacle',0,4,.05,1.5], ['swayCycles','Sway cycles / loop',0,8,1,2,I],
+    ['arms','Oral arms',0,8,1,4,I], ['armLen','Oral arm length (bell radii)',0,4,.01,1.6], ['armW','Oral arm width (bell radii)',.02,.3,.002,.09], ['frill','Oral arm frill',0,1,.01,.5],
+    ['drift','Drift',0,1,.01,.3], ['driftCycles','Drift cycles / loop',1,4,1,1,I], ['trail','Tentacles trail the drift',0,2,.01,.7], ['tilt','Tilt with the drift',0,1,.01,.35],
+    ['orbit','Camera orbit turns / loop',-2,2,1,0,I], ['camDist','Camera distance',1.5,9,.01,3.5], ['camY','Camera height',-2,2,.01,-.3], ['lens','Lens (focal length)',.6,3,.01,1.4],
+    ['glow','Glow',0,4,.01,1], ['edge','Edge tightness',4,160,.5,56], ['body','Body fill',0,1,.01,.25],
+    ['canals','Radial canals',0,32,1,8,I], ['canalGlow','Canal glow',0,3,.01,1], ['gonads','Inner clover (gonads)',0,2,.01,.7],
+    ['shimmer','Shimmer (light running down the bell)',0,1,.01,.4], ['shimmerCycles','Shimmer cycles / loop',0,16,1,4,I],
+    ['colSpan','Colour step per jelly (palette)',0,1,.005,.15], ['tentPos','Tentacle colour (palette pos)',0,1,.005,.3], ['canalPos','Canal colour (palette pos)',0,1,.005,.55],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['fog','Depth fog',0,1,.005,.15],
+    ['snow','Marine snow',0,2,.01,.6], ['snowFall','Snow fall (cells / loop)',0,8,1,1,I], ['snowSize','Snow size',.2,3,.01,1],
+    ['steps','March steps',40,200,1,140,I],
+  ],
+  groups:{spread:'Layout', depthSpread:'Layout', layout:'Layout', sizeVar:'Shape', bellH:'Shape', thick:'Shape', scallop:'Shape', pulse:'Animation',
+    tentW:'Shape', sway:'Animation', swayK:'Animation', armW:'Shape', frill:'Shape', drift:'Animation', trail:'Animation', tilt:'Animation',
+    camDist:'Layout', camY:'Layout', lens:'Layout', edge:'Glow & effects', body:'Glow & effects', canals:'Glow & effects', canalGlow:'Glow & effects',
+    gonads:'Glow & effects', shimmer:'Glow & effects', snow:'Glow & effects', snowFall:'Animation', snowSize:'Glow & effects', steps:'Layout', fog:'Colour & shading'},
+  glsl: `
+// Bioluminescent jellyfish: translucent jellies drifting in the dark. Each is a pulsing bell (a thin
+// shell of a squashed sphere, scalloped at the rim), tentacles hanging from the rim as swaying tapered
+// curves that trail the jelly's drift, and frilled oral arms. Rendered as light, not surfaces: the ray
+// gathers glow wherever it passes close to (or through) the tissue, so edges seen at grazing angles
+// shine brightest (a fresnel look for free) and jellies behind show through. Radial canals, a ring
+// canal, the four-leaf gonads and shimmer waves glow in palette colours; marine snow drifts past.
+// Seamless: bells pulse, tentacles sway, jellies drift on Lissajous paths, the shimmer runs and the
+// camera orbits in whole cycles; snow falls a whole number of cells per loop.
+vec3 jfC, jfV;                                   // the current jelly's centre and drift velocity
+float jfR, jfH, jfPh;
+vec4 jfA[7], jfB[7];                            // per jelly, worked out once per pixel: (centre, radius), (velocity, pulse phase)
+vec2 jfI[7];                                    // where this pixel's ray enters and leaves each jelly's bounding sphere
+void jfSet(float j){                            // jelly j: place, size, drift, pulse phase
+  float s = j*7.31 + floor(u_layout + .5)*13.7;
+  vec3 h = vec3(hash11(s + .1), hash11(s + 2.3), hash11(s + 4.7));
+  float sp = j < .5 ? .15 : 1.;
+  vec3 c = vec3((h.x - .5)*2.*u_spread, (h.y - .5)*1.2*u_spread, (h.z - .5)*2.*u_depthSpread)*sp;
+  float dc = floor(u_driftCycles + .5), fa = 1. + floor(hash11(s + 6.1)*dc), fb = 1. + floor(hash11(s + 8.9)*dc)*(h.x < .5 ? -1. : 1.);
+  float p1 = hash11(s + 3.3)*TAU, p2 = hash11(s + 5.5)*TAU;
+  jfC = c + u_drift*vec3(.6*sin(T*fa + p1), .4*sin(T*fb + p2), .3*sin(T*fa + p2));
+  jfV = u_drift*vec3(.6*fa*cos(T*fa + p1), .4*fb*cos(T*fb + p2), .3*fa*cos(T*fa + p2));
+  jfR = u_size*(1. - u_sizeVar*.6*hash11(s + 9.7));
+  jfH = jfR*u_bellH;
+  jfPh = hash11(s + 1.9)*TAU;
+}
+float jfHang(vec3 q, float n, float r0, float L, float w, float swA, float fr, float ph0){
+  // n hanging strands from a ring of radius r0, length L, width w (tapering), swaying; this sector and its neighbour
+  float a = atan(q.z, q.x), sec = TAU/n, s0 = floor(a/sec + .5), r = length(q.xz), d = 1e9;
+  float t = -q.y, u = clamp(t, 0., L), k = u_swayK*TAU/max(L, 1e-3), wc = T*floor(u_swayCycles + .5);
+  float reach = (swA + w*1.6)/max(r, 1e-3);      // a strand reaches this far (in angle) from its sector's middle
+  for(int i = 0; i < 2; i++){
+    if(i == 1 && abs(a - s0*sec) < sec*.5 - reach) break;   // well inside the sector: the neighbour can't be nearer
+    float s = s0 + (i == 0 ? 0. : (a - s0*sec > 0. ? 1. : -1.)), la = a - s*sec;
+    float ph = ph0 + hash11(s*1.37 + ph0)*TAU, am = swA*u/L;
+    vec2 o = am*vec2(sin(k*u - wc + ph), .7*cos(k*1.3*u - wc + ph*1.7));
+    vec2 e = vec2(r*cos(la) - r0, r*sin(la)) - o;
+    float rad = w*(1. - .7*u/L)*(1. + fr*.6*sin(u*40./max(L, 1e-3) + ph));
+    d = min(d, (length(vec3(e.x, t - u, e.y)) - rad)*.6);
+  }
+  return d;
+}
+vec4 jfPattern(vec4 res, vec3 q, float r, float a, float He, float Re){   // the bell's glowing pattern, only when the bell is nearest
+  if(res.y > 1.5) return res;
+  // radial canals, the ring canal at the rim, the four-leaf gonads, shimmer running down the bell
+  float nc = floor(u_canals + .5), up = clamp(q.y/He, 0., 1.);
+  float can = nc > .5 ? pow(abs(cos(a*nc*.5)), 30.)*(1. - up*.6) : 0.;
+  float ring = exp(-q.y/(.08*He));
+  float rr = r/Re, gon = exp(-abs(rr - (.32 + .1*cos(4.*a)))*18.)*smoothstep(.15, .5, up);
+  float shm = .5 + .5*sin(TAU*(3.*(1. - up)) + T*floor(u_shimmerCycles + .5) + jfPh);
+  res.z = u_canalGlow*(can + ring) + u_gonads*gon + u_shimmer*shm;
+  return res;
+}
+vec4 jfOne(vec3 q, float j){                    // (distance, material 1 bell · 2 tentacle · 3 arm, bell pattern, 0) in jelly space
+  float c = pow(.5 + .5*cos(T*floor(u_pulseCycles + .5) + jfPh), 3.)*u_pulse;   // contraction, sharp then slow release
+  float nT = floor(u_tentacles + .5), na = floor(u_arms + .5);
+  q.xy = rot(-u_tilt*jfV.x*.5)*q.xy; q.zy = rot(-u_tilt*jfV.z*.5)*q.zy;
+  float r = length(q.xz), a = atan(q.z, q.x);
+  float Re = jfR*(1. - .2*c)*(1. + u_scallop*cos(a*max(nT, 8.))), He = jfH*(1. + .12*c);
+  vec2 e2 = vec2(r/Re, q.y/He);
+  float k0 = length(e2), k1 = length(e2/vec2(Re, He)), de = k0*(k0 - 1.)/max(k1, 1e-5);
+  float bell = max(abs(de) - u_thick, -q.y);
+  vec4 res = vec4(bell, 1., 0., 0.);
+  // tentacles and oral arms trail the drift: bend the hanging space back along the velocity
+  float t = max(-q.y, 0.), Lt = u_tentLen*jfR, La = u_armLen*jfR;
+  vec3 qt = q; qt.xz += jfV.xz*u_trail*.25*t*t/max(jfR, .05);
+  float hb = max(length(qt.xz) - Re*1.05 - u_sway*jfR*1.5 - u_tentW*jfR, max(q.y - .05*He, -q.y - max(Lt, La + .25*He)));   // a cylinder round all the strands
+  if(hb > res.x) return jfPattern(res, q, r, a, He, Re);
+  if(nT > .5 && Lt > 0.){ float d = jfHang(qt + vec3(0., .02*jfR, 0.), nT, Re*.93, Lt, u_tentW*jfR, u_sway*jfR*1.5, 0., jfPh); if(d < res.x) res = vec4(d, 2., 0., 0.); }
+  if(na > .5 && La > 0.){ float d = jfHang(qt - vec3(0., .25*He, 0.), na, Re*.12, La, u_armW*jfR, u_sway*jfR*.5, u_frill, jfPh + 2.); if(d < res.x) res = vec4(d, 3., 0., 0.); }
+  return jfPattern(res, q, r, a, He, Re);
+}
+float jfReach(){                                // how far below the rim the strands hang, and how far out they can swing
+  return max(u_tentLen, u_armLen + .25*u_bellH)*jfR;
+}
+float jfSpan(float L){
+  return jfR*1.35 + u_sway*jfR*1.5 + u_trail*.25*L*L/max(jfR, .05)*length(jfV.xz);
+}
+vec4 jfMap(vec3 p, float t, out float jo){      // nearest jelly; only those whose bounding sphere the ray is inside
+  vec4 best = vec4(1e9, 0., 0., 0.); jo = 0.;
+  float N = floor(u_count + .5);
+  for(int i = 0; i < 7; i++){
+    float j = float(i);
+    if(j >= N) break;
+    if(t < jfI[i].x){ best.x = min(best.x, jfI[i].x - t + 1e-3); continue; }   // not there yet: step to its sphere
+    if(t > jfI[i].y) continue;                                               // passed it
+    jfC = jfA[i].xyz; jfR = jfA[i].w; jfV = jfB[i].xyz; jfPh = jfB[i].w; jfH = jfR*u_bellH;
+    vec3 q = p - jfC;
+    float L = jfReach(), br = jfSpan(L);
+    float db = length(vec3(q.x, q.y - clamp(q.y, -L, jfH), q.z)) - br;   // capsule round the whole jelly
+    if(db > .15){ if(db < best.x){ best = vec4(db, 0., 0., 0.); jo = j; } continue; }
+    vec4 m = jfOne(q, j);
+    if(m.x < best.x){ best = m; jo = j; }
+  }
+  return best;
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float oa = T*floor(u_orbit + .5);
+  vec3 ro = vec3(sin(oa)*u_camDist, u_camY, -cos(oa)*u_camDist), ta = vec3(0., -.3*u_size*u_tentLen*.3, 0.);
+  vec3 ww = normalize(ta - ro), uu = normalize(cross(vec3(0., 1., 0.), ww)), vv = cross(ww, uu);
+  vec3 rd = normalize(p.x*uu + p.y*vv + u_lens*ww);
+  vec3 bg = background(gl_FragCoord.xy/uRes), em = vec3(0.);
+  float N = floor(u_steps + .5), jo, t = 1e9, far = 0.;
+  for(int i = 0; i < 7; i++){                    // each jelly once: its data, and the ray's span through its bounding sphere
+    if(float(i) >= floor(u_count + .5)) break;
+    jfSet(float(i)); jfA[i] = vec4(jfC, jfR); jfB[i] = vec4(jfV, jfPh);
+    float L = jfReach(), rb = (jfR*u_bellH + L)*.5 + jfSpan(L) + 9./u_edge;
+    vec3 oc = ro - (jfC + vec3(0., (jfR*u_bellH - L)*.5, 0.));
+    float b = dot(oc, rd), h = b*b - dot(oc, oc) + rb*rb;
+    jfI[i] = h > 0. ? vec2(max(-b - sqrt(h), 0.), -b + sqrt(h)) : vec2(1e9, -1e9);
+    if(h > 0.){ t = min(t, jfI[i].x); far = max(far, jfI[i].y); }
+  }
+  t += hash12(gl_FragCoord.xy)*.8/u_edge;         // jittered start: coarse glow steps read as fine grain, not bands
+  for(int k = 0; k < 200; k++){
+    if(float(k) >= N || t > far) break;
+    vec3 pos = ro + rd*t;
+    vec4 m = jfMap(pos, t, jo);
+    float dt = max(abs(m.x)*.75, .8/u_edge + t*px*.5);   // about one step per glow falloff length
+    if(m.y > .5 && m.x*u_edge < 9.){            // near or inside tissue: gather its glow
+      float g = m.x < 0. ? 1. + u_body*3. : exp(-m.x*u_edge);
+      float jc = off + jo*u_colSpan;
+      vec3 c = m.y < 1.5 ? pal(jc)*(.35 + .65*u_body) + pal(jc + u_canalPos)*m.z
+             : m.y < 2.5 ? pal(jc + u_tentPos) : pal(jc + u_tentPos*.5)*1.2;
+      em += c*g*min(dt, .05)*exp(-max(t - u_camDist + u_depthSpread, 0.)*u_fog*2.);
+    }
+    t += dt;
+  }
+  vec3 col = bg + em*u_glow*5.;
+  // marine snow: three layers of drifting specks, falling whole cells per loop
+  if(u_snow > 0.){
+    for(int l = 0; l < 3; l++){
+      float L = float(l), cs = .1 + .09*L;
+      vec2 g = p/cs + vec2(0., uPhase*floor(u_snowFall + .5)*(L + 1.)), ci = floor(g), f = g - ci;
+      float h = hash12(ci + L*17.3);
+      if(h > .45) continue;
+      vec2 sp = .15 + .7*vec2(hash12(ci + L*17.3 + 1.7), hash12(ci + L*17.3 + 4.1)) + vec2(.1*sin(T + h*TAU*7.), 0.);
+      float r = .0025*u_snowSize*(1. + L)*(.5 + hash12(ci + 9.9)), d = length(f - sp)*cs;
+      col += mix(vec3(.75, .85, 1.), pal(off + .5), .35)*u_snow*(.25 + .3*L)*(1. - smoothstep(0., r + px, d));
+    }
+  }
+  return col;
+}`
+},
 };
 
