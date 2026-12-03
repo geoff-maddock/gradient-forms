@@ -3140,5 +3140,131 @@ vec3 image(vec2 pp){
   return mix(bg, col, smoothstep(0., pin*1.5, inside));
 }`
 },
+iridescent: {
+  name:'Iridescent film', kind:'2d', bg:true,
+  params:[
+    ['style','Mode: soap film · bubbles · oil slick · holo foil',0,3,1,0,I],
+    ['thick','Film thickness (nm)',50,1500,1,450], ['thickVar','Thickness swirl (nm)',0,900,1,280],
+    ['drain','Drain gradient (thinner at the top)',0,1,.01,.7], ['ior','Refractive index',1.1,2,.005,1.33],
+    ['tilt','Viewing angle',0,1.4,.01,.3],
+    ['scale','Swirl scale',.3,8,.01,2.6], ['warp','Swirl warp',0,2,.01,1.1],
+    ['flowCycles','Swirl cycles / loop',0,6,1,1,I], ['scrollCycles','Drain scroll (periods / loop)',-4,4,1,1,I],
+    ['bubbles','Bubbles',1,24,1,7,I], ['bubbleSize','Bubble size',.03,.5,.005,.2], ['sizeVar','Size variation',0,1,.01,.6],
+    ['orbit','Bubble drift',0,1.2,.01,.5], ['orbitCycles','Drift speed (most cycles / loop)',1,4,1,1,I], ['spin','Bubble spin turns / loop',-4,4,1,1,I],
+    ['oilCover','Oil coverage',0,1,.01,.55],
+    ['facets','Foil facets',2,60,.1,14], ['crinkle','Foil crinkle',0,1,.01,.6],
+    ['lightAngle','Light angle',-3.14,3.14,.01,.8], ['lightSpin','Light turns / loop',-4,4,1,0,I],
+    ['spec','Highlight',0,2,.01,.8], ['rim','Rim light (bubbles)',0,2,.01,.6], ['bright','Brightness',.2,3,.01,1],
+    ['colourMode','Colour: physical interference · palette',0,1,1,0,I], ['palSpan','Palette span (palette colour)',.1,4,.01,1],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{thick:'Shape', thickVar:'Shape', ior:'Shape', tilt:'Shape', bubbleSize:'Shape', orbit:'Animation', facets:'Shape', crinkle:'Shape',
+    lightAngle:'Colour & shading', bright:'Colour & shading'},
+  glsl: `
+// Iridescent film: thin-film interference, the shifting rainbow of soap bubbles, oil on water and
+// holographic foil. Light reflected from the top and bottom of a film a few hundred nanometres thick
+// interferes; the colour depends on the optical path 2·n·d·cos(θ) against each wavelength. Here a
+// spectrum of twelve wavelengths is summed to RGB (or, in palette mode, the path picks a palette
+// position). Soap film with draining bands (thin and black at the top), clusters of bubbles (sphere
+// normals, swirling film, rim light and window highlights), oil patches on dark water, or crinkled
+// holographic foil (a tilted facet per cell). Bubbles and oil add light, so Transparent lets them
+// float over other layers.
+// Seamless: the swirl evolves along a circle in noise space (whole cycles), the drain scrolls a field
+// that repeats vertically by whole periods, bubbles drift on whole-number Lissajous orbits and spin
+// whole turns, and the light turns whole turns.
+vec3 irSpec(float l){                         // a rough RGB response to wavelength l (nm)
+  return vec3(exp(-pow((l - 600.)/55., 2.)) + .35*exp(-pow((l - 430.)/30., 2.)), exp(-pow((l - 545.)/50., 2.)), exp(-pow((l - 455.)/35., 2.)));
+}
+vec3 irColour(float opd, float off){          // reflected colour for optical path difference opd (nm)
+  vec3 c = vec3(0.), w = vec3(0.);
+  for(int i = 0; i < 12; i++){
+    float l = 400. + float(i)*27.27, I = sin(PI*opd/l);
+    vec3 s = irSpec(l);
+    c += s*I*I; w += s;
+  }
+  c = c/w;                                    // averages to grey at large thickness, saturated colours at low orders
+  c = max(mix(vec3(dot(c, vec3(.333))), c, 1.35), 0.);
+  if(u_colourMode > .5) c = pal(off + opd/550.*u_palSpan)*(.25 + .9*dot(c, vec3(.333)));
+  return c;
+}
+float irPath(float d, float ci){              // 2·n·d·cos(θ inside the film), from the cosine of the incident angle
+  float st = (1. - ci*ci)/(u_ior*u_ior);
+  return 2.*u_ior*max(d, 0.)*sqrt(max(1. - st, 0.));
+}
+float irNoise(vec3 q){ return vnoise3(q)*.6 + vnoise3(q*2.03 + 7.1)*.28 + vnoise3(q*4.1 + 3.3)*.12; }
+// the swirl: warped noise on a cylinder, so it repeats every Pn down the frame and can scroll whole periods
+float irSwirl(vec2 q, vec3 fo){
+  vec2 w = vec2(irNoise(vec3(q*.7, 3.1) + fo), irNoise(vec3(q*.7, 8.3) + fo.yxz)) - .5;
+  q += w*u_warp*2.;
+  float Pn = 3.*u_scale, a = TAU*(q.y/Pn + uPhase*floor(u_scrollCycles + .5));
+  return irNoise(vec3(q.x, Pn/TAU*cos(a), Pn/TAU*sin(a)));
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;        // once, outside every branch
+  float st = floor(u_style + .5), fc = floor(u_flowCycles + .5), ar = uRes.x/uRes.y;
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 fo = vec3(cos(T*fc), sin(T*fc), 0.)*.8;   // the swirl's path through noise: a circle
+  float la = u_lightAngle + T*floor(u_lightSpin + .5);
+  vec3 L = normalize(vec3(cos(la), sin(la), 1.2)), H = normalize(L + vec3(0., 0., 1.));
+  vec3 bg = background(gl_FragCoord.xy/uRes), col = bg;
+  if(st < .5){                                  // soap film: fills the frame, thin (black) at the top, bands draining down
+    float n = irSwirl(p*u_scale, fo);
+    float d = u_thick + u_thickVar*(n - .5)*2. - u_drain*u_thick*(p.y*.5 + .2);
+    float ci = cos(u_tilt + (n - .5)*.4);
+    vec3 f = irColour(irPath(d, ci), off);
+    col = bg*.25 + f*u_bright*smoothstep(0., 60., d);   // under ~30 nm the film goes black
+    col += u_spec*.35*exp(-dot(p - L.xy*.6, p - L.xy*.6)*3.)*(.5 + f);
+  } else if(st < 1.5){                          // bubbles: spheres drifting on whole-cycle orbits
+    float N = floor(u_bubbles + .5), mf = floor(u_orbitCycles + .5), sp = T*floor(u_spin + .5);
+    for(int j = 0; j < 24; j++){
+      float i = float(j);
+      if(i >= N) break;
+      float h1 = hash11(i*7.13 + .5), h2 = hash11(i*3.71 + 9.1), h3 = hash11(i*5.37 + 2.3), h4 = hash11(i*1.93 + 4.7);
+      float fa = 1. + floor(h3*mf), fb = (1. + floor(h4*mf))*(h1 < .5 ? -1. : 1.);
+      vec2 c = (vec2(h1, h2)*2. - 1.)*vec2(ar*.75, .8) + u_orbit*.3*vec2(sin(T*fa + h2*TAU), sin(T*fb + h3*TAU));
+      float r = u_bubbleSize*(1. + u_sizeVar*(hash11(i*2.9 + 6.) - .5)*1.4);
+      vec2 v = (p - c)/r;
+      float l = length(v);
+      if(l > 1. + px/r*2.) continue;
+      float lc = min(l, .999), nz = sqrt(1. - lc*lc);
+      vec3 nn = vec3(v/max(l, 1e-6)*lc, nz);
+      vec3 sq = nn; sq.xz = rot(sp + h1*TAU)*sq.xz;    // the film swirls round the bubble as it spins
+      float n = irNoise(sq*u_scale*1.5 + fo + i*3.7);
+      float d = u_thick + u_thickVar*(n - .5)*2. - u_drain*u_thick*nn.y*.5;
+      vec3 f = irColour(irPath(d, nz), off + i*.07)*u_bright*mix(.3, 1., pow(1. - nz, 1.5));
+      f += u_rim*.6*exp(-(1. - l)*r/px*.35)*irColour(irPath(d*1.4, .2), off)*(1. - nz);
+      f += u_spec*(pow(max(dot(nn, H), 0.), 70.)*1.6 + pow(max(dot(nn, normalize(vec3(-H.xy, H.z))), 0.), 30.)*.25);
+      float cov = 1. - smoothstep(1. - px/r, 1., l);
+      col = col*(1. - cov*.12) + f*cov;
+    }
+  } else if(st < 2.5){                          // oil slick: patches of film on dark water, with ripples
+    vec2 q = p*u_scale;
+    float n = irSwirl(q, fo), m = irSwirl(q*.45 + 11.3, fo*.6);
+    float cover = smoothstep(1. - u_oilCover - .08, 1. - u_oilCover + .08, m);
+    float rip = irNoise(vec3(q*5., 1.7) + fo*2.) - .5;
+    float d = u_thick + u_thickVar*(n - .5)*2.;
+    vec3 f = irColour(irPath(d, cos(u_tilt + rip*.3)), off);
+    col = bg*(1. - cover*.35) + f*u_bright*cover*.85;
+    col += u_spec*.15*pow(clamp(rip*1.6 + .5 + L.x*.2, 0., 1.), 2.)*(.3 + cover);   // a soft sheen on the ripples
+  } else {                                      // holo foil: a tilted facet per cell, each catching a different colour
+    vec2 g = p*u_facets*.5, ce = floor(g), fr = g - ce, mc = vec2(0.);
+    float F1 = 9., F2 = 9.;
+    for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++){
+      vec2 o = vec2(float(x), float(y)), pt = o + vec2(hash12(ce + o), hash12(ce + o + 17.3)) - fr;
+      float dd = dot(pt, pt);
+      if(dd < F1){ F2 = F1; F1 = dd; mc = ce + o; } else if(dd < F2) F2 = dd;
+    }
+    vec2 tl = (vec2(hash12(mc + 5.1), hash12(mc + 9.7)) - .5)*u_crinkle*1.6;
+    vec3 nn = normalize(vec3(tl, 1.));
+    float n = irSwirl(p*u_scale, fo);
+    float d = u_thick*(1.2 + 1.4*dot(nn.xy, L.xy)) + u_thickVar*(n - .5);
+    vec3 f = irColour(irPath(d, nn.z), off + hash12(mc)*.2);
+    float dif = clamp(dot(nn, L), 0., 1.), edge = smoothstep(0., px*u_facets*1.5, sqrt(F2) - sqrt(F1));
+    col = mix(vec3(.45), f*u_bright, .8)*(.55 + .55*dif)*(.65 + .35*edge);
+    col += u_spec*pow(max(dot(nn, H), 0.), 40.);
+  }
+  return col;
+}`
+},
 };
 

@@ -312,6 +312,13 @@ const VARIANTS = {
     {n:'Band', p:{p:4,q:5,model:2,radius:.56,colourBy:0,triLines:1,lineW:.02,moveCycles:2}, pal:'retro', bg:'deep'},
     {n:'Triangle mosaic', p:{p:3,q:7,colourBy:1,depthStep:.06,lineW:.01,shade:.5,motion:1,rimFade:.3}, pal:'neon', bg:'clear'},
   ],
+  iridescent:[
+    {n:'Bubble cluster', p:{style:1,bubbles:7,bubbleSize:.22,thick:500,thickVar:300,rim:.8,spec:1}, bg:'clear'},
+    {n:'Oil slick', p:{style:2,ior:1.5,thick:600,thickVar:500,scale:2.6,warp:1.5,oilCover:.5,bright:.9}, bg:'black'},
+    {n:'Holo foil', p:{style:3,facets:14,crinkle:.7,thick:380,thickVar:120,lightSpin:1,spec:.6,bright:.9}, bg:'black'},
+    {n:'Palette film', p:{style:0,colourMode:1,palSpan:1.5,thick:600,thickVar:450,warp:1.2,drain:.3,flowCycles:2}, pal:'vapor', bg:'black'},
+    {n:'Foam', p:{style:1,bubbles:20,bubbleSize:.09,sizeVar:.8,orbit:.8,orbitCycles:2,thick:350,thickVar:250,rim:.5}, bg:'deep'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

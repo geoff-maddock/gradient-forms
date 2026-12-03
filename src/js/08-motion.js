@@ -396,6 +396,14 @@ const MOTION_DEFS = {
     'Wander view | p.viewX sin 1 .4; p.viewY sin 2 .3',
     'Motif breathe | p.motifSize sin 2 .1',
   ],
+  iridescent:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Thickness breathe | p.thick sin 2 60',
+    'Light sweep | p.lightAngle sin 1 .8',
+    'Tilt sway | p.tilt sin 1 .2',
+    'Warp sway | p.warp sin 2 .3',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

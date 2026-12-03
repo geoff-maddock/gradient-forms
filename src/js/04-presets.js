@@ -285,4 +285,10 @@ const PRESETS = [
   g:{loop:8,palCycles:0,palScale:1,grain:.015,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#1d3557','#457b9d','#f1faee','#e63946','#a8dadc']},
   bg:{mode:0,c0:'#0b0d17',c1:'#05060a',shift:0,cycles:0}},
+ {name:'Soap film', scene:'iridescent',
+  p:{style:0,thick:450,thickVar:280,drain:.7,ior:1.33,tilt:.3,scale:2.6,warp:1.1,flowCycles:1,scrollCycles:1,bubbles:7,bubbleSize:.2,sizeVar:.6,orbit:.5,orbitCycles:1,spin:1,
+     oilCover:.55,facets:14,crinkle:.6,lightAngle:.8,lightSpin:0,spec:.8,rim:.6,bright:1,colourMode:0,palSpan:1,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:.01,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#ff006e','#8338ec','#3a86ff','#06d6a0','#ffbe0b']},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];
