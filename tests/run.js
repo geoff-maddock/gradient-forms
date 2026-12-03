@@ -1513,6 +1513,44 @@ section('metaballs');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'metaballs')), 'a starter scene uses Metaballs');
 }
 
+section('fractal');
+{
+  const sc = R.SCENES.fractal, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'mode')).join() === 'kaleidoscopic IFS,Mandelbox', 'fractals: kaleidoscopic IFS and Mandelbox');
+  ok(sc.group === 'forms' && sc.bg === true, 'listed with the 3D forms; an optional (transparent) background');
+  ok(['folds', 'scale', 'offX', 'rotA', 'rotB', 'iters', 'morph'].every(id => sc.params.some(d => d[0] === id)), 'fold count, scale, offset, rotation per iteration, iterations, morph');
+  for (const id of ['speed', 'swayCycles', 'roll', 'twist', 'morphCycles', 'flow', 'folds', 'iters', 'steps']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  // seamless: the camera flies whole lattice periods per loop; path, twist and morph repeat on that loop
+  ok(/float zc = uPhase\*sp\*2\.\*ffP/.test(g) && /ffD = max\(sp, 1\.\)\*2\.\*ffP/.test(g), 'the camera flies a whole number of lattice periods per loop');
+  ok(/TAU\*z\/ffD\*floor\(u_swayCycles/.test(g) && /TAU\*floor\(u_twist \+ \.5\)\*w\.z\/ffD/.test(g), 'the path sway and the twist repeat over the loop length');
+  ok(/sin\(T\*mc\)/.test(g) && /cos\(T\*mc\)/.test(g), 'the fold angles morph in whole cycles');
+  // the mirrored lattice is continuous (no seams) and repeats every 2 × cell
+  const tri = (x, P) => Math.abs((((x + P) % (2 * P)) + 2 * P) % (2 * P) - P);
+  ok(/abs\(mod\(q \+ vec3\(u_shiftX, u_shiftY, 0\.\) \+ ffP, 2\.\*ffP\) - ffP\)/.test(g), 'space folds into a mirrored lattice');
+  let maxJump = 0;
+  for (let x = -9; x < 9; x += .001) maxJump = Math.max(maxJump, Math.abs(tri(x + .001, 2) - tri(x, 2)));
+  ok(maxJump < .0011 && Math.abs(tri(1.3, 2) - tri(1.3 + 4 * 5, 2)) < 1e-9, 'the mirrored lattice has no jumps and repeats every two cells');
+  // the path at the loop's end meets the start, for any speed and sway cycles
+  const path = (z, D, k) => [Math.sin(2 * Math.PI * z / D * k), .6 * Math.sin(2 * 2 * Math.PI * z / D * k + 1.3)];
+  let worst = 0;
+  for (const sp of [1, 2, 5, 16]) for (const k of [1, 3, 6]) { const D = sp * 2 * 1.7; for (const z of [0, .4, 2.2]) { const a = path(z, D, k), b = path(z + D, D, k); worst = Math.max(worst, Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); } }
+  ok(worst < 1e-9, 'the flight path repeats exactly after one loop');
+  ok(/f\.x = max\(f\.x, u_tunnel - rr\)/.test(g), 'a tunnel is carved round the flight path');
+  ok(/exp\(-m\.x\*u_glowTight/.test(g) && /1\.\/\(1\. \+ u_ao\*i/.test(g) && /exp\(-hit\*u_fog\)/.test(g), 'glow along near misses, occlusion from the step count, fog');
+  ok(!/SCENE_BG/.test(g) && /background\(gl_FragCoord\.xy\/uRes\)/.test(g), 'fog fades to the background, so Transparent works');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.fractal.length === 6 && R.MOTION_DEFS.fractal.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.fractal.map(p => p.p.mode)).size === 2 && new Set(R.BANKS.fractal.map(p => p.p.foldType)).size === 3, 'the presets cover both fractals and all three fold types');
+  ok(R.BANKS.fractal.some(p => p.p.folds > 1), 'a preset uses the kaleidoscope folds');
+  ok(R.BANKS.fractal.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fractal')), 'a starter scene uses the Fractal flythrough');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

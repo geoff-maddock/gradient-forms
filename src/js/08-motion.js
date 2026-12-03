@@ -364,6 +364,14 @@ const MOTION_DEFS = {
     'Colour drift | p.offset ramp 1 1',
     'Spread swell | p.spreadX sin 1 .15; p.spreadY sin 2 .1',
   ],
+  fractal:[
+    'Barrel roll | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Fold sway | p.rotA sin 1 .25; p.rotB sin 2 .15',
+    'Colour drift | p.offset ramp 1 1',
+    'Breathe | p.size sin 2 .05',
+    'Fog pulse | p.fog sin 2 .06; p.glow sin 2 .3',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

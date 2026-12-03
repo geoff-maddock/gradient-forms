@@ -266,4 +266,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.015,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#ff3d00','#ff9100','#ffd600','#ff1744','#d500f9']},
   bg:{mode:0,c0:'#2a0a3d',c1:'#07020d',shift:0,cycles:0}},
+ {name:'Endless fold', scene:'fractal',
+  p:{mode:0,foldType:0,iters:8,scale:2,offX:1,offY:1,offZ:1,rotA:.3,rotB:.15,endShape:0,endSize:1,mbScale:-1.8,mbMinR:.5,size:1,cell:1.5,folds:1,
+     tunnel:.35,shiftX:0,shiftY:0,speed:2,sway:.3,swayCycles:1,roll:0,bank:.5,twist:0,morph:.25,morphCycles:1,lens:1.3,steps:110,stepF:.8,far:16,
+     colourBy:0,trapScale:1.1,offset:0,flow:0,spec:.5,rim:.4,ao:.7,fog:.12,glow:.6,glowTight:20,glowPos:.5},
+  g:{loop:16,palCycles:0,palScale:1,grain:.015,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#0d1b2a','#1b998b','#f4d35e','#ee964b','#f95738']},
+  bg:{mode:0,c0:'#05070d',c1:'#000',shift:0,cycles:0}},
 ];

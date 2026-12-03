@@ -284,6 +284,13 @@ const VARIANTS = {
     {n:'Topography', p:{style:3,bandGap:.3,count:8,size:.18,lineW:.006,glow:0,colStep:.12}, pal:['#264653','#2a9d8f','#e9c46a','#f4a261','#e76f51'], bg:'ink'},
     {n:'Plasma glow', p:{style:4,count:14,size:.07,glow:.7,maxFreq:3,colStep:.06,spin:1}, pal:'vapor', bg:'black'},
   ],
+  fractal:[
+    {n:'Mandelbox drift', p:{mode:1,mbScale:3,mbMinR:.5,iters:12,size:.9,cell:2.4,tunnel:.2,trapScale:2.5,rotA:0,rotB:0,morph:.15,glow:.4,fog:.15}, pal:['#03045e','#0077b6','#00b4d8','#90e0ef','#caf0f8'], bg:'black'},
+    {n:'Sierpinski halls', p:{foldType:1,scale:2,offX:1,offY:1,offZ:1,rotA:.1,rotB:.05,iters:9,endSize:.8,colourBy:1,trapScale:.9,speed:3,ao:.35,spec:.8}, pal:['#5c6b8a','#b8c4dc','#f8f9fb','#ef233c','#ffb703'], bg:'ink'},
+    {n:'Mirror temple', p:{foldType:2,folds:6,scale:2.2,rotA:.5,rotB:.2,offX:1.2,offY:.8,offZ:1,tunnel:.5,roll:1,colourBy:2,trapScale:.8}, pal:'retro', bg:'deep'},
+    {n:'Neon wireframe', p:{endShape:1,endSize:.35,glow:1.2,glowTight:16,spec:.2,rim:1,fog:.2,trapScale:1.5,speed:4,twist:1}, pal:'neon', bg:'clear'},
+    {n:'Bone cathedral', p:{scale:2.4,offX:1.3,offY:1.1,offZ:.9,rotA:.2,rotB:.4,fog:.18,glow:0,ao:1,spec:.8,trapScale:.3,folds:4}, pal:['#3d2b1f','#a68a64','#e6d5b8','#fff8e7'], bg:'white'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
