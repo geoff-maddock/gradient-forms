@@ -249,6 +249,13 @@ const VARIANTS = {
     {n:'Multi-scale', p:{style:3,scale:.4,depth:3,subdiv:.5,lineW:.17,fill:1,fillPos:.5,colSpan:0,glow:0}, pal:['#111111','#f4f1ea'], bg:'white'},
     {n:'Beat flips', p:{style:0,scale:.1,lineW:.08,onBeat:1,beats:16,flips:4,flipDur:.2,colSpan:1,flow:2,glow:.6}, pal:'neon', bg:'clear'},
   ],
+  maw:[
+    {n:'Full eversion', p:{evert:1,cupRest:.6,tongue:1.1,swallow:.4,headTilt:.6,innerSize:1}},
+    {n:'Snap', p:{snap:1,beats:4,cupRest:.45,dripCycles:4,writhe:.8,glow:1,teeth:7,toothLen:.17}},
+    {n:'Bone orchid', p:{petals:9,curl:1.6,teeth:10,veins:.35,sss:.5,glow:0,bulb:.018,wet:.35,fleshPos:.1,veinPos:.6,throatPos:.6,ciliaPos:.35,innerPos:.15,stemPos:.6}, pal:['#f4efe4','#d8cfbf','#8e877c','#3b3833','#bfb6a6'], bg:'white'},
+    {n:'Bioluminescent', p:{glow:1.6,veins:1,light:.3,fleshPos:.12,veinPos:.4,ciliaPos:.42,innerPos:.66,throatPos:.02,stemPos:.15,cilia:20,pulseCycles:3}, pal:['#05030a','#1b0b3a','#00f5d4','#7b2cbf','#ff4fd8','#b8fff0'], bg:'black'},
+    {n:'Abyss', p:{headTilt:1.5,cupRest:1.05,throatR:.34,throatDepth:1.6,innerDepth:.75,innerSize:.9,cilia:18,ciliaLen:.26,swallowCycles:3,innerSpin:-2,nod:.04,glow:1.1}, g:{zoom:1.6,elev:.45}, bg:'black'},
+  ],
   lissajous:[
     {n:'Spirograph', p:{mode:1,ring:9,wheel:4,pen:.9,size:.48,stretch:1,phaseCycles:1,spin:1,colSpan:1,lineW:.004,glow:.25,detail:12}, pal:['#ff006e','#fb5607','#ffbe0b','#3a86ff','#8338ec']},
     {n:'Harmonograph', p:{mode:2,a:2,b:3,decay:.55,detune:.012,swings:18,size:.5,stretch:1,phaseCycles:1,lineW:.003,glow:.15,colSpan:1.2,detail:22}, pal:['#f4f1ea','#9ad1d4','#3e7cb1'], bg:'ink'},

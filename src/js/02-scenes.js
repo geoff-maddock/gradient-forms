@@ -2354,5 +2354,215 @@ vec3 image(vec2 p){
   return col + glow;
 }`
 },
+maw: {
+  name:'Maw', kind:'3d', custom:true, steps:220, step:.6,
+  cam:{dist:4.4, fov:2.0, target:[0,.35,0]},
+  params:[
+    ['petals','Lip petals',4,16,1,6,I], ['petalLen','Petal length',.3,1.3,.005,.62], ['petalWid','Petal width',.08,.5,.005,.3],
+    ['petalThk','Petal thickness',.03,.2,.002,.09], ['curl','Petal scoop (sides curl up)',0,3,.01,1.6],
+    ['teeth','Teeth per edge',0,12,1,5,I], ['toothLen','Tooth length',.01,.25,.002,.15], ['toothW','Tooth width',.005,.06,.001,.03],
+    ['throatR','Throat radius',.08,.4,.002,.25], ['throatDepth','Throat depth',.3,2,.01,1.2], ['wall','Throat wall',.01,.08,.001,.03],
+    ['ribs','Throat ribs',0,24,1,10,I], ['ribAmp','Rib depth',0,.4,.005,.1],
+    ['cilia','Cilia',0,32,1,12,I], ['ciliaLen','Cilia length',.05,.8,.005,.32], ['ciliaThk','Cilia thickness',.004,.04,.001,.011], ['bulb','Cilia bulbs',0,.08,.001,.03],
+    ['innerBloom','Bloom inside the throat',0,1,1,1,B], ['innerPetals','Inner bloom petals',5,24,1,11,I],
+    ['innerSize','Inner bloom size (share of throat)',.3,1.6,.01,.8], ['innerDepth','Inner bloom depth (share of throat)',0,1,.01,.6],
+    ['dripSize','Drips',0,.05,.001,.02],
+    ['headY','Head height',-.5,1.5,.01,.7], ['headTilt','Head tilt to camera',-1.6,1.6,.01,.95],
+    ['stemThk','Stem thickness',.02,.16,.001,.07], ['stemWave','Stem curve',0,.7,.005,.25],
+    ['evert','Turn inside out',0,1,.01,0], ['evertCycles','Inside-out cycles / loop',1,4,1,1,I],
+    ['cupRest','Jaw at rest (higher = more closed)',-.6,1.5,.01,.75], ['tongue','Tongue reach when inside out',0,2,.01,1],
+    ['breathe','Breathing',0,.6,.005,.12], ['breatheCycles','Breaths / loop',0,8,1,2,I],
+    ['swallow','Swallowing',0,1,.01,.6], ['swallowCycles','Swallow waves / loop',0,8,1,2,I],
+    ['writhe','Cilia writhe',0,1,.01,.5], ['writheCycles','Writhe cycles / loop',0,8,1,1,I],
+    ['dripCycles','Drip cycles / loop',1,8,1,2,I], ['spinCycles','Spin cycles / loop',-4,4,1,0,I],
+    ['innerSpin','Inner bloom spin cycles / loop',-6,6,1,-1,I], ['swayCycles','Sway cycles / loop',0,6,1,1,I],
+    ['nod','Nod amount',0,.6,.005,.12], ['nodCycles','Nod cycles / loop',0,8,1,1,I],
+    ['snap','Snap shut on the beat',0,1,.01,0], ['beats','Beats / loop',1,32,1,4,I], ['kickDecay','Beat decay',1,20,.1,7],
+    ['glow','Glow',0,3,.01,.7], ['glowFall','Glow tightness',3,40,.5,14],
+    ['sss','Translucency',0,2,.01,.8], ['wet','Wetness (gloss)',0,2,.01,.8],
+    ['fres','Facing ratio → colour',-3,3,.01,.3], ['fleshPos','Flesh colour (palette pos)',0,1,.005,.2],
+    ['veins','Vein strength',0,1,.01,.6], ['veinPos','Vein colour (palette pos)',0,1,.005,.03], ['pulseCycles','Vein pulse cycles / loop',0,8,1,2,I],
+    ['throatPos','Throat colour (palette pos)',0,1,.005,0], ['ciliaPos','Cilia colour (palette pos)',0,1,.005,.66],
+    ['innerPos','Inner bloom colour (palette pos)',0,1,.005,.72], ['stemPos','Stem colour (palette pos)',0,1,.005,.1],
+    ['light','Shading',0,1,.01,.55],
+  ],
+  groups:{evert:'Animation', cupRest:'Animation', tongue:'Animation', breathe:'Animation', swallow:'Animation', writhe:'Animation', nod:'Animation',
+    snap:'Beat', beats:'Beat', kickDecay:'Beat', sss:'Glow & effects', wet:'Glow & effects', veins:'Colour & shading', light:'Colour & shading'},
+  glsl: HEAD_LIB + `
+// Maw: a carnivorous bloom. Lip petals, scooped and toothed along their edges, ring a ribbed throat
+// that sinks into a gourd-shaped pod on the stem; rings of muscle travel down it (swallowing), a
+// ring of cilia with glowing bulbs writhes at its rim, beads of fluid run down the petal veins and
+// drip off the tips, and deep in the throat a second, smaller bloom turns the other way. Turn
+// inside out folds the petals back past flat until they wrap the stem, while the throat pushes the
+// inner bloom up on a tongue into the light, where it opens; then everything draws back in. Snap
+// shuts the jaws on the beat. Seamless: the eversion, breathing, swallowing, writhing, drips, vein
+// pulse, spin, sway and nod are all whole numbers of cycles per loop.
+#define CUSTOM_SHADE
+#define SCENE_GLOW
+#define FAR 12.
+float gGlowD = 1e9;
+vec3 gLP = vec3(0.);      // petal-local position of the last petal hit (veins)
+float mwKick(){ return exp(-fract(uPhase*floor(u_beats + .5))*u_kickDecay); }
+float mwSway(float y){ return u_stemWave*sin(y*1.3 + T*floor(u_swayCycles + .5) + .7)*smoothstep(-2.8, .9, y); }
+// throat radius at depth s (0 = rim, 1 = bottom) and angle a: a gourd that swells, then narrows,
+// with swallowing rings travelling down and ribs round it
+float mwThroatR(float s, float a){
+  float r = u_throatR*(1. + .45*sin(PI*clamp(s, 0., 1.)));
+  r *= 1. - u_swallow*.3*pow(.5 + .5*cos(TAU*(s*2. - uPhase*floor(u_swallowCycles + .5))), 3.);
+  return r*(1. + u_ribAmp*.5*cos(a*floor(u_ribs + .5)));
+}
+// the stem's centre line (x, z) at height y: it sways below and bends to meet the pod at PB
+vec2 mwStem(float y, vec3 PB){
+  float bl = smoothstep(PB.y - 1.2, PB.y, y);
+  return vec2(mwSway(y)*(1. - bl) + PB.x*bl, PB.z*bl);
+}
+vec3 map(vec3 p){
+  gGlowD = 1e9;
+  float ev = u_evert*(.5 - .5*cos(T*floor(u_evertCycles + .5))), kick = mwKick();
+  float tilt = u_headTilt + u_nod*sin(T*floor(u_nodCycles + .5));
+  vec3 H = vec3(0., u_headY, 0.), q = p - H;
+  q.yz = rot(tilt)*q.yz;
+  q.xz = rot(T*floor(u_spinCycles + .5))*q.xz;
+  float D = u_throatDepth*(1. - .4*ev), r = length(q.xz), a = atan(q.z, q.x), lq = length(q);
+  vec3 res = vec3(1e9, 0., 0.);
+  // lip petals, with teeth along both edges and drips running down to the tips
+  float L = u_petalLen, W = u_petalWid, Tk = u_petalThk, N = floor(u_petals + .5), R0 = u_throatR*.85;
+  float cup = mix(u_cupRest, -1.35, ev) + u_breathe*sin(T*floor(u_breatheCycles + .5));
+  cup = mix(cup, 1.5, u_snap*kick);
+  float Rp = R0 + L + Tk + u_toothLen + .06;
+  if(lq > Rp + .1) res.x = lq - Rp;
+  else {
+    float sec = TAU/N, id0 = floor(a/sec + .5), nT = floor(u_teeth + .5);
+    for(int k = -1; k <= 1; k++){
+      float id = id0 + float(k), pid = mod(id, N), la = a - id*sec;
+      vec3 lp = vec3(r*cos(la) - R0, q.y, r*sin(la));
+      lp.xy = rot(cup)*lp.xy;
+      lp.x -= L*.5;
+      lp.y -= u_curl*lp.z*lp.z;                // scooped: the sides curl up
+      float d = sdEllipsoid(lp, vec3(L*.5, Tk, W));
+      if(d < res.x){ res = vec3(d, lp.x/L + .5, 0.); gLP = lp; }
+      if(nT > .5){                             // teeth on the inner rim, leaning in toward the mouth, longest mid-petal
+        float sp = L/(nT + 1.), xi = clamp(floor((lp.x + L*.5)/sp + .5), 1., nT), xc = xi*sp - L*.5;
+        float we = W*sqrt(max(1. - 4.*xc*xc/(L*L), 0.)), tl = u_toothLen*(.4 + .6*we/W);
+        vec3 bp = vec3(xc, Tk*.2, we - u_toothW*.8);
+        float dt = sdTaper(vec3(lp.x, lp.y, abs(lp.z)), bp, bp + vec3(-tl*.25, tl, -tl*.45), u_toothW, .0015);
+        if(dt < res.x) res = vec3(dt, xi/nT, 1.);
+      }
+      if(u_dripSize > 0.){                     // a bead runs base to tip, then falls off
+        float f = fract(uPhase*floor(u_dripCycles + .5) + hash11(pid*7.31 + 2.)), xb = (f*1.15 - .5)*L;
+        float ys = Tk*sqrt(max(1. - 4.*xb*xb/(L*L), 0.)) + u_dripSize*.7 - pow(max(xb - L*.5, 0.)/(.15*L), 2.)*L*.3;
+        float rad = u_dripSize*smoothstep(0., .1, f)*(1. - smoothstep(.9, 1., f));
+        float dd = sdEllipsoid(lp - vec3(xb, ys, 0.), vec3(1.5, 1., 1.)*max(rad, 1e-4));
+        if(dd < res.x) res = vec3(dd, f, 7.);
+      }
+    }
+  }
+  // the throat: a hollow, ribbed gourd, open at the rim and closed at the bottom
+  float Rt = u_throatR*1.5*(1. + u_ribAmp*.5) + u_wall;
+  if(r > Rt + .1 || q.y > .2 || q.y < -D - Rt - .1) res.x = min(res.x, max(r - Rt, max(q.y - .1, -q.y - D - Rt)));
+  else {
+    float dw = max(abs(r - mwThroatR(-q.y/D, a)) - u_wall, q.y);
+    float rb = mwThroatR(1., a);
+    float db = abs(sdEllipsoid(q + vec3(0., D, 0.), vec3(rb, rb*.9, rb))) - u_wall;
+    dw = min(max(dw, -q.y - D), max(db, q.y + D));
+    if(dw < res.x) res = vec3(dw, clamp(-q.y/D, 0., 1.2), 2.);
+  }
+  // cilia round the rim: two-segment stalks with bulbs, staggered writhing; they splay when everted
+  float NC = floor(u_cilia + .5), Lc = u_ciliaLen*1.25;
+  vec3 qc = q - vec3(0., Lc*.4, 0.);
+  if(NC > .5){
+    float Rc = u_throatR + Lc + u_bulb + .05;
+    if(length(qc) > Rc + .1) res.x = min(res.x, length(qc) - Rc);
+    else {
+      float sec = TAU/NC, id0 = floor(a/sec + .5), wc = floor(u_writheCycles + .5);
+      for(int k = -1; k <= 1; k++){
+        float id = id0 + float(k), cid = mod(id, NC), la = a - id*sec;
+        vec3 lp = vec3(r*cos(la), q.y, r*sin(la));
+        float ph = T*wc + cid*2.39996, len = u_ciliaLen*(.75 + .5*hash11(cid*3.7 + 1.));
+        vec3 B = vec3(u_throatR*.8, -.04, 0.);
+        vec3 M = B + vec3((-.12 + .3*ev)*len, .55*len, u_writhe*.12*len*sin(ph));
+        vec3 Tp = B + vec3((-.05 + .8*ev)*len + u_writhe*.15*len*cos(ph + 1.), len*(1. - .4*ev), u_writhe*.3*len*sin(ph + .8));
+        float dc = min(sdTaper(lp, B, M, u_ciliaThk, u_ciliaThk*.75), sdTaper(lp, M, Tp, u_ciliaThk*.75, u_ciliaThk*.5));
+        float dbl = length(lp - Tp) - u_bulb*(1. + .5*kick);
+        if(dc < res.x) res = vec3(dc, .5, 3.);
+        if(u_bulb > 0.){ if(dbl < res.x) res = vec3(dbl, cid/NC, 4.); gGlowD = min(gGlowD, dbl); }
+      }
+    }
+  }
+  // the bloom inside the throat, on a tongue that pushes it out into the light when everted
+  if(u_innerBloom > .5){
+    float yIn = mix(-D*u_innerDepth, u_tongue*.5, ev), sc = u_innerSize*u_throatR*(1. + ev);
+    float dT = sdTaper(q, vec3(0., -D*.95, 0.), vec3(0., yIn, 0.), u_throatR*.3, u_throatR*.18);
+    if(dT < res.x) res = vec3(dT, clamp((q.y + D)/(yIn + D + 1e-3), 0., 1.), 6.);
+    vec3 qi = q - vec3(0., yIn, 0.);
+    float Ri = sc*1.45 + .05;
+    if(length(qi) > Ri + .1) res.x = min(res.x, length(qi) - Ri);
+    else {
+      qi.xz = rot(T*floor(u_innerSpin + .5))*qi.xz;
+      float cupI = mix(.9, -.35, ev) + u_breathe*.5*sin(T*floor(u_breatheCycles + .5) + 1.5);
+      float di = petalRing(qi, floor(u_innerPetals + .5), sc*.3, sc, sc*.35, sc*.08 + .006, cupI);
+      if(di < res.x) res = vec3(di, length(qi.xz)/sc, 5.);
+      float dp = length(qi - vec3(0., sc*.08, 0.)) - sc*.22;   // a glowing pistil
+      if(dp < res.x) res = vec3(dp, 1., 9.);
+      gGlowD = min(gGlowD, dp);
+    }
+  }
+  // the stem, bending up to meet the bottom of the pod
+  vec2 pb = rot(-tilt)*vec2(-D - u_throatR*.6, 0.);
+  vec3 PB = H + vec3(0., pb.x, pb.y);
+  vec2 sc0 = mwStem(p.y, PB), sl = (mwStem(p.y + .01, PB) - mwStem(p.y - .01, PB))/.02;
+  float ds = max(length(p.xz - sc0)/sqrt(1. + dot(sl, sl)) - u_stemThk, p.y - PB.y);
+  if(ds < res.x) res = vec3(ds, PB.y - p.y, 8.);
+  return res;
+}
+float sceneGlowFall(){ return u_glowFall; }
+vec3 sceneGlowColor(){ return pal(u_ciliaPos + .08 + uPhase*uPalCycles)*u_glow; }
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  float id = m.z, fr = 1. - abs(dot(n, rd)), cyc = uPhase*uPalCycles;
+  vec3 Ld = normalize(vec3(.4, .8, .5)), col, emis = vec3(0.);
+  float gloss = 1.;
+  if(id < .5){                                 // petal flesh, veins and a pulse running toward the throat
+    float along = m.y, W = u_petalWid;
+    float side = 1. - smoothstep(0., .12, abs(fract(gLP.z/W*3. + .5 + .08*sin(along*9.)) - .5));
+    float vm = max(side*.7, exp(-abs(gLP.z)/(.05*W)));
+    float pulse = pow(.5 + .5*cos(TAU*(along*2. + uPhase*floor(u_pulseCycles + .5))), 4.);
+    col = mix(pal(u_fleshPos + fr*u_fres + smoothstep(.1, 1., along)*.28 + cyc), pal(u_veinPos + cyc), u_veins*vm*(.55 + .45*pulse));
+    emis = pal(u_veinPos + cyc)*u_veins*vm*pulse*u_glow*.3;
+  } else if(id < 1.5){                         // teeth: bone, faintly tinted
+    col = mix(vec3(.93, .9, .82), pal(u_fleshPos + .1 + cyc), .15); gloss = 1.4;
+  } else if(id < 2.5){                         // throat: darker the deeper it goes
+    col = pal(u_throatPos + m.y*.35 + fr*u_fres*.3 + cyc)*(1. - .75*smoothstep(0., 1., m.y));
+  } else if(id < 3.5){
+    col = pal(u_ciliaPos + cyc)*.8;
+  } else if(id < 4.5){                         // bulbs glow
+    col = pal(u_ciliaPos + .08 + m.y*.2 + cyc); emis = col*(1. + .8*mwKick());
+  } else if(id < 5.5){
+    col = pal(u_innerPos + m.y*.3 + fr*u_fres*.5 + cyc); emis = col*.25;
+  } else if(id < 6.5){
+    col = pal(u_throatPos + .1 + m.y*.2 + cyc);
+  } else if(id < 7.5){                         // drips: glossy fluid
+    col = mix(pal(u_fleshPos + .3 + cyc), vec3(1.), .3); gloss = 2.;
+  } else if(id < 8.5){
+    col = pal(u_stemPos + m.y*.06 + cyc);
+  } else {
+    col = pal(u_innerPos + .15 + cyc); emis = col*1.5;
+  }
+  float dif = clamp(dot(n, Ld), 0., 1.);
+  col *= mix(1., .35 + .8*dif, u_light);
+  if(uAO > 0.){
+    float ao = .5*clamp(map(p + n*.04).x/.04, 0., 1.) + .5*clamp(map(p + n*.12).x/.12, 0., 1.);
+    col *= mix(1., ao, uAO);
+  }
+  // translucency: thin flesh lets the light through (a point a little inside is near the far side)
+  float thin = clamp(1. + map(p - n*.06).x/.06, 0., 1.);
+  vec3 sssC = pal(u_fleshPos + .1 + cyc);
+  col += sssC*u_sss*thin*(.25 + .75*pow(clamp(dot(rd, Ld)*.5 + .5, 0., 1.), 2.))*.6;
+  col += pow(fr, 3.)*u_sss*.35*pal(u_veinPos + cyc);
+  // wet: a tight highlight and a softer second one from below
+  vec3 rf = reflect(rd, n);
+  col += u_wet*gloss*(pow(clamp(dot(rf, Ld), 0., 1.), 60.)*.9 + pow(clamp(dot(rf, normalize(vec3(-.6, -.2, .7))), 0., 1.), 20.)*.15);
+  return col + emis;
+}`
+},
 };
 
