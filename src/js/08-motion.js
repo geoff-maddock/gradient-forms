@@ -356,6 +356,14 @@ const MOTION_DEFS = {
     'Colour drift | p.offset ramp 1 1',
     'Jitter sway | p.jitter sin 1 .2; p.move sin 2 .2',
   ],
+  metaballs:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Breathe | p.size sin 2 .03',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Threshold sway | p.thresh sin 1 .25',
+    'Colour drift | p.offset ramp 1 1',
+    'Spread swell | p.spreadX sin 1 .15; p.spreadY sin 2 .1',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

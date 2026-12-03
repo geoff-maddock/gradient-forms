@@ -1487,6 +1487,32 @@ section('voronoi');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'voronoi')), 'a starter scene uses Voronoi cells');
 }
 
+/* Metaballs visualizer (#66) */
+section('metaballs');
+{
+  const sc = R.SCENES.metaballs, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'flat fill,glossy,outline,contour bands,glow', 'styles: flat fill, glossy, outline, contour bands, glow');
+  ok(['count', 'size', 'sizeVar', 'thresh', 'soft'].every(id => sc.params.some(d => d[0] === id)) && sc.bg === true, 'ball count, sizes, threshold, softness; an optional (transparent) background');
+  for (const id of ['maxFreq', 'spin', 'wobbleCycles', 'flow']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  // seamless: Lissajous orbits with whole-number frequencies
+  ok(/fa = 1\. \+ floor\(h1\*mf\)/.test(g) && /sin\(T\*fa \+ h3\*TAU\)/.test(g) && /sin\(T\*fb \+ h5\*TAU\)/.test(g), 'each ball follows a Lissajous orbit with whole-number frequencies');
+  ok(/w = r\*r\/den/.test(g) && /den = dot\(v, v\) \+ \.3\*r\*r/.test(g), 'the field has a softened core: no spike at a ball\'s centre');
+  ok(/de = \(f - thr\)\/gl/.test(g), 'the edge is antialiased from the field\'s gradient (distance to the surface)');
+  // the softened field is finite and smooth at a ball's centre, and crosses threshold 1 inside the ball's radius
+  const field = (d, r) => r * r / (d * d + .3 * r * r);
+  ok(field(0, .2) < 4 && field(0, .2) > 3 && Math.abs(field(.2 * Math.sqrt(.7), .2) - 1) < 1e-9, 'one ball crosses threshold 1 at 0.84 of its radius, peaking at 3.3');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.metaballs.length === 6 && R.MOTION_DEFS.metaballs.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.metaballs.map(p => p.p.style)).size === 5, 'the presets cover all five styles');
+  ok(R.BANKS.metaballs.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'metaballs')), 'a starter scene uses Metaballs');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
