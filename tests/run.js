@@ -891,7 +891,7 @@ section('effect layers');
   const lib = script.slice(script.indexOf('const FX_LIB'), script.indexOf('const isFx'));
   ok(/uniform sampler2D uSrc/.test(lib) && /1\. - abs\(1\. - mod\(st, 2\.\)\)/.test(lib), 'effects sample the stack, mirrored outside the frame so warps show no edge');
   ok(/sc\.kind==='fx'\) return PRELUDE \+ uni \+ FX_LIB/.test(fnSource('buildSource')), 'effect shaders get the stack sampler');
-  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ FX_SRC = null; FX_PREV = null; FX_DT = 0; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
+  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
   const raw = fnSource('drawSceneRaw');
   ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
@@ -2149,6 +2149,67 @@ section('more effect layers');
   const s0 = sob(() => .4, .01), sx = sob((x, y) => x * 10, .01), sy = sob((x, y) => y * 10, .01);
   ok(Math.hypot(...s0) < 1e-12 && Math.abs(sx[0] - .8) < 1e-9 && Math.abs(sx[1]) < 1e-12 && Math.abs(sy[1] - .8) < 1e-9, 'flat areas have no edge, and a ramp\'s edge points along it');
   ok(/float r = u_width\*2\.\/uRes\.y;/.test(eg), 'line width is measured in screen pixels');
+}
+
+section('strobe');
+{
+  const sc = R.SCENES.strobe, g = sc.glsl;
+  ok(sc.kind === '2d' && sc.bg === true && sc.strobe === true, 'a 2D scene over an optional (transparent) background, flagged for the safety plumbing');
+  for (const id of ['mode', 'flashes', 'duty', 'decay', 'swing', 'accentEvery', 'colourMode', 'colours', 'split', 'splitCount', 'flow']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every control sits in a known group');
+  const sp = id => sc.params.find(d => d[0] === id);
+  ok(sp('safe')[5] === 1 && sp('safe')[6] === 'bool' && sp('cap')[5] === 3, 'the photosensitivity cap is on by default, at 3 flashes a second (WCAG)');
+  // the cap: the most whole flashes per loop within the cap, from the loop's real length; none if not even one fits
+  ok(/if\(u_safe > \.5\) N = min\(N, floor\(u_cap\*uLoopSec \+ 1e-4\)\);/.test(g) && /if\(N < \.5\) return bg;/.test(g), 'with the cap on, flashes per loop are cut to fit it (and stop if not even one fits)');
+  let worst = 0, wholeLoop = true;
+  for (let loop = .25; loop <= 60; loop += .25) for (let n = 1; n <= 96; n++) for (const cap of [1, 2, 3, 4.5, 10]) {
+    const N = Math.min(n, Math.floor(cap * loop + 1e-4)); if (N >= 1) worst = Math.max(worst, N / loop / cap); if (N !== Math.round(N)) wholeLoop = false;
+  }
+  ok(worst <= 1 + 1e-9 && wholeLoop, 'for any loop length, flash count and cap, the capped rate never exceeds the cap and stays a whole number per loop');
+  ok(/uniform float uLoopSec, uKickAge, uKickOn;/.test(g), 'the shader is told the loop\'s real length and the gated kick');
+  const raw = fnSource('drawSceneRaw');
+  ok(/if\(sc\.strobe\)\{ f\('uLoopSec', loopSecondsNow\(\)\); const k = strobeKick\(ep\); f\('uKickOn', k\.on\); f\('uKickAge', k\.age\); \}/.test(raw), 'each draw passes the real loop length and the gated kick');
+  ok(/LAYER_LOOP = masterLoop\(\)\/r;/.test(fnSource('drawStack')), 'a layer\'s own loop length counts its loops per main loop');
+  // real seconds per loop: exports at a faster speed shorten it (so the cap tightens)
+  const ls = {}; vm.createContext(ls);
+  vm.runInContext(`let recording = null, LAYER_LOOP = 0; const EXP = {format:'mp4', speed:2, gifSpeed:3}; const masterLoop = () => 12; ${fnSource('loopSecondsNow')}; globalThis.t = () => [loopSecondsNow(), (recording = {}, loopSecondsNow()), (EXP.format = 'gif', loopSecondsNow()), (LAYER_LOOP = 3, loopSecondsNow())];`, ls);
+  const lt = ls.t();
+  ok(lt[0] === 12 && lt[1] === 6 && lt[2] === 4 && lt[3] === 1, 'the loop\'s real length divides by the export speed and a layer\'s loops per main loop');
+  // the kick from live audio is gated to the cap
+  const kk = {}; vm.createContext(kk);
+  vm.runInContext(`let recording = null, nowMs = 0; const performance = {now: () => nowMs}; const AUDIO = {lastHit: 0}; const audioActive = () => true;
+    const KICK = {hit: -1, pass: -1e9}; ${fnSource('strobeKick')};
+    globalThis.run = (safe, cap) => { KICK.hit = -1; KICK.pass = -1e9; const passed = []; let last = -1;
+      for(let t = 0; t <= 3000; t += 10){ nowMs = t; if(t % 100 === 0) AUDIO.lastHit = t; const k = strobeKick({safe, cap}); const p = t - k.age*1000; if(Math.abs(p - last) > 1e-6){ passed.push(Math.round(p)); last = p; } }
+      return passed; };
+    globalThis.rec = () => { recording = {}; return strobeKick({safe:1, cap:3}); };`, kk);
+  const safeHits = kk.run(1, 3), freeHits = kk.run(0, 3);
+  const gaps = safeHits.slice(1).map((v, i) => v - safeHits[i]);
+  ok(gaps.length > 3 && gaps.every(d => d >= 1000 / 3 - 1e-6), `with the cap on, kicks 10 a second pass at most 3 a second (gaps ${gaps.slice(0, 4).join(', ')} ms)`);
+  ok(freeHits.length > safeHits.length * 2, 'with the cap off every kick passes');
+  ok(kk.rec().on === 0, 'exports ignore live audio, so loops stay seamless');
+  // the warning in the panel
+  const nb = {}; vm.createContext(nb);
+  vm.runInContext(`const masterLoop = () => 12; const o = {${sc.panelNote.toString()}}; globalThis.pn = o.panelNote;`, nb);
+  const note = (p, rate) => nb.pn({p: Object.assign({}, R.BANKS.strobe[0].p, p)}, {rate});
+  const n1 = note({flashes: 96}, 1), n2 = note({flashes: 96, safe: 0}, 1), n3 = note({flashes: 8}, 1), n4 = note({flashes: 8}, 64);
+  ok(/Capped/.test(n1) && /seizures/.test(n1) && /3 or fewer per second/.test(n1), 'asking for more than the cap shows the seizure warning and what it plays instead');
+  ok(/cap is off/.test(n2) && /seizures/.test(n2), 'turning the cap off with fast flashing warns plainly');
+  ok(!/⚠/.test(n3) && /flashes a second/.test(n3), 'a slow strobe just shows its rate');
+  ok(/too short for one flash/.test(n4), 'a loop too short for one capped flash says it won\'t flash');
+  // seamless and shaped
+  ok(/float second = step\(1\. \+ sw, pf\), idx = mod\(pk\*2\. \+ second, N\);/.test(g) && /float sw = mod\(N, 2\.\) < \.5 \? u_swing : 0\.;/.test(g), 'swing delays every second flash, only with an even count so each loop holds whole pairs');
+  const env = (ph, N, sw, decay) => { const s = N % 2 === 0 ? sw : 0, pr = ph * N * .5, pk = Math.floor(pr), pf = (pr - pk) * 2, second = pf >= 1 + s ? 1 : 0, age = second ? pf - 1 - s : pf; return Math.exp(-age * decay); };
+  let starts = true; for (const N of [4, 8]) for (let k = 0; k < N; k++) if (Math.abs(env(k / N + 1e-9, N, 0, 6) - 1) > 1e-6) starts = false;
+  ok(starts, 'without swing, each flash starts at full strength exactly on its beat');
+  ok(Math.abs(env(1.5 / 8, 8, .2, 6) - 1) > .01 && Math.abs(env((1 + .2) / 8 + 1e-9, 8, .2, 6) - 1) < 1e-6, 'with swing, the second flash of a pair lands late');
+  ok(R.BANKS.strobe.length === 6 && R.MOTION_DEFS.strobe.length === 6, 'six presets and six motion sets');
+  const modes = new Set(R.BANKS.strobe.map(p => p.p.mode || 0));
+  ok([0, 1, 2, 3, 4].every(m => modes.has(m)), 'presets show every mode: flash, gate, colour cycle, white-hot hit, split');
+  ok(R.BANKS.strobe.every(p => (p.p.safe ?? 1) === 1 && (p.p.cap ?? 3) <= 3), 'every preset keeps the cap on at 3 a second or less');
+  ok(R.BANKS.strobe.some(p => p.bg.mode === 2), 'a preset shows the transparent background (for flashing over other layers)');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'strobe')), 'a starter scene uses the strobe');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

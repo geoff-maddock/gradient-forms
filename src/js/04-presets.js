@@ -341,4 +341,10 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.02,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#ff2a6d','#ffb000','#05d9e8','#7b2cff']},
   bg:{mode:0,c0:'#04040a',c1:'#000000',shift:0,cycles:0}},
+ {name:'Kick flash', scene:'strobe',
+  p:{mode:0,flashes:8,duty:.3,decay:6,attack:0,swing:0,accentEvery:0,accent:.5,colourMode:0,colPos:0,colours:4,flow:0,
+     split:0,splitCount:4,angle:0,falloff:0,intensity:1,audio:0,safe:1,cap:3},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#ff2a6d','#05d9e8','#f9f871','#7b2cff']},
+  bg:{mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:0}},
 ];

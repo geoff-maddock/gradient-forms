@@ -492,6 +492,14 @@ const MOTION_DEFS = {
     'Beam sweep | p.beamAngle sin 1 .25',
     'Tilt rock | p.tilt sin 1 .3',
   ],
+  strobe:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Colour drift | p.colPos ramp 1 1',
+    'Decay breathe | p.decay sin 1 3',
+    'Duty sway | p.duty sin 2 .15',
+    'Falloff pulse | p.falloff sin 1 .3',
+    'Intensity swell | p.intensity sin 1 .3',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',
