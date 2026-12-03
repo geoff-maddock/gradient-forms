@@ -107,6 +107,9 @@ const SCENE_DEFS = [
   {name:'Hyperbolic portal', layers:[
     {vis:'streakTunnel', preset:0, ...BOTTOM},
     {vis:'hyperbolic', preset:5, blend:0, key:0}]},
+  {name:'Bubbles over Julia', layers:[
+    {vis:'julia', preset:0, ...BOTTOM},
+    {vis:'iridescent', preset:1, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

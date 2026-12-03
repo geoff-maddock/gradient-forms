@@ -1644,6 +1644,39 @@ section('hyperbolic');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'hyperbolic')), 'a starter scene uses the Hyperbolic tiling');
 }
 
+section('iridescent');
+{
+  const sc = R.SCENES.iridescent, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'soap film,bubbles,oil slick,holo foil', 'modes: soap film, bubbles, oil slick, holo foil');
+  ok(opts(sc.params.find(d => d[0] === 'colourMode')).join() === 'physical interference,palette' && sc.bg === true, 'physical or palette colour; an optional (transparent) background');
+  for (const id of ['flowCycles', 'scrollCycles', 'bubbles', 'orbitCycles', 'spin', 'lightSpin', 'flow']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  // thin-film interference: path 2·n·d·cos(θt), reflectance sin²(π·path/λ) summed over a spectrum
+  ok(/return 2\.\*u_ior\*max\(d, 0\.\)\*sqrt\(max\(1\. - st, 0\.\)\)/.test(g) && /I = sin\(PI\*opd\/l\)/.test(g) && /for\(int i = 0; i < 12; i\+\+\)/.test(g), 'colour from the optical path 2·n·d·cos θ against twelve wavelengths');
+  const refl = (d, n = 1.33) => { let s = 0; for (let i = 0; i < 12; i++) { const l = 400 + i * 27.27, I = Math.sin(Math.PI * 2 * n * d / l); s += I * I; } return s / 12; };
+  ok(refl(10) < .03 && refl(100) > .8, 'a 10 nm film reflects almost nothing (the black film); the first bright order is near 100 nm');
+  ok(/smoothstep\(0\., 60\., d\)/.test(g), 'the soap film goes black where it thins below ~30 nm');
+  ok(Math.abs(refl(5000) - .5) < .12, 'very thick films average out toward grey (colours wash out)');
+  // seamless: the swirl's noise path is a circle, the drain field repeats every Pn and scrolls whole periods
+  ok(/vec3 fo = vec3\(cos\(T\*fc\), sin\(T\*fc\), 0\.\)\*\.8/.test(g), 'the swirl evolves round a circle in noise space');
+  ok(/a = TAU\*\(q\.y\/Pn \+ uPhase\*floor\(u_scrollCycles \+ \.5\)\)/.test(g) && /Pn\/TAU\*cos\(a\), Pn\/TAU\*sin\(a\)/.test(g), 'the drain field lies on a cylinder: it repeats down the frame and scrolls whole periods');
+  const Pn = 3 * 2.6, cyl = (y, ph) => { const a = 2 * Math.PI * (y / Pn + ph); return [Pn / (2 * Math.PI) * Math.cos(a), Pn / (2 * Math.PI) * Math.sin(a)]; };
+  let worst = 0;
+  for (const y of [-1, -.3, .4, 1]) for (const k of [1, -2, 4]) { const a = cyl(y, 0), b = cyl(y, k); worst = Math.max(worst, Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])); }
+  ok(worst < 1e-9, 'after whole scroll periods the drain field is back where it started');
+  ok(/fa = 1\. \+ floor\(h3\*mf\)/.test(g) && /sin\(T\*fa \+ h2\*TAU\)/.test(g) && /sin\(T\*fb \+ h3\*TAU\)/.test(g), 'bubbles drift on whole-number Lissajous orbits');
+  ok(/sq\.xz = rot\(sp \+ h1\*TAU\)\*sq\.xz/.test(g), 'each bubble\'s film swirls round as it spins whole turns');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.iridescent.length === 6 && R.MOTION_DEFS.iridescent.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.iridescent.map(p => p.p.style)).size === 4 && R.BANKS.iridescent.some(p => p.p.colourMode === 1), 'the presets cover all four modes and the palette colour');
+  ok(R.BANKS.iridescent.some(p => p.p.style === 1 && p.bg.mode === 2), 'bubbles on a transparent background, to float over other layers');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'iridescent')), 'a starter scene uses the Iridescent film');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
