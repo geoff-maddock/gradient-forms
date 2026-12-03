@@ -291,4 +291,10 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.01,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#ff006e','#8338ec','#3a86ff','#06d6a0','#ffbe0b']},
   bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
+ {name:'Crown', scene:'ferrofluid',
+  p:{lattice:0,radius:.8,rings:10,spikeH:.45,spikeW:.6,sharp:1.6,spread:.75,hVar:.25,fillet:.08,lobes:3,wobble:.12,wobbleCycles:2,spin:0,grow:.3,growCycles:1,
+     kick:.5,beats:4,kickDecay:6,audio:0,floor:1,floorY:-1.1,floorRefl:.7,reflect:.6,tint:.08,rim:.6,envPos:0,envBright:1.2,strips:3,envSpin:1},
+  g:{loop:8,palCycles:0,stopSoft:1,elev:.2,azim:0,orbit:0,zoom:1,grain:.015,ao:0},
+  pal:{mode:1,space:1,stops:['#2d1e5a','#9a4fd0','#ff5fa2','#ffd1e8','#58c4ff']},
+  bg:{mode:0,c0:'#0a0a12',c1:'#000000',shift:0,cycles:0}},
 ];

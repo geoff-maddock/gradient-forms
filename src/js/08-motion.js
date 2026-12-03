@@ -404,6 +404,14 @@ const MOTION_DEFS = {
     'Tilt sway | p.tilt sin 1 .2',
     'Warp sway | p.warp sin 2 .3',
   ],
+  ferrofluid:[
+    'Orbit | m.orbit ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Bob | g.elev sin 1 .12',
+    'Sharpen | p.sharp sin 2 .4',
+    'Studio drift | p.envPos ramp 1 1',
+    'Spike swell | p.spikeH sin 2 .1',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

@@ -110,6 +110,9 @@ const SCENE_DEFS = [
   {name:'Bubbles over Julia', layers:[
     {vis:'julia', preset:0, ...BOTTOM},
     {vis:'iridescent', preset:1, blend:0, key:0}]},
+  {name:'Ferro bloom', layers:[
+    {vis:'ferrofluid', preset:0, ...BOTTOM},
+    {vis:'fxKaleido', preset:0, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

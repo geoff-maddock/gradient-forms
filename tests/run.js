@@ -1677,6 +1677,35 @@ section('iridescent');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'iridescent')), 'a starter scene uses the Iridescent film');
 }
 
+section('ferrofluid');
+{
+  const sc = R.SCENES.ferrofluid, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(sc.kind === '3d' && sc.custom === true && /#define CUSTOM_SHADE/.test(g), 'a raymarched 3D form with its own shading');
+  ok(opts(sc.params.find(d => d[0] === 'lattice')).join() === 'a sphere,a hex dish (a puddle on the floor)', 'spikes on a sphere or a hex dish');
+  ok(['rings', 'spikeH', 'sharp', 'wobble', 'envPos', 'envBright', 'floor', 'reflect', 'rim'].every(id => sc.params.some(d => d[0] === id)), 'spike count, height, sharpness, body wobble, environment, mirror floor, chrome, rim light');
+  for (const id of ['rings', 'lobes', 'wobbleCycles', 'spin', 'growCycles', 'beats', 'strips', 'envSpin']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  // spikes pulse on the beat, or with the bass of live audio
+  ok(/exp\(-fract\(uPhase\*floor\(u_beats \+ \.5\)\)\*u_kickDecay\)/.test(g), 'the beat pulse decays from each of a whole number of beats per loop');
+  ok(/uniform sampler2D uAudio;/.test(g) && /u_audio > \.5 && uAudioOn > \.5/.test(g), 'with live audio switched on, spikes follow the bass (the beat is the fallback, and exports)');
+  // seamless: grow, wobble, spin and studio all turn whole cycles
+  ok(/cos\(T\*gc\)/.test(g) && /T\*wc/.test(g) && /rot\(T\*floor\(u_spin \+ \.5\)\)/.test(g) && /T\*floor\(u_envSpin \+ \.5\)/.test(g), 'grow, wobble, spin and the studio all move in whole cycles');
+  // the spike's distance is scaled by its profile's steepest slope, so marching never overshoots a sharp spike
+  const k = (w, sh, h) => 1 / Math.sqrt(1 + (w * sh / h) ** 2);
+  ok(/k = 1\.\/sqrt\(1\. \+ pow\(w\*u_sharp\/max\(h, 1e-4\), 2\.\)\)/.test(g) && k(.1, 1.6, .45) < 1 && k(.1, 3, .1) < .4, 'the spike distance is scaled by the profile\'s steepest slope (safe marching on sharp spikes)');
+  ok(/if\(bnd > \.2\) return bnd;/.test(g) && /bool reach = /.test(g), 'bounding volumes skip the spike field far away, and the floor only marches rays that can reach the fluid');
+  ok(/vec3 fcEnv\(vec3 d\)/.test(g) && /fcEnv\(reflect\(rd, n\)\)\*mix\(u_reflect, 1\., fr\)/.test(g), 'black chrome: the studio reflected, rising to a full mirror at grazing angles');
+  ok(!/SCENE_BG|background\(/.test(g), 'no backdrop of its own, so transparency renders in one pass');
+  ok(R.BANKS.ferrofluid.length === 6 && R.MOTION_DEFS.ferrofluid.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.ferrofluid.map(p => p.p.lattice)).size === 2 && R.BANKS.ferrofluid.some(p => p.p.floor === 0), 'the presets cover both lattices, with and without the floor');
+  ok(R.BANKS.ferrofluid.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'ferrofluid')), 'a starter scene uses the Ferrofluid crown');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
