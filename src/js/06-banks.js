@@ -347,6 +347,13 @@ const VARIANTS = {
     {n:'Iridescent chapel', p:{shading:1,film:2,thick:.08,seams:1.2,seamW:.008,seamFreq:3,pulseCycles:4,shafts:.6,sun:.9}, pal:'neon', bg:'black'},
     {n:'Glass lattice', p:{shapeA:2,thick:.06,cell:1.6,speed:2,fog:.32,far:9,seams:1.4,seamPos:.3,shafts:.3,shadow:.4,colSpan:1}, pal:'acid', bg:'clear'},
   ],
+  jellyfish:[
+    {n:'Sea nettles', p:{count:3,bellH:1,tentacles:24,tentLen:6,tentW:.012,arms:4,armLen:3,armW:.07,frill:.8,canals:16,gonads:0,sway:.25}, pal:'ember', bg:'black'},
+    {n:'Swarm', p:{count:7,size:.24,sizeVar:.5,spread:2,depthSpread:3,tentLen:2.5,pulseCycles:6,snow:.8}, pal:'ice', bg:'ink'},
+    {n:"Lion's mane", p:{count:1,size:.62,bellH:.55,tentacles:32,tentLen:5,tentW:.01,arms:6,armLen:2,frill:1,sway:.45,drift:.15,canals:24,canalGlow:.6}, pal:'blood', bg:'black'},
+    {n:'Neon bloom', p:{count:4,canals:16,canalGlow:1.6,glow:1.1,shimmer:.9,shimmerCycles:8,edge:90,orbit:1,colSpan:.25}, pal:'neon', bg:'black'},
+    {n:'Ghost drift', p:{count:3,body:.1,glow:1.6,snow:0,fog:.1,colSpan:.2}, pal:'vapor', bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
