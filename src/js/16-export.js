@@ -173,6 +173,14 @@ async function startExport(){
   expEl.querySelectorAll('select, #fmtSeg button').forEach(el=>el.disabled = false);
 }
 
+// Trails need history: start them afresh, then render the end of the loop first, so frame 1 already
+// has the trails it would have had coming round from the last frame (a sequence export just starts afresh)
+function warmFeedback(plan){
+  resetFeedback();
+  if(plan.sequence || !layered() || !LAYERS.some(l => l.on && SCENES[l.st.scene] && SCENES[l.st.scene].feedback)) return;
+  const n = Math.min(plan.perLoop, Math.ceil(plan.fps*6));
+  for(let k = n; k >= 1; k--) renderFrame(plan.phaseAt(plan.perLoop - k), -k/plan.fps, plan);
+}
 async function encodeVideo(plan, fmt){
   setProgress(0, 'Loading muxer…');
   const lib = await loadMuxer(fmt);
@@ -194,6 +202,7 @@ async function encodeVideo(plan, fmt){
   const enc = new VideoEncoder({ output:(chunk, meta)=>muxer.addVideoChunk(chunk, meta), error:e=>{ encErr = e; } });
   enc.configure(config);
   const dur = 1e6/fps, gop = Math.max(1, Math.round(fps*2)), t0 = performance.now();
+  warmFeedback(plan);
   for(let i=0;i<total;i++){
     if(exportJob.cancel){ try{ enc.close(); }catch(e){} return null; }
     if(encErr) throw encErr;
@@ -228,6 +237,7 @@ async function encodeGif(plan){
   // (grain is switched off for GIFs: per-pixel noise defeats GIF compression)
   const idx = new Uint8Array(w*h), t0 = performance.now();
   let acc = 0;
+  warmFeedback(plan);   // after the palette samples, which jump about the loop
   for(let i=0;i<total;i++){
     if(exportJob.cancel) return null;
     grab(i);
@@ -255,6 +265,7 @@ function alphaExport(){
 const canvasPng = () => new Promise((res, rej)=>canvas.toBlob(b => b ? res(b) : rej(new Error('the browser could not encode a PNG frame.')), 'image/png'));
 async function encodePngSequence(plan){
   const {total} = plan, zip = new ZipWriter.Writer(), base = plan.sequence ? 'sequence' : fileBase(), digits = Math.max(4, String(total).length), t0 = performance.now();
+  warmFeedback(plan);
   for(let i = 0; i < total; i++){
     if(exportJob.cancel) return null;
     renderFrame(plan.phaseAt(i), i/plan.fps, plan);
@@ -279,6 +290,7 @@ function recordRealtime(plan){
     mr.onstop = ()=>resolve(exportJob && exportJob.cancel ? null : new Blob(chunks, {type:'video/webm'}));
     mr.start();
     let i = 0;
+    warmFeedback(plan);
     const step = ()=>{
       if(i >= total || exportJob.cancel){ mr.stop(); return; }
       renderFrame(plan.phaseAt(i), i/fps, plan); track.requestFrame && track.requestFrame();

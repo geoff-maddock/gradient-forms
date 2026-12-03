@@ -113,6 +113,7 @@ const viewW = ()=> VIEW ? VIEW[0] : canvas.width, viewH = ()=> VIEW ? VIEW[1] : 
 
 let grainOverride = null;
 let FX_SRC = null;   // the stack below an effect layer, set by drawStack while it draws that layer
+let FX_PREV = null, FX_DT = 0;   // a feedback effect's own last frame and the seconds since it (09-layers.js)
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 // st: the state to draw (a layer, an Overview tile or the current look); nothing here reads the global S
 function drawSceneRaw(st, ph, now, matte, single){
@@ -151,8 +152,11 @@ function drawSceneRaw(st, ph, now, matte, single){
   if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', audioActive() && !recording ? 1 : 0); }   // Spectrum: live audio, or its own loop in exports
   const fx = sc.kind === 'fx' && loc.uSrc;   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
   if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC); gl.uniform1i(loc.uSrc, 4); gl.activeTexture(gl.TEXTURE0); }
+  const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
+  if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }   // unbound before that buffer is drawn into again
+  if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
 }
 
 /* transparent background: render over black and over white, alpha = 1 - (white - black). Most 3D

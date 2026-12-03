@@ -131,6 +131,18 @@ const SCENE_DEFS = [
   {name:'Spectral shards', layers:[
     {vis:'prism', preset:1, ...BOTTOM},
     {vis:'prism', preset:5, blend:2, key:0}]},
+  {name:'Light painting', layers:[
+    {vis:'lissajous', preset:0, ...BOTTOM},
+    {vis:'fxTrails', preset:3, blend:0, key:0}]},
+  {name:'Terminal jellies', layers:[
+    {vis:'jellyfish', preset:0, ...BOTTOM},
+    {vis:'fxDither', preset:4, blend:0, key:0}]},
+  {name:'Thermal bloom', layers:[
+    {vis:'flower', preset:0, ...BOTTOM},
+    {vis:'fxPoster', preset:2, blend:0, key:0}]},
+  {name:'Neon outline', layers:[
+    {vis:'petalVortex', preset:0, ...BOTTOM},
+    {vis:'fxEdge', preset:3, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -364,17 +376,48 @@ function drawStack(ph, now){
   grainOverride = 0;
   try{
     vis.forEach((L, k)=>{
+      const fbk = !!SCENES[L.st.scene].feedback;
+      if(fbk) feedbackBegin(L, w, h, now);   // before the layer's buffer is bound: it may clear its own
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
       const r = Math.max(1, Math.round(+L.rate || 1)), lp = ((ph*r + (+L.off || 0)) % 1 + 1) % 1;
       FX_SRC = base;   // effect layers read the stack so far (null under the bottom layer: black)
-      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now)); } finally { FX_SRC = null; }
+      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now)); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; }
+      if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
       compositeLayer(L, base, k === 0, k === vis.length - 1 ? stackGrain : 0, now);
       base = dst ? dst.tex : null;
     });
   } finally { grainOverride = keepGrain; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+}
+
+/* Feedback (Trails): each such layer keeps its own last two frames on the layer object (never saved).
+   It reads the older and its picture is copied into the other; the pair swaps once per output frame,
+   when 'now' moves on, so anti-aliasing sub-frames all read the same history. dt is the time since
+   the last frame, so trails behave the same at any frame rate; a jump back or a long gap (a seek, an
+   export starting) clears them. Exports call resetFeedback() and render a few seconds first. */
+let FB_GEN = 0;
+function resetFeedback(){ FB_GEN++; }
+function fbClear(f){ gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb); gl.viewport(0, 0, f.w, f.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+function feedbackBegin(L, w, h, now){
+  const F = L._fb || (L._fb = {set: [], now: null, dt: 0, gen: -1});
+  const sized = F.set.length === 2 && F.set[0].w === w && F.set[0].h === h && F.set[0].float === fbHalfFloat();
+  ensureFBSet(F.set, 2, w, h);
+  if(!sized || F.gen !== FB_GEN){ F.set.forEach(fbClear); F.now = null; F.gen = FB_GEN; }
+  if(now !== F.now){
+    const dt = F.now === null ? 0 : now - F.now;
+    if(F.now !== null && !(dt > 0 && dt < .5)){ F.set.forEach(fbClear); F.dt = 0; }
+    else F.dt = dt;
+    F.now = now; F.set.reverse();   // last frame's picture becomes the one read
+  }
+  FX_PREV = F.set[0].tex; FX_DT = F.dt;
+}
+function feedbackEnd(L, w, h){
+  const F = L._fb;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, layerFBs[0].fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.set[1].fb);
+  gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
 }
 
 // how many scene renders one frame of the stack takes (a transparent layer renders twice)
