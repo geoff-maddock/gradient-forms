@@ -3965,5 +3965,162 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+marbling: {
+  name:'Liquid marbling', kind:'2d', bg:true,
+  params:[
+    ['base','Base: stone drops · ring drops · ink stripes',0,2,1,0,I],
+    ['drops','Stone drops',2,48,1,30,I],
+    ['dropSize','Drop size',.05,1,.005,.3], ['dropVar','Drop size variety',0,.9,.01,.55], ['spread','Drop spread',.3,2.5,.01,1.1],
+    ['band','Ring / stripe width',.02,.8,.005,.12], ['drip','Rings / stripes dropped per loop (× colours)',-6,6,1,1,I],
+    ['ringX','Ring centre X',-1.5,1.5,.01,0], ['ringY','Ring centre Y',-1,1,.01,0],
+    ['lateDrops','Ringed drops on top',0,4,1,0,I], ['lateR','Ringed drop size',.1,1.2,.005,.45],
+    ['breathe','Drop breathe',0,.5,.005,.12], ['breatheCycles','Breaths / loop',1,8,1,1,I],
+    ['rake','Rake (back and forth)',0,1.5,.005,0], ['rakeSpace','Rake tine spacing',.05,1.5,.005,.35], ['rakeReach','Rake tine reach',.005,.4,.001,.06],
+    ['rakeBack','Rake return pass',0,1,.01,1], ['rakeAngle','Rake angle',-3.14,3.14,.01,1.5708], ['rakeTravel','Rake slides (tines / loop)',-6,6,1,0,I],
+    ['wave','Wave comb',0,1,.005,0], ['waveFreq','Waves across the frame',0,12,.05,2], ['waveShape','Wave: sine → zigzag (chevrons)',0,1,.01,0],
+    ['waveAngle','Wave angle',-3.14,3.14,.01,1.5708], ['waveCycles','Wave travel cycles / loop',-6,6,1,1,I],
+    ['comb','Fine comb',0,1,.005,0], ['combSpace','Comb tine spacing',.02,.6,.002,.1], ['combReach','Comb tine reach',.002,.2,.001,.02],
+    ['combAngle','Comb angle',-3.14,3.14,.01,0], ['combTravel','Comb slides (tines / loop)',-6,6,1,0,I],
+    ['swirl','Swirl (radians)',-8,8,.01,1.2], ['swirls','Swirls',1,4,1,2,I], ['swirlR','Swirl size',.05,1.5,.005,.6],
+    ['swirlX','Swirl X',-1.5,1.5,.01,0], ['swirlY','Swirl Y',-1,1,.01,0], ['swirlSpread','Swirl spread',0,1.5,.01,.7],
+    ['pump','Combing ebbs and flows',0,1,.01,1], ['pumpCycles','Ebbs / loop',1,8,1,1,I],
+    ['scale','Scale',.3,3,.01,1], ['angle','Angle',-3.14,3.14,.01,0], ['spin','Rotate turns / loop',-4,4,1,0,I],
+    ['colours','Colours',2,6,1,4,I], ['colSpan','Colour span',0,2,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['ground','Ground: paper → ink',0,1,.01,0], ['veins','Veins: light ← → dark',-1,1,.01,.45], ['veinW','Vein width (px)',.3,4,.05,1.2], ['paper','Paper texture',0,1,.01,.5],
+  ],
+  groups:{base:'Shape', drops:'Shape', dropSize:'Shape', dropVar:'Shape', spread:'Layout', band:'Shape', drip:'Animation', ringX:'Layout', ringY:'Layout',
+    lateDrops:'Shape', lateR:'Shape', breathe:'Animation', breatheCycles:'Animation',
+    rake:'Shape', rakeSpace:'Shape', rakeReach:'Shape', rakeBack:'Shape', rakeAngle:'Layout', rakeTravel:'Animation',
+    wave:'Shape', waveFreq:'Shape', waveShape:'Shape', waveAngle:'Layout', waveCycles:'Animation',
+    comb:'Shape', combSpace:'Shape', combReach:'Shape', combAngle:'Layout', combTravel:'Animation',
+    swirl:'Shape', swirls:'Shape', swirlR:'Shape', swirlX:'Layout', swirlY:'Layout', swirlSpread:'Layout', pump:'Animation', pumpCycles:'Animation',
+    scale:'Layout', angle:'Layout', spin:'Animation', colours:'Colour & shading', ground:'Colour & shading', veins:'Glow & effects', veinW:'Glow & effects', paper:'Glow & effects'},
+  glsl: `
+// Liquid marbling (Ebru / suminagashi): drops of ink spread on water, pushed into rings by later
+// drops, then raked back and forth, waved into chevrons, combed into feathers and swirled.
+// Every marbling move is an exact, invertible map of the water surface (Jaffer & Lu's mathematical
+// marbling), so each pixel walks backwards through the moves to where its ink started:
+//   a drop of radius r at c pushes every point out to c + v·sqrt(1 + r²/|v|²), so undoing it pulls
+//   a point in to c + v·sqrt(1 − r²/|v|²) (inside the drop, the ink is that drop's);
+//   a tine line pulled along M shifts points by a·λ/(d + λ)·M (d = distance to the tine), and a
+//   wave comb by a·wave(N·p)·M — both slide along M only, so undoing them is a subtraction;
+//   a swirl turns points by an angle that fades with distance, undone by turning back.
+// Moiré-safe: the Jacobian of the whole walk (∂q/∂p, a 2×2 matrix) is carried exactly through every
+// move, giving each ink edge and band its true width across one pixel; they are box-filtered over
+// it, so ink pulled finer than a pixel settles to its average instead of shimmering.
+// Seamless: rings and stripes drip whole colour periods, tines slide whole spacings, waves travel
+// whole cycles, drops breathe and the combing ebbs and flows whole cycles per loop.
+float mbI(float x, float k, float n){ float c = floor(x/n); return c + clamp(x - c*n - k, 0., 1.); }
+float mbBand(float x, float w, float k, float n){ return (mbI(x + w*.5, k, n) - mbI(x - w*.5, k, n))/w; }
+vec3 mbInk(float k, float n, float off){ return pal(off + k/n*u_colSpan); }
+vec3 mbBands(float f, float w, float n, float off){                  // bands of width 1 in f, colour floor(f) mod n, box-filtered
+  vec3 c = vec3(0.);
+  for(int i = 0; i < 6; i++){ float k = float(i); if(k >= n) break; c += mbBand(f, w, k, n)*mbInk(k, n, off); }
+  return c;
+}
+float mbVein(float dpx){ return 1. - smoothstep(0., u_veinW, dpx); }   // an ink edge dpx pixels away
+mat2 mbCap(mat2 A){ float m = max(max(abs(A[0][0]), abs(A[0][1])), max(abs(A[1][0]), abs(A[1][1]))); return m > 1e5 ? A*(1e5/m) : A; }
+mat2 mbDrop(vec2 v, float rho, float R, float r2){                     // Jacobian of undoing a drop: k·I + R²/(r2·ρ³)·v vᵀ
+  return mat2(r2/rho) + outerProduct(v, v)*(R*R/(r2*rho*rho*rho));
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p))*.85 + 1e-6;      // once, outside every branch
+  float n = floor(u_colours + .5), base = floor(u_base + .5), asp = uRes.x/uRes.y;
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float drip = uPhase*floor(u_drip + .5)*n, bc = floor(u_breatheCycles + .5);
+  float pump = 1. - u_pump*(.5 - .5*cos(T*floor(u_pumpCycles + .5)));
+  vec3 bg = background(gl_FragCoord.xy/uRes);
+  mat2 A = rot(u_angle + T*floor(u_spin + .5))*u_scale;   // A = ∂q/∂p, carried exactly through every move
+  vec2 q = A*p;
+  // ---- undo the moves, last first ----
+  float sw = floor(u_swirls + .5), sa = u_swirl*pump;
+  for(int i = 0; i < 4; i++){                     // swirls: Gaussian vortices, alternate ones turning the other way
+    float k = float(3 - i); if(k >= sw || abs(sa) < 1e-4) continue;
+    float a = TAU*k/sw + .6;
+    vec2 c = vec2(u_swirlX, u_swirlY) + (sw > 1.5 ? u_swirlSpread*vec2(cos(a), sin(a)) : vec2(0.));
+    vec2 v = q - c; float rho = length(v), r = rho/u_swirlR, g = exp(-r*r), s = mod(k, 2.) < .5 ? sa : -sa, th = s*g;
+    float cs = cos(th), sn = sin(th);
+    vec2 dv = mat2(-sn, -cs, cs, -sn)*v;          // ∂(rot(θ)v)/∂θ
+    vec2 gth = v*(-2.*s*g/(u_swirlR*u_swirlR));   // ∇θ
+    q = c + rot(th)*v;
+    A = mbCap((rot(th) + outerProduct(dv, gth))*A);
+  }
+  { // fine comb: one pass of close tines
+    vec2 M = vec2(cos(u_combAngle), sin(u_combAngle)), N = vec2(-M.y, M.x);
+    float h = u_combSpace, l = u_combReach, a = u_comb*pump;
+    float t = mod(dot(q, N) - uPhase*floor(u_combTravel + .5)*h + .5*h, h) - .5*h, d = abs(t);
+    q -= M*a*l/(d + l);
+    A = mbCap((mat2(1.) + outerProduct(M, N)*(a*l*sign(t)/((d + l)*(d + l))))*A);
+  }
+  { // wave comb: sine, or zigzag for chevrons
+    vec2 M = vec2(cos(u_waveAngle), sin(u_waveAngle)), N = vec2(-M.y, M.x);
+    float K = u_waveFreq*PI, x = K*dot(q, N) + T*floor(u_waveCycles + .5), sx = sin(x), cx = cos(x), a = u_wave*pump;
+    float wv = mix(sx, asin(clamp(sx, -1., 1.))*.63662, u_waveShape), dw = mix(cx, .63662*sign(cx), u_waveShape);
+    q -= M*a*wv;
+    A = mbCap((mat2(1.) - outerProduct(M, N)*(a*K*dw))*A);
+  }
+  { // rake: a pass along M, then a return pass along −M between the first pass's tines
+    vec2 M = vec2(cos(u_rakeAngle), sin(u_rakeAngle)), N = vec2(-M.y, M.x);
+    float h = u_rakeSpace, l = u_rakeReach, a = u_rake*pump;
+    float y = dot(q, N) - uPhase*floor(u_rakeTravel + .5)*h;
+    float t = mod(y, h) - .5*h, d = abs(t), s = a*u_rakeBack*l/(d + l);   // tines of the return pass sit at h/2 + kh
+    q += M*s;
+    A = mbCap((mat2(1.) - outerProduct(M, N)*(s*sign(t)/(d + l)))*A);
+    t = mod(y + .5*h, h) - .5*h; d = abs(t); s = a*l/(d + l);
+    q -= M*s;
+    A = mbCap((mat2(1.) + outerProduct(M, N)*(s*sign(t)/(d + l)))*A);
+  }
+  // ---- the drops, front to back: ink of each drop covers what came before it ----
+  vec3 col = vec3(0.), gnd = vec3(0.);
+  float tr = 1., vein = 0., b2 = u_band*u_band;
+  float L = floor(u_lateDrops + .5);
+  for(int i = 0; i < 4; i++){                     // ringed drops laid on top of the base, each full of flowing rings
+    float k = float(3 - i); if(k >= L) continue;
+    vec2 c = (vec2(hash12(vec2(k, 7.3)), hash12(vec2(k, 2.9)))*2. - 1.)*vec2(asp, 1.)*.6;
+    float R = u_lateR*(1. + u_breathe*sin(T*bc + TAU*hash12(vec2(k, 5.1))));
+    vec2 v = q - c; float rho = max(length(v), 1e-5);
+    float w = px*length(transpose(A)*(v/rho)) + 1e-6;   // how far ρ moves across one pixel
+    float cov = clamp(.5 - (rho - R)/w, 0., 1.);
+    if(cov > 0.){
+      float f = rho*rho/b2 - drip + 2.*k, wf = max(w*2.*rho/b2, 1e-4);
+      vein = max(vein, tr*max(mbVein(abs(rho - R)/w), mbVein(abs(f - floor(f + .5))/wf)*smoothstep(.9, .25, wf)));
+      col += tr*cov*mbBands(f, wf, n, off); tr *= 1. - cov;
+    }
+    float r2 = max(sqrt(max(rho*rho - R*R, 0.)), 1e-4);
+    A = mbCap(mbDrop(v, rho, R, r2)*A); q = c + v*(r2/rho);
+  }
+  if(base < .5){                                  // stone: scattered drops, each pushing all the earlier ones aside
+    float Nd = floor(u_drops + .5);
+    for(int i = 0; i < 48; i++){
+      float k = float(47 - i); if(k >= Nd || tr < .003) continue;
+      vec2 c = (vec2(hash12(vec2(k, 1.3)), hash12(vec2(k, 8.7)))*2. - 1.)*vec2(asp, 1.)*u_spread;
+      float R = u_dropSize*(1. - u_dropVar*hash12(vec2(k, 4.1)))*(1. + u_breathe*sin(T*bc + TAU*hash12(vec2(k, 6.6))));
+      vec2 v = q - c; float rho = max(length(v), 1e-5);
+      float w = px*length(transpose(A)*(v/rho)) + 1e-6;
+      float cov = clamp(.5 - (rho - R)/w, 0., 1.);
+      cov = min(cov, 4.*R*R/(w*w));               // a drop far finer than the pixel covers only its share of it
+      vein = max(vein, tr*mbVein(abs(rho - R)/w)*smoothstep(R*.6, R*.08, w));
+      col += tr*cov*mbInk(mod(k, n), n, off); tr *= 1. - cov;
+      float r2 = max(sqrt(max(rho*rho - R*R, 0.)), 1e-4);
+      A = mbCap(mbDrop(v, rho, R, r2)*A); q = c + v*(r2/rho);
+    }
+    gnd = tr*mix(bg, vec3(.03), u_ground);
+  } else {                                        // rings dripped at one centre (equal areas), or stripes laid down
+    float f; vec2 gf;
+    if(base < 1.5){ vec2 v = q - vec2(u_ringX, u_ringY); f = dot(v, v)/b2 - drip; gf = 2.*v/b2; }
+    else { f = q.y/u_band - drip; gf = vec2(0., 1./u_band); }
+    float wf = max(px*length(transpose(A)*gf), 1e-4);
+    vein = max(vein, tr*mbVein(abs(f - floor(f + .5))/wf)*smoothstep(.9, .25, wf));
+    col += tr*mbBands(f, wf, n, off);
+  }
+  // veins: dark gall lines (or light ones) along the ink edges
+  float vd = .75*max(u_veins, 0.)*vein, vl = .8*max(-u_veins, 0.)*vein;
+  col = mix(col*(1. - vd), vec3(1. - tr), vl); gnd *= 1. - vd;
+  // paper: laid fibres and grain show through the ink (not through a transparent ground)
+  float fib = vnoise3(vec3(p.x*24., p.y*90., 1.7)) - .5, grn = vnoise3(vec3(p*230., 4.2)) - .5;
+  float tex = 1. + u_paper*(.16*fib + .1*grn);
+  return col*tex + gnd*(uTransp > .5 ? 1. : tex);
+}`
+},
 };
 

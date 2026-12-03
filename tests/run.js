@@ -1922,6 +1922,80 @@ section('jellyfish');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'jellyfish')), 'a starter scene uses the jellyfish');
 }
 
+section('marbling');
+{
+  const sc = R.SCENES.marbling, g = sc.glsl;
+  ok(sc.kind === '2d' && sc.bg === true, 'a 2D pattern over an optional (transparent) background');
+  for (const id of ['base', 'drops', 'dropSize', 'band', 'rake', 'wave', 'waveShape', 'comb', 'swirl', 'pump', 'veins', 'paper']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const id of ['base', 'drops', 'drip', 'lateDrops', 'breatheCycles', 'rakeTravel', 'waveCycles', 'combTravel', 'swirls', 'pumpCycles', 'spin', 'colours', 'flow']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  const groups = Object.values(sc.groups);
+  ok(groups.every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every control sits in a known group');
+  ok(sc.params.find(d => d[0] === 'drops')[3] <= 48 && /for\(int i = 0; i < 48; i\+\+\)/.test(g), 'up to 48 stone drops');
+  // a drop pushes points out to c + v·sqrt(1 + r²/|v|²); undoing it pulls them in, and it keeps areas
+  ok(/q = c \+ v\*\(r2\/rho\)/.test(g) && /float r2 = max\(sqrt\(max\(rho\*rho - R\*R, 0\.\)\), 1e-4\);/.test(g), 'undoing a drop pulls points in to c + v·sqrt(1 − r²/|v|²)');
+  const fwd = (x, y, R) => { const k = Math.sqrt(1 + R * R / (x * x + y * y)); return [x * k, y * k]; };
+  const inv = (x, y, R) => { const r = Math.hypot(x, y), k = Math.sqrt(r * r - R * R) / r; return [x * k, y * k]; };
+  const dropJ = (x, y, R) => { const r = Math.hypot(x, y), r2 = Math.sqrt(r * r - R * R), k = r2 / r, b = R * R / (r2 * r * r * r); return [[k + b * x * x, b * x * y], [b * x * y, k + b * y * y]]; };
+  const fd = (f, x, y) => { const e = 1e-6, a = f(x + e, y), b = f(x - e, y), c = f(x, y + e), d = f(x, y - e); return [[(a[0] - b[0]) / (2 * e), (c[0] - d[0]) / (2 * e)], [(a[1] - b[1]) / (2 * e), (c[1] - d[1]) / (2 * e)]]; };
+  const mdiff = (A, B) => Math.max(...[0, 1].flatMap(i => [0, 1].map(j => Math.abs(A[i][j] - B[i][j]))));
+  let re = 0, je = 0, de = 0;
+  for (const [x, y, R] of [[.5, .2, .3], [-.4, .9, .5], [1.2, -.7, .25], [.31, .02, .3]]) {
+    const b = fwd(...inv(x, y, R), R); re = Math.max(re, Math.abs(b[0] - x), Math.abs(b[1] - y));
+    const J = dropJ(x, y, R); je = Math.max(je, mdiff(J, fd((a, c) => inv(a, c, R), x, y)) / (1 + Math.abs(J[0][0])));
+    de = Math.max(de, Math.abs(J[0][0] * J[1][1] - J[0][1] * J[1][0] - 1));
+  }
+  ok(re < 1e-9, 'undoing a drop is the exact inverse of laying it');
+  ok(/mat2\(r2\/rho\) \+ outerProduct\(v, v\)\*\(R\*R\/\(r2\*rho\*rho\*rho\)\)/.test(g) && je < 1e-5, 'the drop\'s Jacobian (k·I + r²/(r2·ρ³)·v vᵀ) matches finite differences');
+  ok(de < 1e-9, 'drops keep areas (Jacobian determinant 1), as ink on water does');
+  // tine lines and wave combs slide points along M only, so undoing them is a subtraction; their Jacobians are shears
+  const tine = (x, y, a, l, h) => { const t = ((y + .5 * h) % h + h) % h - .5 * h, d = Math.abs(t); return [x - a * l / (d + l), y]; };
+  const tineJ = (x, y, a, l, h) => { const t = ((y + .5 * h) % h + h) % h - .5 * h, d = Math.abs(t); return [[1, a * l * Math.sign(t) / ((d + l) * (d + l))], [0, 1]]; };
+  let te = 0;
+  for (const [x, y] of [[.1, .03], [.4, -.12], [-.3, .27]]) te = Math.max(te, mdiff(tineJ(x, y, .6, .05, .35), fd((a, c) => tine(a, c, .6, .05, .35), x, y)));
+  ok(/A = mbCap\(\(mat2\(1\.\) \+ outerProduct\(M, N\)\*\(a\*l\*sign\(t\)\/\(\(d \+ l\)\*\(d \+ l\)\)\)\)\*A\);/.test(g) && te < 1e-4, 'the comb\'s shear Jacobian matches finite differences');
+  ok(/q \+= M\*s;/.test(g) && /float t = mod\(y, h\) - \.5\*h/.test(g), 'the rake\'s return pass runs the other way, between the first pass\'s tines');
+  ok(/mix\(sx, asin\(clamp\(sx, -1\., 1\.\)\)\*\.63662, u_waveShape\)/.test(g) && /\.63662\*sign\(cx\)/.test(g), 'the wave comb blends a sine into a zigzag (chevrons), with its slope to match');
+  // swirls: turn by θ = s·exp(−ρ²/λ²); Jacobian rot(θ) + (∂rot/∂θ·v)∇θᵀ
+  const rot = (a, x, y) => [Math.cos(a) * x + Math.sin(a) * y, -Math.sin(a) * x + Math.cos(a) * y];
+  const swirl = (x, y, s, L) => rot(s * Math.exp(-(x * x + y * y) / (L * L)), x, y);
+  const swirlJ = (x, y, s, L) => {
+    const gg = Math.exp(-(x * x + y * y) / (L * L)), th = s * gg, c = Math.cos(th), sn = Math.sin(th);
+    const dv = [-sn * x + c * y, -c * x - sn * y], gt = [-2 * s * gg * x / (L * L), -2 * s * gg * y / (L * L)];
+    return [[c + dv[0] * gt[0], sn + dv[0] * gt[1]], [-sn + dv[1] * gt[0], c + dv[1] * gt[1]]];
+  };
+  let se = 0;
+  for (const [x, y] of [[.2, .1], [-.5, .3], [.05, -.6]]) se = Math.max(se, mdiff(swirlJ(x, y, 2.5, .5), fd((a, c) => swirl(a, c, 2.5, .5), x, y)));
+  ok(/vec2 dv = mat2\(-sn, -cs, cs, -sn\)\*v;/.test(g) && /vec2 gth = v\*\(-2\.\*s\*g\/\(u_swirlR\*u_swirlR\)\);/.test(g) && se < 1e-5, 'the swirl\'s Jacobian matches finite differences');
+  ok((g.match(/A = mbCap\(/g) || []).length >= 7, 'every move carries the Jacobian (swirl, comb, wave, two rake passes, two kinds of drop)');
+  // moiré-safe: edges and bands are box-filtered over their true width across a pixel
+  ok(/float w = px\*length\(transpose\(A\)\*\(v\/rho\)\) \+ 1e-6;/.test(g) && /float cov = clamp\(\.5 - \(rho - R\)\/w, 0\., 1\.\);/.test(g), 'drop edges are filtered over their true width across one pixel');
+  ok(/float wf = max\(px\*length\(transpose\(A\)\*gf\), 1e-4\);/.test(g), 'ring and stripe bands are filtered over their true width across one pixel');
+  const I = (x, k, n) => { const c = Math.floor(x / n); return c + Math.min(Math.max(x - c * n - k, 0), 1); };
+  const band = (x, w, k, n) => (I(x + w / 2, k, n) - I(x - w / 2, k, n)) / w;
+  let be = 0, bs = 0;
+  for (const [x, w] of [[.3, .2], [2.7, 1.3], [-4.1, 7.5], [10.5, 40]]) { let s = 0; for (let k = 0; k < 5; k++) s += band(x, w, k, 5); bs = Math.max(bs, Math.abs(s - 1)); }
+  be = Math.abs(band(1.5, 1e3, 1, 4) - .25);
+  ok(bs < 1e-9 && be < 1e-2, 'band coverages sum to one, and settle to an even share when finer than a pixel');
+  ok(/cov = min\(cov, 4\.\*R\*R\/\(w\*w\)\);/.test(g), 'a drop finer than the pixel covers only its share of it');
+  // seamless: rings and stripes drip whole colour periods; tines slide whole spacings; waves, breaths and ebbs whole cycles
+  ok(/float drip = uPhase\*floor\(u_drip \+ \.5\)\*n/.test(g), 'rings and stripes drip a whole number of colour periods per loop');
+  ok(/uPhase\*floor\(u_combTravel \+ \.5\)\*h/.test(g) && /uPhase\*floor\(u_rakeTravel \+ \.5\)\*h/.test(g), 'comb and rake tines slide whole spacings per loop');
+  ok(/T\*floor\(u_waveCycles \+ \.5\)/.test(g) && /sin\(T\*bc \+ TAU\*hash12/.test(g) && /cos\(T\*floor\(u_pumpCycles \+ \.5\)\)/.test(g), 'waves travel, drops breathe and the combing ebbs whole cycles per loop');
+  ok(/T\*floor\(u_spin \+ \.5\)/.test(g) && /uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\)/.test(g), 'the sheet turns whole turns and the colours flow whole cycles');
+  ok(/return col\*tex \+ gnd\*\(uTransp > \.5 \? 1\. : tex\);/.test(g), 'paper texture never stains a transparent ground');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.marbling.length === 6 && R.MOTION_DEFS.marbling.length === 6, 'six presets and six motion sets');
+  const B = R.BANKS.marbling;
+  for (const b of [0, 1, 2]) ok(B.some(p => (p.p.base || 0) === b), `a preset uses base ${['stone drops', 'ring drops', 'ink stripes'][b]}`);
+  ok(B.some(p => p.p.rake > 0 && p.p.comb > 0) && B.some(p => p.p.waveShape === 1) && B.some(p => p.p.swirl >= 3), 'presets cover raked-and-combed, chevron and swirled patterns');
+  ok(B.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'marbling')), 'a starter scene uses the marbling');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

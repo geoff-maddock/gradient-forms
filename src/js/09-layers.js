@@ -125,6 +125,9 @@ const SCENE_DEFS = [
   {name:'Abyss glow', layers:[
     {vis:'gradField', preset:4, ...BOTTOM, opacity:.5},
     {vis:'jellyfish', preset:5, blend:2, key:0}]},
+  {name:'Ebru veil', layers:[
+    {vis:'marbling', preset:1, ...BOTTOM},
+    {vis:'marbling', preset:5, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
