@@ -2800,5 +2800,137 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+fractal: {
+  name:'Fractal flythrough', kind:'2d', group:'forms', bg:true,
+  params:[
+    ['mode','Fractal: kaleidoscopic IFS · Mandelbox',0,1,1,0,I],
+    ['foldType','IFS folds: sort (Menger-like) · tetra (Sierpinski) · mirror only',0,2,1,0,I],
+    ['iters','Iterations',2,16,1,8,I],
+    ['scale','IFS scale',1.2,4,.005,2],
+    ['offX','IFS offset X',0,3,.005,1], ['offY','IFS offset Y',0,3,.005,1], ['offZ','IFS offset Z',0,3,.005,1],
+    ['rotA','Rotation per iteration (XY)',-3.14,3.14,.005,.3], ['rotB','Rotation per iteration (YZ)',-3.14,3.14,.005,.15],
+    ['endShape','IFS end shape: box · sphere',0,1,1,0,I], ['endSize','IFS end shape size',.1,2,.005,1],
+    ['mbScale','Mandelbox scale',-3,3,.005,-1.8], ['mbMinR','Mandelbox inner radius',.05,1,.005,.5],
+    ['size','Fractal size',.1,4,.005,1], ['cell','Repeat cell (world units)',.5,8,.01,2],
+    ['folds','Kaleidoscope folds around the flight axis',1,12,1,1,I],
+    ['tunnel','Tunnel radius (carved round the flight path)',0,2,.005,.35],
+    ['shiftX','Lattice shift X',-2,2,.005,0], ['shiftY','Lattice shift Y',-2,2,.005,0],
+    ['speed','Cells flown / loop',0,16,1,2,I], ['sway','Path sway',0,2,.005,.3], ['swayCycles','Sway cycles / loop',1,6,1,1,I],
+    ['roll','Roll turns / loop',-4,4,1,0,I], ['bank','Bank into turns',0,2,.01,.5], ['twist','Twist turns / loop',-4,4,1,0,I],
+    ['morph','Morph (fold angles and scale)',0,1,.005,.25], ['morphCycles','Morph cycles / loop',1,8,1,1,I],
+    ['lens','Lens (focal length)',.5,3,.01,1.3],
+    ['steps','March steps',30,240,1,110,I], ['stepF','Step size (lower = safer)',.3,1,.01,.8], ['far','View distance',2,60,.1,16],
+    ['colourBy','Colour by orbit trap: point · plane · shell',0,2,1,0,I], ['trapScale','Trap colour scale',.05,4,.01,1.1],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['spec','Highlight',0,2,.01,.5], ['rim','Rim light',0,2,.01,.4], ['ao','Occlusion (from the step count)',0,1.5,.01,.7],
+    ['fog','Fog',0,1,.005,.12], ['glow','Glow (near misses)',0,3,.01,.6], ['glowTight','Glow tightness',2,80,.5,20],
+    ['glowPos','Glow colour (palette pos)',0,1,.005,.5],
+  ],
+  groups:{size:'Layout', cell:'Layout', shiftX:'Layout', shiftY:'Layout', lens:'Layout', steps:'Layout', stepF:'Layout', far:'Layout',
+    bank:'Animation', morph:'Animation', glowTight:'Glow & effects'},
+  glsl: `
+// Fractal flythrough: a raymarched flight through an endless fractal, the demoscene / Shadertoy
+// fractal tunnel. A kaleidoscopic IFS (fold, rotate, scale, offset, repeated) or a Mandelbox fills a
+// mirrored lattice that repeats forever; a tunnel is carved round the flight path so the camera never
+// hits anything, and an optional kaleidoscope folds space round the flight axis. Coloured by an orbit
+// trap through the palette, with glow along near misses, occlusion from the step count, and fog toward
+// the background (so Transparent works).
+// Seamless: the camera flies a whole number of lattice cells per loop (the lattice repeats, so the
+// last frame meets the first), the path sways, twists and rolls in whole cycles of that loop length,
+// and the fold angles and scale morph in whole cycles.
+float ffP, ffD, ffSc, ffMb;
+mat2 ffRa, ffRb;
+vec3 ffOff;
+vec2 ffPath(float z){                         // the flight path's sideways offset, periodic in the loop length
+  float a = TAU*z/ffD*floor(u_swayCycles + .5);
+  return u_sway*vec2(sin(a), .6*sin(2.*a + 1.3));
+}
+vec2 ffKifs(vec3 p, float N, float cb){        // kaleidoscopic IFS: (distance, orbit trap)
+  float s = 1., tr = 1e9, ft = floor(u_foldType + .5);
+  for(int i = 0; i < 16; i++){
+    if(float(i) >= N) break;
+    if(ft > .5 && ft < 1.5){                   // tetrahedral folds (Sierpinski)
+      if(p.x + p.y < 0.) p.xy = -p.yx;
+      if(p.x + p.z < 0.) p.xz = -p.zx;
+      if(p.y + p.z < 0.) p.zy = -p.yz;
+    } else {
+      p = abs(p);
+      if(ft < .5){ if(p.x < p.y) p.xy = p.yx; if(p.x < p.z) p.xz = p.zx; if(p.y < p.z) p.yz = p.zy; }
+    }
+    p.xy = ffRa*p.xy; p.yz = ffRb*p.yz;
+    p = p*ffSc - ffOff*(ffSc - 1.);
+    s *= ffSc;
+    tr = min(tr, cb < .5 ? length(p) : cb < 1.5 ? abs(p.z) : abs(length(p) - 1.));
+  }
+  float d = u_endShape < .5 ? sdBoxR(p, vec3(u_endSize), 0.) : length(p) - u_endSize;
+  return vec2(d/s, tr);
+}
+vec2 ffMandelbox(vec3 p, float N, float cb){   // Mandelbox (box fold, sphere fold, scale, add the point back)
+  float S = ffMb, mr2 = u_mbMinR*u_mbMinR, tr = 1e9;
+  vec4 z = vec4(p, 1.), c = z, sv = vec4(S, S, S, abs(S))/mr2;
+  for(int i = 0; i < 16; i++){
+    if(float(i) >= N) break;
+    z.xyz = clamp(z.xyz, -1., 1.)*2. - z.xyz;
+    z *= clamp(max(mr2/max(dot(z.xyz, z.xyz), 1e-6), mr2), 0., 1.);
+    z.xy = ffRa*z.xy; z.yz = ffRb*z.yz;
+    z = z*sv + c;
+    tr = min(tr, cb < .5 ? length(z.xyz) : cb < 1.5 ? abs(z.z) : abs(length(z.xyz) - 1.));
+  }
+  return vec2((length(z.xyz) - abs(S - 1.))/z.w - pow(abs(S), 1. - N), tr*.1);
+}
+vec2 ffMap(vec3 w){
+  vec3 q = vec3(w.xy - ffPath(w.z), w.z);      // relative to the flight path: the tunnel's axis
+  float rr = length(q.xy), nf = floor(u_folds + .5);
+  q.xy = rot(TAU*floor(u_twist + .5)*w.z/ffD)*q.xy;
+  if(nf >= 2.){ float sec = TAU/nf, a = abs(mod(atan(q.y, q.x) + sec*.5, sec) - sec*.5); q.xy = rr*vec2(cos(a), sin(a)); }
+  vec3 c = abs(mod(q + vec3(u_shiftX, u_shiftY, 0.) + ffP, 2.*ffP) - ffP);   // mirrored lattice: no seams
+  float sz = u_size, N = floor(u_iters + .5), cb = floor(u_colourBy + .5);
+  vec2 f = u_mode < .5 ? ffKifs(c/sz, N, cb) : ffMandelbox(c/sz, N, cb);
+  f.x *= sz;
+  if(u_tunnel > 0.) f.x = max(f.x, u_tunnel - rr);
+  return f;
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;        // once, outside every branch
+  float sp = floor(u_speed + .5), mc = floor(u_morphCycles + .5), mo = u_morph;
+  ffP = u_cell; ffD = max(sp, 1.)*2.*ffP;
+  ffRa = rot(u_rotA + mo*.35*sin(T*mc)); ffRb = rot(u_rotB + mo*.35*cos(T*mc));
+  ffSc = max(u_scale + mo*.12*sin(T*mc + 1.7), 1.05);
+  float mb = u_mbScale + mo*.15*sin(T*mc + 1.7);
+  ffMb = (mb < 0. ? -1. : 1.)*max(abs(mb), 1.1);
+  ffOff = vec3(u_offX, u_offY, u_offZ);
+  // camera: flies sp cells (each 2 × cell long) per loop along the swaying path, looking ahead
+  float zc = uPhase*sp*2.*ffP;
+  vec3 ro = vec3(ffPath(zc), zc), ww = normalize(vec3(ffPath(zc + .5), zc + .5) - ro);
+  vec2 acc = ffPath(zc + .5) - 2.*ffPath(zc) + ffPath(zc - .5);
+  float rl = T*floor(u_roll + .5) - u_bank*acc.x*8.;
+  vec3 uu = normalize(cross(ww, vec3(sin(rl), cos(rl), 0.))), vv = cross(uu, ww);
+  vec3 rd = normalize(p.x*uu + p.y*vv + u_lens*ww);
+  float N = floor(u_steps + .5), off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles), pa = px/u_lens;
+  float t = 0., hit = -1., tr = 0., i = 0.;
+  vec3 glowC = vec3(0.);
+  for(int k = 0; k < 240; k++){
+    if(float(k) >= N) break;
+    vec2 m = ffMap(ro + rd*t);
+    if(m.x < max(.0004, t*pa*.5)){ hit = t; tr = m.y; break; }
+    if(u_glow > 0.) glowC += pal(off + m.y*u_trapScale + u_glowPos)*exp(-m.x*u_glowTight - t*u_fog);
+    t += m.x*u_stepF; i += 1.; tr = m.y;
+    if(t > u_far) break;
+  }
+  if(hit < 0. && t <= u_far) hit = t;           // out of steps in a crevice: shade it (occlusion darkens it)
+  vec3 bg = background(gl_FragCoord.xy/uRes), col = bg;
+  if(hit > 0.){
+    vec3 pos = ro + rd*hit;
+    vec2 h = vec2(1., -1.)*max(.0005, hit*pa)*.5;
+    vec3 n = normalize(h.xyy*ffMap(pos + h.xyy).x + h.yyx*ffMap(pos + h.yyx).x + h.yxy*ffMap(pos + h.yxy).x + h.xxx*ffMap(pos + h.xxx).x);
+    vec3 L = normalize(-rd + .45*vv + .2*uu);   // a lamp just above the camera
+    float dif = clamp(dot(n, L), 0., 1.), fr = pow(1. - clamp(dot(n, -rd), 0., 1.), 3.);
+    float spc = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 32.), ao = 1./(1. + u_ao*i*.04);
+    col = (pal(off + tr*u_trapScale)*(.12 + .88*dif) + u_spec*spc + u_rim*fr*pal(off + u_glowPos))*ao;
+    col = mix(col, bg, max(1. - exp(-hit*u_fog), smoothstep(u_far*.6, u_far, hit)));
+  }
+  return col + glowC*u_glow*.03;
+}`
+},
 };
 
