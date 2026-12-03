@@ -4459,5 +4459,119 @@ vec3 image(vec2 p){
   return mix(bg, fc*u_intensity, clamp(env, 0., 1.));
 }`
 },
+particles: {
+  name:'Particles', kind:'2d', bg:true,
+  params:[
+    ['mode','Mode: starfield · bokeh · dust & snow · sparks rising',0,3,1,0,I],
+    ['density','Density (particles across the frame)',3,60,.5,14], ['layers','Depth layers',1,6,1,4,I],
+    ['fill','Fill (share of cells with a particle)',.05,1,.01,.75],
+    ['sizeMin','Size min',.001,.2,.001,.004], ['sizeMax','Size max',.001,.3,.001,.012],
+    ['speed','Fly-through passes / loop (starfield)',0,8,1,1,I],
+    ['fallY','Vertical passes / loop (− falls)',-8,8,1,-1,I], ['driftX','Sideways passes / loop',-8,8,1,0,I],
+    ['parallax','Depth parallax (far layers slower)',0,1,.01,.5], ['depth','Depth fade (far smaller, dimmer)',0,1,.01,.6],
+    ['sway','Sway',0,1,.01,.3], ['swayCycles','Sway cycles / loop',1,8,1,2,I],
+    ['twinkle','Twinkle',0,1,.01,.3], ['twinkleCycles','Twinkle cycles / loop',1,16,1,4,I],
+    ['glow','Glow halo',0,2,.01,.5], ['streak','Streaks (starfield, sparks)',0,1,.01,.3], ['life','Sparks fade as they rise',0,1,.01,.7],
+    ['focus','Focus depth (bokeh)',0,1,.01,.2], ['blur','Blur (bokeh)',0,1,.01,.6], ['rim','Bright rim (bokeh)',0,1,.01,.4],
+    ['blades','Aperture: round · 5 · 6 · 8 blades',0,3,1,0,I],
+    ['centerX','Vanishing point X',-1,1,.01,0], ['centerY','Vanishing point Y',-1,1,.01,0],
+    ['colourBy','Colour: palette per particle · by depth · white',0,2,1,0,I],
+    ['colSpan','Colour span',0,1,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['bright','Brightness',0,3,.01,1],
+  ],
+  groups:{mode:'Shape', density:'Shape', layers:'Shape', fill:'Shape', sizeMin:'Shape', sizeMax:'Shape', speed:'Animation', fallY:'Animation', driftX:'Animation',
+    parallax:'Animation', depth:'Glow & effects', sway:'Animation', swayCycles:'Animation', twinkle:'Glow & effects', twinkleCycles:'Glow & effects',
+    glow:'Glow & effects', streak:'Glow & effects', life:'Glow & effects', focus:'Shape', blur:'Shape', rim:'Glow & effects', blades:'Shape',
+    centerX:'Layout', centerY:'Layout', colourBy:'Colour & shading', colSpan:'Colour & shading', bright:'Colour & shading'},
+  glsl: `
+// Particles: point fields for layering, over an optional transparent background. One particle per
+// grid cell (most cells, by Fill), three neighbouring cells checked per pixel, in up to six depth layers.
+// Starfield: layers of stars rush toward the viewer, each a plane at depth z drawn in perspective,
+//   streaking outward as they come; a layer that passes the camera goes back to the far end.
+// Bokeh: soft out-of-focus discs (round or bladed apertures, a brighter rim), blurred by their
+//   distance from the focus depth. Dust & snow: drifting, swaying flecks. Sparks: rising, flickering,
+//   fading as they climb.
+// Seamless: drifting particles live on a tile exactly one frame wide and tall (cell ids wrap), and
+// move a whole number of tiles per loop; stars' layers pass the camera a whole number of times, and
+// each pass re-seeds its stars from a cycle of that many seeds; sway and twinkle run whole cycles.
+float ptSeg(vec2 p, vec2 a, vec2 b){ vec2 pa = p - a, ba = b - a; return length(pa - ba*clamp(dot(pa, ba)/max(dot(ba, ba), 1e-9), 0., 1.)); }
+float ptBlade(vec2 d, float n){                   // distance in a regular n-gon aperture (n = 0: a circle)
+  if(n < .5) return length(d);
+  float s = TAU/n, a = mod(atan(d.y, d.x) + PI*.5, s) - s*.5;
+  return length(d)*cos(a)/cos(s*.5);
+}
+vec3 ptCol(float h, float t, float off){
+  float cb = floor(u_colourBy + .5);
+  return cb < .5 ? pal(off + h*u_colSpan) : cb < 1.5 ? pal(off + t*u_colSpan) : vec3(1.);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float md = floor(u_mode + .5), L = floor(u_layers + .5), asp = uRes.x/uRes.y;
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float twc = floor(u_twinkleCycles + .5), swc = floor(u_swayCycles + .5);
+  vec3 bg = background(gl_FragCoord.xy/uRes), col = vec3(0.);
+  if(md < .5){                                    // starfield
+    vec2 q = p - vec2(u_centerX, u_centerY);
+    float passes = floor(u_speed + .5), cw = 2./u_density;
+    for(int l = 0; l < 6; l++){
+      float fl = float(l); if(fl >= L) break;
+      float s = (fl + .5)/L - uPhase*passes, zl = fract(s), k = floor(s);
+      float kk = passes > .5 ? mod(k, passes) : 0.;   // a cycle of seeds, one per pass, repeating each loop
+      float z = mix(.04, 1., zl);
+      vec2 uc = q*z/cw, ci = floor(uc);
+      for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){
+        vec2 c = ci + vec2(float(i), float(j));
+        vec3 h = hash33(vec3(c, fl*13.1 + kk*71.3 + 3.)), h2 = hash33(vec3(c + 41.7, fl*5.3 + kk*19.1 + 9.));
+        if(h.z > u_fill) continue;
+        vec2 ss = (c + .2 + .6*h.xy)*cw/z;        // the star on screen
+        float r = min(mix(u_sizeMin, u_sizeMax, h2.x)*.25/z, .022);
+        vec2 tail = ss - normalize(ss + 1e-6)*min(u_streak*length(ss)*.12/z*max(passes, .3), .5);
+        float d = ptSeg(q, ss, tail);
+        float a = (1. - smoothstep(r - px, r + px, d)) + u_glow*.6*exp(-d/(r*2.5 + px));
+        float fade = smoothstep(1., .8, zl)*smoothstep(0., .05, zl);
+        float tw = 1. - u_twinkle*(.5 + .5*sin(T*twc*(1. + floor(h2.y*3.)) + h2.z*TAU));
+        col += ptCol(h2.y, zl, off)*a*fade*tw*(1. - u_depth*zl*.6);
+      }
+    }
+    return bg + col*u_bright;
+  }
+  // bokeh, dust & snow, sparks: drifting fields on a tile one frame big
+  for(int l = 0; l < 6; l++){
+    float fl = float(l); if(fl >= L) break;
+    float t = L > 1.5 ? fl/(L - 1.) : 0.;         // 0 near … 1 far
+    float sc = 1. - u_depth*t*.6, sl = 1. - u_parallax*t;
+    float ny = max(2., floor(u_density*(1. + .6*t))), nx = max(1., floor(ny*asp + .5));
+    vec2 csz = vec2(2.*asp/nx, 2./ny);
+    float pyl = floor(floor(u_fallY + .5)*sl + .5), pxl = floor(floor(u_driftX + .5)*sl + .5);   // whole passes, fewer for far layers
+    vec2 mv = vec2(pxl*nx, pyl*ny)*uPhase;        // whole tiles per loop
+    vec2 u = (p + vec2(asp, 1.))/csz - mv + vec2(.37, .61)*fl, ci = floor(u);
+    for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){
+      vec2 c = ci + vec2(float(i), float(j)), cid = mod(c, vec2(nx, ny));
+      vec3 h = hash33(vec3(cid, fl*7.13 + 1.)), h2 = hash33(vec3(cid + 17.1, fl*3.7 + 5.));
+      if(h.z > u_fill) continue;
+      float r = min(mix(u_sizeMin, u_sizeMax, h2.x)*sc, .8*csz.y);
+      vec2 cp = c + .2 + .6*h.xy;
+      cp.x += u_sway*.35*sin(T*swc*(1. + floor(h2.y*2.)) + h2.z*TAU);
+      vec2 d = (u - cp)*csz;
+      float tw = 1. - u_twinkle*(.5 + .5*sin(T*twc*(1. + floor(h.x*3.)) + h2.z*TAU));
+      vec3 c3 = ptCol(h2.y, t, off);
+      float a;
+      if(md < 1.5){                               // bokeh: soft discs, blurred away from the focus depth
+        float es = px + r*u_blur*abs(t - u_focus)*.9, dd = ptBlade(d, floor(u_blades + .5) < .5 ? 0. : floor(u_blades + .5) < 1.5 ? 5. : floor(u_blades + .5) < 2.5 ? 6. : 8.);
+        a = (1. - smoothstep(r - es, r + es, dd))*(.55 + u_rim*.9*smoothstep(r*.55, r, dd));
+        a *= .75;
+      } else {
+        float sy = 1.;
+        if(md > 2.5) sy = min(1. + u_streak*4.*abs(pyl), max(1., .6*csz.y/r));   // sparks stretch along their climb (within a cell)
+        float dd = length(vec2(d.x, d.y/sy));
+        a = (1. - smoothstep(r - px, r + px, dd)) + u_glow*.5*exp(-dd/(r*2.5 + px))*(1. - smoothstep(.5*csz.y, .95*csz.y, length(d)));   // halos end within the cells checked
+        if(md > 2.5) a *= mix(1., clamp(1. - (p.y + 1.)*.5, 0., 1.), u_life);   // sparks die out toward the top
+      }
+      col += c3*a*tw*(1. - u_depth*t*.5);
+    }
+  }
+  return bg + col*u_bright;
+}`
+},
 };
 

@@ -146,6 +146,9 @@ const SCENE_DEFS = [
   {name:'Strobe vortex', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'strobe', preset:5, blend:2, key:0}]},
+  {name:'Dust in the nave', layers:[
+    {vis:'gyroid', preset:0, ...BOTTOM},
+    {vis:'particles', preset:5, blend:2, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

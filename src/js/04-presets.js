@@ -347,4 +347,10 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#ff2a6d','#05d9e8','#f9f871','#7b2cff']},
   bg:{mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:0}},
+ {name:'Starfield', scene:'particles',
+  p:{mode:0,density:14,layers:5,fill:.8,sizeMin:.004,sizeMax:.012,speed:1,fallY:-1,driftX:0,parallax:.5,depth:.6,sway:.3,swayCycles:2,
+     twinkle:.25,twinkleCycles:4,glow:.5,streak:.25,life:.7,focus:.2,blur:.6,rim:.4,blades:0,centerX:0,centerY:0,colourBy:2,colSpan:1,offset:0,flow:0,bright:1},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#9bd1ff','#ffffff','#ffd29b','#c6b5ff']},
+  bg:{mode:0,c0:'#050814',c1:'#000000',shift:0,cycles:0}},
 ];

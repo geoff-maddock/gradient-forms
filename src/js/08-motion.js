@@ -500,6 +500,14 @@ const MOTION_DEFS = {
     'Falloff pulse | p.falloff sin 1 .3',
     'Intensity swell | p.intensity sin 1 .3',
   ],
+  particles:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Twinkle swell | p.twinkle sin 1 .3',
+    'Glow breathe | p.glow sin 2 .3',
+    'Size breathe | p.sizeMax sin 1 .004',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

@@ -2212,6 +2212,49 @@ section('strobe');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'strobe')), 'a starter scene uses the strobe');
 }
 
+section('particles');
+{
+  const sc = R.SCENES.particles, g = sc.glsl;
+  ok(sc.kind === '2d' && sc.bg === true, 'a 2D point field over an optional (transparent) background, for layering');
+  for (const id of ['mode', 'density', 'layers', 'sizeMin', 'sizeMax', 'speed', 'fallY', 'driftX', 'twinkle', 'blur', 'focus', 'blades']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every control sits in a known group');
+  // drifting fields: a tile exactly one frame big, moved whole tiles per loop, cell ids wrapping
+  ok(/float pyl = floor\(floor\(u_fallY \+ \.5\)\*sl \+ \.5\), pxl = floor\(floor\(u_driftX \+ \.5\)\*sl \+ \.5\);/.test(g) && /vec2 mv = vec2\(pxl\*nx, pyl\*ny\)\*uPhase;/.test(g) && /cid = mod\(c, vec2\(nx, ny\)\)/.test(g), 'drifting particles move a whole number of tiles per loop, on a tile whose cells wrap');
+  const wrap = (c, n) => ((c % n) + n) % n;
+  let tileOk = true;
+  for (const [nx, ny, dx, dy] of [[9, 16, 1, -2], [12, 20, 0, 3], [5, 8, -1, 1]]) for (let cx = -20; cx < 20; cx += 3) for (let cy = -20; cy < 20; cy += 5) {
+    if (wrap(cx - dx * nx, nx) !== wrap(cx, nx) || wrap(cy - dy * ny, ny) !== wrap(cy, ny)) tileOk = false;
+  }
+  ok(tileOk, 'after a loop every cell holds the particle it started with');
+  ok(/float r = min\(mix\(u_sizeMin, u_sizeMax, h2\.x\)\*sc, \.8\*csz\.y\);/.test(g) && /\*\(1\. - smoothstep\(\.5\*csz\.y, \.95\*csz\.y, length\(d\)\)\)/.test(g), 'particles and their halos stay within the cells each pixel checks (no clipped edges)');
+  ok(/sy = min\(1\. \+ u_streak\*4\.\*abs\(pyl\), max\(1\., \.6\*csz\.y\/r\)\)/.test(g), 'sparks stretch along their climb, but never past a cell');
+  // starfield: layers pass the camera whole times per loop; each pass's seed comes from a cycle that repeats
+  ok(/float s = \(fl \+ \.5\)\/L - uPhase\*passes, zl = fract\(s\), k = floor\(s\);/.test(g) && /float kk = passes > \.5 \? mod\(k, passes\) : 0\.;/.test(g), 'star layers fly through whole passes per loop, re-seeded from a cycle of seeds');
+  let starSeam = true;
+  for (const passes of [1, 2, 3, 5]) for (const L of [1, 4, 6]) for (let l = 0; l < L; l++) {
+    const at = ph => { const s = (l + .5) / L - ph * passes, k = Math.floor(s); return [s - k, ((k % passes) + passes) % passes]; };
+    const a = at(0), b = at(1); if (Math.abs(a[0] - b[0]) > 1e-9 || a[1] !== b[1]) starSeam = false;
+  }
+  ok(starSeam, 'at the end of the loop every star layer is back at its depth with its first seed');
+  ok(/vec2 ss = \(c \+ \.2 \+ \.6\*h\.xy\)\*cw\/z;/.test(g), 'stars are drawn in perspective: a plane at depth z, scaled by 1/z');
+  // shapes
+  const seg = (p, a, b) => { const pa = [p[0] - a[0], p[1] - a[1]], ba = [b[0] - a[0], b[1] - a[1]], h = Math.min(Math.max((pa[0] * ba[0] + pa[1] * ba[1]) / Math.max(ba[0] ** 2 + ba[1] ** 2, 1e-9), 0), 1); return Math.hypot(pa[0] - ba[0] * h, pa[1] - ba[1] * h); };
+  ok(Math.abs(seg([0, 1], [-1, 0], [1, 0]) - 1) < 1e-12 && Math.abs(seg([3, 0], [-1, 0], [1, 0]) - 2) < 1e-12, 'streaks are true distances to a segment');
+  const blade = (d, n) => { const s = 2 * Math.PI / n, a0 = Math.atan2(d[1], d[0]) + Math.PI / 2, a = ((a0 % s) + s) % s - s / 2; return Math.hypot(...d) * Math.cos(a) / Math.cos(s / 2); };
+  let bl = 0;
+  for (const n of [5, 6, 8]) { const s = 2 * Math.PI / n; for (let k = 0; k < n; k++) { const va = k * s - Math.PI / 2, ma = va + s / 2, R = .3; bl = Math.max(bl, Math.abs(blade([R * Math.cos(va), R * Math.sin(va)], n) - R), Math.abs(blade([R * Math.cos(s / 2) * Math.cos(ma), R * Math.cos(s / 2) * Math.sin(ma)], n) - R)); } }
+  ok(/float ptBlade\(vec2 d, float n\)/.test(g) && bl < 1e-9, 'bladed bokeh: corners and edge midpoints of the aperture polygon sit at the same radius');
+  ok(/float es = px \+ r\*u_blur\*abs\(t - u_focus\)\*\.9/.test(g), 'bokeh blur grows with distance from the focus depth');
+  ok(/T\*swc\*\(1\. \+ floor\(h2\.y\*2\.\)\)/.test(g) && /T\*twc\*\(1\. \+ floor\(h\.x\*3\.\)\)/.test(g), 'sway and twinkle run whole cycles per loop (each particle at 1× or more)');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.particles.length === 6 && R.MOTION_DEFS.particles.length === 6, 'six presets and six motion sets');
+  const modes = new Set(R.BANKS.particles.map(p => p.p.mode || 0));
+  ok([0, 1, 2, 3].every(m => modes.has(m)), 'presets show every mode: starfield, bokeh, dust & snow, sparks');
+  ok(R.BANKS.particles.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'particles')), 'a starter scene uses the particles');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
