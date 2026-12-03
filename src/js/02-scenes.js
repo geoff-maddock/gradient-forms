@@ -3266,5 +3266,147 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+ferrofluid: {
+  name:'Ferrofluid crown', kind:'3d', custom:true, steps:170, step:.65,
+  cam:{dist:4.4, fov:2.2, target:[0,.05,0]},
+  params:[
+    ['lattice','Spikes on: a sphere · a hex dish (a puddle on the floor)',0,1,1,0,I],
+    ['radius','Body radius',.4,1.4,.005,.8],
+    ['rings','Spike rings (sphere) / rows (dish)',3,24,1,10,I],
+    ['spikeH','Spike height',0,1.2,.005,.45], ['spikeW','Spike width (share of the spacing)',.1,1,.01,.6], ['sharp','Sharpness',.5,3,.01,1.6],
+    ['spread','Spike spread (0 = only the top)',0,1,.01,.75], ['hVar','Height variation',0,1,.01,.25], ['fillet','Fillet into the body',0,.3,.002,.08],
+    ['lobes','Body lobes',0,5,1,3,I], ['wobble','Body wobble',0,.5,.005,.12], ['wobbleCycles','Wobble cycles / loop',1,8,1,2,I],
+    ['spin','Spin turns / loop',-4,4,1,0,I],
+    ['grow','Grow and recede',0,1,.01,.3], ['growCycles','Grow cycles / loop',0,8,1,1,I],
+    ['kick','Spike pulse on the beat',0,1,.01,.5], ['beats','Beats / loop',1,32,1,4,I], ['kickDecay','Beat decay',1,20,.1,6],
+    ['audio','Pulse with live audio (bass)',0,1,1,0,B],
+    ['floor','Mirror floor',0,1,1,1,B], ['floorY','Floor height',-2,0,.01,-1.1], ['floorRefl','Floor reflection',0,1,.01,.7],
+    ['reflect','Chrome reflectivity',0,1,.01,.6], ['tint','Fluid tint (palette pos)',0,1,.005,.08], ['rim','Rim light',0,2,.01,.6],
+    ['envPos','Environment colour (palette pos)',0,1,.005,0], ['envBright','Environment brightness',0,3,.01,1.2],
+    ['strips','Softboxes',1,8,1,3,I], ['envSpin','Environment turns / loop',-4,4,1,1,I],
+  ],
+  groups:{radius:'Shape', kick:'Beat', beats:'Beat', kickDecay:'Beat', audio:'Beat', floor:'Layout', floorY:'Layout', floorRefl:'Colour & shading',
+    reflect:'Colour & shading', strips:'Colour & shading', grow:'Animation', fillet:'Shape'},
+  glsl: `
+// Ferrofluid crown: a glossy black ferrofluid blob that grows spikes. A wobbling metaball body with a
+// field of cone-shaped spikes, either on rings round a sphere or on a hex grid across a puddle on
+// the floor, filleted into the body. Black chrome: sharp reflections of a palette-coloured studio
+// (a gradient, a ring light and softboxes), a rim light, and an optional mirror floor that marches its
+// own reflected ray to find the fluid. Spike height pulses on the beat, or with the bass of live audio.
+// Seamless: the lobes wobble, the spikes grow and pulse, the blob spins and the studio turns in whole
+// cycles per loop (live audio is the one exception, by nature).
+#define CUSTOM_SHADE
+#define FAR 14.
+uniform sampler2D uAudio;
+uniform float uAudioOn;
+float fcPulse(){
+  if(u_audio > .5 && uAudioOn > .5){
+    float b = 0.;
+    for(int i = 0; i < 4; i++) b += textureLod(uAudio, vec2(.02 + float(i)*.035, .125), 0.).r;
+    return clamp(b*.33, 0., 1.);
+  }
+  return exp(-fract(uPhase*floor(u_beats + .5))*u_kickDecay);
+}
+float fcHeight(){                               // spike height now: grow and recede, then the pulse
+  float gc = floor(u_growCycles + .5), g = gc > .5 ? .5 - .5*cos(T*gc) : 1.;
+  return u_spikeH*mix(1., g, u_grow)*(1. - u_kick*.35 + u_kick*.7*fcPulse());
+}
+float fcSpike(vec3 q, float h, float w){        // a cone along +y from its base, profile (1 − t)^sharp
+  float t = clamp(q.y/max(h, 1e-4), 0., 1.), rad = w*pow(1. - t, u_sharp);
+  float k = 1./sqrt(1. + pow(w*u_sharp/max(h, 1e-4), 2.));   // the profile's steepest slope keeps the distance safe
+  return max(max(length(q.xz) - rad, q.y - h)*k, -q.y - w);
+}
+float fcFluid(vec3 p){
+  p.xz = rot(T*floor(u_spin + .5))*p.xz;
+  float R = u_radius, hF = fcHeight(), wc = floor(u_wobbleCycles + .5), nl = floor(u_lobes + .5), M = floor(u_rings + .5);
+  float body, sp = 1e9;
+  if(u_lattice < .5){
+    float bnd = length(p) - (R*(1. + u_wobble*1.2) + hF + .25);
+    if(bnd > .2) return bnd;                    // far away: the bounding sphere is enough
+    body = length(p) - R;
+    for(int j = 0; j < 5; j++){                 // lobes pushing out as they orbit inside
+      float fj = float(j);
+      if(fj >= nl) break;
+      float a = TAU*fj/max(nl, 1.) + T*wc*(mod(fj, 2.) < .5 ? 1. : -1.);
+      vec3 c = R*u_wobble*1.6*vec3(cos(a), .6*sin(T*wc + fj*1.7), sin(a));
+      body = smin(body, length(p - c) - R*.62, R*.35);
+    }
+    float l = length(p);
+    if(l < R + hF + .3){
+      float dT = PI/M, th = acos(clamp(p.y/max(l, 1e-5), -1., 1.)), ph = atan(p.z, p.x), i0 = floor(th/dT), w = u_spikeW*dT*R*.5;
+      for(int di = -1; di <= 1; di++){
+        float i = clamp(i0 + float(di), 0., M - 1.), thi = (i + .5)*dT;
+        float n = max(1., floor(TAU*sin(thi)/dT + .5)), sec = TAU/n, st = mod(i, 2.)*.5, kf = ph/sec - st, k0 = floor(kf + .5);
+        for(int dk = 0; dk <= 1; dk++){                // the nearest spike in this ring and its neighbour on the near side
+          float k = k0 + float(dk)*(kf > k0 ? 1. : -1.), phk = (k + st)*sec;
+          vec3 dir = vec3(sin(thi)*cos(phk), cos(thi), sin(thi)*sin(phk));
+          float c = .9 - 1.9*u_spread, h = hF*(1. - u_hVar*hash12(vec2(i, mod(k, n))))*smoothstep(c - .2, c + .2, dir.y);
+          if(h < .01) continue;
+          vec3 ax = normalize(cross(abs(dir.y) > .99 ? vec3(1., 0., 0.) : vec3(0., 1., 0.), dir)), az = cross(dir, ax), q = p - dir*R*.97;
+          sp = min(sp, fcSpike(vec3(dot(q, ax), dot(q, dir), dot(q, az)), h, w));
+        }
+      }
+    }
+  } else {                                      // a puddle with a mound, spikes on a hex grid, tallest in the middle
+    float y0 = u_floorY, pr = R*1.9, pt = R*.3;
+    float bnd = max(length(p.xz) - pr - .2, max(p.y - y0 - R*.75 - hF*1.6 - .2, y0 - .3 - p.y));
+    if(bnd > .2) return bnd;
+    body = sdEllipsoid(p - vec3(0., y0, 0.), vec3(pr, pt, pr));
+    body = smin(body, length(p - vec3(0., y0 + R*.1 + u_wobble*.3*sin(T*wc), 0.)) - R*.6, R*.4);
+    float s = R*3.2/M, w = s*.5*u_spikeW;
+    vec2 g = p.xz/s, a = vec2(1., 1.7320508), hh = a*.5, ga = mod(g, a) - hh, gb = mod(g - hh, a) - hh;
+    vec2 lo = dot(ga, ga) < dot(gb, gb) ? ga : gb, ce = (g - lo)*s;
+    float r = length(ce);
+    float h = hF*1.6*exp(-pow(r/(R*1.3), 2.))*(1. - u_hVar*hash12(floor(ce*7.31 + .5)));
+    float sy = y0 + max(pt*sqrt(max(0., 1. - pow(r/pr, 2.))), sqrt(max(0., pow(R*.6, 2.) - r*r)) + R*.1);
+    if(h > .01) sp = fcSpike(vec3(lo.x*s, p.y - sy + w*.3, lo.y*s), h, w);
+  }
+  return smin(body, sp, max(u_fillet, 1e-4));
+}
+vec3 map(vec3 p){
+  vec3 res = vec3(fcFluid(p), 0., 0.);
+  if(u_floor > .5 && p.y - u_floorY < res.x) res = vec3(p.y - u_floorY, 0., 1.);
+  return res;
+}
+vec3 fcEnv(vec3 d){                             // a studio: dim gradient, a ring light above, softboxes round the horizon
+  float cyc = uPhase*uPalCycles, a = atan(d.z, d.x) + T*floor(u_envSpin + .5), y = d.y;
+  vec3 c = pal(u_envPos + .25*y + cyc)*(.08 + .45*max(y, 0.));
+  c += pal(u_envPos + .5 + cyc)*u_envBright*smoothstep(.05, 0., abs(y - .72))*1.4;
+  c += pal(u_envPos + .7 + cyc)*u_envBright*smoothstep(.02, 0., abs(y - .3))*.6;
+  float sb = smoothstep(.2, .17, abs(fract(a/TAU*floor(u_strips + .5)) - .5))*smoothstep(.15, .12, abs(y - .48));   // high, so the floor's horizon stays dark
+  c += mix(vec3(1.), pal(u_envPos + .15 + cyc), .35)*u_envBright*sb;
+  c += pal(u_envPos + .3 + cyc)*smoothstep(0., -.4, y)*.12;
+  return c;
+}
+vec3 fcNormal(vec3 p){
+  const vec2 e = vec2(1., -1.)*.0015;
+  return normalize(e.xyy*fcFluid(p + e.xyy) + e.yyx*fcFluid(p + e.yyx) + e.yxy*fcFluid(p + e.yxy) + e.xxx*fcFluid(p + e.xxx));
+}
+vec3 fcChrome(vec3 p, vec3 n, vec3 rd){
+  float cyc = uPhase*uPalCycles, fv = clamp(dot(n, -rd), 0., 1.), fr = pow(1. - fv, 5.);
+  float ao = .45 + .55*clamp(fcFluid(p + n*.1)/.1, 0., 1.);   // neighbouring spikes hide some of the studio
+  vec3 col = pal(u_tint + cyc)*.035 + fcEnv(reflect(rd, n))*mix(u_reflect, 1., fr)*ao;
+  return col + u_rim*pow(1. - fv, 3.)*pal(u_envPos + .5 + cyc)*.45;
+}
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  if(m.z < .5) return fcChrome(p, n, rd);
+  // the mirror floor: march the reflected ray to find the fluid, else the studio
+  vec3 r = reflect(rd, vec3(0., 1., 0.)), refl = fcEnv(r);
+  float br = u_radius*(1.9 + u_wobble*1.2) + u_spikeH*1.8 + .3;   // the fluid's bounding sphere (round the origin)
+  float bb = dot(p, r), bc = dot(p, p) - br*br, t = .03;
+  bool reach = bb*bb - bc > 0. && -bb + sqrt(max(bb*bb - bc, 0.)) > 0.;
+  for(int i = 0; i < 56; i++){
+    if(!reach) break;
+    vec3 q = p + r*t;
+    float d = fcFluid(q);
+    if(d < .0015*t){ refl = fcChrome(q, fcNormal(q), r); break; }
+    t += d*.7;
+    if(t > 9.) break;
+  }
+  float fr = pow(1. - clamp(-rd.y, 0., 1.), 5.);
+  vec3 base = pal(u_envPos + .1 + uPhase*uPalCycles)*.03;
+  return mix(base, refl, u_floorRefl*(.4 + .6*fr))*exp(-length(p.xz)*.3);
+}`
+},
 };
 

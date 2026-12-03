@@ -319,6 +319,13 @@ const VARIANTS = {
     {n:'Palette film', p:{style:0,colourMode:1,palSpan:1.5,thick:600,thickVar:450,warp:1.2,drain:.3,flowCycles:2}, pal:'vapor', bg:'black'},
     {n:'Foam', p:{style:1,bubbles:20,bubbleSize:.09,sizeVar:.8,orbit:.8,orbitCycles:2,thick:350,thickVar:250,rim:.5}, bg:'deep'},
   ],
+  ferrofluid:[
+    {n:'Hex dish', p:{lattice:1,rings:8,spikeH:.8,spikeW:.75,sharp:2.4,kick:.6,radius:.7}, g:{elev:.6,zoom:.75}},
+    {n:'Urchin', p:{rings:16,spikeH:.6,spikeW:.5,sharp:2.2,spread:1,hVar:.1,spin:1,lobes:0,grow:0}},
+    {n:'Gold studio', p:{reflect:.7,tint:.1,envBright:1.6,strips:4,envSpin:-1}, pal:['#2b1d0e','#7f5539','#e6b450','#fff1c1'], bg:'black'},
+    {n:'Pulse', p:{kick:1,beats:8,kickDecay:9,grow:0,spikeH:.55,rings:12}, pal:'neon', bg:'black'},
+    {n:'Floating', p:{floor:0,spread:.6,lobes:4,wobble:.2,growCycles:2}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
