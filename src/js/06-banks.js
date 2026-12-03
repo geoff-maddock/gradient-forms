@@ -403,6 +403,13 @@ const VARIANTS = {
     {n:'Split chase', p:{mode:4, split:2, flashes:16, duty:.5, colourMode:2, accentEvery:4, accent:.4}, pal:'acid'},
     {n:'Strobe overlay', p:{mode:0, flashes:8, decay:8, falloff:.6, swing:.15, intensity:.8}, bg:'clear'},
   ],
+  particles:[
+    {n:'Bokeh lights', p:{mode:1, density:5, layers:3, fill:.55, sizeMin:.05, sizeMax:.13, fallY:0, driftX:1, blur:.8, focus:.1, rim:.5, colourBy:0, twinkle:.15, sway:.2}, pal:'ember', bg:'deep'},
+    {n:'Snowfall', p:{mode:2, density:16, layers:4, sizeMin:.003, sizeMax:.012, fallY:-2, sway:.5, swayCycles:2, colourBy:2, twinkle:0, glow:.3}, bg:'ink'},
+    {n:'Rising sparks', p:{mode:3, density:20, layers:3, sizeMin:.002, sizeMax:.007, fallY:3, life:.85, twinkle:.6, twinkleCycles:12, glow:.9, streak:.5, colourBy:0, sway:.25}, pal:'ember', bg:'black'},
+    {n:'Hexagon bokeh', p:{mode:1, density:4.5, layers:3, fill:.5, sizeMin:.07, sizeMax:.17, blades:2, blur:.5, rim:.7, fallY:-1, driftX:0, colourBy:0}, pal:'neon', bg:'black'},
+    {n:'Dust motes', p:{mode:2, density:24, layers:4, sizeMin:.002, sizeMax:.006, fallY:-1, driftX:1, sway:.4, twinkle:.5, twinkleCycles:6, glow:.4, colourBy:2}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
