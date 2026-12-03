@@ -2564,5 +2564,88 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   return col + emis;
 }`
 },
+julia: {
+  name:'Julia set morph', kind:'2d',
+  params:[
+    ['mode','Mode: Julia · Mandelbrot',0,1,1,0,I],
+    ['path','c path: circle · cardioid edge · period-2 bulb edge',0,2,1,0,I],
+    ['pcx','Path centre X (circle)',-2,1,.001,0], ['pcy','Path centre Y (circle)',-1.2,1.2,.001,0],
+    ['radius','Path radius (circle)',0,1.5,.0005,.7885],
+    ['edge','Edge offset (cardioid, bulb; 1 = on the boundary)',.8,1.2,.001,1.01],
+    ['pathCycles','c laps / loop',-4,4,1,1,I], ['pathStart','Path start (turns)',0,1,.001,0],
+    ['iters','Iterations',16,400,1,150,I],
+    ['zoom','Zoom',.3,8,.01,1], ['vx','View X',-2,2,.001,0], ['vy','View Y',-2,2,.001,0],
+    ['angle','Angle',-3.14,3.14,.01,0], ['spin','Rotate turns / loop',-4,4,1,0,I],
+    ['mx','Mandelbrot: target X',-2,1,.0001,-.7436], ['my','Mandelbrot: target Y',-1.2,1.2,.0001,.1318],
+    ['depth','Mandelbrot: zoom depth (powers of ten)',0,3.5,.01,2], ['zoomCycles','Mandelbrot: zoom-and-return cycles / loop',1,4,1,1,I],
+    ['colourBy','Colour by: smooth iterations · point trap · line trap · circle trap',0,3,1,0,I],
+    ['density','Colour density (palette per iteration)',.002,.2,.001,.03],
+    ['trapX','Trap X',-1.5,1.5,.005,0], ['trapY','Trap Y',-1.5,1.5,.005,0],
+    ['trapR','Trap circle radius',.05,1.5,.005,.5], ['trapAngle','Trap line angle',-3.14,3.14,.01,0],
+    ['trapScale','Trap colour scale',.1,4,.01,1.2],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,1,I],
+    ['inside','Inside colour (palette pos)',0,1,.005,0], ['insideDark','Inside darkness',0,1,.01,.85],
+    ['aa','Antialias (2×2 samples)',0,1,1,0,B],
+  ],
+  groups:{zoom:'Layout', vx:'Layout', vy:'Layout', angle:'Layout', mx:'Layout', my:'Layout',
+    pathCycles:'Animation', spin:'Animation', depth:'Animation', zoomCycles:'Animation',
+    density:'Colour & shading', trapX:'Colour & shading', trapY:'Colour & shading', trapR:'Colour & shading',
+    trapAngle:'Colour & shading', trapScale:'Colour & shading', inside:'Colour & shading', insideDark:'Colour & shading',
+    aa:'Glow & effects'},
+  glsl: `
+// Julia set morph: z → z² + c, with the constant c travelling round a closed path (a circle, or just
+// off the edge of the Mandelbrot set's main cardioid or its period-2 bulb, where the Julia sets are
+// most intricate), so the shape morphs and returns to itself every loop. Coloured by the smooth
+// (continuous) iteration count through the palette, or by an orbit trap: how close each point's orbit
+// comes to a point, a line or a circle. Mandelbrot mode iterates from z = 0 with c = the pixel, and
+// zooms into a target and back out. Seamless: c laps the path a whole number of times per loop, the
+// zoom is a cosine of whole cycles, and the view rotates and the colour flows in whole turns.
+vec2 jlC(){
+  float th = TAU*(u_pathStart + uPhase*floor(u_pathCycles + .5)), ps = floor(u_path + .5);
+  vec2 e = vec2(cos(th), sin(th));
+  if(ps < .5) return vec2(u_pcx, u_pcy) + u_radius*e;
+  if(ps < 1.5) return u_edge*(e*.5 - vec2(cos(2.*th), sin(2.*th))*.25);   // main cardioid boundary
+  return vec2(-1., 0.) + u_edge*.25*e;                                       // period-2 bulb boundary
+}
+vec3 jlShade(vec2 z, vec2 c, float N, float cb, vec2 tp, vec2 tn){
+  float tr = 1e9, i = 0.;
+  bool esc = false;
+  for(int k = 0; k < 400; k++){
+    if(float(k) >= N) break;
+    z = vec2(z.x*z.x - z.y*z.y, 2.*z.x*z.y) + c;
+    vec2 d = z - tp;
+    tr = min(tr, cb < 1.5 ? length(d) : cb < 2.5 ? abs(dot(d, tn)) : abs(length(d) - u_trapR));
+    if(dot(z, z) > 65536.){ esc = true; break; }
+    i += 1.;
+  }
+  float base = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  if(cb < .5){
+    if(!esc) return pal(u_inside + uPhase*uPalCycles)*(1. - u_insideDark);
+    float sn = i - log2(log2(dot(z, z))) + 4.;                 // smooth iteration count
+    return pal(base + sn*u_density);
+  }
+  vec3 col = pal(base + tr*u_trapScale)*(.3 + .7*exp(-2.*tr));
+  return esc ? col : col*(1. - u_insideDark*.6);
+}
+vec3 image(vec2 p){
+  vec2 fw = fwidth(p);                        // once, outside every branch
+  float N = floor(u_iters + .5), cb = floor(u_colourBy + .5);
+  bool mand = u_mode > .5;
+  mat2 R = rot(u_angle + T*floor(u_spin + .5));
+  float zm = u_zoom;
+  vec2 ctr = vec2(u_vx, u_vy);
+  if(mand){ zm *= pow(10., u_depth*(.5 - .5*cos(T*floor(u_zoomCycles + .5)))); ctr = vec2(u_mx, u_my); }
+  vec2 c = jlC(), tp = vec2(u_trapX, u_trapY), tn = vec2(-sin(u_trapAngle), cos(u_trapAngle));
+  float S = u_aa > .5 ? 2. : 1.;
+  vec3 acc = vec3(0.);
+  for(int s = 0; s < 4; s++){
+    if(float(s) >= S*S) break;
+    vec2 o = S > 1.5 ? (vec2(mod(float(s), 2.), floor(float(s)*.5)) - .5)*.5*fw : vec2(0.);
+    vec2 q = R*(p + o)*1.5/zm + ctr;
+    acc += mand ? jlShade(vec2(0.), q, N, cb, tp, tn) : jlShade(q, c, N, cb, tp, tn);
+  }
+  return acc/(S*S);
+}`
+},
 };
 

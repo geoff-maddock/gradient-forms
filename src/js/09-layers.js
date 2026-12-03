@@ -89,6 +89,9 @@ const SCENE_DEFS = [
   {name:'Feeding ground', layers:[
     {vis:'maw', preset:4, ...BOTTOM},
     {vis:'fxKaleido', preset:2, blend:0, key:0}]},
+  {name:'Julia mandala', layers:[
+    {vis:'julia', preset:1, ...BOTTOM},
+    {vis:'fxKaleido', preset:0, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

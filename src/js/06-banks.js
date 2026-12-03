@@ -263,6 +263,13 @@ const VARIANTS = {
     {n:'Comet trail', p:{mode:0,a:5,b:4,phaseCycles:0,stretch:1,size:.48,trail:.22,trailCycles:2,taper:1,lineW:.014,glow:.8,glowSize:.06,colSpan:1,detail:16}, pal:'neon', bg:'clear'},
     {n:'Echo rings', p:{mode:1,ring:5,wheel:2,pen:1.2,size:.5,repeats:6,repPhase:.04,repScale:.12,repRot:.3,colStep:.16,colSpan:0,lineW:.004,glow:.2,spin:-1,phaseCycles:0,detail:10}, pal:['#00f5d4','#00bbf9','#9b5de5','#f15bb5','#fee440'], bg:'deep'},
   ],
+  julia:[
+    {n:'Cardioid edge', p:{path:1,edge:1.01,iters:180,density:.025}, pal:['#1a0630','#ff006e','#ffbe0b','#fff3b0']},
+    {n:'Bulb rim', p:{path:2,edge:1.03,colourBy:3,trapR:.4,trapScale:1.5,iters:160}, pal:'vapor'},
+    {n:'Point trap', p:{path:1,edge:.995,colourBy:1,trapScale:1.4,iters:120,insideDark:.4}, pal:['#03071e','#3a86ff','#8338ec','#ff006e','#ffbe0b']},
+    {n:'Line trap', p:{path:0,radius:.7,colourBy:2,trapScale:2,spin:1,iters:120}, pal:'neon'},
+    {n:'Mandelbrot dive', p:{mode:1,depth:3,iters:300,aa:1,zoom:.8,density:.02}, pal:['#000814','#003566','#ffc300','#ffd60a','#ffffff']},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

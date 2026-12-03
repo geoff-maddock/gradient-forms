@@ -1213,6 +1213,32 @@ section('maw');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'maw')), 'a starter scene uses Maw');
 }
 
+/* Julia set morph visualizer (#64) */
+section('julia');
+{
+  const sc = R.SCENES.julia, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'mode')).join() === 'Julia,Mandelbrot', 'modes: Julia, Mandelbrot');
+  ok(opts(sc.params.find(d => d[0] === 'path')).join() === 'circle,cardioid edge,period-2 bulb edge', 'c paths: circle, cardioid edge, period-2 bulb edge');
+  ok(opts(sc.params.find(d => d[0] === 'colourBy')).join() === 'smooth iterations,point trap,line trap,circle trap', 'colour by smooth iterations or a point, line or circle orbit trap');
+  ok(['pcx', 'pcy', 'radius', 'iters', 'zoom', 'angle', 'depth'].every(id => sc.params.some(d => d[0] === id)), 'path centre and radius, iterations, zoom, rotation, Mandelbrot zoom depth');
+  for (const id of ['pathCycles', 'spin', 'zoomCycles', 'flow', 'iters']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  // seamless: c laps a closed path, the Mandelbrot zoom goes in and comes back out
+  ok(/TAU\*\(u_pathStart \+ uPhase\*floor\(u_pathCycles \+ \.5\)\)/.test(g), 'c laps its path a whole number of times per loop');
+  ok(/\.5 - \.5\*cos\(T\*floor\(u_zoomCycles \+ \.5\)\)/.test(g), 'the Mandelbrot zoom goes in and returns, whole cycles per loop');
+  ok(/log2\(log2\(dot\(z, z\)\)\)/.test(g), 'smooth (continuous) iteration count');
+  ok(/k < 400/.test(g) && sc.params.find(d => d[0] === 'iters')[3] <= 400, 'iterations stay within the loop bound');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.julia.length === 6 && R.MOTION_DEFS.julia.length === 6, 'six presets and six motion sets');
+  const B = R.BANKS.julia;
+  ok(new Set(B.map(p => p.p.mode)).size === 2 && new Set(B.filter(p => !p.p.mode).map(p => p.p.path)).size === 3 && new Set(B.map(p => p.p.colourBy)).size === 4, 'the presets cover both modes, all three paths and all four colourings');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'julia')), 'a starter scene uses Julia set morph');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
