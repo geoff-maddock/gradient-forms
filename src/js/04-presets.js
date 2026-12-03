@@ -273,4 +273,10 @@ const PRESETS = [
   g:{loop:16,palCycles:0,palScale:1,grain:.015,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#0d1b2a','#1b998b','#f4d35e','#ee964b','#f95738']},
   bg:{mode:0,c0:'#05070d',c1:'#000',shift:0,cycles:0}},
+ {name:'Print gallery', scene:'droste',
+  p:{style:3,strands:1,flip:0,ratio:4,zoomCycles:1,spin:0,cx:0,cy:0,bands:3,segs:12,lineW:.03,petalLen:.9,petalWid:.8,sides:4,frameW:.22,matW:.1,bevel:.6,
+     colSpan:1,offset:0,flow:0,alt:.3,depthFade:.3,hole:0},
+  g:{loop:10,palCycles:0,palScale:1,grain:.015,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#6b3e26','#c58b4a','#f2d7a7','#3a6ea5','#9cc5e8']},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];

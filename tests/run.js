@@ -882,7 +882,7 @@ section('panel tabs');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire', `five effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste', `six effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -1549,6 +1549,42 @@ section('fractal');
   ok(R.BANKS.fractal.some(p => p.p.folds > 1), 'a preset uses the kaleidoscope folds');
   ok(R.BANKS.fractal.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fractal')), 'a starter scene uses the Fractal flythrough');
+}
+
+section('droste');
+{
+  const sc = R.SCENES.droste, g = sc.glsl, fx = R.SCENES.fxDroste, fg = fx.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'rings,tiles,petals,frames', 'content: rings, tiles, petals, frames');
+  ok(['strands', 'flip', 'ratio'].every(id => sc.params.some(d => d[0] === id) && fx.params.some(d => d[0] === id)), 'strands, twist direction and scale ratio, on the visualizer and the effect');
+  for (const [s, src] of [[sc, g], [fx, fg]]) for (const id of ['strands', 'zoomCycles', 'spin']) {
+    const d = s.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${s.name}: ${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(src), `${s.name}: ${id} is rounded in the shader`);
+  }
+  // the twist: complex log, multiply by c = 1 − i·n·L/2π, so a full turn (2πi) lands on n·L + 2πi, a period of the strip
+  ok(/vec2 c = vec2\(1\., -n\*L\/TAU\)/.test(g) && /c = vec2\(1\., -n\*L\/TAU\)/.test(fg), 'both twist the complex log by 1 − i·n·L/2π');
+  const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  let worst = 0;
+  for (const n of [0, 1, -1, 3, 8]) for (const R of [1.5, 3, 4, 20]) {
+    const L = Math.log(R), turn = cmul([0, 2 * Math.PI], [1, -n * L / (2 * Math.PI)]);
+    worst = Math.max(worst, Math.abs(turn[0] - n * L), Math.abs(turn[1] - 2 * Math.PI));
+  }
+  ok(worst < 1e-12, 'a full turn round the centre moves exactly n scale periods and one turn along the strip (no seam at the branch cut)');
+  // seamless: one loop zooms whole scale periods and turns whole turns
+  const shift = 'vec2(-L*uPhase*floor(u_zoomCycles + .5), TAU*uPhase*floor(u_spin + .5))';
+  ok(g.includes(shift) && fg.includes(shift), 'one loop zooms a whole number of scale periods and turns whole turns');
+  ok(/nb = 2\.\*max\(1\., floor\(nb\*\.5 \+ \.5\)\)/.test(g), 'tiles and petals round to even counts, so the checker and the staggered rows meet themselves');
+  ok(/float pu = px\*length\(c\)\/r/.test(g), 'antialiased with the exact pixel size through the map');
+  ok(/if\(pn >= 1\.\) pn \/= R;/.test(g), 'frames: the polygon ring is renormalised into one period');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(/smoothstep\(1\. - u_seam\*\.5, 1\., f\)/.test(fg) && /src\(zp\/R \+ c0\)/.test(fg), 'the effect fades in the next copy near each ring\'s outer edge (a soft seam)');
+  ok(R.BANKS.droste.length === 6 && R.MOTION_DEFS.droste.length === 6, 'six presets and six motion sets');
+  ok(R.BANKS.fxDroste.length === 6 && R.MOTION_DEFS.fxDroste.length === 6, 'the effect: six presets and six motion sets');
+  ok(new Set(R.BANKS.droste.map(p => p.p.style)).size === 4, 'the presets cover all four content styles');
+  ok(R.BANKS.droste.some(p => p.p.strands === 0) && R.BANKS.droste.some(p => p.p.flip === 1), 'presets show no twist and the other twist direction');
+  ok(R.BANKS.droste.some(p => p.bg.mode === 2), 'a preset shows the transparent background (through the centre hole)');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fxDroste')), 'a starter scene uses the Droste effect');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
