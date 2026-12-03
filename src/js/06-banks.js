@@ -396,6 +396,13 @@ const VARIANTS = {
     {n:'Glass cubes', p:{yaw:0,rock:0,shape:1,count:4,mixShapes:1,size:.7,spread:1.5,tilt:.6,spinY:1,spinZ:1,ior:1.6,disp:.14,backdrop:2,period:.2,lineW:.01,beam:0,studio:.6}, pal:'ice', bg:'white'},
     {n:'Floating shards', p:{yaw:0,rock:0,shape:4,mixShapes:1,count:3,size:.75,spread:1.3,tilt:.4,spinY:1,backdrop:4,beam:0,studio:2.6,disp:.26,bounces:7}, bg:'clear'},
   ],
+  strobe:[
+    {n:'Gate', p:{mode:1, flashes:16, duty:.25, colourMode:1}},
+    {n:'Colour cycle', p:{mode:2, flashes:8, colours:4, duty:1}, pal:'neon'},
+    {n:'White-hot hits', p:{mode:3, flashes:4, decay:4, colourMode:1, colPos:.1, falloff:.3}, pal:'ember'},
+    {n:'Split chase', p:{mode:4, split:2, flashes:16, duty:.5, colourMode:2, accentEvery:4, accent:.4}, pal:'acid'},
+    {n:'Strobe overlay', p:{mode:0, flashes:8, decay:8, falloff:.6, swing:.15, intensity:.8}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

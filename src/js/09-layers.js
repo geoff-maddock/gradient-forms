@@ -143,6 +143,9 @@ const SCENE_DEFS = [
   {name:'Neon outline', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'fxEdge', preset:3, blend:0, key:0}]},
+  {name:'Strobe vortex', layers:[
+    {vis:'petalVortex', preset:0, ...BOTTOM},
+    {vis:'strobe', preset:5, blend:2, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -382,7 +385,8 @@ function drawStack(ph, now){
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
       const r = Math.max(1, Math.round(+L.rate || 1)), lp = ((ph*r + (+L.off || 0)) % 1 + 1) % 1;
       FX_SRC = base;   // effect layers read the stack so far (null under the bottom layer: black)
-      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now)); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; }
+      LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
+      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now)); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);

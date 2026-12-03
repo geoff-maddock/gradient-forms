@@ -222,6 +222,10 @@ function setHeadPop(k, refocus){
 }
 // a click anywhere else closes it
 document.addEventListener('click', e=>{ if(headPop && !e.target.closest('.pop, #rndMore, #more')) setHeadPop(null); });
+// a scene's live panel note (sc.panelNote), refreshed as any control moves
+let NOTE_REFRESH = null;
+document.addEventListener('input', ()=>{ if(NOTE_REFRESH) NOTE_REFRESH(); });
+setInterval(()=>{ if(NOTE_REFRESH) NOTE_REFRESH(); }, 400);   // and while a preset morphs, which moves values without input events
 function buildPanel(){
   panel.innerHTML = '';
   sliderReg.length = 0;
@@ -277,6 +281,13 @@ function buildPanel(){
   const s1 = section('Form & motion', true);
   if(sc.params.length > 15) buildGroupedParams(s1, S.scene);
   else for(const p of sc.params) s1.appendChild(sliderRow(p, S.p, saveHashSoon));
+  NOTE_REFRESH = null;
+  if(sc.panelNote){   // a live note at the top of the controls (Strobe: its real flash rate and the safety warning)
+    const n = document.createElement('div'); n.className = 'hint sceneNote';
+    s1.prepend(n);   // above the slider filter and every group
+    NOTE_REFRESH = ()=>{ const h = sc.panelNote(S, layered() ? LAYERS[ACTIVE] : null); if(h !== n.innerHTML) n.innerHTML = h; };
+    NOTE_REFRESH();
+  }
 
   if(sc.kind === 'fx'){   // an effect layer works on the picture below: no palette, view or background of its own
     const s5 = section('Timing & output', true);

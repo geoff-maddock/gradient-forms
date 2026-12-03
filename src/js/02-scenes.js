@@ -4381,5 +4381,83 @@ vec3 image(vec2 p){
   return m > 1. ? col/(1. + (m - 1.)*.6) : col;   // roll off highlights, keeping their hue
 }`
 },
+strobe: {
+  name:'Strobe & flash', kind:'2d', bg:true, strobe:true,
+  params:[
+    ['mode','Mode: flash · gate · colour cycle · white-hot hit · split alternation',0,4,1,0,I],
+    ['flashes','Flashes per loop',1,96,1,8,I], ['duty','Duty cycle (share lit)',.02,1,.01,.3],
+    ['decay','Decay (per flash)',.5,40,.1,6], ['attack','Attack (share of a flash)',0,.5,.005,0],
+    ['swing','Swing (even counts)',0,.45,.005,0],
+    ['accentEvery','Accent every (flashes, 0 = off)',0,16,1,0,I], ['accent','Accent strength',0,1,.01,.5],
+    ['colourMode','Colour: white · palette colour · palette steps',0,2,1,0,I],
+    ['colPos','Colour (palette pos)',0,1,.005,0], ['colours','Palette steps',2,8,1,4,I], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['split','Split: left/right · top/bottom · quarters · rings · stripes',0,4,1,0,I], ['splitCount','Rings / stripes',2,12,1,4,I],
+    ['angle','Split angle',-3.14,3.14,.01,0], ['falloff','Edge falloff',0,1,.01,0], ['intensity','Intensity',0,2,.01,1],
+    ['audio','Follow the kick (live audio)',0,1,.01,0],
+    ['safe','Photosensitivity cap',0,1,1,1,B], ['cap','Cap (flashes per second)',1,10,.5,3],
+  ],
+  groups:{flashes:'Beat', duty:'Beat', decay:'Beat', attack:'Beat', swing:'Beat', accentEvery:'Beat', accent:'Beat', audio:'Beat',
+    colourMode:'Colour & shading', colPos:'Colour & shading', colours:'Colour & shading', flow:'Colour & shading', intensity:'Colour & shading',
+    split:'Layout', splitCount:'Layout', angle:'Layout', falloff:'Glow & effects', safe:'Animation', cap:'Animation'},
+  // the panel's live note: the real flash rate, and a warning when it's capped or the cap is off
+  panelNote(st, L){
+    const loop = masterLoop()/Math.max(1, Math.round(+(L && L.rate) || 1)), n = Math.round(+st.p.flashes), cap = +st.p.cap, safe = +st.p.safe > .5;
+    const capN = Math.floor(cap*loop + 1e-4), eff = safe ? Math.min(n, capN) : n, hz = eff/loop, f = x => x < 10 ? x.toFixed(1) : Math.round(x);
+    const warn = '<b>⚠ Fast flashing can trigger seizures in people with photosensitive epilepsy.</b> Guidelines (WCAG) keep flashes to 3 or fewer per second.';
+    if(!safe && hz > 3) return `${warn} The cap is off: this flashes ${f(hz)} times a second.`;
+    if(safe && capN < 1) return `${warn} This layer's loop (${f(loop)} s) is too short for one flash within the cap, so it doesn't flash. Lower its loops per main loop, lengthen the loop or raise the cap.`;
+    if(safe && n > capN) return `${warn} Capped: ${n} flashes per loop would be ${f(n/loop)} a second, so it plays ${eff} per loop (${f(hz)} a second). Exports at a faster speed are capped again.`;
+    if(cap > 3 && safe) return `${warn} The cap is raised to ${f(cap)} a second. Now ${f(hz)} a second.`;
+    return `${f(hz)} flashes a second (capped at ${f(cap)}${safe ? '' : ', but the cap is off'}). Fast flashing can trigger photosensitive seizures; the cap keeps it within ${f(cap)} a second.`;
+  },
+  glsl: `
+// Strobe & flash: beat-locked flashes for live sets. One loop holds a whole number of flashes (so it
+// loops seamlessly), each shaped by the mode: a flash that decays, an on/off gate, a cycle through the
+// palette, a white-hot hit cooling through the palette to black, or regions of the frame lit in turn.
+// Swing delays every second flash; accents brighten every nth. With live audio it can follow the kick.
+// Safety: fast flashing can trigger photosensitive seizures, so with the cap on the flashes per loop
+// are cut to the most whole flashes that fit the cap (3 a second by default, WCAG's limit), using the
+// loop's real length (uLoopSec: the loop length over the layer's loops per main loop and any export
+// speed). Kicks from live audio are gated to the same rate before they reach the shader (uKickAge).
+uniform float uLoopSec, uKickAge, uKickOn;
+vec3 image(vec2 p){
+  vec3 bg = background(gl_FragCoord.xy/uRes);
+  float md = floor(u_mode + .5), N = floor(u_flashes + .5);
+  if(u_safe > .5) N = min(N, floor(u_cap*uLoopSec + 1e-4));   // the photosensitivity cap
+  if(N < .5) return bg;                                           // a loop too short for even one flash within the cap: no flashing
+  // swing: in each pair of flashes the second comes late (only with an even count, so the loop stays whole)
+  float sw = mod(N, 2.) < .5 ? u_swing : 0.;
+  float pr = uPhase*N*.5, pk = floor(pr), pf = (pr - pk)*2.;
+  float second = step(1. + sw, pf), idx = mod(pk*2. + second, N);
+  float age = second > .5 ? pf - 1. - sw : pf, len = second > .5 ? 1. - sw : 1. + sw;   // in flash steps
+  float A = floor(u_accentEvery + .5), gain = A > .5 && mod(idx, A) > .5 ? 1. - u_accent : 1.;
+  float att = u_attack*len, dec = age < att ? age/max(att, 1e-4) : exp(-(age - att)*u_decay);
+  float gate = step(age, u_duty*len);
+  float env = md < .5 ? dec : md < 1.5 ? gate : md < 2.5 ? (u_duty >= 1. ? 1. : gate) : md < 3.5 ? dec : gate;
+  // live audio: the gated kick takes over the clock
+  if(uKickOn > .5 && u_audio > 0.){
+    float perSec = u_decay*N/max(uLoopSec, .01);
+    float ka = md < .5 || md > 2.5 && md < 3.5 ? exp(-uKickAge*perSec) : step(uKickAge, u_duty*uLoopSec/N);
+    env = mix(env, ka, u_audio);
+  }
+  // colour
+  float off = uPhase*(floor(u_flow + .5) + uPalCycles), C = floor(u_colours + .5), cm = floor(u_colourMode + .5);
+  vec3 step_ = pal(off + u_colPos + mod(idx, C)/C);
+  vec3 fc = md > 1.5 && md < 2.5 ? step_ : cm < .5 ? vec3(1.) : cm < 1.5 ? pal(off + u_colPos) : step_;
+  if(md > 2.5 && md < 3.5) fc = mix(cm < .5 ? pal(off + u_colPos) : fc, vec3(1.), dec*dec);   // white-hot, cooling through the colour
+  // split: one region of the frame lit per flash, in turn
+  if(md > 3.5){
+    vec2 q = rot(u_angle)*p; float sp = floor(u_split + .5), R, r;
+    if(sp < .5){ R = 2.; r = step(0., q.x); }
+    else if(sp < 1.5){ R = 2.; r = step(q.y, 0.); }
+    else if(sp < 2.5){ R = 4.; r = q.y >= 0. ? (q.x < 0. ? 0. : 1.) : (q.x >= 0. ? 2. : 3.); }   // quarters, clockwise
+    else if(sp < 3.5){ R = floor(u_splitCount + .5); r = min(floor(length(q)/1.2*R), R - 1.); }
+    else { R = floor(u_splitCount + .5); r = clamp(floor((q.x/(uRes.x/uRes.y) + 1.)*.5*R), 0., R - 1.); }
+    env *= step(abs(mod(idx, R) - r), .5);
+  }
+  env *= gain*mix(1., 1. - smoothstep(.2, 1.7, length(p)), u_falloff);
+  return mix(bg, fc*u_intensity, clamp(env, 0., 1.));
+}`
+},
 };
 
