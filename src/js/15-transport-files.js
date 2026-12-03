@@ -30,7 +30,8 @@ async function saveFile(filename, blob){
 // file names: the scene's name for a named layered scene, else visualizer + preset (once, when they match)
 function fileBase(){
   let parts;
-  if(layered()){ const scn = sceneList()[CUR_SCENE]; parts = scn ? [scn.name] : LAYERS.filter(l=>l.on).map(l=>SCENES[l.st.scene].name); }
+  if(typeof flyerActive === 'function' && flyerActive()) parts = flyerHeads(Object.assign({}, FLYER_DEFAULT, FLYER.fields)).map(h => h.name).concat(FLYER_LAYOUTS[FLYER.layout].name);   // a flyer: its headliners and look
+  else if(layered()){ const scn = sceneList()[CUR_SCENE]; parts = scn ? [scn.name] : LAYERS.filter(l=>l.on).map(l=>SCENES[l.st.scene].name); }
   else { const ce = currentEntry(), vis = SCENES[S.scene].name, pre = ce ? ce.name : 'custom'; parts = pre.toLowerCase() === vis.toLowerCase() ? [vis] : [vis, pre]; }
   return parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'gradient-forms';
 }
