@@ -4122,5 +4122,264 @@ vec3 image(vec2 p){
   return col*tex + gnd*(uTransp > .5 ? 1. : tex);
 }`
 },
+prism: {
+  name:'Prism dispersion', kind:'2d', group:'forms', bg:true,
+  params:[
+    ['shape','Glass: triangular prism · cube · octahedron · gem · crystal',0,4,1,0,I], ['mixShapes','Mix shapes',0,1,1,0,I],
+    ['count','Pieces',1,5,1,1,I], ['size','Size',.2,1.5,.005,.8], ['length','Prism / crystal length',.3,3,.01,1.8],
+    ['spread','Spread',0,2.5,.01,1.4], ['orbit','Ring turns / loop',-4,4,1,0,I], ['bob','Bob',0,.5,.005,.04], ['bobCycles','Bobs / loop',1,8,1,1,I],
+    ['tilt','Tilt',-1.6,1.6,.01,0], ['yaw','Turn (angle about the axis)',-3.14,3.14,.01,0], ['spinY','Turns about the axis / loop',-4,4,1,1,I],
+    ['rock','Rock (about the axis)',0,1.5,.01,0], ['rockCycles','Rocks / loop',1,8,1,1,I], ['spinZ','Rolls in the view plane / loop',-4,4,1,0,I],
+    ['ior','Index of refraction',1.05,2.6,.005,1.52], ['disp','Dispersion',0,.4,.002,.1],
+    ['samples','Spectrum samples',3,12,1,8,I], ['dither','Spectrum dither',0,1,.01,.7], ['spectrum','Rainbow: physical → palette',0,1,.01,0],
+    ['bounces','Inner bounces',1,8,1,5,I], ['tint','Glass tint',0,1,.01,0], ['tintPos','Tint colour (palette pos)',0,1,.005,.6],
+    ['backdrop','Backdrop: light slits · stripes · grid · palette · none',0,4,1,0,I],
+    ['backDist','Backdrop distance',.5,8,.05,2.5], ['period','Backdrop spacing',.05,2,.005,.45], ['lineW','Line width',.002,.3,.001,.025],
+    ['scroll','Backdrop slides (periods / loop)',-8,8,1,0,I], ['backBright','Backdrop brightness',0,3,.01,1.2],
+    ['beam','Light beam',0,3,.01,0], ['beamW','Beam width',.01,.5,.002,.07], ['beamAngle','Beam direction',-3.14,3.14,.01,-.2],
+    ['beamTilt','Beam toward the backdrop',0,1.5,.01,.35], ['haze','Haze (visible beams)',0,2,.01,.6],
+    ['studio','Studio lights (reflections)',0,3,.01,.9],
+    ['camDist','Camera distance',2,12,.05,5], ['camY','Camera height',-3,3,.01,.3], ['lens','Lens',.8,4,.01,1.9], ['camOrbit','Camera orbit turns / loop',-4,4,1,0,I],
+    ['colSpan','Colour span',0,2,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{mixShapes:'Shape', size:'Shape', length:'Shape', spread:'Layout', orbit:'Animation', bob:'Animation', bobCycles:'Animation',
+    tilt:'Layout', yaw:'Layout', spinY:'Animation', rock:'Animation', rockCycles:'Animation', spinZ:'Animation', ior:'Shape', disp:'Colour & shading', samples:'Colour & shading', dither:'Colour & shading',
+    spectrum:'Colour & shading', bounces:'Shape', tint:'Colour & shading', tintPos:'Colour & shading',
+    backdrop:'Layout', backDist:'Layout', period:'Layout', lineW:'Layout', scroll:'Animation', backBright:'Colour & shading',
+    beam:'Glow & effects', beamW:'Glow & effects', beamAngle:'Glow & effects', beamTilt:'Glow & effects', haze:'Glow & effects', studio:'Glow & effects',
+    camDist:'Layout', camY:'Layout', lens:'Layout', camOrbit:'Animation'},
+  glsl: `
+// Prism dispersion: light split into rainbows by turning glass prisms, cubes, octahedra, gems and
+// crystals. Each piece is a convex polyhedron (an intersection of half-spaces), so a ray meets it
+// exactly: it enters through the face it crosses last of all the faces turned towards it, and inside
+// it leaves through the first face turned away. No marching, so refraction is exact.
+// Dispersion: the path is traced once per sample wavelength, each with its own index of refraction
+// (red bends least, violet most), and each sample is weighted by its rainbow colour, normalised so
+// white light stays white where the glass doesn't split it. Total internal reflection bounces the
+// ray inside until it escapes — the fire of a gem. Dithering each sample within its band turns the
+// separate ghost images into a smooth spectrum.
+// The light beam: a narrow beam aimed at the first piece is traced through it per wavelength; each
+// colour leaves in its own direction, glows in the haze and lands on the backdrop as a rainbow fan.
+// Seamless: pieces turn, rock, roll, bob and orbit whole cycles, the camera orbits whole turns and the
+// backdrop slides whole periods per loop.
+// the pieces' face normals, in each piece's own space: prism 0–4, cube 5–10, octahedron 11–18, gem 19–35, crystal 36–53
+const vec3 PMN[54] = vec3[](${(() => {
+  const v = [], P = Math.PI, f = x => x.toFixed(6), add = (x, y, z) => v.push(`vec3(${f(x)},${f(y)},${f(z)})`);
+  for (let j = 0; j < 3; j++) { const a = P / 2 + j * 2 * P / 3; add(Math.cos(a), 0, Math.sin(a)); }
+  add(0, 1, 0); add(0, -1, 0);
+  for (let j = 0; j < 6; j++) { const n = [0, 0, 0]; n[j % 3] = j < 3 ? 1 : -1; add(...n); }
+  for (let j = 0; j < 8; j++) { const k = 1 / Math.sqrt(3); add((j % 2 ? -1 : 1) * k, (Math.floor(j / 2) % 2 ? -1 : 1) * k, (j < 4 ? 1 : -1) * k); }
+  add(0, 1, 0);
+  for (let j = 0; j < 8; j++) { const a = j * P / 4; add(Math.sin(.6) * Math.cos(a), Math.cos(.6), Math.sin(.6) * Math.sin(a)); }
+  for (let j = 0; j < 8; j++) { const a = (j + .5) * P / 4; add(Math.sin(.716) * Math.cos(a), -Math.cos(.716), Math.sin(.716) * Math.sin(a)); }
+  for (let j = 0; j < 6; j++) { const a = j * P / 3; add(Math.cos(a), 0, Math.sin(a)); }
+  for (let j = 0; j < 12; j++) { const a = (j % 6) * P / 3, s = j < 6 ? 1 : -1; add(Math.cos(a) * Math.cos(.9), s * Math.sin(.9), Math.sin(a) * Math.cos(.9)); }
+  return v.join(',');
+})()});
+mat3 pmM[5]; vec3 pmC[5]; float pmTy[5], pmR[5];
+vec3 pmU, pmV, pmW, pmBd, pmE, pmD; float pmOk, pmK;
+float pmBase(float ty){ return ty < .5 ? 0. : ty < 1.5 ? 5. : ty < 2.5 ? 11. : ty < 3.5 ? 19. : 36.; }
+float pmCount(float ty){ return ty < .5 ? 5. : ty < 1.5 ? 6. : ty < 2.5 ? 8. : ty < 3.5 ? 17. : 18.; }
+float pmDist(float ty, float j, float L){        // face j's distance from the piece's centre (unit size)
+  if(ty < .5) return j < 2.5 ? .35 : L*.5;        // triangular prism, axis y
+  if(ty < 2.5) return .5;                         // cube, octahedron
+  if(ty < 3.5) return j < .5 ? .2 : j < 8.5 ? .338785 : .393823;   // gem: table, crown and pavilion through a girdle of radius .6
+  return j < 5.5 ? .28 : .174051 + L*.274164;     // crystal: hexagonal column, six-sided points
+}
+float pmBound(float ty, float L){ return ty < .5 ? length(vec2(.7, L*.5)) : ty < 2.5 ? .87 : ty < 3.5 ? .66 : length(vec2(.33, L*.35 + .23)); }
+// nearest entry into any piece but 'skip': returns t (1e9 if none), the piece and the entry normal.
+// Rays are tested in each piece's own space against its constant face table.
+float pmEnter(vec3 o, vec3 d, float skip, out float kh, out vec3 nh){
+  float best = 1e9; kh = -1.; nh = vec3(0., 0., 1.);
+  for(int k = 0; k < 5; k++){
+    float fk = float(k); if(fk >= pmK) break; if(fk == skip) continue;
+    vec3 oc = o - pmC[k]; float b = dot(oc, d), c = dot(oc, oc) - pmR[k]*pmR[k];
+    if(c > 0. && (b > 0. || b*b < c)) continue;   // misses the bounding sphere
+    mat3 Mt = transpose(pmM[k]); vec3 lo = Mt*oc/u_size, ld = Mt*d;
+    float ty = pmTy[k], nc = pmCount(ty); int b0 = int(pmBase(ty));
+    float tn = -1e9, tf = 1e9; vec3 nn = vec3(0.);
+    for(int j = 0; j < 18; j++){
+      if(float(j) >= nc) break;
+      vec3 n = PMN[b0 + j]; float dn = dot(n, ld), v = pmDist(ty, float(j), u_length) - dot(n, lo);
+      if(abs(dn) < 1e-7){ if(v < 0.) { tn = 1e9; break; } continue; }
+      float t = v/dn;
+      if(dn < 0.){ if(t > tn){ tn = t; nn = n; } } else tf = min(tf, t);
+    }
+    tn *= u_size;
+    if(tn < tf*u_size && tn > 1e-4 && tn < best){ best = tn; kh = fk; nh = pmM[k]*nn; }
+  }
+  return best;
+}
+float pmExit(float k, vec3 o, vec3 d, out vec3 ne){   // from inside piece k: the first face turned away
+  int ki = int(k); mat3 Mt = transpose(pmM[ki]); vec3 lo = Mt*(o - pmC[ki])/u_size, ld = Mt*d;
+  float ty = pmTy[ki], nc = pmCount(ty), best = 1e9; int b0 = int(pmBase(ty)); vec3 nl = ld;
+  for(int j = 0; j < 18; j++){
+    if(float(j) >= nc) break;
+    vec3 n = PMN[b0 + j]; float dn = dot(n, ld);
+    if(dn > 1e-6){ float t = (pmDist(ty, float(j), u_length) - dot(n, lo))/dn; if(t > 1e-5 && t < best){ best = t; nl = n; } }
+  }
+  ne = pmM[ki]*nl;
+  return best*u_size;
+}
+float pmSchlick(float c, float n){ float r = (n - 1.)/(n + 1.); r *= r; return r + (1. - r)*pow(1. - clamp(c, 0., 1.), 5.); }
+// inside piece k: bounce (total internal reflection) until the ray escapes; false if it stays trapped
+bool pmInside(float k, inout vec3 o, inout vec3 d, float n, inout vec3 thr, inout float L){
+  vec3 tc = pal(u_offset + u_tintPos);
+  for(int b = 0; b < 8; b++){
+    if(float(b) >= floor(u_bounces + .5)) break;
+    vec3 ne; float t = pmExit(k, o, d, ne);
+    if(t > 1e8) return false;
+    o += d*t; L += t; thr *= mix(vec3(1.), tc, u_tint*(1. - exp(-1.5*t)));
+    vec3 r = refract(d, -ne, n);
+    if(dot(r, r) < 1e-8){ d = reflect(d, -ne); continue; }   // total internal reflection
+    thr *= 1. - pmSchlick(dot(r, ne), n); d = r; o += d*1e-4;
+    return true;
+  }
+  return false;
+}
+float pmLine(float d, float w, float s){ return 1. - smoothstep(w - s, w + s, d); }
+vec3 pmBack(vec2 uv, float s, vec3 bg, float off){     // the backdrop's pattern
+  float md = floor(u_backdrop + .5), P = u_period;
+  uv.x -= uPhase*floor(u_scroll + .5)*P;
+  if(md < .5) return bg + vec3(pmLine(abs(mod(uv.x + .5*P, P) - .5*P), u_lineW, s))*u_backBright;
+  if(md < 1.5){
+    float f = uv.x/P, k = floor(f), t = f - k, e = s/P;
+    vec3 c = pal(off + mod(k, 4.)*.25*u_colSpan);
+    c = mix(c, pal(off + mod(k + 1., 4.)*.25*u_colSpan), smoothstep(1. - e, 1. + e, t));   // half way at each edge
+    c = mix(c, pal(off + mod(k + 3., 4.)*.25*u_colSpan), 1. - smoothstep(-e, e, t));
+    return c*u_backBright;
+  }
+  if(md < 2.5){
+    float gx = pmLine(abs(mod(uv.x + .5*P, P) - .5*P), u_lineW, s), gy = pmLine(abs(mod(uv.y + .5*P, P) - .5*P), u_lineW, s);
+    return bg + vec3(max(gx, gy))*u_backBright;
+  }
+  if(md < 3.5) return pal(off + (uv.x + .3*uv.y)/P*.08*u_colSpan)*u_backBright;
+  return bg;
+}
+// what a ray sees once it is out of the glass: the backdrop (with the beam's rainbow on it), the wall
+// behind the camera, and the studio's strip lights
+vec3 pmEnv(vec3 o, vec3 d, float L, float px, vec3 bg, float off, float bw){
+  vec3 c = vec3(0.);
+  float dw = dot(d, pmW);
+  if(dw > 1e-3){
+    float t = (u_backDist - dot(o, pmW))/dw;
+    vec3 X = o + d*t;
+    c = pmBack(vec2(dot(X, pmU), dot(X, pmV)), px*(L + t)/u_lens + .002, bg, off);
+    if(pmOk > .5){                                // this colour's part of the beam, landing on the backdrop
+      vec3 v = X - pmE; float al = dot(v, pmD);
+      if(al > 0.) c += bw*exp(-dot(v - pmD*al, v - pmD*al)/(u_beamW*u_beamW));
+    }
+  } else if(dw < -1e-3){                          // a dimmer wall of the same pattern behind the camera, seen in reflections and through the glass
+    float t = (-u_camDist - u_backDist - dot(o, pmW))/dw;
+    vec3 X = o + d*t;
+    c = .5*pmBack(vec2(-dot(X, pmU), dot(X, pmV)), px*(L + t)/u_lens + .002, bg, off);
+  } else c = bg;
+  float su = dot(d, pmU), sv = dot(d, pmV);
+  if(dw < .25){                                   // a ring of eight strip lights and a bar overhead, all out of the camera's view: highlights and fire
+    float az = atan(su, -dw), k = PI*.25, sa = abs(mod(az + .5*k, k) - .5*k);
+    c += u_studio*(pmLine(sa, .045, .02)*pmLine(abs(sv), .55, .12)*smoothstep(.25, .1, dw) + pmLine(abs(sv - .62), .03, .02)*pmLine(abs(su), .6, .1));
+  }
+  return c;
+}
+float pmGlow(vec3 o, vec3 d, vec3 A, vec3 D, float Ls){   // a beam segment A + uD (0 ≤ u ≤ Ls) glowing in the haze
+  vec3 w0 = o - A; float b = dot(d, D), dd = dot(d, w0), e = dot(D, w0), den = max(1. - b*b, 1e-5);
+  float u = clamp((e - b*dd)/den, 0., Ls), t = max(dot(A + D*u - o, d), 0.);
+  vec3 q = o + d*t - A - D*u;
+  return exp(-dot(q, q)/(u_beamW*u_beamW*1.4));
+}
+vec3 pmSpec(float x, float off){                  // rainbow colour of a sample: x = 0 red … 1 violet
+  vec3 c = vec3(max(1. - abs(x - .12)/.32, 0.) + .4*max(1. - abs(x - .95)/.18, 0.), max(1. - abs(x - .48)/.3, 0.), max(1. - abs(x - .8)/.3, 0.));
+  return mix(c, pal(off + x*u_colSpan), u_spectrum);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 bg = background(gl_FragCoord.xy/uRes);
+  // camera
+  float co = T*floor(u_camOrbit + .5);
+  vec3 ro = vec3(sin(co)*u_camDist, u_camY, cos(co)*u_camDist);
+  pmW = normalize(-ro); pmU = normalize(cross(pmW, vec3(0., 1., 0.))); pmV = cross(pmU, pmW);
+  vec3 rd = normalize(p.x*pmU + p.y*pmV + u_lens*pmW);
+  // the pieces: where each sits and how it is turned
+  pmK = floor(u_count + .5);
+  float sh = floor(u_shape + .5), mx = floor(u_mixShapes + .5), orb = T*floor(u_orbit + .5);
+  for(int k = 0; k < 5; k++){
+    float fk = float(k); if(fk >= pmK) break;
+    float ty = mx > .5 ? mod(sh + fk, 5.) : sh;
+    float a = orb + TAU*fk/pmK + PI*.5;
+    vec3 c = pmK > 1.5 ? (cos(a)*pmU + sin(a)*pmV)*u_spread : vec3(0.);
+    c += pmV*u_bob*sin(T*floor(u_bobCycles + .5) + fk*1.7);
+    float ph = pmK > 1.5 ? TAU*hash11(fk*3.1 + .5) : 0.;
+    float ay = u_yaw + T*floor(u_spinY + .5) + ph + u_rock*sin(T*floor(u_rockCycles + .5) + ph), az = T*floor(u_spinZ + .5) + ph*.5;
+    mat3 Ry = mat3(cos(ay), 0., -sin(ay), 0., 1., 0., sin(ay), 0., cos(ay));
+    mat3 Rx = mat3(1., 0., 0., 0., cos(u_tilt), sin(u_tilt), 0., -sin(u_tilt), cos(u_tilt));
+    mat3 Rz = mat3(cos(az), sin(az), 0., -sin(az), cos(az), 0., 0., 0., 1.);
+    mat3 Rc = mat3(pmU, pmV, -pmW);              // piece space follows the camera, so 'up' stays up as it orbits
+    mat3 M = Rc*Rz*Rx*Ry;
+    pmM[k] = M; pmC[k] = c; pmTy[k] = ty; pmR[k] = pmBound(ty, u_length)*u_size + .01;
+  }
+  // the first hit is the same for every wavelength
+  float k0; vec3 n0;
+  float t0 = pmEnter(ro, rd, -1., k0, n0);
+  bool hit = t0 < 1e8;
+  vec3 p0 = ro + rd*t0;
+  float cov = 1.;
+  if(hit){                                        // silhouette antialiasing: distance to the nearest outline edge of the entry face
+    int ki = int(k0); mat3 Mt = transpose(pmM[ki]); vec3 lp = Mt*(p0 - pmC[ki])/u_size, lr = Mt*rd, ln = Mt*n0;
+    float ty = pmTy[ki], nc = pmCount(ty), ed = 1e9; int b0 = int(pmBase(ty));
+    for(int j = 0; j < 18; j++){
+      if(float(j) >= nc) break;
+      vec3 n = PMN[b0 + j];
+      if(dot(n, lr) > 0.){ float c = dot(n, ln); ed = min(ed, (pmDist(ty, float(j), u_length) - dot(n, lp))/sqrt(max(1. - c*c, 1e-4))); }
+    }
+    ed *= u_size;
+    cov = clamp(ed*u_lens/(t0*px), 0., 1.);
+  }
+  // the beam
+  pmBd = normalize(cos(u_beamAngle)*pmU + sin(u_beamAngle)*pmV + u_beamTilt*pmW);
+  float S = floor(u_samples + .5), dith = (hash12(gl_FragCoord.xy + fract(uPhase*7.)*vec2(17., 31.)) - .5)*u_dither;
+  vec3 wsum = vec3(0.), bsum = vec3(0.);
+  for(int i = 0; i < 12; i++){ float fi = float(i); if(fi >= S) break; wsum += pmSpec((fi + .5 + dith)/S, off); bsum += pmSpec((fi + .5)/S, off); }
+  wsum = max(wsum, vec3(.05)); bsum = max(bsum, vec3(.05));
+  vec3 col = vec3(0.), miss = vec3(0.), glow = vec3(0.);
+  float bw = u_beam*S*.35;
+  for(int i = 0; i < 12; i++){
+    float fi = float(i); if(fi >= S) break;
+    float x = (fi + .5 + dith)/S, n = u_ior + u_disp*(x - .5);
+    vec3 w = pmSpec(x, off)/wsum;
+    pmOk = 0.;
+    if(u_beam > 0.){                              // trace this colour of the beam through the first piece
+      float xb = (fi + .5)/S, nbm = u_ior + u_disp*(xb - .5);   // the beam uses fixed wavelengths, so its colours don't speckle
+      vec3 wb = pmSpec(xb, off)/bsum, o = pmC[0] - pmBd*6., d = pmBd, thb = vec3(1.); float Lb = 0., kb; vec3 nb;
+      float tb = pmEnter(o, d, -1., kb, nb);
+      if(tb < 1e8 && kb == 0.){
+        o += d*tb;
+        if(i == 0) glow += vec3(1.)*pmGlow(ro, rd, o - pmBd*20., pmBd, 20.);   // the white beam coming in
+        d = refract(d, nb, 1./nbm);
+        if(pmInside(0., o, d, nbm, thb, Lb)){ pmOk = 1.; pmE = o; pmD = d; glow += wb*S*.35*pmGlow(ro, rd, o, d, 20.)*dot(thb, vec3(1./3.)); }
+      }
+    }
+    vec3 rad;
+    if(hit){
+      float F = pmSchlick(dot(-rd, n0), n);
+      rad = F*pmEnv(p0, reflect(rd, n0), t0, px, bg, off, bw);
+      vec3 o = p0, d = refract(rd, n0, 1./n), thr = vec3(1. - F); float k = k0, L = t0;
+      for(int seg = 0; seg < 2; seg++){
+        if(!pmInside(k, o, d, n, thr, L)) break;
+        float k1; vec3 n1; float t1 = seg == 0 && pmK > 1.5 ? pmEnter(o, d, k, k1, n1) : 1e9;
+        if(t1 < 1e8){                             // on into another piece
+          o += d*t1; L += t1; float F1 = pmSchlick(dot(-d, n1), n); thr *= 1. - F1; d = refract(d, n1, 1./n); k = k1; continue;
+        }
+        rad += thr*pmEnv(o, d, L, px, bg, off, bw); break;
+      }
+      if(cov < 1.) miss += w*pmEnv(ro, rd, 0., px, bg, off, bw);
+    } else rad = pmEnv(ro, rd, 0., px, bg, off, bw);
+    col += rad*w;
+  }
+  col = mix(miss, col, cov) + glow*u_beam*u_haze;
+  float m = max(max(col.r, col.g), col.b);
+  return m > 1. ? col/(1. + (m - 1.)*.6) : col;   // roll off highlights, keeping their hue
+}`
+},
 };
 

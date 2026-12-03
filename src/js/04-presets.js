@@ -333,4 +333,12 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.02,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#1d3557','#457b9d','#e9c46a','#a8332b']},
   bg:{mode:0,c0:'#f3ead6',c1:'#e8dcc2',shift:0,cycles:0}},
+ {name:'Classic prism', scene:'prism',
+  p:{shape:0,mixShapes:0,count:1,size:.8,length:1.8,spread:1.4,orbit:0,bob:.04,bobCycles:1,tilt:0,yaw:1.6,spinY:0,rock:.22,rockCycles:1,spinZ:0,
+     ior:1.52,disp:.1,samples:8,dither:.7,spectrum:0,bounces:5,tint:0,tintPos:.6,
+     backdrop:0,backDist:3,period:.45,lineW:.025,scroll:0,backBright:1.2,beam:1.2,beamW:.07,beamAngle:-.2,beamTilt:.35,haze:.6,studio:.9,
+     camDist:5,camY:.3,lens:1.9,camOrbit:0,colSpan:1,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:.02,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#ff2a6d','#ffb000','#05d9e8','#7b2cff']},
+  bg:{mode:0,c0:'#04040a',c1:'#000000',shift:0,cycles:0}},
 ];
