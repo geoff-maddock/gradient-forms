@@ -1996,6 +1996,80 @@ section('marbling');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'marbling')), 'a starter scene uses the marbling');
 }
 
+section('prism');
+{
+  const sc = R.SCENES.prism, g = sc.glsl;
+  ok(sc.group === 'forms' && sc.kind === '2d' && sc.bg === true, 'listed with the 3D forms (it traces its own rays), over an optional (transparent) background');
+  for (const id of ['shape', 'count', 'ior', 'disp', 'samples', 'backdrop', 'beam', 'haze', 'studio', 'rock']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const id of ['shape', 'mixShapes', 'count', 'orbit', 'bobCycles', 'spinY', 'rockCycles', 'spinZ', 'samples', 'bounces', 'backdrop', 'scroll', 'camOrbit', 'flow']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  ok(Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every control sits in a known group');
+  // the face table: generated at load, unit normals, and each piece is a closed convex solid
+  const m = g.match(/const vec3 PMN\[54\] = vec3\[\]\(([^;]*)\);/);
+  ok(!!m, 'the pieces\' face normals are a constant table');
+  const N = [...m[1].matchAll(/vec3\(([^)]*)\)/g)].map(x => x[1].split(',').map(Number));
+  ok(N.length === 54 && N.every(n => Math.abs(Math.hypot(...n) - 1) < 1e-5), 'all 54 face normals are unit length');
+  const base = [0, 5, 11, 19, 36], count = [5, 6, 8, 17, 18], L = 1.8;
+  const dist = (ty, j) => ty === 0 ? (j < 3 ? .35 : L * .5) : ty < 3 ? .5 : ty === 3 ? (j < 1 ? .2 : j < 9 ? .6 * Math.sin(.6) : .6 * Math.sin(.716)) : (j < 6 ? .28 : .28 * Math.cos(.9) + L * .35 * Math.sin(.9));
+  ok(/j < \.5 \? \.2 : j < 8\.5 \? \.338785 : \.393823/.test(g) && Math.abs(.6 * Math.sin(.6) - .338785) < 1e-6 && Math.abs(.6 * Math.sin(.716) - .393823) < 1e-6, 'the gem\'s crown and pavilion meet at a girdle of radius .6');
+  ok(/\.174051 \+ L\*\.274164/.test(g) && Math.abs(.28 * Math.cos(.9) - .174051) < 1e-6 && Math.abs(.35 * Math.sin(.9) - .274164) < 1e-6, 'the crystal\'s points start at its column\'s faces');
+  // a ray from inside always leaves (closed), and the bound encloses every hit point
+  const bound = ty => ty === 0 ? Math.hypot(.7, L * .5) : ty < 3 ? .87 : ty === 3 ? .66 : Math.hypot(.33, L * .35 + .23);
+  let closed = true, inside = true;
+  for (let ty = 0; ty < 5; ty++) for (let i = 0; i < 200; i++) {
+    const u = 2 * Math.random() - 1, a = Math.random() * 2 * Math.PI, s = Math.sqrt(1 - u * u), d = [s * Math.cos(a), u, s * Math.sin(a)];
+    let best = 1e9;
+    for (let j = 0; j < count[ty]; j++) { const n = N[base[ty] + j], dn = n[0] * d[0] + n[1] * d[1] + n[2] * d[2]; if (dn > 1e-9) best = Math.min(best, dist(ty, j) / dn); }
+    if (!(best < 1e8)) closed = false; else if (best > bound(ty) + 1e-6) inside = false;
+  }
+  ok(closed, 'every piece is closed: a ray from its centre always meets a face');
+  ok(inside, 'each piece fits inside its bounding sphere');
+  ok(/if\(tn < tf\*u_size && tn > 1e-4 && tn < best\)/.test(g) && /if\(dn < 0\.\)\{ if\(t > tn\)\{ tn = t; nn = n; \} \} else tf = min\(tf, t\);/.test(g), 'a ray enters through the last face turned towards it, if that comes before the first face turned away');
+  ok(/if\(dn > 1e-6\)\{ float t = \(pmDist\(ty, float\(j\), u_length\) - dot\(n, lo\)\)\/dn;/.test(g), 'inside, it leaves through the first face turned away');
+  // refraction, total internal reflection, Fresnel
+  ok(/d = refract\(rd, n0, 1\.\/n\)/.test(g) && /vec3 r = refract\(d, -ne, n\);/.test(g) && /if\(dot\(r, r\) < 1e-8\)\{ d = reflect\(d, -ne\); continue; \}/.test(g), 'rays refract in and out, bouncing by total internal reflection when they can\'t escape');
+  const snell = (n1, n2, th) => Math.asin(n1 / n2 * Math.sin(th));
+  ok(Math.abs(snell(1.52, 1, Math.asin(1 / 1.52) - 1e-6) - Math.PI / 2) < 1e-2 && isNaN(snell(1.52, 1, Math.asin(1 / 1.52) + .01)), 'past the critical angle there is no way out (total internal reflection)');
+  ok(/float pmSchlick\(float c, float n\)\{ float r = \(n - 1\.\)\/\(n \+ 1\.\); r \*= r; return r \+ \(1\. - r\)\*pow\(1\. - clamp\(c, 0\., 1\.\), 5\.\); \}/.test(g), 'surface reflection follows Schlick\'s Fresnel approximation');
+  // dispersion: one trace per wavelength, red bending least; weights normalised so white stays white
+  ok(/float x = \(fi \+ \.5 \+ dith\)\/S, n = u_ior \+ u_disp\*\(x - \.5\);/.test(g), 'each sample wavelength has its own index of refraction (red least, violet most)');
+  ok(/vec3 w = pmSpec\(x, off\)\/wsum;/.test(g) && /wsum \+= pmSpec\(\(fi \+ \.5 \+ dith\)\/S, off\)/.test(g), 'sample colours are normalised, so undivided white light stays white');
+  const spec = x => [Math.max(1 - Math.abs(x - .12) / .32, 0) + .4 * Math.max(1 - Math.abs(x - .95) / .18, 0), Math.max(1 - Math.abs(x - .48) / .3, 0), Math.max(1 - Math.abs(x - .8) / .3, 0)];
+  let white = 1;
+  for (const S of [3, 5, 8, 12]) for (const dd of [-.35, 0, .3]) {
+    const xs = [...Array(S)].map((_, i) => (i + .5 + dd) / S), sum = xs.reduce((a, x) => a.map((v, c) => v + spec(x)[c]), [0, 0, 0]).map(v => Math.max(v, .05));
+    const tot = xs.reduce((a, x) => a.map((v, c) => v + spec(x)[c] / sum[c]), [0, 0, 0]); white = Math.max(white, ...tot.map(v => Math.abs(v - 1) + 1));
+  }
+  ok(white - 1 < 1e-9, 'for any sample count and dither the normalised samples add up to white');
+  ok(spec(.1)[0] > spec(.1)[2] && spec(.8)[2] > spec(.8)[0] && spec(.48)[1] === 1, 'the samples run red → green → blue → violet');
+  ok(/n\[int\(mod\(j, 3\.\)\)\]|PMN\[b0 \+ j\]/.test(g) && (g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  // the beam: fixed wavelengths so the fan doesn't speckle; it lands on the backdrop and glows in the haze
+  ok(/float xb = \(fi \+ \.5\)\/S, nbm = u_ior \+ u_disp\*\(xb - \.5\);/.test(g), 'the beam is traced per wavelength at fixed (undithered) samples');
+  ok(/c \+= bw\*exp\(-dot\(v - pmD\*al, v - pmD\*al\)\/\(u_beamW\*u_beamW\)\)/.test(g) && /glow \+= wb\*S\*\.35\*pmGlow\(ro, rd, o, d, 20\.\)/.test(g), 'each colour of the beam lands on the backdrop and glows in the haze');
+  // ray-segment distance used for the haze glow: check against brute force
+  const near = (o, d, A, D, Ls) => { const w0 = o.map((v, i) => v - A[i]), b = d.reduce((s, v, i) => s + v * D[i], 0), dd = d.reduce((s, v, i) => s + v * w0[i], 0), e = D.reduce((s, v, i) => s + v * w0[i], 0), den = Math.max(1 - b * b, 1e-5);
+    const u = Math.min(Math.max((e - b * dd) / den, 0), Ls), P = A.map((v, i) => v + D[i] * u), t = Math.max(P.reduce((s, v, i) => s + (v - o[i]) * d[i], 0), 0); return Math.hypot(...o.map((v, i) => v + d[i] * t - P[i])); };
+  const nrm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
+  let ge = 0;
+  for (const [o, d, A, D] of [[[0, 0, 5], nrm([.1, 0, -1]), [-2, .3, 0], nrm([1, -.1, -.2])], [[0, .3, 5], nrm([-.2, .1, -1]), [0, 0, 0], nrm([.9, -.2, -.4])]]) {
+    let bf = 1e9; for (let i = 0; i <= 400; i++) for (let k = 0; k <= 400; k++) { const t = i / 40, u = k / 20; bf = Math.min(bf, Math.hypot(...o.map((v, c) => v + d[c] * t - A[c] - D[c] * u))); }
+    ge = Math.max(ge, Math.abs(near(o, d, A, D, 20) - bf));
+  }
+  ok(ge < 2e-2, 'the haze glow measures the true nearest distance between the view ray and a beam');
+  ok(/u_rock\*sin\(T\*floor\(u_rockCycles \+ \.5\) \+ ph\)/.test(g) && /T\*floor\(u_spinY \+ \.5\)/.test(g) && /T\*floor\(u_spinZ \+ \.5\)/.test(g), 'pieces turn, rock and roll whole cycles per loop');
+  ok(/T\*floor\(u_orbit \+ \.5\)/.test(g) && /T\*floor\(u_camOrbit \+ \.5\)/.test(g) && /uPhase\*floor\(u_scroll \+ \.5\)\*P/.test(g), 'the ring and camera orbit whole turns and the backdrop slides whole periods');
+  ok(/fract\(uPhase\*7\.\)/.test(g), 'the spectrum dither repeats each loop');
+  ok(R.BANKS.prism.length === 6 && R.MOTION_DEFS.prism.length === 6, 'six presets and six motion sets');
+  const B = R.BANKS.prism, shp = p => p.p.shape || 0;
+  for (const s of [0, 1, 3, 4]) ok(B.some(p => shp(p) === s), `a preset uses the ${['triangular prism', 'cube', '', 'gem', 'crystal'][s]}`);
+  ok(B.some(p => p.p.beam > 0) && B.some(p => p.p.ior >= 2.4), 'presets include the light beam and diamond-like gems');
+  ok(B.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'prism')), 'a starter scene uses the prism');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

@@ -452,6 +452,14 @@ const MOTION_DEFS = {
     'Rake breathe | p.rake sin 2 .2',
     'Drop breathe | p.dropSize sin 1 .05',
   ],
+  prism:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Dispersion swell | p.disp sin 1 .06',
+    'Beam sweep | p.beamAngle sin 1 .25',
+    'Tilt rock | p.tilt sin 1 .3',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

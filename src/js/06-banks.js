@@ -361,6 +361,13 @@ const VARIANTS = {
     {n:'Bouquet swirl', p:{drops:44,dropSize:.2,spread:1.2,rake:.6,rakeSpace:.4,rakeReach:.05,wave:.12,waveFreq:2.5,swirl:4.5,swirls:3,swirlR:.45,swirlSpread:.6,pump:.6,veins:-.4,veinW:.8,paper:.2}, pal:'neon', bg:'black'},
     {n:'Floating inks', p:{drops:9,dropSize:.34,spread:1,lateDrops:2,lateR:.3,band:.06,swirl:2,swirls:1,swirlR:.9,breathe:.2,breatheCycles:2,veins:.6,paper:0}, pal:'vapor', bg:'clear'},
   ],
+  prism:[
+    {n:'Rainbow fan', p:{backdrop:4,beam:2.2,beamW:.09,haze:1.1,rock:.2,rockCycles:1,studio:1.2,disp:.16,size:.6}, bg:'black'},
+    {n:'Brilliant gems', p:{yaw:0,rock:0,spinY:1,shape:3,count:3,size:.9,spread:1.05,ior:2.42,disp:.26,tilt:.6,bounces:7,backdrop:4,studio:2.4,beam:0,camY:.6}, bg:'black'},
+    {n:'Crystal cluster', p:{yaw:0,rock:0,shape:4,count:5,size:.5,length:2,spread:1.6,tilt:.3,spinZ:1,spinY:-1,backdrop:1,period:.25,spectrum:.5,beam:0,orbit:1}, pal:'neon', bg:'black'},
+    {n:'Glass cubes', p:{yaw:0,rock:0,shape:1,count:4,mixShapes:1,size:.7,spread:1.5,tilt:.6,spinY:1,spinZ:1,ior:1.6,disp:.14,backdrop:2,period:.2,lineW:.01,beam:0,studio:.6}, pal:'ice', bg:'white'},
+    {n:'Floating shards', p:{yaw:0,rock:0,shape:4,mixShapes:1,count:3,size:.75,spread:1.3,tilt:.4,spinY:1,backdrop:4,beam:0,studio:2.6,disp:.26,bounces:7}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

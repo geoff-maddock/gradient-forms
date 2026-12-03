@@ -128,6 +128,9 @@ const SCENE_DEFS = [
   {name:'Ebru veil', layers:[
     {vis:'marbling', preset:1, ...BOTTOM},
     {vis:'marbling', preset:5, blend:0, key:0}]},
+  {name:'Spectral shards', layers:[
+    {vis:'prism', preset:1, ...BOTTOM},
+    {vis:'prism', preset:5, blend:2, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
