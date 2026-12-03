@@ -324,6 +324,14 @@ const MOTION_DEFS = {
     'Colour drift | p.offset ramp 1 1',
     'Flip ease | p.flipDur sin 1 .2',
   ],
+  maw:[
+    'Breathing maw | p.cupRest sin 1 .2; p.swallow swell 2 .2; m.zoom sin 1 .05',
+    'Orbit & tilt | m.orbit ramp 1 6.2832; g.elev sin 2 .1',
+    'Heartbeat | p.snap kick 4 .6; m.zoom kick 4 .06; m.bright kick 4 .2',
+    'Hunger | p.evert swell 2 .3; p.writhe sin 3 .3; p.ciliaLen sin 2 .06',
+    'Gulp | p.throatR sin 2 .03; p.ribAmp sin 4 .08; m.bulge kick 4 .2',
+    'Kaleido maw | m.kal hold 1 6; m.roll ramp 1 6.2832; p.cupRest sin 2 .2',
+  ],
   lissajous:[
     'Turn | m.roll ramp 1 6.2832',
     'Breathe | p.size sin 2 .05',

@@ -1186,6 +1186,33 @@ section('lissajous');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'lissajous')), 'a starter scene uses Lissajous / spirograph');
 }
 
+/* Maw: a carnivorous 3D bloom */
+section('maw');
+{
+  const sc = R.SCENES.maw, g = sc.glsl;
+  ok(sc.kind === '3d' && sc.custom === true && R.groupOf('maw') === 'forms', 'a custom-shaded 3D form');
+  ok(['teeth', 'cilia', 'innerBloom', 'dripSize', 'evert', 'snap', 'swallow', 'sss', 'wet'].every(id => sc.params.some(d => d[0] === id)), 'teeth, cilia, an inner bloom, drips, turning inside out, snap, swallowing, translucency, wetness');
+  // seamless: every motion is a whole number of cycles per loop
+  for (const id of ['evertCycles', 'breatheCycles', 'swallowCycles', 'writheCycles', 'dripCycles', 'spinCycles', 'innerSpin', 'swayCycles', 'nodCycles', 'pulseCycles', 'beats']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  ok(/u_evert\*\(\.5 - \.5\*cos\(T\*floor\(u_evertCycles \+ \.5\)\)\)/.test(g), 'turning inside out is a cosine of whole cycles: closed at the start and end of the loop');
+  ok(/s\*2\. - uPhase\*floor\(u_swallowCycles \+ \.5\)/.test(g), 'swallowing rings travel down the throat a whole number of times per loop');
+  ok(/fract\(uPhase\*floor\(u_dripCycles \+ \.5\) \+ hash11\(pid/.test(g), 'each petal\'s drip runs a whole number of times per loop, at its own offset');
+  ok(/pow\(\.5 \+ \.5\*cos\(TAU\*\(along\*2\. \+ uPhase\*floor\(u_pulseCycles \+ \.5\)\)\), 4\.\)/.test(g), 'the vein pulse runs toward the throat in whole cycles');
+  // correctness of the distance field: a culled part reports a lower bound, with a margin so it never fakes a hit
+  ok(/if\(lq > Rp \+ \.1\) res\.x = lq - Rp;/.test(g) && /length\(qc\) > Rc \+ \.1\) res\.x = min\(res\.x, length\(qc\) - Rc\)/.test(g) && /length\(qi\) > Ri \+ \.1\) res\.x = min\(res\.x, length\(qi\) - Ri\)/.test(g), 'petals, cilia and the inner bloom are skipped far away, reporting their bounding distance');
+  ok(/petalRing\(qi,/.test(g) && g.startsWith(R.SCENES.flower.glsl.slice(0, 200)), 'the inner bloom reuses the flower head library');
+  ok(!/SCENE_BG|background\(/.test(g), 'no background of its own, so the transparent background renders in one pass');
+  ok(/vec2 pb = rot\(-tilt\)/.test(g) && /mwStem\(p\.y, PB\)/.test(g), 'the stem bends to meet the bottom of the pod, whatever the head tilt');
+  ok(R.BANKS.maw.length === 6 && R.MOTION_DEFS.maw.length === 6, 'six presets and six motion sets');
+  const bank = Object.fromEntries(R.BANKS.maw.map(p => [p.name, p.p]));
+  ok(bank['Full eversion'].evert === 1 && bank.Snap.snap > 0 && bank.Abyss.headTilt > 1.3, 'presets show the eversion, the snap and the view down the throat');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'maw')), 'a starter scene uses Maw');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
