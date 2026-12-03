@@ -12,6 +12,8 @@ uniform sampler2D uSrc;   // the layers below, composited
 vec2 srcST(vec2 p){ vec2 st = vec2(p.x*uRes.y/uRes.x, p.y)*.5 + .5; return 1. - abs(1. - mod(st, 2.)); }
 vec3 src(vec2 p){ return texture(uSrc, srcST(p)).rgb; }
 float srcLum(vec2 p){ return dot(src(p), vec3(.299, .587, .114)); }
+// palette position for a 0 → 1 ramp: palettes of stops are cyclic (1 wraps back to the first stop), so a ramp ends on the last stop
+float fxRamp(float t){ return uPalMode == 0 ? t : t*(float(uNStops) - 1.)/float(uNStops); }
 `;
 const isFx = id => !!SCENES[id] && SCENES[id].kind === 'fx';
 
@@ -243,6 +245,162 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+fxTrails: {
+  name:'Trails', kind:'fx', section:'fx', feedback:true,
+  params:[
+    ['mode','Trails: lighten · echo (smear) · behind',0,2,1,0,I], ['length','Trail length (seconds)',.05,6,.01,.8],
+    ['zoom','Zoom (per second, minus = shrink)',-2,2,.005,.25], ['spin','Spin (radians per second)',-3,3,.005,0],
+    ['driftX','Drift X (per second)',-1,1,.005,0], ['driftY','Drift Y (per second)',-1,1,.005,0],
+    ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
+    ['hue','Hue turns per second',-2,2,.005,0], ['mix','Mix',0,1,.01,1],
+  ],
+  glsl: `
+// Trails: video feedback (Hydra's feedback loop). The layer's own last frame comes back as uPrev,
+// zoomed, turned and drifted about a centre and fading away, and the layers below are laid over it.
+// Everything is measured per second (uFbDt is the time since the last frame), so trails look the same
+// at any frame rate, and exports render a few seconds first so the loop starts with its trails grown.
+uniform sampler2D uPrev;
+uniform float uFbDt;
+vec3 fxHue(vec3 c, float a){                      // turn a colour round the grey axis
+  vec3 k = vec3(.57735); float cs = cos(a);
+  return c*cs + cross(k, c)*sin(a) + k*dot(k, c)*(1. - cs);
+}
+vec3 image(vec2 p){
+  vec3 s = src(p);
+  float dt = uFbDt;
+  vec2 c = vec2(u_cx, u_cy);
+  // where this pixel's trail was one frame ago
+  vec2 q = rot(u_spin*dt)*(p - c)*exp(-u_zoom*dt) + c - vec2(u_driftX, u_driftY)*dt;
+  vec2 st = vec2(q.x*uRes.y/uRes.x, q.y)*.5 + .5;
+  vec2 ins = step(vec2(0.), st)*step(st, vec2(1.));
+  vec3 pr = texture(uPrev, st).rgb*ins.x*ins.y;
+  if(u_hue != 0.) pr = max(fxHue(pr, u_hue*TAU*dt), 0.);
+  float keep = exp(-dt/max(u_length, .01)), md = floor(u_mode + .5);
+  vec3 col;
+  if(md < .5) col = max(s, pr*keep);                                   // lighten: bright things leave fading trails
+  else if(md < 1.5) col = mix(s, pr, keep);                            // echo: a running average, motion smears
+  else col = mix(pr*keep, s, smoothstep(.03, .25, dot(s, vec3(.299, .587, .114))));   // behind: the source sits on top of its trails
+  return mix(s, col, u_mix);
+}`
+},
+fxDither: {
+  name:'Dither & ASCII', kind:'fx', section:'fx',
+  params:[
+    ['mode','Pattern: Bayer 4×4 · Bayer 8×8 · blue noise · ASCII',0,3,1,1,I],
+    ['cell','Pixel / glyph size (screen pixels)',1,32,1,3,I], ['levels','Levels',2,8,1,2,I],
+    ['colourMode','Colours: two palette colours · palette ramp · source colours',0,2,1,0,I],
+    ['posA','Dark colour (palette pos)',0,1,.005,0], ['posB','Light colour (palette pos)',0,1,.005,1],
+    ['contrast','Contrast',.2,3,.01,1], ['bright','Brightness',-.5,.5,.005,0],
+    ['noiseCycles','Noise steps / loop (blue noise)',0,24,1,0,I], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  glsl: `
+// Dither & ASCII: the layers below as a few flat colours. Each cell takes the source at its centre and
+// rounds its brightness to a few levels against a threshold pattern: an ordered Bayer matrix (cross
+// hatching) or blue noise (interleaved gradient noise: grainy but even). ASCII draws each cell as a
+// character from a 5×6 bitmap ramp, each lighting more pixels than the last:  .:-=+%*#@
+// Seamless: blue noise steps a whole number of times per loop and colours flow whole cycles.
+const int FXG[10] = int[](${(() => {
+  const rows = [[0,0,0,0,0,0], [0,0,0,0,0,4], [0,4,0,0,4,0], [0,0,0,14,0,0], [0,0,14,0,14,0], [4,4,31,4,4,0],
+    [25,26,4,11,19,0], [21,14,31,14,21,0], [10,31,10,31,10,10], [14,27,21,23,16,15]];   //  . : - = + % * # @
+  return rows.map(r => r.reduce((v, b, i) => v + b * 2 ** (5 * (5 - i)), 0)).join(',');
+})()});
+float fxBayer(vec2 cc, int bits){                 // ordered-dither threshold in (0, 1)
+  int x = int(cc.x), y = int(cc.y), v = 0;
+  for(int b = 0; b < 3; b++){ if(b >= bits) break; int xb = (x >> b) & 1, yb = (y >> b) & 1; v = (v << 2) | ((xb ^ yb) << 1) | yb; }
+  return (float(v) + .5)/float(1 << (2*bits));
+}
+vec3 fxCol(float t, vec3 s, float off){
+  float cm = floor(u_colourMode + .5);
+  if(cm < .5) return mix(pal(off + fxRamp(u_posA)), pal(off + fxRamp(u_posB)), t);
+  if(cm < 1.5) return pal(off + fxRamp(t));
+  return s;
+}
+vec3 image(vec2 p){
+  float md = floor(u_mode + .5), cs = max(1., floor(u_cell + .5)), L = floor(u_levels + .5) - 1.;
+  float off = uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec2 fc = gl_FragCoord.xy, csz = md > 2.5 ? vec2(cs*6./7., cs) : vec2(cs);
+  vec2 ci = floor(fc/csz), cc = (ci + .5)*csz;
+  vec3 s = src(vec2((cc.x - .5*uRes.x)/uRes.y, cc.y/uRes.y - .5)*2.);
+  float l = clamp((dot(s, vec3(.299, .587, .114)) - .5)*u_contrast + .5 + u_bright, 0., 1.);
+  vec3 sc = clamp((s - .5)*u_contrast + .5 + u_bright, 0., 1.);
+  if(md > 2.5){                                   // ASCII
+    float k = min(floor(l*10.), 9.);
+    vec2 u = fract(fc/csz); float gx = floor(u.x*6.), gy = floor((1. - u.y)*7.);
+    float on = 0.;
+    if(gx < 5. && gy < 6.) on = float((FXG[int(k)] >> int(5.*(5. - gy) + 4. - gx)) & 1);
+    float cm = floor(u_colourMode + .5);
+    vec3 ink = cm < .5 ? pal(off + fxRamp(u_posB)) : cm < 1.5 ? pal(off + fxRamp(l)) : sc/max(max(sc.r, max(sc.g, sc.b)), .1);
+    vec3 paper = cm < .5 ? pal(off + fxRamp(u_posA)) : vec3(0.);
+    return mix(paper, ink, on);
+  }
+  float th = md < .5 ? fxBayer(mod(ci, 4.), 2) : md < 1.5 ? fxBayer(mod(ci, 8.), 3)
+           : fract(52.9829189*fract(dot(ci + floor(uPhase*floor(u_noiseCycles + .5))*vec2(5.588238, 2.471), vec2(.06711056, .00583715))));
+  if(floor(u_colourMode + .5) > 1.5) return floor(sc*L + th)/L;   // each channel dithered
+  return fxCol(floor(l*L + th)/L, s, off);
+}`
+},
+fxPoster: {
+  name:'Posterize & palette map', kind:'fx', section:'fx',
+  params:[
+    ['mode','Map: palette (by brightness) · posterize colours',0,1,1,0,I], ['levels','Levels (0 = smooth)',0,16,1,5,I],
+    ['soft','Band softness',0,1,.01,.08], ['span','Palette span',0,2,.01,1], ['offset','Palette offset',0,1,.005,0],
+    ['flow','Colour flow cycles / loop',-8,8,1,0,I], ['contrast','Contrast',.2,3,.01,1], ['bright','Brightness',-.5,.5,.005,0], ['mix','Mix',0,1,.01,1],
+  ],
+  glsl: `
+// Posterize & palette map: the layers below re-coloured. Palette mode maps each pixel's brightness onto
+// the current palette (a gradient map), in a few flat bands or smoothly; posterize rounds each colour
+// channel to a few levels. Soft band edges keep the steps from crawling.
+// Seamless: the colours flow a whole number of cycles per loop.
+float fxStep(float v, float L, float s){          // round v·L to whole steps, with soft edges
+  if(L < .5) return v;
+  float x = v*L, f = fract(x);
+  return (floor(x) + smoothstep(.5 - s*.5, .5 + s*.5 + 1e-4, f))/L;
+}
+vec3 image(vec2 p){
+  vec3 s = src(p);
+  vec3 sc = clamp((s - .5)*u_contrast + .5 + u_bright, 0., 1.);
+  float L = floor(u_levels + .5), l = dot(sc, vec3(.299, .587, .114));
+  vec3 col;
+  if(floor(u_mode + .5) < .5){
+    float t = L > .5 ? fxStep(l, L - 1., u_soft) : l;
+    col = pal(u_offset + uPhase*(floor(u_flow + .5) + uPalCycles) + fxRamp(t)*u_span);
+  } else col = vec3(fxStep(sc.r, max(L - 1., 1.), u_soft), fxStep(sc.g, max(L - 1., 1.), u_soft), fxStep(sc.b, max(L - 1., 1.), u_soft));
+  return mix(s, col, u_mix);
+}`
+},
+fxEdge: {
+  name:'Edges', kind:'fx', section:'fx',
+  params:[
+    ['mode','Edges: outline over source · lines only · ink on paper · neon',0,3,1,0,I],
+    ['width','Line width (pixels)',.5,6,.05,1.2], ['threshold','Threshold',0,1,.005,.12], ['softness','Softness',.005,1,.005,.15],
+    ['glow','Glow',0,2,.01,0], ['keep','Source under neon',0,1,.01,.15],
+    ['colPos','Line colour (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  glsl: `
+// Edges: a Sobel filter on the brightness of the layers below finds where it changes fastest. Draw the
+// edges as outlines over the picture, alone, as ink on paper, or as neon coloured by the edge's
+// direction, with an optional wider glow (a second Sobel at three times the width).
+// Seamless: the colours flow a whole number of cycles per loop.
+vec2 fxSobel(vec2 p, float r){
+  float a = srcLum(p + vec2(-r, r)), b = srcLum(p + vec2(0., r)), c = srcLum(p + vec2(r, r));
+  float d = srcLum(p + vec2(-r, 0.)), f = srcLum(p + vec2(r, 0.));
+  float g = srcLum(p + vec2(-r, -r)), h = srcLum(p + vec2(0., -r)), i = srcLum(p + vec2(r, -r));
+  return vec2((c + 2.*f + i) - (a + 2.*d + g), (a + 2.*b + c) - (g + 2.*h + i));
+}
+vec3 image(vec2 p){
+  float r = u_width*2./uRes.y;                    // the width in pixels, in scene units
+  vec2 gr = fxSobel(p, r);
+  float e = smoothstep(u_threshold, u_threshold + u_softness, length(gr)*.5);
+  float gl = u_glow > 0. ? smoothstep(u_threshold, u_threshold + u_softness*2., length(fxSobel(p, 3.*r))*.5)*u_glow : 0.;
+  float off = uPhase*(floor(u_flow + .5) + uPalCycles), md = floor(u_mode + .5);
+  vec3 s = src(p), lc = pal(off + u_colPos);
+  if(md < .5) return mix(s, lc, e) + lc*gl*.5;
+  if(md < 1.5) return lc*(e + gl*.5);
+  if(md < 2.5) return mix(vec3(.95, .93, .88), vec3(.07, .06, .08), clamp(e + gl*.3, 0., 1.));
+  vec3 nc = pal(off + u_colPos + atan(gr.y, gr.x)/TAU);
+  return s*u_keep + nc*(e*1.2 + gl*.6);
+}`
+},
 });
 
 // presets: one base preset each here, five variants each in 06-banks.js
@@ -256,5 +414,12 @@ vec3 image(vec2 p){
     Object.assign(FX('Glass grid', 'fxWire', {shape:0, cells:8, sides:6, angle:0, tilt:0, line:.15, warp:.35, lens:0, jitter:0, glow:.2, lineCol:0, morph:0, morphCycles:1, spin:0, pulse:0, pulseCycles:2}),
       {pal:{mode:1, stops:['#e0fbfc','#5bc0be','#9bb1ff']}}),   // the wireframe's palette lines need colours, not the default white-to-black
     FX('Spiral copy', 'fxDroste', {strands:1, flip:0, ratio:3, size:.9, seam:.35, zoomCycles:1, spin:0, cx:0, cy:0}),
+    FX('Glow trails', 'fxTrails', {mode:0, length:.8, zoom:.25, spin:0, driftX:0, driftY:0, cx:0, cy:0, hue:0, mix:1}),
+    Object.assign(FX('1-bit Bayer', 'fxDither', {mode:1, cell:3, levels:2, colourMode:0, posA:0, posB:1, contrast:1, bright:0, noiseCycles:0, flow:0}),
+      {pal:{mode:1, stops:['#0b0c1a','#f2e9d8']}}),
+    Object.assign(FX('Palette map', 'fxPoster', {mode:0, levels:5, soft:.08, span:1, offset:0, flow:0, contrast:1, bright:0, mix:1}),
+      {pal:{mode:1, stops:['#1a1033','#5b2a86','#e0457b','#ffb238','#fff6d5']}}),
+    Object.assign(FX('Outline', 'fxEdge', {mode:0, width:1.2, threshold:.12, softness:.15, glow:0, keep:.15, colPos:0, flow:0}),
+      {pal:{mode:1, stops:['#0d0d0d','#ff2a6d','#05d9e8']}}),
   );
 }

@@ -882,7 +882,7 @@ section('panel tabs');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste', `six effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge', `ten effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -891,7 +891,7 @@ section('effect layers');
   const lib = script.slice(script.indexOf('const FX_LIB'), script.indexOf('const isFx'));
   ok(/uniform sampler2D uSrc/.test(lib) && /1\. - abs\(1\. - mod\(st, 2\.\)\)/.test(lib), 'effects sample the stack, mirrored outside the frame so warps show no edge');
   ok(/sc\.kind==='fx'\) return PRELUDE \+ uni \+ FX_LIB/.test(fnSource('buildSource')), 'effect shaders get the stack sampler');
-  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ FX_SRC = null; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
+  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ FX_SRC = null; FX_PREV = null; FX_DT = 0; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
   const raw = fnSource('drawSceneRaw');
   ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
@@ -2068,6 +2068,87 @@ section('prism');
   ok(B.some(p => p.p.beam > 0) && B.some(p => p.p.ior >= 2.4), 'presets include the light beam and diamond-like gems');
   ok(B.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'prism')), 'a starter scene uses the prism');
+}
+
+section('more effect layers');
+{
+  const fxs = ['fxTrails', 'fxDither', 'fxPoster', 'fxEdge'];
+  for (const id of fxs) {
+    const sc = R.SCENES[id];
+    ok(sc.kind === 'fx' && sc.section === 'fx' && /\bsrc\(|srcLum\(/.test(sc.glsl), `${id}: an effect layer reading the stack below`);
+    for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(sc.glsl), `${id}: ${d[0]} is rounded in the shader`);
+    ok(R.BANKS[id].length === 6 && R.MOTION_DEFS[id].length === 6, `${id}: six presets and six motion sets`);
+    ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === id)), `${id}: a starter scene uses it`);
+  }
+  // palette ramps end on the last stop (stops are cyclic: 1 wraps back to the first)
+  const lib = script.slice(script.indexOf('const FX_LIB'), script.indexOf('const isFx'));
+  ok(/float fxRamp\(float t\)\{ return uPalMode == 0 \? t : t\*\(float\(uNStops\) - 1\.\)\/float\(uNStops\); \}/.test(lib), 'effects map a 0 → 1 ramp onto the palette\'s first to last stop');
+  let rampOk = true;
+  for (let n = 2; n <= 8; n++) { const t = 1 * (n - 1) / n, x = (t % 1) * n; if (Math.abs(x - (n - 1)) > 1e-9) rampOk = false; }
+  ok(rampOk, 'with any number of stops, the end of the ramp lands exactly on the last stop');
+  // Trails: per-second feedback, frame-rate independent
+  const tr = R.SCENES.fxTrails, tg = tr.glsl;
+  ok(tr.feedback === true && /uniform sampler2D uPrev;/.test(tg) && /uniform float uFbDt;/.test(tg), 'Trails is a feedback effect: it reads its own last frame and the time since');
+  ok(/vec2 q = rot\(u_spin\*dt\)\*\(p - c\)\*exp\(-u_zoom\*dt\) \+ c - vec2\(u_driftX, u_driftY\)\*dt;/.test(tg) && /float keep = exp\(-dt\/max\(u_length, \.01\)\)/.test(tg), 'zoom, spin, drift and fading are rates per second');
+  let fr = 0;
+  for (const fps of [24, 30, 60, 144]) { const dt = 1 / fps; fr = Math.max(fr, Math.abs(Math.pow(Math.exp(-dt / .8), fps) - Math.exp(-1 / .8)), Math.abs(Math.pow(Math.exp(-.25 * dt), fps) - Math.exp(-.25))); }
+  ok(fr < 1e-12, 'one second of trails fades and zooms the same at 24, 30, 60 or 144 frames a second');
+  ok(/step\(vec2\(0\.\), st\)\*step\(st, vec2\(1\.\)\)/.test(tg), 'trails pulled in from outside the frame are black, not a smeared edge');
+  // the history: swapped once per output frame, cleared on jumps, warmed up by exports
+  const fb = fnSource('feedbackBegin') + fnSource('feedbackEnd') + fnSource('resetFeedback');
+  const sim = {}; vm.createContext(sim);
+  vm.runInContext(`let FB_GEN = 0, FX_PREV = null, FX_DT = 0, cleared = 0, layerFBs = [{fb:'L'}];
+    const gl = {bindFramebuffer(){}, viewport(){}, clearColor(){}, clear(){ cleared++; }, blitFramebuffer(){}, FRAMEBUFFER:1, READ_FRAMEBUFFER:2, DRAW_FRAMEBUFFER:3, COLOR_BUFFER_BIT:4, NEAREST:5};
+    const fbHalfFloat = () => true;
+    function ensureFBSet(arr, n, w, h){ if(arr.length === n && arr[0].w === w) return; arr.length = 0; for(let i = 0; i < n; i++) arr.push({fb:'f'+i, tex:'t'+i, w, h, float:true}); }
+    function fbClear(f){ gl.clear(); }
+    ${fb}; globalThis.api = {feedbackBegin, resetFeedback, st: () => ({FX_PREV, FX_DT, cleared})};`, sim);
+  const L = {}, A = sim.api;
+  A.feedbackBegin(L, 100, 80, 10); const first = A.st();
+  A.feedbackBegin(L, 100, 80, 10.02); const s1 = A.st();
+  A.feedbackBegin(L, 100, 80, 10.02); const s2 = A.st();
+  A.feedbackBegin(L, 100, 80, 10.04); const s3 = A.st();
+  ok(first.cleared === 2 && first.FX_DT === 0, 'a new feedback layer starts with clear history');
+  ok(s1.FX_PREV !== first.FX_PREV && Math.abs(s1.FX_DT - .02) < 1e-9, 'each new frame reads the picture the last one wrote, with the time since');
+  ok(s2.FX_PREV === s1.FX_PREV && Math.abs(s2.FX_DT - .02) < 1e-9, 'sub-frames of one frame (anti-aliasing, motion blur) all read the same history');
+  ok(s3.FX_PREV === first.FX_PREV, 'the two buffers alternate frame by frame');
+  A.feedbackBegin(L, 100, 80, 3); const back = A.st();
+  ok(back.cleared === s3.cleared + 2 && back.FX_DT === 0, 'a jump back in time (a seek, an export starting) clears the trails');
+  A.resetFeedback(); A.feedbackBegin(L, 100, 80, 3.02); const rs = A.st();
+  ok(rs.cleared === back.cleared + 2, 'resetFeedback starts every feedback layer afresh');
+  const ds = fnSource('drawStack');
+  ok(/if\(fbk\) feedbackBegin\(L, w, h, now\);/.test(ds) && /if\(fbk\) feedbackEnd\(L, w, h\);/.test(ds), 'the stack gives a feedback layer its history and keeps what it drew');
+  ok(/blitFramebuffer\(0, 0, w, h, 0, 0, w, h, gl\.COLOR_BUFFER_BIT, gl\.NEAREST\)/.test(fnSource('feedbackEnd')), 'the layer\'s picture is copied into its history');
+  const raw = fnSource('drawSceneRaw');
+  ok(/TEXTURE5\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_PREV\)/.test(raw) && /TEXTURE5\); gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw) && /f\('uFbDt', FX_DT\)/.test(raw), 'the history is bound for the draw and unbound after');
+  const wf = fnSource('warmFeedback');
+  ok(/resetFeedback\(\);/.test(wf) && /renderFrame\(plan\.phaseAt\(plan\.perLoop - k\), -k\/plan\.fps, plan\)/.test(wf), 'exports start trails afresh and render the end of the loop first, so frame 1 has its trails');
+  for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'recordRealtime']) ok(/warmFeedback\(plan\);/.test(fnSource(fn)), `${fn} warms the trails up before its first frame`);
+  // Dither: the Bayer matrix, the glyph ramp, blue noise
+  const dg = R.SCENES.fxDither.glsl;
+  const bayer = (x, y, bits) => { let v = 0; for (let b = 0; b < bits; b++) { const xb = (x >> b) & 1, yb = (y >> b) & 1; v = (v << 2) | ((xb ^ yb) << 1) | yb; } return v; };
+  const B4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  ok(/v = \(v << 2\) \| \(\(xb \^ yb\) << 1\) \| yb;/.test(dg) && B4.every((r, y) => r.every((v, x) => bayer(x, y, 2) === v)), 'the 4×4 threshold matrix is Bayer\'s');
+  const all8 = new Set(); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) all8.add(bayer(x, y, 3));
+  let rec = true; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (bayer(x, y, 3) >> 4 !== bayer(x % 2, y % 2, 1)) rec = false;
+  ok(all8.size === 64 && rec, 'the 8×8 matrix uses every threshold once and nests Bayer\'s 2×2 at its coarsest level');
+  const gm = dg.match(/const int FXG\[10\] = int\[\]\(([^)]*)\);/), G = gm ? gm[1].split(',').map(Number) : [];
+  const lit = G.map(v => { let c = 0; for (let i = 0; i < 30; i++) c += (v >> i) & 1; return c; });
+  ok(G.length === 10 && G.every(v => v >= 0 && v < 2 ** 30), 'ten 5×6 glyphs, each packed into one integer');
+  ok(lit.every((c, i) => i === 0 || c > lit[i - 1]) && lit[0] === 0, `the ASCII ramp lights more pixels with each step (${lit.join(', ')})`);
+  ok(/on = float\(\(FXG\[int\(k\)\] >> int\(5\.\*\(5\. - gy\) \+ 4\. - gx\)\) & 1\)/.test(dg), 'each glyph pixel is read from its row and column bit');
+  ok(/floor\(uPhase\*floor\(u_noiseCycles \+ \.5\)\)/.test(dg), 'blue noise steps a whole number of times per loop');
+  // Posterize: soft steps are true steps when hard
+  const step = (v, L, s) => { if (L < .5) return v; const x = v * L, f = x - Math.floor(x); const sm = (a, b, t) => { const u = Math.min(Math.max((t - a) / (b - a), 0), 1); return u * u * (3 - 2 * u); }; return (Math.floor(x) + sm(.5 - s * .5, .5 + s * .5 + 1e-4, f)) / L; };
+  let pe = 0; for (let v = 0; v <= 1; v += .013) for (const L of [1, 3, 4, 7]) { const r = Math.round(v * L) / L; if (Math.abs(v * L - Math.round(v * L)) > .01) pe = Math.max(pe, Math.abs(step(v, L, 0) - r)); }
+  ok(/float fxStep\(float v, float L, float s\)/.test(R.SCENES.fxPoster.glsl) && pe < 1e-9, 'posterize rounds to the nearest level (soft edges only round the boundary)');
+  // Edges: a true Sobel filter
+  const eg = R.SCENES.fxEdge.glsl;
+  ok(/return vec2\(\(c \+ 2\.\*f \+ i\) - \(a \+ 2\.\*d \+ g\), \(a \+ 2\.\*b \+ c\) - \(g \+ 2\.\*h \+ i\)\);/.test(eg), 'edges use the Sobel kernels across and down');
+  const sob = (lum, r) => { const a = lum(-r, r), b = lum(0, r), c = lum(r, r), d = lum(-r, 0), f = lum(r, 0), g = lum(-r, -r), h = lum(0, -r), i = lum(r, -r); return [(c + 2 * f + i) - (a + 2 * d + g), (a + 2 * b + c) - (g + 2 * h + i)]; };
+  const s0 = sob(() => .4, .01), sx = sob((x, y) => x * 10, .01), sy = sob((x, y) => y * 10, .01);
+  ok(Math.hypot(...s0) < 1e-12 && Math.abs(sx[0] - .8) < 1e-9 && Math.abs(sx[1]) < 1e-12 && Math.abs(sy[1] - .8) < 1e-9, 'flat areas have no edge, and a ramp\'s edge points along it');
+  ok(/float r = u_width\*2\.\/uRes\.y;/.test(eg), 'line width is measured in screen pixels');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
