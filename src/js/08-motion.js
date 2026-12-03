@@ -412,6 +412,14 @@ const MOTION_DEFS = {
     'Studio drift | p.envPos ramp 1 1',
     'Spike swell | p.spikeH sin 2 .1',
   ],
+  cymatics:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Sign sway | p.sign sin 1 .6',
+    'Width pulse | p.width sin 4 .006',
+    'Hop swell | p.hop sin 2 .3',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

@@ -3408,5 +3408,134 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   return mix(base, refl, u_floorRefl*(.4 + .6*fr))*exp(-length(p.xz)*.3);
 }`
 },
+cymatics: {
+  name:'Cymatics plate', kind:'2d', bg:true,
+  params:[
+    ['shape','Plate: square · circle',0,1,1,0,I],
+    ['style','Draw: sand grains · glowing lines · height field',0,2,1,0,I],
+    ['m1','Mode A: m (circle: diameters)',0,10,1,3,I], ['n1','Mode A: n (circle: rings)',1,10,1,5,I],
+    ['m2','Mode B: m',0,10,1,4,I], ['n2','Mode B: n',1,10,1,7,I],
+    ['sign','Swapped term (square: −1 to +1)',-1,1,.01,1],
+    ['morph','Change modes: A ↔ B · walk up from A',0,1,1,0,I], ['morphCycles','A ↔ B morphs / loop',0,8,1,1,I],
+    ['steps','Walk steps / loop',2,8,1,4,I], ['stepM','Walk step in m',-2,2,1,0,I], ['stepN','Walk step in n',-2,2,1,1,I],
+    ['hold','Hold on each mode',0,.95,.01,.6], ['audio','Morph with live audio (bass)',0,1,1,0,B],
+    ['size','Plate size',.2,1.2,.005,.52], ['angle','Angle',-3.14,3.14,.01,0], ['spin','Rotate turns / loop',-4,4,1,0,I],
+    ['grain','Grain spacing',.003,.04,.0005,.008], ['grainSize','Grain size',.2,1,.01,.55],
+    ['width','Line width (sand band, glowing line)',.002,.1,.001,.02], ['pull','Pull toward the lines',0,1,.01,.85],
+    ['scatter','Loose sand',0,1,.01,.12], ['hop','Grain hop',0,1,.01,.3], ['hopCycles','Hops / loop',1,32,1,8,I],
+    ['glow','Glow',0,3,.01,.6], ['bump','Height relief',0,3,.01,1], ['vib','Vibrations / loop',0,16,1,4,I],
+    ['plateCol','Plate colour (palette pos)',0,1,.005,.6], ['plateDark','Plate darkness',0,1,.01,.85], ['rim','Plate rim',0,1,.01,.5],
+    ['colSpan','Colour span (palette)',0,2,.01,.5], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{m1:'Shape', n1:'Shape', m2:'Shape', n2:'Shape', morph:'Animation', steps:'Animation', stepM:'Animation', stepN:'Animation', hold:'Animation',
+    audio:'Beat', size:'Layout', angle:'Layout', grainSize:'Shape', vib:'Animation', bump:'Colour & shading'},
+  glsl: `
+// Cymatics plate: sand on a vibrating plate gathering along the nodal lines of a standing wave
+// (Chladni figures). Square plate: cos(nπx)cos(mπy) ± cos(mπx)cos(nπy); circular plate: the Bessel
+// mode J_m(k·r)·cos(mθ), with k a zero of J_m so the rim is a nodal ring (J_m by a 32-point
+// trapezoid of its integral, the zero by McMahon's or, for high m, Olver's expansion). Modes morph A ↔ B, or walk up a
+// sequence and back, or follow the bass of live audio. Drawn as sand (grains on a jittered grid,
+// pulled toward the lines along the field's gradient, hopping where the plate moves most), as
+// glowing lines (distance |f|/|∇f|), or as the vibrating height field.
+// Seamless: morphs, walks, hops, vibrations and rotation are all whole cycles per loop; a walk ends
+// by morphing back to its first mode.
+uniform sampler2D uAudio;
+uniform float uAudioOn;
+float cyBessel(float m, float x){               // J_m(x) = (1/π)∫₀^π cos(mτ − x sin τ) dτ
+  float s = .5*(1. + cos(m*PI));
+  for(int i = 1; i < 32; i++){ float t = float(i)*PI/32.; s += cos(m*t - x*sin(t)); }
+  return s/32.;
+}
+float cyZero(float m, float n){                 // the n-th positive zero of J_m
+  if((n < 1.5 && m > 3.5) || (n < 2.5 && m > 6.5)){   // high m, few rings: Olver's expansion (from the Airy zeros)
+    float a = (n < 1.5 ? 2.33811 : 4.08795)*.7937005, c = pow(m, 1./3.);
+    return m + a*c + .3*a*a/c;
+  }
+  float b = (n + m*.5 - .25)*PI, mu = 4.*m*m, e = 8.*b;   // otherwise McMahon's
+  return b - (mu - 1.)/e - 4.*(mu - 1.)*(7.*mu - 31.)/(3.*e*e*e);
+}
+vec3 cyMode(vec2 q, float m, float n, float sq){   // (f, ∂f/∂x, ∂f/∂y) for one mode
+  if(sq > .5){
+    float a = PI*n, b = PI*m, s = u_sign;
+    float cnx = cos(a*q.x), cmy = cos(b*q.y), cmx = cos(b*q.x), cny = cos(a*q.y);
+    float f = cnx*cmy + s*cmx*cny;
+    return vec3(f, -a*sin(a*q.x)*cmy - s*b*sin(b*q.x)*cny, -b*cnx*sin(b*q.y) - s*a*cmx*sin(a*q.y));
+  }
+  float k = cyZero(m, n);
+  vec3 r = vec3(0.);
+  for(int i = 0; i < 3; i++){                   // the value and a small step in x and in y
+    vec2 qq = q + (i == 1 ? vec2(.002, 0.) : i == 2 ? vec2(0., .002) : vec2(0.));
+    float v = cyBessel(m, k*length(qq))*cos(m*atan(qq.y, qq.x));
+    if(i == 0) r.x = v; else if(i == 1) r.y = v; else r.z = v;
+  }
+  return vec3(r.x, (r.y - r.x)/.002, (r.z - r.x)/.002)*2.5;   // scaled to about the square's range
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float sq = u_shape < .5 ? 1. : 0., st = floor(u_style + .5);
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  // which two modes, and how far between them
+  vec4 md = vec4(floor(u_m1 + .5), floor(u_n1 + .5), floor(u_m2 + .5), floor(u_n2 + .5));
+  float bl;
+  if(u_morph < .5){
+    float mc = floor(u_morphCycles + .5);
+    bl = mc > .5 ? .5 - .5*cos(T*mc) : 0.;
+    bl = smoothstep(u_hold*.5, 1. - u_hold*.5, bl);
+  } else {
+    float S = floor(u_steps + .5), x = uPhase*S, i = floor(x), j = mod(i + 1., S);
+    vec2 dv = vec2(floor(u_stepM + .5), floor(u_stepN + .5));
+    md.xy = max(md.xy + i*dv, vec2(0., 1.)); md.zw = max(vec2(floor(u_m1 + .5), floor(u_n1 + .5)) + j*dv, vec2(0., 1.));
+    bl = smoothstep(u_hold, 1., fract(x));
+  }
+  if(u_audio > .5 && uAudioOn > .5){
+    float b = 0.;
+    for(int i = 0; i < 4; i++) b += textureLod(uAudio, vec2(.02 + float(i)*.035, .125), 0.).r;
+    bl = smoothstep(.1, .8, b*.3);
+  }
+  // plate coordinates
+  vec2 q = rot(u_angle + T*floor(u_spin + .5))*p/u_size;
+  float pq = px/u_size;                         // one pixel, in plate units
+  float edge = sq > .5 ? max(abs(q.x), abs(q.y)) - 1. : length(q) - 1.;
+  vec3 bg = background(gl_FragCoord.xy/uRes);
+  vec3 F = cyMode(q, md.x, md.y, sq);
+  if(bl > .001) F = mix(F, cyMode(q, md.z, md.w, sq), bl);
+  float gl = max(length(F.yz), 1e-4), dn = abs(F.x)/gl;   // distance to the nearest nodal line
+  vec3 plate = mix(pal(off + u_plateCol), vec3(0.), u_plateDark), col = plate;
+  if(st < .5){                                  // sand: grains pulled toward the lines
+    float cs = u_grain, hc = floor(u_hopCycles + .5);
+    vec2 gp = q/cs, gi = floor(gp);
+    for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++){
+      vec2 c = gi + vec2(float(x), float(y));
+      vec2 g = (c + vec2(hash12(c), hash12(c + 7.7)))*cs;
+      float fg = F.x + dot(F.yz, g - q);         // the field at the grain, from the pixel's (linear)
+      float d0 = fg/gl;
+      bool loose = hash12(c + 3.3) < u_scatter;
+      if(abs(d0) > u_width + cs*u_pull*.9 && !loose) continue;
+      if(!loose) g -= F.yz/gl*clamp(d0, -cs*.9, cs*.9)*u_pull;   // at most a cell, so the 3×3 search still finds it
+      float amp = min(abs(fg), 1.)*u_hop;          // grains hop where the plate moves most
+      float hp = hash12(c + 11.1)*TAU;
+      g += vec2(cos(hp), sin(hp))*cs*amp*.8*max(0., sin(T*hc + hp));
+      float r = cs*.5*u_grainSize*(.7 + .6*hash12(c + 5.5));
+      float dd = length(q - g) - r;
+      vec3 gc = mix(vec3(.95, .9, .8), pal(off + hash12(c + 2.2)*u_colSpan + .1), .55)*(.75 + .35*hash12(c + 9.9));
+      col = mix(col, gc, 1. - smoothstep(-pq, pq, dd));
+    }
+    col += pal(off + .1)*u_glow*.25*exp(-dn/(u_width*2.));
+  } else if(st < 1.5){                          // glowing lines
+    float w = u_width*.5, ln = 1. - smoothstep(w - pq, w + pq, dn);
+    vec3 lc = pal(off + length(q)*u_colSpan);
+    col = plate + lc*(ln + u_glow*exp(-dn/(u_width*2.5))*.6);
+  } else {                                      // height field: the plate itself, vibrating
+    float vc = floor(u_vib + .5), cv = vc > .5 ? cos(T*vc) : 1.;
+    float h = F.x*.5*cv;
+    vec3 n = normalize(vec3(-F.yz*u_bump*.06*cv, 1.)), L = normalize(vec3(.5, .7, 1.));
+    col = pal(off + .5 + h*u_colSpan)*(.35 + .75*clamp(dot(n, L), 0., 1.));
+    col += pow(clamp(dot(reflect(-L, n), vec3(0., 0., 1.)), 0., 1.), 30.)*.4;
+    col = mix(col, col*.25, (1. - smoothstep(u_width*.25 - pq, u_width*.25 + pq, dn))*u_glow*.5);
+  }
+  col += pal(off + u_plateCol + .2)*u_rim*exp(-abs(edge)/(pq*3. + .004))*.8;   // the plate's rim
+  return mix(col, bg, smoothstep(-pq, pq, edge));
+}`
+},
 };
 

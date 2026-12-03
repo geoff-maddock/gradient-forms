@@ -297,4 +297,10 @@ const PRESETS = [
   g:{loop:8,palCycles:0,stopSoft:1,elev:.2,azim:0,orbit:0,zoom:1,grain:.015,ao:0},
   pal:{mode:1,space:1,stops:['#2d1e5a','#9a4fd0','#ff5fa2','#ffd1e8','#58c4ff']},
   bg:{mode:0,c0:'#0a0a12',c1:'#000000',shift:0,cycles:0}},
+ {name:'Chladni sand', scene:'cymatics',
+  p:{shape:0,style:0,m1:3,n1:5,m2:4,n2:7,sign:1,morph:0,morphCycles:1,steps:4,stepM:0,stepN:1,hold:.6,audio:0,size:.52,angle:0,spin:0,
+     grain:.008,grainSize:.55,width:.02,pull:.85,scatter:.12,hop:.3,hopCycles:8,glow:.6,bump:1,vib:4,plateCol:.6,plateDark:.85,rim:.5,colSpan:.5,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:.01,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#f2e2c4','#d4a373','#a3b18a','#588157','#3a5a40']},
+  bg:{mode:0,c0:'#101014',c1:'#050507',shift:0,cycles:0}},
 ];
