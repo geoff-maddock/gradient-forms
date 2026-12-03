@@ -578,7 +578,8 @@ const FLYER_LOOKS = [
    published page) supplies defaults; FLYER.images holds the viewer's own choices, '' meaning "none". */
 const FLYER_SLOT = /^((logo|photo)[0-3]|art)$/;   // art: an illustration for the Illustrated look
 const FLYER_PACK = {images: {}};
-let FLYER = {on:true, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false};
+// off until a look is picked on the Flyer tab
+let FLYER = {on:false, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false};
 function flyerImageUrl(slot){
   const own = FLYER.images[slot];
   const u = typeof own === 'string' ? own : FLYER_PACK.images[slot];

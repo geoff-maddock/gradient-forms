@@ -859,13 +859,13 @@ section('panel tabs');
   vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const PANEL_TABS'), script.indexOf('function setTab')) + fnSource('tabBadge') + ';globalThis.T = {PANEL_TABS, tabOf, curTab, tabBadge};', c);
   const T = c.T;
-  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Flyer,Look,Layers,Sequence,Live', 'five tabs: Flyer, Look, Layers, Sequence, Live');
+  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Look,Layers,Sequence,Live,Flyer', 'five tabs: Look, Layers, Sequence, Live, Flyer');
   ok(T.tabOf('Flyer') === 'flyer' && T.tabOf('Show details') === 'flyer' && T.tabOf('Images') === 'flyer', 'Flyer, Show details and Images go to the Flyer tab');
   ok(T.tabOf('Layers') === 'layers' && T.tabOf('Sequence') === 'sequence' && T.tabOf('Live') === 'live' && T.tabOf('Transitions') === 'live', 'Layers, Sequence, Live and Transitions each go to their tab');
   ok(['Presets', 'Motion', 'Form & motion', 'Colour', 'Background', 'Timing & output', 'Library', 'Text'].every(t => T.tabOf(t) === 'look'), 'everything about the look itself goes to Look');
-  ok(T.curTab() === 'flyer', 'Flyer is the default tab');
+  ok(T.curTab() === 'look', 'Look is the default tab');
   c.SETTINGS.tab = 'live'; ok(T.curTab() === 'live', 'the open tab is remembered in settings');
-  c.SETTINGS.tab = 'bogus'; ok(T.curTab() === 'flyer', 'an unknown remembered tab falls back to Flyer');
+  c.SETTINGS.tab = 'bogus'; ok(T.curTab() === 'look', 'an unknown remembered tab falls back to Look');
   ok(T.tabBadge('layers') === '2' && T.tabBadge('sequence') === '3' && T.tabBadge('live') === '', 'tabs show the layer and step counts');
   c.SETTINGS.morph = true; ok(T.tabBadge('live') === '●', 'the Live tab shows a dot while something there is on (Morph, clean output, the output window, MIDI)');
   c.LAYERS = [{}]; c.SEQ.steps = []; ok(T.tabBadge('layers') === '' && T.tabBadge('sequence') === '', 'no badge with one layer or no steps');
@@ -1452,9 +1452,11 @@ section('flyers');
   ok(/bindFramebuffer\(gl\.FRAMEBUFFER, OUT_FB\)/.test(ov) && /blendFunc\(gl\.ONE, gl\.ONE_MINUS_SRC_ALPHA\)/.test(ov) && /UNPACK_PREMULTIPLY_ALPHA_WEBGL, true/.test(ov) && /UNPACK_FLIP_Y_WEBGL, false/.test(ov), 'it goes over OUT_FB as premultiplied alpha and resets the unpack flags');
   ok(/key !== flyerKey/.test(ov), 'the 2D layout is redrawn only when the phase, size, details or fonts change');
   ok(/await flyerFontsOrTimeout\(/.test(fnSource('startExport')), 'exports wait (briefly) for the flyer fonts');
-  ok(/applyFlyerLook\(FLYER\.look\)/.test(script.slice(script.indexOf('/* boot'))) && /S\.aspect = \.8/.test(script.slice(script.indexOf('/* boot'))), 'a fresh visit opens the last flyer look as a 4:5 post');
+  const boot = script.slice(script.indexOf('/* boot'));
+  ok(/if\(!fromLink && FLYER\.on\) applyFlyerLook\(FLYER\.look\)/.test(boot) && !/S\.aspect = \.8/.test(boot), 'a fresh visit opens Gradient Forms as usual; someone who was making a flyer comes back to their look');
+  ok(R.FLYER.on === false, 'the flyer is off until a look is picked');
   ok(/1280,1350,1440/.test(fnSource('buildExportDialog')), 'export offers 1350 px (1080 × 1350 at 4:5)');
-  ok(/<title>Gradient Flyers<\/title>/.test(html), 'the page is titled Gradient Flyers');
+  ok(/<title>Gradient Forms<\/title>/.test(html) && /<h1>Gradient Forms<\/h1>/.test(html), 'the page stays Gradient Forms; flyers are a tab in it');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

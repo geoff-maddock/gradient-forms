@@ -78,10 +78,10 @@ function sliderRow(def, obj, onChange){
   return row;
 }
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
-const PANEL_TABS = [['flyer', 'Flyer'], ['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live']];
+const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live'], ['flyer', 'Flyer']];
 const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Live': 'live', 'Transitions': 'live'};
 const tabOf = title => TAB_OF[title] || 'look';
-const curTab = () => PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'flyer';
+const curTab = () => PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';
 function setTab(t){
   SETTINGS.tab = t; saveSettings();
   panel.querySelectorAll(':scope > details[data-tab]').forEach(d => d.hidden = d.dataset.tab !== t);

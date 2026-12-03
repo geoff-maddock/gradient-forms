@@ -139,8 +139,8 @@ async function startExport(){
   try{
     const need = plan.sequence ? plan.scenes : scenesInUse();
     if(need.some(id => !progCache[id] && !progFailed[id])){ setProgress(0, 'Compiling shaders…'); await waitForPrograms(need); }
-    if(flyerActive()) await flyerFontsOrTimeout(4000);
-    if(flyerActive()) await flyerImagesOrTimeout(4000);   // ...and its logos and photos   // the flyer's web fonts, so frame 1 isn't set in a fallback
+    if(flyerActive()) await flyerFontsOrTimeout(4000);   // the flyer's web fonts, so frame 1 isn't set in a fallback
+    if(flyerActive()) await flyerImagesOrTimeout(4000);   // ...and its logos and photos
     canvas.width = plan.w; canvas.height = plan.h;
     if(fmt==='gif'){ grainOverride = 0; blob = await encodeGif(plan); }
     else if(fmt==='png'){ grainOverride = 0; blob = await encodePngSequence(plan); }   // grain would speckle the transparent areas

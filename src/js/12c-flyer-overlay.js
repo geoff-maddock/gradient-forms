@@ -131,7 +131,7 @@ function applyFlyerLook(i){
 function buildFlyerSection(){
   const sec = section('Flyer', true);
   sec.innerHTML = `
-    <div class="hint">Pick a look to load its visual and type together, or change only the type below. Set the poster shape with the aspect menu (4:5 feed post, 9:16 story, 1:1), then <b>Export…</b> for MP4 or GIF, or <b>PNG</b> for a still.</div>
+    <div class="hint">Animated show flyers: your line-up set as moving type over a looping visual. Pick a look to load its visual and type together, or change only the type below. Set the poster shape with the aspect menu (4:5 feed post, 9:16 story, 1:1), then <b>Export…</b> for MP4 or GIF, or <b>PNG</b> for a still.</div>
     <div class="flyerLooks">${FLYER_LOOKS.map((l, i)=>`<button data-look="${i}" class="${i === FLYER.look && FLYER.layout === l.layout ? 'on' : ''}">${String(i + 1).padStart(2, '0')} ${esc(l.name)}</button>`).join('')}</div>
     <div class="erow"><label for="flLayout">Type</label><select id="flLayout">${Object.entries(FLYER_LAYOUTS).map(([k, L])=>`<option value="${k}" ${k === FLYER.layout ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}</select></div>
     <label class="flyerOn"><input type="checkbox" id="flOn" ${FLYER.on ? 'checked' : ''}> Show the flyer text</label>`;

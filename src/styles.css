@@ -235,7 +235,7 @@ body.live #stage{padding:0;background:#000;cursor:none}
 .row.mode:has(.seg) label{grid-column:1/-1;margin-bottom:-3px}
 .row.mode select{width:100%}
 
-/* Flyer tab (Gradient Flyers) */
+/* Flyer tab: animated show flyers (06b-flyer.js, 12c-flyer-overlay.js) */
 .flyerLooks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
 .flyerLooks button{text-align:left;padding:7px 8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .flyerLooks button.on{background:#2c3550;border-color:#4a5a88}
