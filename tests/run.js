@@ -1706,6 +1706,53 @@ section('ferrofluid');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'ferrofluid')), 'a starter scene uses the Ferrofluid crown');
 }
 
+section('cymatics');
+{
+  const sc = R.SCENES.cymatics, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'shape')).join() === 'square,circle', 'square or circular plate');
+  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'sand grains,glowing lines,height field' && sc.bg === true, 'drawn as sand, glowing lines or a height field; an optional (transparent) background');
+  for (const id of ['m1', 'n1', 'm2', 'n2', 'morphCycles', 'steps', 'stepM', 'stepN', 'spin', 'hopCycles', 'vib', 'flow']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  ok(/float f = cnx\*cmy \+ s\*cmx\*cny;/.test(g), 'square plate: cos(nπx)cos(mπy) ± cos(mπx)cos(nπy)');
+  // the square mode's gradient in the shader matches a numerical derivative
+  const sqF = (x, y, m, n, s) => Math.cos(Math.PI * n * x) * Math.cos(Math.PI * m * y) + s * Math.cos(Math.PI * m * x) * Math.cos(Math.PI * n * y);
+  const sqG = (x, y, m, n, s) => { const a = Math.PI * n, b = Math.PI * m; return [-a * Math.sin(a * x) * Math.cos(b * y) - s * b * Math.sin(b * x) * Math.cos(a * y), -b * Math.cos(a * x) * Math.sin(b * y) - s * a * Math.cos(b * x) * Math.sin(a * y)]; };
+  let gw = 0;
+  for (const [x, y, m, n, s] of [[.13, .4, 3, 5, 1], [-.6, .21, 4, 7, -1], [.77, -.35, 0, 3, .4]]) {
+    const e = 1e-6, an = sqG(x, y, m, n, s), nx = (sqF(x + e, y, m, n, s) - sqF(x - e, y, m, n, s)) / (2 * e), ny = (sqF(x, y + e, m, n, s) - sqF(x, y - e, m, n, s)) / (2 * e);
+    gw = Math.max(gw, Math.abs(an[0] - nx), Math.abs(an[1] - ny));
+  }
+  ok(gw < 1e-5, 'the square plate\'s analytic gradient (for line distance and grain pull) is right');
+  // circular plate: J_m by the trapezoid integral, the rim on McMahon's zero
+  const J = (m, x) => { let s = .5 * (1 + Math.cos(m * Math.PI)); for (let i = 1; i < 32; i++) { const t = i * Math.PI / 32; s += Math.cos(m * t - x * Math.sin(t)); } return s / 32; };
+  const Z = (m, n) => {
+    if ((n < 1.5 && m > 3.5) || (n < 2.5 && m > 6.5)) { const a = (n < 1.5 ? 2.33811 : 4.08795) * .7937005, c = Math.cbrt(m); return m + a * c + .3 * a * a / c; }
+    const b = (n + m * .5 - .25) * Math.PI, mu = 4 * m * m, e = 8 * b; return b - (mu - 1) / e - 4 * (mu - 1) * (7 * mu - 31) / (3 * e * e * e);
+  };
+  ok(/n < 1\.5 && m > 3\.5\) \|\| \(n < 2\.5 && m > 6\.5/.test(g), 'the shader picks McMahon\'s or Olver\'s expansion by mode, as here');
+  ok(Math.abs(J(0, 0) - 1) < 1e-9 && Math.abs(J(1, 1.8412) - .5819) < 1e-3 && Math.abs(J(2, 3) - .4861) < 1e-3, 'J_m from the integral matches known values');
+  const known = [[0, 1, 2.4048], [1, 1, 3.8317], [2, 1, 5.1356], [3, 2, 9.7610], [0, 5, 14.9309], [5, 3, 15.7002]];
+  ok(known.concat([[10, 1, 14.4755], [8, 2, 16.0378]]).every(([m, n, z]) => Math.abs(Z(m, n) - z) < .04), 'the expansions find the Bessel zeros, high m included (so the rim is a nodal ring)');
+  let rim = 0;
+  for (let m = 0; m <= 10; m++) for (let n = 1; n <= 10; n++) rim = Math.max(rim, Math.abs(J(m, Z(m, n))));
+  ok(rim < .03, `across every mode on the sliders the plate's rim sits on a node (worst |J| ${rim.toFixed(3)})`);
+  // seamless: morphs are cosines of whole cycles; a walk crossfades into the next mode and wraps to the first
+  ok(/\.5 - \.5\*cos\(T\*mc\)/.test(g), 'A ↔ B morphs in whole cycles');
+  ok(/j = mod\(i \+ 1\., S\)/.test(g) && /bl = smoothstep\(u_hold, 1\., fract\(x\)\)/.test(g), 'a walk morphs into the next mode, and its last step back to the first');
+  ok(/uniform sampler2D uAudio;/.test(g) && /u_audio > \.5 && uAudioOn > \.5/.test(g), 'the morph can follow the bass of live audio');
+  ok(/float fg = F\.x \+ dot\(F\.yz, g - q\);/.test(g) && /clamp\(d0, -cs\*\.9, cs\*\.9\)\*u_pull/.test(g), 'grains are pulled toward the lines (at most a cell, so the 3×3 search finds them)');
+  ok(/sin\(T\*hc \+ hp\)/.test(g) && /cos\(T\*vc\)/.test(g) && /rot\(u_angle \+ T\*floor\(u_spin \+ \.5\)\)/.test(g), 'hops, vibration and rotation are whole cycles');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.cymatics.length === 6 && R.MOTION_DEFS.cymatics.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.cymatics.map(p => p.p.style)).size === 3 && new Set(R.BANKS.cymatics.map(p => p.p.shape)).size === 2 && new Set(R.BANKS.cymatics.map(p => p.p.morph)).size === 2, 'the presets cover all three styles, both plates and both ways of changing mode');
+  ok(R.BANKS.cymatics.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'cymatics')), 'a starter scene uses the Cymatics plate');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

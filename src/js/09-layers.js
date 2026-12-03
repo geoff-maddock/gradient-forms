@@ -113,6 +113,9 @@ const SCENE_DEFS = [
   {name:'Ferro bloom', layers:[
     {vis:'ferrofluid', preset:0, ...BOTTOM},
     {vis:'fxKaleido', preset:0, blend:0, key:0}]},
+  {name:'Singing soap', layers:[
+    {vis:'iridescent', preset:0, ...BOTTOM},
+    {vis:'cymatics', preset:4, blend:2, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

@@ -326,6 +326,13 @@ const VARIANTS = {
     {n:'Pulse', p:{kick:1,beats:8,kickDecay:9,grow:0,spikeH:.55,rings:12}, pal:'neon', bg:'black'},
     {n:'Floating', p:{floor:0,spread:.6,lobes:4,wobble:.2,growCycles:2}, bg:'clear'},
   ],
+  cymatics:[
+    {n:'Circle sand', p:{shape:1,m1:2,n1:3,m2:4,n2:3,scatter:.1,width:.018}},
+    {n:'Neon nodes', p:{style:1,morph:1,steps:4,stepN:1,glow:1.2,width:.012,colSpan:.8}, pal:'neon', bg:'black'},
+    {n:'Vibrating membrane', p:{style:2,shape:1,m1:3,n1:2,m2:5,n2:2,vib:4,bump:1.4,glow:.6,colSpan:.8}, pal:'vapor', bg:'deep'},
+    {n:'Ring walk', p:{style:1,shape:1,morph:1,steps:5,stepM:1,stepN:0,m1:0,n1:3,glow:1,width:.01,colSpan:1}, pal:'retro', bg:'clear'},
+    {n:'Fine sand', p:{m1:7,n1:9,m2:8,n2:11,grain:.005,width:.012,grainSize:.6,scatter:.06,sign:-1}, pal:['#fefae0','#e9c46a','#f4a261','#e76f51']},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
