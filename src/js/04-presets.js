@@ -254,4 +254,10 @@ const PRESETS = [
   g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#0b1d51','#2f6bff','#20e3b2','#ffd166','#ff2d95']},
   bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
+ {name:'Stained glass', scene:'voronoi',
+  p:{style:0,scale:6,jitter:.9,metric:0,borderW:.06,borderPos:0,borderDark:.9,soft:0,bevel:.35,warp:0,warpScale:2.5,move:.4,path:0,
+     moveCycles:1,spin:0,angle:0,colourBy:0,colSpan:1,offset:0,flow:0,ridgeScale:3,glow:0},
+  g:{loop:8,palCycles:0,palScale:1,grain:.02,stopSoft:.6,zoom:1},
+  pal:{mode:1,space:1,stops:['#c1121f','#f4a261','#2a9d8f','#264653','#e9c46a','#6a4c93']},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];

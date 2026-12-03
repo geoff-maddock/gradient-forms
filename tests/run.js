@@ -1459,6 +1459,34 @@ section('flyers');
   ok(/<title>Gradient Forms<\/title>/.test(html) && /<h1>Gradient Forms<\/h1>/.test(html), 'the page stays Gradient Forms; flyers are a tab in it');
 }
 
+/* Voronoi cells visualizer (#65) */
+section('voronoi');
+{
+  const sc = R.SCENES.voronoi, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'flat cells,borders,distance shading,cracks,F2−F1 ridges', 'styles: flat cells, borders, distance shading, cracks, F2−F1 ridges');
+  ok(opts(sc.params.find(d => d[0] === 'colourBy')).join() === 'cell,distance', 'colour by cell or by distance');
+  ok(['scale', 'borderW', 'jitter', 'move', 'metric', 'warp'].every(id => sc.params.some(d => d[0] === id)), 'cell scale, border width, jitter, movement, distance metric, warp');
+  for (const id of ['moveCycles', 'spin', 'flow']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  // seamless and exact: points orbit whole times per loop and never leave their cell
+  ok(/TAU\*\(ph \+ uPhase\*floor\(u_moveCycles \+ \.5\)\*dir\)/.test(g), 'each point orbits a closed path a whole number of times per loop');
+  ok(/\(h - \.5\)\*u_jitter\*\(1\. - u_move\) \+ \.5\*u_move\*orb/.test(g), 'jitter shrinks as movement grows, so points stay inside their cells');
+  // the point stays in [0,1] for every jitter / move / hash / orbit at the extremes
+  let inside = true;
+  for (const j of [0, .5, 1]) for (const m of [0, .5, 1]) for (const h of [0, 1]) for (const o of [-1, 1]) { const v = .5 + (h - .5) * j * (1 - m) + .5 * m * o; if (v < -1e-9 || v > 1 + 1e-9) inside = false; }
+  ok(inside, 'the 3×3 search is exact: no point can stray outside its cell');
+  ok(/dot\(\.5\*\(mr \+ r\), normalize\(r - mr\)\)/.test(g), 'euclidean borders use the exact distance to the bisector');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.voronoi.length === 6 && R.MOTION_DEFS.voronoi.length === 6, 'six presets and six motion sets');
+  const B = R.BANKS.voronoi;
+  ok(new Set(B.map(p => p.p.style)).size === 5 && new Set(B.map(p => p.p.metric)).size === 3 && new Set(B.map(p => p.p.colourBy)).size === 2, 'the presets cover every style, metric and colouring');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'voronoi')), 'a starter scene uses Voronoi cells');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
