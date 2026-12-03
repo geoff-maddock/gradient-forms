@@ -247,5 +247,11 @@ const PRESETS = [
      repScale:0,repRot:0,colSpan:.6,flow:1,colStep:.125,offset:0,detail:14},
   g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#4cc9f0','#b388ff','#ff4d8d','#ffd166']},
-  bg:{mode:2,c0:'#000',c1:'#000',shift:0,cycles:0}},
+  bg:{mode:2,c0:'#000',c1:'#000',shift:0,cycles:0}}, {name:'Circling c', scene:'julia',
+  p:{mode:0,path:0,pcx:0,pcy:0,radius:.7885,edge:1.01,pathCycles:1,pathStart:.3,iters:150,zoom:1,vx:0,vy:0,angle:0,spin:0,
+     mx:-.7436,my:.1318,depth:2,zoomCycles:1,colourBy:0,density:.03,trapX:0,trapY:0,trapR:.5,trapAngle:0,trapScale:1.2,
+     offset:0,flow:1,inside:0,insideDark:.85,aa:0},
+  g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#0b1d51','#2f6bff','#20e3b2','#ffd166','#ff2d95']},
+  bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
 ];
