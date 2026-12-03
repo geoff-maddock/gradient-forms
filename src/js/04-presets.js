@@ -260,4 +260,10 @@ const PRESETS = [
   g:{loop:8,palCycles:0,palScale:1,grain:.02,stopSoft:.6,zoom:1},
   pal:{mode:1,space:1,stops:['#c1121f','#f4a261','#2a9d8f','#264653','#e9c46a','#6a4c93']},
   bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
+ {name:'Lava lamp', scene:'metaballs',
+  p:{style:1,count:9,size:.17,sizeVar:.5,thresh:1,soft:0,spreadX:.55,spreadY:.85,cx:0,cy:0,maxFreq:1,spin:0,wobble:.2,wobbleCycles:2,
+     lineW:.01,bandGap:.35,bump:1.2,spec:.9,rim:.4,lightAngle:.8,colStep:.08,offset:0,flow:0,glow:.3},
+  g:{loop:12,palCycles:0,palScale:1,grain:.015,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#ff3d00','#ff9100','#ffd600','#ff1744','#d500f9']},
+  bg:{mode:0,c0:'#2a0a3d',c1:'#07020d',shift:0,cycles:0}},
 ];

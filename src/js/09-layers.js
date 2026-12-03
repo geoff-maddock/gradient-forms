@@ -95,6 +95,9 @@ const SCENE_DEFS = [
   {name:'Glass vortex', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'voronoi', preset:3, blend:2, key:0}]},
+  {name:'Blob tunnel', layers:[
+    {vis:'streakTunnel', preset:0, ...BOTTOM},
+    {vis:'metaballs', preset:3, blend:2, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

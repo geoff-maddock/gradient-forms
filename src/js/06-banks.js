@@ -277,6 +277,13 @@ const VARIANTS = {
     {n:'Ridges', p:{style:4,scale:5,ridgeScale:4,colSpan:.8,move:.5,moveCycles:2}, pal:'vapor', bg:'deep'},
     {n:'Cell bloom', p:{style:2,colourBy:1,metric:1,scale:3,move:.8,path:1,moveCycles:2,spin:1,borderW:.02,colSpan:.6}, pal:'retro', bg:'black'},
   ],
+  metaballs:[
+    {n:'Mercury', p:{style:1,bump:2,spec:1.4,rim:.6,colStep:0,offset:.55,glow:0,count:7,size:.2}, pal:['#1b1b1f','#6b6f7a','#c9ccd4','#f5f6f8'], bg:'black'},
+    {n:'Flat blobs', p:{style:0,count:14,size:.085,colStep:.07,maxFreq:2,glow:0}, pal:['#ff8fab','#ffc2d1','#a2d2ff','#bde0fe','#cdb4db'], bg:'white'},
+    {n:'Outlines', p:{style:2,lineW:.008,count:12,size:.1,glow:.6,maxFreq:2}, pal:'neon', bg:'clear'},
+    {n:'Topography', p:{style:3,bandGap:.3,count:8,size:.18,lineW:.006,glow:0,colStep:.12}, pal:['#264653','#2a9d8f','#e9c46a','#f4a261','#e76f51'], bg:'ink'},
+    {n:'Plasma glow', p:{style:4,count:14,size:.07,glow:.7,maxFreq:3,colStep:.06,spin:1}, pal:'vapor', bg:'black'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

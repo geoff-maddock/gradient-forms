@@ -2728,5 +2728,77 @@ vec3 image(vec2 p){
   return col + glow;
 }`
 },
+metaballs: {
+  name:'Metaballs', kind:'2d', bg:true,
+  params:[
+    ['style','Style: flat fill · glossy · outline · contour bands · glow',0,4,1,1,I],
+    ['count','Balls',1,32,1,9,I], ['size','Ball size',.02,.6,.005,.17], ['sizeVar','Size variation',0,1,.01,.5],
+    ['thresh','Threshold',.2,4,.01,1], ['soft','Softness',0,1,.01,0],
+    ['spreadX','Spread X (share of the frame)',0,1.2,.005,.55], ['spreadY','Spread Y (share of the frame)',0,1.2,.005,.85],
+    ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
+    ['maxFreq','Orbit speed (most cycles / loop)',1,6,1,1,I], ['spin','Rotate turns / loop',-4,4,1,0,I],
+    ['wobble','Size wobble',0,1,.01,.2], ['wobbleCycles','Wobble cycles / loop',1,8,1,2,I],
+    ['lineW','Line width (outline, bands)',.002,.05,.001,.01], ['bandGap','Band spacing (contours)',.05,2,.01,.35],
+    ['bump','Gloss bump',0,3,.01,1.2], ['spec','Highlight',0,2,.01,.9], ['rim','Rim light',0,1.5,.01,.4], ['lightAngle','Light angle',-3.14,3.14,.01,.8],
+    ['colStep','Colour step per ball (palette)',0,1,.005,.08], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['glow','Glow',0,3,.01,.3],
+  ],
+  groups:{cx:'Layout', cy:'Layout', spreadX:'Layout', spreadY:'Layout', maxFreq:'Animation', wobble:'Animation',
+    bump:'Colour & shading', rim:'Colour & shading', lightAngle:'Colour & shading', soft:'Glow & effects'},
+  glsl: `
+// Metaballs: lava-lamp blobs that merge and split. Every ball adds r²/(d² + .3r²) to a field (inverse
+// square with a softened core, so centres are smooth) and the surface
+// is where the field crosses the threshold; the field's gradient gives the distance to that surface
+// (for an antialiased edge at any size) and a fake normal (for the glossy style). Colours blend
+// between balls by how much each contributes. Flat fill, glossy, outline, contour bands (isolines of
+// the field, filled band by band) or glow. The background is optional (Transparent for layering).
+// Seamless: each ball follows a Lissajous orbit whose two frequencies are whole numbers of cycles per
+// loop, sizes wobble in whole cycles, and the view rotates whole turns.
+vec3 image(vec2 p){
+  float px = length(fwidth(p))*.7 + 1e-6;   // once, outside every branch
+  float st = floor(u_style + .5), N = floor(u_count + .5), mf = floor(u_maxFreq + .5), ar = uRes.x/uRes.y;
+  float wc = floor(u_wobbleCycles + .5), off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec2 q = rot(T*floor(u_spin + .5))*(p - vec2(u_cx, u_cy));
+  float f = 0., ws = 0.;
+  vec2 g = vec2(0.);
+  vec3 cs = vec3(0.);
+  for(int j = 0; j < 32; j++){
+    float i = float(j);
+    if(i >= N) break;
+    float h1 = hash11(i*7.13 + .5), h2 = hash11(i*3.71 + 9.1), h3 = hash11(i*5.37 + 2.3), h4 = hash11(i*1.93 + 4.7), h5 = hash11(i*8.11 + .3);
+    float fa = 1. + floor(h1*mf), fb = (1. + floor(h2*mf))*(h4 < .5 ? -1. : 1.);   // whole cycles per loop
+    vec2 c = vec2(u_spreadX*ar*sin(T*fa + h3*TAU), u_spreadY*sin(T*fb + h5*TAU));
+    float r = u_size*(1. + u_sizeVar*(hash11(i*2.9 + 6.) - .5)*1.4)*(1. + u_wobble*.3*sin(T*wc + h3*TAU));
+    vec2 v = q - c;
+    float den = dot(v, v) + .3*r*r, w = r*r/den;   // a softened core: flat at the centre, no spike
+    f += w; g -= 2.*w*v/den;
+    cs += pal(off + i*u_colStep)*w; ws += w;
+  }
+  vec3 fillC = cs/max(ws, 1e-6), bg = background(gl_FragCoord.xy/uRes), col = bg;
+  float thr = u_thresh, gl = max(length(g), 1e-6), de = (f - thr)/gl;   // signed distance to the surface (+ inside)
+  float sw = px + u_soft*.06, cov = smoothstep(-sw, sw, de);
+  if(st < .5){                                  // flat fill
+    col = mix(bg, fillC, cov);
+  } else if(st < 1.5){                          // glossy: a dome whose slope fades inside, so only the rims bend
+    vec3 n = normalize(vec3(-g*u_bump*.1*exp(-max(f - thr, 0.)*1.5), 1.)), L = normalize(vec3(cos(u_lightAngle), sin(u_lightAngle), 1.2));
+    float dif = clamp(dot(n, L), 0., 1.), sp = pow(clamp(dot(reflect(-L, n), vec3(0., 0., 1.)), 0., 1.), 40.);
+    col = mix(bg, fillC*(.35 + .75*dif) + u_spec*sp + u_rim*pow(1. - n.z, 2.)*pal(off + .5), cov);
+  } else if(st < 2.5){                          // outline
+    col = mix(bg, fillC, 1. - smoothstep(-px, px, abs(de) - u_lineW*.5));
+  } else if(st < 3.5){                          // contour bands: isolines of the field, filled band by band
+    float t = (f/thr - 1.)/u_bandGap, bi = floor(t);
+    vec3 band = mix(fillC, pal(off + bi*.125 + .3), .5)*(mod(bi, 2.) < .5 ? 1. : .8);
+    col = mix(bg, band, cov);
+    float dl = abs(fract(t + .5) - .5)*u_bandGap*thr/gl - u_lineW*.5;
+    col = mix(col, fillC*.35, (1. - smoothstep(-px, px, dl))*(t >= 0. ? 1. : exp(t*.8)));
+  } else {                                      // glow: the whole field lights up, brightest at the cores
+    float e = 1. - exp(-f/thr*(1. + u_glow*2.));
+    col = bg + fillC*e*e*1.2;
+    col = mix(col, fillC*1.25 + .15, cov*.6);
+  }
+  if(u_glow > 0. && st < 3.5) col += fillC*u_glow*.5*pow(clamp(f/thr, 0., 1.), 2.)*(1. - cov);
+  return col;
+}`
+},
 };
 
