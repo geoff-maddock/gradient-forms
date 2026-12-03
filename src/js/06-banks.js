@@ -333,6 +333,13 @@ const VARIANTS = {
     {n:'Ring walk', p:{style:1,shape:1,morph:1,steps:5,stepM:1,stepN:0,m1:0,n1:3,glow:1,width:.01,colSpan:1}, pal:'retro', bg:'clear'},
     {n:'Fine sand', p:{m1:7,n1:9,m2:8,n2:11,grain:.005,width:.012,grainSize:.6,scatter:.06,sign:-1}, pal:['#fefae0','#e9c46a','#f4a261','#e76f51']},
   ],
+  opArt:[
+    {n:'Vega sphere', p:{mode:1,freq:18,amp:0,bulge:.75,bulgeR:.8,shade:.35,tint:.15,colourMode:0,colours:2,colSpan:.5}, pal:['#1d3557','#e63946','#f1faee','#457b9d']},
+    {n:'Shifting squares', p:{mode:2,ringShape:0,freq:46,widthWave:.75,waveK:2,waveCycles:1,scroll:1}},
+    {n:'Dot wave', p:{mode:3,freq:26,amp:0,dotSize:.3,dotSwing:.2,waveK:2,radial:.85,colourMode:2,colours:3,colSpan:.8}, pal:'neon', bg:'black'},
+    {n:'Cataract', p:{mode:0,freq:30,amp:1.4,waveK:2.5,ampGrow:.8,colourMode:0,colours:3,colSpan:.75}, pal:['#d1495b','#edae49','#00798c','#30638e']},
+    {n:'Pinched rings', p:{mode:2,ringShape:2,freq:22,widthWave:.5,waveK:1.5,bulge:-.7,bulgeR:.9,orbit:.35,orbitCycles:1,shade:0,colourMode:3,colours:2,colSpan:0}, pal:'acid', bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

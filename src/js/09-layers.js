@@ -116,6 +116,9 @@ const SCENE_DEFS = [
   {name:'Singing soap', layers:[
     {vis:'iridescent', preset:0, ...BOTTOM},
     {vis:'cymatics', preset:4, blend:2, key:0}]},
+  {name:'Op pulse', layers:[
+    {vis:'opArt', preset:2, ...BOTTOM},
+    {vis:'opArt', preset:5, blend:2, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

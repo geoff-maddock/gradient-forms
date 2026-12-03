@@ -1753,6 +1753,65 @@ section('cymatics');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'cymatics')), 'a starter scene uses the Cymatics plate');
 }
 
+section('opArt');
+{
+  const sc = R.SCENES.opArt, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'mode')).join() === 'warped stripes,checker,concentric rings,dot field', 'warped stripes, checker, concentric rings or a dot field');
+  ok(opts(sc.params.find(d => d[0] === 'ringShape')).join() === 'squares,diamonds,circles', 'rings as squares, diamonds or circles');
+  ok(opts(sc.params.find(d => d[0] === 'colourMode')).join() === 'palette,black & white,palette on black,palette on background' && sc.bg === true, 'palette, black and white, or palette on black or on the (transparent) background');
+  for (const id of ['waveCycles', 'scroll', 'orbitCycles', 'pulseCycles', 'spin', 'flow', 'colours']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  // the band filter: opBand is the exact box average of "band k is on" (bands of width 1, period n)
+  const I = (x, k, n) => { const c = Math.floor(x / n); return c + Math.min(Math.max(x - c * n - k, 0), 1); };
+  const band = (x, w, k, n) => (I(x + w / 2, k, n) - I(x - w / 2, k, n)) / w;
+  ok(/return c \+ clamp\(x - c\*n - k, 0\., 1\.\);/.test(g) && /\(opI\(x \+ w\*\.5, k, n\) - opI\(x - w\*\.5, k, n\)\)\/w/.test(g), 'the shader\'s band filter is the one checked here');
+  let bw = 0, sum = 0, wide = 0;
+  for (let t = 0; t < 400; t++) {
+    const x = (t * 7.31) % 40 - 20, w = .02 + (t % 13) * .37, n = 2 + t % 3, k = t % n;
+    let num = 0; const M = 4000;
+    for (let i = 0; i < M; i++) { const y = x - w / 2 + (i + .5) * w / M; num += ((Math.floor(y) % n) + n) % n === k ? 1 : 0; }
+    bw = Math.max(bw, Math.abs(band(x, w, k, n) - num / M));
+    let s = 0; for (let j = 0; j < n; j++) s += band(x, w, j, n); sum = Math.max(sum, Math.abs(s - 1));
+  }
+  for (const n of [2, 3, 4]) for (let k = 0; k < n; k++) wide = Math.max(wide, Math.abs(band(3.7, n * 5, k, n) - 1 / n));
+  ok(bw < 2e-3, `each band's share matches a brute-force average over the pixel (worst ${bw.toExponential(1)})`);
+  ok(sum < 1e-9, 'the bands\' shares always add up to one (no gaps or double colour)');
+  ok(wide < 1e-9, 'a pixel wider than whole colour periods settles to the plain average (no moiré)');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once, outside every branch');
+  ok(/float w = max\(w0\*length\(gf\), 1e-4\);/.test(g) && /float w0 = px\*J;/.test(g), 'filter width = pixel × the lens\'s stretch × |∇f|');
+  // stripes: the shader's gradient matches a numerical derivative
+  const N = 18, A0 = 1.3, ag = .6, K = 1.7 * Math.PI, ph = .8;
+  const fS = (x, y) => x * N + A0 * (1 + ag * y) * Math.sin(K * y + ph);
+  const gS = (x, y) => [N, A0 * ag * Math.sin(K * y + ph) + A0 * (1 + ag * y) * K * Math.cos(K * y + ph)];
+  let ge = 0;
+  for (const [x, y] of [[.1, .3], [-.7, -.4], [.5, .9]]) { const e = 1e-6, a = gS(x, y); ge = Math.max(ge, Math.abs(a[0] - (fS(x + e, y) - fS(x - e, y)) / (2 * e)), Math.abs(a[1] - (fS(x, y + e) - fS(x, y - e)) / (2 * e))); }
+  ok(ge < 1e-4 && /vec2 gf = vec2\(N, u_amp\*u_ampGrow\*sn \+ A\*K\*cos\(K\*q\.y \+ ph\)\);/.test(g), 'the stripes\' gradient (for the filter width) is right');
+  // rings: f' = N(1 + a cos) never folds, and f is continuous as the wave number goes to zero
+  ok(/float f = N\*d \+ a\*N\*\(sin\(kk\*d - ph\) \+ sin\(ph\)\)\/kk - sc\*n;/.test(g), 'ring widths swing as a wave runs out from the centre');
+  const fR = (d, a, kk, p) => 18 * d + a * 18 * (Math.sin(kk * d - p) + Math.sin(p)) / kk;
+  let mono = true; for (let d = 0; d < 2; d += .001) if (fR(d + .001, .95, 4, 1) <= fR(d, .95, 4, 1)) mono = false;
+  ok(mono && Math.abs(fR(.5, .6, 1e-3, 1.2) - 18 * .5 * (1 + .6 * Math.cos(1.2))) < 5e-3, 'rings never fold (width swing < 1), and stay smooth with no wave');
+  // the lens: g = 1 − b(1 − s²)², one-to-one over the slider range, smooth at its rim
+  let lensOk = true;
+  for (const b of [-1, -.5, .5, .9]) for (let s = 0; s <= 1; s += .01) { const e = 1 - s * s, gg = 1 - b * e * e, gr = gg + 4 * b * s * s * e; if (gg <= 0 || gr <= .05) lensOk = false; }
+  ok(lensOk && /float g = 1\. - b\*e\*e, gr = g \+ 4\.\*b\*s\*s\*e;/.test(g), 'the bulge / pinch lens never folds over (both stretches stay positive)');
+  ok(sc.params.find(d => d[0] === 'bulge')[3] < 1, 'the bulge is capped below 1, where the lens would collapse');
+  // seamless: whole cycles and whole colour periods
+  ok(/sc = uPhase\*floor\(u_scroll \+ \.5\)/.test(g) && /- sc\*n/.test(g) && /sh = sc\*max\(n - 1\., 1\.\)/.test(g), 'bands scroll whole colour periods per loop (dots whole colour cycles of cells)');
+  ok(/ph = T\*floor\(u_waveCycles \+ \.5\)/.test(g) && /rot\(u_angle \+ T\*floor\(u_spin \+ \.5\)\)/.test(g), 'the warp runs whole cycles and the pattern turns whole turns');
+  ok(/cov = mix\(cov, min\(PI\*r0\*r0, 1\.\), smoothstep\(\.35, 1\., w\)\)/.test(g), 'dots finer than a pixel settle to their average cover');
+  ok(R.BANKS.opArt.length === 6 && R.MOTION_DEFS.opArt.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.opArt.map(p => p.p.mode)).size === 4, 'the presets cover all four patterns');
+  ok(R.BANKS.opArt[0].p.colourMode === 1, 'the base preset is black and white');
+  ok(R.BANKS.opArt.some(p => p.p.bulge > 0) && R.BANKS.opArt.some(p => p.p.bulge < 0), 'presets show the bulge (Vasarely\'s sphere) and the pinch');
+  ok(R.BANKS.opArt.some(p => p.bg.mode === 2 && p.p.colourMode === 3), 'a preset floats on the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'opArt')), 'a starter scene uses Op-art');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
