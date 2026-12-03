@@ -104,6 +104,9 @@ const SCENE_DEFS = [
   {name:'Droste bloom', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'fxDroste', preset:0, blend:0, key:0}]},
+  {name:'Hyperbolic portal', layers:[
+    {vis:'streakTunnel', preset:0, ...BOTTOM},
+    {vis:'hyperbolic', preset:5, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

@@ -3016,5 +3016,129 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+hyperbolic: {
+  name:'Hyperbolic tiling', kind:'2d', bg:true,
+  params:[
+    ['p','Polygon sides (p)',3,12,1,7,I], ['q','Polygons per vertex (q, raised if needed to stay hyperbolic)',3,12,1,3,I],
+    ['model','Model: Poincaré disk · upper half-plane · band',0,2,1,0,I],
+    ['radius','Disk radius / band half-width',.2,1.5,.005,.54], ['angle','Angle',-3.14,3.14,.01,0],
+    ['motion','Motion: slide one tile (tumbles for odd sides) · turn about a vertex · spin about a tile centre',0,2,1,0,I],
+    ['moveCycles','Moves / loop',0,8,1,1,I],
+    ['viewX','View offset X (hyperbolic)',-3,3,.01,0], ['viewY','View offset Y (hyperbolic)',-3,3,.01,0],
+    ['iters','Fold iterations',4,60,1,30,I],
+    ['colourBy','Colour by: alternating triangles · tile depth · wedges · alternating tiles',0,3,1,0,I],
+    ['depthStep','Colour step per tile (depth)',0,.5,.005,.08],
+    ['lineW','Edge line width',0,.15,.001,.025], ['triLines','Triangle lines',0,1,.01,0],
+    ['lineCol','Line colour (palette pos)',0,1,.005,0], ['lineDark','Line darkness',0,1,.01,.8],
+    ['shade','Shade toward tile edges',0,1,.01,.35],
+    ['motif','Motif: none · dots · stars · fish',0,3,1,0,I], ['motifSize','Motif size',.1,1,.005,.5],
+    ['motifPos','Motif colour (palette pos)',0,1,.005,.5],
+    ['colSpan','Colour span (palette)',0,2,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['rimFade','Fade toward the rim',0,1,.01,.6],
+  ],
+  groups:{radius:'Layout', angle:'Layout', viewX:'Layout', viewY:'Layout', model:'Layout', motion:'Animation', iters:'Layout',
+    rimFade:'Colour & shading', motifSize:'Shape'},
+  glsl: `
+// Hyperbolic tiling: Escher's Circle Limit, a {p,q} tiling of the hyperbolic plane (p-sided polygons,
+// q meeting at each corner), tiles shrinking forever toward the rim. Drawn by folding: each pixel is
+// reflected into a wedge round the centre and inverted in the polygon's edge circle, over and over,
+// until it lands in one fundamental triangle; the folds counted give alternating fills and the tile's
+// depth. Poincaré disk, upper half-plane or band model; edge and triangle lines, edge shading, and
+// optional motifs (dots, stars, fish) in the triangle. Line widths and antialiasing use the hyperbolic
+// pixel size, so lines thin toward the rim exactly as the tiles do.
+// Seamless: the tiling moves by an isometry that ends on one of its own symmetries (a slide by one tile,
+// a turn about a corner by one corner angle, or a spin about a tile's centre by one sector), a whole
+// number of times per loop, so the last frame is the first.
+vec2 hpMul(vec2 a, vec2 b){ return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
+vec2 hpDiv(vec2 a, vec2 b){ return vec2(a.x*b.x + a.y*b.y, a.y*b.x - a.x*b.y)/max(dot(b, b), 1e-12); }
+vec2 hpMove(vec2 z, vec2 P){ return hpDiv(z + P, vec2(1., 0.) + hpMul(vec2(P.x, -P.y), z)); }   // the isometry taking 0 to P
+vec2 hpTurn(vec2 z, vec2 P, float a){ return hpMove(rot(-a)*hpMove(z, -P), P); }                // rotate by a about P
+vec3 image(vec2 pp){
+  float px = length(fwidth(pp)) + 1e-6;         // once, outside every branch
+  float P = floor(u_p + .5), Q = floor(u_q + .5);
+  Q = max(Q, floor(2.*P/(P - 2.) + 1e-4) + 1.);  // keep 1/p + 1/q < 1/2
+  float sec = PI/P, cq = cos(PI/Q), sp = sin(sec);
+  float D = 1./sqrt(1. - sp*sp/(cq*cq)), Rr = D*sp/cq;   // the edge circle: centre (D, 0), radius Rr, orthogonal to the rim
+  float mE = D - Rr, tv = D*cos(sec) - sqrt(D*D*cos(sec)*cos(sec) - 1.);
+  vec2 M = vec2(mE, 0.), V = tv*vec2(cos(sec), sin(sec));   // edge midpoint and corner of the fundamental triangle
+  // screen → model → disk
+  vec2 p = rot(u_angle)*pp, z;
+  float md = floor(u_model + .5), ds, inside, pin;   // inside: distance to the model's edge; pin: a pixel in those units
+  if(md < .5){ z = p/u_radius; ds = 1./u_radius; inside = 1. - length(z); pin = px*ds; }
+  else if(md < 1.5){
+    vec2 w = vec2(p.x, p.y + 1.)/u_radius;      // the real axis along the bottom of the frame
+    z = hpDiv(w - vec2(0., 1.), w + vec2(0., 1.)); ds = 2./max(dot(w + vec2(0., 1.), w + vec2(0., 1.)), 1e-9)/u_radius; inside = w.y; pin = px/u_radius;
+  } else {
+    vec2 w = vec2(p.y, -p.x)*PI*.5/u_radius;    // a vertical band, |x| < half-width
+    vec2 e = vec2(exp(w.x)*cos(w.y), exp(w.x)*sin(w.y));   // tanh(w/2) = (e^w − 1)/(e^w + 1)
+    z = hpDiv(e - vec2(1., 0.), e + vec2(1., 0.));
+    vec2 om = vec2(1., 0.) - hpMul(z, z); ds = length(om)*.5*PI*.5/u_radius; inside = PI*.5 - abs(w.y); pin = px*PI*.5/u_radius;
+  }
+  float zz = dot(z, z);
+  vec3 bg = background(gl_FragCoord.xy/uRes);
+  if(zz >= 1.) return bg;
+  float ph = px*ds*2./(1. - zz);                // one pixel, in hyperbolic length
+  // view offset, then the loop's motion
+  vec2 vo = vec2(u_viewX, u_viewY);
+  float vl = length(vo);
+  if(vl > 1e-4) z = hpMove(z, tanh(vl*.5)*vo/vl);
+  float s = uPhase*floor(u_moveCycles + .5), mo = floor(u_motion + .5);
+  if(mo < .5){
+    if(mod(P, 2.) < .5) z = hpMove(z, vec2(tanh(s*atanh(1./D)), 0.));   // slide one tile: 0 → the next tile's centre
+    else z = hpTurn(z, M, PI*s);                // odd sides: a half-turn about the edge midpoint
+  } else if(mo < 1.5) z = hpTurn(z, V, TAU/Q*s);
+  else z = rot(TAU/P*s)*z;
+  // fold into the fundamental triangle
+  float par = 0., depth = 0., wedge = 0., N = floor(u_iters + .5);
+  for(int i = 0; i < 60; i++){
+    if(float(i) >= N) break;
+    float a = atan(z.y, z.x), k = floor(a/(2.*sec));
+    a -= k*2.*sec;
+    wedge = k*2.;
+    if(a > sec){ a = 2.*sec - a; par += 1.; wedge += 1.; }
+    z = length(z)*vec2(cos(a), sin(a));
+    vec2 v = z - vec2(D, 0.);
+    float l2 = dot(v, v);
+    if(l2 >= Rr*Rr) break;
+    z = vec2(D, 0.) + v*(Rr*Rr/l2); par += 1.; depth += 1.;
+  }
+  float pf = ph*(1. - dot(z, z))*.5;            // that pixel, in the folded triangle
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles), cb = floor(u_colourBy + .5);
+  float de = length(z - vec2(D, 0.)) - Rr;      // distance to the tile's edge
+  vec3 col = cb < .5 ? pal(off + mod(par, 2.)*.5*u_colSpan)
+           : cb < 1.5 ? pal(off + depth*u_depthStep*u_colSpan)
+           : cb < 2.5 ? pal(off + floor(wedge*.5)/P*u_colSpan)*(1. - .25*mod(wedge, 2.))
+           : pal(off + mod(depth, 2.)*.5*u_colSpan);
+  col *= mix(1., .45 + .55*smoothstep(0., mE*.6, de), u_shade);
+  // motifs, in the triangle (mirrored copies make the pattern)
+  float mt = floor(u_motif + .5);
+  if(mt > .5){
+    float dm;
+    vec2 G = (M + V)/3.;
+    if(mt < 1.5) dm = length(z - G) - u_motifSize*mE*.3;
+    else if(mt < 2.5){ float a = atan(z.y, z.x)/sec; dm = length(z) - mix(mE*.25, length(V)*.95, pow(clamp(a, 0., 1.), 3.))*u_motifSize; }
+    else {
+      vec2 ax = vec2(cos(sec*.5), sin(sec*.5)), q = z - G; q = vec2(dot(q, ax), dot(q, vec2(-ax.y, ax.x)));   // along the wedge
+      float L = length(V)*u_motifSize*.9;
+      float body = sdEllipsoid(vec3(q, 0.), vec3(L*.3, L*.13, 1.));
+      vec2 tq = q + vec2(L*.38, 0.); float tail = max(abs(tq.y) - (L*.14 - tq.x*.9), abs(tq.x) - L*.1);
+      dm = smin(body, tail, L*.04);
+      col = mix(col, vec3(0.), (1. - smoothstep(-pf, pf, length(q - vec2(L*.17, L*.03)) - L*.03))*step(dm, 0.));   // the eye
+    }
+    vec3 mc = pal(off + u_motifPos + mod(par, 2.)*.1);
+    col = mix(col, mc, 1. - smoothstep(-pf, pf, dm));
+  }
+  // lines: the tile's edge, and (optionally) the triangle's sides
+  vec3 lc = pal(off + u_lineCol)*(1. - u_lineDark);
+  if(u_lineW > 0.) col = mix(col, lc, 1. - smoothstep(u_lineW*.5 - pf, u_lineW*.5 + pf, abs(de)));
+  if(u_triLines > 0.){
+    float dt = min(abs(z.y), abs(dot(z, vec2(-sin(sec), cos(sec)))));
+    col = mix(col, lc, u_triLines*(1. - smoothstep(u_lineW*.25 - pf, u_lineW*.25 + pf, dt)));
+  }
+  // toward the rim the tiles shrink below a pixel: fade to an even tone, then antialias the rim itself
+  col = mix(col, mix(pal(off + .25*u_colSpan), lc, .3)*.8, u_rimFade*smoothstep(.15, .8, ph));
+  return mix(bg, col, smoothstep(0., pin*1.5, inside));
+}`
+},
 };
 

@@ -305,6 +305,13 @@ const VARIANTS = {
     {n:'Tight coil', p:{strands:4, ratio:1.8, size:.7, spin:1}},
     {n:'Off-centre', p:{strands:1, ratio:3, cx:.3, cy:-.3, size:1.2}},
   ],
+  hyperbolic:[
+    {n:'Fish school', p:{p:6,q:4,motif:3,motifSize:.9,colourBy:2,motion:1,lineW:.015,shade:.2,motifPos:.45}, pal:['#f4a261','#e9c46a','#2a9d8f','#264653','#e76f51']},
+    {n:'Star disk', p:{p:5,q:4,motif:2,motifSize:.8,colourBy:1,depthStep:.12,motion:2,lineW:.02}, pal:'vapor', bg:'black'},
+    {n:'Half-plane', p:{p:3,q:7,model:1,radius:.5,colourBy:0,lineW:.008,shade:.3}, pal:['#2b2d42','#8d99ae','#edf2f4','#ef233c'], bg:'white'},
+    {n:'Band', p:{p:4,q:5,model:2,radius:.56,colourBy:0,triLines:1,lineW:.02,moveCycles:2}, pal:'retro', bg:'deep'},
+    {n:'Triangle mosaic', p:{p:3,q:7,colourBy:1,depthStep:.06,lineW:.01,shade:.5,motion:1,rimFade:.3}, pal:'neon', bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

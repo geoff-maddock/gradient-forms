@@ -1587,6 +1587,63 @@ section('droste');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fxDroste')), 'a starter scene uses the Droste effect');
 }
 
+section('hyperbolic');
+{
+  const sc = R.SCENES.hyperbolic, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'model')).join() === 'Poincaré disk,upper half-plane,band', 'models: Poincaré disk, upper half-plane, band');
+  ok(opts(sc.params.find(d => d[0] === 'motif')).join() === 'none,dots,stars,fish', 'motifs: none, dots, stars, fish');
+  ok(opts(sc.params.find(d => d[0] === 'colourBy')).length === 4 && sc.bg === true, 'four colourings; an optional (transparent) background outside the model');
+  for (const id of ['p', 'q', 'moveCycles', 'iters', 'flow']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  ok(/Q = max\(Q, floor\(2\.\*P\/\(P - 2\.\) \+ 1e-4\) \+ 1\.\)/.test(g), 'q is raised when needed so the tiling stays hyperbolic');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  // a JS copy of the shader's geometry and folding, to check the loop lands on a symmetry of the tiling
+  const mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  const div = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+  const move = (z, P) => div([z[0] + P[0], z[1] + P[1]], [1 + P[0] * z[0] + P[1] * z[1], P[0] * z[1] - P[1] * z[0]]);
+  const rotv = (z, a) => [Math.cos(a) * z[0] - Math.sin(a) * z[1], Math.sin(a) * z[0] + Math.cos(a) * z[1]];
+  const turn = (z, P, a) => move(rotv(move(z, [-P[0], -P[1]]), a), P);
+  const geo = (P, Q) => {
+    const sec = Math.PI / P, cq = Math.cos(Math.PI / Q), sp = Math.sin(sec);
+    const D = 1 / Math.sqrt(1 - sp * sp / (cq * cq)), Rr = D * sp / cq, tv = D * Math.cos(sec) - Math.sqrt(D * D * Math.cos(sec) ** 2 - 1);
+    return { sec, D, Rr, M: [D - Rr, 0], V: [tv * Math.cos(sec), tv * Math.sin(sec)] };
+  };
+  const fold = (z, P, G) => {
+    for (let i = 0; i < 200; i++) {
+      let a = Math.atan2(z[1], z[0]); a -= Math.floor(a / (2 * G.sec)) * 2 * G.sec; if (a > G.sec) a = 2 * G.sec - a;
+      const l = Math.hypot(z[0], z[1]); z = [l * Math.cos(a), l * Math.sin(a)];
+      const v = [z[0] - G.D, z[1]], l2 = v[0] * v[0] + v[1] * v[1];
+      if (l2 >= G.Rr * G.Rr) return z;
+      z = [G.D + v[0] * G.Rr * G.Rr / l2, v[1] * G.Rr * G.Rr / l2];
+    }
+    return z;
+  };
+  const motionAt1 = (z, P, Q, G, mo) => mo === 0 ? (P % 2 === 0 ? move(z, [1 / G.D, 0]) : turn(z, G.M, Math.PI)) : mo === 1 ? turn(z, G.V, 2 * Math.PI / Q) : rotv(z, 2 * Math.PI / P);
+  let worst = 0, edgeOk = true;
+  for (const [P, Q] of [[7, 3], [6, 4], [5, 4], [4, 5], [3, 7], [8, 3]]) {
+    const G = geo(P, Q);
+    edgeOk = edgeOk && Math.abs(G.D * G.D - 1 - G.Rr * G.Rr) < 1e-9 && Math.abs(Math.hypot(G.V[0] - G.D, G.V[1]) - G.Rr) < 1e-9;
+    for (const mo of [0, 1, 2]) for (const z of [[.1, .05], [-.3, .2], [.42, -.37], [0.05, -.6]]) {
+      const a = fold(z, P, G), b = fold(motionAt1(z, P, Q, G, mo), P, G);
+      worst = Math.max(worst, Math.hypot(a[0] - b[0], a[1] - b[1]));
+    }
+  }
+  ok(edgeOk, 'the edge circle is orthogonal to the rim and passes through the triangle\'s corner');
+  ok(worst < 1e-6, `every motion ends on a symmetry of the tiling: a point and its moved copy fold to the same spot (worst ${worst.toExponential(1)})`);
+  ok(/tanh\(s\*atanh\(1\.\/D\)\)/.test(g) && /hpTurn\(z, M, PI\*s\)/.test(g) && /hpTurn\(z, V, TAU\/Q\*s\)/.test(g) && /rot\(TAU\/P\*s\)\*z/.test(g), 'the shader moves along those same one-parameter motions');
+  ok(/float s = uPhase\*floor\(u_moveCycles \+ \.5\)/.test(g), 'a whole number of moves per loop');
+  ok(/float ph = px\*ds\*2\.\/\(1\. - zz\)/.test(g) && /float pf = ph\*\(1\. - dot\(z, z\)\)\*\.5/.test(g), 'lines and antialiasing use the hyperbolic pixel size');
+  ok(R.BANKS.hyperbolic.length === 6 && R.MOTION_DEFS.hyperbolic.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.hyperbolic.map(p => p.p.model)).size === 3 && new Set(R.BANKS.hyperbolic.map(p => p.p.motif)).size >= 3, 'the presets cover all three models and several motifs');
+  ok(new Set(R.BANKS.hyperbolic.map(p => p.p.motion)).size === 3, 'the presets cover all three motions');
+  ok(R.BANKS.hyperbolic.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'hyperbolic')), 'a starter scene uses the Hyperbolic tiling');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
