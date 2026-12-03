@@ -92,6 +92,9 @@ const SCENE_DEFS = [
   {name:'Julia mandala', layers:[
     {vis:'julia', preset:1, ...BOTTOM},
     {vis:'fxKaleido', preset:0, blend:0, key:0}]},
+  {name:'Glass vortex', layers:[
+    {vis:'petalVortex', preset:0, ...BOTTOM},
+    {vis:'voronoi', preset:3, blend:2, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

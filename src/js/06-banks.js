@@ -270,6 +270,13 @@ const VARIANTS = {
     {n:'Line trap', p:{path:0,radius:.7,colourBy:2,trapScale:2,spin:1,iters:120}, pal:'neon'},
     {n:'Mandelbrot dive', p:{mode:1,depth:3,iters:300,aa:1,zoom:.8,density:.02}, pal:['#000814','#003566','#ffc300','#ffd60a','#ffffff']},
   ],
+  voronoi:[
+    {n:'Cracked earth', p:{style:3,scale:5,warp:.6,warpScale:3,borderW:.03,borderDark:.95,bevel:.5,move:.12,colSpan:.4}, pal:['#3b2414','#7a4a24','#b07a43','#d9a86c','#8c5a32']},
+    {n:'Crystal', p:{style:2,metric:2,scale:4,borderW:.015,borderDark:.6,move:.3,colSpan:.7}, pal:'ice', bg:'black'},
+    {n:'Neon web', p:{style:1,scale:7,borderW:.025,borderPos:.3,borderDark:0,glow:.8,move:.5}, pal:'neon', bg:'clear'},
+    {n:'Ridges', p:{style:4,scale:5,ridgeScale:4,colSpan:.8,move:.5,moveCycles:2}, pal:'vapor', bg:'deep'},
+    {n:'Cell bloom', p:{style:2,colourBy:1,metric:1,scale:3,move:.8,path:1,moveCycles:2,spin:1,borderW:.02,colSpan:.6}, pal:'retro', bg:'black'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

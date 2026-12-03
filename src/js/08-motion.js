@@ -348,6 +348,14 @@ const MOTION_DEFS = {
     'Colour drift | p.offset ramp 1 1',
     'Trap orbit | p.trapX sin 1 .3; p.trapY sin 2 .3',
   ],
+  voronoi:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Breathe | p.scale sin 2 .4',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Border swell | p.borderW sin 2 .02',
+    'Colour drift | p.offset ramp 1 1',
+    'Jitter sway | p.jitter sin 1 .2; p.move sin 2 .2',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',
