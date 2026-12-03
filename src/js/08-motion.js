@@ -420,6 +420,14 @@ const MOTION_DEFS = {
     'Width pulse | p.width sin 4 .006',
     'Hop swell | p.hop sin 2 .3',
   ],
+  opArt:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Warp swell | p.amp sin 1 .4',
+    'Bulge breathe | p.bulge sin 1 .3',
+    'Band breathe | p.freq sin 2 3',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

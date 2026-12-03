@@ -303,4 +303,10 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.01,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#f2e2c4','#d4a373','#a3b18a','#588157','#3a5a40']},
   bg:{mode:0,c0:'#101014',c1:'#050507',shift:0,cycles:0}},
+ {name:'Current', scene:'opArt',
+  p:{mode:0,freq:56,amp:1.4,waveK:1.5,waveCycles:1,ampGrow:0,ringShape:0,widthWave:.6,dotSize:.32,dotSwing:.18,radial:0,scroll:0,
+     bulge:0,bulgeR:.7,bulgeX:0,bulgeY:0,orbit:0,orbitCycles:1,pulse:0,pulseCycles:1,shade:.3,tint:0,angle:0,spin:0,colours:2,colourMode:1,colSpan:.6,offset:0,flow:0},
+  g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#111111','#f4f1ea','#e63946','#1d3557']},
+  bg:{mode:0,c0:'#f4f1ea',c1:'#e6e2da',shift:0,cycles:0}},
 ];

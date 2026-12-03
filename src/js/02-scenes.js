@@ -3537,5 +3537,120 @@ vec3 image(vec2 p){
   return mix(col, bg, smoothstep(-pq, pq, edge));
 }`
 },
+opArt: {
+  name:'Op-art', kind:'2d', bg:true,
+  params:[
+    ['mode','Pattern: warped stripes · checker · concentric rings · dot field',0,3,1,0,I],
+    ['freq','Bands down the frame',2,80,.5,56],
+    ['amp','Warp (bands)',0,4,.01,1.4], ['waveK','Warp waves down the frame',0,8,.05,1.5], ['waveCycles','Warp cycles / loop',-8,8,1,1,I],
+    ['ampGrow','Warp grows down the frame (stripes)',-1,1,.01,0],
+    ['ringShape','Rings: squares · diamonds · circles',0,2,1,0,I], ['widthWave','Ring width swing',0,.95,.01,.6],
+    ['dotSize','Dot size (share of the cell)',0,.75,.005,.32], ['dotSwing','Dot size swing',0,.5,.005,.18], ['radial','Dot wave: straight → radial',0,1,.01,0],
+    ['scroll','Scroll (colour periods / loop)',-8,8,1,0,I],
+    ['bulge','Bulge (− pinches)',-1,.9,.01,0], ['bulgeR','Bulge radius',.1,1.5,.005,.7],
+    ['bulgeX','Bulge X',-1.5,1.5,.01,0], ['bulgeY','Bulge Y',-1,1,.01,0],
+    ['orbit','Bulge orbit',0,1,.01,0], ['orbitCycles','Orbits / loop',-4,4,1,1,I],
+    ['pulse','Bulge pulse',0,1,.01,0], ['pulseCycles','Pulses / loop',1,8,1,1,I],
+    ['shade','Sphere shading',0,1,.01,.3], ['tint','Colour shift in the bulge',0,1,.01,0],
+    ['angle','Angle',-3.14,3.14,.01,0], ['spin','Rotate turns / loop',-4,4,1,0,I],
+    ['colours','Colours',2,4,1,2,I],
+    ['colourMode','Colour: palette · black & white · palette on black · palette on background',0,3,1,1,I],
+    ['colSpan','Colour span (palette)',0,2,.01,.6], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{amp:'Shape', waveK:'Shape', ampGrow:'Shape', ringShape:'Shape', widthWave:'Shape', dotSize:'Shape', dotSwing:'Shape', radial:'Shape',
+    waveCycles:'Animation', scroll:'Animation', bulge:'Shape', bulgeR:'Shape', bulgeX:'Layout', bulgeY:'Layout', orbit:'Animation', orbitCycles:'Animation',
+    pulse:'Animation', pulseCycles:'Animation', shade:'Colour & shading', tint:'Colour & shading', angle:'Layout', colours:'Colour & shading', colourMode:'Colour & shading'},
+  glsl: `
+// Op-art: Bridget Riley and Victor Vasarely style optical patterns that seem to vibrate and bulge.
+// Warped stripes (a sine-modulated band field), a checkerboard, concentric squares / diamonds /
+// circles whose band widths swing as a wave runs through them, or a field of dots whose size
+// follows a wave; any of them seen through a bulge (or pinch) lens, Vasarely's checker sphere.
+// Moiré-safe: every pattern is a set of bands of a field f, and each band is box-filtered exactly
+// over the pixel's footprint in f (the pixel width, taken once, times |∇f| and the lens's stretch),
+// so bands finer than a pixel settle to their average colour instead of aliasing.
+// Seamless: the warp runs whole cycles, bands scroll whole colour periods, the lens orbits and
+// pulses whole cycles and the pattern turns whole turns per loop.
+float opI(float x, float k, float n){            // ∫ of "band k is on" (bands of width 1, period n) from 0 to x
+  float c = floor(x/n);
+  return c + clamp(x - c*n - k, 0., 1.);
+}
+float opBand(float x, float w, float k, float n){ // share of [x − w/2, x + w/2] in band k: an exact box filter
+  return (opI(x + w*.5, k, n) - opI(x - w*.5, k, n))/w;
+}
+vec3 opCol(float k, float n, float off, vec3 bg){
+  float cm = floor(u_colourMode + .5);
+  if(cm > .5 && cm < 1.5) return mix(vec3(.02), vec3(.96), k/max(n - 1., 1.));
+  if(cm > 1.5){
+    if(k < .5) return cm > 2.5 ? bg : vec3(.015);
+    return pal(off + (k - 1.)/max(n - 1., 1.)*u_colSpan);
+  }
+  return pal(off + k/n*u_colSpan);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p))*.85 + 1e-6;      // once, outside every branch
+  float md = floor(u_mode + .5), n = floor(u_colours + .5), N = u_freq*.5;
+  float ph = T*floor(u_waveCycles + .5), K = u_waveK*PI, sc = uPhase*floor(u_scroll + .5);
+  float off0 = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 bg = background(gl_FragCoord.xy/uRes);
+  // the lens, in screen space: q = c + (p − c)·g(r), g = 1 − b(1 − s²)² (smooth at the rim)
+  vec2 bc = vec2(u_bulgeX, u_bulgeY) + u_orbit*vec2(cos(T*floor(u_orbitCycles + .5)), sin(T*floor(u_orbitCycles + .5)));
+  float b = u_bulge*(1. - u_pulse*(.5 - .5*cos(T*floor(u_pulseCycles + .5))));
+  vec2 dv = p - bc, q = p;
+  float s = length(dv)/u_bulgeR, J = 1., e = 0.;
+  if(s < 1.){
+    e = 1. - s*s;
+    float g = 1. - b*e*e, gr = g + 4.*b*s*s*e;  // the stretch across and along the radius
+    q = bc + dv*g;
+    J = max(g, gr);
+  }
+  q = rot(u_angle + T*floor(u_spin + .5))*q;
+  float off = off0 + u_tint*e*e;
+  float w0 = px*J;                               // one pixel, in pattern units
+  vec3 col = vec3(0.);
+  if(md < .5){                                   // warped stripes
+    float A = u_amp*(1. + u_ampGrow*q.y), sn = sin(K*q.y + ph);
+    float f = q.x*N + A*sn - sc*n;
+    vec2 gf = vec2(N, u_amp*u_ampGrow*sn + A*K*cos(K*q.y + ph));
+    float w = max(w0*length(gf), 1e-4);
+    for(int i = 0; i < 4; i++){ float k = float(i); if(k >= n) break; col += opBand(f, w, k, n)*opCol(k, n, off, bg); }
+  } else if(md < 1.5){                           // checker: colour (i + j) mod n
+    vec2 u = q*N + u_amp*vec2(sin(K*q.y + ph), sin(K*q.x + ph)) - vec2(sc*n, 0.);
+    float wu = max(w0*length(vec2(N, u_amp*K*cos(K*q.y + ph))), 1e-4), wv = max(w0*length(vec2(u_amp*K*cos(K*q.x + ph), N)), 1e-4);
+    float cu[4], cv[4];
+    for(int i = 0; i < 4; i++){ float k = float(i); cu[i] = k < n ? opBand(u.x, wu, k, n) : 0.; cv[i] = k < n ? opBand(u.y, wv, k, n) : 0.; }
+    for(int i = 0; i < 4; i++) for(int j = 0; j < 4; j++){
+      float a = float(i), c = float(j);
+      if(a >= n || c >= n) continue;
+      col += cu[i]*cv[j]*opCol(mod(a + c, n), n, off, bg);
+    }
+  } else if(md < 2.5){                           // concentric rings, widths swinging as a wave runs out
+    float rs = floor(u_ringShape + .5);
+    float d = rs < .5 ? max(abs(q.x), abs(q.y)) : rs < 1.5 ? (abs(q.x) + abs(q.y))*.7071068 : length(q);   // |∇d| = 1 for all three
+    float a = u_widthWave, kk = max(K, 1e-3);
+    float f = N*d + a*N*(sin(kk*d - ph) + sin(ph))/kk - sc*n;   // f′ = N(1 + a·cos) > 0, so the bands never fold
+    float w = max(w0*N*(1. + a*cos(kk*d - ph)), 1e-4);
+    for(int i = 0; i < 4; i++){ float k = float(i); if(k >= n) break; col += opBand(f, w, k, n)*opCol(k, n, off, bg); }
+  } else {                                       // dot field: dot size follows a wave across the grid
+    float sh = sc*max(n - 1., 1.);
+    vec2 u = q*N + vec2(u_amp*sin(K*q.y + ph), 0.) - vec2(sh, 0.), ci = floor(u);
+    float w = max(w0*length(vec2(N, u_amp*K*cos(K*q.y + ph))), 1e-4), cov = 0., kd = 1., r0 = 0.;
+    for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++){
+      vec2 c = ci + vec2(float(x), float(y)), cc = (c + .5 + vec2(sh, 0.))/N;   // the dot's place in the frame
+      float r = max(u_dotSize + u_dotSwing*sin(K*mix(cc.x, length(cc), u_radial) - ph), 0.);
+      if(x == 0 && y == 0) r0 = r;
+      float cv = clamp(.5 - (length(u - c - .5) - r)/w, 0., 1.);
+      if(cv > cov){ cov = cv; kd = n > 2.5 ? 1. + mod(c.x + c.y, n - 1.) : 1.; }
+    }
+    cov = mix(cov, min(PI*r0*r0, 1.), smoothstep(.35, 1., w));   // finer than a pixel: the dots' average cover
+    col = mix(opCol(0., n, off, bg), opCol(kd, n, off, bg), cov);
+  }
+  if(s < 1.){                                    // sphere shading inside the lens, fading out at its rim
+    vec3 nn = normalize(vec3(dv/u_bulgeR*sign(b), sqrt(e) + 1e-3));
+    float lit = .55 + .6*dot(nn, normalize(vec3(-.5, .6, .8)));
+    col *= mix(1., lit, u_shade*smoothstep(0., .3, e)*min(abs(b)*2., 1.));
+  }
+  return col;
+}`
+},
 };
 
