@@ -1812,6 +1812,64 @@ section('opArt');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'opArt')), 'a starter scene uses Op-art');
 }
 
+section('gyroid');
+{
+  const sc = R.SCENES.gyroid, g = sc.glsl;
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(sc.params.find(d => d[0] === 'shapeA')).join() === 'gyroid,Schwarz P,diamond' && opts(sc.params.find(d => d[0] === 'shapeB')).join() === 'gyroid,Schwarz P,diamond', 'gyroid, Schwarz P or diamond, for either end of the morph');
+  ok(opts(sc.params.find(d => d[0] === 'walls')).join() === 'thin sheet,solid labyrinth' && opts(sc.params.find(d => d[0] === 'shading')).join() === 'palette,iridescent', 'thin sheet or solid; palette or iridescent shading');
+  ok(sc.group === 'forms' && sc.bg === true, 'listed with the 3D forms, over an optional (transparent) background');
+  for (const id of ['shapeA', 'shapeB', 'morphCycles', 'speed', 'swayCycles', 'roll', 'steps', 'flow', 'seamFreq', 'pulseCycles']) {
+    const d = sc.params.find(p => p[0] === id);
+    ok(d[4] === 1 && d[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is rounded in the shader`);
+  }
+  // the three surfaces, as in the shader: (f, ∇f) in lattice units
+  const { sin, cos, PI, SQRT2 } = Math;
+  const sh = (k, u) => {
+    if (k === 0) { const q = [u[0] + PI / 2, u[1], u[2]], s = q.map(sin), c = q.map(cos); return [s[0] * c[1] + s[1] * c[2] + s[2] * c[0], c[0] * c[1] - s[2] * s[0], c[1] * c[2] - s[0] * s[1], c[2] * c[0] - s[1] * s[2]]; }
+    if (k === 1) { const s = u.map(sin), c = u.map(cos); return [(c[0] + c[1] + c[2]) * .5, -s[0] * .5, -s[1] * .5, -s[2] * .5]; }
+    const q = [u[0] + u[2], u[2] - u[0], SQRT2 * u[1] + PI / 2], s = q.map(sin), c = q.map(cos);
+    const f = s[0] * s[1] * s[2] + s[0] * c[1] * c[2] + c[0] * s[1] * c[2] + c[0] * c[1] * s[2];
+    const gx = c[0] * s[1] * s[2] + c[0] * c[1] * c[2] - s[0] * s[1] * c[2] - s[0] * c[1] * s[2];
+    const gy = s[0] * c[1] * s[2] - s[0] * s[1] * c[2] + c[0] * c[1] * c[2] - c[0] * s[1] * s[2];
+    const gz = s[0] * s[1] * c[2] - s[0] * c[1] * s[2] - c[0] * s[1] * s[2] + c[0] * c[1] * c[2];
+    return [f, gx - gy, SQRT2 * gz, gx + gy];
+  };
+  ok(/vec3 q = u \+ vec3\(PI\*\.5, 0\., 0\.\)/.test(g) && /return vec4\(c\.x \+ c\.y \+ c\.z, -s\)\*\.5;/.test(g) && /vec3 q = vec3\(u\.x \+ u\.z, u\.z - u\.x, 1\.4142136\*u\.y \+ PI\*\.5\)/.test(g), 'the shader places the surfaces as checked here');
+  let ge = 0;
+  for (let k = 0; k < 3; k++) for (const u of [[.3, 1.1, -.7], [2.2, -1.4, .5], [-.9, .2, 3.1]]) {
+    const a = sh(k, u), e = 1e-6;
+    for (let i = 0; i < 3; i++) { const up = u.slice(), um = u.slice(); up[i] += e; um[i] -= e; ge = Math.max(ge, Math.abs(a[i + 1] - (sh(k, up)[0] - sh(k, um)[0]) / (2 * e))); }
+  }
+  ok(ge < 1e-5, 'each surface\'s analytic gradient (for the distance f/|∇f|) is right');
+  // reference forms: the placed fields are the gyroid, Schwarz P and diamond (Schwarz D) of the literature
+  const G = (x, y, z) => sin(x) * cos(y) + sin(y) * cos(z) + sin(z) * cos(x);
+  const D = (x, y, z) => sin(x) * sin(y) * sin(z) + sin(x) * cos(y) * cos(z) + cos(x) * sin(y) * cos(z) + cos(x) * cos(y) * sin(z);
+  ok([[.4, .9, -1.3], [2, 1, .2]].every(([x, y, z]) => Math.abs(sh(0, [x, y, z])[0] - G(x + PI / 2, y, z)) < 1e-12 && Math.abs(sh(2, [x, y, z])[0] - D(x + z, z - x, SQRT2 * y + PI / 2)) < 1e-12), 'the gyroid is shifted and the diamond turned and scaled (×√2, a similarity), not distorted');
+  // the flight axis is clear for every surface and every mix of two, at any thickness on the slider
+  let axisMin = 9, per = 0;
+  for (let z = 0; z < 2 * PI; z += .01) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) for (const m of [0, .25, .5, .75, 1]) {
+    axisMin = Math.min(axisMin, (1 - m) * sh(a, [0, 0, z])[0] + m * sh(b, [0, 0, z])[0]);
+  }
+  for (let k = 0; k < 3; k++) for (const u of [[.3, 1.1, -.7], [2.2, -1.4, .5]]) per = Math.max(per, Math.abs(sh(k, u)[0] - sh(k, [u[0], u[1], u[2] + 2 * PI])[0]));
+  const thMax = sc.params.find(d => d[0] === 'thick')[3];
+  ok(axisMin > thMax, `down the flight axis f ≥ ${axisMin.toFixed(3)} for every surface and morph, above the thickest wall (${thMax}), so the camera flies clear`);
+  ok(per < 1e-9, 'every surface repeats every cell along the flight, so the flight loops');
+  ok(/float zc = uPhase\*sp\*u_cell/.test(g) && /gyD = max\(sp, 1\.\)\*u_cell/.test(g), 'the camera flies a whole number of cells per loop, and sways in whole cycles of it');
+  ok(/gyM = mc > \.5 \? u_morph\*\(\.5 - \.5\*cos\(T\*mc\)\) : u_morph;/.test(g), 'the morph between surfaces runs whole cycles');
+  ok(/sin\(u\.z - T\*floor\(u_pulseCycles \+ \.5\)\)/.test(g) && /rl = T\*floor\(u_roll \+ \.5\)/.test(g), 'seam pulses and roll run whole cycles');
+  ok(/float d = \(u_walls < \.5 \? abs\(F\.x\) - max\(u_thick, \.01\) : F\.x - u_thick\)\/gl\*u_cell\/TAU;/.test(g), 'a thin sheet |f| < thickness, or a solid f < level, at distance f/|∇f|');
+  ok(/min\(1\., u_seamW\/\(2\.\*aa\)\)/.test(g) && /smoothstep\(\.6, 2\.5, hit\*pa\/feat\)/.test(g), 'seams and walls finer than a pixel fade to their average (less aliasing far away)');
+  ok(/gySoft\(q, L, 6\.\)/.test(g) && /gySoft\(pos \+ n\*\.003\*u_cell, L, 14\.\)/.test(g), 'sun shadows and volumetric light shafts');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.gyroid.length === 6 && R.MOTION_DEFS.gyroid.length === 6, 'six presets and six motion sets');
+  ok(new Set(R.BANKS.gyroid.map(p => p.p.shapeA)).size === 3 && new Set(R.BANKS.gyroid.map(p => p.p.walls)).size === 2 && new Set(R.BANKS.gyroid.map(p => p.p.shading)).size === 2, 'the presets cover all three surfaces, both wall types and both shadings');
+  ok(R.BANKS.gyroid.some(p => p.p.morph > 0 && p.p.morphCycles > 0 && p.p.shapeA !== p.p.shapeB), 'a preset morphs gyroid ↔ Schwarz P on whole cycles');
+  ok(R.BANKS.gyroid.some(p => p.bg.mode === 2), 'a preset shows the transparent background');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'gyroid')), 'a starter scene uses the Gyroid cathedral');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

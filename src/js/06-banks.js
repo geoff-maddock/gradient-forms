@@ -340,6 +340,13 @@ const VARIANTS = {
     {n:'Cataract', p:{mode:0,freq:30,amp:1.4,waveK:2.5,ampGrow:.8,colourMode:0,colours:3,colSpan:.75}, pal:['#d1495b','#edae49','#00798c','#30638e']},
     {n:'Pinched rings', p:{mode:2,ringShape:2,freq:22,widthWave:.5,waveK:1.5,bulge:-.7,bulgeR:.9,orbit:.35,orbitCycles:1,shade:0,colourMode:3,colours:2,colSpan:0}, pal:'acid', bg:'clear'},
   ],
+  gyroid:[
+    {n:'Schwarz P halls', p:{shapeA:1,thick:.12,cell:2.4,seamFreq:1,seams:.6,sunAz:-.4,sun:1.5,lamp:.7,shafts:1.3,colSpan:1.2,offset:.4}, pal:'ice', bg:'ink'},
+    {n:'Diamond crypt', p:{shapeA:2,walls:1,thick:-.25,cell:2.2,shafts:1.2,seams:.9,seamPos:.6,lamp:.5,fog:.14}, pal:'ember', bg:'black'},
+    {n:'Breathing morph', p:{shapeA:0,shapeB:1,morph:1,morphCycles:1,shading:1,film:1.6,seams:.5,shafts:.5}, pal:'vapor', bg:'deep'},
+    {n:'Iridescent chapel', p:{shading:1,film:2,thick:.08,seams:1.2,seamW:.008,seamFreq:3,pulseCycles:4,shafts:.6,sun:.9}, pal:'neon', bg:'black'},
+    {n:'Glass lattice', p:{shapeA:2,thick:.06,cell:1.6,speed:2,fog:.32,far:9,seams:1.4,seamPos:.3,shafts:.3,shadow:.4,colSpan:1}, pal:'acid', bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

@@ -428,6 +428,14 @@ const MOTION_DEFS = {
     'Bulge breathe | p.bulge sin 1 .3',
     'Band breathe | p.freq sin 2 3',
   ],
+  gyroid:[
+    'Roll | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Wall breathe | p.thick sin 2 .04',
+    'Seam flare | p.seams sin 4 .5',
+    'Sun swing | p.sunAz sin 1 .6',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',
