@@ -217,6 +217,32 @@ vec3 image(vec2 p){
   return mix(col, ln, mk) + ln*gl*.8;
 }`
 },
+fxDroste: {
+  name:'Droste', kind:'fx', section:'fx',
+  params:[
+    ['strands','Strands (spiral arms)',0,8,1,1,I], ['flip','Twist the other way',0,1,1,0,B],
+    ['ratio','Scale ratio (each copy this much smaller)',1.5,20,.01,3], ['size','Source radius',.2,2,.005,.9],
+    ['seam','Seam softness',0,1,.01,.35],
+    ['zoomCycles','Zoom periods / loop (minus = out)',-4,4,1,1,I], ['spin','Rotate turns / loop',-4,4,1,0,I],
+    ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
+  ],
+  glsl: `
+// Droste: the layers below, repeated inside themselves along a spiral and zooming in forever. The ring
+// of the picture between the source radius and that radius over the scale ratio is mapped through the
+// complex log, twisted (a full turn becomes one scale period per strand) and repeated; near the outer
+// edge of each ring the next copy fades in, so the seam between copies is soft. Seamless: one loop
+// zooms a whole number of scale periods and turns whole turns.
+vec3 image(vec2 p){
+  float R = max(u_ratio, 1.05), L = log(R), n = floor(u_strands + .5)*(u_flip > .5 ? -1. : 1.);
+  vec2 c0 = vec2(u_cx, u_cy), z = p - c0, w = vec2(log(max(length(z), 1e-6)), atan(z.y, z.x)), c = vec2(1., -n*L/TAU);
+  vec2 u = vec2(w.x*c.x - w.y*c.y, w.x*c.y + w.y*c.x) + vec2(-L*uPhase*floor(u_zoomCycles + .5), TAU*uPhase*floor(u_spin + .5));
+  float f = fract(u.x/L);
+  vec2 zp = exp(L*(f - 1.))*vec2(cos(u.y), sin(u.y))*u_size;   // the source ring, from size/R to size
+  vec3 col = src(zp + c0);
+  if(u_seam > 0.) col = mix(col, src(zp/R + c0), smoothstep(1. - u_seam*.5, 1., f));
+  return col;
+}`
+},
 });
 
 // presets: one base preset each here, five variants each in 06-banks.js
@@ -229,5 +255,6 @@ vec3 image(vec2 p){
     FX('Liquid warp', 'fxDisplace', {source:0, amount:.08, scale:2, angle:0, cycles:1, cx:0, cy:0}),
     Object.assign(FX('Glass grid', 'fxWire', {shape:0, cells:8, sides:6, angle:0, tilt:0, line:.15, warp:.35, lens:0, jitter:0, glow:.2, lineCol:0, morph:0, morphCycles:1, spin:0, pulse:0, pulseCycles:2}),
       {pal:{mode:1, stops:['#e0fbfc','#5bc0be','#9bb1ff']}}),   // the wireframe's palette lines need colours, not the default white-to-black
+    FX('Spiral copy', 'fxDroste', {strands:1, flip:0, ratio:3, size:.9, seam:.35, zoomCycles:1, spin:0, cx:0, cy:0}),
   );
 }

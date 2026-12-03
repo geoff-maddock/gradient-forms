@@ -372,6 +372,22 @@ const MOTION_DEFS = {
     'Breathe | p.size sin 2 .05',
     'Fog pulse | p.fog sin 2 .06; p.glow sin 2 .3',
   ],
+  droste:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Bevel breathe | p.bevel sin 2 .3',
+    'Wander centre | p.cx sin 1 .15; p.cy sin 2 .1',
+    'Line pulse | p.lineW sin 4 .015',
+  ],
+  fxDroste:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .05',
+    'Size breathe | p.size sin 2 .1',
+    'Seam sway | p.seam sin 1 .25',
+    'Wander centre | p.cx sin 1 .15; p.cy sin 2 .1',
+    'Ratio sway | p.ratio sin 1 .3',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

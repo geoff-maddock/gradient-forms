@@ -101,6 +101,9 @@ const SCENE_DEFS = [
   {name:'Fractal wormhole', layers:[
     {vis:'fractal', preset:4, ...BOTTOM},
     {vis:'streakTunnel', preset:0, blend:2, key:0}]},
+  {name:'Droste bloom', layers:[
+    {vis:'petalVortex', preset:0, ...BOTTOM},
+    {vis:'fxDroste', preset:0, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

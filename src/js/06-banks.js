@@ -291,6 +291,20 @@ const VARIANTS = {
     {n:'Neon wireframe', p:{endShape:1,endSize:.35,glow:1.2,glowTight:16,spec:.2,rim:1,fog:.2,trapScale:1.5,speed:4,twist:1}, pal:'neon', bg:'clear'},
     {n:'Bone cathedral', p:{scale:2.4,offX:1.3,offY:1.1,offZ:.9,rotA:.2,rotB:.4,fog:.18,glow:0,ao:1,spec:.8,trapScale:.3,folds:4}, pal:['#3d2b1f','#a68a64','#e6d5b8','#fff8e7'], bg:'white'},
   ],
+  droste:[
+    {n:'Escher rings', p:{style:0,strands:2,ratio:3,bands:4,segs:16,lineW:.02,alt:.4}, pal:'retro'},
+    {n:'Checker vortex', p:{style:1,strands:3,ratio:2.5,bands:4,segs:16,lineW:.01,bevel:.7,alt:.2,spin:1}, pal:['#111111','#f5f5f5','#e63946','#f5f5f5']},
+    {n:'Infinite bloom', p:{style:2,strands:1,ratio:3.5,bands:2,segs:14,petalLen:1,petalWid:.9,lineW:.04,depthFade:.5}, pal:['#ff006e','#fb5607','#ffbe0b','#8338ec','#3a86ff']},
+    {n:'Hex gallery', p:{style:3,sides:6,strands:2,ratio:2.6,frameW:.28,matW:.06,flip:1,zoomCycles:-1}, pal:'vapor'},
+    {n:'Portal', p:{style:0,strands:0,ratio:2,bands:3,segs:24,lineW:.05,hole:.12,depthFade:.8,zoomCycles:2}, pal:'neon', bg:'clear'},
+  ],
+  fxDroste:[
+    {n:'Double spiral', p:{strands:2, ratio:2.5}},
+    {n:'Tunnel (no twist)', p:{strands:0, ratio:2, seam:.5, zoomCycles:2}},
+    {n:'Reverse twist', p:{strands:1, flip:1, ratio:4, zoomCycles:-1}},
+    {n:'Tight coil', p:{strands:4, ratio:1.8, size:.7, spin:1}},
+    {n:'Off-centre', p:{strands:1, ratio:3, cx:.3, cy:-.3, size:1.2}},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

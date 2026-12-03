@@ -2932,5 +2932,89 @@ vec3 image(vec2 p){
   return col + glowC*u_glow*.03;
 }`
 },
+droste: {
+  name:'Droste spiral', kind:'2d', bg:true,
+  params:[
+    ['style','Content: rings · tiles · petals · frames',0,3,1,3,I],
+    ['strands','Strands (spiral arms)',0,8,1,1,I], ['flip','Twist the other way',0,1,1,0,B],
+    ['ratio','Scale ratio (each copy this much smaller)',1.5,20,.01,4],
+    ['zoomCycles','Zoom periods / loop (minus = out)',-4,4,1,1,I], ['spin','Rotate turns / loop',-4,4,1,0,I],
+    ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
+    ['bands','Bands per period',1,12,1,3,I], ['segs','Segments around',1,32,1,12,I],
+    ['lineW','Line width',0,.2,.002,.03],
+    ['petalLen','Petal length',.2,1.2,.01,.9], ['petalWid','Petal width',.2,1.2,.01,.8],
+    ['sides','Frame sides',3,10,1,4,I], ['frameW','Frame width (share of a period)',.05,.6,.005,.22],
+    ['matW','Mat width (share of a period)',0,.4,.005,.1], ['bevel','Bevel',0,1,.01,.6],
+    ['colSpan','Colour span (palette)',0,2,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['alt','Alternate shading',0,1,.01,.3], ['depthFade','Darken toward the centre',0,1,.01,.3], ['hole','Centre hole',0,.5,.005,0],
+  ],
+  groups:{cx:'Layout', cy:'Layout', hole:'Layout', depthFade:'Colour & shading'},
+  glsl: `
+// Droste spiral: the Escher "Print Gallery" effect, a picture that contains itself, twisted into a
+// spiral and zooming in forever. The plane goes through the complex log (rings become straight
+// bands), is multiplied by a complex number that turns one full turn into one scale period per strand
+// (the twist), and content is drawn in that repeating strip: rings, tiles, petals, or picture frames
+// (a frame round a picture of itself). Antialiased with the exact pixel size through the map.
+// Seamless: one loop zooms a whole number of scale periods (the strip repeats, so the last frame meets
+// the first) and turns whole turns; a full turn round the centre lands on the same strip (the twist
+// maps it to one scale period per strand), so the spiral never shows a seam.
+vec2 dsMul(vec2 a, vec2 b){ return vec2(a.x*b.x - a.y*b.y, a.x*b.y + a.y*b.x); }
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;         // once, outside every branch
+  float st = floor(u_style + .5), R = max(u_ratio, 1.05), L = log(R);
+  float n = floor(u_strands + .5)*(u_flip > .5 ? -1. : 1.);
+  vec2 z = p - vec2(u_cx, u_cy);
+  float r = max(length(z), 1e-6);
+  vec2 c = vec2(1., -n*L/TAU);                  // the twist: a full turn (2πi) becomes n·L + 2πi
+  vec2 u = dsMul(vec2(log(r), atan(z.y, z.x)), c) + vec2(-L*uPhase*floor(u_zoomCycles + .5), TAU*uPhase*floor(u_spin + .5));
+  float pu = px*length(c)/r;                    // one pixel, in strip units
+  float s = u.x/L, a = u.y/TAU, fs = fract(s), fa = fract(a);
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float nb = floor(u_bands + .5), ns = floor(u_segs + .5);
+  if(st > .5 && st < 2.5){ nb = 2.*max(1., floor(nb*.5 + .5)); ns = 2.*max(1., floor(ns*.5 + .5)); }   // even, so the pattern meets itself
+  float cw = L/nb, ca = TAU/ns;                 // one cell, in strip units
+  float bi = floor(fs*nb), sj = floor(fa*ns), lx = fract(fs*nb), ly = fract(fa*ns);
+  vec3 col;
+  if(st < .5){                                  // rings: bands across a period, segments round the turn
+    col = pal(off + bi/nb*u_colSpan)*(1. - u_alt*.35*mod(bi + sj, 2.));
+    float dl = min(min(lx, 1. - lx)*cw, min(ly, 1. - ly)*ca);
+    col *= mix(.25, 1., smoothstep(u_lineW*.5 - pu, u_lineW*.5 + pu, dl));
+  } else if(st < 1.5){                          // tiles: a checkerboard with bevelled edges
+    float ck = mod(bi + sj, 2.), e = min(min(lx, 1. - lx)*cw, min(ly, 1. - ly)*ca);
+    col = pal(off + ck*.5*u_colSpan + bi/nb*.12)*(1. - u_alt*.3*ck);
+    col *= 1. + u_bevel*.35*(smoothstep(0., cw*.25, e) - .5)*sign(ly - lx + .0001);
+    col *= mix(.2, 1., smoothstep(u_lineW*.5 - pu, u_lineW*.5 + pu, e));
+  } else if(st < 2.5){                          // petals: ellipses in staggered rows
+    float ry = fract(fa*ns + mod(bi, 2.)*.5);
+    vec2 q = vec2((lx - .5)*cw, (ry - .5)*ca), rr = vec2(cw, ca)*.5*vec2(u_petalLen, u_petalWid);
+    float d = (length(q/rr) - 1.)*min(rr.x, rr.y);
+    vec3 pc = pal(off + bi/nb*u_colSpan + .1)*(.55 + .55*(lx + .2)), gap = pal(off + .5)*.18;
+    pc *= 1. - u_alt*.3*mod(floor(fa*ns + mod(bi, 2.)*.5), 2.);
+    col = mix(gap, pc, 1. - smoothstep(-pu, pu, d));
+    col = mix(col, pc*.35, (1. - smoothstep(u_lineW*.25 - pu, u_lineW*.25 + pu, abs(d)))*step(.001, u_lineW));
+  } else {                                      // frames: a polygon frame round a picture of itself
+    vec2 zp = exp(L*(fs - 1.))*vec2(cos(u.y), sin(u.y));   // radius from 1/R to 1
+    float nsd = floor(u_sides + .5), sec = TAU/nsd, th = atan(zp.y, zp.x) - PI*.5;
+    float ph = mod(th + sec*.5, sec) - sec*.5, pn = length(zp)*cos(ph)/cos(sec*.5);
+    if(pn >= 1.) pn /= R;
+    if(pn >= 1.) pn /= R;
+    float t = log(pn*R)/L, pt = pu/L;           // 0 at the window holding the next copy, 1 at the frame's outer edge
+    float f0 = 1. - u_frameW, m0 = f0 - u_matW;
+    float side = cos(th - ph - 2.4);            // which way this edge faces the light
+    vec3 frameC = pal(off + .05)*(.8 + u_bevel*.45*side*(t > f0 + u_frameW*.5 ? 1. : -1.));
+    vec3 matC = mix(pal(off + .55), vec3(1.), .7);
+    vec3 picC = pal(off + .3 + t*.4*u_colSpan)*(.7 + .3*cos(th*2.));
+    col = picC;
+    col = mix(col, matC, smoothstep(m0 - pt, m0 + pt, t));
+    col = mix(col, matC*.55, (1. - smoothstep(0., pt*2., abs(t - f0)))*.6);   // shadow line under the frame
+    col = mix(col, frameC, smoothstep(f0 - pt, f0 + pt, t));
+    col *= 1. - .5*smoothstep(1. - u_lineW - pt, 1. - pt, t);                // dark outer edge
+  }
+  col = mix(pal(off + .25*u_colSpan)*.5, col, smoothstep(.6, .15, pu/(st > 2.5 ? L*.25 : cw)));   // detail too fine to draw near the centre
+  col *= mix(1., smoothstep(0., .7, r), u_depthFade);
+  if(u_hole > 0.) col = mix(background(gl_FragCoord.xy/uRes), col, smoothstep(u_hole*.6, u_hole, r));
+  return col;
+}`
+},
 };
 
