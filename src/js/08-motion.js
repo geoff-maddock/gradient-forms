@@ -388,6 +388,14 @@ const MOTION_DEFS = {
     'Wander centre | p.cx sin 1 .15; p.cy sin 2 .1',
     'Ratio sway | p.ratio sin 1 .3',
   ],
+  hyperbolic:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Line pulse | p.lineW sin 4 .01',
+    'Wander view | p.viewX sin 1 .4; p.viewY sin 2 .3',
+    'Motif breathe | p.motifSize sin 2 .1',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

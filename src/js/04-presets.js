@@ -279,4 +279,10 @@ const PRESETS = [
   g:{loop:10,palCycles:0,palScale:1,grain:.015,stopSoft:1,zoom:1},
   pal:{mode:1,space:1,stops:['#6b3e26','#c58b4a','#f2d7a7','#3a6ea5','#9cc5e8']},
   bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}},
+ {name:'Circle limit', scene:'hyperbolic',
+  p:{p:7,q:3,model:0,radius:.54,angle:0,motion:0,moveCycles:1,viewX:0,viewY:0,iters:30,colourBy:0,depthStep:.08,lineW:.025,triLines:0,lineCol:0,lineDark:.8,
+     shade:.35,motif:0,motifSize:.5,motifPos:.5,colSpan:1,offset:0,flow:0,rimFade:.6},
+  g:{loop:8,palCycles:0,palScale:1,grain:.015,stopSoft:1,zoom:1},
+  pal:{mode:1,space:1,stops:['#1d3557','#457b9d','#f1faee','#e63946','#a8dadc']},
+  bg:{mode:0,c0:'#0b0d17',c1:'#05060a',shift:0,cycles:0}},
 ];
