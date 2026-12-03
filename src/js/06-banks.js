@@ -354,6 +354,13 @@ const VARIANTS = {
     {n:'Neon bloom', p:{count:4,canals:16,canalGlow:1.6,glow:1.1,shimmer:.9,shimmerCycles:8,edge:90,orbit:1,colSpan:.25}, pal:'neon', bg:'black'},
     {n:'Ghost drift', p:{count:3,body:.1,glow:1.6,snow:0,fog:.1,colSpan:.2}, pal:'vapor', bg:'clear'},
   ],
+  marbling:[
+    {n:'Feathered nonpareil', p:{base:2,band:.1,drip:1,colours:5,rake:.7,rakeSpace:.55,rakeReach:.04,comb:.05,combSpace:.11,combReach:.008,swirl:0,pump:.5,veins:.2,breathe:0}, pal:['#14213d','#fca311','#e5e5e5','#9a031e','#2a9d8f'], bg:'white'},
+    {n:'Suminagashi rings', p:{base:1,band:.075,drip:1,colours:2,lateDrops:2,lateR:.4,breathe:.06,swirl:1.6,swirls:1,swirlR:.8,wave:.04,waveFreq:1.5,veins:0,paper:.8}, pal:['#1b1f3b','#ece6d8'], bg:'white'},
+    {n:'Chevron comb', p:{base:2,band:.07,colours:4,wave:.3,waveFreq:3,waveShape:1,waveCycles:1,comb:.06,combSpace:.15,combReach:.015,swirl:0,pump:0,veins:.3}, pal:'ember', bg:'ink'},
+    {n:'Bouquet swirl', p:{drops:44,dropSize:.2,spread:1.2,rake:.6,rakeSpace:.4,rakeReach:.05,wave:.12,waveFreq:2.5,swirl:4.5,swirls:3,swirlR:.45,swirlSpread:.6,pump:.6,veins:-.4,veinW:.8,paper:.2}, pal:'neon', bg:'black'},
+    {n:'Floating inks', p:{drops:9,dropSize:.34,spread:1,lateDrops:2,lateR:.3,band:.06,swirl:2,swirls:1,swirlR:.9,breathe:.2,breatheCycles:2,veins:.6,paper:0}, pal:'vapor', bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

@@ -444,6 +444,14 @@ const MOTION_DEFS = {
     'Glow breathe | p.glow sin 2 .4',
     'Sway swell | p.sway sin 1 .2',
   ],
+  marbling:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Swirl swell | p.swirl sin 1 1.5',
+    'Rake breathe | p.rake sin 2 .2',
+    'Drop breathe | p.dropSize sin 1 .05',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

@@ -325,4 +325,12 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.02,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#7bdff2','#b2f7ef','#f7d6e0','#f2b5d4','#5e60ce']},
   bg:{mode:0,c0:'#03132a',c1:'#000308',shift:0,cycles:0}},
+ {name:'Classic stone', scene:'marbling',
+  p:{base:0,drops:30,dropSize:.3,dropVar:.55,spread:1.1,band:.12,drip:1,ringX:0,ringY:0,lateDrops:0,lateR:.45,breathe:.12,breatheCycles:1,
+     rake:0,rakeSpace:.35,rakeReach:.06,rakeBack:1,rakeAngle:1.5708,rakeTravel:0,wave:0,waveFreq:2,waveShape:0,waveAngle:1.5708,waveCycles:1,
+     comb:0,combSpace:.1,combReach:.02,combAngle:0,combTravel:0,swirl:1.2,swirls:2,swirlR:.6,swirlX:0,swirlY:0,swirlSpread:.7,pump:1,pumpCycles:1,
+     scale:1,angle:0,spin:0,colours:4,colSpan:1,offset:0,flow:0,ground:0,veins:.45,veinW:1.2,paper:.5},
+  g:{loop:12,palCycles:0,palScale:1,grain:.02,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#1d3557','#457b9d','#e9c46a','#a8332b']},
+  bg:{mode:0,c0:'#f3ead6',c1:'#e8dcc2',shift:0,cycles:0}},
 ];
