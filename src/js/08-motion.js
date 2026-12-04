@@ -420,6 +420,14 @@ const MOTION_DEFS = {
     'Glow pulse | p.glow swell 4 .8',
     'Colour drift | p.colPos ramp 1 1',
   ],
+  fxBoil:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04',
+    'Jitter swell | p.amount sin 1 .005',
+    'Mosaic pulse | p.mosaic sin 2 .3',
+    'Smear swell | p.smear sin 1 .3',
+    'Shake pulse | p.rotate swell 4 .02',
+  ],
   hyperbolic:[
     'Turn | m.roll ramp 1 6.2832',
     'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',

@@ -882,7 +882,7 @@ section('panel tabs');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge', `ten effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil', `eleven effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -2370,6 +2370,30 @@ section('scene groups');
   ok(/USGRP_KEY = 'gradientForms\.sceneGroups\.v1'/.test(script), 'your group order is kept in this browser, beside your scenes');
   ok(/function confirmDelete\(btn, onConfirm, armed = 'Confirm'\)/.test(script), 'the one two-step delete helper takes a shorter armed label');
   ok(/details\[open\]>summary::after/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8')), 'an open section\'s marker only marks its own summary, so nested groups show their own state');
+}
+
+section('boil & stutter');
+{
+  const sc = R.SCENES.fxBoil, g = sc.glsl;
+  ok(sc.kind === 'fx' && sc.section === 'fx' && /\bsrc\(/.test(g), 'an effect layer reading the stack below');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(/float N = floor\(u_steps \+ \.5\), st = floor\(uPhase\*N\)/.test(g), 'the boil steps a whole number of times per loop (on twos, threes… as you set the count)');
+  let seam = true;
+  for (const N of [1, 12, 24, 96]) for (const hd of [1, 2, 3, 5]) for (let b = 0; b < 1; b += .37) {
+    const ph = x => Math.floor((((Math.floor(x * N) + Math.floor(b * hd)) % N) + N) % N / hd);
+    if (ph(0) !== ph(1)) seam = false;   // the first frame and the frame after the last are the same step
+  }
+  ok(seam && /floor\(mod\(st \+ floor\(hash12\(b \+ 3\.1\)\*hd\), N\)\/hd\)/.test(g), 'pieces that hold their place for a few steps still line up at the loop seam');
+  ok(/vec3 hw = hash33\(vec3\(st, 1\.3, 7\.1\)\) - \.5;/.test(g) && /rot\(hw\.x\*u_rotate\*2\.\)\*p\*\(1\. \+ hw\.y\*u_scale\*2\.\)/.test(g), 'a tiny per-step turn and scale wobble shakes the whole frame');
+  ok(/\/\/ blocks/.test(g) && /\/\/ a smooth wobble field/.test(g) && /\/\/ cut-outs: Voronoi cells/.test(g), 'three kinds of boil: blocks, a smooth hand-drawn wobble, and cut-out cells');
+  ok(/float lv = floor\(hash13\(vec3\(bb, st \+ 7\.\)\)\*3\.\), sz = u_mosaicSize\*\(lv < \.5 \? 2\. : lv < 1\.5 \? 1\. : \.5\);/.test(g), 'mosaic patches break into blocks of three sizes');
+  ok(/\(hash33\(vec3\(cb, st \+ 41\.\)\)\.xy - \.5\)\*sz\*4\.\*u_stale/.test(g), 'each mosaic block takes a smudged nearby colour (datamosh)');
+  ok(/se < \.5 \? clamp\(\(\.2 - p\.y\)\/1\.2, 0\., 1\.\)/.test(g) && /for\(int k = 0; k < 6; k\+\+\) acc \+= src\(sp \+ vec2\(dx\*float\(k\)\/5\., 0\.\)\);/.test(g), 'line smears drag bands of rows into streaks, gathering toward an edge');
+  ok(R.BANKS.fxBoil.length === 6 && R.MOTION_DEFS.fxBoil.length === 6, 'six presets and six motion sets');
+  const B = R.BANKS.fxBoil;
+  ok(B.some(p => p.p.mode === 2) && B.some(p => p.p.mode === 0) && B.some(p => p.p.mosaic > 0) && B.some(p => p.p.smear > 0) && B.some(p => p.p.rotate > 0), 'presets show cut-outs, block jumps, mosaic, smears and camera shake');
+  const st = R.SCENE_DEFS.find(s => s.name === 'Boiling collage');
+  ok(st && st.layers[st.layers.length - 1].vis === 'fxBoil' && st.layers.slice(0, -1).every(l => l.vis === 'glyphs'), 'the Boiling collage starter boils a stack of collage glyphs');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
