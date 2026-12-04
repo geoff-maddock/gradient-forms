@@ -2552,7 +2552,7 @@ section('mask starters');
   ok([sh[1], sh[2], sh[3]].map(look).join() === 'Spider web,LED wall,Glitch slices' && look(ph[2]) === 'Neon edges', 'the mask starters use the intended looks (spider web above, LED wall below, glitch slices on the band; neon edges round the porthole)');
   const lp = fnSource('layerProps'), lfd = fnSource('layerFromDef');
   ok(/for\(const k of LAYER_KEYS\)/.test(lp) && /newLayer\(st, layerProps\(d\)\)/.test(lfd), 'a starter\'s mask settings reach its layers');
-  ok(/\['Masks & splits', \['Split horizon', 'Porthole'\]\]/.test(script), 'the mask starters have their own group');
+  ok(/\['Masks & splits', \['Split horizon', 'Porthole', 'Altar totem'\]\]/.test(script), 'the mask starters have their own group');
 }
 
 section('sigil totem');
@@ -2665,6 +2665,20 @@ section('glyph chips');
   ok(['Collage scatter', 'Eyeball swarm', 'Circuit wall', 'Sunburst'].every((n, i) => B[i].name === n), 'the presets the starters use keep their places');
   const mo = R.MOTION_DEFS.glyphs.join('\n');
   ok(/Spine breathe \| p\.panelSize sin 1/.test(mo) && /Die colour sweep \| p\.panelPos ramp 1 1/.test(mo), 'motion sets breathe the panels and sweep the die colours round the palette, whole cycles per loop');
+}
+
+section('altar totem');
+{
+  const st = R.SCENE_DEFS.find(s => s.name === 'Altar totem'), L = st && st.layers, look = l => (R.BANKS[l.vis][l.preset] || {}).name;
+  ok(L && L.map(l => l.vis).join() === 'gradField,fxWire,texture,glyphs,sigil,fxRgb,fxBoil,texture', 'Altar totem stacks the totem kit, back to front (the chip spine and totem are already mirrored, so no kaleidoscope)');
+  ok(L.map(look).join() === 'Soft sweep,Hex hairlines,Halftone print,Chip spine,White totem,Glitch slices,Bottom smears,CRT', 'each layer uses the intended look');
+  // the ground: linear up the frame from 0 at the bottom edge to just under 1 at the top, two hard stops, so two flat halves
+  ok(L[0].p.shape === 0 && L[0].p.angle === 1.571 && L[0].p.cy === -1 && L[0].p.scale < 1 && !L[0].p.mirror && !L[0].p.bands && L[0].p.flow === 0 && L[0].g.stopSoft === 0 && L[0].pal.length === 2, 'a still, two-tone ground: two hard palette stops over one sweep from the bottom edge to the top');
+  const lfd = fnSource('layerFromDef');
+  ok(/if\(d\.g\) Object\.assign\(st\.g, d\.g\);/.test(lfd) && /if\(d\.pal\) st\.pal = Object\.assign\(\{\}, st\.pal, \{mode:1, stops:d\.pal\.slice\(\)\}\);/.test(lfd), 'a starter layer can set its own globals and palette');
+  ok(L[1].mask === 1 && L[2].mask === 2 && L[1].mPos > L[2].mPos && L.slice(3).every(l => !l.mask), 'the bulging grid is masked to the top and the halftone to the bottom; everything else covers the frame');
+  ok(R.BANKS.glyphs[L[3].preset].bg.mode === 2 && R.BANKS.sigil[L[4].preset].bg.mode === 2, 'the chip spine and the totem are drawn on transparent grounds, so they stack');
+  ok(R.SCENES.sigil && R.BANKS.sigil[L[4].preset].p.layout === 4 && R.BANKS.glyphs[L[3].preset].p.placement === 1, 'the totem sits over the chip spine');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

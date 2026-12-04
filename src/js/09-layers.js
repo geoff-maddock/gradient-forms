@@ -36,7 +36,8 @@ const layered = ()=> LAYERS.length > 1;
 function masterLoop(){ return layered() ? +LAYERS[0].st.g.loop : +S.g.loop; }
 function activeState(){ return LAYERS[ACTIVE] ? LAYERS[ACTIVE].st : S; }
 
-/* starter scenes: layers reference a visualizer's preset bank; mo = motion set to switch on */
+/* starter scenes: layers reference a visualizer's preset bank; mo = motion set to switch on; p, g, txt and bg
+   adjust the preset, and pal (a list of colours) gives the layer its own palette */
 const SCENE_DEFS = [
   {name:'Neon over vortex', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM, opacity:.6},
@@ -192,6 +193,18 @@ const SCENE_DEFS = [
     {vis:'streakTunnel', preset:0, ...BOTTOM},
     {vis:'petalVortex', preset:0, blend:0, key:0, mask:4, mPos:.05, mSize:.55, mSoft:.12},
     {vis:'fxEdge', preset:3, blend:0, key:0, mask:4, mPos:.05, mSize:.6, mSoft:.1, mInv:1}]},
+  // the totem kit (Roadmap 5): a two-tone ground (hard stops, split at the middle), a bulging grid above and
+  // halftone below, a chip spine behind a white sigil totem (both already mirrored), sliced, smeared and seen
+  // through an LED wall's aperture mask
+  {name:'Altar totem', layers:[
+    {vis:'gradField', preset:0, ...BOTTOM, p:{shape:0, angle:1.571, cy:-1, scale:.999, mirror:0, bands:0, flow:0}, g:{stopSoft:0}, pal:['#06404a', '#2a0f5c']},
+    {vis:'fxWire', preset:1, blend:0, key:0, mask:1, mPos:.2, mSoft:.1},
+    {vis:'texture', preset:4, blend:4, key:0, mask:2, mPos:-.2, mSoft:.1},
+    {vis:'glyphs', preset:5, blend:0, key:0},
+    {vis:'sigil', preset:4, blend:0, key:0},
+    {vis:'fxRgb', preset:3, blend:0, key:0, opacity:.85},
+    {vis:'fxBoil', preset:4, blend:0, key:0},
+    {vis:'texture', preset:2, blend:4, key:0, opacity:.7}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -209,7 +222,7 @@ const STARTER_GROUPS = [
   ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Op pulse', 'Collage wall', 'Bead serpents']],
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
-  ['Masks & splits', ['Split horizon', 'Porthole']],
+  ['Masks & splits', ['Split horizon', 'Porthole', 'Altar totem']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
 let USER_GROUPS = [];
@@ -254,6 +267,8 @@ function layerFromDef(d){
   st.mo = d.mo != null ? motionFromSet(d.vis, d.mo, true) : motionFromSet(d.vis, 0, false);
   if(d.txt && st.text) Object.assign(st.text, d.txt);
   if(d.p) Object.assign(st.p, d.p);
+  if(d.g) Object.assign(st.g, d.g);
+  if(d.pal) st.pal = Object.assign({}, st.pal, {mode:1, stops:d.pal.slice()});
   if(d.bg) Object.assign(st.bg, d.bg);
   return newLayer(st, layerProps(d));
 }
