@@ -2311,13 +2311,13 @@ section('collage glyphs');
   ok(inP(2, 0, .49, .2, .5) && !inP(2, .19, .49, .2, .5) && inP(2, .19, -.4, .2, .5), 'an arch panel is square below and round on top');
   ok(/bool glPanelIn\(float sh, vec2 q, vec2 hs\)/.test(g) && /vec2 bc = floor\(g\/4\.\), bl = mod\(g, 4\.\);/.test(g), 'panels are drawn in 4×4-pixel circuit blocks inside their shape');
   ok(/!glPanelIn\(psh, q \+ ps\.xy, hs\) \|\| !glPanelIn\(psh, q - ps\.xy, hs\)/.test(g), 'any panel shape gets a one-pixel border (a neighbouring pixel falls outside)');
-  ok(/vec2 hs = wall > \.5 \? vec2\(asp, 1\.\)\*1\.01/.test(g), 'the wall mode fills the whole frame with circuitry');
+  ok(/hs = wall > \.5 \? vec2\(asp, 1\.\)\*1\.01/.test(g) && /wall = psh > 2\.5 && psh < 3\.5 \? 1\. : 0\./.test(g), 'the wall mode fills the whole frame with circuitry');
   ok(/vec2 c = \(NE < 1\.5 \? vec2\(0\.\)/.test(g), 'a single radiant sits in the middle of the frame');
   ok(/if\(ec > 1\.5\) continue;/.test(g) && /\/\/ an eyeball/.test(g), 'radiants can have an eye, an eyeball or nothing (a bare sunburst)');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
   ok(R.BANKS.glyphs.length === 6 && R.MOTION_DEFS.glyphs.length === 6, 'six presets and six motion sets');
   const B = R.BANKS.glyphs;
-  ok(B.some(p => p.p.symSet === 5) && B.some(p => p.p.panelShape === 3) && B.some(p => p.p.eyeCentre === 2) && B.some(p => p.p.panelShape === 1), 'presets show an eyeball swarm, a circuit wall, a bare sunburst and circuit crosses');
+  ok(B.some(p => p.p.symSet === 5) && B.some(p => p.p.panelShape === 3) && B.some(p => p.p.eyeCentre === 2) && B.some(p => p.p.panelShape === 4), 'presets show an eyeball swarm, a circuit wall, a bare sunburst and circuit chips');
   ok(B.some(p => p.bg.mode === 2), 'a preset shows the transparent background (for stacking)');
   const st = R.SCENE_DEFS.find(s => s.name === 'Collage wall');
   ok(st && st.layers.length === 3 && st.layers.every(l => l.vis === 'glyphs'), 'the Collage wall starter stacks three copies with different presets');
@@ -2619,6 +2619,52 @@ section('sigil totem');
   ok(['Black sigil', 'Acid lime', 'Mirror pair'].every(n => B.findIndex(e => e.name === n) === ['Black sigil', 'Acid lime', null, 'Mirror pair'].indexOf(n)), 'the presets that stayed keep their places, so links to them still load');
   const mo = R.MOTION_DEFS.sigil.join('\n');
   ok(/Totem breathe \| p\.tierGap sin 1/.test(mo) && /Taper sway \| p\.taper sin 1/.test(mo), 'motion sets breathe the tier spacing and sway the taper, whole cycles per loop');
+}
+
+section('glyph chips');
+{
+  const sc = R.SCENES.glyphs, g = sc.glsl, prm = id => sc.params.find(q => q[0] === id);
+  ok(prm('panelShape')[1] === 'Panels: rectangles · crosses · arches · a full wall · chips' && prm('panelShape')[3] === 4, 'Collage glyphs: a chips panel kind (a mode button)');
+  ok(prm('placement')[1] === 'Placement: scattered · spine' && prm('placement')[6] === 'int' && sc.groups.placement === 'Layout', 'panels are scattered or placed down a spine');
+  ok(prm('panels')[3] === 12 && /for\(int i = 0; i < 12; i\+\+\)\{\s*float fi = float\(i\); if\(fi >= NP\) break;\s*vec3 h = hash33\(vec3\(fi, 3\.1, 7\.7\)\);/.test(g), 'up to twelve panels (a spine needs more than the old eight)');
+  // the chip, in pixels: corners clear, pins every other pixel, traces 0–3 pixels, an inked die edge and a cell grid
+  ok(/float TP = 5\., ex = min\(g\.x, G\.x - 1\. - g\.x\), ey = min\(g\.y, G\.y - 1\. - g\.y\);/.test(g) && /if\(ex < TP && ey < TP\) continue;/.test(g), 'a chip keeps a 5-pixel ring for pins and traces, with clear corners');
+  ok(/float kc = abs\(k - \(span - 1\.\)\*\.5\);/.test(g) && /if\(mod\(floor\(kc\), 2\.\) < \.5 \|\| kc > \(span - 1\.\)\*\.5 - 1\.\) continue;/.test(g) && /float tl = floor\(hash13\(vec3\(floor\(kc\) \+ side\*97\., fi, pst \+ 5\.\)\)\*4\.\);/.test(g), 'pins every other pixel along each edge, counted from its centre; each pin\'s trace is 0 to 3 pixels, re-rolled each redraw');
+  ok(/float side = lr \? step\(span\*\.5, k\) : 2\. \+ step\(G\.y\*\.5, g\.y\);/.test(g) && /ig\.x = min\(ig\.x, DG\.x - 3\. - ig\.x\);/.test(g), 'left and right pins share their traces and the cell grid is mirrored, so a lone centre chip is symmetric too');
+  ok(/vec3 die = pal\(off \+ u_panelPos \+ hash13\(vec3\(fi, pst, 41\.\)\)\*\.5\*u_colSpan\)\*\.45;/.test(g) && /vec3 hc = hash33\(vec3\(cl \+ fi\*17\., pst \+ 23\.\)\);/.test(g), 'the die colour and its lit cells change with each redraw (a whole number per loop)');
+  // a model of one chip: count pins on a 30×24-pixel chip and check the ring and die
+  const chipPix = (gx, gy, Gx, Gy) => { const TP = 5, ex = Math.min(gx, Gx - 1 - gx), ey = Math.min(gy, Gy - 1 - gy);
+    if (ex < TP || ey < TP) { if (ex < TP && ey < TP) return 'clear'; const lr = ex < TP, k = (lr ? gy : gx) - TP, span = (lr ? Gy : Gx) - 2 * TP, dd = TP - 1 - (lr ? ex : ey);
+      const kc = Math.abs(k - (span - 1) / 2); if (Math.floor(kc) % 2 < .5 || kc > (span - 1) / 2 - 1) return 'clear'; return dd < 2 ? 'pin' : 'trace'; }
+    const dx = gx - TP, dy = gy - TP, Dx = Gx - 2 * TP, Dy = Gy - 2 * TP; return dx < 1 || dy < 1 || dx > Dx - 2 || dy > Dy - 2 ? 'edge' : 'die'; };
+  let pins = 0, cornerClear = true, edgeRing = true;
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 30; x++) { const t = chipPix(x, y, 30, 24); if (t === 'pin') pins++;
+    if (Math.min(x, 29 - x) < 5 && Math.min(y, 23 - y) < 5 && t !== 'clear') cornerClear = false;
+    if ((x === 5 || x === 24) && y >= 5 && y <= 18 && t !== 'edge') edgeRing = false; }
+  ok(pins === 2 * 2 * (8 + 6) && cornerClear && edgeRing, `a 30×24 chip: pins down every edge (${pins}), clear corners, an inked edge round the die`);
+  const mirrored = [...Array(30).keys()].every(x => [...Array(24).keys()].every(y => chipPix(x, y, 30, 24) === chipPix(29 - x, y, 30, 24)));
+  ok(mirrored, 'a chip\'s layout is symmetric, so a lone centre chip is a mirror image of itself');
+  let doubled = false;
+  for (const [Gx, Gy] of [[30, 24], [31, 24], [26, 33], [18, 17]]) { const row = [...Array(Gx).keys()].map(x => chipPix(x, 4, Gx, Gy)), col = [...Array(Gy).keys()].map(y => chipPix(4, y, Gx, Gy));
+    for (const line of [row, col]) for (let i = 1; i < line.length; i++) if (line[i] === 'pin' && line[i - 1] === 'pin') doubled = true; }
+  ok(!doubled, 'pins stay one pixel apart on even and odd edge lengths (no doubled pin in the middle)');
+  // the spine: rows of a centre panel and a mirrored pair, smaller toward the ends
+  ok(/float r = floor\(fi\*\.5\), yr = rows > 1\. \? 1\. - 2\.\*\(r \+ \.5\)\/rows : 0\.;/.test(g) && /vec2 hc = u_panelSize\*\(1\. - \.45\*abs\(yr\)\)\*vec2\(\.6, \.5\);/.test(g), 'spine rows run top to bottom, sized down toward the ends');
+  ok(/else \{ hs = hc\*\.6; c\.x = hc\.x \+ hs\.x \+ \.03; q = vec2\(abs\(p\.x\), p\.y\) - c; \}/.test(g) && /c = vec2\(0\., yr\*\.84 \+ glJit\(vec3\(fi, 1\., 2\.\), bst\)\.y\*\.02\);/.test(g), 'odd panels are mirrored pairs beside the centre one, and the boil only moves them up and down (they stay mirrored)');
+  const spine = (NP, size) => { const rows = Math.ceil(NP / 2), out = []; for (let i = 0; i < NP; i++) { const r = Math.floor(i / 2), yr = rows > 1 ? 1 - 2 * (r + .5) / rows : 0, hc = [size * (1 - .45 * Math.abs(yr)) * .6, size * (1 - .45 * Math.abs(yr)) * .5];
+    out.push(i % 2 ? {x: hc[0] + hc[0] * .6 + .03, y: yr * .84, hx: hc[0] * .6, hy: hc[1] * .6} : {x: 0, y: yr * .84, hx: hc[0], hy: hc[1]}); } return out; };
+  const sp = spine(9, .36), centre = sp.filter((_, i) => i % 2 === 0);
+  ok(centre.length === 5 && centre.every((c, i) => !i || c.y < centre[i - 1].y) && centre[2].hy > centre[0].hy && centre[2].hy > centre[4].hy && sp.every(c => Math.abs(c.y) + c.hy <= 1), 'Chip spine: five rows top to bottom, the middle largest, all inside the frame');
+  ok(sp.filter((_, i) => i % 2).every((s, j) => s.x - s.hx > centre[j].hx), 'side pairs sit clear of the centre panel');
+  ok(/float gc = max\(1\., floor\(sqrt\(NP\*asp\) \+ \.5\)\), gr = ceil\(NP\/gc\);/.test(g), 'scattered chips sit on a jittered grid across the frame');
+  ok(/chip > \.5 \? vec2\(\.55 \+ \.45\*h\.z, \.55 \+ \.45\*fract\(h\.z\*7\.31\)\)\*u_panelSize\*\.7/.test(g), 'scattered chips are squarish');
+  // presets and motion
+  const B = R.BANKS.glyphs, by = n => B.find(e => e.name === n);
+  ok(by('Chip spine') && by('Chip spine').p.panelShape === 4 && by('Chip spine').p.placement === 1 && by('Chip spine').bg.mode === 2, 'Chip spine: chips down a spine on a transparent background (for stacking under a totem)');
+  ok(by('Chip wall') && by('Chip wall').p.panelShape === 4 && by('Chip wall').p.panels === 12 && !by('Chip wall').p.placement, 'Chip wall: twelve scattered chips');
+  ok(['Collage scatter', 'Eyeball swarm', 'Circuit wall', 'Sunburst'].every((n, i) => B[i].name === n), 'the presets the starters use keep their places');
+  const mo = R.MOTION_DEFS.glyphs.join('\n');
+  ok(/Spine breathe \| p\.panelSize sin 1/.test(mo) && /Die colour sweep \| p\.panelPos ramp 1 1/.test(mo), 'motion sets breathe the panels and sweep the die colours round the palette, whole cycles per loop');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

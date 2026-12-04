@@ -362,7 +362,7 @@ const PRESETS = [
   bg:{mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:0}},
  {name:'Collage scatter', scene:'glyphs',
   p:{symbols:.8,symSet:0,symDensity:22,symFill:.45,symSize:.55,symJitter:.3,flicker:.3,flickerSteps:24,
-     panels:4,panelShape:0,panelSize:.22,pixel:.007,panelSteps:6,panelPos:.6,
+     panels:4,panelShape:0,placement:0,panelSize:.22,pixel:.007,panelSteps:6,panelPos:.6,
      eyes:3,eyeCentre:0,eyeSize:.16,rays:48,rayLen:.6,blink:.6,blinkCycles:2,look:.5,lookCycles:1,spin:0,irisPos:.55,goldPos:.15,
      boil:.3,boilSteps:36,ink:.9,colSpan:1,offset:0,flow:0},
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
