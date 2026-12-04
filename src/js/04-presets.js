@@ -204,7 +204,7 @@ const PRESETS = [
   g:{loop:8,palCycles:0,palScale:1,grain:.02,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#d8ff2a','#ff3fb4','#9a8cff','#7dffb8','#d6d6dc','#1f3cff','#0b0b10','#fff23a']},
   bg:{mode:0,c0:'#000',c1:'#000',shift:0,cycles:0}}, {name:'Black sigil', scene:'sigil',
-  p:{layout:0,copies:5,gap:.55,size:.85,spineLen:.85,spineW:.06,blades:7,bladeLen:.6,bladeW:.09,bladeAngle:.35,spread:.6,bend:.35,barbs:.35,barbFreq:6,
+  p:{layout:0,copies:5,gap:.55,size:.85,tierGap:1,taper:.35,roles:1,spineLen:.85,spineW:.06,blades:7,bladeLen:.6,bladeW:.09,bladeAngle:.35,spread:.6,bend:.35,barbs:.35,barbFreq:6,
      melt:.07,meltScale:3,holes:.3,blot:0,splatter:8,tendrils:3,echo:0,echoGap:.035,lineW:.006,evolve:1,sway:.3,bloom:.2,spin:0,
      shade:0,bevel:.08,tone:.5,inkPos:0,paperPos:.5,invert:0},
   g:{loop:12,palCycles:0,palScale:1,grain:.03,stopSoft:0,zoom:1},

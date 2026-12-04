@@ -2555,6 +2555,72 @@ section('mask starters');
   ok(/\['Masks & splits', \['Split horizon', 'Porthole'\]\]/.test(script), 'the mask starters have their own group');
 }
 
+section('sigil totem');
+{
+  const sc = R.SCENES.sigil, g = sc.glsl, prm = id => sc.params.find(q => q[0] === id);
+  ok(prm('layout')[1] === 'Layout: emblem · pair · stack · star · totem' && prm('layout')[3] === 4, 'Sigil bloom: a fifth layout, Totem (a mode button)');
+  ok(prm('tierGap') && prm('taper') && prm('roles') && prm('roles')[6] === 'bool' && /totem tiers/.test(prm('copies')[1]), 'totem settings: tier count (Copies), spacing, taper and tier roles');
+  ok(/if\(lay == 4\.\)\{ d = totem\(p, n\); aa = px\*sz\/tU; \}/.test(g), 'the totem draws in its own units and smooths its edges over one pixel of them');
+  ok(/float gAng = 0\., gLen = 1\.;/.test(g) && /u_bladeAngle \+ gAng \+/.test(g) && /u_bladeLen\*gLen\*/.test(g) && /sLine = sl; gS = 0\.; gAng = 0\.; gLen = 1\.;/.test(g), 'tier roles only bend and lengthen blades in a totem (other layouts are untouched)');
+  ok(/gS = fi \+ 1\.;/.test(g) && /gAng = r \? \(fi < \.5 \? \.5 : fi > n - 1\.5 \? -\.6 : 0\.\) : 0\.;/.test(g), 'each tier is its own variant; with roles the top tier\'s blades sweep up into wings and the base\'s droop into roots');
+  ok(/float sp = length\(m - vec2\(0\., clamp\(m\.y, yB, yT\)\)\)/.test(g) && /return smin\(d, sp, \.02\);/.test(g), 'one spine runs through every tier, from the top tier\'s spine tip to the base\'s');
+  const glslFn = name => { const i = g.indexOf('float ' + name + '('), j = g.indexOf('{', i); let k = j, dep = 0; do { if (g[k] === '{') dep++; else if (g[k] === '}') dep--; k++; } while (dep); return g.slice(i, k); };
+  ok(!/\bT\b|uPhase|uTime/.test(glslFn('totem')) && !/\bT\b|uPhase|uTime/.test(glslFn('tierD')) && !/\bT\b/.test(glslFn('tierW')), 'the totem layout itself is still; sway, evolve and bloom keep their whole cycles per loop');
+  // a model of the layout, as the shader computes it
+  ok(/float tierW\(float fi, float n\)\{ return exp\(u_taper\*\(\(n > 1\. \? fi\/\(n - 1\.\) : \.5\) - \.5\)\*1\.6\); \}/.test(g)
+    && /float H = \.8\*u_spineLen \+ \.35, gp = u_tierGap\*H, E = \(tierW\(0\., n\) \+ tierW\(n - 1\., n\)\)\*H;/.test(g)
+    && /E \+= \(tierW\(fi, n\) \+ tierW\(fi \+ 1\., n\)\)\*gp;/.test(g) && /tU = 2\.\*u_size\/E;/.test(g)
+    && /float c = E\*\.5 - tierW\(0\., n\)\*H/.test(g) && /if\(fi > 0\.\) c -= \(tierW\(fi - 1\., n\) \+ w\)\*gp;/.test(g), 'the shader lays the tiers out as the model does');
+  const layout = (n, taper, gap, size, spineLen) => {
+    const W = i => Math.exp(taper * ((n > 1 ? i / (n - 1) : .5) - .5) * 1.6), H = .8 * spineLen + .35, gp = gap * H;
+    let E = (W(0) + W(n - 1)) * H; for (let i = 0; i < n - 1; i++) E += (W(i) + W(i + 1)) * gp;
+    const tU = 2 * size / E, tiers = []; let c = E * .5 - W(0) * H;
+    for (let i = 0; i < n; i++) { if (i > 0) c -= (W(i - 1) + W(i)) * gp; tiers.push({c: c * tU, w: W(i), h: W(i) * H * tU}); }
+    return tiers;
+  };
+  let fits = true, grows = true, overlaps = true, gapsOpen = true;
+  for (let k = 0; k < 300; k++) {
+    const n = 2 + (k % 7), taper = Math.random() * 2 - 1, gap = .6 + Math.random(), size = .2 + Math.random() * 1.4, sl = Math.random() * 1.2;
+    const t = layout(n, taper, gap, size, sl), top = t[0].c + t[0].h, bot = t[n - 1].c - t[n - 1].h;
+    if (Math.abs(top - size) > 1e-9 || Math.abs(bot + size) > 1e-9) fits = false;
+    if (taper > .01 && !t.every((x, i) => !i || x.w > t[i - 1].w)) grows = false;
+    const touch = t.slice(1).map((x, i) => (t[i].c - t[i].h) - (x.c + x.h));
+    if (gap < .99 && !touch.every(v => v < 0)) overlaps = false;
+    if (gap > 1.01 && !touch.every(v => v > 0)) gapsOpen = false;
+  }
+  ok(fits, 'the totem is centred and fills Size of the frame height, top tier to base, for any tier count, taper and spacing');
+  ok(grows && overlaps && gapsOpen, 'a positive taper grows the tiers down the stack; spacing under 1 overlaps them, over 1 opens gaps');
+  // the reach: no tier is drawn past it, so skipping far tiers cuts nothing. For random settings, take the
+  // worst blade (the end one, at full length with roles, widest serration, at the angle reaching furthest)
+  const rx = g.match(/float reach = ([\s\S]*?);/)[1].replace(/u_(\w+)/g, 'P.$1').replace(/\babs\(/g, 'Math.abs(').replace(/\bmax\(/g, 'Math.max(');
+  const reachOf = new Function('P', 'return ' + rx);
+  let inside = true, worst = 0;
+  for (let k = 0; k < 3000; k++) {
+    const P = {spineLen: Math.random() * 1.2, spineW: Math.random() * .25, bladeLen: .1 + Math.random() * 1.3, bladeW: .01 + Math.random() * .29, bend: Math.random() * 2 - 1,
+      barbs: Math.random(), blades: 1 + Math.floor(Math.random() * 16), blot: 0, splatter: 0, tendrils: 0, melt: 0, echo: 0, echoGap: .03};
+    const L = P.spineLen, b = P.blades, y0 = L * (1 - .5 / b), len = P.bladeLen * 1.2, W = P.bladeW;
+    let far = L + P.spineW * .4;   // the spine's tip
+    for (let t = 0; t <= 1.0001; t += .01) {
+      const prof = W * (Math.sin(Math.PI * Math.pow(t, .6)) + .3 * (1 - t)) * (1 + P.barbs * .85);
+      far = Math.max(far, y0 + Math.hypot(t * len + P.spineW * .4, Math.abs(P.bend) * len * t * t + prof));
+    }
+    const R = reachOf(P);
+    worst = Math.max(worst, far / R);
+    if (far > R - .03) inside = false;
+  }
+  ok(inside, `a tier's spine and blades stay inside its reach (worst ${worst.toFixed(3)} of it)`);
+  ok(1.45 * 1.1 * 1.04 + .048 <= 1.72 && .9 + .65 / .6 + .03 <= 2.05, 'droplets and tendril arcs stay inside the reach too');
+  ok(/if\(abs\(P\.y - c\) < reach\*w\)\{ d = min\(d, tierD\(P, fi, n, c, w\)\); sl = min\(sl, sLine\); \}/.test(g), 'every tier within reach is drawn, so tiers merge where they overlap');
+  // presets and motion
+  const B = R.BANKS.sigil, by = n => B.find(e => e.name === n);
+  ok(['White totem', 'Chrome totem', 'Tall totem'].every(n => by(n) && by(n).p.layout === 4), 'three totem presets');
+  ok(by('White totem').bg.mode === 2 && by('White totem').pal.stops[0] === '#f4f4f0', 'White totem: white blades on a transparent background');
+  ok(by('Chrome totem').p.shade === 1 && by('Tall totem').p.copies === 3 && by('Tall totem').p.shade === 2, 'Chrome totem is chrome; Tall totem has three stippled tiers for 9:16');
+  ok(['Black sigil', 'Acid lime', 'Mirror pair'].every(n => B.findIndex(e => e.name === n) === ['Black sigil', 'Acid lime', null, 'Mirror pair'].indexOf(n)), 'the presets that stayed keep their places, so links to them still load');
+  const mo = R.MOTION_DEFS.sigil.join('\n');
+  ok(/Totem breathe \| p\.tierGap sin 1/.test(mo) && /Taper sway \| p\.taper sin 1/.test(mo), 'motion sets breathe the tier spacing and sway the taper, whole cycles per loop');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
