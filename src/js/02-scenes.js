@@ -4885,12 +4885,13 @@ beadCoils: {
 // thread passes under it.
 vec3 bcInk(){ return mix(vec3(.4), vec3(.02), u_ink); }
 float bcType(vec3 h){ float pt = floor(u_path + .5); return pt > 2.5 ? floor(h.z*2.999) : pt; }
+float bcLen(float asp){ return 1.12*asp + .6*u_angle + (abs(floor(u_spin + .5)) > .5 ? .6 : 0.); }   // half the length of a wave or loop coil
 vec2 bcPath(float ty, vec3 h, float fi, float NC, float u, float asp){
-  float L = 1.12*asp + .6*u_angle + (abs(floor(u_spin + .5)) > .5 ? .6 : 0.);
+  float L = bcLen(asp);
   float y0 = u_spread*(((fi + .5)/NC)*2. - 1.)*.85 + (h.z - .5)*.25*u_spread;
   vec2 P;
   if(ty > 1.5){                                   // a spiral arm: r grows with sqrt(u), so beads stay roughly evenly spaced
-    float s = sqrt(u), th = TAU*u_tight*s + TAU*fi/NC + h.x;
+    float s = sqrt(max(u, 0.)), th = TAU*u_tight*s + TAU*fi/NC + h.x;
     return (.3 + 1.6*u_amp)*s*vec2(cos(th), sin(th));
   }
   if(ty < .5) P = vec2(mix(-L, L, u), u_amp*sin(TAU*u_tight*u + h.x*TAU));
@@ -4903,6 +4904,37 @@ vec2 bcPath(float ty, vec3 h, float fi, float NC, float u, float asp){
   }
   if(mod(fi, 2.) > .5) P.x = -P.x;                // odd coils run the other way
   return rot((h.y - .5)*PI*u_angle)*P + vec2(0., y0);
+}
+// a point on coil fi at path position u, swaying and turning (everything but the boil)
+vec2 bcCentre(float ty, vec3 h, float fi, float NC, float u, float asp, mat2 spin){
+  float w = TAU*u_swayWaves*u - T*floor(u_swayCycles + .5) + h.z*TAU;
+  return spin*(bcPath(ty, h, fi, NC, u, asp) + u_sway*vec2(.5*sin(w + 1.7), cos(w)));
+}
+// bead k of coil fi: its centre (returned), radius, path position and its own number
+vec2 bcBead(float ty, vec3 h, float fi, float NC, float fk, float fc, float fl, float N, float tw, float asp, float bst, mat2 spin,
+            out float R, out float u, out float m){
+  u = (fk + fc)/N; m = fk - fl;                   // m: the bead's own number, the same for it all the way along
+  float uc = clamp(u, 0., 1.), env = smoothstep(0., tw, uc)*smoothstep(0., tw, 1. - uc);
+  R = u_beadSize*(1. + u_sizeVar*sin(TAU*u_sizeWaves*u - T*floor(u_pulse + .5) + h.y*TAU))*env;
+  vec2 P = bcCentre(ty, h, fi, NC, u, asp, spin);
+  if(u_boil > 0.) P += spin*((hash33(vec3(fi*7. + 1., m, bst)).xy - .5)*u_boil*u_beadSize*.8);
+  return P;
+}
+// how far a coil's points can be from the point at u0 when u is within du of it (from the path's top speed,
+// so no bead or tube in a stretch of the coil is ever further than this from the stretch's middle)
+float bcReach(float ty, float asp, float u0, float du){
+  float sw = u_sway*TAU*u_swayWaves*1.12;          // the sway's top speed: |d/du (.5 sin, cos)| <= 1.12
+  if(ty > 1.5){                                   // spirals: r = k sqrt(u), so bound the distance in s = sqrt(u)
+    float sa = sqrt(max(u0 - du, 0.)), sb = sqrt(max(u0 + du, 0.)), sm = sqrt(max(u0, 0.)), tb = TAU*u_tight*sb;
+    return (.3 + 1.6*u_amp)*sqrt(1. + tb*tb)*max(sm - sa, sb - sm) + sw*du;
+  }
+  float L = bcLen(asp), v;
+  if(ty < .5) v = length(vec2(2.*L, u_amp*TAU*u_tight));
+  else {
+    float w = TAU*u_tight*4., A = 2.*L/w, B = u_loopSize, ka = min(min(A, B)/max(A, B), .9);
+    v = length(vec2((2.*L + B*w)*(1. + ka), B*w*(1. + ka) + u_amp*.5*PI));
+  }
+  return (v + sw)*du;
 }
 // a bead's shape around its centre: signed distance, outward gradient, half-thickness
 vec4 bcShape(float st, float m, vec2 q, vec2 t, float R){
@@ -4947,21 +4979,24 @@ vec3 image(vec2 p){
   float c = 2.*floor(u_crawl + .5)*uPhase, fc = fract(c), fl = floor(c);   // crawl: whole bead pairs per loop
   float tw = max(u_taper, 1.5/N);
   mat2 spin = rot(T*floor(u_spin + .5));
+  // how near a pixel must be to a coil's points to be touched: the biggest bead (or tube), the boil, a little anti-aliasing
+  float reach = u_beadSize*(1. + u_sizeVar)*max(1.25, .5*u_tube) + .6*u_boil*u_beadSize + px*3.;
   for(int i = 0; i < 6; i++){
     float fi = float(i); if(fi >= NC) break;
     vec3 h = hash33(vec3(fi, 4.3, 8.1));
     float ty = bcType(h);
-    vec2 P0 = vec2(0.), P1 = vec2(0.); float R1 = 0., u1 = 0., m1 = 0.;
-    for(int k = -1; k <= 97; k++){
-      float fk = float(k); if(fk > N) break;
-      float u = (fk + fc)/N, m = fk - fl;           // m: the bead's own number, the same for it all the way along
-      float uc = clamp(u, 0., 1.), env = smoothstep(0., tw, uc)*smoothstep(0., tw, 1. - uc);
-      float R = u_beadSize*(1. + u_sizeVar*sin(TAU*u_sizeWaves*u - T*floor(u_pulse + .5) + h.y*TAU))*env;
-      float w = TAU*u_swayWaves*u - T*floor(u_swayCycles + .5) + h.z*TAU;
-      vec2 P = bcPath(ty, h, fi, NC, u, asp) + u_sway*vec2(.5*sin(w + 1.7), cos(w));
-      P += (hash33(vec3(fi*7. + 1., m, bst)).xy - .5)*u_boil*u_beadSize*.8;
-      P = spin*P;
-      if(fk > -.5){
+    // the beads in stretches of 8: a pixel nowhere near a stretch skips it (its beads would draw nothing here),
+    // so each pixel works through only the stretch or two that pass close by
+    for(int ci = 0; ci < 13; ci++){
+      float k0 = float(ci)*8.; if(k0 > N) break;
+      float ua = (k0 - 1. + fc)/N, ub = (min(k0 + 7., N) + fc)/N, um = .5*(ua + ub);
+      if(length(p - bcCentre(ty, h, fi, NC, um, asp, spin)) > bcReach(ty, asp, um, .5*(ub - ua)) + reach) continue;
+      float R1, u1, m1, R, u, m;
+      vec2 P0 = bcBead(ty, h, fi, NC, k0 - 2., fc, fl, N, tw, asp, bst, spin, R, u, m);     // just for the first tangent
+      vec2 P1 = bcBead(ty, h, fi, NC, k0 - 1., fc, fl, N, tw, asp, bst, spin, R1, u1, m1);
+      for(int j = 0; j < 8; j++){
+        float fk = k0 + float(j); if(fk > N) break;
+        vec2 P = bcBead(ty, h, fi, NC, fk, fc, fl, N, tw, asp, bst, spin, R, u, m);
         // the tube from the last bead to this one (under the last bead, which is drawn next)
         if(u_tube > 0. && R1 + R > 0.){
           vec2 pa = p - P1, ba = P - P1; float hh = clamp(dot(pa, ba)/max(dot(ba, ba), 1e-9), 0., 1.);
@@ -4974,8 +5009,8 @@ vec3 image(vec2 p){
           vec2 tg = P - P0; tg = tg/max(length(tg), 1e-6);
           col = bcPaint(bcShape(st, m1, p - P1, tg, R1), base, u_bandWidth*R1, px, col);
         }
+        P0 = P1; P1 = P; R1 = R; u1 = u; m1 = m;
       }
-      P0 = P1; P1 = P; R1 = R; u1 = u; m1 = m;
     }
   }
   return col;
