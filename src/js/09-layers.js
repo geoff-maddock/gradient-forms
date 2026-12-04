@@ -6,7 +6,7 @@
    ========================================================================== */
 const BLENDS = ['Normal','Add','Screen','Multiply','Overlay','Soft light','Difference','Exclusion','Lighten','Darken',
   'Stencil: show below through this','Knockout: cut this out of below','Colour dodge'];
-const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','rate','off','on','palLink','palTurn'];
+const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','rate','off','on','palLink','palTurn','mask','mPos','mX','mSize','mSoft','mInv'];
 const LAYER_DEFS = [
   ['opacity','Opacity',0,1,.01,1],
   ['key','Key out darks',0,1,.005,0],
@@ -17,8 +17,18 @@ const LAYER_DEFS = [
   ['y','Offset Y',-2,2,.005,0],
   ['rate','Loops per main loop',1,8,1,1,I],
   ['off','Time offset',0,1,.01,0],
+  // a mask, in frame coordinates (y from -1 at the bottom to 1 at the top): the layer only shows inside it
+  ['mask','Mask: none · top · bottom · band · oval',0,4,1,0,I],
+  ['mPos','Mask edge / centre Y',-1,1,.005,0],
+  ['mX','Mask centre X (oval)',-2,2,.005,0],
+  ['mSize','Mask size (band height, oval radius)',.02,2,.005,.6],
+  ['mSoft','Mask softness',0,1,.005,.05],
+  ['mInv','Invert mask',0,1,1,0,B],
 ];
-function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0}, o || {}); }
+const MASK_DETAIL = ['mPos','mX','mSize','mSoft','mInv'];
+// which mask settings matter for a mask kind (top/bottom: the edge; band: centre and height; oval: all)
+const maskUses = (m, id) => m > 0 && (id !== 'mX' || m === 4) && (id !== 'mSize' || m >= 3);
+function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mSoft:.05, mInv:0}, o || {}); }
 const BOTTOM = {blend:0, key:0};
 function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; return o; }
 let LAYERS = [], ACTIVE = 0, CUR_SCENE = -1;
@@ -330,6 +340,19 @@ uniform sampler2D uBase, uLayer;
 uniform vec2 uRes, uOff;
 uniform int uBlend, uFirst;
 uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr, uGrain, uTime, uAlpha;   // uAlpha: carry the stack's transparency (PNG-sequence export)
+uniform int uMask; uniform float uMPos, uMX, uMSize, uMSoft, uMInv;
+// the layer's mask (1 inside), in frame coordinates: y from -1 to 1, x scaled to match; at least a pixel or two soft
+float layerMask(){
+  if(uMask == 0) return 1.;
+  vec2 p = (gl_FragCoord.xy/uRes*2. - 1.)*vec2(uRes.x/uRes.y, 1.);
+  float d;                                          // negative inside
+  if(uMask == 1) d = uMPos - p.y;                   // top: above the edge
+  else if(uMask == 2) d = p.y - uMPos;              // bottom: below it
+  else if(uMask == 3) d = abs(p.y - uMPos) - uMSize*.5;
+  else d = length((p - vec2(uMX, uMPos))/vec2(.78, 1.)) - uMSize;
+  float s = max(uMSoft*.5, 3./uRes.y), m = 1. - smoothstep(-s, s, d);
+  return uMInv > .5 ? 1. - m : m;
+}
 float grainHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
 vec3 ovl(vec3 b, vec3 l){ return mix(2.*b*l, 1. - 2.*(1. - b)*(1. - l), step(.5, b)); }
 vec3 sft(vec3 b, vec3 l){ return mix(2.*b*l + b*b*(1. - 2.*l), sqrt(b)*(2.*l - 1.) + 2.*b*(1. - l), step(.5, l)); }
@@ -346,7 +369,7 @@ void main(){
   float lum = dot(l, vec3(.299, .587, .114));
   float kl = uKinv > .5 ? 1. - lum : lum;
   float m = uKey > 0. ? smoothstep(uKey - uSoft - .001, uKey + uSoft + .001, kl) : 1.;
-  float a = inside*m*la;
+  float a = inside*m*la, mk = layerMask();
   vec3 c;
   if(uBlend == 0) c = l;
   else if(uBlend == 1) c = b + l;
@@ -363,9 +386,10 @@ void main(){
     c = uBlend == 10 ? b*k : b*(1. - k); a = 1.;
   }
   else c = min(b/max(1. - l, .001), vec3(1.));
+  a *= mk;                                          // outside its mask the layer isn't there at all (stencils too)
   if(uAlpha > .5){
     // W3C compositing: the blend only applies where there is a backdrop, then source-over; output premultiplied
-    if(uBlend == 10 || uBlend == 11){ float k = uTr > .5 ? inside*la*m : inside*(uKey > 0. ? m : kl); k = uBlend == 10 ? k : 1. - k; fragColor = bt*mix(1., k, uOpacity); return; }
+    if(uBlend == 10 || uBlend == 11){ float k = uTr > .5 ? inside*la*m : inside*(uKey > 0. ? m : kl); k = mix(1., uBlend == 10 ? k : 1. - k, mk); fragColor = bt*mix(1., k, uOpacity); return; }
     float as = clamp(a*uOpacity, 0., 1.);
     vec3 cr = clamp(mix(l, c, ab), 0., 1.);
     fragColor = vec4(as*cr + (1. - as)*ab*b, as + ab*(1. - as));
@@ -379,7 +403,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMSoft','uMInv']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 /* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
@@ -426,6 +450,8 @@ function compositeLayer(L, baseTex, first, grain, now){
   gl.uniform1f(loc.uKinv, +L.kinv || 0); gl.uniform1f(loc.uTr, isTransparent(L.st) ? 1 : 0); gl.uniform1f(loc.uScale, Math.max(.05, +L.scale || 1));
   gl.uniform1f(loc.uGrain, grain || 0); gl.uniform1f(loc.uTime, now || 0);
   gl.uniform1f(loc.uAlpha, recording && recording.alpha ? 1 : 0);
+  gl.uniform1i(loc.uMask, Math.round(+L.mask || 0)); gl.uniform1f(loc.uMPos, +L.mPos || 0); gl.uniform1f(loc.uMX, +L.mX || 0);
+  gl.uniform1f(loc.uMSize, L.mSize === undefined ? .6 : +L.mSize); gl.uniform1f(loc.uMSoft, L.mSoft === undefined ? .05 : +L.mSoft); gl.uniform1f(loc.uMInv, +L.mInv || 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -571,7 +597,8 @@ function buildLayersSection(){
     box.appendChild(head);
     for(const d of LAYER_DEFS){
       if(ACTIVE === 0 && ['rate'].includes(d[0])) continue;
-      box.appendChild(sliderRow(d, L, d[0] === 'opacity' ? ()=>{ refreshSliders(); saveHashSoon(); } : saveHashSoon));   // opacity: the row's slider follows
+      if(MASK_DETAIL.includes(d[0]) && !maskUses(Math.round(+L.mask || 0), d[0])) continue;   // only the mask settings this kind uses
+      box.appendChild(sliderRow(d, L, d[0] === 'opacity' ? ()=>{ refreshSliders(); saveHashSoon(); } : d[0] === 'mask' ? ()=>{ buildPanel(); saveHashSoon(); } : saveHashSoon));   // opacity: the row's slider follows
     }
     box.appendChild(paletteLinkControls(L));
   }
