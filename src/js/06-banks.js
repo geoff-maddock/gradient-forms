@@ -333,6 +333,13 @@ const VARIANTS = {
     {n:'Thick toon', p:{mode:0, width:2.6, threshold:.2, softness:.05}},
     {n:'Glow outline', p:{mode:1, glow:1.2, width:1.5}, pal:'neon'},
   ],
+  fxBoil:[
+    {n:'Cut-out jitter', p:{mode:2, amount:.012, blockSize:.2, steps:16, hold:2}},
+    {n:'Block jumps', p:{mode:0, amount:.02, blockSize:.1, steps:12}},
+    {n:'Mosaic dissolve', p:{amount:.004, mosaic:.45, mosaicSize:.03, stale:.6}},
+    {n:'Bottom smears', p:{amount:.004, smear:.6, smearEdge:0, smearLen:.35}},
+    {n:'Camera shake', p:{amount:.002, rotate:.015, scale:.02, steps:24}},
+  ],
   hyperbolic:[
     {n:'Fish school', p:{p:6,q:4,motif:3,motifSize:.9,colourBy:2,motion:1,lineW:.015,shade:.2,motifPos:.45}, pal:['#f4a261','#e9c46a','#2a9d8f','#264653','#e76f51']},
     {n:'Star disk', p:{p:5,q:4,motif:2,motifSize:.8,colourBy:1,depthStep:.12,motion:2,lineW:.02}, pal:'vapor', bg:'black'},

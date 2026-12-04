@@ -401,6 +401,71 @@ vec3 image(vec2 p){
   return s*u_keep + nc*(e*1.2 + gl*.6);
 }`
 },
+fxBoil: {
+  name:'Boil & stutter', kind:'fx', section:'fx',
+  params:[
+    ['mode','Boil: blocks · smooth (hand-drawn) · cut-outs (cells)',0,2,1,1,I],
+    ['amount','Jitter',0,.1,.001,.006], ['blockSize','Block / cell size',.01,.6,.005,.15],
+    ['steps','Boil steps / loop',1,96,1,24,I], ['hold','Hold (steps a piece keeps its place)',1,8,1,1,I],
+    ['rotate','Wobble: turn',0,.1,.001,0], ['scale','Wobble: scale',0,.1,.001,0],
+    ['mosaic','Mosaic (dissolve into blocks)',0,1,.01,0], ['mosaicSize','Mosaic block size',.005,.15,.001,.03], ['stale','Mosaic smudge',0,1,.01,.5],
+    ['smear','Line smears',0,1,.01,0], ['smearEdge','Smears gather: bottom · top · everywhere',0,2,1,0,I],
+    ['smearLen','Smear length',.01,1,.005,.25], ['smearRow','Smear band height',.002,.08,.001,.012],
+  ],
+  glsl: `
+// Boil & stutter: stop-motion "boil" of the layers below. Each step (a whole number per loop, so the
+// loop is seamless) the picture jumps a little: block by block, as a smooth hand-drawn wobble, or cell
+// by cell like cut-out paper; pieces can hold their place for a few steps. A tiny per-step turn and
+// scale wobble shakes the whole frame. Mosaic dissolves patches into a quilt of pixel blocks of three
+// sizes, each smudged to a nearby colour (a datamosh look), and line smears drag bands of rows
+// sideways into streaks, gathering toward an edge.
+vec3 image(vec2 p){
+  float N = floor(u_steps + .5), st = floor(uPhase*N), hd = floor(u_hold + .5);
+  vec3 hw = hash33(vec3(st, 1.3, 7.1)) - .5;
+  vec2 q = rot(hw.x*u_rotate*2.)*p*(1. + hw.y*u_scale*2.);
+  float md = floor(u_mode + .5), bs = u_blockSize;
+  vec2 off;
+  if(md < .5){                                    // blocks
+    vec2 b = floor(q/bs); float ps = floor(mod(st + floor(hash12(b + 3.1)*hd), N)/hd);
+    off = (hash33(vec3(b, ps + 11.)).xy - .5)*2.*u_amount;
+  } else if(md < 1.5){                            // a smooth wobble field, redrawn each step
+    vec2 g = q/bs; float ps = floor(st/hd);
+    off = (vec2(vnoise3(vec3(g, ps*7.31)), vnoise3(vec3(g + 9.1, ps*7.31 + 3.))) - .5)*2.*u_amount;
+  } else {                                        // cut-outs: Voronoi cells, each jumping on its own
+    vec2 g = q/bs, gi = floor(g), best = vec2(0.); float bd = 1e9;
+    for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){
+      vec2 c = gi + vec2(float(i), float(j)), pt = c + .15 + .7*hash33(vec3(c, 5.)).xy;
+      float dd = dot(g - pt, g - pt); if(dd < bd){ bd = dd; best = c; }
+    }
+    float ps = floor(mod(st + floor(hash12(best + 7.7)*hd), N)/hd);
+    off = (hash33(vec3(best, ps + 23.)).xy - .5)*2.*u_amount;
+  }
+  vec2 sp = q + off;
+  // mosaic: patches turn into blocks of three sizes, each holding a smudged nearby colour
+  if(u_mosaic > 0.){
+    float big = u_mosaicSize*4.; vec2 bb = floor(sp/big);
+    if(hash13(vec3(bb, st + 31.)) < u_mosaic){
+      float lv = floor(hash13(vec3(bb, st + 7.))*3.), sz = u_mosaicSize*(lv < .5 ? 2. : lv < 1.5 ? 1. : .5);
+      vec2 cb = floor(sp/sz);
+      sp = (cb + .5)*sz + (hash33(vec3(cb, st + 41.)).xy - .5)*sz*4.*u_stale;
+    }
+  }
+  vec3 col = src(sp);
+  // line smears: bands of rows dragged sideways into streaks
+  if(u_smear > 0.){
+    float se = floor(u_smearEdge + .5), row = floor(p.y/u_smearRow);
+    float w = se < .5 ? clamp((.2 - p.y)/1.2, 0., 1.) : se < 1.5 ? clamp((p.y + .2)/1.2, 0., 1.) : 1.;
+    vec3 hr = hash33(vec3(row, st, 13.));
+    if(hr.x < u_smear*w){
+      float dx = (hr.y - .5)*2.*u_smearLen;
+      vec3 acc = vec3(0.);
+      for(int k = 0; k < 6; k++) acc += src(sp + vec2(dx*float(k)/5., 0.));
+      col = mix(col, acc/6., .85);
+    }
+  }
+  return col;
+}`
+},
 });
 
 // presets: one base preset each here, five variants each in 06-banks.js
@@ -421,5 +486,6 @@ vec3 image(vec2 p){
       {pal:{mode:1, stops:['#1a1033','#5b2a86','#e0457b','#ffb238','#fff6d5']}}),
     Object.assign(FX('Outline', 'fxEdge', {mode:0, width:1.2, threshold:.12, softness:.15, glow:0, keep:.15, colPos:0, flow:0}),
       {pal:{mode:1, stops:['#0d0d0d','#ff2a6d','#05d9e8']}}),
+    FX('Stop-motion boil', 'fxBoil', {mode:1, amount:.006, blockSize:.15, steps:24, hold:1, rotate:0, scale:0, mosaic:0, mosaicSize:.03, stale:.5, smear:0, smearEdge:0, smearLen:.25, smearRow:.012}),
   );
 }
