@@ -410,6 +410,13 @@ const VARIANTS = {
     {n:'Hexagon bokeh', p:{mode:1, density:4.5, layers:3, fill:.5, sizeMin:.07, sizeMax:.17, blades:2, blur:.5, rim:.7, fallY:-1, driftX:0, colourBy:0}, pal:'neon', bg:'black'},
     {n:'Dust motes', p:{mode:2, density:24, layers:4, sizeMin:.002, sizeMax:.006, fallY:-1, driftX:1, sway:.4, twinkle:.5, twinkleCycles:6, glow:.4, colourBy:2}, bg:'clear'},
   ],
+  texture:[
+    {n:'Super 8', p:{grain:.55, grainSize:2.2, grainColour:.4, grainSteps:72, scratches:.6, leaks:.4, leakCount:3, vignette:.6, vigRound:.3, flicker:.35}},
+    {n:'CRT', p:{grain:.15, scratches:0, leaks:0, vignette:.3, scanlines:.7, lines:320, mask:.6, maskType:1, roll:.35}},
+    {n:'Light leaks', p:{neutral:1, grain:0, scratches:0, leaks:.9, leakCount:3, leakSize:1, leakSpread:.5, vignette:0}},
+    {n:'Halftone print', p:{grain:.15, scratches:0, leaks:0, vignette:.2, halftone:.8, dotScale:7, dotSize:.55}},
+    {n:'Vignette only', p:{neutral:2, grain:.1, scratches:0, leaks:0, vignette:.75, vigSize:.95}},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

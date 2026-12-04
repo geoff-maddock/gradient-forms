@@ -508,6 +508,14 @@ const MOTION_DEFS = {
     'Glow breathe | p.glow sin 2 .3',
     'Size breathe | p.sizeMax sin 1 .004',
   ],
+  texture:[
+    'Kick | m.bright kick 4 .06',
+    'Leak colour drift | p.leakPos ramp 1 1',
+    'Grain swell | p.grain sin 1 .2',
+    'Vignette breathe | p.vignette sin 2 .15',
+    'Roll pulse | p.roll sin 1 .2',
+    'Halftone breathe | p.dotSize sin 2 .15',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

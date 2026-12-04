@@ -2255,6 +2255,40 @@ section('particles');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'particles')), 'a starter scene uses the particles');
 }
 
+section('texture');
+{
+  const sc = R.SCENES.texture, g = sc.glsl;
+  ok(sc.kind === '2d' && !sc.bg, 'a 2D finishing texture for the top of a stack (its blend mode does the work, so no background)');
+  for (const id of ['neutral', 'grain', 'scratches', 'leaks', 'vignette', 'scanlines', 'mask', 'roll', 'flicker', 'halftone']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every control sits in a known group');
+  // neutral: what "no change" is for each kind of blend
+  ok(/return clamp\(nt < \.5 \? \.5 \+ d : nt < 1\.5 \? max\(d, 0\.\) : 1\. \+ min\(d, 0\.\), 0\., 1\.\);/.test(g), 'neutral grey (Overlay, Soft light), black (Screen, Add) or white (Multiply)');
+  const neutral = (nt, d) => Math.min(Math.max(nt === 0 ? .5 + d : nt === 1 ? Math.max(d, 0) : 1 + Math.min(d, 0), 0), 1);
+  const ovl = (b, l) => b < .5 ? 2 * b * l : 1 - 2 * (1 - b) * (1 - l), sft = (b, l) => l < .5 ? b - (1 - 2 * l) * b * (1 - b) : b + (2 * l - 1) * ((b < .25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b)) - b);
+  let idle = 0;
+  for (let b = 0; b <= 1; b += .05) idle = Math.max(idle, Math.abs(ovl(b, neutral(0, 0)) - b), Math.abs(sft(b, neutral(0, 0)) - b), Math.abs(1 - (1 - b) * (1 - neutral(1, 0)) - b), Math.abs(b * neutral(2, 0) - b));
+  ok(idle < 1e-9, 'with nothing switched on, each neutral leaves the picture below unchanged in its blend');
+  ok(neutral(1, -.3) === 0 && neutral(1, .3) === .3 && neutral(2, .3) === 1 && Math.abs(neutral(2, -.3) - .7) < 1e-12, 'black keeps only the light, white only the shade');
+  // seamless: stepped textures step a whole number of times per loop; leaks and the roll bar move whole cycles
+  ok(/float gs = floor\(uPhase\*floor\(u_grainSteps \+ \.5\)\);/.test(g) && /float ss = floor\(uPhase\*floor\(u_scratchSteps \+ \.5\)\);/.test(g) && /hash11\(gs\*1\.7 \+ 3\.\)/.test(g), 'grain, scratches and flicker step a whole number of frames per loop');
+  let steps = true; for (const n of [1, 24, 96, 240]) if (Math.floor(0 * n) !== Math.floor(((1 - 1e-12) * n) + 1) % n) steps = false;
+  ok(steps, 'the step after the last frame of the loop is the first one again');
+  ok(/float ph = fk\*2\.1 \+ 1\.3, a = T\*lc \+ ph;/.test(g) && /vec2 c = vec2\(sin\(a\)\*asp\*\.85, sin\(2\.\*a \+ ph\*\.7\)\*\.75\);/.test(g), 'light leaks drift on closed paths, whole cycles per loop');
+  ok(/fract\(uPhase\*floor\(u_rollPasses \+ \.5\)\)/.test(g), 'the roll bar passes a whole number of times per loop');
+  // stable at any size: pixels measured at 1080p, scanlines fade before they'd alias
+  ok(/k1080 = 1080\.\/uRes\.y/.test(g) && /vec2 q = gl_FragCoord\.xy\*k1080;/.test(g), 'pixel sizes are measured at 1080p, so the texture looks alike at any export size');
+  ok(/float per = uRes\.y\/u_lines, fade = smoothstep\(2\., 3\.5, per\);/.test(g), 'scanlines fade out before their spacing drops below a few pixels (no moiré)');
+  ok(/vec3 tri = vec3\(kx < \.5 \? 1\. : 0\., abs\(kx - 1\.\) < \.5 \? 1\. : 0\., kx > 1\.5 \? 1\. : 0\.\);/.test(g) && /\(tri - 1\.\/3\.\)\*1\.2/.test(g), 'the aperture mask is red, green and blue phosphor stripes that average out to no change');
+  ok(/float dot_ = 1\. - smoothstep\(r - 1\.\/u_dotScale, r \+ 1\.\/u_dotScale, length\(f\)\);/.test(g), 'halftone dots are antialiased over one pixel');
+  ok(R.BANKS.texture.length === 6 && R.MOTION_DEFS.texture.length === 6, 'six presets and six motion sets');
+  const nts = new Set(R.BANKS.texture.map(p => p.p.neutral || 0));
+  ok([0, 1, 2].every(n => nts.has(n)), 'presets use each neutral: grey, black and white');
+  ok(R.BANKS.texture.some(p => p.p.mask > 0) && R.BANKS.texture.some(p => p.p.halftone > 0) && R.BANKS.texture.some(p => p.p.leaks >= .8), 'presets show the CRT mask, the halftone screen and strong light leaks');
+  const starters = R.SCENE_DEFS.filter(s => s.layers.some(l => l.vis === 'texture'));
+  ok(starters.length >= 2 && starters.every(s => s.layers.find(l => l.vis === 'texture').blend >= 2), 'starter scenes lay it over a visualizer in a blend mode (Overlay, Soft light)');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
