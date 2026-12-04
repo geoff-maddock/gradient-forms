@@ -165,6 +165,54 @@ let USER_SCN = [];
 try{ USER_SCN = JSON.parse(localStorage.getItem(USCN_KEY) || '[]') || []; if(!Array.isArray(USER_SCN)) USER_SCN = []; }catch(e){ USER_SCN = []; }
 function saveUserScn(){ try{ localStorage.setItem(USCN_KEY, JSON.stringify(USER_SCN)); return true; }catch(e){ return false; } }
 function sceneList(){ return SCENE_DEFS.concat(USER_SCN.map(u=>Object.assign({}, u, {user:true}))); }
+/* Scene groups: the starters sit in themed groups; your saved scenes sit in groups you make (each
+   scene keeps its group; the order of the groups is kept in this browser); starters you star show in
+   Favourites at the top. groupScenes and moveUserScene are pure, so the tests can run them. */
+const STARTER_GROUPS = [
+  ['Type', ['Neon over vortex', 'Type window', 'Synth sphere', 'Rave stack', 'Glitch fringe']],
+  ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
+    'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],
+  ['Kaleido & mandalas', ['Kaleido lattice', 'Kaleido bloom flowers', 'Feeding ground', 'Julia mandala', 'Ferro bloom', 'Whirlpool sigil']],
+  ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Op pulse', 'Collage wall']],
+  ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
+  ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT']],
+];
+const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
+let USER_GROUPS = [];
+try{ USER_GROUPS = JSON.parse(localStorage.getItem(USGRP_KEY) || '[]') || []; if(!Array.isArray(USER_GROUPS)) USER_GROUPS = []; }catch(e){ USER_GROUPS = []; }
+function saveUserGroups(){ try{ localStorage.setItem(USGRP_KEY, JSON.stringify(USER_GROUPS)); return true; }catch(e){ return false; } }
+// the order of your groups: the saved list, then any group a scene names that the list lacks (My scenes first if it's unlisted but used)
+function userGroupOrder(user, groups){
+  const out = [], add = g=>{ if(g && !out.includes(g)) out.push(g); };
+  if(!groups.includes(MY_GROUP) && user.some(u=>(u.group || MY_GROUP) === MY_GROUP)) add(MY_GROUP);
+  groups.forEach(add); user.forEach(u=>add(u.group || MY_GROUP));
+  return out;
+}
+// the scene list in groups: [{name, kind: 'fav' | 'starter' | 'user', items: indexes into sceneList()}]
+function groupScenes(defs, user, starterGroups, groups, fav){
+  const out = [], L = defs.length, byName = new Map(defs.map((d, i)=>[d.name, i])), placed = new Set();
+  const favI = (fav || []).map(n=>byName.get(n)).filter(i=>i !== undefined);
+  if(favI.length) out.push({name:'Favourites', kind:'fav', items:favI});
+  for(const [g, names] of starterGroups){
+    const items = names.map(n=>byName.get(n)).filter(i=>i !== undefined);
+    items.forEach(i=>placed.add(i));
+    if(items.length) out.push({name:g, kind:'starter', items});
+  }
+  const rest = defs.map((d, i)=>i).filter(i=>!placed.has(i));
+  if(rest.length) out.push({name:'More starters', kind:'starter', items:rest});
+  for(const g of userGroupOrder(user, groups)) out.push({name:g, kind:'user', items:user.map((u, k)=>(u.group || MY_GROUP) === g ? L + k : -1).filter(i=>i >= 0)});
+  return out;
+}
+// move your scene k into group g, just before your scene `before` (or to the end of g); returns its new index
+function moveUserScene(user, k, g, before){
+  const e = user.splice(k, 1)[0]; if(!e) return -1;
+  e.group = g;
+  let at = user.length;
+  if(before !== null && before !== undefined && before >= 0) at = before > k ? before - 1 : before;
+  else for(let j = user.length - 1; j >= 0; j--) if((user[j].group || MY_GROUP) === g){ at = j + 1; break; }
+  user.splice(at, 0, e);
+  return at;
+}
 function layerFromDef(d){
   const L = bankList(d.vis), i = Math.min(d.preset || 0, L.length - 1);
   const st = stateFromEntry(L[i], i);
@@ -446,6 +494,10 @@ function layerCostText(){
 function buildLayersSection(){
   const sec = section('Layers', true);   // it has its own tab
   const N = LAYERS.length, scn = sceneList();
+  const curUser = CUR_SCENE >= SCENE_DEFS.length ? USER_SCN[CUR_SCENE - SCENE_DEFS.length] : null, curStarter = CUR_SCENE >= 0 && CUR_SCENE < SCENE_DEFS.length ? SCENE_DEFS[CUR_SCENE] : null;
+  const favs = SETTINGS.scFav || [], ugs = userGroupOrder(USER_SCN, USER_GROUPS);
+  if(!ugs.includes(MY_GROUP)) ugs.unshift(MY_GROUP);
+  const intoG = curUser ? (curUser.group || MY_GROUP) : (ugs.includes(SC_INTO) ? SC_INTO : MY_GROUP);
   const rows = [];
   for(let i = N - 1; i >= 0; i--){
     const l = LAYERS[i], st = l.st, e = bankList(st.scene)[st.bank|0];
@@ -465,9 +517,12 @@ function buildLayersSection(){
     <select id="lyAdd" aria-label="Add a layer"><option value="">+ Add a layer on top…</option>${visOpts}</select>
     <div id="lyProps"></div>
     <div class="hint" style="margin-top:8px">Scenes</div>
-    <div class="bank" id="scBank">${scn.map((e, i)=>`<button data-i="${i}" class="${i === CUR_SCENE ? 'on' : ''}${e.user ? ' user' : ''}" title="${esc(e.name)} (${e.layers.length} layers)"><span>${esc(e.name)}</span></button>`).join('')}</div>
-    <div class="saveRow"><input type="text" id="scName" placeholder="Name for a new scene" maxlength="40"><button id="scSave">Save scene</button></div>
-    <div class="btns"><button id="scOver" ${scn[CUR_SCENE] && scn[CUR_SCENE].user ? '' : 'disabled'}>Overwrite this scene</button><button id="scDel" ${scn[CUR_SCENE] && scn[CUR_SCENE].user ? '' : 'disabled'}>Delete</button>${N > 1 ? '<button id="lyFlat" title="Keep only the selected layer">Single visualizer</button>' : ''}</div>
+    <input type="search" class="pfilter" id="scFilter" placeholder="Filter scenes…" aria-label="Filter scenes" value="${esc(SC_FILTER)}">
+    <div id="scGroups"></div>
+    <div class="saveRow"><input type="text" id="scName" placeholder="Name for a new scene" maxlength="40"><select id="scInto" aria-label="Save into group" title="Save into this group">${ugs.map(g=>`<option${g === intoG ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><button id="scSave">Save scene</button></div>
+    ${curUser ? `<div class="erow"><label for="scMove">This scene's group</label><select id="scMove">${ugs.map(g=>`<option${g === (curUser.group || MY_GROUP) ? ' selected' : ''}>${esc(g)}</option>`).join('')}<option value="__new">New group…</option></select></div>` : ''}
+    <div class="saveRow" id="scNewRow" hidden><input type="text" id="scNewName" placeholder="Name for a new group" maxlength="30"><button id="scNewAdd">Add group</button></div>
+    <div class="btns"><button id="scOver" ${curUser ? '' : 'disabled'}>Overwrite this scene</button><button id="scDel" ${curUser ? '' : 'disabled'}>Delete</button>${curStarter ? `<button id="scFav" aria-pressed="${favs.includes(curStarter.name) ? 'true' : 'false'}" title="Show this starter in Favourites">${favs.includes(curStarter.name) ? '★ Favourite' : '☆ Favourite'}</button>` : ''}<button id="scNew" title="Make a group for your scenes">New group</button>${N > 1 ? '<button id="lyFlat" title="Keep only the selected layer">Single visualizer</button>' : ''}</div>
     <div class="hint" id="scMsg">${N > 1
       ? `Everything below this section edits the highlighted layer; clicking a visualizer on the left swaps that layer. <kbd>L</kbd> selects the next layer. ${layerCostText()}`
       : 'Optional: add layers to stack visualizers into one scene, or load a starter scene.'}</div>`;
@@ -508,10 +563,14 @@ function buildLayersSection(){
     }
     box.appendChild(paletteLinkControls(L));
   }
-  sec.querySelectorAll('#scBank button').forEach(b=>b.onclick = ()=>loadScene(+b.dataset.i));
-  const snap = name=>({name, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:clone(l.st)}))});
+  renderSceneGroups(sec.querySelector('#scGroups'));
+  const flt = sec.querySelector('#scFilter');
+  flt.oninput = ()=>{ SC_FILTER = flt.value; renderSceneGroups(sec.querySelector('#scGroups')); };
+  const snap = name=>({name, group: sec.querySelector('#scInto').value || MY_GROUP, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:clone(l.st)}))});
+  sec.querySelector('#scInto').onchange = e=>{ SC_INTO = e.target.value; };
   sec.querySelector('#scSave').onclick = ()=>{
     const name = sec.querySelector('#scName').value.trim() || `Scene ${scn.length + 1}`;
+    SC_INTO = sec.querySelector('#scInto').value;
     USER_SCN.push(snap(name)); const ok = saveUserScn();
     CUR_SCENE = SCENE_DEFS.length + USER_SCN.length - 1;
     buildPanel();
@@ -520,7 +579,7 @@ function buildLayersSection(){
   saveOnEnter(sec.querySelector('#scName'), sec.querySelector('#scSave'));
   sec.querySelector('#scOver').onclick = ()=>{
     const e = scn[CUR_SCENE]; if(!e || !e.user) return;
-    USER_SCN[CUR_SCENE - SCENE_DEFS.length] = snap(e.name); saveUserScn();
+    USER_SCN[CUR_SCENE - SCENE_DEFS.length] = Object.assign(snap(e.name), {group: curUser.group || MY_GROUP}); saveUserScn();
     sec.querySelector('#scMsg').textContent = `Updated "${e.name}".`;
   };
   sec.querySelector('#scDel').onclick = ()=>{
@@ -529,6 +588,121 @@ function buildLayersSection(){
   };
   const flat = sec.querySelector('#lyFlat');
   if(flat) flat.onclick = ()=>{ const st = S; CUR_SCENE = -1; setLayers([newLayer(st, BOTTOM)], 0); };
+  // favourites (starters), new groups, and moving the current scene between your groups
+  const fav = sec.querySelector('#scFav');
+  if(fav) fav.onclick = ()=>{ const list = SETTINGS.scFav || (SETTINGS.scFav = []), k = list.indexOf(curStarter.name); if(k < 0) list.push(curStarter.name); else list.splice(k, 1); saveSettings(); buildPanel(); };
+  const newRow = sec.querySelector('#scNewRow'), newName = sec.querySelector('#scNewName');
+  let moveAfter = false;   // a new group made from "This scene's group" takes the current scene
+  sec.querySelector('#scNew').onclick = ()=>{ newRow.hidden = !newRow.hidden; if(!newRow.hidden) newName.focus(); };
+  sec.querySelector('#scNewAdd').onclick = ()=>{
+    const g = newName.value.trim(); if(!g) return;
+    USER_GROUPS = userGroupOrder(USER_SCN, USER_GROUPS); if(!USER_GROUPS.includes(g)) USER_GROUPS.push(g); saveUserGroups();
+    SC_INTO = g;
+    if(moveAfter && curUser) placeUserScene(USER_SCN.indexOf(curUser), g, null); else buildPanel();
+  };
+  saveOnEnter(newName, sec.querySelector('#scNewAdd'));
+  const mv = sec.querySelector('#scMove');
+  if(mv) mv.onchange = ()=>{
+    if(mv.value === '__new'){ moveAfter = true; newRow.hidden = false; newName.focus(); return; }
+    placeUserScene(USER_SCN.indexOf(curUser), mv.value, null);
+  };
+}
+// filter text and the group new scenes go into survive panel rebuilds
+let SC_FILTER = '', SC_INTO = MY_GROUP;
+// move your scene k (into group g, before your scene `before`), keep the current scene current, save, redraw
+function placeUserScene(k, g, before){
+  if(k < 0) return;
+  const cur = CUR_SCENE >= SCENE_DEFS.length ? USER_SCN[CUR_SCENE - SCENE_DEFS.length] : null;
+  moveUserScene(USER_SCN, k, g, before);
+  if(cur) CUR_SCENE = SCENE_DEFS.length + USER_SCN.indexOf(cur);
+  saveUserScn(); buildPanel();
+}
+// the scene buttons, group by group: collapsible (remembered), filterable; your groups can be renamed,
+// reordered and deleted, and your scenes dragged between them
+// drag one of your scenes (pointer events, so touch works too): the group under the pointer lights up
+function sceneDragStart(e, b){
+  if(e.button !== 0) return;
+  const k = +b.dataset.u, x0 = e.clientX, y0 = e.clientY;
+  let moved = false, over = null;
+  const find = ev=>{ const el = document.elementFromPoint(ev.clientX, ev.clientY); return {g: el && el.closest('details.scGroup[data-kind="user"]'), tb: el && el.closest('button[data-u]')}; };
+  const move = ev=>{
+    if(!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+    if(!moved){ moved = true; b.classList.add('dragging'); b.setPointerCapture(ev.pointerId); }
+    const {g} = find(ev);
+    if(over !== g){ if(over) over.classList.remove('dropTarget'); over = g; if(g) g.classList.add('dropTarget'); }
+  };
+  const end = ev=>{
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+    b.classList.remove('dragging'); if(over) over.classList.remove('dropTarget');
+    if(!moved || ev.type !== 'pointerup') return;
+    b.dataset.dragged = '1'; setTimeout(()=>{ delete b.dataset.dragged; }, 0);   // the click that follows isn't a load
+    const {g, tb} = find(ev);
+    if(g) placeUserScene(k, g.dataset.group, tb && tb !== b ? +tb.dataset.u : null);
+  };
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+}
+function renderSceneGroups(box){
+  if(!box) return;
+  const scn = sceneList(), q = SC_FILTER.trim().toLowerCase(), mem = SETTINGS.sections || {};
+  const groups = groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav);
+  box.innerHTML = '';
+  groups.forEach((G, gi)=>{
+    const items = G.items.filter(i=>!q || scn[i].name.toLowerCase().includes(q));
+    if(q && !items.length) return;
+    const key = 'Scenes › ' + G.name, user = G.kind === 'user';
+    const d = document.createElement('details'); d.className = 'sub scGroup'; d.dataset.group = G.name; d.dataset.kind = G.kind;
+    d.open = q ? true : key in mem ? mem[key] : (G.kind !== 'starter' || G.items.includes(CUR_SCENE));
+    const ui = groups.filter(x=>x.kind === 'user'), uk = ui.indexOf(G);
+    d.innerHTML = `<summary><span>${esc(G.name)} <small>${q ? items.length + ' of ' : ''}${G.items.length}</small></span>${user ? `<span class="scgBtns">
+      <button data-g="up" title="Move this group up" aria-label="Move ${esc(G.name)} up" ${uk === 0 ? 'disabled' : ''}>↑</button><button data-g="dn" title="Move this group down" aria-label="Move ${esc(G.name)} down" ${uk === ui.length - 1 ? 'disabled' : ''}>↓</button><button data-g="ren" title="Rename this group" aria-label="Rename ${esc(G.name)}">✎</button>${G.name === MY_GROUP && G.items.length ? '' : `<button data-g="del" title="Delete this group (its scenes move to ${MY_GROUP})" aria-label="Delete ${esc(G.name)}">×</button>`}</span>` : ''}</summary>
+      <div class="bank">${items.map(i=>`<button data-i="${i}"${user ? ` data-u="${i - SCENE_DEFS.length}"` : ''} class="${i === CUR_SCENE ? 'on' : ''}${scn[i].user ? ' user' : ''}" title="${esc(scn[i].name)} (${scn[i].layers.length} layers)${user ? ' · drag to move' : ''}"><span>${esc(scn[i].name)}</span></button>`).join('')}${user && !items.length ? '<span class="hint scDrop">Empty: drag scenes here, or save one into it.</span>' : ''}</div>`;
+    d.querySelector('summary').addEventListener('click', e=>{
+      if(e.target.closest('.scgBtns')){ e.preventDefault(); return; }
+      setTimeout(()=>{ if(q) return; (SETTINGS.sections || (SETTINGS.sections = {}))[key] = d.open; saveSettings(); }, 0);
+    });
+    d.querySelectorAll('.bank button').forEach(b=>b.onclick = ()=>{ if(b.dataset.dragged) return; loadScene(+b.dataset.i); });
+    if(user){
+      const order = ()=>{ USER_GROUPS = userGroupOrder(USER_SCN, USER_GROUPS); if(!USER_GROUPS.includes(G.name)) USER_GROUPS.push(G.name); return USER_GROUPS.indexOf(G.name); };
+      d.querySelectorAll('.scgBtns button').forEach(b=>b.onclick = e=>{
+        e.preventDefault(); e.stopPropagation();
+        const a = b.dataset.g;
+        if(a === 'up' || a === 'dn'){
+          const k = order(), names = ui.map(x=>x.name), j = names.indexOf(G.name) + (a === 'up' ? -1 : 1);
+          const other = USER_GROUPS.indexOf(names[j]); if(other < 0) return;
+          [USER_GROUPS[k], USER_GROUPS[other]] = [USER_GROUPS[other], USER_GROUPS[k]]; saveUserGroups(); buildPanel();
+        } else if(a === 'ren'){
+          const sp = d.querySelector('summary > span'), inp = document.createElement('input');
+          inp.type = 'text'; inp.value = G.name; inp.maxLength = 30; inp.className = 'scRename'; inp.setAttribute('aria-label', 'New name for ' + G.name);
+          sp.replaceWith(inp); inp.focus(); inp.select();
+          inp.onclick = ev=>{ ev.preventDefault(); ev.stopPropagation(); };
+          inp.onkeydown = ev=>{
+            if(ev.key === ' ') ev.stopPropagation();
+            if(ev.key === 'Escape'){ buildPanel(); return; }
+            if(ev.key !== 'Enter') return;
+            ev.preventDefault();
+            const nn = inp.value.trim(); if(!nn || nn === G.name){ buildPanel(); return; }
+            if(ui.some(x=>x.name === nn)){ inp.setCustomValidity('There is already a group with that name'); inp.reportValidity(); return; }
+            const k = order(); USER_GROUPS[k] = nn;
+            USER_SCN.forEach(u=>{ if((u.group || MY_GROUP) === G.name) u.group = nn; });
+            if(SC_INTO === G.name) SC_INTO = nn;
+            saveUserGroups(); saveUserScn(); buildPanel();
+          };
+          inp.onblur = ()=>setTimeout(()=>{ if(document.activeElement !== inp) buildPanel(); }, 150);
+        } else if(a === 'del'){
+          confirmDelete(b, ()=>{   // armed as ✓ (same width, so the buttons beside it don't move under the pointer)
+            order(); USER_GROUPS = USER_GROUPS.filter(g=>g !== G.name);
+            USER_SCN.forEach(u=>{ if((u.group || MY_GROUP) === G.name) u.group = MY_GROUP; });
+            if(SC_INTO === G.name) SC_INTO = MY_GROUP;
+            saveUserGroups(); saveUserScn(); buildPanel();
+          }, '✓');
+        }
+      });
+      // drag your scenes between and within your groups: drop on a scene to go before it, anywhere else in a group for its end
+      d.querySelectorAll('.bank button[data-u]').forEach(b=>b.onpointerdown = e=>sceneDragStart(e, b));
+    }
+    box.appendChild(d);
+  });
+  if(q && !box.children.length) box.innerHTML = '<div class="hint">No scenes match.</div>';
 }
 // rows run top (layer N-1) to bottom (layer 0); dropping layer i into gap g (above row g, or g = N below the
 // last row) gives the layer index it ends up with

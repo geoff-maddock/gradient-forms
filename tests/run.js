@@ -2323,6 +2323,55 @@ section('collage glyphs');
   ok(st && st.layers.length === 3 && st.layers.every(l => l.vis === 'glyphs'), 'the Collage wall starter stacks three copies with different presets');
 }
 
+section('scene groups');
+{
+  const sb = {}; vm.createContext(sb);
+  vm.runInContext(`const MY_GROUP = 'My scenes';
+    ${fnSource('userGroupOrder')}${fnSource('groupScenes')}${fnSource('moveUserScene')}
+    globalThis.G = {userGroupOrder, groupScenes, moveUserScene};`, sb);
+  const G = sb.G, names = R.SCENE_DEFS.map(d => d.name);
+  const SG = script.slice(script.indexOf('const STARTER_GROUPS'), script.indexOf('const MY_GROUP'));
+  const listed = [...SG.matchAll(/'([^']+)'/g)].map(m => m[1]);
+  const groupNames = [...SG.matchAll(/\['([^']+)', \[/g)].map(m => m[1]);
+  const inGroups = listed.filter(n => !groupNames.includes(n));
+  ok(names.every(n => inGroups.includes(n)), 'every starter scene has a themed group (none fall into More starters)');
+  ok(new Set(inGroups).size === inGroups.length, 'no starter is listed in two groups');
+  // groupScenes: favourites first, starter groups, leftovers, then your groups with your scenes in order
+  const defs = [{name: 'A'}, {name: 'B'}, {name: 'C'}, {name: 'D'}];
+  const user = [{name: 'u1'}, {name: 'u2', group: 'Live'}, {name: 'u3', group: 'My scenes'}, {name: 'u4', group: 'Live'}];
+  const out = G.groupScenes(defs, user, [['One', ['A', 'C', 'Gone']], ['Two', ['B']]], ['Live', 'Empty'], ['C', 'Nope']);
+  ok(out.map(g => g.name).join() === 'Favourites,One,Two,More starters,My scenes,Live,Empty', `groups in order (${out.map(g => g.name).join(', ')})`);
+  ok(JSON.stringify(out[0].items) === '[2]' && JSON.stringify(out[1].items) === '[0,2]' && JSON.stringify(out[3].items) === '[3]', 'favourites and starter groups point at the right starters; unknown names are skipped; leftovers go to More starters');
+  ok(JSON.stringify(out[4].items) === '[4,6]' && JSON.stringify(out[5].items) === '[5,7]' && out[6].items.length === 0, 'your scenes sit in their groups (ungrouped ones in My scenes), and an empty group of yours still shows');
+  ok(G.groupScenes(defs, [], [], [], []).map(g => g.name).join() === 'More starters', 'with no groups, favourites or scenes of your own, the starters still show');
+  ok(G.userGroupOrder([{name: 'x', group: 'B'}], ['A']).join() === 'A,B' && G.userGroupOrder([{name: 'x'}], ['A']).join() === 'My scenes,A', 'your group order: the saved list, then groups only your scenes name; My scenes first when used but unlisted');
+  // moveUserScene: into another group (at its end) or before a scene; the order is otherwise kept
+  const mk = () => [{name: 'a'}, {name: 'b', group: 'G'}, {name: 'c'}, {name: 'd', group: 'G'}, {name: 'e'}];
+  let u = mk(); G.moveUserScene(u, 0, 'G', null);
+  ok(u.map(x => x.name).join() === 'b,c,d,a,e' && u[3].group === 'G', 'moved into a group, a scene lands after that group\'s last scene');
+  u = mk(); G.moveUserScene(u, 4, 'G', 1);
+  ok(u.map(x => x.name).join() === 'a,e,b,c,d' && u[1].group === 'G', 'dropped on a scene, it lands just before it');
+  u = mk(); G.moveUserScene(u, 1, 'G', 3);
+  ok(u.map(x => x.name).join() === 'a,c,b,d,e', 'moving forward accounts for the gap it leaves');
+  u = mk(); const at = G.moveUserScene(u, 2, 'New', null);
+  ok(u.map(x => x.name).join() === 'a,b,d,e,c' && at === 4 && u[4].group === 'New', 'into an empty group, it goes to the end');
+  ok(G.moveUserScene(mk(), 9, 'G', null) === -1, 'moving a scene that isn\'t there changes nothing');
+  // UI wiring
+  const ls = fnSource('buildLayersSection'), rs = fnSource('renderSceneGroups');
+  ok(/id="scFilter"/.test(ls) && /SC_FILTER = flt\.value; renderSceneGroups/.test(ls), 'a filter box narrows the scene list as you type (only the groups redraw, so typing keeps its place)');
+  ok(/d\.open = q \? true : key in mem \? mem\[key\] : \(G\.kind !== 'starter' \|\| G\.items\.includes\(CUR_SCENE\)\);/.test(rs), 'groups remember being open; starter groups start closed unless they hold the current scene; filtering opens them');
+  ok(/'Scenes › ' \+ G\.name/.test(rs), 'each group\'s open state is kept under its name');
+  ok(/data-g="up"/.test(rs) && /data-g="ren"/.test(rs) && /data-g="del"/.test(rs) && /confirmDelete\(b, \(\)=>\{/.test(rs) && /, '✓'\);/.test(rs), 'your groups can be moved, renamed and deleted (confirmed in place)');
+  ok(/u\.group = MY_GROUP/.test(rs), 'deleting a group moves its scenes to My scenes rather than losing them');
+  ok(/b\.onpointerdown = e=>sceneDragStart\(e, b\)/.test(rs) && /elementFromPoint/.test(fnSource('sceneDragStart')) && /placeUserScene\(k, g\.dataset\.group/.test(fnSource('sceneDragStart')), 'your scenes drag between groups with pointer events (so touch works)');
+  ok(/if\(b\.dataset\.dragged\) return; loadScene/.test(rs), 'the click at the end of a drag doesn\'t load the scene');
+  ok(/if\(cur\) CUR_SCENE = SCENE_DEFS\.length \+ USER_SCN\.indexOf\(cur\);/.test(fnSource('placeUserScene')), 'moving scenes keeps the current scene highlighted');
+  ok(/id="scInto"/.test(ls) && /id="scMove"/.test(ls) && /id="scFav"/.test(ls) && /SETTINGS\.scFav/.test(ls), 'save into a group, move the current scene\'s group, and star starters as favourites');
+  ok(/USGRP_KEY = 'gradientForms\.sceneGroups\.v1'/.test(script), 'your group order is kept in this browser, beside your scenes');
+  ok(/function confirmDelete\(btn, onConfirm, armed = 'Confirm'\)/.test(script), 'the one two-step delete helper takes a shorter armed label');
+  ok(/details\[open\]>summary::after/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8')), 'an open section\'s marker only marks its own summary, so nested groups show their own state');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
