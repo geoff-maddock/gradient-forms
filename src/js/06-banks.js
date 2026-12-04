@@ -202,10 +202,11 @@ const VARIANTS = {
   ],
   sigil:[
     {n:'Acid lime', p:{layout:3,copies:7,spineLen:.5,blades:5,bladeLen:.45,bladeW:.07,melt:.12,holes:.15,splatter:14,tendrils:0,barbs:.5,bladeAngle:.6}, pal:['#0a0a0a','#c4ff1c']},
-    {n:'Chrome relic', p:{shade:1,bevel:.12,tone:.5,inkPos:0,paperPos:0,holes:.45,melt:.05,splatter:4,tendrils:0,blades:8,bladeW:.11,barbs:.25,spineW:.09}, pal:['#060607','#f4f4f7'], g:{grain:.02}},
+    // totems (#146) took the old Chrome relic, Specimen sheet and Stipple form slots, keeping their chrome and stipple looks
+    {n:'Chrome totem', p:{layout:4,copies:4,size:.9,tierGap:.9,taper:.25,spineLen:.5,shade:1,bevel:.12,tone:.5,inkPos:0,paperPos:0,blades:5,bladeLen:1,bladeW:.11,bladeAngle:.25,spread:.45,holes:.4,melt:.05,splatter:3,tendrils:0,barbs:.25,spineW:.09}, pal:['#060607','#f4f4f7'], g:{grain:.02}},
     {n:'Mirror pair', p:{layout:1,gap:.62,size:.62,blot:.8,blades:6,bladeLen:.38,bladeAngle:.1,melt:.12,meltScale:2.4,holes:.45,splatter:3,tendrils:0,bend:.5,spineW:.08}},
-    {n:'Specimen sheet', p:{layout:2,copies:4,size:.95,spineLen:1,blades:9,bladeLen:.5,bladeW:.06,melt:.14,meltScale:4,holes:.2,splatter:14,tendrils:6,lineW:.008,evolve:1}, pal:['#cfcfcc','#161616'], g:{grain:.05}},
-    {n:'Stipple form', p:{shade:2,bevel:.22,blot:.75,blades:3,bladeLen:.4,bladeW:.12,melt:.16,meltScale:2,holes:.55,splatter:0,tendrils:0,barbs:0,echo:4,echoGap:.05}, pal:['#111111','#f3f1ea']},
+    {n:'White totem', p:{layout:4,copies:4,size:.9,tierGap:.9,taper:.3,spineLen:.5,blades:5,bladeLen:1.05,bladeW:.09,bladeAngle:.25,spread:.5,spineW:.07,melt:.05,holes:.25,splatter:6,tendrils:0}, pal:['#f4f4f0','#050505'], bg:'clear'},
+    {n:'Tall totem', p:{layout:4,copies:3,size:.92,tierGap:.85,taper:.5,spineLen:.6,shade:2,bevel:.2,blades:6,bladeLen:.9,bladeW:.1,bladeAngle:.3,spread:.6,bend:.45,melt:.08,holes:.35,splatter:10,tendrils:2,echo:2,echoGap:.045}, pal:['#111111','#f3f1ea']},
   ],
   glyphSynth:[
     {n:'Single glyph', p:{layout:0,modules:11,cuts:6,morph:.6,shadow:.04,labels:1,boxes:0,cross:0,network:0,width:.15,reach:1.05}},

@@ -1504,7 +1504,8 @@ vec3 image(vec2 p){
 },sigil: {
   name:'Sigil bloom', kind:'2d', group:'graphic', bg:true, bgPaper:true,
   params:[
-    ['layout','Layout: emblem · pair · stack · star',0,3,1,0,I], ['copies','Copies (stack rows, star arms)',2,8,1,5,I], ['gap','Pair gap',0,1.5,.01,.55], ['size','Size',.2,1.6,.01,.85],
+    ['layout','Layout: emblem · pair · stack · star · totem',0,4,1,0,I], ['copies','Copies (stack rows, star arms, totem tiers)',2,8,1,5,I], ['gap','Pair gap',0,1.5,.01,.55], ['size','Size',.2,1.6,.01,.85],
+    ['tierGap','Totem tier spacing (under 1 overlaps)',.6,1.6,.01,1], ['taper','Totem taper (+ tiers grow down)',-1,1,.01,.35], ['roles','Totem tier roles (wings on top, roots at the base)',0,1,1,1,B],
     ['spineLen','Spine length',0,1.2,.01,.85], ['spineW','Spine width',0,.25,.005,.06],
     ['blades','Blades',0,16,1,7,I], ['bladeLen','Blade length',.1,1.4,.01,.6], ['bladeW','Blade width',.01,.3,.005,.09],
     ['bladeAngle','Blade angle',-1.4,1.4,.01,.35], ['spread','Angle spread',0,1.5,.01,.6], ['bend','Blade curl',-1,1,.01,.35],
@@ -1522,10 +1523,12 @@ vec3 image(vec2 p){
 // mirrored left/right (or not, for the pair and stack layouts), and the whole plane is warped by looping
 // noise so the edges melt like ink. Holes open in the thick parts, an optional Rorschach blot swells
 // around the spine, droplets and thin tendrils scatter round it, and echo outlines ring it.
-// Layouts: one emblem, a mirrored pair facing each other, a specimen sheet of variants in rows, or a star.
+// Layouts: one emblem, a mirrored pair facing each other, a specimen sheet of variants in rows, a star,
+// or a totem: mirrored tiers stacked down one shared spine, each tier its own variant.
 // Rendered flat (ink on paper), as chrome (a bevelled height from the distance, reflecting a horizon)
 // or stippled (dots thinning toward the light). Noise moves round a closed path, so the loop is seamless.
 float gS;   // seed of the copy being drawn
+float gAng = 0., gLen = 1.;   // the copy's blade angle offset and length scale (a totem's tier roles)
 float sh(float a, float b){ return hash12(vec2(a + gS*3.17, b - gS*1.91)); }
 float sfbm(vec2 q, float salt){
   float ev = floor(u_evolve + .5);
@@ -1550,8 +1553,8 @@ float glyph(vec2 q, bool mir){
   for(int i = 0; i < 16; i++){
     float fi = float(i); if(fi >= u_blades) break;
     float y0 = mix(-L, L, (fi + .5)/u_blades) + (sh(fi, 1.) - .5)*L/u_blades;
-    float a = u_bladeAngle + (sh(fi, 2.) - .5)*u_spread*2. + u_sway*.35*sin(T + fi*1.7 + sh(fi, 3.)*TAU);
-    float len = u_bladeLen*(.45 + .55*sh(fi, 4.))*(1. - u_bloom*.5*(.5 + .5*cos(T + fi*.6)));
+    float a = u_bladeAngle + gAng + (sh(fi, 2.) - .5)*u_spread*2. + u_sway*.35*sin(T + fi*1.7 + sh(fi, 3.)*TAU);
+    float len = u_bladeLen*gLen*(.45 + .55*sh(fi, 4.))*(1. - u_bloom*.5*(.5 + .5*cos(T + fi*.6)));
     float side = mir ? 1. : (sh(fi, 7.) < .5 ? 1. : -1.);
     vec2 r = m - vec2(0., y0); r.x *= side;
     vec2 bq = (r - vec2(u_spineW*.4, 0.))*rot(-a);
@@ -1585,6 +1588,52 @@ float glyph(vec2 q, bool mir){
   }
   return d;
 }
+// Totem: n mirrored tiers stacked top to bottom down one shared spine. Tier i (0 at the top) is drawn at
+// scale w_i, which the taper grows or shrinks down the stack, as its own variant (seed i + 1, as a stack
+// row), and with tier roles the top tier's blades sweep up into wings and the base's droop into roots.
+// A tier reaches about H = .8*spine length + .35 above and below its centre in its own scale (short spines
+// pack tighter, so the tiers grow wider), tiers sit (w_i + w_i+1)*H*spacing apart, and the whole totem is
+// fitted to the frame height by Size. Each pixel draws every tier whose blades, droplets, tendrils and
+// echoes can reach it (so overlapping tiers merge with no cut edges); distances come back in totem units (tU, screen units over this) so bevels, echoes and
+// line widths match from tier to tier.
+float tU;
+float tierW(float fi, float n){ return exp(u_taper*((n > 1. ? fi/(n - 1.) : .5) - .5)*1.6); }
+float tierD(vec2 P, float fi, float n, float c, float w){
+  gS = fi + 1.;
+  bool r = u_roles > .5 && n > 1.;
+  gAng = r ? (fi < .5 ? .5 : fi > n - 1.5 ? -.6 : 0.) : 0.;
+  gLen = r ? (fi < .5 ? 1.2 : fi > n - 1.5 ? 1.1 : 1.) : 1.;
+  float d = glyph((P - vec2(0., c))/w, true)*w;
+  sLine *= w;
+  return d;
+}
+float totem(vec2 p, float n){
+  float H = .8*u_spineLen + .35, gp = u_tierGap*H, E = (tierW(0., n) + tierW(n - 1., n))*H;
+  for(int i = 0; i < 7; i++){ float fi = float(i); if(fi >= n - 1.) break; E += (tierW(fi, n) + tierW(fi + 1., n))*gp; }
+  tU = 2.*u_size/E;
+  vec2 P = p/tU;   // totem units: the top tier's top edge is at E/2
+  // how far above or below its centre a tier can draw, in its own scale: the spine and blades (top and
+  // base blades grow 1.2x with roles, curl sideways by up to bend x length, and are up to 2.5x their
+  // width thick), the ink blot, droplets out to 1.71, tendril arcs out to 2, the melt and the echoes
+  float reach = max(max(u_spineLen + u_spineW + 1.2*u_bladeLen*(1. + abs(u_bend)) + 2.5*u_bladeW, u_blot > 0. ? (1.2*u_blot - .35)/.36 : 0.),
+                    max(u_splatter > 0. ? 1.72 : 0., u_tendrils > 0. ? 2.05 : 0.))
+              + 2.*u_melt + (u_echo > 0. ? u_echoGap*(u_echo + .5) : 0.) + .05;
+  float c = E*.5 - tierW(0., n)*H, cTop = c, d = 1e3, sl = 1e3;
+  for(int i = 0; i < 8; i++){
+    float fi = float(i); if(fi >= n) break;
+    float w = tierW(fi, n);
+    if(fi > 0.) c -= (tierW(fi - 1., n) + w)*gp;
+    if(abs(P.y - c) < reach*w){ d = min(d, tierD(P, fi, n, c, w)); sl = min(sl, sLine); }
+  }
+  float cBot = c;
+  sLine = sl; gS = 0.; gAng = 0.; gLen = 1.;
+  // the shared spine, from the top tier's spine tip to the base's, melting with the tiers
+  float L = u_spineLen, wT = tierW(0., n), wB = tierW(n - 1., n), yT = cTop + wT*L, yB = cBot - wB*L;
+  vec2 m = P; m.x += u_melt*(sfbm(P*u_meltScale, 1.) - .5)*2.;
+  float t = clamp((yT - m.y)/max(yT - yB, .001), 0., 1.);
+  float sp = length(m - vec2(0., clamp(m.y, yB, yT))) - u_spineW*mix(wT, wB, t)*.7;
+  return smin(d, sp, .02);
+}
 vec3 image(vec2 p){
   p *= rot(T*floor(u_spin + .5));
   float n = max(1., floor(u_copies + .5)), lay = floor(u_layout + .5), sz = u_size;
@@ -1600,8 +1649,10 @@ vec3 image(vec2 p){
     float sec = TAU/n, an = abs(mod(atan(q.x, q.y) + sec*.5, sec) - sec*.5);
     q = length(q)*vec2(sin(an), cos(an)) - vec2(0., u_spineLen*.85);
   }
-  float d = glyph(q, mir);
-  float aa = px*(lay == 2. ? n : 1.), aaL = aa;   // stack rows are drawn n times larger
+  float d, aa = px*(lay == 2. ? n : 1.);   // stack rows are drawn n times larger
+  if(lay == 4.){ d = totem(p, n); aa = px*sz/tU; }   // the totem works in its own units (px is measured in p/sz)
+  else d = glyph(q, mir);
+  float aaL = aa;
   vec3 paper = pal(u_paperPos + uPhase*uPalCycles), inkC = pal(u_inkPos + uPhase*uPalCycles);
   if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
   if(uTransp > .5) paper = vec3(uMatte);   // transparent background: drawn over black and white, alpha from the difference

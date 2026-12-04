@@ -271,10 +271,10 @@ const MOTION_DEFS = {
   sigil:[
     'Grow | p.bladeLen sin 1 .2; p.spineLen sin 1 .1',
     'Melt wave | p.melt swell 2 .08',
-    'Pulse | m.zoom kick 4 .05; m.bright kick 4 .06',
-    'Turn | m.roll ramp 1 6.2832',
     'Serrate | p.barbs sin 2 .3; p.bend sin 1 .3',
     'Echo ripple | p.echo step 4 4; p.echoGap sin 2 .01',
+    'Totem breathe | p.tierGap sin 1 .08; p.bloom sin 2 .15',
+    'Taper sway | p.taper sin 1 .25; p.spineLen sin 2 .06',
   ],
   glyphSynth:[
     'Breathe | p.reach sin 2 .12',
