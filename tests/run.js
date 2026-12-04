@@ -2289,6 +2289,40 @@ section('texture');
   ok(starters.length >= 2 && starters.every(s => s.layers.find(l => l.vis === 'texture').blend >= 2), 'starter scenes lay it over a visualizer in a blend mode (Overlay, Soft light)');
 }
 
+section('collage glyphs');
+{
+  const sc = R.SCENES.glyphs, g = sc.glsl;
+  ok(sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, for stacking copies');
+  for (const id of ['symbols', 'symSet', 'flicker', 'panels', 'panelShape', 'pixel', 'eyes', 'eyeCentre', 'rays', 'blink', 'boil']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every control sits in a known group');
+  // seamless stepping: flicker, panel redraws and boil step whole numbers of times per loop
+  ok(/float fst = floor\(uPhase\*floor\(u_flickerSteps \+ \.5\)\);/.test(g) && /pst = floor\(uPhase\*floor\(u_panelSteps \+ \.5\)\)/.test(g) && /float bst = floor\(uPhase\*floor\(u_boilSteps \+ \.5\)\);/.test(g), 'flicker, panel redraws and boil step a whole number of times per loop');
+  ok(/T\*floor\(u_blinkCycles \+ \.5\)/.test(g) && /T\*lc/.test(g) && /T\*floor\(u_spin \+ \.5\)/.test(g), 'blinks, glances and halo turns run whole cycles');
+  ok(/float sd = hash13\(vec3\(c, fst \+ 3\.\)\) < u_flicker \? fst \+ 1\. : 0\.;/.test(g), 'each step, a share of the symbol cells re-roll (flicker); the rest keep their symbol');
+  // the eye: a lens of two circles whose width and height are exact
+  const lens = (x, y, A, B) => { const k = (A * A - B * B) / (2 * B), r = B + k; return Math.max(Math.hypot(x, y + k), Math.hypot(x, y - k)) - r; };
+  let le = 0; for (const [A, B] of [[.66, .32], [.66, .1], [.5, .45]]) le = Math.max(le, Math.abs(lens(A, 0, A, B)), Math.abs(lens(0, B, A, B)), Math.abs(lens(0, -B, A, B)));
+  ok(/kk = \(A\*A - B\*B\)\/\(2\.\*B\), rr = B \+ kk;/.test(g) && le < 1e-9, 'the almond eye is the lens of two circles, meeting its width and height exactly (and closing as it blinks)');
+  ok(/max\(\.32\*R\*lid, \.015\*R\)/.test(g), 'a blinking eye never quite closes to a zero-height lens');
+  // panels: shapes, 4×4-pixel circuit blocks, a border found by testing neighbours
+  const inP = (sh, x, y, hx, hy) => { if (sh < .5 || sh > 2.5) return Math.abs(x) <= hx && Math.abs(y) <= hy; if (sh < 1.5) return (Math.abs(x) <= hx * .32 && Math.abs(y) <= hy) || (Math.abs(y - hy * .4) <= hy * .14 && Math.abs(x) <= hx); return Math.abs(x) <= hx && (y <= hy - hx ? y >= -hy : Math.hypot(x, y - (hy - hx)) <= hx); };
+  ok(inP(1, 0, 0, .3, .5) && inP(1, .29, .2, .3, .5) && !inP(1, .29, -.3, .3, .5), 'a cross panel has a full upright and an arm above the middle');
+  ok(inP(2, 0, .49, .2, .5) && !inP(2, .19, .49, .2, .5) && inP(2, .19, -.4, .2, .5), 'an arch panel is square below and round on top');
+  ok(/bool glPanelIn\(float sh, vec2 q, vec2 hs\)/.test(g) && /vec2 bc = floor\(g\/4\.\), bl = mod\(g, 4\.\);/.test(g), 'panels are drawn in 4×4-pixel circuit blocks inside their shape');
+  ok(/!glPanelIn\(psh, q \+ ps\.xy, hs\) \|\| !glPanelIn\(psh, q - ps\.xy, hs\)/.test(g), 'any panel shape gets a one-pixel border (a neighbouring pixel falls outside)');
+  ok(/vec2 hs = wall > \.5 \? vec2\(asp, 1\.\)\*1\.01/.test(g), 'the wall mode fills the whole frame with circuitry');
+  ok(/vec2 c = \(NE < 1\.5 \? vec2\(0\.\)/.test(g), 'a single radiant sits in the middle of the frame');
+  ok(/if\(ec > 1\.5\) continue;/.test(g) && /\/\/ an eyeball/.test(g), 'radiants can have an eye, an eyeball or nothing (a bare sunburst)');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(R.BANKS.glyphs.length === 6 && R.MOTION_DEFS.glyphs.length === 6, 'six presets and six motion sets');
+  const B = R.BANKS.glyphs;
+  ok(B.some(p => p.p.symSet === 5) && B.some(p => p.p.panelShape === 3) && B.some(p => p.p.eyeCentre === 2) && B.some(p => p.p.panelShape === 1), 'presets show an eyeball swarm, a circuit wall, a bare sunburst and circuit crosses');
+  ok(B.some(p => p.bg.mode === 2), 'a preset shows the transparent background (for stacking)');
+  const st = R.SCENE_DEFS.find(s => s.name === 'Collage wall');
+  ok(st && st.layers.length === 3 && st.layers.every(l => l.vis === 'glyphs'), 'the Collage wall starter stacks three copies with different presets');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

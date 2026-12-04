@@ -4671,5 +4671,181 @@ vec3 image(vec2 p){
   return clamp(nt < .5 ? .5 + d : nt < 1.5 ? max(d, 0.) : 1. + min(d, 0.), 0., 1.);
 }`
 },
+glyphs: {
+  name:'Collage glyphs', kind:'2d', bg:true,
+  params:[
+    ['symbols','Symbol scatter',0,1,.01,.8], ['symSet','Symbols: all · eyes · targets · plus & rings · squares · eyeballs',0,5,1,0,I],
+    ['symDensity','Symbols across the frame',4,60,.5,22], ['symFill','Symbol fill (share of cells)',0,1,.01,.45],
+    ['symSize','Symbol size',.1,1,.01,.55], ['symJitter','Layout: rows → scattered',0,1,.01,.3],
+    ['flicker','Flicker (share changing each step)',0,1,.01,.3], ['flickerSteps','Flicker steps / loop',1,96,1,24,I],
+    ['panels','Pixel panels',0,8,1,4,I], ['panelShape','Panels: rectangles · crosses · arches · a full wall',0,3,1,0,I], ['panelSize','Panel size',.05,.6,.005,.22], ['pixel','Panel pixel size',.002,.03,.0005,.007],
+    ['panelSteps','Panel redraws / loop (0 = still)',0,48,1,6,I], ['panelPos','Panel colour (palette pos)',0,1,.005,.6],
+    ['eyes','Radiant eyes',0,6,1,3,I], ['eyeCentre','Radiant centre: eye · eyeball · none (sunburst)',0,2,1,0,I], ['eyeSize','Eye size',.05,.5,.005,.16], ['rays','Halo rays',12,96,1,48,I], ['rayLen','Ray length',.1,1.5,.01,.6],
+    ['blink','Blink',0,1,.01,.6], ['blinkCycles','Blinks / loop',1,8,1,2,I], ['look','Look around',0,1,.01,.5], ['lookCycles','Glances / loop',1,8,1,1,I],
+    ['spin','Halo turns / loop',-4,4,1,0,I], ['irisPos','Iris colour (palette pos)',0,1,.005,.55], ['goldPos','Halo colour (palette pos)',0,1,.005,.15],
+    ['boil','Boil (jitter)',0,1,.01,.3], ['boilSteps','Boil steps / loop',1,96,1,36,I],
+    ['ink','Ink darkness',0,1,.01,.9], ['colSpan','Colour span',0,1,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{symbols:'Shape', symSet:'Shape', symDensity:'Shape', symFill:'Shape', symSize:'Shape', symJitter:'Layout', flicker:'Animation', flickerSteps:'Animation',
+    panels:'Shape', panelShape:'Shape', panelSize:'Shape', pixel:'Shape', panelSteps:'Animation', panelPos:'Colour & shading',
+    eyes:'Shape', eyeCentre:'Shape', eyeSize:'Shape', rays:'Shape', rayLen:'Shape', blink:'Animation', blinkCycles:'Animation', look:'Animation', lookCycles:'Animation', spin:'Animation',
+    irisPos:'Colour & shading', goldPos:'Colour & shading', boil:'Animation', boilSteps:'Animation', ink:'Colour & shading', colSpan:'Colour & shading'},
+  glsl: `
+// Collage glyphs: the small parts of a dense digital collage, over an optional transparent
+// background, each with its own amount so copies with different presets can be stacked:
+//   symbol scatter: tiny eyes, crosshair targets, plus signs, rings, squares and eyeballs in loose rows,
+//     some changing each step (flicker);
+//   pixel panels: rectangles, crosses, arches or a whole wall of neon pixel-art circuitry (boxes, blocks and traces in 4×4-pixel
+//     blocks) that redraw every few steps;
+//   radiant eyes: an almond eye (two circles' lens) with iris, pupil and highlight, blinking and
+//     glancing, or an eyeball, or nothing (a bare sunburst), in a halo of tapered spikes and a
+//     hatched ring.
+// Everything boils: jitters to a new spot each step, like stop-motion.
+// Seamless: flicker, redraws and boil step a whole number of times per loop; blinks, glances and
+// halo turns are whole cycles.
+bool glPanelIn(float sh, vec2 q, vec2 hs){       // inside a panel: rectangle, cross, arch (a full wall is a big rectangle)
+  if(sh < .5 || sh > 2.5) return abs(q.x) <= hs.x && abs(q.y) <= hs.y;
+  if(sh < 1.5) return (abs(q.x) <= hs.x*.32 && abs(q.y) <= hs.y) || (abs(q.y - hs.y*.4) <= hs.y*.14 && abs(q.x) <= hs.x);
+  return abs(q.x) <= hs.x && (q.y <= hs.y - hs.x ? q.y >= -hs.y : length(q - vec2(0., hs.y - hs.x)) <= hs.x);
+}
+vec3 glInk(){ return mix(vec3(.4), vec3(.02), u_ink); }
+vec2 glJit(vec3 seed, float st){ return (hash33(vec3(seed.xy + st*1.731, seed.z)).xy - .5)*u_boil; }
+// one symbol in a unit cell (u from −.5 to .5): ink, accent and white coverage
+vec3 glSym(float k, vec2 u, float s, float aa){
+  float w = .055*s, r = length(u);
+  float line = 0., acc = 0., wh = 0.;
+  if(k < .5){                                     // eye
+    float e = length(u/vec2(1., .48)) - .42*s;
+    line = 1. - smoothstep(w*.7 - aa, w*.7 + aa, abs(e));
+    acc = 1. - smoothstep(.13*s - aa, .13*s + aa, r);
+    line = max(line, 1. - smoothstep(.05*s - aa, .05*s + aa, r));
+  } else if(k < 1.5){                             // crosshair target
+    float ring = 1. - smoothstep(w - aa, w + aa, abs(r - .32*s));
+    float cr = max(1. - smoothstep(w*.8 - aa, w*.8 + aa, abs(u.x)), 1. - smoothstep(w*.8 - aa, w*.8 + aa, abs(u.y)))*step(r, .46*s);
+    acc = max(ring, cr);
+  } else if(k < 2.5){                             // plus
+    float b = max(abs(u.x), abs(u.y));
+    line = max(1. - smoothstep(w - aa, w + aa, abs(u.x)), 1. - smoothstep(w - aa, w + aa, abs(u.y)))*(1. - smoothstep(.36*s - aa, .36*s + aa, b));
+  } else if(k < 3.5){                             // ring
+    acc = 1. - smoothstep(w*1.4 - aa, w*1.4 + aa, abs(r - .26*s));
+  } else if(k < 4.5){                             // square, outlined
+    float b = max(abs(u.x), abs(u.y)) - .24*s;
+    acc = 1. - smoothstep(-aa, aa, b);
+    line = 1. - smoothstep(w*.6 - aa, w*.6 + aa, abs(b));
+  } else {                                        // eyeball: white ball, coloured iris, pupil
+    float rb = .36*s; vec2 ui = u - vec2(.05, .03)*s;
+    wh = 1. - smoothstep(rb - aa, rb + aa, r);
+    acc = 1. - smoothstep(.19*s - aa, .19*s + aa, length(ui));
+    line = max(1. - smoothstep(.08*s - aa, .08*s + aa, length(ui)), (1. - smoothstep(w*.5 - aa, w*.5 + aa, abs(r - rb))));
+  }
+  return vec3(line, acc, wh);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float bst = floor(uPhase*floor(u_boilSteps + .5));
+  vec3 col = background(gl_FragCoord.xy/uRes), ink = glInk();
+  // pixel panels (at the back): rectangles, crosses, arches, or one wall filling the frame
+  float psh = floor(u_panelShape + .5), wall = step(2.5, psh);
+  float NP = wall > .5 ? 1. : floor(u_panels + .5), pst = floor(uPhase*floor(u_panelSteps + .5));
+  for(int i = 0; i < 8; i++){
+    float fi = float(i); if(fi >= NP) break;
+    vec3 h = hash33(vec3(fi, 3.1, 7.7));
+    vec2 c = wall > .5 ? vec2(0.) : (h.xy*2. - 1.)*vec2(asp*.85, .85) + glJit(vec3(fi, 1., 2.), bst)*.02;
+    vec2 hs = wall > .5 ? vec2(asp, 1.)*1.01 : vec2(.35 + .45*h.z, 1.)*u_panelSize*vec2(psh > .5 && psh < 1.5 ? 1. : .7, 1.);
+    vec2 q = p - c;
+    if(!glPanelIn(psh, q, hs)) continue;
+    vec2 g = floor((q + hs)/u_pixel), G = floor(2.*hs/u_pixel);
+    vec3 pc = pal(off + u_panelPos + .5 + h.x*.2*u_colSpan)*.5;
+    vec2 bc = floor(g/4.), bl = mod(g, 4.);
+    vec3 hb = hash33(vec3(bc + fi*31., pst + 11.));
+    float ty = floor(hb.x*5.), lit = 0.;
+    if(ty < .5) lit = (bl.x < .5 || bl.y < .5 || bl.x > 2.5 || bl.y > 2.5) ? 1. : 0.;           // outlined box
+    else if(ty < 1.5) lit = (bl.x > .5 && bl.x < 2.5 && bl.y > .5 && bl.y < 2.5) ? 0. : 1.;     // block with a hole
+    else if(ty < 2.5) lit = abs(bl.y - 1.) < .5 ? 1. : 0.;                                      // trace across
+    else if(ty < 3.5) lit = abs(bl.x - 1.) < .5 ? 1. : 0.;                                      // trace down
+    if(lit > .5) pc = pal(off + u_panelPos + hb.y*.5*u_colSpan);
+    vec2 ps = vec2(u_pixel, 0.);
+    if(wall < .5 && (!glPanelIn(psh, q + ps.xy, hs) || !glPanelIn(psh, q - ps.xy, hs) || !glPanelIn(psh, q + ps.yx, hs) || !glPanelIn(psh, q - ps.yx, hs))) pc = ink;   // the panel's border
+    col = pc;
+  }
+  // radiant eyes
+  float NE = floor(u_eyes + .5), n = floor(u_rays + .5);
+  for(int i = 0; i < 6; i++){
+    float fi = float(i); if(fi >= NE) break;
+    vec3 h = hash33(vec3(fi, 9.3, 1.7));
+    float R = u_eyeSize*(.7 + .6*h.z);
+    vec2 c = (NE < 1.5 ? vec2(0.) : (h.xy*2. - 1.)*vec2(asp*.8, .8)) + glJit(vec3(fi, 5., 6.), bst)*R*.12;   // a lone one sits in the middle
+    vec2 q = p - c; float r = length(q);
+    if(r > R*(1.05 + u_rayLen)) continue;
+    vec3 gold = pal(off + u_goldPos + h.x*.1*u_colSpan);
+    // halo: tapered spikes, alternately ink and gold
+    float a = atan(q.y, q.x) + T*floor(u_spin + .5), j = floor(a/TAU*n + .5), jj = mod(j, n), hj = hash11(jj + fi*13.1);
+    float r0 = R*.9, r1 = R*(1. + u_rayLen*(.35 + .65*hj)), t = (r - r0)/(r1 - r0);
+    float da = (a - j*TAU/n)*r, wd = R*.05*(1. - t);
+    if(t > 0. && t < 1.) col = mix(col, mod(jj, 2.) < .5 ? ink : gold, 1. - smoothstep(wd - px, wd + px, abs(da)));
+    // hatched ring
+    if(r > R*.76 && r < R*.92){
+      float hl = abs(fract(a*n*2./TAU) - .5)*r*TAU/(n*2.);
+      col = mix(gold, ink, 1. - smoothstep(R*.006, R*.006 + px, hl));
+      col = mix(col, ink, 1. - smoothstep(R*.012, R*.012 + px, min(abs(r - R*.76), abs(r - R*.92))));
+    }
+    float ec = floor(u_eyeCentre + .5);
+    if(ec > 1.5) continue;                        // a sunburst with no eye
+    if(ec > .5){                                  // an eyeball
+      float lc = floor(u_lookCycles + .5);
+      vec2 lo = u_look*.2*R*vec2(cos(T*lc + h.y*TAU), .5*sin(2.*T*lc + h.z*TAU));
+      float ri = length(q - lo), rb = .7*R;
+      vec3 e = vec3(.95, .94, .92);
+      e = mix(e, pal(off + u_irisPos + h.y*.15*u_colSpan), 1. - smoothstep(.34*R - px, .34*R + px, ri));
+      e = mix(e, ink, 1. - smoothstep(.13*R - px, .13*R + px, ri));
+      e = mix(e, vec3(1.), 1. - smoothstep(.05*R - px, .05*R + px, length(q - lo - vec2(-.1*R, .1*R))));
+      col = mix(col, e, 1. - smoothstep(rb - px, rb + px, r));
+      col = mix(col, ink, 1. - smoothstep(R*.02 - px, R*.02 + px, abs(r - rb)));
+      continue;
+    }
+    // the eye: a lens of two circles, opening and closing
+    float lid = 1. - u_blink*pow(max(0., cos(T*floor(u_blinkCycles + .5) + h.x*TAU)), 60.);
+    float A = .66*R, B = max(.32*R*lid, .015*R), kk = (A*A - B*B)/(2.*B), rr = B + kk;
+    float d = max(length(q - vec2(0., -kk)), length(q - vec2(0., kk))) - rr;
+    if(d < R*.04){
+      float lc = floor(u_lookCycles + .5);
+      vec2 lo = u_look*.22*R*vec2(cos(T*lc + h.y*TAU), .5*sin(2.*T*lc + h.z*TAU));
+      float ri = length(q - lo);
+      vec3 e = vec3(.95, .94, .92);
+      e = mix(e, pal(off + u_irisPos + h.y*.15*u_colSpan), 1. - smoothstep(.26*R - px, .26*R + px, ri));
+      e = mix(e, ink, (1. - smoothstep(.26*R - px, .26*R + px, ri))*smoothstep(.18*R, .26*R, ri)*.6);
+      e = mix(e, ink, 1. - smoothstep(.1*R - px, .1*R + px, ri));
+      e = mix(e, vec3(1.), 1. - smoothstep(.035*R - px, .035*R + px, length(q - lo - vec2(-.08*R, .08*R))));
+      float inside = 1. - smoothstep(-px, px, d);
+      col = mix(col, e, inside);
+      col = mix(col, ink, 1. - smoothstep(R*(.022 + .03*step(0., q.y)) - px, R*(.022 + .03*step(0., q.y)) + px, abs(d)));
+    }
+  }
+  // symbol scatter (in front)
+  if(u_symbols > 0.){
+    float ny = u_symDensity, nx = max(1., floor(ny*asp + .5)), cs = 2./ny;
+    vec2 u = (p + vec2(asp, 1.))/cs, ci = floor(u);
+    float fst = floor(uPhase*floor(u_flickerSteps + .5));
+    for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){
+      vec2 c = ci + vec2(float(i), float(j));
+      float sd = hash13(vec3(c, fst + 3.)) < u_flicker ? fst + 1. : 0.;   // this step's flickering cells re-roll
+      vec3 h = hash33(vec3(c, sd + 17.));
+      if(h.z > u_symFill) continue;
+      vec3 h2 = hash33(vec3(c + 5.3, sd + 2.));
+      vec2 cp = c + .5 + (h2.xy - .5)*.7*u_symJitter + glJit(vec3(c, 4.), bst)*.15;
+      vec2 lu = u - cp;
+      if(max(abs(lu.x), abs(lu.y)) > .5) continue;
+      float set = floor(u_symSet + .5);
+      float k = set < .5 ? floor(h.x*6.) : set < 1.5 ? 0. : set < 2.5 ? 1. : set < 3.5 ? 2. + step(.5, h.x) : set < 4.5 ? 4. : 5.;
+      vec3 cov = glSym(k, lu, u_symSize*(.7 + .5*h2.z), px/cs);
+      col = mix(col, vec3(.96, .95, .93), cov.z*u_symbols);
+      col = mix(col, pal(off + h.y*u_colSpan), cov.y*u_symbols);
+      col = mix(col, ink, cov.x*u_symbols);
+    }
+  }
+  return col;
+}`
+},
 };
 

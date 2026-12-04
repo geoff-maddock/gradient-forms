@@ -155,6 +155,10 @@ const SCENE_DEFS = [
   {name:'Arcade CRT', layers:[
     {vis:'retroGrid', preset:0, ...BOTTOM},
     {vis:'texture', preset:2, blend:4, key:0}]},
+  {name:'Collage wall', layers:[
+    {vis:'glyphs', preset:2, ...BOTTOM},
+    {vis:'glyphs', preset:3, blend:0, key:0},
+    {vis:'glyphs', preset:1, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

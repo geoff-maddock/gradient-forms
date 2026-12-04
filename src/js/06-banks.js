@@ -417,6 +417,13 @@ const VARIANTS = {
     {n:'Halftone print', p:{grain:.15, scratches:0, leaks:0, vignette:.2, halftone:.8, dotScale:7, dotSize:.55}},
     {n:'Vignette only', p:{neutral:2, grain:.1, scratches:0, leaks:0, vignette:.75, vigSize:.95}},
   ],
+  glyphs:[
+    {n:'Eyeball swarm', p:{symbols:1, symSet:5, symDensity:34, symFill:.7, symSize:.8, symJitter:.6, panels:0, eyes:0}, bg:'clear'},
+    {n:'Circuit wall', p:{symbols:0, panelShape:3, pixel:.006, panelSteps:8, eyes:0}},
+    {n:'Sunburst', p:{symbols:0, panels:0, eyes:1, eyeCentre:2, eyeSize:.42, rays:72, rayLen:1.2, boil:.15}, pal:['#c9a227','#f2d16b','#8a6a12','#e8c547'], bg:'clear'},
+    {n:'Circuit crosses', p:{panelShape:1, panels:3, panelSize:.45, symbols:.5, symSet:2, eyes:0}},
+    {n:'Radiant eyes', p:{eyes:5, eyeSize:.14, symbols:.4, symSet:3, panels:0, look:.8, lookCycles:2}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
