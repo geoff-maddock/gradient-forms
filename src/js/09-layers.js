@@ -149,6 +149,12 @@ const SCENE_DEFS = [
   {name:'Dust in the nave', layers:[
     {vis:'gyroid', preset:0, ...BOTTOM},
     {vis:'particles', preset:5, blend:2, key:0}]},
+  {name:'Old film', layers:[
+    {vis:'flower', preset:0, ...BOTTOM},
+    {vis:'texture', preset:1, blend:5, key:0}]},
+  {name:'Arcade CRT', layers:[
+    {vis:'retroGrid', preset:0, ...BOTTOM},
+    {vis:'texture', preset:2, blend:4, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];

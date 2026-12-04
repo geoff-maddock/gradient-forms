@@ -4573,5 +4573,103 @@ vec3 image(vec2 p){
   return bg + col*u_bright;
 }`
 },
+texture: {
+  name:'Texture overlays', kind:'2d',
+  params:[
+    ['neutral','Neutral: grey (overlay, soft light) · black (screen, add) · white (multiply)',0,2,1,0,I],
+    ['grain','Film grain',0,1,.01,.35], ['grainSize','Grain size (pixels)',1,8,.1,1.5], ['grainColour','Grain colour',0,1,.01,0],
+    ['grainSteps','Grain frames / loop',1,240,1,96,I],
+    ['scratches','Scratches & dust',0,1,.01,.3], ['scratchSteps','Scratch changes / loop',1,96,1,24,I],
+    ['leaks','Light leaks',0,1,.01,.4], ['leakCount','Leaks',1,4,1,2,I], ['leakSize','Leak size',.2,2,.01,.8],
+    ['leakCycles','Leak drift cycles / loop',1,6,1,1,I], ['leakPos','Leak colour (palette pos)',0,1,.005,.1], ['leakSpread','Leak colour spread',0,1,.01,.3],
+    ['vignette','Vignette',0,1,.01,.4], ['vigSize','Vignette size',.3,2,.01,1.1], ['vigSoft','Vignette softness',.05,1.5,.01,.7], ['vigRound','Vignette roundness',0,1,.01,.6],
+    ['scanlines','Scanlines',0,1,.01,0], ['lines','Scanline count',60,1200,10,360],
+    ['mask','Aperture mask',0,1,.01,0], ['maskType','Mask: aperture grille · slot mask · shadow mask',0,2,1,0,I], ['maskScale','Mask scale (pixels)',1,8,.1,3],
+    ['roll','Roll bar',0,1,.01,0], ['rollPasses','Roll passes / loop',1,8,1,1,I], ['flicker','Flicker',0,1,.01,0],
+    ['halftone','Halftone screen',0,1,.01,0], ['dotScale','Halftone cell (pixels)',3,40,.5,8], ['dotAngle','Halftone angle',-3.14,3.14,.01,.785],
+    ['dotSize','Dot size',0,1,.01,.5], ['dotGrit','Dot size noise',0,1,.01,.3],
+    ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{neutral:'Colour & shading', grain:'Shape', grainSize:'Shape', grainColour:'Colour & shading', grainSteps:'Animation',
+    scratches:'Shape', scratchSteps:'Animation', leaks:'Glow & effects', leakCount:'Glow & effects', leakSize:'Glow & effects', leakCycles:'Animation',
+    leakPos:'Colour & shading', leakSpread:'Colour & shading', vignette:'Glow & effects', vigSize:'Glow & effects', vigSoft:'Glow & effects', vigRound:'Glow & effects',
+    scanlines:'Layout', lines:'Layout', mask:'Layout', maskType:'Layout', maskScale:'Layout', roll:'Animation', rollPasses:'Animation', flicker:'Animation',
+    halftone:'Shape', dotScale:'Shape', dotAngle:'Shape', dotSize:'Shape', dotGrit:'Shape', flow:'Colour & shading'},
+  glsl: `
+// Texture overlays: finishing textures for the top of a stack, meant for the Overlay, Soft light,
+// Screen or Multiply blend. Each texture adds a signed amount of light (+) or shade (−): film grain,
+// scratches and dust, light leaks (soft colour blooms), a vignette, CRT scanlines, an aperture mask
+// and a rolling bar, and a halftone screen. Neutral picks what "no change" is: mid-grey for Overlay
+// and Soft light (both directions show), black for Screen and Add (only the light), white for
+// Multiply (only the shade). Pixel sizes are measured at 1080p, so the texture looks alike at any size.
+// Seamless: grain, scratches and flicker step a whole number of frames per loop; leaks drift on
+// closed paths and the roll bar passes a whole number of times.
+vec3 image(vec2 p){
+  float asp = uRes.x/uRes.y, k1080 = 1080./uRes.y;
+  vec2 q = gl_FragCoord.xy*k1080;                 // pixels at 1080p
+  float off = uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 d = vec3(0.);                              // light (+) and shade (−)
+  // film grain: a fresh smooth noise field each step
+  float gs = floor(uPhase*floor(u_grainSteps + .5));
+  vec2 gq = q/u_grainSize;
+  float gm = vnoise3(vec3(gq, gs*17.31)) + vnoise3(vec3(gq*1.9 + 3.7, gs*17.31 + 5.)) - 1.;
+  vec3 gc = vec3(vnoise3(vec3(gq, gs*17.31 + 9.)), vnoise3(vec3(gq, gs*17.31 + 21.)), vnoise3(vec3(gq, gs*17.31 + 33.)))*2. - 1.;
+  d += u_grain*.45*mix(vec3(gm), gc, u_grainColour);
+  // scratches (thin wavering vertical lines) and dust specks, changing each step
+  float ss = floor(uPhase*floor(u_scratchSteps + .5));
+  if(u_scratches > 0.){
+    for(int k = 0; k < 4; k++){
+      float fk = float(k), h = hash11(ss*7.13 + fk*1.37);
+      if(h > .55) continue;
+      float x = hash11(ss*3.1 + fk*9.7)*1080.*asp + 6.*sin(q.y*.01 + fk*4.);
+      float y0 = hash11(ss*5.3 + fk)*1080., y1 = y0 + (.3 + .7*hash11(ss*2.9 + fk))*1080.;
+      float on = step(y0, q.y)*step(q.y, y1)*(1. - smoothstep(.6, 1.6, abs(q.x - x)));
+      d += u_scratches*(hash11(fk + ss*1.9) > .3 ? -.55 : .45)*on;
+    }
+    vec2 dc = floor(q/36.), df = fract(q/36.) - .5;
+    float dh = hash13(vec3(dc, ss*3.3));
+    if(dh < .012){ float r = .06 + .12*hash13(vec3(dc + 7., ss)); d += u_scratches*(dh < .006 ? -.6 : .4)*(1. - smoothstep(r - .03, r + .03, length(df + .25*(hash13(vec3(dc, ss + 2.)) - .5)))); }
+  }
+  // light leaks: soft colour blooms drifting on closed paths
+  float lc = floor(u_leakCycles + .5), ln = floor(u_leakCount + .5);
+  for(int k = 0; k < 4; k++){
+    float fk = float(k); if(fk >= ln) break;
+    float ph = fk*2.1 + 1.3, a = T*lc + ph;
+    vec2 c = vec2(sin(a)*asp*.85, sin(2.*a + ph*.7)*.75);
+    float g = exp(-dot(p - c, p - c)/(u_leakSize*u_leakSize))*(.75 + .25*sin(T*lc + ph*2.));
+    d += u_leaks*1.1*g*pal(off + u_leakPos + fk/max(ln, 1.)*u_leakSpread);
+  }
+  // vignette: an ellipse fitted to the frame, rounder toward a circle
+  vec2 vq = mix(p/vec2(asp, 1.), p, u_vigRound);
+  d -= u_vignette*smoothstep(u_vigSize - u_vigSoft*.5, u_vigSize + u_vigSoft*.5, length(vq));
+  // CRT: scanlines (fading out before they'd moiré), an aperture mask, a rolling bar and flicker
+  if(u_scanlines > 0.){
+    float per = uRes.y/u_lines, fade = smoothstep(2., 3.5, per);
+    d -= u_scanlines*.55*fade*(.5 + .5*cos(TAU*gl_FragCoord.y/per));
+  }
+  if(u_mask > 0.){
+    float ms = u_maskScale, mt = floor(u_maskType + .5), col = floor(q.x/ms);
+    float kx = mt < 1.5 ? mod(col, 3.) : mod(col + floor(q.y/ms), 3.);
+    vec3 tri = vec3(kx < .5 ? 1. : 0., abs(kx - 1.) < .5 ? 1. : 0., kx > 1.5 ? 1. : 0.);
+    float gap = 0.;
+    if(mt > .5 && mt < 1.5){ float tc = floor(col/3.), yy = mod(q.y + mod(tc, 2.)*1.5*ms, 3.*ms); gap = step(2.4*ms, yy); }   // slot mask: staggered slots
+    d += u_mask*.5*((tri - 1./3.)*1.2 - gap*.7);
+  }
+  if(u_roll > 0.){
+    float y = gl_FragCoord.y/uRes.y - fract(uPhase*floor(u_rollPasses + .5)); y -= floor(y + .5);
+    d += u_roll*.3*exp(-y*y/.006);
+  }
+  d += u_flicker*.12*(hash11(gs*1.7 + 3.) - .5);
+  // halftone screen: dots on a rotated grid, their size jittered a little
+  if(u_halftone > 0.){
+    vec2 g = rot(u_dotAngle)*q/u_dotScale, f = fract(g) - .5;
+    float r = u_dotSize*.7*(1. + u_dotGrit*(vnoise3(vec3(floor(g)*.37, 2.)) - .5));
+    float dot_ = 1. - smoothstep(r - 1./u_dotScale, r + 1./u_dotScale, length(f));
+    d += u_halftone*(.25 - dot_*.55);
+  }
+  float nt = floor(u_neutral + .5);
+  return clamp(nt < .5 ? .5 + d : nt < 1.5 ? max(d, 0.) : 1. + min(d, 0.), 0., 1.);
+}`
+},
 };
 

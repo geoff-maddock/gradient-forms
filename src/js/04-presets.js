@@ -353,4 +353,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#9bd1ff','#ffffff','#ffd29b','#c6b5ff']},
   bg:{mode:0,c0:'#050814',c1:'#000000',shift:0,cycles:0}},
+ {name:'Film', scene:'texture',
+  p:{neutral:0,grain:.35,grainSize:1.5,grainColour:0,grainSteps:96,scratches:.3,scratchSteps:24,leaks:.35,leakCount:2,leakSize:.8,leakCycles:1,leakPos:.1,leakSpread:.3,
+     vignette:.4,vigSize:1.1,vigSoft:.7,vigRound:.6,scanlines:0,lines:360,mask:0,maskType:0,maskScale:3,roll:0,rollPasses:1,flicker:0,
+     halftone:0,dotScale:8,dotAngle:.785,dotSize:.5,dotGrit:.3,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#ff8a3d','#ffd166','#ef476f','#f78c6b']},
+  bg:{mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:0}},
 ];
