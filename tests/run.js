@@ -2539,6 +2539,22 @@ section('layer masks');
   ok(/\+b\.key > 0 \|\| \+b\.mask > 0\)/.test(fnSource('alphaExport')), 'a masked bottom layer makes transparent PNG frames (see-through outside its mask)');
 }
 
+section('mask starters');
+{
+  const masked = R.SCENE_DEFS.filter(s => s.layers.some(l => l.mask > 0));
+  ok(['Split horizon', 'Porthole'].every(n => masked.some(s => s.name === n)), 'two starter scenes show layer masks off');
+  const sh = R.SCENE_DEFS.find(s => s.name === 'Split horizon').layers;
+  ok(sh[0].mask === undefined && sh.slice(1).map(l => l.mask).join() === '1,2,3' && sh.slice(1).every(l => R.isFx(l.vis)), 'Split horizon: three effects over one base, held to the top, the bottom and a band');
+  ok(sh[1].mPos > sh[2].mPos && sh[3].mSize > sh[1].mPos - sh[2].mPos, 'Split horizon: the band covers the seam between the top and bottom effects');
+  const ph = R.SCENE_DEFS.find(s => s.name === 'Porthole').layers;
+  ok(ph[1].mask === 4 && !ph[1].mInv && ph[2].mask === 4 && ph[2].mInv === 1 && ph[2].mPos === ph[1].mPos, 'Porthole: a scene in an oval window, edges on everything outside it');
+  const look = (l) => (R.BANKS[l.vis][l.preset] || {}).name;
+  ok([sh[1], sh[2], sh[3]].map(look).join() === 'Spider web,LED wall,Glitch slices' && look(ph[2]) === 'Neon edges', 'the mask starters use the intended looks (spider web above, LED wall below, glitch slices on the band; neon edges round the porthole)');
+  const lp = fnSource('layerProps'), lfd = fnSource('layerFromDef');
+  ok(/for\(const k of LAYER_KEYS\)/.test(lp) && /newLayer\(st, layerProps\(d\)\)/.test(lfd), 'a starter\'s mask settings reach its layers');
+  ok(/\['Masks & splits', \['Split horizon', 'Porthole'\]\]/.test(script), 'the mask starters have their own group');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
