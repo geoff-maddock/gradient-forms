@@ -466,6 +466,64 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+fxSlit: {
+  name:'Slit screen', kind:'fx', section:'fx',
+  params:[
+    ['count','Slits across the frame',4,240,1,48,I], ['open','Slit opening',.05,1,.01,.7], ['soft','Edge softness',0,1,.01,.1],
+    ['angle','Angle',-1.571,1.571,.005,0], ['widthVar','Opening variation',0,1,.01,0],
+    ['mode','Shift: random · wave · sweep (lenticular) · alternate',0,3,1,1,I], ['amount','Shift amount',0,.5,.001,.05],
+    ['axis','Shift: along the slits · across them',0,1,1,0,I], ['waves','Waves across the frame',0,12,.1,1.5],
+    ['cycles','Sweep cycles / loop',-8,8,1,1,I], ['steps','Random steps / loop',1,96,1,12,I],
+    ['lens','Lens stretch (each slit magnifies its centre)',-1,1,.01,0], ['ridge','Ridge shading',0,1,.01,0],
+    ['gap','Gaps show: the picture unshifted · black · paper · palette colour',0,3,1,1,I], ['gapPos','Gap colour (palette pos)',0,1,.005,0],
+    ['mask','Window: whole frame · oval · outside an oval · band',0,3,1,0,I], ['maskSize','Window size',.1,2,.01,.7], ['maskSoft','Window softness',0,1,.01,.15],
+    ['maskX','Window X',-1.5,1.5,.005,0], ['maskY','Window Y',-1,1,.005,0],
+  ],
+  glsl: `
+// Slit screen: the layers below seen through fine parallel slits, like a lenticular print or a slit
+// screen. Each slit shows the picture shifted (along the slits or across them): at random, stepping a
+// whole number of times per loop; in a wave travelling across the slits; in a sawtooth sweep (the
+// lenticular flip); or alternately one way and the other. Every sweep runs whole cycles per loop, so the
+// loop is seamless. A lens stretch magnifies each slit's centre, ridge shading rounds each slit like a
+// lens strip, and the gaps between slits show the picture unshifted, black, paper or a palette colour.
+// A soft window (an oval, the outside of one, or a band) keeps the slits to part of the frame.
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;            // once, outside every branch
+  float asp = uRes.x/uRes.y, n = floor(u_count + .5), cs = 2.*asp/n;
+  mat2 R = rot(u_angle);
+  vec2 q = R*p;                                   // q.x runs across the slits
+  float idx = floor(q.x/cs), f = q.x/cs - idx, cx = (idx + .5)*cs;
+  vec3 h = hash33(vec3(idx, 2.7, 5.3));
+  // the slit's opening, as a fraction of its pitch, with soft edges (at least a pixel wide)
+  float w = clamp(u_open*(1. + u_widthVar*(h.x - .5)*1.6), .02, 1.), e = abs(f - .5)*2.;
+  float sd = max(u_soft*w*.5, px/cs*2.);
+  float inS = w >= 1. ? 1. : 1. - smoothstep(w - sd, w + sd, e);
+  // the shift for this slit
+  float md = floor(u_mode + .5), cy = floor(u_cycles + .5), off;
+  if(md < .5) off = (hash12(vec2(idx, floor(uPhase*floor(u_steps + .5)) + 17.)) - .5)*2.*u_amount;
+  else if(md < 1.5) off = u_amount*sin(TAU*u_waves*idx/n - T*cy);
+  else if(md < 2.5) off = u_amount*2.*(fract(idx*u_waves/n - uPhase*cy) - .5);
+  else off = u_amount*(mod(idx, 2.)*2. - 1.)*cos(T*cy);
+  vec2 sq = vec2(cx + (q.x - cx)*(1. - u_lens), q.y);
+  if(floor(u_axis + .5) < .5) sq.y += off; else sq.x += off;
+  vec3 col = src(sq*R);                           // back to the frame (R is a rotation, so q*R undoes R*q)
+  col *= mix(1., .55 + .6*sin(PI*clamp(f, 0., 1.)), u_ridge);
+  col += u_ridge*.35*pow(max(1. - abs(f - .35)*5., 0.), 3.);
+  // the gaps
+  float gm = floor(u_gap + .5);
+  vec3 gc = gm < .5 ? src(p) : gm < 1.5 ? vec3(.02) : gm < 2.5 ? vec3(.95, .93, .88) : pal(u_gapPos + uPhase*uPalCycles);
+  col = mix(gc, col, inS);
+  // the window
+  float mk = floor(u_mask + .5), m = 1.;
+  if(mk > .5){
+    vec2 c = p - vec2(u_maskX, u_maskY);
+    float d = mk < 2.5 ? length(c/vec2(.78, 1.))/u_maskSize : abs(c.y)/(u_maskSize*.5), ms = max(u_maskSoft*.5, px*2.);
+    m = 1. - smoothstep(1. - ms, 1. + ms, d);
+    if(mk > 1.5 && mk < 2.5) m = 1. - m;
+  }
+  return mix(src(p), col, m);
+}`
+},
 });
 
 // presets: one base preset each here, five variants each in 06-banks.js
@@ -487,5 +545,6 @@ vec3 image(vec2 p){
     Object.assign(FX('Outline', 'fxEdge', {mode:0, width:1.2, threshold:.12, softness:.15, glow:0, keep:.15, colPos:0, flow:0}),
       {pal:{mode:1, stops:['#0d0d0d','#ff2a6d','#05d9e8']}}),
     FX('Stop-motion boil', 'fxBoil', {mode:1, amount:.006, blockSize:.15, steps:24, hold:1, rotate:0, scale:0, mosaic:0, mosaicSize:.03, stale:.5, smear:0, smearEdge:0, smearLen:.25, smearRow:.012}),
+    FX('Slit screen', 'fxSlit', {count:48, open:.7, soft:.1, angle:0, widthVar:0, mode:1, amount:.05, axis:0, waves:1.5, cycles:1, steps:12, lens:0, ridge:0, gap:1, gapPos:0, mask:0, maskSize:.7, maskSoft:.15, maskX:0, maskY:0}),
   );
 }
