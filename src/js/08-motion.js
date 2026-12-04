@@ -516,6 +516,14 @@ const MOTION_DEFS = {
     'Roll pulse | p.roll sin 1 .2',
     'Halftone breathe | p.dotSize sin 2 .15',
   ],
+  glyphs:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04',
+    'Colour drift | p.offset ramp 1 1',
+    'Flicker swell | p.flicker sin 1 .2',
+    'Boil pulse | p.boil sin 2 .2',
+    'Ray breathe | p.rayLen sin 1 .2',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',
