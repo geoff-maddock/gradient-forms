@@ -181,6 +181,17 @@ const SCENE_DEFS = [
     {vis:'glyphs', preset:2, ...BOTTOM},
     {vis:'glyphs', preset:1, blend:0, key:0},
     {vis:'fxSlit', preset:3, blend:0, key:0}]},
+  // layer masks: three effects over one tunnel, each held to its own part of the frame
+  {name:'Split horizon', layers:[
+    {vis:'streakTunnel', preset:0, ...BOTTOM},
+    {vis:'fxWire', preset:3, blend:0, key:0, mask:1, mPos:.12, mSoft:.06},
+    {vis:'fxPixel', preset:1, blend:0, key:0, mask:2, mPos:-.12, mSoft:.06},
+    {vis:'fxRgb', preset:3, blend:0, key:0, mask:3, mPos:0, mSize:.28, mSoft:.04}]},
+  // an oval window onto a petal vortex, and neon edges on the streaks outside it
+  {name:'Porthole', layers:[
+    {vis:'streakTunnel', preset:0, ...BOTTOM},
+    {vis:'petalVortex', preset:0, blend:0, key:0, mask:4, mPos:.05, mSize:.55, mSoft:.12},
+    {vis:'fxEdge', preset:3, blend:0, key:0, mask:4, mPos:.05, mSize:.6, mSoft:.1, mInv:1}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -198,6 +209,7 @@ const STARTER_GROUPS = [
   ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Op pulse', 'Collage wall', 'Bead serpents']],
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
+  ['Masks & splits', ['Split horizon', 'Porthole']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
 let USER_GROUPS = [];
