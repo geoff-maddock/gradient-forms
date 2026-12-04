@@ -882,7 +882,7 @@ section('panel tabs');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil', `eleven effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxSlit', `twelve effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -2430,6 +2430,35 @@ section('bead coils');
   ok(BK.some(p => p.bg.mode === 2) && BK.some(p => p.p.boil > 0), 'presets show the transparent background (for stacking) and a boiling one');
   const st = R.SCENE_DEFS.find(s => s.name === 'Bead serpents');
   ok(st && st.layers[st.layers.length - 1].vis === 'beadCoils' && R.BANKS.beadCoils[st.layers[1].preset].bg.mode === 2, 'the Bead serpents starter lays clear-backed coils over a collage layer');
+}
+
+section('slit screen');
+{
+  const sc = R.SCENES.fxSlit, g = sc.glsl;
+  ok(sc.kind === 'fx' && sc.section === 'fx' && /\bsrc\(/.test(g), 'an effect layer reading the stack below');
+  for (const id of ['count', 'open', 'soft', 'angle', 'mode', 'amount', 'axis', 'cycles', 'steps', 'lens', 'ridge', 'gap', 'mask', 'maskSize']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  ok(/vec2 q = R\*p;/.test(g) && /src\(sq\*R\)/.test(g), 'slits turn with the angle, and the shifted point is turned back into the frame');
+  // a rotation's transpose undoes it: (R*p)*R === p, with R*v and v*R as GLSL computes them
+  const rot = a => [Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a)];   // column-major, as rot() builds mat2(c, s, -s, c)
+  const mv = (m, v) => [m[0] * v[0] + m[2] * v[1], m[1] * v[0] + m[3] * v[1]], vm = (v, m) => [v[0] * m[0] + v[1] * m[1], v[0] * m[2] + v[1] * m[3]];
+  ok([0, .4, 1.571, -1.2].every(a => { const v = vm(mv(rot(a), [.3, -.7]), rot(a)); return Math.abs(v[0] - .3) < 1e-12 && Math.abs(v[1] + .7) < 1e-12; }), 'turning back with q*R lands exactly where R*p started');
+  // seamless: random steps a whole number of times per loop; waves, sweeps and alternation run whole cycles
+  ok(/floor\(uPhase\*floor\(u_steps \+ \.5\)\)/.test(g), 'random shifts step a whole number of times per loop');
+  ok(/sin\(TAU\*u_waves\*idx\/n - T\*cy\)/.test(g) && /fract\(idx\*u_waves\/n - uPhase\*cy\)/.test(g) && /cos\(T\*cy\)/.test(g), 'waves, lenticular sweeps and alternation run whole cycles per loop');
+  const sweep = (idx, w, n, ph, cy) => { const x = idx * w / n - ph * cy; return x - Math.floor(x); };
+  ok([[3, 1, 36, 1], [17, 2.5, 48, -3], [40, .7, 120, 4]].every(([i, w, n, cy]) => Math.abs(sweep(i, w, n, 0, cy) - sweep(i, w, n, 1, cy)) < 1e-9), 'the lenticular sweep is where it started at the loop point');
+  ok(/vec2 sq = vec2\(cx \+ \(q\.x - cx\)\*\(1\. - u_lens\), q\.y\);/.test(g), 'the lens stretch magnifies each slit about its own centre');
+  ok(/float sd = max\(u_soft\*w\*\.5, px\/cs\*2\.\);/.test(g), 'slit edges stay at least a pixel or two soft (no shimmer from aliasing)');
+  ok(/gm < \.5 \? src\(p\) : gm < 1\.5 \? vec3\(\.02\) : gm < 2\.5 \? vec3\(\.95, \.93, \.88\) : pal\(/.test(g), 'gaps show the picture unshifted, black, paper or a palette colour');
+  ok(/return mix\(src\(p\), col, m\);/.test(g) && /if\(mk > 1\.5 && mk < 2\.5\) m = 1\. - m;/.test(g), 'outside the window the picture is untouched (and the window can be turned inside out)');
+  ok(R.BANKS.fxSlit.length === 6 && R.MOTION_DEFS.fxSlit.length === 6, 'six presets and six motion sets');
+  const B = R.BANKS.fxSlit, val = (p, k) => p.p[k] !== undefined ? p.p[k] : B[0].p[k];
+  ok([0, 1, 2, 3].every(m => B.some(p => val(p, 'mode') === m)) && [0, 1, 2, 3].every(m => B.some(p => val(p, 'gap') === m)), 'presets cover every kind of shift and every kind of gap');
+  ok(B.some(p => val(p, 'mask') === 1) && B.some(p => val(p, 'mask') === 3) && B.some(p => val(p, 'lens') > .5) && B.some(p => Math.abs(val(p, 'angle')) > 1.5), 'presets show a portrait window, a band, a lenticular stretch and horizontal blinds');
+  const st = R.SCENE_DEFS.find(s => s.name === 'Slit portrait');
+  ok(st && st.layers[st.layers.length - 1].vis === 'fxSlit' && R.BANKS.fxSlit[st.layers[st.layers.length - 1].preset].name === 'Portrait window', 'the Slit portrait starter looks at a collage through a slit window');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

@@ -428,6 +428,14 @@ const MOTION_DEFS = {
     'Smear swell | p.smear sin 1 .3',
     'Shake pulse | p.rotate swell 4 .02',
   ],
+  fxSlit:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04',
+    'Shift swell | p.amount sin 1 .03',
+    'Angle sway | p.angle sin 1 .1',
+    'Window breathe | p.maskSize sin 2 .08',
+    'Opening pulse | p.open swell 4 .2',
+  ],
   hyperbolic:[
     'Turn | m.roll ramp 1 6.2832',
     'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',

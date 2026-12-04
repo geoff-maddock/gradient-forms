@@ -340,6 +340,13 @@ const VARIANTS = {
     {n:'Bottom smears', p:{amount:.004, smear:.6, smearEdge:0, smearLen:.35}},
     {n:'Camera shake', p:{amount:.002, rotate:.015, scale:.02, steps:24}},
   ],
+  fxSlit:[
+    {n:'Lenticular print', p:{mode:2, count:36, open:1, gap:0, lens:.85, ridge:.5, amount:.15, axis:1, waves:1, cycles:1}},
+    {n:'Shutter blinds', p:{angle:1.571, mode:1, count:30, open:.55, amount:.03, waves:1, ridge:.4, gap:3, gapPos:0}, pal:['#1b1b2f','#e43f5a','#f9d342']},
+    {n:'Portrait window', p:{mask:1, maskSize:.6, maskSoft:.2, mode:0, steps:12, amount:.08, count:60, open:.8, gap:2}},
+    {n:'Paper strips', p:{count:24, open:.82, widthVar:.6, angle:.12, mode:0, steps:8, amount:.04, gap:2, soft:.05}},
+    {n:'Interlace band', p:{count:120, open:.5, gap:0, mode:3, amount:.02, cycles:4, mask:3, maskSize:.55, maskSoft:.1}},
+  ],
   hyperbolic:[
     {n:'Fish school', p:{p:6,q:4,motif:3,motifSize:.9,colourBy:2,motion:1,lineW:.015,shade:.2,motifPos:.45}, pal:['#f4a261','#e9c46a','#2a9d8f','#264653','#e76f51']},
     {n:'Star disk', p:{p:5,q:4,motif:2,motifSize:.8,colourBy:1,depthStep:.12,motion:2,lineW:.02}, pal:'vapor', bg:'black'},

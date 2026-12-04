@@ -167,6 +167,10 @@ const SCENE_DEFS = [
   {name:'Bead serpents', layers:[
     {vis:'glyphs', preset:2, ...BOTTOM},
     {vis:'beadCoils', preset:4, blend:0, key:0}]},
+  {name:'Slit portrait', layers:[
+    {vis:'glyphs', preset:2, ...BOTTOM},
+    {vis:'glyphs', preset:1, blend:0, key:0},
+    {vis:'fxSlit', preset:3, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -183,7 +187,7 @@ const STARTER_GROUPS = [
   ['Kaleido & mandalas', ['Kaleido lattice', 'Kaleido bloom flowers', 'Feeding ground', 'Julia mandala', 'Ferro bloom', 'Whirlpool sigil']],
   ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Op pulse', 'Collage wall', 'Bead serpents']],
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
-  ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage']],
+  ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
 let USER_GROUPS = [];
