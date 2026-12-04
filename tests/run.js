@@ -2396,6 +2396,42 @@ section('boil & stutter');
   ok(st && st.layers[st.layers.length - 1].vis === 'fxBoil' && st.layers.slice(0, -1).every(l => l.vis === 'glyphs'), 'the Boiling collage starter boils a stack of collage glyphs');
 }
 
+section('bead coils');
+{
+  const sc = R.SCENES.beadCoils, g = sc.glsl;
+  ok(sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, for stacking over other layers');
+  for (const id of ['coils', 'path', 'tight', 'loopSize', 'beads', 'beadSize', 'style', 'hole', 'tube', 'crawl', 'sway', 'bands', 'bandStep', 'boil']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every control sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  // seamless: beads crawl whole pairs per loop; sway, size waves and turns are whole cycles; boil steps
+  ok(/float c = 2\.\*floor\(u_crawl \+ \.5\)\*uPhase, fc = fract\(c\), fl = floor\(c\);/.test(g) && /float u = \(fk \+ fc\)\/N, m = fk - fl;/.test(g), 'beads crawl a whole number of bead pairs per loop, each keeping its own number');
+  ok(/T\*floor\(u_swayCycles \+ \.5\)/.test(g) && /T\*floor\(u_pulse \+ \.5\)/.test(g) && /rot\(T\*floor\(u_spin \+ \.5\)\)/.test(g), 'sway, size waves and turns run whole cycles per loop');
+  ok(/float bst = floor\(uPhase\*floor\(u_boilSteps \+ \.5\)\);/.test(g), 'boil steps a whole number of times per loop');
+  // a model of the crawl: at the loop point every bead slot is filled again, by a bead of the same parity
+  const slots = (crawl, N, ph) => { const c = 2 * crawl * ph, fc = c - Math.floor(c), fl = Math.floor(c), out = []; for (let k = -1; k <= N; k++) out.push([((k + fc) / N).toFixed(9), ((k - fl) % 2 + 2) % 2]); return JSON.stringify(out); };
+  ok([[2, 64], [-3, 40], [7, 96]].every(([cr, N]) => slots(cr, N, 0) === slots(cr, N, 1 - 1e-12 + 1e-12)), 'at the loop point every bead position is taken again, with beads and eyelets (or links) still alternating');
+  ok(/smoothstep\(0\., tw, uc\)\*smoothstep\(0\., tw, 1\. - uc\)/.test(g) && /float tw = max\(u_taper, 1\.5\/N\);/.test(g), 'beads shrink to nothing at both ends of a coil, so none pops in or out as they crawl');
+  // loops: the angle stepping that keeps beads evenly spaced round a prolate trochoid
+  const spacing = (A, B, ka) => { const pts = []; for (let i = 0; i <= 400; i++) { const ph = i / 400 * 2 * Math.PI, th = ph + ka * Math.sin(ph); pts.push([A * th - B * Math.sin(th), B * Math.cos(th)]); }
+    const d = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])); return Math.max(...d) / Math.min(...d); };
+  const A = .134, B = .28, ka = Math.min(Math.min(A, B) / Math.max(A, B), .9);
+  ok(spacing(A, B, 0) > 2.5 && spacing(A, B, ka) < 1.8 && [.2, .4, .6].every(k => spacing(A, B, k) >= spacing(A, B, ka) - .02), `loop beads stay much more evenly spaced, near the best this stepping can do (spacing spread ${spacing(A, B, ka).toFixed(2)}× with the stepping, ${spacing(A, B, 0).toFixed(1)}× without)`);
+  ok(/ka = min\(min\(A, B\)\/max\(A, B\), \.9\);/.test(g) && /th = ph \+ ka\*sin\(ph\), uu = u \+ ka\*sin\(ph\)\/w;/.test(g), 'the shader steps the loop angle by φ + κ sin φ');
+  // the spiral: r ∝ √u keeps beads roughly evenly spaced along an Archimedean arm
+  ok(/float s = sqrt\(u\), th = TAU\*u_tight\*s/.test(g), 'spiral arms grow with √u, so beads stay evenly spaced');
+  // drawing order: the tube segment first, then the bead before it, so the thread passes under each bead
+  ok(g.indexOf('// the tube from the last bead to this one') < g.indexOf('// the last bead, now that the tube'), 'each bead is drawn after the tube on both sides of it');
+  ok(/vec4 bcShape\(float st, float m, vec2 q, vec2 t, float R\)/.test(g) && /\/\/ a link seen face on/.test(g) && /\/\/ a link seen edge on/.test(g), 'chain links alternate face-on rings and edge-on bars along the path');
+  ok(/vec3 bcBand\(float b, float base\)/.test(g) && /float bf = depth\/bw, fb = floor\(bf\);/.test(g), 'rainbow bands step in from each edge in palette colours');
+  ok(R.BANKS.beadCoils.length === 6 && R.MOTION_DEFS.beadCoils.length === 6, 'six presets and six motion sets');
+  const BK = R.BANKS.beadCoils;
+  ok([0, 1, 2, 3].every(v => BK.some(p => p.p.path === v)) && [0, 1, 2, 3].every(v => BK.some(p => p.p.style === v)), 'presets show every path (S-curves, loops, spirals, mixed) and every bead style');
+  ok(BK.some(p => p.bg.mode === 2) && BK.some(p => p.p.boil > 0), 'presets show the transparent background (for stacking) and a boiling one');
+  const st = R.SCENE_DEFS.find(s => s.name === 'Bead serpents');
+  ok(st && st.layers[st.layers.length - 1].vis === 'beadCoils' && R.BANKS.beadCoils[st.layers[1].preset].bg.mode === 2, 'the Bead serpents starter lays clear-backed coils over a collage layer');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

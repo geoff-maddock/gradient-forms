@@ -368,4 +368,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#2f6bff','#ff4f9a','#46d16a','#ffd400','#ff7a3d','#8a4dff']},
   bg:{mode:0,c0:'#f7f4ee',c1:'#ece7df',shift:0,cycles:0}},
+ {name:'Rainbow beads', scene:'beadCoils',
+  p:{coils:3,path:0,tight:1.25,amp:.35,loopSize:.28,spread:.65,angle:.2,beads:64,beadSize:.04,style:0,hole:.45,
+     sizeVar:.25,sizeWaves:2,pulse:1,taper:.12,tube:.45,tubePos:.5,crawl:2,sway:.05,swayWaves:1.5,swayCycles:1,spin:0,
+     bands:3,bandWidth:.13,bandStep:.14,colMode:0,outline:.5,shine:.45,boil:0,boilSteps:24,ink:.9,colSpan:1,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#ff3b3b','#ff9f1c','#ffe14d','#3ddc84','#2f8cff','#9b5cff']},
+  bg:{mode:0,c0:'#f7f4ee',c1:'#ece7df',shift:0,cycles:0}},
 ];

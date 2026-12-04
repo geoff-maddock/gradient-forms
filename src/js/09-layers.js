@@ -164,6 +164,9 @@ const SCENE_DEFS = [
     {vis:'glyphs', preset:3, blend:0, key:0},
     {vis:'glyphs', preset:1, blend:0, key:0},
     {vis:'fxBoil', preset:3, blend:0, key:0}]},
+  {name:'Bead serpents', layers:[
+    {vis:'glyphs', preset:2, ...BOTTOM},
+    {vis:'beadCoils', preset:4, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -178,7 +181,7 @@ const STARTER_GROUPS = [
   ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
     'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],
   ['Kaleido & mandalas', ['Kaleido lattice', 'Kaleido bloom flowers', 'Feeding ground', 'Julia mandala', 'Ferro bloom', 'Whirlpool sigil']],
-  ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Op pulse', 'Collage wall']],
+  ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Op pulse', 'Collage wall', 'Bead serpents']],
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage']],
 ];

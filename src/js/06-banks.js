@@ -431,6 +431,13 @@ const VARIANTS = {
     {n:'Circuit crosses', p:{panelShape:1, panels:3, panelSize:.45, symbols:.5, symSet:2, eyes:0}},
     {n:'Radiant eyes', p:{eyes:5, eyeSize:.14, symbols:.4, symSet:3, panels:0, look:.8, lookCycles:2}, bg:'clear'},
   ],
+  beadCoils:[
+    {n:'Eyelet loops', p:{path:1, style:1, coils:2, beads:96, beadSize:.034, tight:1.1, loopSize:.3, hole:.55, tube:.3, bands:2, crawl:3}, bg:'clear'},
+    {n:'Spiral galaxy', p:{path:2, coils:5, beads:72, beadSize:.03, tight:1.5, amp:.45, taper:.3, spin:1, crawl:3, tube:0, sizeVar:.4}},
+    {n:'Chain links', p:{style:3, coils:2, beads:72, beadSize:.045, bands:2, bandStep:.06, shine:.75, tube:0, colMode:1, sizeVar:0}, pal:['#c9a227','#f2d16b','#8a6a12','#e8c547']},
+    {n:'Boiling worms', p:{path:3, coils:5, beads:48, beadSize:.05, tube:1.2, sizeVar:.5, boil:.6, boilSteps:12, colMode:2}, bg:'clear'},
+    {n:'Neon thread', p:{style:2, coils:4, beads:80, beadSize:.032, outline:0, shine:.2, tube:.3, bands:4, bandStep:.2}, pal:'neon', bg:'black'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
