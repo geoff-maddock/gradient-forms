@@ -2405,7 +2405,7 @@ section('bead coils');
   ok(Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every control sits in a known group');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
   // seamless: beads crawl whole pairs per loop; sway, size waves and turns are whole cycles; boil steps
-  ok(/float c = 2\.\*floor\(u_crawl \+ \.5\)\*uPhase, fc = fract\(c\), fl = floor\(c\);/.test(g) && /float u = \(fk \+ fc\)\/N, m = fk - fl;/.test(g), 'beads crawl a whole number of bead pairs per loop, each keeping its own number');
+  ok(/float c = 2\.\*floor\(u_crawl \+ \.5\)\*uPhase, fc = fract\(c\), fl = floor\(c\);/.test(g) && /u = \(fk \+ fc\)\/N; m = fk - fl;/.test(g), 'beads crawl a whole number of bead pairs per loop, each keeping its own number');
   ok(/T\*floor\(u_swayCycles \+ \.5\)/.test(g) && /T\*floor\(u_pulse \+ \.5\)/.test(g) && /rot\(T\*floor\(u_spin \+ \.5\)\)/.test(g), 'sway, size waves and turns run whole cycles per loop');
   ok(/float bst = floor\(uPhase\*floor\(u_boilSteps \+ \.5\)\);/.test(g), 'boil steps a whole number of times per loop');
   // a model of the crawl: at the loop point every bead slot is filled again, by a bead of the same parity
@@ -2419,7 +2419,7 @@ section('bead coils');
   ok(spacing(A, B, 0) > 2.5 && spacing(A, B, ka) < 1.8 && [.2, .4, .6].every(k => spacing(A, B, k) >= spacing(A, B, ka) - .02), `loop beads stay much more evenly spaced, near the best this stepping can do (spacing spread ${spacing(A, B, ka).toFixed(2)}× with the stepping, ${spacing(A, B, 0).toFixed(1)}× without)`);
   ok(/ka = min\(min\(A, B\)\/max\(A, B\), \.9\);/.test(g) && /th = ph \+ ka\*sin\(ph\), uu = u \+ ka\*sin\(ph\)\/w;/.test(g), 'the shader steps the loop angle by φ + κ sin φ');
   // the spiral: r ∝ √u keeps beads roughly evenly spaced along an Archimedean arm
-  ok(/float s = sqrt\(u\), th = TAU\*u_tight\*s/.test(g), 'spiral arms grow with √u, so beads stay evenly spaced');
+  ok(/float s = sqrt\(max\(u, 0\.\)\), th = TAU\*u_tight\*s/.test(g), 'spiral arms grow with √u, so beads stay evenly spaced (and the bead before the first stays defined)');
   // drawing order: the tube segment first, then the bead before it, so the thread passes under each bead
   ok(g.indexOf('// the tube from the last bead to this one') < g.indexOf('// the last bead, now that the tube'), 'each bead is drawn after the tube on both sides of it');
   ok(/vec4 bcShape\(float st, float m, vec2 q, vec2 t, float R\)/.test(g) && /\/\/ a link seen face on/.test(g) && /\/\/ a link seen edge on/.test(g), 'chain links alternate face-on rings and edge-on bars along the path');
@@ -2459,6 +2459,51 @@ section('slit screen');
   ok(B.some(p => val(p, 'mask') === 1) && B.some(p => val(p, 'mask') === 3) && B.some(p => val(p, 'lens') > .5) && B.some(p => Math.abs(val(p, 'angle')) > 1.5), 'presets show a portrait window, a band, a lenticular stretch and horizontal blinds');
   const st = R.SCENE_DEFS.find(s => s.name === 'Slit portrait');
   ok(st && st.layers[st.layers.length - 1].vis === 'fxSlit' && R.BANKS.fxSlit[st.layers[st.layers.length - 1].preset].name === 'Portrait window', 'the Slit portrait starter looks at a collage through a slit window');
+}
+
+section('bead coils speed');
+{
+  const g = R.SCENES.beadCoils.glsl;
+  ok(/for\(int ci = 0; ci < 13; ci\+\+\)\{\s*float k0 = float\(ci\)\*8\.; if\(k0 > N\) break;/.test(g) && /for\(int j = 0; j < 8; j\+\+\)\{\s*float fk = k0 \+ float\(j\); if\(fk > N\) break;/.test(g), 'beads are worked through in stretches of 8 (13 stretches cover the most beads, 96)');
+  ok(/if\(length\(p - bcCentre\(ty, h, fi, NC, um, asp, spin\)\) > bcReach\(ty, asp, um, \.5\*\(ub - ua\)\) \+ reach\) continue;/.test(g), 'a pixel nowhere near a stretch skips it');
+  ok(/float ua = \(k0 - 1\. \+ fc\)\/N, ub = \(min\(k0 \+ 7\., N\) \+ fc\)\/N/.test(g), 'a stretch\'s bound covers every bead it draws or runs a tube to (from the one before it to its last)');
+  ok(/vec2 P0 = bcBead\(ty, h, fi, NC, k0 - 2\./.test(g) && /vec2 P1 = bcBead\(ty, h, fi, NC, k0 - 1\./.test(g), 'a stretch starts from the two beads before it, so tubes and tangents carry over unbroken');
+  ok(/float reach = u_beadSize\*\(1\. \+ u_sizeVar\)\*max\(1\.25, \.5\*u_tube\) \+ \.6\*u_boil\*u_beadSize \+ px\*3\.;/.test(g), 'the margin covers the biggest bead, the thickest tube and the boil');
+  ok(/if\(ty < \.5\) v = length\(vec2\(2\.\*L, u_amp\*TAU\*u_tight\)\);/.test(g) && /v = length\(vec2\(\(2\.\*L \+ B\*w\)\*\(1\. \+ ka\), B\*w\*\(1\. \+ ka\) \+ u_amp\*\.5\*PI\)\);/.test(g) && /return \(\.3 \+ 1\.6\*u_amp\)\*sqrt\(1\. \+ tb\*tb\)\*max\(sm - sa, sb - sm\) \+ sw\*du;/.test(g), 'the reach comes from the top speed of each kind of path');
+  // a model of the paths and the reach: no point in a stretch (beads, and the tube between them) is ever outside it
+  const TAU = 2 * Math.PI, rnd = (() => { let x = 12345; return () => (x = (x * 16807) % 2147483647) / 2147483647; })();
+  const rot = (a, [x, y]) => [Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y];
+  let worst = 0, cases = 0;
+  for (let n = 0; n < 400; n++) {
+    const P = {tight: .25 + rnd() * 5.75, amp: rnd() * .9, loopSize: .02 + rnd() * .48, angle: rnd(), spin: Math.floor(rnd() * 9) - 4, sway: rnd() * .3, swayWaves: rnd() * 6, swayCycles: Math.floor(rnd() * 13) - 6, spread: rnd()};
+    const ty = n % 3, N = 8 + Math.floor(rnd() * 89), asp = [16 / 9, 1, 9 / 16][n % 3 === 0 ? 0 : Math.floor(rnd() * 3)], T = rnd() * TAU, fc = rnd(), h = [rnd(), rnd(), rnd()], fi = Math.floor(rnd() * 6), NC = 6;
+    const L = 1.12 * asp + .6 * P.angle + (Math.abs(P.spin) > .5 ? .6 : 0);
+    const pos = u => {
+      let p;
+      if (ty === 2) { const s = Math.sqrt(Math.max(u, 0)), th = TAU * P.tight * s + TAU * fi / NC + h[0]; p = [(.3 + 1.6 * P.amp) * s * Math.cos(th), (.3 + 1.6 * P.amp) * s * Math.sin(th)]; }
+      else {
+        if (ty === 0) p = [-L + 2 * L * u, P.amp * Math.sin(TAU * P.tight * u + h[0] * TAU)];
+        else { const w = TAU * P.tight * 4, A = 2 * L / w, B = P.loopSize, ka = Math.min(Math.min(A, B) / Math.max(A, B), .9), ph = w * u + h[0] * TAU, th = ph + ka * Math.sin(ph), uu = u + ka * Math.sin(ph) / w; p = [-L + 2 * L * uu - B * Math.sin(th), B * Math.cos(th) + P.amp * .5 * Math.sin(Math.PI * u + h[1] * TAU)]; }
+        if (fi % 2) p[0] = -p[0];
+        p = rot((h[1] - .5) * Math.PI * P.angle, p); p[1] += P.spread * (((fi + .5) / NC) * 2 - 1) * .85;
+      }
+      const w = TAU * P.swayWaves * u - T * P.swayCycles + h[2] * TAU;
+      return rot(T * P.spin, [p[0] + P.sway * .5 * Math.sin(w + 1.7), p[1] + P.sway * Math.cos(w)]);
+    };
+    const reachOf = (u0, du) => {
+      const sw = P.sway * TAU * P.swayWaves * 1.12;
+      if (ty === 2) { const sa = Math.sqrt(Math.max(u0 - du, 0)), sb = Math.sqrt(Math.max(u0 + du, 0)), sm = Math.sqrt(Math.max(u0, 0)), tb = TAU * P.tight * sb; return (.3 + 1.6 * P.amp) * Math.sqrt(1 + tb * tb) * Math.max(sm - sa, sb - sm) + sw * du; }
+      let v; if (ty === 0) v = Math.hypot(2 * L, P.amp * TAU * P.tight);
+      else { const w = TAU * P.tight * 4, A = 2 * L / w, B = P.loopSize, ka = Math.min(Math.min(A, B) / Math.max(A, B), .9); v = Math.hypot((2 * L + B * w) * (1 + ka), B * w * (1 + ka) + P.amp * .5 * Math.PI); }
+      return (v + sw) * du;
+    };
+    for (let k0 = 0; k0 <= N; k0 += 8) {
+      const ua = (k0 - 1 + fc) / N, ub = (Math.min(k0 + 7, N) + fc) / N, um = (ua + ub) / 2, C = pos(um), r = reachOf(um, (ub - ua) / 2);
+      for (let t = 0; t <= 64; t++) { const q = pos(ua + (ub - ua) * t / 64); worst = Math.max(worst, Math.hypot(q[0] - C[0], q[1] - C[1]) / Math.max(r, 1e-12)); }
+      cases++;
+    }
+  }
+  ok(worst <= 1 + 1e-9, `across ${cases} random stretches of S-curves, loops and spirals, every point stays within the reach (furthest at ${(worst * 100).toFixed(1)}% of it)`);
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
