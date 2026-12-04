@@ -2506,6 +2506,39 @@ section('bead coils speed');
   ok(worst <= 1 + 1e-9, `across ${cases} random stretches of S-curves, loops and spirals, every point stays within the reach (furthest at ${(worst * 100).toFixed(1)}% of it)`);
 }
 
+section('layer masks');
+{
+  const c = {console, I: 'int', B: 'bool'};
+  vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const LAYER_KEYS'), script.indexOf('function newLayer')) + fnSource('newLayer') + fnSource('layerProps') +
+    script.slice(script.indexOf('const LAYER_DEFAULTS'), script.indexOf(';', script.indexOf('const LAYER_DEFAULTS')) + 1) +
+    ';globalThis.K = {LAYER_KEYS, LAYER_DEFS, MASK_DETAIL, maskUses, newLayer, layerProps, LAYER_DEFAULTS};', c);
+  const K = c.K, mk = ['mask', 'mPos', 'mX', 'mSize', 'mSoft', 'mInv'];
+  ok(mk.every(k => K.LAYER_KEYS.includes(k)) && mk.every(k => K.LAYER_DEFS.some(d => d[0] === k)), 'every layer has mask settings, saved with its other settings');
+  const nl = K.newLayer({});
+  ok(K.LAYER_KEYS.every(k => k === 'on' || nl[k] === K.LAYER_DEFAULTS[k]), 'a new layer\'s settings match the defaults links and scene saves leave out (so old links load with no mask)');
+  ok(nl.mask === 0 && JSON.stringify(K.layerProps(Object.assign(nl, {mask: 4, mX: .3}))).includes('"mask":4'), 'layers start unmasked, and a mask is kept when a scene is saved');
+  const md = K.LAYER_DEFS.find(d => d[0] === 'mask');
+  ok(md[1] === 'Mask: none · top · bottom · band · oval' && md[6] === 'int' && md[3] === 4, 'mask kinds: none, top, bottom, band, oval (buttons)');
+  ok(!K.MASK_DETAIL.some(id => K.maskUses(0, id)) && K.maskUses(1, 'mPos') && !K.maskUses(1, 'mSize') && !K.maskUses(2, 'mX') && K.maskUses(3, 'mSize') && !K.maskUses(3, 'mX') && ['mPos', 'mX', 'mSize', 'mSoft', 'mInv'].every(id => K.maskUses(4, id)), 'the panel shows only the mask settings the chosen kind uses');
+  const ls = fnSource('buildLayersSection');
+  ok(/MASK_DETAIL\.includes\(d\[0\]\) && !maskUses\(Math\.round\(\+L\.mask \|\| 0\), d\[0\]\)\) continue;/.test(ls) && /d\[0\] === 'mask' \? \(\)=>\{ buildPanel\(\); saveHashSoon\(\); \}/.test(ls), 'changing the mask kind redraws the panel with its settings');
+  // the compositor
+  const comp = script.slice(script.indexOf('const COMP_FS'), script.indexOf('let compProg'));
+  ok(/float layerMask\(\)\{/.test(comp) && /float a = inside\*m\*la, mk = layerMask\(\);/.test(comp) && /a \*= mk;/.test(comp), 'the compositor multiplies the layer by its mask, for every blend mode');
+  ok(/k = mix\(1\., uBlend == 10 \? k : 1\. - k, mk\);/.test(comp), 'stencils and knockouts leave the stack alone outside their mask (transparent exports too)');
+  ok(/float s = max\(uMSoft\*\.5, 3\.\/uRes\.y\)/.test(comp), 'a hard mask edge is still anti-aliased');
+  const cl = fnSource('compositeLayer');
+  ok(/uniform1i\(loc\.uMask, Math\.round\(\+L\.mask \|\| 0\)\)/.test(cl) && /'uMask','uMPos','uMX','uMSize','uMSoft','uMInv'/.test(fnSource('getCompositor')), 'each layer hands the compositor its mask');
+  // a model of the mask, as the shader computes it (no softness)
+  const mask = (kind, x, y, P) => { if (!kind) return 1; let d; if (kind === 1) d = P.pos - y; else if (kind === 2) d = y - P.pos; else if (kind === 3) d = Math.abs(y - P.pos) - P.size * .5; else d = Math.hypot((x - P.x) / .78, y - P.pos) - P.size; const m = d < 0 ? 1 : 0; return P.inv ? 1 - m : m; };
+  const P = {pos: .2, x: .5, size: .4, inv: 0};
+  ok(mask(1, 0, .5, P) === 1 && mask(1, 0, 0, P) === 0 && mask(2, 0, 0, P) === 1 && mask(2, 0, .5, P) === 0, 'top keeps what is above the edge, bottom what is below');
+  ok(mask(3, 0, .3, P) === 1 && mask(3, 0, .5, P) === 0 && mask(4, .5, .2, P) === 1 && mask(4, -.5, .2, P) === 0 && mask(4, .5, .2, Object.assign({}, P, {inv: 1})) === 0, 'a band keeps a strip round its centre, an oval a window, and invert swaps inside and out');
+  ok(/if\(uMask == 1\) d = uMPos - p\.y;/.test(comp) && /else if\(uMask == 2\) d = p\.y - uMPos;/.test(comp) && /else if\(uMask == 3\) d = abs\(p\.y - uMPos\) - uMSize\*\.5;/.test(comp) && /else d = length\(\(p - vec2\(uMX, uMPos\)\)\/vec2\(\.78, 1\.\)\) - uMSize;/.test(comp), 'the shader computes the same mask as the model');
+  ok(/\+b\.key > 0 \|\| \+b\.mask > 0\)/.test(fnSource('alphaExport')), 'a masked bottom layer makes transparent PNG frames (see-through outside its mask)');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

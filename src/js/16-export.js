@@ -254,11 +254,11 @@ async function encodeGif(plan){
 }
 
 // what a PNG sequence of the current look keeps: transparency comes from a Transparent background,
-// on its own or on the bottom layer of a stack (a smaller or offset bottom layer leaves see-through edges too)
+// on its own or on the bottom layer of a stack (a smaller, offset or masked bottom layer leaves see-through edges too)
 function alphaExport(){
   const vis = layered() ? LAYERS.filter(l => l.on) : [{st: S, scale: 1, x: 0, y: 0, opacity: 1}];
   if(!vis.length) return {on: false, text: 'Frames are opaque.'};
-  const b = vis[0], tr = isTransparent(b.st), framed = layered() && ((+b.scale || 1) < 1 || +b.x || +b.y || (+b.opacity) < 1 || +b.key > 0);
+  const b = vis[0], tr = isTransparent(b.st), framed = layered() && ((+b.scale || 1) < 1 || +b.x || +b.y || (+b.opacity) < 1 || +b.key > 0 || +b.mask > 0);
   if(tr || framed) return {on: true, text: 'Frames keep their transparency (straight alpha), so they drop onto anything in an editor.'};
   return {on: false, text: layered() ? 'Frames are opaque: for transparency, set the bottom layer\'s Background to Transparent.' : 'Frames are opaque: for transparency, set Background to Transparent.'};
 }

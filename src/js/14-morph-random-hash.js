@@ -98,7 +98,7 @@ function randomise(){
    browser can't compress. Old '#<base64 JSON>' links still open. Looks based on one of your own
    presets are stored relative to the visualizer's first preset, so links work in any browser. */
 let hashTimer = null, hashSeq = 0;
-const LAYER_DEFAULTS = {blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0};
+const LAYER_DEFAULTS = {blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mSoft:.05, mInv:0};
 const round6 = v => typeof v === 'number' ? Number(v.toPrecision(6)) : v;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function diffFields(cur, base){
