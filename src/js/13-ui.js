@@ -197,11 +197,11 @@ function drawStrip(){
 }
 
 // library controls shared by presets, motion sets and scenes
-// two-step delete: the first click arms the button (red "Confirm" for 5 s), the second runs onConfirm
-function confirmDelete(btn, onConfirm){
+// two-step delete: the first click arms the button (red "Confirm", or a shorter label, for 5 s), the second runs onConfirm
+function confirmDelete(btn, onConfirm, armed = 'Confirm'){
   if(btn.dataset.armed === '1'){ onConfirm(); return; }
   const label = btn.textContent;   // put the button's own label back if it isn't confirmed in time
-  btn.dataset.armed = '1'; btn.textContent = 'Confirm'; btn.classList.add('danger');
+  btn.dataset.armed = '1'; btn.textContent = armed; btn.classList.add('danger');
   setTimeout(()=>{ btn.dataset.armed = ''; btn.textContent = label; btn.classList.remove('danger'); }, 5000);
 }
 const saveOnEnter = (input, button)=> input.addEventListener('keydown', e=>{ if(e.key === 'Enter') button.click(); });
