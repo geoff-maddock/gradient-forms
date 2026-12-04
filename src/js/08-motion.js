@@ -532,6 +532,14 @@ const MOTION_DEFS = {
     'Boil pulse | p.boil sin 2 .2',
     'Ray breathe | p.rayLen sin 1 .2',
   ],
+  beadCoils:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04',
+    'Colour drift | p.offset ramp 1 1',
+    'Sway swell | p.sway sin 1 .04',
+    'Size breathe | p.beadSize sin 2 .01',
+    'Band shimmer | p.bandStep sin 1 .08',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

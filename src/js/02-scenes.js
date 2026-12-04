@@ -4847,5 +4847,139 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+beadCoils: {
+  name:'Bead coils', kind:'2d', bg:true,
+  params:[
+    ['coils','Coils',1,6,1,3,I], ['path','Path: S-curves · loops · spirals · mixed',0,3,1,0,I],
+    ['tight','Coil tightness (waves · loops · turns)',.25,6,.05,1.25], ['amp','Wave height · spiral reach',0,.9,.01,.35], ['loopSize','Loop size',.02,.5,.005,.28],
+    ['spread','Coil spread',0,1,.01,.65], ['angle','Angle spread',0,1,.01,.2],
+    ['beads','Beads per coil (spacing)',8,96,1,64,I], ['beadSize','Bead size',.005,.12,.001,.04],
+    ['style','Beads: beads · eyelets · beads & eyelets · chain links',0,3,1,0,I], ['hole','Eyelet hole',.1,.85,.01,.45],
+    ['sizeVar','Size wave',0,1,.01,.25], ['sizeWaves','Size waves along a coil',0,8,.1,2], ['pulse','Size wave cycles / loop',-8,8,1,1,I],
+    ['taper','Taper at the ends',0,.5,.01,.12], ['tube','Tube thickness (0 = none)',0,1.5,.01,.45], ['tubePos','Tube colour (palette pos)',0,1,.005,.5],
+    ['crawl','Crawl (bead pairs / loop)',-12,12,1,2,I],
+    ['sway','Sway',0,.3,.005,.05], ['swayWaves','Sway waves along a coil',0,6,.1,1.5], ['swayCycles','Sway cycles / loop',-6,6,1,1,I],
+    ['spin','Turns / loop',-4,4,1,0,I],
+    ['bands','Rainbow bands',0,6,1,3,I], ['bandWidth','Band width',.04,.4,.005,.13], ['bandStep','Band colour step',-.5,.5,.005,.14],
+    ['colMode','Colour: along the coil · alternating · per coil',0,2,1,0,I],
+    ['outline','Ink outline',0,1,.01,.5], ['shine','Shine',0,1,.01,.45],
+    ['boil','Boil (jitter)',0,1,.01,0], ['boilSteps','Boil steps / loop',1,96,1,24,I],
+    ['ink','Ink darkness',0,1,.01,.9], ['colSpan','Colour span',0,1,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{coils:'Layout', path:'Shape', tight:'Shape', amp:'Shape', loopSize:'Shape', spread:'Layout', angle:'Layout',
+    beads:'Shape', beadSize:'Shape', style:'Shape', hole:'Shape', sizeVar:'Shape', sizeWaves:'Shape', pulse:'Animation', taper:'Shape',
+    tube:'Shape', tubePos:'Colour & shading', crawl:'Animation', sway:'Animation', swayWaves:'Animation', swayCycles:'Animation', spin:'Animation',
+    bands:'Colour & shading', bandWidth:'Colour & shading', bandStep:'Colour & shading', colMode:'Colour & shading',
+    outline:'Colour & shading', shine:'Colour & shading', boil:'Animation', boilSteps:'Animation', ink:'Colour & shading', colSpan:'Colour & shading'},
+  glsl: `
+// Bead coils: serpentine tubes made of chains of beads, eyelets or chain links, coiling and
+// looping across the frame (S-curves, prolate-trochoid loops, or spiral arms around the centre).
+// Each bead is banded at its edges in palette colours (rainbow bands), outlined in ink and shaded
+// like a glossy bead; an optional tube (the thread) runs through them.
+// Beads sit at even steps of the path parameter; they crawl along it by whole bead pairs per loop,
+// so at the loop point every bead is where another was (and pairs keep the beads/eyelets and links
+// alternating). The coils sway in a wave travelling along them, whole cycles per loop; size waves,
+// turns and colour flow are whole cycles too, and boil steps a whole number of times per loop.
+// Drawn back to front: coil by coil, bead by bead, so a coil that loops over itself overlaps
+// in order. Each bead is drawn one step late, once the next tube segment is down, so the
+// thread passes under it.
+vec3 bcInk(){ return mix(vec3(.4), vec3(.02), u_ink); }
+float bcType(vec3 h){ float pt = floor(u_path + .5); return pt > 2.5 ? floor(h.z*2.999) : pt; }
+vec2 bcPath(float ty, vec3 h, float fi, float NC, float u, float asp){
+  float L = 1.12*asp + .6*u_angle + (abs(floor(u_spin + .5)) > .5 ? .6 : 0.);
+  float y0 = u_spread*(((fi + .5)/NC)*2. - 1.)*.85 + (h.z - .5)*.25*u_spread;
+  vec2 P;
+  if(ty > 1.5){                                   // a spiral arm: r grows with sqrt(u), so beads stay roughly evenly spaced
+    float s = sqrt(u), th = TAU*u_tight*s + TAU*fi/NC + h.x;
+    return (.3 + 1.6*u_amp)*s*vec2(cos(th), sin(th));
+  }
+  if(ty < .5) P = vec2(mix(-L, L, u), u_amp*sin(TAU*u_tight*u + h.x*TAU));
+  else {                                          // loops: a prolate trochoid (it loops once loopSize × its turn rate beats the forward speed)
+    // its speed swings between |A − B| (round the loop's tip) and A + B; stepping the angle by
+    // φ + κ sin φ with κ = min/max of A and B evens that out, so beads don't bunch in the loops
+    float w = TAU*u_tight*4., A = 2.*L/w, B = u_loopSize, ka = min(min(A, B)/max(A, B), .9);
+    float ph = w*u + h.x*TAU, th = ph + ka*sin(ph), uu = u + ka*sin(ph)/w;
+    P = vec2(mix(-L, L, uu) - B*sin(th), B*cos(th) + u_amp*.5*sin(PI*u + h.y*TAU));
+  }
+  if(mod(fi, 2.) > .5) P.x = -P.x;                // odd coils run the other way
+  return rot((h.y - .5)*PI*u_angle)*P + vec2(0., y0);
+}
+// a bead's shape around its centre: signed distance, outward gradient, half-thickness
+vec4 bcShape(float st, float m, vec2 q, vec2 t, float R){
+  float r = max(length(q), 1e-6), odd = mod(m, 2.);
+  if(st < .5 || (st > 1.5 && st < 2.5 && odd < .5)) return vec4(r - R, q/r, R);                  // bead
+  if(st < 2.5){                                                                                   // eyelet
+    float Rm = R*(1. + u_hole)*.5, w = R*(1. - u_hole)*.5, sg = r > Rm ? 1. : -1.;
+    return vec4(abs(r - Rm) - w, sg*q/r, w);
+  }
+  vec2 n = vec2(-t.y, t.x), lq = vec2(dot(q, t), dot(q, n));                                      // chain links
+  if(odd < .5){                                   // a link seen face on: an oval ring along the path
+    float a = .45*R, b = .55*R, w = .2*R;
+    vec2 v = lq - vec2(clamp(lq.x, -a, a), 0.); float lv = max(length(v), 1e-6), sd = lv - b, sg = sd + w > 0. ? 1. : -1.;
+    vec2 g = sg*v/lv; return vec4(abs(sd + w) - w, g.x*t + g.y*n, w);
+  }
+  float a = .95*R, w = .2*R;                      // a link seen edge on: a bar
+  vec2 v = lq - vec2(clamp(lq.x, -a, a), 0.); float lv = max(length(v), 1e-6);
+  vec2 g = v/lv; return vec4(lv - w, g.x*t + g.y*n, w);
+}
+// rainbow bands in from the edge: band 0 (outermost) is furthest along the palette, the core is the base colour
+vec3 bcBand(float b, float base){ float B = floor(u_bands + .5); return pal(base + max(B - max(b, 0.), 0.)*u_bandStep); }
+vec3 bcPaint(vec4 sh, float base, float bw, float px, vec3 col){
+  float d = sh.x, depth = -d;
+  float a = 1. - smoothstep(-px, px, d);
+  if(a <= 0.) return col;
+  float bf = depth/bw, fb = floor(bf);
+  vec3 c = mix(bcBand(fb - 1., base), bcBand(fb, base), smoothstep(0., px/bw, bf - fb));
+  float ts = clamp(1. - depth/sh.w, 0., 1.);
+  vec3 n = vec3(sh.yz*ts, sqrt(max(1. - ts*ts, 0.)));
+  vec3 Ld = normalize(vec3(-.5, .6, .65));
+  c = c*mix(1., .3 + .85*max(dot(n, Ld), 0.), u_shine) + u_shine*.7*pow(max(dot(n, normalize(Ld + vec3(0., 0., 1.))), 0.), 36.);
+  float ow = u_outline*sh.w*.25 + step(.001, u_outline)*px*.6;
+  c = mix(c, bcInk(), step(.001, u_outline)*(1. - smoothstep(ow - px, ow + px, depth)));
+  return mix(col, c, a);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;            // once, outside every branch
+  float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float bst = floor(uPhase*floor(u_boilSteps + .5));
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float NC = floor(u_coils + .5), N = floor(u_beads + .5), st = floor(u_style + .5), cm = floor(u_colMode + .5);
+  float c = 2.*floor(u_crawl + .5)*uPhase, fc = fract(c), fl = floor(c);   // crawl: whole bead pairs per loop
+  float tw = max(u_taper, 1.5/N);
+  mat2 spin = rot(T*floor(u_spin + .5));
+  for(int i = 0; i < 6; i++){
+    float fi = float(i); if(fi >= NC) break;
+    vec3 h = hash33(vec3(fi, 4.3, 8.1));
+    float ty = bcType(h);
+    vec2 P0 = vec2(0.), P1 = vec2(0.); float R1 = 0., u1 = 0., m1 = 0.;
+    for(int k = -1; k <= 97; k++){
+      float fk = float(k); if(fk > N) break;
+      float u = (fk + fc)/N, m = fk - fl;           // m: the bead's own number, the same for it all the way along
+      float uc = clamp(u, 0., 1.), env = smoothstep(0., tw, uc)*smoothstep(0., tw, 1. - uc);
+      float R = u_beadSize*(1. + u_sizeVar*sin(TAU*u_sizeWaves*u - T*floor(u_pulse + .5) + h.y*TAU))*env;
+      float w = TAU*u_swayWaves*u - T*floor(u_swayCycles + .5) + h.z*TAU;
+      vec2 P = bcPath(ty, h, fi, NC, u, asp) + u_sway*vec2(.5*sin(w + 1.7), cos(w));
+      P += (hash33(vec3(fi*7. + 1., m, bst)).xy - .5)*u_boil*u_beadSize*.8;
+      P = spin*P;
+      if(fk > -.5){
+        // the tube from the last bead to this one (under the last bead, which is drawn next)
+        if(u_tube > 0. && R1 + R > 0.){
+          vec2 pa = p - P1, ba = P - P1; float hh = clamp(dot(pa, ba)/max(dot(ba, ba), 1e-9), 0., 1.);
+          vec2 v = pa - ba*hh; float lv = max(length(v), 1e-6), tr = u_tube*.5*mix(R1, R, hh);
+          if(lv < tr + px*2.) col = bcPaint(vec4(lv - tr, v/lv, max(tr, 1e-5)), off + u_tubePos + u1*.3*u_colSpan, u_bandWidth*tr*1.6 + 1e-5, px, col);
+        }
+        // the last bead, now that the tube on both sides of it is down
+        if(fk > .5 && R1 > 0. && length(p - P1) < R1*1.25 + px*2.){
+          float base = off + fi*.13 + (cm < .5 ? u1*u_colSpan : cm < 1.5 ? mod(m1, 2.)*.5*u_colSpan : h.x*u_colSpan);
+          vec2 tg = P - P0; tg = tg/max(length(tg), 1e-6);
+          col = bcPaint(bcShape(st, m1, p - P1, tg, R1), base, u_bandWidth*R1, px, col);
+        }
+      }
+      P0 = P1; P1 = P; R1 = R; u1 = u; m1 = m;
+    }
+  }
+  return col;
+}`
+},
 };
 
