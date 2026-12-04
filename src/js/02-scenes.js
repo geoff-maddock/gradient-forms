@@ -4729,7 +4729,8 @@ glyphs: {
     ['symDensity','Symbols across the frame',4,60,.5,22], ['symFill','Symbol fill (share of cells)',0,1,.01,.45],
     ['symSize','Symbol size',.1,1,.01,.55], ['symJitter','Layout: rows → scattered',0,1,.01,.3],
     ['flicker','Flicker (share changing each step)',0,1,.01,.3], ['flickerSteps','Flicker steps / loop',1,96,1,24,I],
-    ['panels','Pixel panels',0,8,1,4,I], ['panelShape','Panels: rectangles · crosses · arches · a full wall',0,3,1,0,I], ['panelSize','Panel size',.05,.6,.005,.22], ['pixel','Panel pixel size',.002,.03,.0005,.007],
+    ['panels','Pixel panels',0,12,1,4,I], ['panelShape','Panels: rectangles · crosses · arches · a full wall · chips',0,4,1,0,I], ['placement','Placement: scattered · spine',0,1,1,0,I],
+    ['panelSize','Panel size',.05,.6,.005,.22], ['pixel','Panel pixel size',.002,.03,.0005,.007],
     ['panelSteps','Panel redraws / loop (0 = still)',0,48,1,6,I], ['panelPos','Panel colour (palette pos)',0,1,.005,.6],
     ['eyes','Radiant eyes',0,6,1,3,I], ['eyeCentre','Radiant centre: eye · eyeball · none (sunburst)',0,2,1,0,I], ['eyeSize','Eye size',.05,.5,.005,.16], ['rays','Halo rays',12,96,1,48,I], ['rayLen','Ray length',.1,1.5,.01,.6],
     ['blink','Blink',0,1,.01,.6], ['blinkCycles','Blinks / loop',1,8,1,2,I], ['look','Look around',0,1,.01,.5], ['lookCycles','Glances / loop',1,8,1,1,I],
@@ -4738,7 +4739,7 @@ glyphs: {
     ['ink','Ink darkness',0,1,.01,.9], ['colSpan','Colour span',0,1,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
   groups:{symbols:'Shape', symSet:'Shape', symDensity:'Shape', symFill:'Shape', symSize:'Shape', symJitter:'Layout', flicker:'Animation', flickerSteps:'Animation',
-    panels:'Shape', panelShape:'Shape', panelSize:'Shape', pixel:'Shape', panelSteps:'Animation', panelPos:'Colour & shading',
+    panels:'Shape', panelShape:'Shape', placement:'Layout', panelSize:'Shape', pixel:'Shape', panelSteps:'Animation', panelPos:'Colour & shading',
     eyes:'Shape', eyeCentre:'Shape', eyeSize:'Shape', rays:'Shape', rayLen:'Shape', blink:'Animation', blinkCycles:'Animation', look:'Animation', lookCycles:'Animation', spin:'Animation',
     irisPos:'Colour & shading', goldPos:'Colour & shading', boil:'Animation', boilSteps:'Animation', ink:'Colour & shading', colSpan:'Colour & shading'},
   glsl: `
@@ -4747,7 +4748,8 @@ glyphs: {
 //   symbol scatter: tiny eyes, crosshair targets, plus signs, rings, squares and eyeballs in loose rows,
 //     some changing each step (flicker);
 //   pixel panels: rectangles, crosses, arches or a whole wall of neon pixel-art circuitry (boxes, blocks and traces in 4×4-pixel
-//     blocks) that redraw every few steps;
+//     blocks) that redraw every few steps, or circuit chips (a die with a grid of cells, pins on its edges and short
+//     traces off them); scattered, or down a spine: rows of a centre panel and a mirrored pair, smaller toward the ends;
 //   radiant eyes: an almond eye (two circles' lens) with iris, pupil and highlight, blinking and
 //     glancing, or an eyeball, or nothing (a bare sunburst), in a halo of tapered spikes and a
 //     hatched ring.
@@ -4797,16 +4799,59 @@ vec3 image(vec2 p){
   float bst = floor(uPhase*floor(u_boilSteps + .5));
   vec3 col = background(gl_FragCoord.xy/uRes), ink = glInk();
   // pixel panels (at the back): rectangles, crosses, arches, or one wall filling the frame
-  float psh = floor(u_panelShape + .5), wall = step(2.5, psh);
+  float psh = floor(u_panelShape + .5), wall = psh > 2.5 && psh < 3.5 ? 1. : 0., chip = step(3.5, psh);
   float NP = wall > .5 ? 1. : floor(u_panels + .5), pst = floor(uPhase*floor(u_panelSteps + .5));
-  for(int i = 0; i < 8; i++){
+  float spine = wall < .5 && floor(u_placement + .5) > .5 ? 1. : 0., rows = ceil(NP*.5);
+  for(int i = 0; i < 12; i++){
     float fi = float(i); if(fi >= NP) break;
     vec3 h = hash33(vec3(fi, 3.1, 7.7));
-    vec2 c = wall > .5 ? vec2(0.) : (h.xy*2. - 1.)*vec2(asp*.85, .85) + glJit(vec3(fi, 1., 2.), bst)*.02;
-    vec2 hs = wall > .5 ? vec2(asp, 1.)*1.01 : vec2(.35 + .45*h.z, 1.)*u_panelSize*vec2(psh > .5 && psh < 1.5 ? 1. : .7, 1.);
-    vec2 q = p - c;
+    vec2 c, hs, q;
+    if(spine > .5){
+      // spine: row r holds a centre panel (even i) and a mirrored pair beside it (odd i), top to bottom,
+      // smaller toward the ends; the boil only moves them up and down, so the pairs stay mirrored
+      float r = floor(fi*.5), yr = rows > 1. ? 1. - 2.*(r + .5)/rows : 0.;
+      vec2 hc = u_panelSize*(1. - .45*abs(yr))*vec2(.6, .5);
+      c = vec2(0., yr*.84 + glJit(vec3(fi, 1., 2.), bst).y*.02);
+      if(mod(fi, 2.) < .5){ hs = hc; q = p - c; }
+      else { hs = hc*.6; c.x = hc.x + hs.x + .03; q = vec2(abs(p.x), p.y) - c; }
+    } else {
+      c = wall > .5 ? vec2(0.) : (h.xy*2. - 1.)*vec2(asp*.85, .85) + glJit(vec3(fi, 1., 2.), bst)*.02;
+      if(chip > .5){   // scattered chips sit on a jittered grid across the frame (the panel seeds alone line up for many panels)
+        float gc = max(1., floor(sqrt(NP*asp) + .5)), gr = ceil(NP/gc);
+        vec2 cell = vec2(2.*asp/gc, 2./gr), gi = vec2(mod(fi, gc), floor(fi/gc));
+        c = vec2(-asp, 1.) + vec2(gi.x + .5, -(gi.y + .5))*cell + (hash33(vec3(fi, 8.3, 2.9)).xy - .5)*cell*.35 + glJit(vec3(fi, 1., 2.), bst)*.02;
+      }
+      hs = wall > .5 ? vec2(asp, 1.)*1.01 : chip > .5 ? vec2(.55 + .45*h.z, .55 + .45*fract(h.z*7.31))*u_panelSize*.7   // chips: squarish
+         : vec2(.35 + .45*h.z, 1.)*u_panelSize*vec2(psh > .5 && psh < 1.5 ? 1. : .7, 1.);
+      q = p - c;
+    }
     if(!glPanelIn(psh, q, hs)) continue;
     vec2 g = floor((q + hs)/u_pixel), G = floor(2.*hs/u_pixel);
+    if(chip > .5){
+      // a chip: a ring of traces (3 pixels) and pins (2) round a die with an inked edge and a grid of
+      // 2×2-pixel cells; the die, its lit cells and the trace lengths change every redraw
+      float TP = 5., ex = min(g.x, G.x - 1. - g.x), ey = min(g.y, G.y - 1. - g.y);
+      if(ex < TP || ey < TP){
+        if(ex < TP && ey < TP) continue;                               // the corners stay clear
+        bool lr = ex < TP;
+        float k = (lr ? g.y : g.x) - TP, span = (lr ? G.y : G.x) - 2.*TP, dd = TP - 1. - (lr ? ex : ey);   // slot along the edge; depth out from the die
+        float kc = abs(k - (span - 1.)*.5);                            // counted out from the edge's centre, so the chip is symmetric
+        if(mod(floor(kc), 2.) < .5 || kc > (span - 1.)*.5 - 1.) continue;   // a pin every other pixel, clear of the die's corners
+        float side = lr ? step(span*.5, k) : 2. + step(G.y*.5, g.y);   // left and right edges share their traces (a mirror image)
+        float tl = floor(hash13(vec3(floor(kc) + side*97., fi, pst + 5.))*4.);   // this pin's trace: 0 to 3 pixels
+        if(dd < 2.) col = mix(vec3(.78), pal(off + u_panelPos + .25), .2);                 // a pin
+        else if(dd - 2. < tl) col = pal(off + u_panelPos + .3 + h.y*.3*u_colSpan);        // its trace
+        continue;
+      }
+      vec2 dg = g - TP, DG = G - 2.*TP;
+      vec3 die = pal(off + u_panelPos + hash13(vec3(fi, pst, 41.))*.5*u_colSpan)*.45;
+      if(dg.x < 1. || dg.y < 1. || dg.x > DG.x - 2. || dg.y > DG.y - 2.){ col = ink; continue; }   // the die's edge
+      vec2 ig = dg - 1.; ig.x = min(ig.x, DG.x - 3. - ig.x);            // the cell grid mirrored about the die's centre line
+      vec2 cl = floor(ig/3.), w = mod(ig, 3.);
+      vec3 hc = hash33(vec3(cl + fi*17., pst + 23.));
+      col = w.x > 1.5 || w.y > 1.5 ? die : hc.x < .55 ? pal(off + u_panelPos + .5 + hc.y*.5*u_colSpan) : die*1.6;
+      continue;
+    }
     vec3 pc = pal(off + u_panelPos + .5 + h.x*.2*u_colSpan)*.5;
     vec2 bc = floor(g/4.), bl = mod(g, 4.);
     vec3 hb = hash33(vec3(bc + fi*31., pst + 11.));

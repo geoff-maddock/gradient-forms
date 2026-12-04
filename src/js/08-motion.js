@@ -533,8 +533,8 @@ const MOTION_DEFS = {
     'Halftone breathe | p.dotSize sin 2 .15',
   ],
   glyphs:[
-    'Turn | m.roll ramp 1 6.2832',
-    'Kick | m.zoom kick 4 .04',
+    'Spine breathe | p.panelSize sin 1 .04',
+    'Die colour sweep | p.panelPos ramp 1 1',
     'Colour drift | p.offset ramp 1 1',
     'Flicker swell | p.flicker sin 1 .2',
     'Boil pulse | p.boil sin 2 .2',

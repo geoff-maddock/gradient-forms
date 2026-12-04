@@ -436,8 +436,9 @@ const VARIANTS = {
     {n:'Eyeball swarm', p:{symbols:1, symSet:5, symDensity:34, symFill:.7, symSize:.8, symJitter:.6, panels:0, eyes:0}, bg:'clear'},
     {n:'Circuit wall', p:{symbols:0, panelShape:3, pixel:.006, panelSteps:8, eyes:0}},
     {n:'Sunburst', p:{symbols:0, panels:0, eyes:1, eyeCentre:2, eyeSize:.42, rays:72, rayLen:1.2, boil:.15}, pal:['#c9a227','#f2d16b','#8a6a12','#e8c547'], bg:'clear'},
-    {n:'Circuit crosses', p:{panelShape:1, panels:3, panelSize:.45, symbols:.5, symSet:2, eyes:0}},
-    {n:'Radiant eyes', p:{eyes:5, eyeSize:.14, symbols:.4, symSet:3, panels:0, look:.8, lookCycles:2}, bg:'clear'},
+    // circuit chips (#147) took the old Circuit crosses and Radiant eyes slots (no starter used them)
+    {n:'Chip wall', p:{panelShape:4, panels:12, panelSize:.3, pixel:.006, panelSteps:8, symbols:.35, symSet:2, symDensity:30, eyes:0}},
+    {n:'Chip spine', p:{panelShape:4, placement:1, panels:9, panelSize:.36, pixel:.0055, panelSteps:12, symbols:0, eyes:0, boil:.15}, bg:'clear'},
   ],
   beadCoils:[
     {n:'Eyelet loops', p:{path:1, style:1, coils:2, beads:96, beadSize:.034, tight:1.1, loopSize:.3, hole:.55, tube:.3, bands:2, crawl:3}, bg:'clear'},
