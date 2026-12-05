@@ -398,4 +398,10 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#6e0a18','#e2332b','#ffb3a1','#2f8f86','#f2e6c9','#0c1820']},
   bg:{mode:0,c0:'#12303a',c1:'#050b10',shift:0,cycles:0}},
+ {name:'Centre figure', scene:'cutout',
+  p:{x:0,y:-.1,size:.8,rot:0,flip:0,mirror:0,gap:.45,bob:0,bobCycles:1,sway:0,swayCycles:1,pivot:0,breathe:0,breatheCycles:1,spin:0,
+     shadow:.5,shadowX:.015,shadowY:-.02,shadowSoft:.4,tint:0,tintPos:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#c8102e','#2a3a8c','#e2a33b','#2f8f86','#7b2cff','#f3e3c3']},
+  bg:{mode:0,c0:'#3a3550',c1:'#0d0b14',shift:0,cycles:0}},
 ];

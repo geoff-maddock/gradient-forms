@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -2971,6 +2971,63 @@ section('flora');
   ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
   const mo = R.MOTION_DEFS.flora.join('\n');
   ok(/Breeze \| p\.sway sin 1/.test(mo) && /Curl \| p\.bend sin 2/.test(mo), 'motion sets breathe the sway and curl the fronds, whole cycles per loop');
+}
+
+section('image cut-out');
+{
+  const sc = R.SCENES.cutout, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true && sc.image === true && sc.group === 'layer', 'a 2D layer tool over an optional (transparent) background, flagged as taking a picture');
+  for (const id of ['x', 'y', 'size', 'rot', 'flip', 'mirror', 'gap', 'bob', 'bobCycles', 'sway', 'swayCycles', 'pivot', 'breathe', 'breatheCycles', 'spin', 'shadow', 'shadowX', 'shadowY', 'shadowSoft', 'tint', 'tintPos', 'flow']) ok(!!P(id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1 && !/\btexture\(/.test(g) && (g.match(/textureLod\(uImg/g) || []).length === 1, 'pixel width taken once; the picture is read with an explicit level (no derivatives inside branches)');
+  ok(/lod = max\(0\., log2\(pxI\*uImgSize\.y\)\)/.test(g) && /float pxI = px\/H/.test(g), 'the level comes from how many picture pixels fall in a screen pixel');
+  // the picture: height 1, its own aspect, centred; nothing outside it; premultiplied over what's below
+  ok(/vec2 uv = vec2\(q\.x\*uImgSize\.y\/uImgSize\.x \+ \.5, q\.y \+ \.5\);/.test(g), 'the picture keeps its own aspect, one unit tall, centred');
+  ok(/float inb = step\(0\., uv\.x\)\*step\(uv\.x, 1\.\)\*step\(0\., uv\.y\)\*step\(uv\.y, 1\.\);/.test(g), 'nothing is drawn outside the picture (clamped edge pixels would smear)');
+  ok(/return col\*\(1\. - s\.a\) \+ s\.rgb;/.test(g) && /min\(pal\([^;]*vec3\(s\.a\)\), u_tint\)/.test(g), 'premultiplied over the layer below, and the tint keeps it premultiplied');
+  ok(/if\(uImgOn < -\.5\) return vec4\(0\.\);/.test(g) && /float d = ctFigure\(q\)/.test(g), 'a stand-in figure until a picture is chosen; nothing while one decodes');
+  // seamless: only whole cycles of T; the tint flows whole palette turns
+  const Ts = (g.match(/\bT\*floor\(u_\w+/g) || []).map(t => t.slice(8)).sort();
+  ok(Ts.join() === 'u_bobCycles,u_breatheCycles,u_spin,u_swayCycles' && (g.match(/\bT\b/g) || []).length === 4, 'bob, sway, breathe and spin are the only clocks, each whole cycles per loop');
+  ok(/uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\)/.test(g), 'the tint flows whole palette turns');
+  // sway pivot, modelled: image point = pivot + R(-a)(frame point - pivot); at pivot 1 the top edge's middle never moves
+  const rot = ([x, y], a) => [Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y];
+  ok(/vec2 q = ctRot\(d\/H - pv, -a\) \+ pv;/.test(g) && /vec2 pv = vec2\(0\., \.5\*u_pivot\);/.test(g), 'the picture turns about its pivot');
+  const toFrame = (i, a, piv) => { const pv = [0, .5 * piv], r = rot([i[0] - pv[0], i[1] - pv[1]], a); return [pv[0] + r[0], pv[1] + r[1]]; };
+  const toImage = (f, a, piv) => { const pv = [0, .5 * piv], r = rot([f[0] - pv[0], f[1] - pv[1]], -a); return [pv[0] + r[0], pv[1] + r[1]]; };
+  ok([-.5, .2, .6].every(a => { const t = toFrame([0, .5], a, 1); return Math.abs(t[0]) < 1e-12 && Math.abs(t[1] - .5) < 1e-12; }), 'hanging (pivot at the top): the top edge stays put while it sways');
+  ok([-.5, .2, .6].every(a => { const t = toFrame([0, 0], a, 0); return Math.abs(t[0]) < 1e-12 && Math.abs(t[1]) < 1e-12; }), 'pivot at the centre: it turns in place');
+  ok([[.3, -.2], [-.1, .45]].every(f => { const i = toImage(toFrame(f, .4, .6), .4, .6); return Math.abs(i[0] - f[0]) < 1e-12 && Math.abs(i[1] - f[1]) < 1e-12; }), 'the shader\'s inverse mapping undoes the placement exactly');
+  // a mirrored pair: fold about the middle; the shadow's offset is taken before the fold, so one light for both copies
+  ok(/if\(u_mirror > \.5\) d\.x = abs\(d\.x\) - u_gap\*asp;/.test(g) && /vec2 ds = p - c - vec2\(u_shadowX, u_shadowY\);\s*\/\/[^\n]*\n\s*if\(u_mirror > \.5\) ds\.x = abs\(ds\.x\) - u_gap\*asp;/.test(g), 'a mirrored pair, with both shadows falling the same way');
+  // the texture: unit 3, premultiplied, flipped, mipmapped; a few kept; the data URL checked once
+  const gc = fnSource('getCutoutTex'), bc = fnSource('bindCutout');
+  ok(/UNPACK_FLIP_Y_WEBGL, true\); gl\.pixelStorei\(gl\.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true\)/.test(gc) && /UNPACK_FLIP_Y_WEBGL, false\); gl\.pixelStorei\(gl\.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false\)/.test(gc), 'uploaded premultiplied and flipped, and the unpack state put back for the other textures');
+  ok(/generateMipmap/.test(gc) && /LINEAR_MIPMAP_LINEAR/.test(gc) && /CLAMP_TO_EDGE/.test(gc) && /cutoutTex\.size > 6/.test(gc), 'mipmapped (shrinks cleanly), and only a few pictures kept on the GPU');
+  ok(/gl\.TEXTURE3/.test(bc) && /uniform1i\(loc\.uImg, 3\)/.test(bc) && /SAFE_IMAGE\.test\(url\)/.test(bc) && /uImgOn, e \? 1 : url \? -1 : 0/.test(bc), 'bound on unit 3 (clear of the other textures); only an inline image is ever loaded; loaded / decoding / absent');
+  ok(/if\(sc\.image\) bindCutout\(st, loc\);/.test(script) && /\(sc\.image \? IMAGE_LIB : ''\)/.test(fnSource('buildSource')) && /uniform sampler2D uImg;\\nuniform vec2 uImgSize;\\nuniform float uImgOn;/.test(script), 'the picture is bound and declared only for the cut-out');
+  // storage: the picture belongs to the look (links, scenes, saved layers), not to presets
+  const st = R.stateFromEntry(R.BANKS.cutout[0], 0), other = R.stateFromEntry(R.BANKS.flora[0], 0);
+  ok(st.img === '' && other.img === undefined, 'a cut-out starts with no picture (presets carry none); other visualizers have no picture field');
+  const good = 'data:image/webp;base64,UklGRiIAAABXRUJQ', clean = o => R.sanitizeState(Object.assign({scene: 'cutout', p: {}, g: {}}, o));
+  ok(clean({img: good}).img === good && clean({img: 'https://example.com/a.png'}).img === '' && clean({img: 'data:image/svg+xml;base64,PHN2Zz4='}).img === '' && clean({img: 5}).img === '', 'only an inline PNG / JPEG / WebP / GIF is kept from links and files: never a URL, an SVG or anything else');
+  ok(!('img' in R.sanitizeState({scene: 'flora', p: {}, g: {}, img: good})), 'a stray picture on another visualizer is dropped');
+  ok(/if\(st\.img\) o\.i = st\.img;/.test(fnSource('compactLook')) && /if\(typeof o\.i === 'string'\) st\.img = o\.i;/.test(fnSource('expandLook')) && /return sanitizeState\(st\);/.test(fnSource('expandLook')), 'links carry the picture, and it\'s checked on the way in');
+  ok(/if\(S && S\.scene === next\.scene && SCENES\[next\.scene\]\.image && !next\.img\) next\.img = S\.img \|\| '';/.test(fnSource('applyState')), 'choosing another cut-out preset keeps the picture');
+  const uf = fnSource('useImageFile');
+  ok(/if\(sc\.image\)\{/.test(uf) && /imageFileToDataURL\(f, CUTOUT_MAX, 'image\/webp'\)/.test(uf) && /S\.img = data;/.test(uf) && /Images work on Image cut-out and the text visualizers/.test(uf), 'a chosen or dropped image goes to the cut-out (as WebP), or a text visualizer\'s logo as before');
+  ok(/const CUTOUT_MAX = 640;/.test(script) && /cv\.toDataURL\('image\/webp', \.9\)/.test(fnSource('imageFileToDataURL')) && /k = Math\.min\(1, \(max \|\| 256\)\/Math\.max\(w, h\)\)/.test(fnSource('imageFileToDataURL')), 'pictures are capped at 640 px on the longest side (text logos stay at 256), never scaled up');
+  const ib = fnSource('buildImageSection');
+  ok(/accept="image\/\*"/.test(ib) && /S\.img = ''; buildPanel\(\); saveHash\(\);/.test(ib) && /if\(sc\.image\) buildImageSection\(\);/.test(script), 'the panel has an Image section: choose, change or remove the picture');
+  // presets and motion
+  const B = R.BANKS.cutout, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.cutout.length === 6 && sc.params.every(d => d[0] in base.p), 'six presets (the base sets every control) and six motion sets');
+  ok(B.map(b => b.name).join() === 'Centre figure,Gentle bob,Hanging sway,Urn pair,Palette tint,Spinning badge', 'the presets: a figure, bob, hanging sway, a mirrored urn pair, a palette tint and a spinning badge');
+  ok(B.filter(b => b.bg.mode === 2).length >= 4, 'most presets are on clear grounds, ready to stack');
+  const hs = B.find(b => b.name === 'Hanging sway').p, up = B.find(b => b.name === 'Urn pair').p, sb = B.find(b => b.name === 'Spinning badge').p;
+  ok(hs.pivot === 1 && hs.sway > 0 && up.mirror === 1 && up.gap > 0 && Number.isInteger(sb.spin) && sb.spin !== 0, 'hanging sway turns about the top; the urns are a mirrored pair; the badge spins whole turns');
+  ok(!/p\.(bob|sway|breathe|spin)\b/.test(R.MOTION_DEFS.cutout.join('\n')), 'motion sets move the placement, never the motion amounts themselves');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

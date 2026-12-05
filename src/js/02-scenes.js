@@ -5592,4 +5592,76 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+cutout: {
+  name:'Image cut-out', kind:'2d', group:'layer', bg:true, image:true,
+  params:[
+    ['x','Position X',-1,1,.005,0], ['y','Position Y',-1,1,.005,-.1], ['size','Height (share of the frame)',.05,2,.005,.8],
+    ['rot','Rotation',-3.1416,3.1416,.005,0], ['flip','Flip left / right',0,1,1,0,B],
+    ['mirror','Mirrored pair',0,1,1,0,B], ['gap','Pair spacing (from the middle)',0,1,.005,.45],
+    ['bob','Bob',0,.3,.001,0], ['bobCycles','Bobs / loop',1,8,1,1,I],
+    ['sway','Sway (radians)',0,.6,.005,0], ['swayCycles','Sways / loop',1,8,1,1,I], ['pivot','Sway pivot: centre to top',0,1,.01,0],
+    ['breathe','Breathe',0,.2,.001,0], ['breatheCycles','Breaths / loop',1,8,1,1,I], ['spin','Spin turns / loop',-4,4,1,0,I],
+    ['shadow','Drop shadow',0,1,.01,0], ['shadowX','Shadow offset X',-.1,.1,.001,.015], ['shadowY','Shadow offset Y',-.1,.1,.001,-.02], ['shadowSoft','Shadow softness',0,1,.01,.4],
+    ['tint','Tint toward the palette',0,1,.01,0], ['tintPos','Tint colour (palette pos)',0,1,.005,0], ['flow','Tint flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{x:'Layout', y:'Layout', size:'Layout', rot:'Layout', flip:'Layout', mirror:'Layout', gap:'Layout', pivot:'Layout',
+    bob:'Animation', bobCycles:'Animation', sway:'Animation', swayCycles:'Animation', breathe:'Animation', breatheCycles:'Animation', spin:'Animation',
+    shadow:'Glow & effects', shadowX:'Glow & effects', shadowY:'Glow & effects', shadowSoft:'Glow & effects', tint:'Colour & shading', tintPos:'Colour & shading'},
+  glsl: `
+// Image cut-out: a picture you drop in (a PNG with transparency) placed over an optional transparent
+// background, so hand-drawn figures can sit in a procedural tableau. Until one is loaded, a stand-in
+// figure shows. Position, height, rotation and a flip; a mirrored pair; gentle motion (bob, sway about
+// the centre or the top, breathe, spin); a soft drop shadow; a tint toward a palette colour.
+// The texture is premultiplied, mipmapped and its rows flipped (uv.y runs up); samples use an explicit
+// level from the pixel's size, so nothing here needs a derivative beyond the pixel width taken once.
+// Seamless: bob, sway, breathe and spin are whole cycles, and the tint flows whole palette turns.
+vec2 ctRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c*p.x - s*p.y, s*p.x + c*p.y); }
+// the stand-in: a head over a flared robe, in image units (height 1, centred)
+float ctFigure(vec2 q){
+  float head = length(q - vec2(0., .36)) - .1;
+  float w = mix(.11, .23, smoothstep(.22, -.5, q.y)), r = .07;
+  vec2 e = vec2(abs(q.x) - w + r, q.y - .22 + r);
+  float body = max(length(max(e, 0.)) + min(max(e.x, e.y), 0.) - r, -.5 - q.y);   // rounded shoulders, a flat hem
+  return smin(head, body, .07);                                                   // joined at the neck
+}
+// the picture's premultiplied colour and alpha at image coords q (soft widens it, for the shadow)
+vec4 ctLook(vec2 q, float lod, float pxI, float soft){
+  if(uImgOn > .5){
+    vec2 uv = vec2(q.x*uImgSize.y/uImgSize.x + .5, q.y + .5);
+    float inb = step(0., uv.x)*step(uv.x, 1.)*step(0., uv.y)*step(uv.y, 1.);   // nothing outside the picture (no smeared edge pixels)
+    return textureLod(uImg, uv, lod + soft*5.)*inb;
+  }
+  if(uImgOn < -.5) return vec4(0.);                                              // still decoding
+  float d = ctFigure(q), aw = pxI + soft*.08, a = clamp(.5 - d/aw, 0., 1.);
+  vec3 c = vec3(.93, .9, .84)*(.78 + .22*smoothstep(-.5, .46, q.y));
+  c = mix(c, vec3(.12), (1. - smoothstep(pxI, 2.5*pxI, abs(d)))*(1. - step(.001, soft)));   // an ink outline (not on the shadow)
+  return vec4(c*a, a);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y;
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float H = u_size*(1. + u_breathe*sin(T*floor(u_breatheCycles + .5)));
+  vec2 c = vec2(u_x*asp, u_y + u_bob*sin(T*floor(u_bobCycles + .5)));
+  float a = u_rot + u_sway*sin(T*floor(u_swayCycles + .5)) + T*floor(u_spin + .5);
+  vec2 pv = vec2(0., .5*u_pivot);               // the sway's pivot: the picture's centre, or its top edge
+  float pxI = px/H, lod = max(0., log2(pxI*uImgSize.y));
+  // frame point = pivot + R(a)(image point - pivot), so image point = pivot + R(-a)(frame point - pivot)
+  if(u_shadow > 0.){
+    vec2 ds = p - c - vec2(u_shadowX, u_shadowY);   // the same light for both copies of a pair
+    if(u_mirror > .5) ds.x = abs(ds.x) - u_gap*asp;
+    vec2 qs = ctRot(ds/H - pv, -a) + pv; if(u_flip > .5) qs.x = -qs.x;
+    col = mix(col, vec3(0.), ctLook(qs, lod, pxI, u_shadowSoft).a*u_shadow*.7);
+  }
+  vec2 d = p - c;
+  if(u_mirror > .5) d.x = abs(d.x) - u_gap*asp;     // a mirrored pair: the right copy, and the left one its mirror image
+  vec2 q = ctRot(d/H - pv, -a) + pv; if(u_flip > .5) q.x = -q.x;
+  vec4 s = ctLook(q, lod, pxI, 0.);
+  if(u_tint > 0.){
+    float l = dot(s.rgb, vec3(.299, .587, .114));
+    s.rgb = mix(s.rgb, min(pal(u_tintPos + uPhase*(floor(u_flow + .5) + uPalCycles))*l*1.5, vec3(s.a)), u_tint);   // stays premultiplied
+  }
+  return col*(1. - s.a) + s.rgb;
+}`
+},
 };

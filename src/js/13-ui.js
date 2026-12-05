@@ -278,6 +278,7 @@ function buildPanel(){
   buildBankSection();
   buildMotionSection();
   if(sc.text) buildTextSection();
+  if(sc.image) buildImageSection();
   const s1 = section('Form & motion', true);
   if(sc.params.length > 15) buildGroupedParams(s1, S.scene);
   else for(const p of sc.params) s1.appendChild(sliderRow(p, S.p, saveHashSoon));
@@ -426,7 +427,7 @@ window.addEventListener('drop', e=>{
   if(!f) return;
   e.preventDefault();
   if(/\.json$/i.test(f.name) || f.type === 'application/json') openLibraryFile(f);
-  else if(/^image\//.test(f.type)) useImageFile(f);   // a logo for the text visualizers
+  else if(/^image\//.test(f.type)) useImageFile(f);   // a picture for the image cut-out, or a logo for the text visualizers
   else showLibraryMsg(`"${f.name}" is not a .json or image file.`);
 });
 function openLibraryText(text){
@@ -586,21 +587,40 @@ function buildTextSection(){
   sec.appendChild(sliderRow(['y','Offset Y',-3,3,.01], S.text, saveHashSoon));
   if(!img){ const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Press Enter for a new line (up to 6 lines).'; words.appendChild(h); }
 }
-// an image file becomes a small PNG data URL (longest side 256 px) on the current text visualizer
-async function imageFileToDataURL(f){
+// an image file becomes a small data URL: a PNG (longest side 256 px) for the text visualizers; for the
+// image cut-out a WebP with its transparency (longest side CUTOUT_MAX), PNG where WebP can't be written
+const CUTOUT_MAX = 640;
+async function imageFileToDataURL(f, max, type){
   const url = URL.createObjectURL(f);
   try{
     const img = await new Promise((res, rej)=>{ const i = new Image(); i.onload = ()=>res(i); i.onerror = ()=>rej(new Error('not an image this browser can read')); i.src = url; });
-    const w = img.naturalWidth || 512, h = img.naturalHeight || 512, k = Math.min(1, 256/Math.max(w, h));
+    const w = img.naturalWidth || 512, h = img.naturalHeight || 512, k = Math.min(1, (max || 256)/Math.max(w, h));
     const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w*k)); cv.height = Math.max(1, Math.round(h*k));
     cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-    return cv.toDataURL('image/png');
+    return type === 'image/webp' ? cv.toDataURL('image/webp', .9) : cv.toDataURL('image/png');
   } finally { URL.revokeObjectURL(url); }
 }
 async function useImageFile(f){
-  if(!SCENES[S.scene].text){ showLibraryMsg('Images work on the text visualizers: pick one (e.g. Neon sign) and drop the image again.'); return; }
+  const sc = SCENES[S.scene];
+  if(sc.image){
+    try{ const data = await imageFileToDataURL(f, CUTOUT_MAX, 'image/webp'); cancelMorph(); S.img = data; buildPanel(); saveHash(); }
+    catch(e){ const m = document.getElementById('iMsg'); if(m) m.textContent = 'Couldn\u2019t use that file (' + e.message + ').'; }
+    return;
+  }
+  if(!sc.text){ showLibraryMsg('Images work on Image cut-out and the text visualizers: pick one (e.g. Image cut-out) and drop the image again.'); return; }
   try{ const data = await imageFileToDataURL(f); cancelMorph(); Object.assign(S.text, {useImage: 1, image: data}); buildPanel(); saveHash(); }
   catch(e){ const m = document.getElementById('tImgMsg'); if(m) m.textContent = 'Couldn\u2019t use that file (' + e.message + ').'; }
+}
+function buildImageSection(){
+  const sec = section('Image', true), has = !!S.img;
+  sec.innerHTML = `<div class="btns"><button id="iPick">${has ? 'Change image\u2026' : 'Choose image\u2026'}</button>${has ? '<button id="iClear">Remove</button>' : ''}<input type="file" id="iFile" accept="image/*" hidden></div>
+    ${has ? `<img class="tthumb" src="${esc(S.img)}" alt="Current image">` : ''}
+    <div class="hint" id="iMsg">A PNG cut-out with transparency works best; a picture on a plain ground can be keyed out with the layer's Key out controls. Drop an image on the page to load it too. It's kept with the look, its links and scenes, scaled to ${CUTOUT_MAX} px on the longest side.${has ? '' : ' Until you choose one, a stand-in figure shows.'}</div>`;
+  const file = sec.querySelector('#iFile');
+  sec.querySelector('#iPick').onclick = ()=>file.click();
+  file.onchange = async ()=>{ const f = file.files && file.files[0]; file.value = ''; if(f) await useImageFile(f); };
+  const clr = sec.querySelector('#iClear');
+  if(clr) clr.onclick = ()=>{ cancelMorph(); S.img = ''; buildPanel(); saveHash(); };
 }
 function syncTextUI(){
   const ta = document.getElementById('tStr'), fs = document.getElementById('tFont');
@@ -668,6 +688,7 @@ function buildPresetList(){
 }
 function applyState(next){
   next.aspect = S ? S.aspect : next.aspect; next.res = S ? S.res : next.res;
+  if(S && S.scene === next.scene && SCENES[next.scene].image && !next.img) next.img = S.img || '';   // another preset keeps the picture
   if(!next.mo){
     if(S && S.mo && S.scene === next.scene) next.mo = S.mo;
     else { next.mo = motionFromSet(next.scene, 0, !!(S && S.mo && S.mo.on)); moFade = null; }

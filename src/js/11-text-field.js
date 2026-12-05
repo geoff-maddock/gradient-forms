@@ -167,3 +167,36 @@ function bindText(st, loc){
   const ar = viewW()/viewH();
   if(loc.uTextFit) gl.uniform1f(loc.uTextFit, Math.min(.88*ar/(T.ink[0]/2), .62/(T.ink[1]/2)));
 }
+
+/* the image cut-out (#125): its picture as an RGBA texture on unit 3, premultiplied (so filtering doesn't
+   fringe the edges), mipmapped (so it shrinks cleanly) and flipped (uv.y runs up). A few are kept. */
+const cutoutTex = new Map();
+let cutoutOk = '';   // the last picture that passed the data-URL check (checked once, not every frame)
+function getCutoutTex(url){
+  let e = cutoutTex.get(url);
+  if(e){ cutoutTex.delete(url); cutoutTex.set(url, e); return e; }
+  const img = getImage(url); if(!img) return null;
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  e = {tex, w: img.naturalWidth || 1, h: img.naturalHeight || 1};
+  cutoutTex.set(url, e);
+  while(cutoutTex.size > 6){ const [k, v] = cutoutTex.entries().next().value; gl.deleteTexture(v.tex); cutoutTex.delete(k); }
+  return e;
+}
+function bindCutout(st, loc){
+  let url = typeof st.img === 'string' ? st.img : '';
+  if(url && url !== cutoutOk){ if(SAFE_IMAGE.test(url)) cutoutOk = url; else url = ''; }
+  const e = url ? getCutoutTex(url) : null;
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, e ? e.tex : null); gl.activeTexture(gl.TEXTURE0);
+  if(loc.uImg) gl.uniform1i(loc.uImg, 3);
+  if(loc.uImgSize) gl.uniform2f(loc.uImgSize, e ? e.w : 512, e ? e.h : 512);
+  if(loc.uImgOn) gl.uniform1f(loc.uImgOn, e ? 1 : url ? -1 : 0);
+}

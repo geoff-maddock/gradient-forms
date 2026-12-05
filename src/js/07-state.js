@@ -51,7 +51,7 @@ function stateFromPreset(i){ return stateFromEntry(PRESETS[i], 0); }
 function stateFromEntry(pr, bankIdx){
   const pal = Object.assign({mode:0, a:[.5,.5,.5], b:[.5,.5,.5], c:[1,1,1], d:[0,.33,.67], stops:['#ff0000','#00ff00','#0000ff']}, clone(pr.pal));
   const txt = SCENES[pr.scene].text ? Object.assign({}, TEXT_DEFAULT, clone(pr.txt || {})) : undefined;
-  return { bank:bankIdx, scene:pr.scene, text:txt,
+  return { bank:bankIdx, scene:pr.scene, text:txt, img:SCENES[pr.scene].image ? '' : undefined,   // a cut-out's picture belongs to the look, not the preset
     p:Object.assign(defaultsFor(pr.scene), clone(pr.p)),
     g:Object.assign(globalDefaults(), clone(pr.g)),
     pal, bg:Object.assign({mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:1}, clone(pr.bg)),

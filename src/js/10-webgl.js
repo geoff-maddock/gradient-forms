@@ -25,9 +25,11 @@ function initGLResources(){
 const bindQuad = ()=> gl.bindVertexArray(quadVAO);
 if(gl) initGLResources();
 
+// the image cut-out's picture (unit 3): its size in pixels, and whether it's loaded (1), decoding (-1) or absent (0: the stand-in)
+const IMAGE_LIB = '\nuniform sampler2D uImg;\nuniform vec2 uImgSize;\nuniform float uImgOn;\n';
 function buildSource(id){
   const sc = SCENES[id];
-  const uni = sc.params.map(p=>`uniform float u_${p[0]};`).join('\n') + (sc.text ? TEXT_LIB : '');
+  const uni = sc.params.map(p=>`uniform float u_${p[0]};`).join('\n') + (sc.text ? TEXT_LIB : '') + (sc.image ? IMAGE_LIB : '');
   if(sc.kind==='2d') return PRELUDE + uni + '\n' + sc.glsl + MAIN2D;
   if(sc.kind==='fx') return PRELUDE + uni + FX_LIB + '\n' + sc.glsl + MAIN2D;   // effect layers (05b-effects.js) read the stack below
   return PRELUDE + uni + `\n#define MAX_STEPS ${sc.steps}\n#define STEP ${sc.step.toFixed(3)}\n` + sc.glsl + MAIN3D;

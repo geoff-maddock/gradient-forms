@@ -476,6 +476,13 @@ const VARIANTS = {
     {n:'Hanging fronds', p:{kind:1, count:5, place:2, spread:.85, lean:.25, size:.7, sizeVar:.4, bend:.35, leaves:18, leafLen:.22, sway:.55}, pal:['#2b5d34','#5fbf55','#c8f08a','#1e3b22','#eef7d8','#0a140c'], bg:'clear'},
     {n:'Coral ring', p:{count:10, arc:1, spread:.16, size:.3, depth:5, branchAngle:.42, thick:.045, swayVar:1, plantStep:.1667}, pal:['#e2332b','#ff8a5c','#ffb3a1','#2f8f86','#f2e6c9','#c2185b'], bg:'clear'},
   ],
+  cutout:[
+    {n:'Gentle bob', p:{bob:.03, breathe:.012, breatheCycles:2}, bg:'clear'},
+    {n:'Hanging sway', p:{y:.5, size:.6, pivot:1, sway:.18, shadow:.35}, bg:'clear'},
+    {n:'Urn pair', p:{mirror:1, gap:.62, y:-.55, size:.42, tint:.55, tintPos:.3333, shadow:.6}, bg:'clear'},
+    {n:'Palette tint', p:{tint:.8, tintPos:0, flow:1, breathe:.03}},
+    {n:'Spinning badge', p:{y:0, size:.5, spin:1, shadow:.4, shadowSoft:.6}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
