@@ -556,6 +556,14 @@ const MOTION_DEFS = {
     'Kick | m.zoom kick 4 .04',
     'Horizon sway | p.vanish sin 1 .1',
   ],
+  arcadeConsole:[
+    'Orb pulse | p.orbSize sin 2 .03',
+    'Swirl breathe | p.twist sin 1 2',
+    'Colour drift | p.offset ramp 1 1',
+    'Kick | m.zoom kick 4 .03',
+    'Meter surge | p.meterH sin 2 .008',
+    'Glint swell | p.glint sin 1 .3',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',
