@@ -2021,25 +2021,36 @@ vec3 image(vec2 p){
 lines: {
   name:'Lines & grids', kind:'2d', group:'layer', bg:true, bgPaper:true,
   params:[
-    ['mode','Mode: stripes · grid · dots · checkerboard · rings · moiré',0,5,1,0,I],
+    ['mode','Mode: stripes · grid · dots · checkerboard · rings · moiré · room',0,6,1,0,I],
     ['spacing','Spacing',.005,.6,.001,.06], ['duty','Line width (duty cycle)',.01,.99,.005,.3], ['soft','Softness',0,1,.01,0],
-    ['angle','Angle',-3.14,3.14,.01,0], ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
+    ['angle','Angle (room: roll)',-3.14,3.14,.01,0], ['cx','Centre X (room: vanishing point)',-1.5,1.5,.005,0], ['cy','Centre Y (room: vanishing point)',-1,1,.005,0],
     ['angle2','Moiré: second set angle',-.5,.5,.001,.05], ['ratio','Moiré: second set spacing',.8,1.25,.001,1],
     ['scroll','Scroll (periods / loop)',-8,8,1,1,I], ['spin','Rotate turns / loop',-4,4,1,0,I],
     ['pulse','Spacing pulse amount',0,1,.01,0], ['pulseCycles','Spacing pulse cycles / loop',1,16,1,1,I],
     ['drift','Moiré drift amount',0,.3,.001,0], ['driftCycles','Moiré drift cycles / loop',1,8,1,1,I],
     ['inkPos','Ink colour (palette pos)',0,1,.005,0], ['paperPos','Paper colour (palette pos)',0,1,.005,.5],
     ['colStep','Colour step per line (palette)',0,1,.005,0], ['invert','Swap ink and paper',0,1,1,0,B],
+    ['back','Room: back opening (share of the frame)',.02,.9,.005,.2], ['roomStretch','Room: tile length along the depth',.25,4,.01,1],
+    ['floorPat','Room floor: off · checkerboard · stripes · grid',0,3,1,1,I], ['wallPat','Room walls: off · checkerboard · stripes · grid',0,3,1,1,I], ['ceilPat','Room ceiling: off · checkerboard · stripes · grid',0,3,1,1,I],
+    ['floorA','Room floor colour (palette pos)',0,1,.005,0], ['floorB','Room floor second colour (palette pos)',0,1,.005,.5],
+    ['wallA','Room wall colour (palette pos)',0,1,.005,0], ['wallB','Room wall second colour (palette pos)',0,1,.005,.5],
+    ['ceilA','Room ceiling colour (palette pos)',0,1,.005,0], ['ceilB','Room ceiling second colour (palette pos)',0,1,.005,.5],
+    ['roomSteps','Room: scroll steps / loop (0 = smooth)',0,48,1,0,I], ['roomFog','Room: fade with depth',0,1,.01,.3], ['roomEdges','Room: corner lines',0,.02,.0005,0],
   ],
-  groups:{drift:'Animation', driftCycles:'Animation'},
+  groups:{drift:'Animation', driftCycles:'Animation', back:'Layout', roomStretch:'Layout', floorPat:'Shape', wallPat:'Shape', ceilPat:'Shape',
+    floorA:'Colour & shading', floorB:'Colour & shading', wallA:'Colour & shading', wallB:'Colour & shading', ceilA:'Colour & shading', ceilB:'Colour & shading',
+    roomSteps:'Animation', roomFog:'Colour & shading', roomEdges:'Glow & effects'},
   glsl: `
 // Lines & grids: pattern overlays for Multiply, Screen or masking. Stripes, a grid, dots, a
-// checkerboard, concentric rings, or moiré (two overlaid line sets, the second turned and rescaled).
+// checkerboard, concentric rings, moiré (two overlaid line sets, the second turned and rescaled), or a
+// perspective room: a one-point box (floor, walls, ceiling) receding to a vanishing point, each surface
+// patterned, with the back left open.
 // Ink on paper from the palette; Transparent drops the paper. Antialiased at any density: the pixel
 // width is taken once, before any branch, and each pattern fades to its average coverage as its
 // period nears a pixel, so fine lines grey out instead of aliasing. Everything that moves turns a
 // whole number of times per loop: the pattern scrolls by whole periods, rotates whole turns, and the
-// spacing pulse and moiré drift are sines of whole cycles, so the loop is seamless.
+// spacing pulse and moiré drift are sines of whole cycles, so the loop is seamless (a checkerboard's
+// period is two squares, so it scrolls whole pairs).
 // one line set across u (in periods): ink within duty/2 of each whole number, edge half-width w;
 // k is the period in pixels, inverted (pixels per period)
 float lnSet(float u, float duty, float w, float k){
@@ -2057,6 +2068,53 @@ vec3 image(vec2 p){
   if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
   if(uTransp > .5) paper = vec3(uMatte);   // transparent background: drawn over black and white, alpha from the difference
   float cov, idx = 0.;
+  if(m > 5.5){                                    // perspective room
+    // a pixel lies on the frame's rectangle scaled by t about the vanishing point; the largest of the
+    // edge ratios says which surface it is on, and how deep (z = 1/t: 1 at the frame, 1/back at the back)
+    float asp = uRes.x/uRes.y;
+    vec4 E = vec4(min(-asp - u_cx, -1e-3), max(asp - u_cx, 1e-3), min(-1. - u_cy, -1e-3), max(1. - u_cy, 1e-3));   // left, right, bottom, top, from the vanishing point
+    float tx = q.x < 0. ? q.x/E.x : q.x/E.y, ty = q.y < 0. ? q.y/E.z : q.y/E.w;
+    // with the walls off the floor and ceiling run on sideways for ever; with this half's floor (or
+    // ceiling) off, the walls run on up (or down)
+    float wl = tx > ty ? 1. : 0., hOn = q.y < 0. ? floor(u_floorPat + .5) : floor(u_ceilPat + .5);
+    if(floor(u_wallPat + .5) < .5) wl = 0.; else if(hOn < .5) wl = 1.;
+    float t = wl > .5 ? tx : ty, z = 1./max(t, 1e-4);
+    vec3 col = paper;
+    if(t > u_back){
+      float surf = wl > .5 ? 1. : q.y < 0. ? 0. : 2.;   // 0 floor, 1 walls, 2 ceiling
+      float a = wl > .5 ? (q.x < 0. ? -E.x : E.y) : (q.y < 0. ? -E.z : E.w);   // the surface's offset from the vanishing point at the frame
+      float pat = surf < .5 ? floor(u_floorPat + .5) : surf < 1.5 ? floor(u_wallPat + .5) : floor(u_ceilPat + .5);
+      if(pat > .5){
+        // surface coordinates: across (u) and along the depth (v); depth rings line up on every surface
+        float uu = (wl > .5 ? q.y : q.x)*z, vv = z/u_roomStretch;
+        float st = floor(u_roomSteps + .5), ph = st > .5 ? floor(uPhase*st)/st : uPhase, rs = ph*floor(u_scroll + .5);
+        float rk = px*z*(1. + (z/u_roomStretch + abs(uu))/max(a, .05))/s;   // the pixel's footprint in tiles (it grows with depth)
+        float rw = .5*rk + u_soft*.25;
+        vec2 g = vec2(uu, vv)/s;
+        float cv;
+        if(pat < 1.5){                            // checkerboard, scrolling whole pairs of squares toward the vanishing point
+          vec2 tt = abs(fract(vec2(g.x, g.y - 2.*rs)*.5) - .5)*4. - 1.;
+          vec2 sq = clamp(tt/(2.*rw), -1., 1.);
+          cv = mix(.5 - .5*sq.x*sq.y, .5, smoothstep(.35, .8, rk));
+        } else if(pat < 2.5) cv = lnSet(g.y - rs, duty, rw, rk);                               // stripes across the room
+        else cv = max(lnSet(g.x, duty, rw, rk), lnSet(g.y - rs, duty, rw, rk));                // grid
+        float pa = surf < .5 ? u_floorA : surf < 1.5 ? u_wallA : u_ceilA, pb = surf < .5 ? u_floorB : surf < 1.5 ? u_wallB : u_ceilB;
+        col = mix(pal(pa + uPhase*uPalCycles), pal(pb + uPhase*uPalCycles), cv);
+        col = mix(col, paper, u_roomFog*clamp((1. - t)/(1. - u_back), 0., 1.));   // fade toward the back
+      }
+    }
+    if(u_roomEdges > 0.){                         // corner lines: the four edges to the back, and the back opening's rim
+      float ln = 1e9;
+      for(int i = 0; i < 4; i++){
+        vec2 c = vec2(i == 0 || i == 2 ? E.x : E.y, i < 2 ? E.z : E.w);
+        if(dot(q, c) > 0. && t > u_back && max(tx, ty) > u_back) ln = min(ln, abs(q.x*c.y - q.y*c.x)/length(c));
+      }
+      vec2 bd = abs(q - .5*u_back*vec2(E.x + E.y, E.z + E.w)) - .5*u_back*vec2(E.y - E.x, E.w - E.z);
+      ln = min(ln, abs(length(max(bd, 0.)) + min(max(bd.x, bd.y), 0.)));
+      col = mix(col, inkC, 1. - smoothstep(u_roomEdges*.5, u_roomEdges*.5 + px, ln));
+    }
+    return col;
+  }
   if(m < .5){                                     // stripes
     float u = q.x/s + sc; cov = lnSet(u, duty, w, k); idx = floor(u + .5);
   } else if(m < 1.5){                             // grid
@@ -2068,7 +2126,7 @@ vec3 image(vec2 p){
     cov = mix(1. - smoothstep(rad - w, rad + w, length(g - cell)), min(1., PI*rad*rad), smoothstep(.35, .8, k));
     idx = cell.x + cell.y;
   } else if(m < 3.5){                             // checkerboard: two smoothed square waves
-    vec2 g = q/s + vec2(sc, 0.);
+    vec2 g = q/s + vec2(2.*sc, 0.);               // whole pairs of squares per loop (one square inverts the colours)
     vec2 t = abs(fract(g*.5) - .5)*4. - 1.;       // +1 on even cells, -1 on odd ones
     vec2 sq = clamp(t/(2.*w), -1., 1.);
     cov = mix(.5 - .5*sq.x*sq.y, .5, smoothstep(.35, .8, k));

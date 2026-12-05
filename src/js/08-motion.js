@@ -303,7 +303,7 @@ const MOTION_DEFS = {
   lines:[
     'Turn | m.roll ramp 1 6.2832',
     'Duty swell | p.duty sin 2 .15',
-    'Angle sway | p.angle sin 1 .3',
+    'Room breathe | p.back sin 1 .04; p.roomStretch sin 2 .1',
     'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
     'Moiré sway | p.angle2 sin 1 .04',
     'Centre drift | p.cx sin 1 .2; p.cy sin 2 .15',
