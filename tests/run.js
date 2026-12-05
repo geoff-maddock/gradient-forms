@@ -2914,6 +2914,65 @@ section('scene search');
   ok(html.includes('aria-label="Search visualizers, presets and scenes (/)"'), 'the search box says it finds scenes');
 }
 
+section('flora');
+{
+  const sc = R.SCENES.flora, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks');
+  for (const id of ['kind', 'count', 'place', 'focusX', 'focusY', 'spread', 'arc', 'aim', 'lean', 'size', 'sizeVar', 'depth', 'branchAngle', 'ratio', 'asym', 'leaves', 'leafLen', 'leafW', 'leafAngle', 'bend', 'spikes', 'spikeLen', 'curls', 'thick', 'sway', 'swayCycles', 'swayVar', 'lineW', 'stemPos', 'leafPos', 'tipPos', 'plantStep', 'shade', 'ink']) ok(!!P(id), `has a ${id} control`);
+  ok(/coral · frond · thistle · mixed/.test(P('kind')[1]) && P('kind')[3] === 3 && /around focus · ground · hanging/.test(P('place')[1]) && P('place')[3] === 2, 'three plants (and a mix), three placements');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') < g.indexOf('for(int jj'), 'pixel width taken once, before the plant loop');
+  // seamless: the only clock is T times a whole number of sway cycles; colour flows whole palette turns
+  const Ts = g.match(/\bT\*[^,;)]*/g) || [];
+  ok(Ts.length === 2 && Ts.every(t => t === "T*floor(u_swayCycles + .5"), 'sway and flutter run whole cycles per loop (no other clock)');
+  ok(/flOff = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\)/.test(g) && /pal\(flOff \+ pos \+ j\*u_plantStep\)/.test(g), 'colours come from the palette, flowing whole turns, stepped per plant');
+  // the shared focal point, in frame units (x scaled by the aspect)
+  ok(/vec2 F = vec2\(u_focusX\*asp, u_focusY\);/.test(g) && P('focusX')[2] === -1 && P('focusX')[3] === 1, 'focusX / focusY place the shared focal point anywhere in the frame');
+  // placement, modelled: evenly spaced slots; a ring round the focus growing outward, or rows on the bottom / top edge
+  ok(/float u = \(j \+ \.5\)\/N/.test(g) && /a = u_aim \+ \(u - \.5\)\*u_arc\*TAU; root = F \+ vec2\(sin\(a\), cos\(a\)\)\*u_spread;/.test(g), 'around the focus: roots on an arc of the ring, each growing straight out from the focus');
+  ok(/root = vec2\(x, -1\.\); a = ln;/.test(g) && /root = vec2\(x, 1\.\); a = PI - ln;/.test(g), 'ground plants rise from the bottom edge; hanging ones hang from the top, leaning outward alike');
+  const ring = (N, arc, aim) => Array.from({length: N}, (_, j) => aim + ((j + .5) / N - .5) * arc * 2 * Math.PI);
+  const full = ring(10, 1, 0), gaps = full.slice(1).map((a, i) => a - full[i]).concat(full[0] + 2 * Math.PI - full[9]);
+  ok(gaps.every(x => Math.abs(x - gaps[0]) < 1e-9), 'a full ring spaces its plants evenly, the last as far from the first as the rest (no doubled slot)');
+  const half = ring(5, .38, 0);
+  ok(Math.abs(half[0] + half[4]) < 1e-9 && half[2] === 0, 'a part ring is centred on its aim, the middle plant pointing straight at it');
+  // flRot turns direction (sin a, cos a) to +y, so each plant is drawn upright in its own frame
+  const rot = (x, y, a) => [Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y];
+  ok(/return vec2\(c\*p\.x - s\*p\.y, s\*p\.x \+ c\*p\.y\);/.test(g) && [-2, -.5, .3, 1.7, 3].every(a => { const [x, y] = rot(Math.sin(a), Math.cos(a), a); return Math.abs(x) < 1e-9 && Math.abs(y - 1) < 1e-9; }), 'each plant is turned upright about its root (its growth direction becomes +y)');
+  // coral: the trunk and every level after it (ratio r) add up to the plant's height
+  ok(/L = h\*\(1\. - r\)\/\(1\. - pow\(r, D \+ 1\.\)\)/.test(g), 'coral segment lengths are a geometric series');
+  for (const [D, r] of [[1, .5], [4, .74], [6, .9]]) { const L0 = (1 - r) / (1 - r ** (D + 1)); let sum = 0; for (let i = 0; i <= D; i++) sum += L0 * r ** i; ok(Math.abs(sum - 1) < 1e-9, `coral depth ${D}, ratio ${r}: the longest chain is exactly the plant's height`); }
+  ok(/flSeg\(p, L, max\(w, u_lineW\), max\(w\*r, u_lineW\)\)/.test(g), 'coral twigs are never thinner than the outline (or they draw as solid ink)');
+  ok(/sd\*sw\*\.35/.test(g) && /p\.x = abs\(p\.x\)/.test(g), 'the sway leans both branches of every fork the same way (signed by side after the fold)');
+  // the skip test is wide enough: coral (any depth / ratio) and bent fronds stay inside it
+  let worst = 0;
+  for (let D = 1; D <= 6; D++) for (const r of [.5, .7, .9]) { const L0 = (1 - r) / (1 - r ** (D + 1)); worst = Math.max(worst, Math.abs(L0 - .5) + (1 - L0) + .08); }
+  const frond = (bend, leafLen) => { let m = 0; const k = Math.abs(bend), R = 1 / Math.max(k, 1e-6); for (let i = 0; i <= 60; i++) { const sArc = i / 60, x = k < 1e-3 ? 0 : R - R * Math.cos(sArc * k), y = k < 1e-3 ? sArc : R * Math.sin(sArc * k), Ll = leafLen * (1 - .65 * sArc); m = Math.max(m, Math.hypot(x, y - .5) + Ll + .08); } return m; };
+  worst = Math.max(worst, frond(2.5 + .35 * 1.5, .5), frond(0, .5), frond(1.2, .5));
+  ok(/> h\*1\.4 \+ u_lineW \+ px\) continue;/.test(g) && worst <= 1.4, `every plant stays inside the skip radius (worst ${worst.toFixed(3)} of 1.4 plant heights)`);
+  // fronds: leaves are looked for far enough back to catch the longest leaf at the densest spacing
+  const back = Math.ceil((P('leafLen')[3] + P('thick')[3]) * P('leaves')[3] / .9);
+  ok(/for\(int m = -1; m < 21; m\+\+\)/.test(g) && /if\(s - si > u_leafLen\*h \+ w\) break;/.test(g) && back <= 20, `the leaf look-back stops once no leaf could reach, and covers the sliders' extremes (${back} of 20 gaps)`);
+  ok(/flFrond\(col, lp, h, j, sw, sign\(u - \.5\), px\)/.test(g) && /float k = \(u_bend\*side \+ sw\*1\.5\)\/h/.test(g), 'fronds bend away from the middle of the layout, mirrored (the middle one stands straight)');
+  ok(/phi = u_leafAngle \+ u_sway\*\.25\*sin\(T\*floor\(u_swayCycles \+ \.5\) - f\*TAU \+ j\)/.test(g), 'a flutter runs up each frond: a whole number of cycles, one wave along the spine');
+  ok(P('leafAngle')[3] < Math.PI / 2, 'leaves always point toward the tip, so looking back from one gap ahead finds them all');
+  ok(/vec3 flThistle/.test(g) && /float NS = floor\(u_spikes \+ \.5\), fan = PI\*1\.25/.test(g) && /if\(u_curls > \.5\)/.test(g), 'thistles: a fan of spikes over the bulb, curled leaves under it (optional)');
+  ok(/kd > 2\.5 \? mod\(j, 3\.\) : kd/.test(g), 'the mix cycles coral, frond, thistle');
+  // presets: the base lists every control; the bank covers every plant and placement, some on clear grounds
+  const B = R.BANKS.flora, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.flora.length === 6, 'six presets and six motion sets');
+  ok(B.map(b => b.name).join() === 'Red coral,Pink fronds,Blue thistle,Mixed garden,Hanging fronds,Coral ring', 'the presets the issue asks for (red coral, pink fronds, blue thistle, mixed garden) and two more');
+  ok(sc.params.every(d => d[0] in base.p), 'the base preset sets every control, so the variants inherit them all');
+  ok([0, 1, 2, 3].every(k => B.some(b => b.p.kind === k)) && [0, 1, 2].every(pl => B.some(b => b.p.place === pl)), 'between them the presets show every plant and every placement');
+  ok(B.filter(b => b.bg.mode === 2).length >= 3, 'several presets are on clear grounds, ready to stack');
+  const flat = x => [0, 1, 2, 3, 4, 5].some(k => Math.abs(x - k / 6) < 1e-3);
+  ok(B.every(b => flat(b.p.stemPos) && flat(b.p.leafPos) && flat(b.p.tipPos) && flat(Math.abs(b.p.plantStep))), 'stem, leaf and tip colours (and the step per plant) land exactly on palette stops: flat colours');
+  ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
+  const mo = R.MOTION_DEFS.flora.join('\n');
+  ok(/Breeze \| p\.sway sin 1/.test(mo) && /Curl \| p\.bend sin 2/.test(mo), 'motion sets breathe the sway and curl the fronds, whole cycles per loop');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
