@@ -2822,6 +2822,49 @@ section('lines room');
   ok(['stripes', 'dots', 'moiré'].every((m, i) => BK.some(p => p.p.mode === [0, 2, 5][i])), 'the flat stripes, dots and moiré presets stay');
 }
 
+section('arcade console');
+{
+  const sc = R.SCENES.arcadeConsole, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks over a scene');
+  for (const id of ['place', 'height', 'panel', 'orbs', 'orbSize', 'swirl', 'turns', 'glint', 'frame', 'curls', 'meters', 'segments', 'meterCycles', 'meterVar', 'well', 'cells', 'gridScroll', 'orbPos', 'sideStep', 'framePos', 'meterPos', 'gridPos', 'panelPos']) ok(P(id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => P(k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  // mirrored left to right, along the bottom or the top: shapes come from (|x|, ±y); the side only picks colours (and meter phases)
+  const body = g.slice(g.indexOf('vec3 image(vec2 p)'));
+  ok(/float sg = floor\(u_place \+ \.5\) > \.5 \? -1\. : 1\., side = step\(0\., p\.x\);/.test(body) && /vec2 q = vec2\(abs\(p\.x\), p\.y\*sg\);/.test(body) && (body.match(/p\.x/g) || []).length === 3 && /vec2 l = \(vec2\(p\.x, q\.y\) - vec2\(0\., yc\)\)\/wh;/.test(body), 'shapes are drawn from (|x|, y flipped for the top); the grid well is centred, so it is symmetric too');
+  ok((body.match(/\bside\b/g) || []).length === 4 && (body.match(/side\*u_sideStep/g) || []).length === 2 && /hash11\(fr\*7\.1 \+ side\*13\.7\)\*TAU\*u_meterVar/.test(body), 'the side only shifts colours and, with variety, meter timing');
+  // seamless: swirls turn whole turns; glints and meter pulses are whole cycles; the grid scrolls whole rows
+  ok(/T\*floor\(u_turns \+ \.5\)/.test(g) && /T\*floor\(u_glintCycles \+ \.5\)/.test(g) && /T\*floor\(u_meterCycles \+ \.5\)/.test(g) && /uPhase\*floor\(u_gridScroll \+ \.5\)/.test(g), 'swirls, glints, meters and the grid all come back round at the loop point');
+  // the curls: an Archimedean spiral, distance zero along it
+  const spiral = (x, y, b, n) => { const r = Math.hypot(x, y); let th = Math.atan2(y, x); if (th < 0) th += 2 * Math.PI; const k = Math.min(Math.max(Math.floor((r / b - th) / (2 * Math.PI) + .5), 0), n - 1); return Math.abs(r - b * (th + 2 * Math.PI * k)); };
+  ok(/float k = clamp\(floor\(\(r\/b - th\)\/TAU \+ \.5\), 0\., n - 1\.\);\s*return abs\(r - b\*\(th \+ TAU\*k\)\);/.test(g), 'the shader measures the spiral as the model does');
+  let onSp = true; for (let i = 1; i < 200; i++) { const th = i / 200 * 4 * Math.PI, b = .01; if (spiral(b * th * Math.cos(th), b * th * Math.sin(th), b, 2) > 1e-9) onSp = false; }
+  ok(onSp && spiral(.0, .05, .01, 2) > .005, 'the curl is a two-turn spiral: zero distance along it, positive between its turns');
+  // the outer orb always fits: frame, curls and all, at any aspect
+  const R0 = (H, os) => os * .5 * H;
+  let fits = true;
+  for (const asp of [.5625, 1, 1.78]) for (const ox of [.5, .8, 1]) for (const [H, os] of [[.6, .72], [.44, .7], [1, 1]]) {
+    const R = R0(H, os), Rf = R * 1.2, x = Math.min(ox * asp, asp - Rf * 1.12 - .01);
+    const curlReach = R * .8 + R * .03 * 2 * Math.PI * 2 + R * .022;   // the curl's centre, out to its last turn, plus its stroke
+    if (x + Math.max(Rf, curlReach) > asp + 1e-9) fits = false;
+  }
+  ok(fits && /float ox = min\(u_orbX\*asp, asp - Rf\*\(u_curls > \.5 && u_frame > \.5 \? 1\.12 : 1\.\) - \.01\);/.test(g) && /vec2 v = vec2\(abs\(d\.x\), abs\(d\.y\)\) - R\*vec2\(\.8, 1\.08\);/.test(g) && /cnSpiral\(vec2\(-v\.x, v\.y\), R\*\.03, 2\.\) - R\*\.022/.test(g), 'the outer orb is pulled in so its frame and curls stay inside the frame at any aspect');
+  // meters: whole segments light, from none to all
+  ok(/lit = step\(si \+ \.5, floor\(f\*S \+ \.5\)\)\*step\(\.18, fract\(x\*S\)\);/.test(g), 'segmented meters light whole segments, with gaps between');
+  const litCount = (f, S) => { let n = 0; for (let si = 0; si < S; si++) if (si + .5 < Math.floor(f * S + .5)) n++; return n; };
+  ok(litCount(0, 10) === 0 && litCount(1, 10) === 10 && litCount(.5, 10) === 5 && litCount(.04, 10) === 0 && litCount(.96, 10) === 10, 'an empty meter shows no segments, a full one shows them all, and the fill rounds to the nearest segment');
+  ok(/float ph = hash11\(fr\*7\.1 \+ side\*13\.7\)\*TAU\*u_meterVar \+ fr\*\.9;/.test(g), 'with no variety both sides\' meters move together (mirrored)');
+  ok(/mix\(1\.4, \.4, smoothstep\(-\.4, \.4, l\.y\*sg\)\)/.test(g), 'the well\'s bevel shades smoothly from a shadowed top to a lit bottom');
+  // presets
+  const BK = R.BANKS.arcadeConsole;
+  ok(BK.length === 6 && R.MOTION_DEFS.arcadeConsole.length === 6, 'six presets and six motion sets');
+  ok(BK.some(p => p.p.place === 1) && BK.some(p => p.bg.mode === 2) && BK.some(p => p.p.orbs === 2) && BK.some(p => p.p.well === 0) && BK.some(p => p.p.well > .25) && BK.some(p => p.p.segments === 0) && BK.some(p => p.p.segments > 0), 'presets show the top placement, a clear ground, two orbs a side, no well and a wide one, smooth and segmented meters');
+  ok(BK.some(p => p.bg.mode === 2 && p.p.place === 0 && p.p.panel > .5), 'a clear-backed console along the bottom, for stacking under a scene');
+  const posKeys = ['orbPos', 'framePos', 'meterPos', 'gridPos', 'panelPos'], steps = ['sideStep', 'orbStep', 'rowStep'];
+  ok(BK.every(p => p.pal.stops.length === 6 && [...posKeys, ...steps].every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every part\'s colour, and every colour step, lands on a palette stop');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
