@@ -5112,5 +5112,154 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+portal: {
+  name:'Portal', kind:'2d', bg:true,
+  params:[
+    ['arches','Nested arches',1,8,1,4,I], ['archShape','Arches: round · pointed · horseshoe',0,2,1,0,I], ['shapeK','Pointed sharpness · horseshoe flare',0,1,.01,.5],
+    ['archW','Arch width (share of the frame)',.15,.95,.005,.54], ['spring','Arch spring height',-.7,.7,.005,.12], ['base','Doorway threshold',-1.1,-.2,.005,-1.05],
+    ['depth','Each arch smaller by',.5,.95,.005,.8], ['vanish','Vanishing point height',-.7,.7,.005,.1],
+    ['column','Columns (share of each reveal)',0,1,.01,.55], ['capital','Capitals and bases',0,1,.01,.6],
+    ['frameW','Frame width (share of the width)',.3,1,.005,.64], ['frameTop','Frame top',.2,1.2,.005,.9],
+    ['stairs','Stair steps (0 = none)',0,12,1,5,I], ['stairTop','Stairs top',-.8,1.1,.005,.55],
+    ['panels','Notched corner panels',0,1,1,1,B], ['panelSize','Corner panel size',.05,.5,.005,.22],
+    ['border','Checker border',0,.25,.002,.05], ['inlay','Checker inlay round the arch',0,.25,.002,.05], ['checker','Checker size',.005,.08,.0005,.025],
+    ['scroll','Checker scroll (pairs of squares / loop)',-8,8,1,1,I], ['floor','Floor: open · checker',0,1,1,1,I],
+    ['shade','Depth shading (− haze · + shadow)',-1,1,.01,.45], ['ringStep','Colour step per arch',-.5,.5,.005,0],
+    ['breathe','Arch breathing',0,1,.01,.3], ['breatheCycles','Breaths / loop',1,8,1,1,I],
+    ['lineW','Outline width',0,.02,.0005,.005], ['echo','Echo lines',0,10,1,0,I], ['echoGap','Echo spacing',.01,.12,.002,.03],
+    ['framePos','Frame colour (palette pos)',0,1,.005,0], ['inlayPos','Checker colour (palette pos)',0,1,.005,.3333], ['inlay2Pos','Checker second colour (palette pos)',0,1,.005,.1667],
+    ['panelPos','Panel colour (palette pos)',0,1,.005,.5], ['columnPos','Column colour (palette pos)',0,1,.005,.3333], ['stairPos','Stair colour (palette pos)',0,1,.005,.6667],
+    ['linePos','Outline colour (palette pos)',0,1,.005,.1667], ['lineTint','Outline: ink → palette colour',0,1,.01,0],
+    ['ink','Ink darkness',0,1,.01,.92], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{arches:'Shape', archShape:'Shape', shapeK:'Shape', archW:'Layout', spring:'Layout', base:'Layout', depth:'Layout', vanish:'Layout',
+    column:'Shape', capital:'Shape', frameW:'Layout', frameTop:'Layout', stairs:'Shape', stairTop:'Layout', panels:'Shape', panelSize:'Shape',
+    border:'Shape', inlay:'Shape', checker:'Shape', scroll:'Animation', floor:'Shape', shade:'Colour & shading', ringStep:'Colour & shading',
+    breathe:'Animation', breatheCycles:'Animation', lineW:'Glow & effects', echo:'Glow & effects', echoGap:'Glow & effects',
+    framePos:'Colour & shading', inlayPos:'Colour & shading', inlay2Pos:'Colour & shading', panelPos:'Colour & shading', columnPos:'Colour & shading',
+    stairPos:'Colour & shading', linePos:'Colour & shading', lineTint:'Colour & shading', ink:'Colour & shading'},
+  glsl: `
+// Portal: a symmetric architectural frame in flat colour with ink outlines, for framing a scene
+// through its doorway (the innermost opening is the background, so it can be transparent):
+//   nested arches (round, pointed or horseshoe), each a copy of the first scaled toward a vanishing
+//     point, so they recede: narrower, with the threshold higher, and shaded deeper. Each reveal has a
+//     side wall and a floor whose edges run to the vanishing point, and the floor is a perspective checker;
+//   columns with capitals and bases flanking each arch;
+//   stepped stairs climbing the outer sides, notched panels in the top corners;
+//   a checker border and a checker inlay round the arch, ink outlines and echo lines.
+// Everything is mirrored left to right (abs(x)), so it stays symmetric.
+// Seamless: the checkers scroll whole pairs of squares per loop; breathing and colour flow are whole cycles.
+float ptBox(vec2 q, vec2 c, vec2 h){ vec2 d = abs(q - c) - h; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+float ptFill(float d, float px){ return clamp(.5 - d/px, 0., 1.); }
+float ptLine(float d, float px){ return u_lineW > 0. ? 1. - smoothstep(u_lineW*.5, u_lineW*.5 + px, abs(d)) : 0.; }
+// the arch opening (q.x ≥ 0), < 0 inside: jambs from the threshold yb up to the spring ys, then the top
+float ptArchD(vec2 q, float w, float yb, float ys){
+  float sh = floor(u_archShape + .5), top;
+  if(sh < .5) top = length(q - vec2(0., ys)) - w;                                                   // round: a half circle
+  else if(sh < 1.5){ float R = w*(1.1 + 1.9*u_shapeK); top = length(q - vec2(w - R, ys)) - R; }     // pointed: two arcs from centres across the middle
+  else { float R = w*(1.05 + .35*u_shapeK); top = length(q - vec2(0., ys + sqrt(R*R - w*w))) - R; } // horseshoe: a circle wider than the jambs
+  return min(ptBox(q, vec2(0., .5*(yb + ys)), vec2(w, .5*(ys - yb))), max(top, yb - q.y));
+}
+// checkers mirrored about the centre line, scrolling whole pairs of squares per loop
+vec3 ptCheck(vec2 q, float cs, vec3 a, vec3 b){
+  float k = floor(q.x/cs + .5) + floor((q.y - uPhase*2.*floor(u_scroll + .5)*cs)/cs);
+  return mod(k, 2.) < .5 ? a : b;
+}
+vec3 ptShade(vec3 c, float k){ return mix(c, u_shade > 0. ? vec3(0.) : vec3(1.), abs(u_shade)*k*.8); }
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec2 q = vec2(abs(p.x), p.y);
+  vec3 bg = background(gl_FragCoord.xy/uRes), col = bg;
+  vec3 ink = mix(vec3(.4), vec3(.02), u_ink), lineC = mix(ink, pal(off + u_linePos), u_lineTint);
+  vec3 chkA = pal(off + u_inlayPos), chkB = pal(off + u_inlay2Pos);
+  float cs = u_checker, YB = -1.3;
+  float FW = u_frameW*asp, FT = u_frameTop;
+  float br = sin(T*floor(u_breatheCycles + .5));
+  float s = clamp(u_depth*(1. + .04*u_breathe*br), .3, .97);
+  float W = u_archW*FW*(1. + .03*u_breathe*br), yb = u_base, ys = max(u_spring, yb + .02), vy = u_vanish;
+  // stairs, behind the frame, stepping down away from it
+  float NS = floor(u_stairs + .5);
+  if(NS > .5){
+    float sw = max(asp - FW, 1e-3)/NS, sh = (u_stairTop + 1.)/NS;
+    float i0 = clamp(floor((q.x - FW)/sw), 0., NS - 1.), d = 1e9;
+    for(int k = -1; k <= 1; k++){                // the steps either side are enough for the distance
+      float i = i0 + float(k); if(i < 0. || i > NS - 1.) continue;
+      float x1 = i > NS - 1.5 ? asp + 1. : FW + (i + 1.)*sw, ty = u_stairTop - i*sh;
+      d = min(d, ptBox(q, vec2(.5*(FW + x1), .5*(ty + YB)), vec2(.5*(x1 - FW), .5*(ty - YB))));   // boxes from the frame out, overlapping: a clean staircase
+    }
+    vec3 sc = pal(off + u_stairPos);
+    float ty0 = u_stairTop - i0*sh, fx = (q.x - FW - i0*sw)/sw;
+    vec3 c = ty0 - q.y < .2*sh ? mix(sc, vec3(1.), .3) : sc*(1. - .3*smoothstep(.55, 1., fx));   // a lit tread, the riser shading off outward
+    float cov = ptFill(d, px);
+    col = mix(col, c, cov);
+    col = mix(col, lineC, ptLine(ty0 - .2*sh - q.y, px)*cov*.7);
+    col = mix(col, lineC, ptLine(d, px));
+  }
+  // the frame: a slab down to the bottom with the doorway cut through it
+  float dR = ptBox(q, vec2(0., .5*(FT + YB)), vec2(FW, .5*(FT - YB)));
+  float d0 = ptArchD(q, W, yb, ys);
+  vec3 c = pal(off + u_framePos);
+  if(u_border > 0. && -dR < u_border) c = ptCheck(q, cs, chkA, chkB);
+  if(u_inlay > 0. && d0 > 0. && d0 < u_inlay) c = ptCheck(q, cs, chkA, chkB);
+  if(u_echo > 0.){                               // echo lines out from the inlay, inside the border
+    float de = d0 - u_inlay, e = de - u_echoGap*floor(de/u_echoGap + .5);
+    c = mix(c, lineC, (1. - smoothstep(u_lineW*.3, u_lineW*.3 + px, abs(e)))*step(u_echoGap*.5, de)*step(de, u_echoGap*(floor(u_echo + .5) + .5))*step(u_border, -dR));
+  }
+  if(u_panels > .5){                             // notched panels in the top corners: three overlapping boxes make the stepped notch
+    float PW = u_panelSize*FW, PH = u_panelSize, dp = 1e9;
+    vec2 uv = vec2(FW - u_border - q.x, FT - u_border - q.y);
+    for(int r = 0; r < 3; r++){ float fr = float(r); vec2 h = .5*vec2(PW*(3. - fr)/3., PH*(fr + 1.)/3.); dp = min(dp, ptBox(uv, h, h)); }
+    c = mix(c, pal(off + u_panelPos), ptFill(dp, px));
+    c = mix(c, lineC, ptLine(dp, px));
+    c = mix(c, lineC, ptLine(dp + min(PW, PH)*.08, px)*.8);
+  }
+  float fc = ptFill(dR, px);
+  col = mix(col, c, fc);
+  if(u_border > 0.) col = mix(col, lineC, ptLine(dR + u_border, px)*fc);
+  if(u_inlay > 0.) col = mix(col, lineC, ptLine(d0 - u_inlay, px)*fc);
+  col = mix(col, lineC, ptLine(dR, px));
+  // the nested arches, outermost first: each reveal, its outline, then the columns either side of it
+  float NA = floor(u_arches + .5);
+  vec2 V = vec2(0., vy);
+  for(int j = 0; j < 8; j++){
+    float fj = float(j); if(fj >= NA) break;
+    float sj = pow(s, fj), sn = sj*s, w = W*sj;
+    float dj = j == 0 ? d0 : ptArchD(V + (q - V)/sj, W, yb, ys)*sj;
+    float cov = ptFill(dj, px);
+    if(fj > NA - 1.5) col = mix(col, bg, cov);   // the innermost opening: the background (or what's beneath)
+    else {
+      float k = (fj + 1.)/NA, wn = W*sn;
+      float fy = vy + (yb - vy)*max(q.x, wn)/W;  // the floor: below the next threshold, then along the ray out to this arch's foot
+      float gy = vy + (ys - vy)*q.x/W;           // the spring's ray: the top of the side wall
+      vec3 rc = ptShade(pal(off + u_framePos + (fj + 1.)*u_ringStep), k);
+      if(q.y < fy && vy > yb){
+        float z = (vy - yb)/max(vy - q.y, 1e-3);   // depth along the floor: 1 at the doorway
+        rc = floor(u_floor + .5) > .5 ? ptShade(ptCheck(vec2(q.x*z, (vy - yb)*z), cs*2., chkA, chkB), 1. - 1./z) : bg;
+      } else if(q.x > wn && q.y < gy) rc *= .82;  // the side wall, a little darker than the soffit
+      col = mix(col, rc, cov);
+      if(vy > yb) col = mix(col, lineC, ptLine(q.y - fy, px)*cov);
+      col = mix(col, lineC, ptLine(q.y - gy, px)*step(wn, q.x)*cov);
+    }
+    col = mix(col, lineC, ptLine(dj, px));
+    if(u_column > 0.){
+      // a column at each jamb: a shaft shaded round, a capital at the spring and a base on the floor
+      float cw = u_column*w*(1./s - 1.), ov = .2*cw, ch = u_capital*.5*cw;
+      float t = vy + (ys - vy)*sj, b = vy + (yb - vy)*sj;
+      if(vy > yb) b = min(b, vy + (yb - vy)*(w + cw + ov)/W);   // down to the floor's slope, so it stands on it
+      float dS = ptBox(q, vec2(w + .5*cw, .5*(b + t)), vec2(.5*cw, .5*(t - b)));
+      vec3 cc = ptShade(pal(off + u_columnPos), fj/NA);
+      col = mix(col, cc*(.72 + .38*sin(PI*clamp((q.x - w)/cw, 0., 1.))), ptFill(dS, px));
+      col = mix(col, lineC, ptLine(dS, px));
+      if(ch > 0.){
+        float dC = min(ptBox(q, vec2(w + .5*cw, t - .5*ch), vec2(.5*cw + ov, .5*ch)), ptBox(q, vec2(w + .5*cw, b + .5*ch), vec2(.5*cw + ov, .5*ch)));
+        col = mix(col, mix(cc, vec3(1.), .15), ptFill(dC, px));
+        col = mix(col, lineC, ptLine(dC, px));
+      }
+    }
+    if(dj > u_lineW + px) break;                 // outside this arch: nothing deeper reaches here
+  }
+  return col;
+}`
+},
 };
-

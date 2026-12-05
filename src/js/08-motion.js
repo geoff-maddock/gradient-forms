@@ -548,6 +548,14 @@ const MOTION_DEFS = {
     'Size breathe | p.beadSize sin 2 .01',
     'Band shimmer | p.bandStep sin 1 .08',
   ],
+  portal:[
+    'Breathe | p.archW sin 1 .03',
+    'Corridor pulse | p.depth sin 1 .03',
+    'Colour drift | p.offset ramp 1 1',
+    'Stair climb | p.stairTop sin 1 .1',
+    'Kick | m.zoom kick 4 .04',
+    'Horizon sway | p.vanish sin 1 .1',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',
