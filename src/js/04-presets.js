@@ -375,4 +375,12 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#ff3b3b','#ff9f1c','#ffe14d','#3ddc84','#2f8cff','#9b5cff']},
   bg:{mode:0,c0:'#f7f4ee',c1:'#ece7df',shift:0,cycles:0}},
+ {name:'Red temple', scene:'portal',
+  p:{arches:4,archShape:0,shapeK:.5,archW:.54,spring:.12,base:-1.05,depth:.8,vanish:.1,column:.55,capital:.6,frameW:.64,frameTop:.9,
+     stairs:5,stairTop:.55,panels:1,panelSize:.22,border:.05,inlay:.05,checker:.025,scroll:1,floor:1,shade:.45,ringStep:0,
+     breathe:.3,breatheCycles:1,lineW:.005,echo:0,echoGap:.03,framePos:0,inlayPos:.3333,inlay2Pos:.1667,panelPos:.5,columnPos:.3333,stairPos:.6667,
+     linePos:.1667,lineTint:0,ink:.92,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#c8102e','#111111','#f3e3c3','#e2a33b','#7a0c1c','#2a3a8c']},
+  bg:{mode:0,c0:'#ffd27a',c1:'#ff7a3d',shift:0,cycles:0}},
 ];

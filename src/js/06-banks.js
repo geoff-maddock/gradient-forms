@@ -447,6 +447,17 @@ const VARIANTS = {
     {n:'Boiling worms', p:{path:3, coils:5, beads:48, beadSize:.05, tube:1.2, sizeVar:.5, boil:.6, boilSteps:12, colMode:2}, bg:'clear'},
     {n:'Neon thread', p:{style:2, coils:4, beads:80, beadSize:.032, outline:0, shine:.2, tube:.3, bands:4, bandStep:.2}, pal:'neon', bg:'black'},
   ],
+  portal:[
+    {n:'Pastel cloister', p:{archShape:1, shapeK:.35, arches:6, depth:.82, shade:-.5, border:.03, inlay:.03, checker:.02, stairs:0, frameW:.7, echo:2, echoGap:.025, lineW:.004, ink:.6,
+      framePos:0, inlayPos:.8333, inlay2Pos:.1667, panelPos:.5, columnPos:.8333}, pal:['#ffc4d6','#a9d8ff','#c9f5c6','#fff0a8','#dccbff','#ffffff'], bg:'sky'},
+    {n:'Neon gate', p:{arches:7, depth:.84, shade:.2, lineTint:1, linePos:0, lineW:.007, echo:4, echoGap:.028, framePos:.1667, inlayPos:.3333, inlay2Pos:.1667,
+      panelPos:.1667, columnPos:.1667, stairPos:.1667}, pal:['#ff2d95','#0a0a12','#20e3b2','#ffb000','#2f6bff','#b84dff'], bg:'black'},
+    {n:'Horseshoe court', p:{archShape:2, shapeK:.6, arches:3, depth:.74, border:.07, inlay:.07, checker:.018, echo:1, panelPos:.1667, inlay2Pos:.1667},
+      pal:['#c2562e','#1d5c63','#f1e3c6','#e0a526','#7d2e1c','#24324a'], bg:'warm'},
+    {n:'Gothic nave', p:{archShape:1, shapeK:.8, arches:8, depth:.86, vanish:.25, spring:.1, archW:.42, column:.7, capital:.8, shade:.7, stairs:8, stairTop:.8, panels:0, lineW:.004},
+      pal:['#8d8a85','#2b2a29','#d8d3c8','#b5a37a','#5d5a55','#3a4a6b'], bg:'deep'},
+    {n:'Open doorway', p:{arches:3, floor:0, breathe:.15}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

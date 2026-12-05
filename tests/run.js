@@ -2681,6 +2681,93 @@ section('altar totem');
   ok(R.SCENES.sigil && R.BANKS.sigil[L[4].preset].p.layout === 4 && R.BANKS.glyphs[L[3].preset].p.placement === 1, 'the totem sits over the chip spine');
 }
 
+section('portal');
+{
+  const sc = R.SCENES.portal, g = sc.glsl;
+  ok(sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so the doorway shows what is beneath');
+  for (const id of ['arches', 'archShape', 'shapeK', 'archW', 'spring', 'base', 'depth', 'vanish', 'column', 'capital', 'stairs', 'panels', 'border', 'inlay', 'checker', 'scroll', 'floor', 'shade', 'breathe', 'lineW', 'echo', 'framePos', 'inlayPos', 'panelPos', 'linePos']) ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  // symmetric: everything is drawn from q = (|x|, y); the raw p.x is never read again
+  const body = g.slice(g.indexOf('vec3 image(vec2 p)'));
+  ok(/vec2 q = vec2\(abs\(p\.x\), p\.y\);/.test(body) && (body.match(/p\.x/g) || []).length === 1, 'everything is drawn from (|x|, y), so the frame is mirrored left to right');
+  // seamless: checkers scroll whole pairs of squares; breathing and colour flow are whole cycles
+  ok(/floor\(\(q\.y - uPhase\*2\.\*floor\(u_scroll \+ \.5\)\*cs\)\/cs\)/.test(g) && /float br = sin\(T\*floor\(u_breatheCycles \+ \.5\)\);/.test(g) && /uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\)/.test(g), 'checkers scroll whole pairs of squares per loop; breathing and colour flow run whole cycles');
+  const chk = (x, y, cs, n, ph) => ((Math.floor(x / cs + .5) + Math.floor((y - ph * 2 * n * cs) / cs)) % 2 + 2) % 2;
+  let same = true; for (let i = 0; i < 400; i++) { const x = Math.random(), y = Math.random() * 2 - 1, n = 1 + (i % 5); if (chk(x, y, .025, n, 0) !== chk(x, y, .025, n, 1)) same = false; }
+  ok(same, 'at the loop point every checker square is back where it started');
+  ok(chk(.0124, .3, .025, 1, 0) === chk(0, .3, .025, 1, 0) && chk(.0126, .3, .025, 1, 0) !== chk(0, .3, .025, 1, 0), 'the centre square straddles the centre line (half each side), so the mirrored checkers have no double-width column');
+  // a model of the arch opening, as the shader computes it
+  const box = (qx, qy, cx, cy, hx, hy) => { const dx = Math.abs(qx - cx) - hx, dy = Math.abs(qy - cy) - hy; return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0); };
+  const arch = (sh, k, qx, qy, w, yb, ys) => {
+    let top;
+    if (sh === 0) top = Math.hypot(qx, qy - ys) - w;
+    else if (sh === 1) { const R = w * (1.1 + 1.9 * k); top = Math.hypot(qx - (w - R), qy - ys) - R; }
+    else { const R = w * (1.05 + .35 * k); top = Math.hypot(qx, qy - (ys + Math.sqrt(R * R - w * w))) - R; }
+    return Math.min(box(qx, qy, 0, .5 * (yb + ys), w, .5 * (ys - yb)), Math.max(top, yb - qy));
+  };
+  const src = fnSrc => g.slice(g.indexOf(fnSrc), g.indexOf('\n}', g.indexOf(fnSrc)));
+  const ga = src('float ptArchD(');
+  ok(/top = length\(q - vec2\(0\., ys\)\) - w;/.test(ga) && /float R = w\*\(1\.1 \+ 1\.9\*u_shapeK\); top = length\(q - vec2\(w - R, ys\)\) - R;/.test(ga) && /float R = w\*\(1\.05 \+ \.35\*u_shapeK\); top = length\(q - vec2\(0\., ys \+ sqrt\(R\*R - w\*w\)\)\) - R;/.test(ga)
+    && /return min\(ptBox\(q, vec2\(0\., \.5\*\(yb \+ ys\)\), vec2\(w, \.5\*\(ys - yb\)\)\), max\(top, yb - q\.y\)\);/.test(ga), 'the shader builds the arch as the model does: jambs, then a round, pointed or horseshoe top');
+  const apex = (sh, k, w, ys) => sh === 0 ? ys + w : sh === 1 ? (R => ys + Math.sqrt(R * R - (R - w) * (R - w)))(w * (1.1 + 1.9 * k)) : (R => ys + Math.sqrt(R * R - w * w) + R)(w * (1.05 + .35 * k));
+  let okShape = true, seam = true;
+  for (const sh of [0, 1, 2]) for (const k of [0, .5, 1]) {
+    const w = .3, yb = -1, ys = .05, a = apex(sh, k, w, ys);
+    if (!(Math.abs(arch(sh, k, w, ys - .2, w, yb, ys)) < 1e-9 && Math.abs(arch(sh, k, 0, a, w, yb, ys)) < 1e-9 && arch(sh, k, 0, a + .01, w, yb, ys) > 0 && arch(sh, k, w + .01, -.5, w, yb, ys) > 0)) okShape = false;
+    for (let x = 0; x < w * .9; x += .01) if (arch(sh, k, x, ys, w, yb, ys) > -.02) seam = false;   // no false edge where the jambs meet the top
+  }
+  ok(okShape, 'each arch has its jambs at ±w and its apex where the geometry puts it (round, pointed, horseshoe)');
+  ok(seam, 'inside the arch the distance stays well below zero across the spring line, so no outline is drawn where the jambs meet the top');
+  // nesting: each arch is the first scaled toward the vanishing point; when that point is inside the
+  // opening, every smaller arch lies wholly inside the one before (outlines never cross)
+  let nest = true, tries = 0;
+  for (let i = 0; i < 300; i++) {
+    const sh = i % 3, k = Math.random(), w = .2 + Math.random() * .3, yb = -1.05, ys = -.3 + Math.random() * .5, s = .6 + Math.random() * .33, vy = -.5 + Math.random() * .7;
+    if (arch(sh, k, 0, vy, w, yb, ys) > -.02) continue; tries++;
+    for (let t = 0; t < 60; t++) {   // points on arch 1's outline must be inside arch 0
+      const ang = t / 60 * Math.PI, R0 = 2;
+      let lo = 0, hi = R0; for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2, qx = Math.abs(Math.cos(ang - Math.PI / 2 + Math.PI / 2) * m), qy = vy + Math.sin(ang) * m * (t % 2 ? 1 : -1);
+        if (arch(sh, k, qx / s, vy + (qy - vy) / s, w, yb, ys) * s < 0) lo = m; else hi = m; }
+      const m = lo, qx = Math.abs(Math.cos(ang) * m), qy = vy + Math.sin(ang) * m * (t % 2 ? 1 : -1);
+      if (arch(sh, k, qx, qy, w, yb, ys) > 1e-6) { nest = false; break; }
+    }
+  }
+  ok(nest && tries > 100, `every smaller arch lies inside the one before when the vanishing point is in the doorway (${tries} random arches, all three shapes)`);
+  ok(/float dj = j == 0 \? d0 : ptArchD\(V \+ \(q - V\)\/sj, W, yb, ys\)\*sj;/.test(g), 'arch j is the first scaled by depth^j about the vanishing point (distances scaled back)');
+  ok(/if\(fj > NA - 1\.5\) col = mix\(col, bg, cov\);/.test(g), 'the innermost opening is the background, so it is transparent on a clear ground');
+  ok(/if\(dj > u_lineW \+ px\) break;/.test(g) && g.indexOf('if(dj > u_lineW + px) break;') > g.indexOf('if(u_column > 0.){'), 'a pixel outside an arch stops after that arch\'s columns (nothing deeper reaches it)');
+  // reveals: the floor and the side wall's top run along rays to the vanishing point, so the floor edge
+  // from this arch's foot meets the next arch's foot
+  const fy = (x, wn, W, vy, yb) => vy + (yb - vy) * Math.max(x, wn) / W;
+  ok([[.3, .8, .1, -1.05], [.25, .7, -.2, -.9]].every(([W, s, vy, yb]) => [1, 2, 3].every(j => { const sj = s ** j, sn = sj * s;
+    return Math.abs(fy(W * sj, W * sn, W, vy, yb) - (vy + (yb - vy) * sj)) < 1e-12 && Math.abs(fy(W * sn, W * sn, W, vy, yb) - (vy + (yb - vy) * sn)) < 1e-12; })), 'each reveal\'s floor edge runs from this arch\'s foot to the next arch\'s threshold');
+  ok(/float z = \(vy - yb\)\/max\(vy - q\.y, 1e-3\);/.test(g) && /ptCheck\(vec2\(q\.x\*z, \(vy - yb\)\*z\), cs\*2\., chkA, chkB\)/.test(g), 'the corridor floor is a perspective checker (depth 1 at the doorway)');
+  // stairs: boxes from the frame out, each lower and wider, overlap into one staircase
+  const FW = .64, asp = 1, NS = 5, top = .55, sw = (asp - FW) / NS, shh = (top + 1) / NS;
+  const stairD = (x, y) => { const i0 = Math.min(Math.max(Math.floor((x - FW) / sw), 0), NS - 1); let d = 1e9;
+    for (let k = -1; k <= 1; k++) { const i = i0 + k; if (i < 0 || i > NS - 1) continue; const x1 = i > NS - 1.5 ? asp + 1 : FW + (i + 1) * sw, ty = top - i * shh; d = Math.min(d, box(x, y, .5 * (FW + x1), .5 * (ty - 1.3), .5 * (x1 - FW), .5 * (ty + 1.3))); } return d; };
+  let stOK = true;
+  for (let i = 0; i < 2000; i++) { const x = FW + Math.random() * (asp - FW), y = Math.random() * 2 - 1, step = Math.floor((x - FW) / sw), inside = y < top - step * shh;
+    const d = stairD(x, y); if (Math.abs(d) > 2e-3 && (d < 0) !== inside) stOK = false; }
+  ok(stOK, 'the stairs step down away from the frame, one step per stretch');
+  // the corner panel: three overlapping boxes make a stepped notch with no false edges inside
+  const PW = .14, PH = .22, panD = (u, v) => Math.min(...[0, 1, 2].map(r => { const hx = .5 * PW * (3 - r) / 3, hy = .5 * PH * (r + 1) / 3; return box(u, v, hx, hy, hx, hy); }));
+  let pOK = true;
+  for (let i = 0; i < 3000; i++) { const u = Math.random() * PW, v = Math.random() * PH, inside = Math.floor(u / PW * 3) + Math.floor(v / PH * 3) < 3, d = panD(u, v);
+    if (Math.abs(d) > 1e-3 && (d < 0) !== inside) pOK = false; }
+  ok(pOK, 'corner panels are rectangles with a three-step notch cut from their inner corner');
+  // presets
+  ok(R.BANKS.portal.length === 6 && R.MOTION_DEFS.portal.length === 6, 'six presets and six motion sets');
+  const BK = R.BANKS.portal;
+  ok([0, 1, 2].every(v => BK.some(p => p.p.archShape === v)), 'presets show round, pointed and horseshoe arches');
+  ok(BK.some(p => p.bg.mode === 2 && p.p.floor === 0) && BK.some(p => p.p.floor === 1) && BK.some(p => p.p.shade < 0) && BK.some(p => p.p.echo > 0) && BK.some(p => p.p.lineTint > .5), 'presets show an open doorway on a clear ground, a checker corridor, haze, echo lines and neon outlines');
+  // flat colours: with six stops, each part's palette position sits exactly on a stop (between stops the colour is a blend)
+  const posKeys = ['framePos', 'inlayPos', 'inlay2Pos', 'panelPos', 'columnPos', 'stairPos', 'linePos'];
+  ok(BK.every(p => p.pal.stops.length === 6 && posKeys.every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every preset\'s part colours sit on palette stops, so each part is one flat colour');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
