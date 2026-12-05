@@ -564,6 +564,14 @@ const MOTION_DEFS = {
     'Meter surge | p.meterH sin 2 .008',
     'Glint swell | p.glint sin 1 .3',
   ],
+  flora:[
+    'Breeze | p.sway sin 1 .25',
+    'Grow | p.size sin 1 .05',
+    'Colour drift | p.offset ramp 1 1',
+    'Kick | m.zoom kick 4 .03',
+    'Curl | p.bend sin 2 .3',
+    'Branch breathe | p.branchAngle sin 1 .08',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

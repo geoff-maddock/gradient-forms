@@ -469,6 +469,13 @@ const VARIANTS = {
     {n:'Top bar', p:{place:1, height:.44, orbSize:.7, orbX:.86, meters:3, meterH:.026, segments:16, well:.16, cells:6, panel:.85}, bg:'clear'},
     {n:'Clear console', p:{meterVar:0}, bg:'clear'},
   ],
+  flora:[
+    {n:'Pink fronds', p:{kind:1, count:5, spread:.2, arc:.4, size:.5, bend:.9, leaves:16, sway:.5}, pal:['#4a1d3f','#ff7eb6','#ffd1e6','#7a2a5c','#fff4f8','#1a0c16']},
+    {n:'Blue thistle', p:{kind:2, count:4, place:1, spread:.85, lean:.35, size:.72, sizeVar:.35, spikes:15}, pal:['#1f4d3a','#3a6bff','#a9c4ff','#0d2a6b','#e8f0ff','#07101f']},
+    {n:'Mixed garden', p:{kind:3, count:7, place:1, spread:.9, lean:.2, size:.6, sizeVar:.4, plantStep:.1667}, pal:['#c2185b','#ff7eb6','#f2e6c9','#2f8f86','#5fbf55','#3a6bff'], bg:'clear'},
+    {n:'Hanging fronds', p:{kind:1, count:5, place:2, spread:.85, lean:.25, size:.7, sizeVar:.4, bend:.35, leaves:18, leafLen:.22, sway:.55}, pal:['#2b5d34','#5fbf55','#c8f08a','#1e3b22','#eef7d8','#0a140c'], bg:'clear'},
+    {n:'Coral ring', p:{count:10, arc:1, spread:.16, size:.3, depth:5, branchAngle:.42, thick:.045, swayVar:1, plantStep:.1667}, pal:['#e2332b','#ff8a5c','#ffb3a1','#2f8f86','#f2e6c9','#c2185b'], bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

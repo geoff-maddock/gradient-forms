@@ -391,4 +391,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#e0203a','#7b2cff','#2bd96b','#3a8bff','#ffcf4a','#1a1424']},
   bg:{mode:0,c0:'#241a3a',c1:'#07050d',shift:0,cycles:0}},
+ {name:'Red coral', scene:'flora',
+  p:{kind:0,count:5,place:0,focusX:0,focusY:-.15,spread:.2,arc:.38,aim:0,lean:.3,size:.42,sizeVar:.3,depth:4,branchAngle:.48,ratio:.74,asym:.45,
+     leaves:14,leafLen:.26,leafW:.17,leafAngle:.8,bend:.7,spikes:13,spikeLen:.5,curls:1,thick:.03,sway:.4,swayCycles:1,swayVar:.5,lineW:.003,
+     stemPos:0,leafPos:.1667,tipPos:.3333,plantStep:0,shade:.35,ink:.9,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#6e0a18','#e2332b','#ffb3a1','#2f8f86','#f2e6c9','#0c1820']},
+  bg:{mode:0,c0:'#12303a',c1:'#050b10',shift:0,cycles:0}},
 ];

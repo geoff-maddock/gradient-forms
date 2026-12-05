@@ -5459,4 +5459,137 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+flora: {
+  name:'Flora', kind:'2d', bg:true,
+  params:[
+    ['kind','Plant: coral · frond · thistle · mixed',0,3,1,0,I], ['count','Plants',1,12,1,5,I],
+    ['place','Placement: around focus · ground · hanging',0,2,1,0,I],
+    ['focusX','Focus X',-1,1,.005,0], ['focusY','Focus Y',-1,1,.005,-.15],
+    ['spread','Spread (ring radius / row width)',0,1.5,.005,.2], ['arc','Ring arc (share of a circle)',0,1,.005,.38], ['aim','Ring aim (0 = up)',-3.1416,3.1416,.005,0],
+    ['lean','Lean outward (rows)',-1,1,.01,.3],
+    ['size','Plant size',.1,1.2,.005,.42], ['sizeVar','Size variety',0,.8,.01,.3],
+    ['depth','Branching depth (coral)',1,6,1,4,I], ['branchAngle','Branch angle',.1,1.2,.005,.48], ['ratio','Branch length ratio',.5,.9,.005,.74], ['asym','Branch asymmetry',0,1,.01,.45],
+    ['leaves','Leaves per frond',4,30,1,14,I], ['leafLen','Leaf length',.05,.5,.005,.26], ['leafW','Leaf width',.05,.4,.005,.17], ['leafAngle','Leaf angle',.2,1.5,.005,.8],
+    ['bend','Frond bend',-2.5,2.5,.01,.7],
+    ['spikes','Thistle spikes',5,24,1,13,I], ['spikeLen','Spike length',.1,1,.005,.5], ['curls','Thistle base curls',0,1,1,1,B],
+    ['thick','Stroke thickness',.005,.08,.0005,.03],
+    ['sway','Sway',0,1,.01,.4], ['swayCycles','Sway cycles / loop',1,4,1,1,I], ['swayVar','Sway phase spread',0,1,.01,.5],
+    ['lineW','Outline width',0,.015,.0005,.003],
+    ['stemPos','Stem colour (palette pos)',0,1,.005,0], ['leafPos','Leaf / branch colour (palette pos)',0,1,.005,.1667], ['tipPos','Tip colour (palette pos)',0,1,.005,.3333],
+    ['plantStep','Colour step per plant',-.5,.5,.005,0], ['shade','Shading toward the base',0,1,.01,.35],
+    ['ink','Ink darkness',0,1,.01,.9], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{kind:'Shape', count:'Shape', place:'Layout', focusX:'Layout', focusY:'Layout', spread:'Layout', arc:'Layout', aim:'Layout', lean:'Layout',
+    size:'Shape', sizeVar:'Shape', depth:'Shape', branchAngle:'Shape', ratio:'Shape', asym:'Shape', leaves:'Shape', leafLen:'Shape', leafW:'Shape', leafAngle:'Shape',
+    bend:'Shape', spikes:'Shape', spikeLen:'Shape', curls:'Shape', thick:'Shape', sway:'Animation', swayCycles:'Animation', swayVar:'Animation', lineW:'Glow & effects',
+    stemPos:'Colour & shading', leafPos:'Colour & shading', tipPos:'Colour & shading', plantStep:'Colour & shading', shade:'Colour & shading', ink:'Colour & shading'},
+  glsl: `
+// Flora: stylised plants over an optional transparent background, set around a shared focal point (or
+// along the ground, or hanging from the top):
+//   coral sprigs: a binary tree of tapering strokes with rounded tips, folded level by level, each branch
+//     its own angle (asymmetry), the whole sprig curling as it sways;
+//   feather fronds: leaves repeated along a curved spine, a flutter running up them;
+//   thistle crowns: a fan of spikes over a hatched bulb, with curled leaves under it, on a stem.
+// Colour comes from the palette: stems, leaves (or branches) and tips each their own position.
+// Seamless: the sway and the flutter are whole cycles, and colour flow whole palette turns.
+vec3 flInk; float flOff;
+vec2 flRot(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(c*p.x - s*p.y, s*p.x + c*p.y); }   // turns direction (sin a, cos a) to +y
+float flSeg(vec2 p, float L, float w0, float w1){ float t = clamp(p.y/L, 0., 1.); return length(p - vec2(0., t*L)) - mix(w0, w1, t); }   // a tapering stroke up +y
+float flSpiral(vec2 v, float b, float n){
+  float r = length(v), th = atan(v.y, v.x); if(th < 0.) th += TAU;
+  float k = clamp(floor((r/b - th)/TAU + .5), 0., n - 1.);
+  return abs(r - b*(th + TAU*k));
+}
+vec3 flPaint(vec3 col, float d, vec3 c, float px){
+  col = mix(col, c, clamp(.5 - d/px, 0., 1.));
+  if(u_lineW > 0.) col = mix(col, flInk, 1. - smoothstep(u_lineW*.5, u_lineW*.5 + px, abs(d)));
+  return col;
+}
+vec3 flCol(float pos, float j, float t){ return pal(flOff + pos + j*u_plantStep)*mix(1. - u_shade, 1., t); }   // t: 0 at the base, 1 at the tips
+// coral: the chain of a branch and all its descendants (length ratio r per level) adds up to the plant's height
+vec3 flCoral(vec3 col, vec2 p, float h, float j, float sw, float px){
+  float D = floor(u_depth + .5), r = u_ratio, L = h*(1. - r)/(1. - pow(r, D + 1.)), w = u_thick*h;
+  float dB = 1e3, tB = 0., dT = 1e3, id = 1.;
+  for(int i = 0; i < 7; i++){
+    float fi = float(i);
+    float ds = flSeg(p, L, max(w, u_lineW), max(w*r, u_lineW));   // never thinner than the outline, or the finest twigs turn to ink
+    if(ds < dB){ dB = ds; tB = fi/max(D, 1.); }
+    if(fi >= D){ dT = length(p - vec2(0., L)) - max(w*r*1.7, u_lineW*1.5); break; }   // a rounded tip
+    p.y -= L;
+    float sd = p.x < 0. ? -1. : 1.;                                    // which of the two branches is nearer
+    p.x = abs(p.x); id = id*2. + max(sd, 0.);
+    float a = u_branchAngle*(1. + u_asym*(hash11(j*7.3 + id*1.37) - .5)*1.2) + sd*sw*.35*(fi + 1.)/D;   // the sway leans every branch the same way
+    p = flRot(p, a); L *= r; w *= r;
+  }
+  col = flPaint(col, dB, mix(flCol(u_stemPos, j, tB), flCol(u_leafPos, j, tB), smoothstep(0., .6, tB)), px);
+  return flPaint(col, dT, flCol(u_tipPos, j, 1.), px);
+}
+// frond: the spine is an arc of length h turning by bend radians, away from the middle of the layout (side);
+// (s, n) = distance along it and off it
+vec3 flFrond(vec3 col, vec2 p, float h, float j, float sw, float side, float px){
+  float k = (u_bend*side + sw*1.5)/h, w = u_thick*h, sk = k < 0. ? -1. : 1., s, n;
+  vec2 q = vec2(p.x*sk, p.y), tp = vec2(0., h); k = abs(k);
+  if(k < 1e-3){ s = q.y; n = q.x; }
+  else { float R = 1./k; vec2 v = q - vec2(R, 0.); s = atan(v.y, -v.x)*R; n = R - length(v); tp = vec2(R - R*cos(h*k), R*sin(h*k)); }
+  float dS = (s >= 0. && s <= h ? abs(n) : min(length(q), length(q - tp))) - w*mix(1., .35, clamp(s/h, 0., 1.));
+  // leaves, both sides, angled toward the tip: a leaf can reach many leaf-gaps ahead, so look back (from one
+  // gap ahead) until no leaf further back could reach this far: up to 21 gaps at the sliders' extremes
+  float N = floor(u_leaves + .5), s0 = .1*h, gap = (h - s0)/N, c0 = floor((s - s0)/gap), dL = 1e3, tL = 0.;
+  for(int m = -1; m < 21; m++){
+    float i = c0 - float(m); if(i < 0.) break;
+    float si = s0 + (i + .5)*gap; if(s - si > u_leafLen*h + w) break; if(i >= N) continue;
+    float f = si/h, Ll = u_leafLen*h*(1. - .65*f);
+    float phi = u_leafAngle + u_sway*.25*sin(T*floor(u_swayCycles + .5) - f*TAU + j);   // a flutter running up the frond
+    vec2 l = vec2(s - si, abs(n) - w*.4), dir = vec2(cos(phi), sin(phi));
+    float a = dot(l, dir), t = a/Ll;
+    float dl = t > 0. && t < 1. ? abs(dot(l, vec2(-dir.y, dir.x))) - Ll*u_leafW*pow(sin(PI*t), .6) : min(length(l), length(l - dir*Ll));
+    if(dl < dL){ dL = dl; tL = f; }
+  }
+  col = flPaint(col, dL, mix(flCol(u_leafPos, j, .4 + .6*tL), flCol(u_tipPos, j, 1.), smoothstep(.55, 1., tL)), px);
+  return flPaint(col, dS, flCol(u_stemPos, j, .7), px);
+}
+// thistle: stem, curled leaves under the head, a fan of spikes, then the bulb on top of them
+vec3 flThistle(vec3 col, vec2 p, float h, float j, float px){
+  float w = u_thick*h, rb = h*.13, Ls = u_spikeLen*h*.55;
+  vec2 C = vec2(0., h - rb - Ls*.85), c = p - C;
+  col = flPaint(col, flSeg(p, C.y, w, w*.75), flCol(u_stemPos, j, .3), px);
+  if(u_curls > .5){
+    vec2 v = vec2(abs(c.x), c.y) - vec2(rb*1.2, -rb*.6);
+    col = flPaint(col, min(flSpiral(vec2(-v.x, v.y), rb*.08, 2.), length(v) - rb*.05) - w*.45, flCol(u_leafPos, j, .6), px);
+  }
+  float NS = floor(u_spikes + .5), fan = PI*1.25, stp = fan/max(NS - 1., 1.);
+  float i = clamp(floor((atan(c.x, c.y) + fan*.5)/stp + .5), 0., NS - 1.), ai = i*stp - fan*.5;
+  float Lk = Ls*(.7 + .3*hash11(i*1.9 + j*5.1)) + rb*.4;
+  col = flPaint(col, flSeg(flRot(c, ai) - vec2(0., rb*.6), Lk, w*.85, w*.12), flCol(u_tipPos, j, .5 + .5*cos(ai)), px);
+  float dB = length(c) - rb, hx = abs(fract((c.x + c.y)/(rb*.42)) - .5) + abs(fract((c.x - c.y)/(rb*.42)) - .5);   // a diamond hatch
+  vec3 bc = flCol(u_leafPos, j, 1.)*(.75 + .35*smoothstep(-rb, rb, c.y))*mix(.7, 1., smoothstep(.15, .35, hx));
+  return flPaint(col, dB, bc, px);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y; flOff = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  flInk = mix(vec3(.4), vec3(.02), u_ink);
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float N = floor(u_count + .5), pl = floor(u_place + .5), kd = floor(u_kind + .5);
+  vec2 F = vec2(u_focusX*asp, u_focusY);
+  for(int jj = 0; jj < 12; jj++){
+    float j = float(jj); if(j >= N) break;
+    float u = (j + .5)/N, h = u_size*(1. - u_sizeVar*hash11(j*3.17 + 1.3)), a;
+    vec2 root;
+    if(pl < .5){ a = u_aim + (u - .5)*u_arc*TAU; root = F + vec2(sin(a), cos(a))*u_spread; }   // on an arc round the focus, growing outward
+    else {
+      float x = F.x + (u - .5)*2.*u_spread*asp, ln = u_lean*(u - .5)*2.;
+      if(pl < 1.5){ root = vec2(x, -1.); a = ln; } else { root = vec2(x, 1.); a = PI - ln; }   // rising from the ground, or hanging from the top
+    }
+    float sw = u_sway*.35*sin(T*floor(u_swayCycles + .5) + j*u_swayVar*2.4);
+    vec2 lp = flRot(p - root, a + sw);
+    if(length(lp - vec2(0., h*.5)) > h*1.4 + u_lineW + px) continue;   // well clear of the plant (bent fronds and their leaves included)
+    float k = kd > 2.5 ? mod(j, 3.) : kd;
+    if(k < .5) col = flCoral(col, lp, h, j, sw, px);
+    else if(k < 1.5) col = flFrond(col, lp, h, j, sw, sign(u - .5), px);   // fronds bend outward, mirrored about the middle (the middle one stands straight)
+    else col = flThistle(col, lp, h, j, px);
+  }
+  return col;
+}`
+},
 };
