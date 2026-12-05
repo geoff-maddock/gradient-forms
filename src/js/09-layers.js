@@ -37,7 +37,8 @@ function masterLoop(){ return layered() ? +LAYERS[0].st.g.loop : +S.g.loop; }
 function activeState(){ return LAYERS[ACTIVE] ? LAYERS[ACTIVE].st : S; }
 
 /* starter scenes: layers reference a visualizer's preset bank; mo = motion set to switch on; p, g, txt and bg
-   adjust the preset, and pal (a list of colours) gives the layer its own palette */
+   adjust the preset, and pal (a list of colours) gives the layer its own palette. A scene's aspect (width /
+   height, one of the frame menu's values) switches the frame to it on load */
 const SCENE_DEFS = [
   {name:'Neon over vortex', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM, opacity:.6},
@@ -205,6 +206,19 @@ const SCENE_DEFS = [
     {vis:'fxRgb', preset:3, blend:0, key:0, opacity:.85},
     {vis:'fxBoil', preset:4, blend:0, key:0},
     {vis:'texture', preset:2, blend:4, key:0, opacity:.7}]},
+  // the temple kit (Roadmap 6), square: a pink wall with a blue sun disc, seen down a checker room through a
+  // stepped portal; a white totem stands in the doorway for the figure (until the image layer lands), with the
+  // game console along the bottom and a band of rune tiles along the top, finished with a slight RGB split and
+  // grain. The portal and console are already mirrored, so no kaleidoscope.
+  {name:'Arcade portal', aspect:1, layers:[
+    {vis:'gradField', preset:1, ...BOTTOM, p:{shape:1, cx:0, cy:.12, scale:3, mirror:1, bias:1, bands:2, offset:0, flow:0, pulse:0, falloff:0, fade:0}, g:{stopSoft:0, palScale:.5}, pal:['#ff8fc8', '#2f6bff']},
+    {vis:'lines', preset:1, blend:0, key:0, bg:{mode:2}, p:{cy:.12, back:.3, roomFog:.25}},
+    {vis:'portal', preset:0, blend:0, key:0, bg:{mode:2}, p:{floor:0}},
+    {vis:'sigil', preset:4, blend:0, key:0, y:-.18, p:{size:.3, melt:0, copies:3}},
+    {vis:'arcadeConsole', preset:5, blend:0, key:0},
+    {vis:'glyphs', preset:4, blend:0, key:0, mask:1, mPos:.8, mSoft:.01},
+    {vis:'fxRgb', preset:0, blend:0, key:0, opacity:.6},
+    {vis:'texture', preset:0, blend:5, key:0, opacity:.8}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -222,7 +236,8 @@ const STARTER_GROUPS = [
   ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Op pulse', 'Collage wall', 'Bead serpents']],
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
-  ['Masks & splits', ['Split horizon', 'Porthole', 'Altar totem']],
+  ['Masks & splits', ['Split horizon', 'Porthole']],
+  ['Poster kits', ['Altar totem', 'Arcade portal']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
 let USER_GROUPS = [];
@@ -306,6 +321,8 @@ function loadScene(i){
   if(!list.length) return;
   const from = SETTINGS.morph && SETTINGS.xfKind !== 'cut' && !recording ? xfSnapshot() : null;   // with Morph on, scenes crossfade in too
   CUR_SCENE = i;
+  // a starter made for one frame shape (aspect = width / height) switches to it
+  if(e.aspect && S){ S.aspect = e.aspect; if(typeof aspectSel !== 'undefined') aspectSel.value = String(e.aspect); }
   setLayers(list, list.length - 1);
   if(from) startXfade(from, SETTINGS.xfKind, SETTINGS.morphDur*1000);
 }
