@@ -637,14 +637,30 @@ function buildPresetList(){
     li.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectVisualizer(sc, pi); const n = document.querySelector('#presets li.on'); if(n) n.focus(); } };
     ul.appendChild(li); shown++;
   });
-  if(!shown){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No visualizer or preset matches.'; ul.appendChild(li); }
+  // matching scenes (starters and yours) follow the visualizers; clicking one loads it
+  const scn = sceneList(), hits = sceneMatches(visQuery, scn, groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav));
+  if(hits.length){ const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = 'Scenes'; ul.appendChild(h); }
+  for(const {i, group} of hits){
+    const e = scn[i], n = e.layers.length, base = e.layers[0].vis || e.layers[0].st.scene, on = i === CUR_SCENE;
+    const li = document.createElement('li');
+    li.dataset.scn = i;
+    li.innerHTML = `<span class="thumb"${thumbStyle(base)}></span><span class="nm"><span>${esc(e.name)}</span><small>${esc(group || 'Scene')} \u00b7 ${n} layers</small></span>`;
+    li.title = `${e.name} \u00b7 scene \u00b7 ${n} layers`;
+    li.classList.toggle('on', on);
+    li.tabIndex = 0; li.setAttribute('role', 'button'); li.setAttribute('aria-pressed', on ? 'true' : 'false');
+    li.setAttribute('aria-label', `Scene ${e.name}, ${n} layers`);
+    li.onclick = ()=>loadScene(i);
+    li.onkeydown = ev=>{ if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); loadScene(i); const k = document.querySelector('#presets li.on[data-scn]'); if(k) k.focus(); } };
+    ul.appendChild(li); shown++;
+  }
+  if(!shown){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No visualizer, preset or scene matches.'; ul.appendChild(li); }
 }
 // the search box: type to filter, Enter opens the first match, \u2193 moves into the list, Esc clears
 {
   const box = document.getElementById('visSearch');
   box.oninput = ()=>{ visQuery = box.value; buildPresetList(); };
   box.onkeydown = e=>{
-    const first = document.querySelector('#presets li[data-sc]');
+    const first = document.querySelector('#presets li[data-sc], #presets li[data-scn]');   // the first match, visualizer or scene
     if(e.key === 'Enter' && first){ e.preventDefault(); first.click(); }
     else if(e.key === 'ArrowDown' && first){ e.preventDefault(); first.focus(); }
     else if(e.key === 'Escape'){ e.preventDefault(); if(box.value){ box.value = ''; visQuery = ''; buildPresetList(); } else box.blur(); }
