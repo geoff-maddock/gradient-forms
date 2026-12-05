@@ -2552,7 +2552,7 @@ section('mask starters');
   ok([sh[1], sh[2], sh[3]].map(look).join() === 'Spider web,LED wall,Glitch slices' && look(ph[2]) === 'Neon edges', 'the mask starters use the intended looks (spider web above, LED wall below, glitch slices on the band; neon edges round the porthole)');
   const lp = fnSource('layerProps'), lfd = fnSource('layerFromDef');
   ok(/for\(const k of LAYER_KEYS\)/.test(lp) && /newLayer\(st, layerProps\(d\)\)/.test(lfd), 'a starter\'s mask settings reach its layers');
-  ok(/\['Masks & splits', \['Split horizon', 'Porthole', 'Altar totem'\]\]/.test(script), 'the mask starters have their own group');
+  ok(/\['Masks & splits', \['Split horizon', 'Porthole'\]\]/.test(script), 'the mask starters have their own group');
 }
 
 section('sigil totem');
@@ -2863,6 +2863,31 @@ section('arcade console');
   ok(BK.some(p => p.bg.mode === 2 && p.p.place === 0 && p.p.panel > .5), 'a clear-backed console along the bottom, for stacking under a scene');
   const posKeys = ['orbPos', 'framePos', 'meterPos', 'gridPos', 'panelPos'], steps = ['sideStep', 'orbStep', 'rowStep'];
   ok(BK.every(p => p.pal.stops.length === 6 && [...posKeys, ...steps].every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every part\'s colour, and every colour step, lands on a palette stop');
+}
+
+section('arcade portal');
+{
+  const st = R.SCENE_DEFS.find(s => s.name === 'Arcade portal'), L = st && st.layers, look = l => (R.BANKS[l.vis][l.preset] || {}).name;
+  ok(L && L.map(l => l.vis).join() === 'gradField,lines,portal,sigil,arcadeConsole,glyphs,fxRgb,texture', 'Arcade portal stacks the temple kit, back to front (the portal and console are already mirrored, so no kaleidoscope)');
+  ok(L.map(look).join() === 'Radial pulse,Checker corridor,Red temple,White totem,Clear console,Chip wall,RGB fringe,Film', 'each layer uses the intended look');
+  ok(/\['Poster kits', \['Altar totem', 'Arcade portal'\]\]/.test(script), 'the poster kits (Altar totem, Arcade portal) share a group');
+  // square: the scene carries a frame shape from the frame menu, and loading it switches to it
+  ok(st.aspect === 1 && html.includes('<option value="1">1:1</option>'), 'the scene is square, one of the frame menu\'s shapes');
+  ok(/if\(e\.aspect && S\)\{ S\.aspect = e\.aspect;[^}]*aspectSel\.value = String\(e\.aspect\)/.test(fnSource('loadScene')) && fnSource('loadScene').indexOf('S.aspect = e.aspect') < fnSource('loadScene').indexOf('setLayers('), 'loading a scene with an aspect sets the frame (and its menu) before the layers are built');
+  ok(R.SCENE_DEFS.filter(s => s.aspect !== undefined).every(s => [.5625, .8, 1, 1.7778].includes(s.aspect)), 'every starter aspect is a frame menu value');
+  // the ground: a radial ramp, ping-pong, two flat bands; palScale .5 lands the bands exactly on the two stops
+  const g = L[0], disc = r => { const t = r*g.p.scale, f = Math.abs((t*.5 % 1)*2 - 1), b = Math.min(Math.floor(f*g.p.bands)/Math.max(g.p.bands - 1, 1), 1), x = ((b*g.g.palScale) % 1)*g.pal.length; return x === Math.floor(x) ? g.pal[x] : null; };
+  ok(g.p.shape === 1 && g.p.mirror === 1 && g.p.bands === 2 && g.g.palScale === .5 && g.g.stopSoft === 0 && g.p.flow === 0 && g.p.pulse === 0, 'a still radial ground in two flat bands');
+  ok(disc(0) === '#2f6bff' && disc(.16) === '#2f6bff' && disc(.17) === '#ff8fc8' && disc(.49) === '#ff8fc8', 'a blue sun disc (radius 1/6) on a pink wall, both flat stop colours');
+  ok(disc(.51) === '#2f6bff', 'the next blue ring starts at radius .5, out behind the portal frame');
+  ok(g.p.cy === L[1].p.cy && g.p.cx === 0, 'the sun sits on the room\'s vanishing point, on the centre line');
+  // everything above the ground lets what's beneath show through
+  ok(L[1].bg.mode === 2 && L[2].bg.mode === 2 && R.BANKS.lines[L[1].preset].p.mode === 6, 'the room (perspective mode) and portal are drawn on clear grounds, so the sun shows down the corridor');
+  ok(L[2].p.floor === 0, 'the portal draws no floor of its own: the room\'s checker floor shows in the doorway');
+  ok(R.BANKS.sigil[L[3].preset].bg.mode === 2 && R.BANKS.arcadeConsole[L[4].preset].bg.mode === 2, 'the totem and console are on clear grounds');
+  ok(L[3].p.size <= .3 && L[3].p.melt === 0 && L[3].y < 0 && (L[3].scale === undefined || L[3].scale === 1), 'the totem (stand-in figure) is drawn small by its own size, with no melt noise, rather than shrunk as a layer: far cheaper');
+  ok(L[5].mask === 1 && L[5].mPos >= .7 && L.filter(l => l.mask).length === 1, 'the rune tiles are masked to a band along the top; nothing else is masked');
+  ok(L.slice(1, 7).every(l => l.blend === 0 && l.key === 0) && L[7].blend === 5 && L[7].key === 0 && L[6].opacity < 1 && L[7].opacity < 1, 'every layer above the ground is Normal with no keying (Film soft-lights the grain), the RGB split and grain held back');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
