@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -798,7 +798,7 @@ section('visualizer list');
   const bl = fnSource('buildPresetList');
   ok(/visMatch\(visQuery/.test(bl) && /groupLabel\(grp\)/.test(bl) && /selectVisualizer\(sc, pi\)/.test(bl), 'the list filters by the search, heads each group, and opens a matched preset');
   ok(/esc\(names\[m\.preset\]\)/.test(bl) && /esc\(SCENES\[sc\]\.name\)/.test(bl), 'names are escaped (your own presets can be called anything)');
-  ok(/class="thumb"/.test(bl) && /No visualizer or preset matches/.test(bl), 'each entry has a thumbnail, and an empty search says so');
+  ok(/class="thumb"/.test(bl) && /No visualizer, preset or scene matches/.test(bl), 'each entry has a thumbnail, and an empty search says so');
   ok(/id="visSearch"/.test(html) && /e\.key === '\/'/.test(script) && /K\('\/'\)/.test(script), 'a search box, focused with /, listed in the shortcuts');
   const tk = fnSource('tick');
   ok(tk.indexOf('thumbStep(now)') >= 0 && tk.indexOf('thumbStep(now)') < tk.indexOf('frameSig()'), 'thumbnails render before the frame, which is then drawn over them');
@@ -2888,6 +2888,30 @@ section('arcade portal');
   ok(L[3].p.size <= .3 && L[3].p.melt === 0 && L[3].y < 0 && (L[3].scale === undefined || L[3].scale === 1), 'the totem (stand-in figure) is drawn small by its own size, with no melt noise, rather than shrunk as a layer: far cheaper');
   ok(L[5].mask === 1 && L[5].mPos >= .7 && L.filter(l => l.mask).length === 1, 'the rune tiles are masked to a band along the top; nothing else is masked');
   ok(L.slice(1, 7).every(l => l.blend === 0 && l.key === 0) && L[7].blend === 5 && L[7].key === 0 && L[6].opacity < 1 && L[7].opacity < 1, 'every layer above the ground is Normal with no keying (Film soft-lights the grain), the RGB split and grain held back');
+}
+
+section('scene search');
+{
+  const defs = R.SCENE_DEFS, groups = (user, fav) => R.groupScenes(defs, user || [], R.STARTER_GROUPS, [], fav || []);
+  const find = (q, user, fav) => { const list = defs.concat((user || []).map(u => Object.assign({}, u, {user: true}))); return R.sceneMatches(q, list, groups(user, fav)).map(h => list[h.i].name); };
+  ok(R.sceneMatches('', defs, groups()).length === 0 && R.sceneMatches('   ', defs, groups()).length === 0, 'an empty search lists no scenes, so the visualizer list stays on top');
+  ok(find('arcade').join() === 'Arcade CRT,Arcade portal', 'a word finds scenes by name');
+  ok(find('ARCADE Portal').join() === 'Arcade portal', 'every word must match, in any case');
+  const sg = find('sigil');
+  ok(sg.slice(0, 2).join() === 'Sigil on gradient,Whirlpool sigil' && sg.includes('Altar totem') && sg.includes('Arcade portal'), 'scenes named for the word come first, then scenes that stack a visualizer of that name');
+  ok(find('poster kits').join() === 'Altar totem,Arcade portal' && find('poster').includes('Thermal bloom') && find('kits console').join() === 'Arcade portal', 'a scene\'s group counts too, and words may match across name, group and visualizers');
+  ok(find('zzqx').length === 0, 'no match, no scenes');
+  const hit = R.sceneMatches('portal', defs, groups(null, ['Arcade portal'])).find(h => defs[h.i] && defs[h.i].name === 'Arcade portal');
+  ok(hit && hit.group === 'Poster kits', 'a starter shows its own group, not Favourites');
+  const mine = [{name: 'Gig opener', group: 'Gigs', layers: [{st: {scene: 'portal'}}, {st: {scene: 'texture'}}]}];
+  const uh = R.sceneMatches('gig', defs.concat(mine), groups(mine));
+  ok(uh.length === 1 && uh[0].i === defs.length && uh[0].group === 'Gigs' && find('portal texture', mine).includes('Gig opener'), 'your saved scenes are found too, by name, group or the visualizers in them');
+  const bl = fnSource('buildPresetList');
+  ok(/sceneMatches\(visQuery, scn, groupScenes\(/.test(bl) && /textContent = 'Scenes'/.test(bl) && /li\.dataset\.scn = i/.test(bl) && /li\.onclick = \(\)=>loadScene\(i\)/.test(bl), 'the sidebar list ends with a Scenes group; clicking a scene loads it');
+  ok(bl.indexOf("textContent = 'Scenes'") > bl.indexOf('PICK_ORDER().forEach') && /'No visualizer, preset or scene matches\.'/.test(bl), 'scenes follow the visualizers; the empty message names scenes');
+  ok(/i === CUR_SCENE/.test(bl) && /aria-label', `Scene \$\{e\.name\}/.test(bl), 'the loaded scene is marked, and screen readers hear it is a scene');
+  ok(script.includes("document.querySelector('#presets li[data-sc], #presets li[data-scn]')"), 'Enter in the search opens the first match, visualizer or scene');
+  ok(html.includes('aria-label="Search visualizers, presets and scenes (/)"'), 'the search box says it finds scenes');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

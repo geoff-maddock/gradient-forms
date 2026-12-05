@@ -265,6 +265,21 @@ function groupScenes(defs, user, starterGroups, groups, fav){
   for(const g of userGroupOrder(user, groups)) out.push({name:g, kind:'user', items:user.map((u, k)=>(u.group || MY_GROUP) === g ? L + k : -1).filter(i=>i >= 0)});
   return out;
 }
+/* the sidebar search finds scenes too: every word must appear in the scene's name, its group's name or the
+   names of the visualizers it stacks. Returns [{i, group}] (indexes into sceneList()), name matches first;
+   nothing for an empty query, so the visualizer list isn't buried under every scene. Pure, so the tests run it. */
+function sceneMatches(q, list, groups){
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if(!words.length) return [];
+  const grp = {}; for(const G of groups) for(const i of G.items) grp[i] = G.name;   // a starter's own group comes after Favourites, so it wins
+  const has = t => { t = t.toLowerCase(); return words.every(w => t.includes(w)); }, named = [], other = [];
+  list.forEach((e, i)=>{
+    const vis = (e.layers || []).map(l => { const sc = SCENES[l.vis || (l.st && l.st.scene)]; return sc ? sc.name : ''; }).join(' ');
+    const hit = {i, group: grp[i] || ''};
+    if(has(e.name)) named.push(hit); else if(has(e.name + ' ' + hit.group + ' ' + vis)) other.push(hit);
+  });
+  return named.concat(other);
+}
 // move your scene k into group g, just before your scene `before` (or to the end of g); returns its new index
 function moveUserScene(user, k, g, before){
   const e = user.splice(k, 1)[0]; if(!e) return -1;
