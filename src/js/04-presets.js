@@ -384,4 +384,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#c8102e','#111111','#f3e3c3','#e2a33b','#7a0c1c','#2a3a8c']},
   bg:{mode:0,c0:'#ffd27a',c1:'#ff7a3d',shift:0,cycles:0}},
+ {name:'Red & violet', scene:'arcadeConsole',
+  p:{place:0,height:.6,panel:1,orbs:1,orbSize:.72,orbX:.78,swirl:.6,arms:3,twist:5,turns:1,glint:.5,glintCycles:2,frame:1,curls:1,
+     meters:2,meterH:.045,segments:10,meterCycles:1,meterVar:.5,well:.22,cells:8,gridScroll:2,lineW:.004,
+     orbPos:0,sideStep:.1667,orbStep:0,framePos:.6667,meterPos:0,rowStep:.3333,gridPos:.3333,panelPos:.8333,ink:.92,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#e0203a','#7b2cff','#2bd96b','#3a8bff','#ffcf4a','#1a1424']},
+  bg:{mode:0,c0:'#241a3a',c1:'#07050d',shift:0,cycles:0}},
 ];

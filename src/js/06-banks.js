@@ -460,6 +460,15 @@ const VARIANTS = {
       pal:['#8d8a85','#2b2a29','#d8d3c8','#b5a37a','#5d5a55','#3a4a6b'], bg:'deep'},
     {n:'Open doorway', p:{arches:3, floor:0, breathe:.15}, bg:'clear'},
   ],
+  arcadeConsole:[
+    {n:'Health and mana', p:{well:0, meters:2, segments:0, meterH:.05, meterVar:.8, twist:3, arms:2}, pal:['#d61f2c','#2456e8','#2bd96b','#f2c14e','#c9a14a','#120d14']},
+    {n:'Green grid well', p:{well:.26, cells:10, gridScroll:3, meters:1, segments:8, meterH:.04, orbSize:.62, curls:0, sideStep:.1667, gridPos:0},
+      pal:['#1aff7a','#0fd1c9','#b6ff3b','#36f0ff','#9fe8b8','#06110b']},
+    {n:'Four orbs', p:{orbs:2, orbSize:.56, orbX:.84, well:0, meters:0, orbStep:.3333, swirl:.8, arms:4, twist:-6, turns:-1},
+      pal:['#ff3b6b','#ffb000','#20e3b2','#8a4dff','#e8d9a8','#140f1e']},
+    {n:'Top bar', p:{place:1, height:.44, orbSize:.7, orbX:.86, meters:3, meterH:.026, segments:16, well:.16, cells:6, panel:.85}, bg:'clear'},
+    {n:'Clear console', p:{meterVar:0}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

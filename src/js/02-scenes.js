@@ -5320,4 +5320,143 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+arcadeConsole: {
+  name:'Arcade console', kind:'2d', bg:true,
+  params:[
+    ['place','Placement: bottom · top',0,1,1,0,I], ['height','Console height',.15,1,.005,.6], ['panel','Console panel',0,1,.01,1],
+    ['orbs','Orbs per side',0,3,1,1,I], ['orbSize','Orb size (share of the console)',.3,1,.005,.72], ['orbX','Outer orb position (share of the width)',.3,1,.005,.78],
+    ['swirl','Orb swirl',0,1,.01,.6], ['arms','Swirl arms',1,8,1,3,I], ['twist','Swirl twist',-12,12,.1,5], ['turns','Swirl turns / loop',-4,4,1,1,I],
+    ['glint','Highlight glint',0,1,.01,.5], ['glintCycles','Glints / loop',1,8,1,2,I],
+    ['frame','Ornate frames',0,1,1,1,B], ['curls','Frame curls',0,1,1,1,B],
+    ['meters','Meter rows',0,4,1,2,I], ['meterH','Meter height',.01,.12,.001,.045], ['segments','Meter segments (0 = smooth)',0,32,1,10,I],
+    ['meterCycles','Meter pulses / loop',1,8,1,1,I], ['meterVar','Meter variety (0 = mirrored)',0,1,.01,.5],
+    ['well','Grid well width (0 = none)',0,.6,.005,.22], ['cells','Grid cells across',2,24,1,8,I], ['gridScroll','Grid scroll (rows / loop)',-8,8,1,2,I],
+    ['lineW','Outline width',0,.015,.0005,.004],
+    ['orbPos','Orb colour (palette pos)',0,1,.005,0], ['sideStep','Right side colour step',-.5,.5,.005,.1667], ['orbStep','Colour step per orb',-.5,.5,.005,0],
+    ['framePos','Frame colour (palette pos)',0,1,.005,.6667], ['meterPos','Meter colour (palette pos)',0,1,.005,0], ['rowStep','Colour step per meter row',-.5,.5,.005,.3333],
+    ['gridPos','Grid colour (palette pos)',0,1,.005,.3333], ['panelPos','Panel colour (palette pos)',0,1,.005,.8333],
+    ['ink','Ink darkness',0,1,.01,.92], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{place:'Layout', height:'Layout', panel:'Shape', orbs:'Shape', orbSize:'Shape', orbX:'Layout', swirl:'Shape', arms:'Shape', twist:'Shape', turns:'Animation',
+    glint:'Glow & effects', glintCycles:'Animation', frame:'Shape', curls:'Shape', meters:'Shape', meterH:'Shape', segments:'Shape', meterCycles:'Animation', meterVar:'Animation',
+    well:'Shape', cells:'Shape', gridScroll:'Animation', lineW:'Glow & effects',
+    orbPos:'Colour & shading', sideStep:'Colour & shading', orbStep:'Colour & shading', framePos:'Colour & shading', meterPos:'Colour & shading', rowStep:'Colour & shading',
+    gridPos:'Colour & shading', panelPos:'Colour & shading', ink:'Colour & shading'},
+  glsl: `
+// Arcade console: a game display along the bottom (or top) of the frame, over an optional transparent
+// background, mirrored left to right:
+//   glossy orbs with a swirling gradient inside, a darkened limb, a soft rim light and a hot highlight
+//     that glints, each side (and each orb) its own palette colour, set in ornate frames: a doubled
+//     ring with scrolled curls (Archimedean spirals) above and below;
+//   rows of meter bars that fill and empty a whole number of times per loop, segmented or smooth;
+//   a recessed grid well in the middle holding a perspective grid that scrolls toward its horizon;
+//   a console panel behind it all.
+// Seamless: swirls turn whole turns, glints and meter pulses are whole cycles, and the grid scrolls whole rows.
+float cnBox(vec2 q, vec2 c, vec2 h, float r){ vec2 d = abs(q - c) - h + r; return length(max(d, 0.)) + min(max(d.x, d.y), 0.) - r; }
+float cnFill(float d, float px){ return clamp(.5 - d/px, 0., 1.); }
+float cnLine(float d, float px){ return u_lineW > 0. ? 1. - smoothstep(u_lineW*.5, u_lineW*.5 + px, abs(d)) : 0.; }
+// distance to an Archimedean spiral r = bθ round the origin, θ from 0 to n turns
+float cnSpiral(vec2 v, float b, float n){
+  float r = length(v), th = atan(v.y, v.x); if(th < 0.) th += TAU;
+  float k = clamp(floor((r/b - th)/TAU + .5), 0., n - 1.);
+  return abs(r - b*(th + TAU*k));
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float sg = floor(u_place + .5) > .5 ? -1. : 1., side = step(0., p.x);
+  vec2 q = vec2(abs(p.x), p.y*sg);               // measured up from the console's edge, mirrored
+  vec3 col = background(gl_FragCoord.xy/uRes), ink = mix(vec3(.4), vec3(.02), u_ink);
+  float H = u_height, yc = -1. + .5*H, top = -1. + H;
+  // the panel: darker toward the edge, with a lit trim along its top
+  if(u_panel > 0.){
+    float dP = q.y - top;
+    vec3 pc = pal(off + u_panelPos)*mix(.6, 1., clamp((q.y + 1.)/H, 0., 1.));
+    pc = mix(pc, pal(off + u_framePos), (1. - smoothstep(.0, px, abs(dP + .035*H) - .012*H))*.8);
+    col = mix(col, pc, cnFill(dP, px)*u_panel);
+    col = mix(col, ink, cnLine(dP, px)*u_panel);
+  }
+  // the grid well: a recessed panel with a perspective grid scrolling toward its horizon
+  float WW = u_well*asp;
+  if(WW > 0.){
+    vec2 wh = vec2(WW, .38*H);
+    float dW = cnBox(q, vec2(0., yc), wh, .04*H);
+    vec2 l = (vec2(p.x, q.y) - vec2(0., yc))/wh;
+    float hz = .7, dz = hz - l.y, n = floor(u_cells + .5);
+    vec3 gc = pal(off + u_gridPos), wc = gc*.06;
+    if(dz > 0.){
+      float z = 1./dz, u = l.x*z*n*.5, v = z*n*.25 - uPhase*floor(u_gridScroll + .5);
+      float fu = px/wh.y*z*n*.5*(1. + abs(l.x)*z), fv = px/wh.y*z*z*n*.25;   // a pixel's size in grid cells
+      float gl = max(1. - smoothstep(.03, .03 + fu, abs(fract(u + .5) - .5)), 1. - smoothstep(.03, .03 + fv, abs(fract(v + .5) - .5)));
+      gl = mix(gl, .1, smoothstep(.2, .6, max(fu, fv)));   // fades to its average toward the horizon
+      wc += gc*gl*smoothstep(0., .25, dz);
+    }
+    wc += gc*.5*exp(-abs(dz)*14.);                     // the horizon's glow
+    wc = mix(wc, pal(off + u_panelPos)*mix(1.4, .4, smoothstep(-.4, .4, l.y*sg)), smoothstep(-.05*H - px, -.05*H, dW));   // the bevel: shadowed at the top, lit at the bottom, shading between down the sides
+    col = mix(col, wc, cnFill(dW, px));
+    col = mix(col, ink, cnLine(dW, px));
+    col = mix(col, ink, cnLine(dW + .05*H, px)*.7);
+  }
+  // orb layout (needed by the meters, which sit between the well and the orbs)
+  float NO = floor(u_orbs + .5), R = u_orbSize*.5*H, Rf = R*(u_frame > .5 ? 1.2 : 1.03), stp = Rf*2.25;
+  float ox = min(u_orbX*asp, asp - Rf*(u_curls > .5 && u_frame > .5 ? 1.12 : 1.) - .01);   // the outer orb, kept inside the frame (curls and all)
+  float xIn = NO > .5 ? ox - (NO - 1.)*stp - Rf - .04*asp : asp*.94;
+  // meters: rows of bars filling from the orbs toward the middle
+  float NM = floor(u_meters + .5), xa = (WW > 0. ? WW : 0.) + .05*asp, xb = xIn;
+  if(NM > .5 && xb > xa + .03){
+    float mh = u_meterH, L = xb - xa, S = floor(u_segments + .5);
+    for(int r = 0; r < 4; r++){
+      float fr = float(r); if(fr >= NM) break;
+      float yr = yc + ((NM - 1.)*.5 - fr)*mh*1.7;
+      float dB = cnBox(q, vec2(.5*(xa + xb), yr), vec2(.5*L, .5*mh), .3*mh);
+      if(dB > px + u_lineW) continue;
+      float ph = hash11(fr*7.1 + side*13.7)*TAU*u_meterVar + fr*.9;   // variety 0: both sides alike
+      float f = .5 + .5*sin(T*floor(u_meterCycles + .5) + ph), x = (xb - q.x)/L;   // fill, and how far along from the orb end
+      vec3 mc = pal(off + u_meterPos + side*u_sideStep + fr*u_rowStep);
+      float lit;
+      if(S > .5){ float si = floor(x*S); lit = step(si + .5, floor(f*S + .5))*step(.18, fract(x*S)); }   // whole segments, with gaps
+      else lit = clamp((f*L - (xb - q.x))/px + .5, 0., 1.);
+      vec3 bc = mix(mc*.15, mc*(1. + .4*smoothstep(-.1*mh, .4*mh, (q.y - yr)*sg)), lit);   // glossy upper half (on screen) when lit
+      col = mix(col, bc, cnFill(dB, px));
+      col = mix(col, ink, cnLine(dB, px));
+    }
+  }
+  // the orbs, outer first, each in its frame
+  for(int i = 0; i < 3; i++){
+    float fi = float(i); if(fi >= NO) break;
+    vec2 c = vec2(ox - fi*stp, yc);
+    if(c.x < Rf*.5) break;
+    vec2 d = q - c; float r = length(d);
+    if(r > Rf*1.6 + u_lineW + px) continue;
+    float base = off + u_orbPos + side*u_sideStep + fi*u_orbStep;
+    if(u_frame > .5){
+      // a doubled ring, then scrolled curls above and below, mirrored about the orb's own axes
+      vec3 fc = pal(off + u_framePos);
+      float dr = abs(r - R*1.125) - R*.06;
+      col = mix(col, fc*(.85 + .3*smoothstep(-R*.06, R*.06, d.y*sg)), cnFill(dr, px));
+      col = mix(col, ink, cnLine(dr, px));
+      if(u_curls > .5){
+        vec2 v = vec2(abs(d.x), abs(d.y)) - R*vec2(.8, 1.08);
+        float ds = cnSpiral(vec2(-v.x, v.y), R*.03, 2.) - R*.022;   // curling inward, toward the orb's axis
+        ds = min(ds, length(v) - R*.04);                           // a bead at the spiral's heart
+        col = mix(col, fc, cnFill(ds, px));
+        col = mix(col, ink, cnLine(ds, px));
+      }
+    }
+    if(r < R + u_lineW + px){
+      vec2 ds = d/R; float rr = min(length(ds), 1.), z = sqrt(1. - rr*rr);
+      float a = atan(ds.y, ds.x) + u_twist*rr + T*floor(u_turns + .5);
+      vec3 oc = pal(base + u_swirl*.14*sin(floor(u_arms + .5)*a) + .08*rr);
+      oc *= .3 + .7*z;                                             // the limb darkens
+      oc = mix(oc, pal(base + .12)*1.35, smoothstep(.78, 1., rr)*.55);   // a soft rim light
+      vec2 hp = vec2(-.32, .42*sg);                                 // the highlight: up and toward the middle
+      float hd = length(ds - hp), gf = 1. + u_glint*1.6*pow(max(0., sin(T*floor(u_glintCycles + .5) + fi*1.7)), 6.);
+      oc = mix(oc, vec3(1.), clamp(exp(-hd*hd/.025)*.55*gf + exp(-hd*hd/.0018)*gf, 0., 1.));
+      col = mix(col, oc, cnFill(r - R, px));
+      col = mix(col, ink, cnLine(r - R, px));
+    }
+  }
+  return col;
+}`
+},
 };
