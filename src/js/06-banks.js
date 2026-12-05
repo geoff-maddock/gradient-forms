@@ -230,10 +230,12 @@ const VARIANTS = {
     {n:'Orbiting squares', p:{shape:6,round:.35,outline:1,width:.018,repeat:2,count:6,radius:.3,size:.1,orbit:.08,orbitCycles:2,spin:-1,stagger:1,pulse:0,glow:.4,glowSize:.1,colStep:.1667}, pal:['#e0aaff','#c77dff','#7b2cbf','#ffd60a']},
   ],
   lines:[
-    {n:'Graph paper', p:{mode:1,spacing:.1,duty:.05,angle:0,scroll:1}, pal:['#2f5fa8','#f4f1e6']},
+    {n:'Checker corridor', p:{mode:6, spacing:.12, angle:0, cx:0, cy:0, back:.22, scroll:1, floorPat:1, wallPat:1, ceilPat:1, floorA:0, floorB:.25, wallA:.5, wallB:0, ceilA:.75, ceilB:.25,
+      roomFog:.35, roomEdges:.004, inkPos:0, paperPos:.25}, pal:['#111111','#f2efe8','#d6242f','#1f3a93']},
     {n:'Halftone dots', p:{mode:2,spacing:.045,duty:.62,angle:.26,scroll:0,pulse:.25,pulseCycles:2}, pal:['#101010','#f5f2ea']},
-    {n:'Checker spin', p:{mode:3,spacing:.22,soft:.08,angle:0,scroll:0,spin:1}, pal:['#000000','#ffffff']},
-    {n:'Target rings', p:{mode:4,spacing:.07,duty:.5,scroll:-2,colStep:.125,paperPos:.5}, pal:['#ff3c78','#ffb000','#00c2a8','#4361ee'], g:{palCycles:0}, bg:'clear'},
+    {n:'Blue floor', p:{mode:6, spacing:.14, angle:0, cx:0, cy:.2, back:.15, scroll:2, roomSteps:8, floorPat:1, wallPat:0, ceilPat:0, floorA:0, floorB:.5, roomFog:.5}, pal:['#0a0a0a','#2f6bff'], bg:'clear'},
+    {n:'Tiled cloister', p:{mode:6, spacing:.09, duty:.12, angle:0, cx:0, cy:-.05, back:.3, scroll:1, floorPat:1, wallPat:3, ceilPat:2, floorA:0, floorB:.25, wallA:.25, wallB:.5,
+      ceilA:.75, ceilB:0, roomFog:.25, roomEdges:.003, inkPos:.5, paperPos:.25}, pal:['#c2562e','#f1e3c6','#1d5c63','#e0a526']},
     {n:'Moiré drift', p:{mode:5,spacing:.022,duty:.45,angle:0,angle2:.05,ratio:1.015,drift:.04,driftCycles:1,scroll:0}, pal:['#0d0d0d','#f2f0ea']},
   ],
   spectrum:[

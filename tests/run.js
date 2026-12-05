@@ -1028,7 +1028,7 @@ section('lines & grids');
   const sc = R.SCENES.lines, g = sc.glsl;
   ok(sc && sc.kind === '2d' && R.groupOf('lines') === 'layer', 'Lines & grids is a 2D layer tool');
   const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
-  ok(opts(sc.params.find(d => d[0] === 'mode')).join() === 'stripes,grid,dots,checkerboard,rings,moiré', 'modes: stripes, grid, dots, checkerboard, rings, moiré');
+  ok(opts(sc.params.find(d => d[0] === 'mode')).join() === 'stripes,grid,dots,checkerboard,rings,moiré,room', 'modes: stripes, grid, dots, checkerboard, rings, moiré, room');
   ok(['spacing', 'duty', 'angle', 'soft', 'scroll', 'spin', 'pulse', 'drift', 'angle2', 'ratio'].every(id => sc.params.some(d => d[0] === id)), 'spacing, width / duty, angle, softness; scroll, rotate, spacing pulse, moiré drift');
   // antialiasing: the pixel width is taken once, before any branch, and patterns fade to their average coverage when dense
   const body = g.slice(g.indexOf('vec3 image('));
@@ -2766,6 +2766,60 @@ section('portal');
   // flat colours: with six stops, each part's palette position sits exactly on a stop (between stops the colour is a blend)
   const posKeys = ['framePos', 'inlayPos', 'inlay2Pos', 'panelPos', 'columnPos', 'stairPos', 'linePos'];
   ok(BK.every(p => p.pal.stops.length === 6 && posKeys.every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every preset\'s part colours sit on palette stops, so each part is one flat colour');
+}
+
+section('lines room');
+{
+  const sc = R.SCENES.lines, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  for (const id of ['back', 'roomStretch', 'floorPat', 'wallPat', 'ceilPat', 'floorA', 'floorB', 'wallA', 'wallB', 'ceilA', 'ceilB', 'roomSteps', 'roomFog', 'roomEdges']) ok(P(id), `has a ${id} control`);
+  for (const id of ['floorPat', 'wallPat', 'ceilPat']) ok(String(P(id)[1]).split(':')[1].split('·').map(s => s.trim()).join() === 'off,checkerboard,stripes,grid' && P(id)[6] === 'int', `${id}: off, checkerboard, stripes or grid`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => P(k)), 'every grouped control exists');
+  const room = g.slice(g.indexOf('if(m > 5.5){'), g.indexOf('if(m < .5){'));
+  ok(room.length > 0 && g.indexOf('fwidth') < g.indexOf('if(m > 5.5){') && !/fwidth/.test(room), 'the room uses the pixel width taken once before every branch');
+  // a model of the shader's surface mapping
+  const map = (x, y, o) => {
+    const asp = o.asp, E = [Math.min(-asp - o.cx, -1e-3), Math.max(asp - o.cx, 1e-3), Math.min(-1 - o.cy, -1e-3), Math.max(1 - o.cy, 1e-3)];
+    const qx = x - o.cx, qy = y - o.cy, tx = qx < 0 ? qx / E[0] : qx / E[1], ty = qy < 0 ? qy / E[2] : qy / E[3];
+    let wl = tx > ty ? 1 : 0; const hOn = qy < 0 ? o.floorPat : o.ceilPat;
+    if (o.wallPat < .5) wl = 0; else if (hOn < .5) wl = 1;
+    const t = wl ? tx : ty, z = 1 / Math.max(t, 1e-4);
+    return {open: t <= o.back, surf: wl ? 1 : qy < 0 ? 0 : 2, z, u: (wl ? qy : qx) * z, v: z / o.stretch};
+  };
+  ok(/vec4 E = vec4\(min\(-asp - u_cx, -1e-3\), max\(asp - u_cx, 1e-3\), min\(-1\. - u_cy, -1e-3\), max\(1\. - u_cy, 1e-3\)\);/.test(room) && /float tx = q\.x < 0\. \? q\.x\/E\.x : q\.x\/E\.y, ty = q\.y < 0\. \? q\.y\/E\.z : q\.y\/E\.w;/.test(room)
+    && /if\(floor\(u_wallPat \+ \.5\) < \.5\) wl = 0\.; else if\(hOn < \.5\) wl = 1\.;/.test(room) && /float t = wl > \.5 \? tx : ty, z = 1\.\/max\(t, 1e-4\);/.test(room)
+    && /float uu = \(wl > \.5 \? q\.y : q\.x\)\*z, vv = z\/u_roomStretch;/.test(room), 'the shader maps pixels to surfaces as the model does');
+  const all = {asp: 1, cx: 0, cy: 0, back: .2, stretch: 1, floorPat: 1, wallPat: 1, ceilPat: 1};
+  ok([[-.5, -1], [.9, -1], [-1, .3], [1, -.7], [.2, 1]].every(([x, y]) => Math.abs(map(x, y, all).z - 1) < 1e-9), 'the room meets the frame: depth 1 all round its edge');
+  ok(map(0, -1, all).surf === 0 && map(1, 0, all).surf === 1 && map(-1, .1, all).surf === 1 && map(0, 1, all).surf === 2 && map(.05, .05, all).open, 'floor below, walls either side, ceiling above, the back left open');
+  // depth rings line up across every surface: either side of a corner the depth agrees
+  let rings = true;
+  for (const o of [all, {...all, asp: .5625, cx: .1, cy: .25}, {...all, asp: 1.78, cx: -.4, cy: -.2}]) {
+    const E = [-o.asp - o.cx, o.asp - o.cx, -1 - o.cy, 1 - o.cy];
+    for (const [cx, cy] of [[E[0], E[2]], [E[1], E[2]], [E[0], E[3]], [E[1], E[3]]]) for (const f of [.3, .6, .95]) {
+      const e = 1e-6, a = map(o.cx + cx * f * (1 + e), o.cy + cy * f * (1 - e), o), b = map(o.cx + cx * f * (1 - e), o.cy + cy * f * (1 + e), o);
+      if (a.surf === b.surf || Math.abs(a.v - b.v) > 1e-4) rings = false;
+    }
+  }
+  ok(rings, 'either side of each corner line the two surfaces agree on depth, so the checker rows meet round the room (any aspect, any vanishing point)');
+  const floorOnly = {...all, cy: .2, wallPat: 0, ceilPat: 0};
+  ok([[-1, -.9], [1, -.5], [.95, -.2]].every(([x, y]) => map(x, y, floorOnly).surf === 0) && map(.9, .6, floorOnly).surf === 2, 'with the walls off, the floor runs on sideways to the edges of the frame');
+  ok(map(.2, -.9, {...all, floorPat: 0}).surf === 1, 'with the floor off, the walls run on down');
+  // seamless scrolling toward the vanishing point: whole pairs of squares (checkers), whole periods (lines), optionally in steps
+  ok(/float st = floor\(u_roomSteps \+ \.5\), ph = st > \.5 \? floor\(uPhase\*st\)\/st : uPhase, rs = ph\*floor\(u_scroll \+ \.5\);/.test(room) && /fract\(vec2\(g\.x, g\.y - 2\.\*rs\)\*\.5\)/.test(room) && /lnSet\(g\.y - rs, duty, rw, rk\)/.test(room), 'room patterns scroll toward the vanishing point by whole pairs of squares (or whole stripes) per loop, smoothly or in steps');
+  const cell = (v, n, ph, st) => { const p = st ? Math.floor(ph * st) / st : ph; return ((Math.floor(v - 2 * p * n) % 2) + 2) % 2; };
+  ok([[1, 0], [2, 8], [-3, 12]].every(([n, st]) => [.13, 2.71, 5.5].every(v => cell(v, n, 0, st) === cell(v, n, 1, st))), 'at the loop point the room\'s checkers are back where they started');
+  ok(/float rk = px\*z\*\(1\. \+ \(z\/u_roomStretch \+ abs\(uu\)\)\/max\(a, \.05\)\)\/s;/.test(room) && /cv = mix\(\.5 - \.5\*sq\.x\*sq\.y, \.5, smoothstep\(\.35, \.8, rk\)\);/.test(room), 'tiles fade to their average as they shrink with depth (the footprint grows with depth)');
+  ok(/col = mix\(col, paper, u_roomFog\*clamp\(\(1\. - t\)\/\(1\. - u_back\), 0\., 1\.\)\);/.test(room) && /vec3 col = paper;/.test(room), 'the back and any surface turned off show the paper (transparent on a clear ground), and depth fades toward it');
+  // the flat checkerboard: a period is two squares, so whole pairs per loop (one square inverts it at the loop point)
+  ok(/vec2 g = q\/s \+ vec2\(2\.\*sc, 0\.\);/.test(g), 'the flat checkerboard scrolls whole pairs of squares per loop');
+  // presets
+  const BK = R.BANKS.lines, rooms = BK.filter(p => p.p.mode === 6);
+  ok(rooms.map(p => p.name).join() === 'Checker corridor,Blue floor,Tiled cloister', 'room presets: a checker corridor, a blue floor and a tiled cloister');
+  ok(rooms.some(p => p.p.wallPat === 0 && p.p.ceilPat === 0 && p.bg.mode === 2) && [1, 2, 3].every(v => rooms.some(p => [p.p.floorPat, p.p.wallPat, p.p.ceilPat].includes(v))) && rooms.some(p => p.p.roomSteps > 0) && rooms.some(p => p.p.roomEdges > 0), 'they show a floor alone on a clear ground, every pattern, stepped scrolling and corner lines');
+  ok(rooms.every(p => ['floorA', 'floorB', 'wallA', 'wallB', 'ceilA', 'ceilB'].every(k => Math.abs(p.p[k] * p.pal.stops.length - Math.round(p.p[k] * p.pal.stops.length)) < 1e-6)), 'every room colour sits on a palette stop, so each tile is one flat colour');
+  ok(BK[2].name === 'Halftone dots' && R.SCENE_DEFS.find(s => s.name === 'Halftone vortex').layers[1].preset === 2, 'the Halftone vortex starter still gets its halftone dots');
+  ok(['stripes', 'dots', 'moiré'].every((m, i) => BK.some(p => p.p.mode === [0, 2, 5][i])), 'the flat stripes, dots and moiré presets stay');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
