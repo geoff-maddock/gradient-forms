@@ -572,6 +572,14 @@ const MOTION_DEFS = {
     'Curl | p.bend sin 2 .3',
     'Branch breathe | p.branchAngle sin 1 .08',
   ],
+  cutout:[
+    'Float | p.y sin 1 .03',
+    'Drift | p.x sin 1 .05',
+    'Pulse | p.size sin 2 .03',
+    'Rock | p.rot sin 1 .08',
+    'Kick | m.zoom kick 4 .03',
+    'Tint drift | p.tintPos ramp 1 1',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

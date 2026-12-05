@@ -311,6 +311,8 @@ function sanitizeState(o){
     // images arrive in links and files: only inline base64 images, never URLs or markup
     if(typeof o.text.image !== 'string' || !SAFE_IMAGE.test(o.text.image)){ o.text.image = ''; o.text.useImage = 0; }
   }
+  // a cut-out's picture: only an inline base64 image (links and files carry it), never a URL or markup
+  if(SCENES[o.scene].image){ if(typeof o.img !== 'string' || (o.img && !SAFE_IMAGE.test(o.img))) o.img = ''; } else delete o.img;
   o.bank = Math.max(0, Math.min(o.bank, bankList(o.scene).length - 1));
   o.pal = Object.assign({mode:0, a:[.5,.5,.5], b:[.5,.5,.5], c:[1,1,1], d:[0,.33,.67], stops:['#ff0000','#00ff00','#0000ff']}, o.pal || {});
   o.bg = Object.assign({mode:0, c0:'#000000', c1:'#000000', shift:0, cycles:1}, o.bg || {});

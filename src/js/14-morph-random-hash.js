@@ -117,6 +117,7 @@ function compactLook(st){
   if(b) o.b = b;
   const p = diffFields(st.p, base.p), g = diffFields(st.g, base.g), t = st.text && diffFields(st.text, base.text);
   if(p) o.p = p; if(g) o.g = g; if(t) o.t = t;
+  if(st.img) o.i = st.img;   // the cut-out's picture travels with the look
   if(!same(st.pal, base.pal)) o.pal = st.pal;
   if(!same(st.bg, base.bg)) o.bg = st.bg;
   if(st.mo && !same(st.mo, base.mo)) o.mo = st.mo;
@@ -130,6 +131,7 @@ function expandLook(o){
   const st = stateFromEntry(BANKS[o.s][b], b);
   st.mo = motionFromSet(o.s, 0, false);
   Object.assign(st.p, o.p); Object.assign(st.g, o.g); if(st.text && o.t) Object.assign(st.text, o.t);
+  if(typeof o.i === 'string') st.img = o.i;   // checked by sanitizeState
   if(o.pal) st.pal = o.pal; if(o.bg) st.bg = o.bg; if(o.mo) st.mo = o.mo;
   st.aspect = o.ar ?? .5625; st.res = o.r ?? 1;
   return sanitizeState(st);
