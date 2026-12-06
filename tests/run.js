@@ -3099,6 +3099,90 @@ section('drip curtain');
   ok(/Glow pulse \| p\.glow sin 2/.test(mo) && /Grain swell \| p\.wave sin 1/.test(mo), 'motion sets pulse the glow and swell the grain, whole cycles per loop');
 }
 
+section('ribbons');
+{
+  const sc = R.SCENES.ribbons, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks');
+  for (const id of ['path', 'ribbons', 'focusX', 'focusY', 'size', 'stretch', 'squash', 'angle', 'spread', 'sizeStep', 'width', 'pinch', 'twists', 'twistPhase', 'roll', 'wave', 'waves', 'waveCycles', 'spin', 'segments', 'gloss', 'sheen', 'backDark', 'lineW', 'frontPos', 'backPos', 'sheenPos', 'ribbonStep']) ok(!!P(id), `has a ${id} control`);
+  ok(/loop · figure-eight · S-curve/.test(P('path')[1]) && P('path')[3] === 2 && P('ribbons')[2] === 1 && P('ribbons')[3] === 3, 'three closed paths, one to three ribbons');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') < g.indexOf('for(int jj'), 'pixel width taken once, before the ribbon loop');
+  // seamless: three clocks, each a whole number of turns; whole twists and whole waves round a closed path
+  const Ts = g.match(/\bT\*[^,;)]*/g) || [];
+  ok(Ts.length === 3 && ['T*floor(u_roll + .5', 'T*floor(u_waveCycles + .5', 'T*floor(u_spin + .5'].every(t => Ts.includes(t)), 'the twist rolls, the wave travels and the path turns whole turns per loop (no other clock)');
+  ok(/rbOff = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/\bpal\(rbOff \+ /g) || []).length === 3 && (g.match(/\bpal\(/g) || []).length === 3, 'every colour comes from the palette, flowing whole turns');
+  ok(/vec2 F = vec2\(u_focusX\*asp, u_focusY\);/.test(g) && /vec2 B = F \+ M\*\(nd\.xy\*sc\)/.test(g), 'every path wraps round the shared focal point');
+  // the paths, ported: closed, with the derivatives the shader uses for the wave's normal
+  const node = (pth, th, sq = .45) => pth === 0 ? [[Math.cos(th), Math.sin(th) * sq, -Math.sin(th)], [-Math.sin(th), Math.cos(th) * sq]]
+    : pth === 1 ? [[Math.sin(th), .5 * Math.sin(2 * th), Math.cos(th)], [Math.cos(th), Math.cos(2 * th)]]
+    : [[Math.sin(th), .45 * Math.sin(3 * th + .5), Math.cos(th)], [Math.cos(th), 1.35 * Math.cos(3 * th + .5)]];
+  ok(/return vec3\(cos\(th\), sin\(th\)\*u_squash, -sin\(th\)\)/.test(g) && /return vec3\(sin\(th\), \.5\*sin\(2\.\*th\), cos\(th\)\)/.test(g) && /return vec3\(sin\(th\), \.45\*sin\(3\.\*th \+ \.5\), cos\(th\)\)/.test(g), 'the shader\'s three paths are the ones modelled here');
+  let derErr = 0, closeErr = 0, maxXY = 0;
+  for (const pth of [0, 1, 2]) for (let i = 0; i <= 200; i++) {
+    const th = i / 200 * 2 * Math.PI, e = 1e-5, [a] = node(pth, th + e), [b] = node(pth, th - e), [pt, d] = node(pth, th);
+    derErr = Math.max(derErr, Math.abs((a[0] - b[0]) / (2 * e) - d[0]), Math.abs((a[1] - b[1]) / (2 * e) - d[1]));
+    maxXY = Math.max(maxXY, Math.abs(pt[0]), Math.abs(pt[1] / 1));
+    if (i === 200) { const [p0] = node(pth, 0); closeErr = Math.max(closeErr, ...pt.map((v, k) => Math.abs(v - p0[k]))); }
+  }
+  ok(/der = vec2\(-sin\(th\), cos\(th\)\*u_squash\);/.test(g) && /der = vec2\(cos\(th\), cos\(2\.\*th\)\);/.test(g) && /der = vec2\(cos\(th\), 1\.35\*cos\(3\.\*th \+ \.5\)\);/.test(g), 'the shader\'s derivatives are the ones modelled here');
+  ok(derErr < 1e-6, `each path's derivative is exact, so the wave pushes straight out from the band (worst ${derErr.toExponential(1)})`);
+  ok(closeErr < 1e-9, 'every path closes on itself (the last node is the first)');
+  ok(maxXY <= 1 + 1e-9 && /if\(length\(p - F\) > length\(sc\) \+ wv \+ \.5\*u_width\*rbFit \+ u_lineW \+ px\) continue;/.test(g), 'every path stays inside its unit box, so the skip radius never clips a ribbon');
+  // crossings: where a path meets itself, the two strands are at different depths and far apart along the path
+  for (const pth of [1, 2]) {
+    const pts = Array.from({length: 1500}, (_, i) => { const s = i / 1500; return [s, node(pth, s * 2 * Math.PI)[0]]; });
+    let minDz = Infinity, minDs = Infinity, found = 0;
+    for (let a = 0; a < pts.length; a++) for (let b = a + 1; b < pts.length; b++) {
+      const [sa, A] = pts[a], [sb, B] = pts[b], ds = Math.abs(((sa - sb + .5) % 1 + 1) % 1 - .5);
+      if (ds < .1 || Math.hypot(A[0] - B[0], A[1] - B[1]) > .004) continue;
+      found++; minDz = Math.min(minDz, Math.abs(A[2] - B[2])); minDs = Math.min(minDs, ds);
+    }
+    ok(found > 0 && minDz > .3, `${['', 'figure-eight', 'S-curve'][pth]}: where it crosses itself one strand is clearly in front (depth gap ${minDz.toFixed(2)})`);
+    ok(minDs > .08, `${['', 'figure-eight', 'S-curve'][pth]}: crossing strands are ${minDs.toFixed(2)} of the path apart, more than the same-strand window (.08)`);
+  }
+  ok(/abs\(fract\(a\.y - b\.y \+ \.5\) - \.5\) < \.08/.test(g), 'the same-strand window is the one modelled');
+  // twist and wave: whole numbers round the path, so width, face and wave all meet at the seam
+  ok(/float rbTw\(float s, float j\)\{ return TAU\*floor\(u_twists \+ \.5\)\*s \+/.test(g) && /\(u_pinch \+ \(1\. - u_pinch\)\*abs\(cos\(rbTw\(s, j\)\)\)\)/.test(g), 'width is |cos| of a whole number of twists round the path, never below the pinch');
+  ok(/vec3 base = c >= 0\. \? pal\(rbOff \+ u_frontPos/.test(g) && /\*\(1\. - u_backDark\)/.test(g), 'the face showing is the front or the darker back, by the sign of cos(twist)');
+  let seam = 0;
+  for (let tw = 0; tw <= 8; tw++) for (const c0 of [0, .7, 2.9]) { const f = s => Math.cos(2 * Math.PI * tw * s + c0); seam = Math.max(seam, Math.abs(f(1) - f(0))); }
+  for (let K = 1; K <= 12; K++) for (const ph of [0, 1.3]) { const w = s => Math.sin(2 * Math.PI * K * s - ph); seam = Math.max(seam, Math.abs(w(1) - w(0))); }
+  ok(seam < 1e-9 && /sin\(TAU\*K\*s - wph \+ j\*2\.1\)/.test(g), 'twist (width and face) and wave are continuous across the path\'s seam');
+  // the two nearest strands, ported: order of arrival doesn't matter
+  const same = (a, ja, b, jb) => ja === jb && Math.abs((((a[1] - b[1] + .5) % 1) + 1) % 1 - .5) < .08;
+  const hit = (H, c, j) => {
+    if (same(c, j, H.h1, H.j1)) { if (c[3] - c[2] > H.h1[3] - H.h1[2]) H.h1 = c; return; }
+    if (c[0] > H.h1[0]) { if (!same(H.h1, H.j1, H.h2, H.j2) || H.h1[0] > H.h2[0]) { H.h2 = H.h1; H.j2 = H.j1; } H.h1 = c; H.j1 = j; return; }
+    if (same(c, j, H.h2, H.j2)) { if (c[3] - c[2] > H.h2[3] - H.h2[2]) H.h2 = c; return; }
+    if (c[0] > H.h2[0]) { H.h2 = c; H.j2 = j; }
+  };
+  ok(/if\(rbSame\(c, j, h1, j1\)\)\{ if\(c\.w - c\.z > h1\.w - h1\.z\) h1 = c; return; \}/.test(g) && /if\(c\.x > h1\.x\)\{ if\(!rbSame\(h1, j1, h2, j2\) \|\| h1\.x > h2\.x\)\{ h2 = h1; j2 = j1; \} h1 = c; j1 = j; return; \}/.test(g), 'the shader keeps strands the way this model does');
+  const cands = [[[.9, .10, .02, .05], 0], [[.92, .11, .01, .05], 0], [[.88, .09, .04, .05], 0], [[-.8, .62, .03, .05], 0], [[-.79, .61, .02, .05], 0], [[.2, .4, .01, .05], 1]];
+  let stable = true, rng = 7;
+  const rand = () => (rng = (rng * 16807) % 2147483647) / 2147483647;
+  for (let trial = 0; trial < 300; trial++) {
+    const order = cands.slice().sort(() => rand() - .5), H = {h1: [-1e9, 0, 1e9, 0], j1: -1, h2: [-1e9, 0, 1e9, 0], j2: -1};
+    for (const [c, j] of order) hit(H, c, j);
+    if (!(H.j1 === 0 && Math.abs(H.h1[1] - .11) < 1e-9 && H.j2 === 1)) stable = false;
+  }
+  ok(stable, 'in any order of arrival, the nearest strand is on top (the sample deepest inside it) and the next ribbon below it, not another bit of the same strand');
+  // narrow frames: the ribbons shrink to fit across them
+  ok(/rbFit = min\(1\., asp\);/.test(g) && /u_size\*rbFit\*/.test(g) && /\.5\*u_width\*rbFit\*\(/.test(g) && /wv = u_wave\*rbFit/.test(g), 'in a narrow frame the paths, widths and waves all scale down together');
+  // presets
+  const B = R.BANKS.ribbons, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.ribbons.length === 6, 'six presets and six motion sets');
+  ok(B.map(b => b.name).join() === 'Black banner,Blue streamer,Twin ribbons,Satin loop,Triple streamers,Twisting eight', 'the presets the issue asks for (black banner, blue streamer, twin ribbons, satin loop) and two more');
+  ok(sc.params.every(d => d[0] in base.p), 'the base preset sets every control, so the variants inherit them all');
+  ok([0, 1, 2].every(k => B.some(b => b.p.path === k)) && [1, 2, 3].every(k => B.some(b => b.p.ribbons === k)), 'between them the presets show every path and one, two and three ribbons');
+  ok(B.filter(b => b.bg.mode === 2).length >= 3, 'several presets are on clear grounds, ready to stack');
+  const flat = x => [0, 1, 2, 3, 4, 5].some(k => Math.abs(x - k / 6) < 1e-3);
+  ok(B.every(b => flat(b.p.frontPos) && flat(b.p.backPos) && flat(b.p.sheenPos) && flat(Math.abs(b.p.ribbonStep))), 'front, back and sheen colours (and the step per ribbon) land exactly on palette stops: flat colours');
+  ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
+  const mo = R.MOTION_DEFS.ribbons.join('\n');
+  ok(/Wave swell \| p\.wave sin 1/.test(mo) && /Width breathe \| p\.width sin 2/.test(mo), 'motion sets swell the wave and breathe the width, whole cycles per loop');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
