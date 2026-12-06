@@ -445,4 +445,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#f3e3c3','#2a1d3a','#3fd0ff','#ff4fa3','#c8102e','#fff8ec']},
   bg:{mode:0,c0:'#1b1446',c1:'#08061a',shift:0,cycles:0}},
+ {name:'Peach swashes', scene:'inkPaint',
+  p:{focusX:0,focusY:0,spread:.75,arrange:0,swashes:7,swashLen:.75,swashW:.17,swashBend:.8,swashTaper:.6,rough:.5,bristles:.45,paintAlpha:.65,
+     strands:5,segs:6,segLen:.12,curl:1.1,branch:.4,hooks:.6,loops:.15,inkW:.003,inkTaper:.7,boil:.3,boilSteps:12,draws:0,
+     paintPos:0,paintCols:2,paintStep:.1667,inkPos:.3333,inkCols:2,inkStep:.1667,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#f2b48c','#c99a6b','#141414','#5e5e5e','#e8735f','#f4ead8']},
+  bg:{mode:0,c0:'#f4efe4',c1:'#e9e1d0',shift:0,cycles:0}},
 ];
