@@ -404,4 +404,12 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#c8102e','#2a3a8c','#e2a33b','#2f8f86','#7b2cff','#f3e3c3']},
   bg:{mode:0,c0:'#3a3550',c1:'#0d0b14',shift:0,cycles:0}},
+ {name:'Night curtain', scene:'dripCurtain',
+  p:{streaks:18,stretch:14,texture:.5,cover:1,shimmer:0,shimmerCycles:1,focusX:0,focusY:0,dripCols:16,runs:.55,perCol:2,runLen:.45,runW:.28,wobble:.3,
+     speed:1,speedVar:1,glow:.9,glowW:.02,stain:.35,patches:2,grainPlace:0,patchSize:.55,patchRing:.7,patchSoft:.35,patchRough:.4,
+     band:.05,grainAngle:0,grainRing:0,wave:.12,waveFreq:2,warp:.15,grainCycles:1,grainLine:1.8,
+     curtainPos:0,curtainSpan:.3333,runPos:.5,runStep:.1667,grainPos:.8333,grainLinePos:.3333,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#141040','#0e5a66','#355e2b','#ff4fa3','#ffd23f','#e9dcc0']},
+  bg:{mode:0,c0:'#141040',c1:'#06050f',shift:0,cycles:0}},
 ];

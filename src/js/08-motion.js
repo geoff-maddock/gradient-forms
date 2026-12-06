@@ -580,6 +580,14 @@ const MOTION_DEFS = {
     'Kick | m.zoom kick 4 .03',
     'Tint drift | p.tintPos ramp 1 1',
   ],
+  dripCurtain:[
+    'Glow pulse | p.glow sin 2 .4',
+    'Colour drift | p.offset ramp 1 1',
+    'Kick | m.zoom kick 4 .03',
+    'Grain swell | p.wave sin 1 .06',
+    'Run stretch | p.runLen sin 1 .15',
+    'Patch breathe | p.patchSize sin 1 .08',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

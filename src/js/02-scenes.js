@@ -5664,4 +5664,105 @@ vec3 image(vec2 p){
   return col*(1. - s.a) + s.rgb;
 }`
 },
+dripCurtain: {
+  name:'Drip curtain', kind:'2d', bg:true,
+  params:[
+    ['streaks','Streaks across the frame',2,60,.5,18], ['stretch','Streak stretch',1,40,.5,14], ['texture','Dry-brush texture',0,1,.01,.5],
+    ['cover','Curtain cover (0 = clear)',0,1,.01,1], ['shimmer','Streak shimmer',0,1.5,.01,0], ['shimmerCycles','Shimmers / loop',1,4,1,1,I],
+    ['focusX','Focus X',-1,1,.005,0], ['focusY','Focus Y',-1,1,.005,0],
+    ['dripCols','Drip columns',2,48,1,16,I], ['runs','Columns with runs',0,1,.01,.55], ['perCol','Runs per column',1,6,1,2,I],
+    ['runLen','Run length (share of its cell)',.05,.95,.005,.45], ['runW','Run width (share of a column)',.05,.45,.005,.28], ['wobble','Column wobble',0,1,.01,.3],
+    ['speed','Drip speed (cells / loop)',0,6,1,1,I], ['speedVar','Speed variety (extra cells / loop)',0,3,1,1,I],
+    ['glow','Glow',0,2,.01,.9], ['glowW','Glow width',.002,.08,.001,.02], ['stain','Stain left in the column',0,1,.01,.35],
+    ['patches','Wood-grain patches',0,6,1,2,I], ['grainPlace','Grain patches: corners · around focus · scattered',0,2,1,0,I],
+    ['patchSize','Patch size',.1,1.5,.005,.55], ['patchRing','Ring radius (around focus)',0,1.5,.005,.7],
+    ['patchSoft','Patch edge softness',.02,1,.01,.35], ['patchRough','Patch edge roughness',0,1,.01,.4],
+    ['band','Grain spacing',.01,.3,.001,.05], ['grainAngle','Grain angle',-3.1416,3.1416,.005,0], ['grainRing','Grain: stripes → rings round the focus',0,1,.01,0],
+    ['wave','Grain wave',0,.5,.005,.12], ['waveFreq','Grain waves across the frame',0,8,.05,2], ['warp','Grain knots (noise warp)',0,.6,.005,.15],
+    ['grainCycles','Grain wave cycles / loop',-6,6,1,1,I], ['grainLine','Grain line width (px)',.3,4,.05,1.8],
+    ['curtainPos','Curtain colour (palette pos)',0,1,.005,0], ['curtainSpan','Curtain colour span',0,1,.005,.3333],
+    ['runPos','Run colour (palette pos)',0,1,.005,.5], ['runStep','Second run colour step',-.5,.5,.005,.1667],
+    ['grainPos','Grain colour (palette pos)',0,1,.005,.8333], ['grainLinePos','Grain line colour (palette pos)',0,1,.005,.3333],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{streaks:'Shape', stretch:'Shape', texture:'Glow & effects', cover:'Colour & shading', shimmer:'Animation', shimmerCycles:'Animation',
+    focusX:'Layout', focusY:'Layout', dripCols:'Layout', runs:'Shape', perCol:'Layout', runLen:'Shape', runW:'Shape', wobble:'Shape',
+    speed:'Animation', speedVar:'Animation', glow:'Glow & effects', glowW:'Glow & effects', stain:'Glow & effects',
+    patches:'Layout', grainPlace:'Layout', patchSize:'Layout', patchRing:'Layout', patchSoft:'Shape', patchRough:'Shape',
+    band:'Shape', grainAngle:'Layout', grainRing:'Shape', wave:'Shape', waveFreq:'Shape', warp:'Shape', grainCycles:'Animation', grainLine:'Glow & effects',
+    curtainPos:'Colour & shading', curtainSpan:'Colour & shading', runPos:'Colour & shading', runStep:'Colour & shading',
+    grainPos:'Colour & shading', grainLinePos:'Colour & shading'},
+  glsl: `
+// Drip curtain: a painted backdrop of tall streaks, glowing runs of paint sliding down it, and soft
+// patches of wavy wood grain.
+//   streaks: value noise stretched tall, mapped onto a span of the palette, with a dry-brush texture;
+//   runs: in a share of the drip columns, a bright bulb with a tapering tail slides down each cell,
+//     glowing, and leaves a faint stain down its column;
+//   wood grain: stripes (or rings round the focus) bent by the marbling scene's wave comb and a noise
+//     warp, shown inside soft, ragged patches in the corners, round the focus or scattered.
+// Seamless: the cells tile each column and runs slide a whole number of cells per loop, the grain
+// waves travel whole cycles, the shimmer circles back, and colour flows whole palette turns.
+const vec2 DC_CORNER[6] = vec2[6](vec2(-1., 1.), vec2(1., -1.), vec2(1., 1.), vec2(-1., -1.), vec2(-1., 0.), vec2(1., 0.));
+float dcRun(vec2 q, float L, float rw){           // q.x across the column, q.y up from the run's leading edge
+  float head = length(vec2(q.x, q.y - rw)) - rw;
+  float t = clamp((q.y - rw)/(L - rw), 0., 1.);
+  float tail = length(vec2(q.x, q.y - clamp(q.y, rw, L))) - mix(rw*.72, rw*.18, t);
+  return min(head, tail);
+}
+vec3 image(vec2 p){
+  float asp = uRes.x/uRes.y; vec2 F = vec2(u_focusX*asp, u_focusY);
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  // the grain field comes first, so its pixel width shares the one derivative call
+  vec2 D = vec2(cos(u_grainAngle), sin(u_grainAngle)), Nn = vec2(-D.y, D.x);
+  vec2 w = p - D*u_wave*sin(u_waveFreq*PI*dot(p, Nn) + T*floor(u_grainCycles + .5));   // wave comb: slides along D, waving across it
+  w += (vec2(vnoise3(vec3(p*2.3, 5.1)), vnoise3(vec3(p*2.3, 9.7))) - .5)*u_warp;
+  float gf = mix(dot(w, D), length((w - F)*vec2(1., 1.6)), u_grainRing)/u_band;
+  vec3 fw = fwidth(vec3(p, gf));                   // once, outside every branch
+  float px = length(fw.xy) + 1e-6, gw = fw.z + 1e-6;
+  // streaks: tall noise over a span of the palette, a dry brush dragged down it
+  float sx = p.x/asp*.5*u_streaks, sy = p.y*.5*u_streaks/u_stretch;
+  vec3 sh = vec3(0., sin(T*floor(u_shimmerCycles + .5)), cos(T*floor(u_shimmerCycles + .5)))*u_shimmer;
+  float n = smoothstep(.2, .8, vnoise3(vec3(sx, sy, 1.3) + sh)*.65 + vnoise3(vec3(sx*2.3, sy*2.3, 4.1) + sh*1.7)*.35);
+  vec3 cur = pal(off + u_curtainPos + n*u_curtainSpan)*(1. + u_texture*(vnoise3(vec3(sx*5., p.y*1.2, 7.7)) - .5)*.6);
+  vec3 col = mix(background(gl_FragCoord.xy/uRes), cur, u_cover);
+  // wood-grain patches
+  float NP = floor(u_patches + .5), gp = floor(u_grainPlace + .5), mask = 0.;
+  float rough = (vnoise3(vec3(p*3.1, 2.2)) - .5)*u_patchRough;
+  for(int i = 0; i < 6; i++){
+    float k = float(i); if(k >= NP) break;
+    vec2 c;
+    if(gp < .5) c = DC_CORNER[i]*vec2(asp, 1.)*.92;
+    else if(gp < 1.5){ float a = TAU*k/NP + .4; c = F + vec2(cos(a), sin(a))*u_patchRing; }
+    else c = (vec2(hash12(vec2(k, 3.7)), hash12(vec2(k, 8.1)))*2. - 1.)*vec2(asp, 1.)*.8;
+    float d = length(p - c)/(u_patchSize*(1. - .25*hash11(k*7.3 + 2.))) + rough;
+    mask = max(mask, 1. - smoothstep(1. - u_patchSoft, 1., d));
+  }
+  if(mask > 0.){
+    float fine = smoothstep(.6, .2, gw);           // grain finer than a pixel settles to its average
+    float line = (1. - smoothstep(0., u_grainLine, abs(gf - floor(gf + .5))/gw))*fine;
+    vec3 wood = pal(off + u_grainPos)*(1. - .22*fine*(.5 + .5*cos(TAU*gf)));
+    col = mix(col, mix(wood, pal(off + u_grainLinePos), line*.85), mask);
+  }
+  // runs: each column is cut into cells that tile the frame height; a run slides whole cells per loop
+  float NC = floor(u_dripCols + .5), cw = 2.*asp/NC, Pd = 2./floor(u_perCol + .5);
+  float S = floor(u_speed + .5), SV = floor(u_speedVar + .5), ci0 = floor((p.x + asp)/cw);
+  vec3 halo = vec3(0.);
+  for(int jj = -1; jj <= 1; jj++){                 // a run's glow reaches into the next column
+    float ci = ci0 + float(jj);
+    if(hash11(ci*1.71 + 3.3) >= u_runs) continue;
+    float spd = S + floor(hash11(ci*2.93 + 1.1)*(SV + 1.))*sign(S);   // whole cells per loop
+    float ly = mod(p.y + 1. + uPhase*spd*Pd + hash11(ci*5.17 + .7)*Pd, Pd);
+    float xc = (ci + .5)*cw - asp + u_wobble*cw*.25*sin(p.y*2.1 + ci*1.9);
+    vec3 rc = pal(off + u_runPos + floor(hash11(ci*8.3 + .2)*2.)*u_runStep);
+    float rw = min(u_runW*cw, .4*Pd), L = min(max(u_runLen*Pd, 2.2*rw), Pd - .2*rw), x = p.x - xc;   // the run fits its cell
+    float reach = 1. - smoothstep(cw, 1.5*cw, abs(p.x - (ci + .5)*cw + asp));   // gone before the column two over takes its place
+    float d = min(dcRun(vec2(x, ly), L, rw), dcRun(vec2(x, ly - Pd), L, rw));   // this cell's run, and the head of the one above
+    col = mix(col, rc, u_stain*.3*exp(-x*x/(rw*rw*.5))*reach);
+    float core = clamp(.5 - d/px, 0., 1.);
+    col = mix(col, mix(rc, vec3(1.), .35*(1. - smoothstep(-rw*.6, 0., d))), core);
+    halo += rc*u_glow*.6*exp(-max(d, 0.)/u_glowW)*reach;
+  }
+  return col + halo;
+}`
+},
 };

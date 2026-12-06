@@ -483,6 +483,13 @@ const VARIANTS = {
     {n:'Palette tint', p:{tint:.8, tintPos:0, flow:1, breathe:.03}},
     {n:'Spinning badge', p:{y:0, size:.5, spin:1, shadow:.4, shadowSoft:.6}, bg:'clear'},
   ],
+  dripCurtain:[
+    {n:'Neon drizzle', p:{runs:.7, perCol:3, speed:2, speedVar:2, runLen:.6, runW:.22, glow:1.2, glowW:.028, stain:.5, patches:0, shimmer:.4}, pal:['#0a0620','#1b1b6b','#0c3b4a','#ff2fd0','#3bf7ff','#f9ff4a']},
+    {n:'Wood-grain corners', p:{patches:4, patchSize:.62, patchSoft:.25, runs:.3, band:.04, wave:.16, waveFreq:2.5, warp:.22, grainLinePos:0}, pal:['#1d1a3a','#2c5f5a','#4d6b33','#ff6fae','#ffcf4a','#d9b98a']},
+    {n:'Pale wash', p:{texture:.3, runs:.4, glow:.35, stain:.2, patches:3, grainPlace:2, patchSize:.45, grainLinePos:.8333, grainPos:.3333}, pal:['#e8e2d0','#cfd9d4','#d8d0e6','#ff8fb8','#f2c94c','#6b6f8a']},
+    {n:'Grain halo', p:{patches:6, grainPlace:1, patchRing:.75, patchSize:.42, grainRing:1, band:.035, waveFreq:3, runs:.35, focusY:.1}, pal:['#1a1446','#0f5e6b','#3f6b2a','#ff4fa3','#ffd23f','#efe2c4']},
+    {n:'Clear drips', p:{cover:0, patches:0, runs:.7, perCol:2, speed:1, speedVar:2, glow:1.2, stain:0, runLen:.55}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
