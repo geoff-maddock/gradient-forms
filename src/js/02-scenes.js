@@ -6123,7 +6123,7 @@ vec3 image(vec2 p){
 mask: {
   name:'Mask', kind:'2d', bg:true,
   params:[
-    ['focusX','Focus X',-1,1,.005,0], ['focusY','Focus Y',-1,1,.005,0], ['size','Mask size',.2,1.6,.005,.9],
+    ['focusX','Focus X',-1,1,.005,0], ['focusY','Focus Y',-1,1,.005,0], ['size','Mask size',.2,1.6,.005,.9], ['tilt','Mask tilt',-.8,.8,.005,0],
     ['plate','Mask plate',0,1,.01,1], ['plateShape','Plate: face · eye mask',0,1,1,0,I], ['plateW','Face width',.3,1.2,.005,.62], ['plateH','Face height',.4,1.6,.005,.85],
     ['eyeSep','Eye spacing',.12,.6,.005,.3], ['eyeY','Eye height',-.3,.5,.005,.1], ['eyeW','Eye length',.06,.4,.005,.22], ['eyeH','Eye height (open)',.03,.3,.005,.11],
     ['slant','Eye slant',-.6,.6,.005,.12], ['lids','Heavy lids',0,.9,.01,.1], ['lidFold','Lid fold',0,1,.01,.55], ['liner','Liner width',0,.04,.0005,.012],
@@ -6133,10 +6133,18 @@ mask: {
     ['gazeCx','Gaze drifts across / loop',0,4,1,1,I], ['gazeCy','Gaze drifts up and down / loop',0,4,1,2,I],
     ['lashes','Lashes per eye',0,12,1,7,I], ['lashLen','Lash length',0,.4,.005,.12], ['lashCurl','Lash curl',0,12,.05,5], ['lashW','Lash width',.002,.03,.0005,.008],
     ['brow','Brow width',0,.05,.0005,.014], ['browY','Brow lift',0,.3,.005,.06],
-    ['pout','Pout (lips)',0,1.5,.01,.7], ['mouthY','Mouth height',-1,-.1,.005,-.5], ['smile','Smile',-1,1,.01,.1],
+    ['pout','Pout (lips)',0,1.5,.01,.7], ['mouthW','Mouth width',.5,2,.01,1], ['mouthY','Mouth height',-1,-.1,.005,-.5], ['smile','Smile',-1,1,.01,.1],
     ['crest','Crest: none · horns · antlers',0,2,1,0,I], ['crestY','Crest height',0,1.2,.005,.62], ['crestSep','Crest spacing',0,.6,.005,.25],
-    ['crestLen','Crest length',.1,1.4,.005,.6], ['crestCurl','Crest curl (+ out · − in)',-3,3,.01,1.4], ['crestW','Crest width',.01,.2,.001,.08],
+    ['crestLen','Crest length',.1,1.4,.005,.6], ['crestCurl','Crest curl (+ out · − in)',-3,3,.01,1.4], ['crestW','Crest width',.01,.2,.001,.08], ['crestTilt','Crest tilt',-1.2,1.2,.005,0],
     ['tines','Antler tines',0,4,1,2,I], ['rings','Horn ridges',0,20,.5,8],
+    ['d1Type','Detail 1: none · nose · blush · tear · beauty mark · third eye · face paint · star',0,7,1,0,I], ['d1X','Detail 1 across',-1,1,.005,0], ['d1Y','Detail 1 up',-1.2,1.2,.005,-.2],
+    ['d1Size','Detail 1 size',.02,.6,.001,.14], ['d1Rot','Detail 1 turn',-3.1416,3.1416,.005,0], ['d1Mirror','Detail 1 on both sides',0,1,1,0,B], ['d1Pos','Detail 1 colour (palette pos)',0,1,.005,.1667],
+    ['d2Type','Detail 2: none · nose · blush · tear · beauty mark · third eye · face paint · star',0,7,1,0,I], ['d2X','Detail 2 across',-1,1,.005,.36], ['d2Y','Detail 2 up',-1.2,1.2,.005,-.2],
+    ['d2Size','Detail 2 size',.02,.6,.001,.14], ['d2Rot','Detail 2 turn',-3.1416,3.1416,.005,0], ['d2Mirror','Detail 2 on both sides',0,1,1,1,B], ['d2Pos','Detail 2 colour (palette pos)',0,1,.005,.5],
+    ['d3Type','Detail 3: none · nose · blush · tear · beauty mark · third eye · face paint · star',0,7,1,0,I], ['d3X','Detail 3 across',-1,1,.005,.36], ['d3Y','Detail 3 up',-1.2,1.2,.005,-.1],
+    ['d3Size','Detail 3 size',.02,.6,.001,.07], ['d3Rot','Detail 3 turn',-3.1416,3.1416,.005,0], ['d3Mirror','Detail 3 on both sides',0,1,1,1,B], ['d3Pos','Detail 3 colour (palette pos)',0,1,.005,.3333],
+    ['d4Type','Detail 4: none · nose · blush · tear · beauty mark · third eye · face paint · star',0,7,1,0,I], ['d4X','Detail 4 across',-1,1,.005,0], ['d4Y','Detail 4 up',-1.2,1.2,.005,.5],
+    ['d4Size','Detail 4 size',.02,.6,.001,.12], ['d4Rot','Detail 4 turn',-3.1416,3.1416,.005,0], ['d4Mirror','Detail 4 on both sides',0,1,1,0,B], ['d4Pos','Detail 4 colour (palette pos)',0,1,.005,.3333],
     ['shade','Shading',0,1,.01,.45], ['gloss','Gloss',0,1.5,.01,.8],
     ['platePos','Plate colour (palette pos)',0,1,.005,0], ['lashPos','Lash & liner colour (palette pos)',0,1,.005,.1667],
     ['irisPos','Iris colour (palette pos)',0,1,.005,.3333], ['lidPos','Lid colour (palette pos)',0,1,.005,.5],
@@ -6144,7 +6152,8 @@ mask: {
     ['crestPos','Crest colour (palette pos)',0,1,.005,.5],
     ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
-  groups:{focusX:'Layout', focusY:'Layout', size:'Layout', plate:'Shape', plateShape:'Shape', plateW:'Shape', plateH:'Shape',
+  groups:{focusX:'Layout', focusY:'Layout', size:'Layout', tilt:'Layout', mouthW:'Shape', crestTilt:'Layout',
+    d1Type:'Details', d1X:'Details', d1Y:'Details', d1Size:'Details', d1Rot:'Details', d1Mirror:'Details', d1Pos:'Details', d2Type:'Details', d2X:'Details', d2Y:'Details', d2Size:'Details', d2Rot:'Details', d2Mirror:'Details', d2Pos:'Details', d3Type:'Details', d3X:'Details', d3Y:'Details', d3Size:'Details', d3Rot:'Details', d3Mirror:'Details', d3Pos:'Details', d4Type:'Details', d4X:'Details', d4Y:'Details', d4Size:'Details', d4Rot:'Details', d4Mirror:'Details', d4Pos:'Details', plate:'Shape', plateShape:'Shape', plateW:'Shape', plateH:'Shape',
     eyeSep:'Layout', eyeY:'Layout', eyeW:'Shape', eyeH:'Shape', slant:'Shape', lids:'Shape', lidFold:'Shape', liner:'Shape',
     blinks:'Animation', blinkDur:'Animation', irisR:'Shape', pupil:'Shape', lookX:'Layout', lookY:'Layout', gaze:'Animation', gazeCx:'Animation', gazeCy:'Animation',
     lashes:'Shape', lashLen:'Shape', lashCurl:'Shape', lashW:'Shape', brow:'Shape', browY:'Layout', pout:'Shape', mouthY:'Layout', smile:'Shape',
@@ -6158,7 +6167,9 @@ mask: {
 //     lower rim (shut), a lid fold above it, liner along it, palette irises with a pupil and highlights;
 //   lashes, brows and crest: tapering circular arcs, swept from a root by a bend angle; antler tines
 //     branch off the beam; horns carry ridges;
-//   lips: an upper lip with a notched bow over a fuller lower lip, a parting line that curls into a smile.
+//   lips: an upper lip with a notched bow over a fuller lower lip, a parting line that curls into a smile;
+//   details: four slots, each a nose, blush, tear, beauty mark, third eye, face paint or star, moved, sized and
+//     turned in the mask's units, on one side or mirrored to both.
 // Seamless: blinks come a whole number of times per loop, the gaze drifts on whole-cycle paths, and colour
 // flows whole palette turns.
 float mkVes(vec2 e, float r, float d){           // a horizontal lens: two circles (radius r, centres d above and below)
@@ -6179,6 +6190,59 @@ vec2 mkArcPt(vec2 R, vec2 D, float len, float bend, float t, out vec2 tg){   // 
   vec2 C = R + sg*vec2(D.y, -D.x)*len/th; mat2 Q = rot(sg*th*t);
   tg = Q*D; return C + Q*(R - C);
 }
+float mkTear(vec2 q, float r, float h){          // a disc of radius r at the origin, with a cone tangent to it up to its tip at (0, h)
+  q.x = abs(q.x); float s = r/h, c = sqrt(1. - s*s); vec2 v = q - vec2(0., h); float t = dot(v, vec2(s, -c));
+  if(t < 0.) return length(v); if(t > h*c) return length(q) - r; return dot(v, vec2(c, s));
+}
+float mkStar(vec2 p, float r, float rf){         // a five-pointed star, point up: r to the tips, rf the inner radius share
+  const vec2 k1 = vec2(.809016994, -.587785252), k2 = vec2(-.809016994, -.587785252);
+  p.x = abs(p.x); p -= 2.*max(dot(k1, p), 0.)*k1; p -= 2.*max(dot(k2, p), 0.)*k2; p.x = abs(p.x); p.y -= r;
+  vec2 ba = rf*vec2(-k1.y, k1.x) - vec2(0., 1.); float h = clamp(dot(p, ba)/dot(ba, ba), 0., r);
+  return length(p - ba*h)*sign(p.y*ba.x - p.x*ba.y);
+}
+// one detail slot: ty picks the kind; at, sz and ang move, size and turn it; mir mirrors it to both sides
+vec3 mkDetail(vec3 col, vec2 u, float ty, vec2 at, float sz, float ang, float mir, vec3 dc, vec3 ink, vec3 scl, float k2, float pl){
+  ty = floor(ty + .5);
+  float z = max(sz, 1e-3), l = pl/z, t;
+  vec2 v = rot(ang)*((mir > .5 ? vec2(abs(u.x), u.y) : u) - at)/z;   // the detail's own units: it fits inside radius 1.6
+  if(ty < .5 || length(v) > 1.6 + l) return col;
+  if(ty < 1.5){                                    // nose: two nostrils over a curved tip, and a faint bridge
+    float n = (length((vec2(abs(v.x), v.y) - vec2(.22, -.12))/vec2(1., .62)) - .11)*.62;
+    float tp = mkArc(v, vec2(-.42, .02), normalize(vec2(1., -.9)), 1., -2.2, t) - .045*(.3 + .7*sin(PI*t));
+    float br = mkArc(v, vec2(-.05, 1.25), normalize(vec2(-.15, -1.)), 1.05, .3, t) - .03*sin(PI*t);
+    col = mix(col, dc, .8*clamp(.5 - min(n, tp)/l, 0., 1.));
+    return mix(col, dc, .35*clamp(.5 - br/l, 0., 1.));
+  }
+  if(ty < 2.5) return mix(col, dc, .55*(1. - smoothstep(0., 1., length(v*vec2(1., 1.5)))));   // blush: a soft oval
+  if(ty < 3.5){                                    // tear: a glossy drop, tip up
+    vec2 w = v - vec2(0., -.3); float d = mkTear(w, .4, .95), s = clamp(-d/.4, 0., 1.);
+    vec3 tc = dc*(1. - u_shade*.6*(1. - s)*(1. - s)) + vec3(min(u_gloss, 1.)*(1. - smoothstep(.06, .14 + l, length(w - vec2(-.13, .14)))));
+    tc = mix(tc, ink, 1. - smoothstep(.04, .04 + l, -d));
+    return mix(col, tc, clamp(.5 - d/l, 0., 1.));
+  }
+  if(ty < 4.5) return mix(col, dc, clamp(.5 - (length(v) - .35)/l, 0., 1.));   // beauty mark
+  if(ty < 5.5){                                    // third eye: an upright almond, its lids closing sideways with the blink
+    vec2 e = v.yx; float a = 1., c = .42, r = .5*(a*a/c + c), dd = .5*(a*a/c - c);
+    float xc = clamp(e.x, -a, a), root = sqrt(max(r*r - xc*xc, 1e-8)), yl = (root - dd)*k2, dyl = -k2*xc/root;
+    float lid = (e.y - yl)/sqrt(1. + dyl*dyl), ve = mkVes(e, r, dd), so = max(ve, lid);
+    vec3 ec = mix(scl, dc*(.5 + .6*(1. - length(v)/.34)), clamp(.5 - (length(v) - .34)/l, 0., 1.));
+    ec = mix(ec, ink, clamp(.5 - (length(v/vec2(.0625, .25)) - 1.)*.0625/l, 0., 1.));   // slit pupil
+    ec = mix(ec, vec3(1.), min(u_gloss, 1.)*.9*clamp(.5 - (length(v - vec2(-.12, .14)) - .07)/l, 0., 1.));
+    col = mix(col, ec, clamp(.5 - so/l, 0., 1.));
+    return mix(col, ink, clamp(.5 - min(max(abs(lid) - .05*(1. - .7*xc*xc), abs(e.x) - a), abs(ve) - .035)/l, 0., 1.));
+  }
+  if(ty < 6.5){                                    // face paint: three tapering stripes
+    float d = 1e9;
+    for(int i = 0; i < 3; i++){
+      float x0 = (float(i) - 1.)*.42; vec2 A = vec2(x0, .75), pa = v - A, ba = vec2(x0*.6, -.85) - A;
+      float h = clamp(dot(pa, ba)/dot(ba, ba), 0., 1.); d = min(d, length(pa - ba*h) - .13*(1. - .7*h));
+    }
+    return mix(col, dc, .9*clamp(.5 - d/l, 0., 1.));
+  }
+  float d = mkStar(v, .95, .45), s = clamp(-d/.3, 0., 1.);   // star: glossy, outlined
+  vec3 sc2 = mix(dc*(1. - u_shade*.5*(1. - s)) + vec3(min(u_gloss, 1.)*.5*s*s), ink, 1. - smoothstep(.04, .04 + l, -d));
+  return mix(col, sc2, clamp(.5 - d/l, 0., 1.));
+}
 vec3 mkHorn(vec3 col, float hd, float w, vec3 c, float ridge, float pl){   // a rounded, tapering stroke
   float rs = clamp(-hd/max(w, 1e-4), 0., 1.);
   vec3 hc = c*(1. - u_shade + u_shade*(.35 + .65*sqrt(rs)))*(1. - .3*ridge) + vec3(u_gloss*.35*pow(rs, 8.));
@@ -6189,13 +6253,13 @@ vec3 image(vec2 p){
   float asp = uRes.x/uRes.y, fit = min(1., asp); vec2 F = vec2(u_focusX*asp, u_focusY);
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   vec3 col = background(gl_FragCoord.xy/uRes);
-  float S = u_size*fit, pl = px/S, t; vec2 u = (p - F)/S, m = vec2(abs(u.x), u.y); float sd = u.x < 0. ? -1. : 1.;
+  float S = u_size*fit, pl = px/S, t; vec2 u = rot(u_tilt)*(p - F)/S, m = vec2(abs(u.x), u.y); float sd = u.x < 0. ? -1. : 1.;
   vec3 ink = pal(off + u_lashPos);
   // crest: horns (ridged) or antlers (a beam with tines), behind the plate
   float ck = floor(u_crest + .5);
   if(ck > .5){
     vec3 cc = pal(off + u_crestPos);
-    vec2 R = vec2(u_crestSep, u_crestY), D = normalize(vec2(.3, 1.));
+    vec2 R = vec2(u_crestSep, u_crestY), D = rot(u_crestTilt)*normalize(vec2(.3, 1.));
     float w = ck < 1.5 ? u_crestW : u_crestW*.5, d = mkArc(m, R, D, u_crestLen, u_crestCurl, t);
     w *= ck < 1.5 ? pow(1. - t, .8) + .02 : 1. - .6*t;
     col = mkHorn(col, d - w, w, cc, ck < 1.5 ? smoothstep(.55, 1., sin(TAU*u_rings*t)) : 0., pl);
@@ -6221,12 +6285,19 @@ vec3 image(vec2 p){
     float ss = clamp(-ps/.18, 0., 1.);
     col = mix(col, pal(off + u_platePos)*(1. - u_shade*.45*(1. - ss)*(1. - ss)), clamp(.5 - ps/pl, 0., 1.)*u_plate);
   }
-  // eyes: the lid's edge runs from the upper rim (open) to the lower rim (shut)
-  float a = u_eyeW, c = min(u_eyeH, .95*a), r = .5*(a*a/c + c), dd = .5*(a*a/c - c);
-  vec2 e = rot(u_slant)*(m - vec2(u_eyeSep, u_eyeY));
+  // blinks: the lid's edge runs from the upper rim (open, k2 = 1) to the lower rim (shut, k2 = -1)
   float bl = floor(u_blinks + .5), ph = fract(uPhase*bl + .37);
   float shut = bl > .5 ? 1. - smoothstep(0., u_blinkDur, min(ph, 1. - ph)) : 0.;
   float k2 = 2.*(1. - u_lids)*(1. - shut) - 1.;
+  // details, on the plate and under the eyes
+  vec3 scl = pal(off + u_scleraPos);
+  col = mkDetail(col, u, u_d1Type, vec2(u_d1X, u_d1Y), u_d1Size, u_d1Rot, u_d1Mirror, pal(off + u_d1Pos), ink, scl, k2, pl);
+  col = mkDetail(col, u, u_d2Type, vec2(u_d2X, u_d2Y), u_d2Size, u_d2Rot, u_d2Mirror, pal(off + u_d2Pos), ink, scl, k2, pl);
+  col = mkDetail(col, u, u_d3Type, vec2(u_d3X, u_d3Y), u_d3Size, u_d3Rot, u_d3Mirror, pal(off + u_d3Pos), ink, scl, k2, pl);
+  col = mkDetail(col, u, u_d4Type, vec2(u_d4X, u_d4Y), u_d4Size, u_d4Rot, u_d4Mirror, pal(off + u_d4Pos), ink, scl, k2, pl);
+  // eyes
+  float a = u_eyeW, c = min(u_eyeH, .95*a), r = .5*(a*a/c + c), dd = .5*(a*a/c - c);
+  vec2 e = rot(u_slant)*(m - vec2(u_eyeSep, u_eyeY));
   float xc = clamp(e.x, -a, a), root = sqrt(max(r*r - xc*xc, 1e-8)), arc = root - dd, yl = arc*k2, dyl = -k2*xc/root;
   float lidD = (e.y - yl)/sqrt(1. + dyl*dyl), so = max(mkVes(e, r, dd), lidD);
   if(u_lidFold > 0.){
@@ -6238,7 +6309,7 @@ vec3 image(vec2 p){
   }
   if(so < pl){
     float lidSh = smoothstep(0., c*.7, yl - e.y);                   // shadow under the lid
-    vec3 ec = pal(off + u_scleraPos)*mix(.62, 1., lidSh);
+    vec3 ec = scl*mix(.62, 1., lidSh);
     float gx = clamp(u_lookX + u_gaze*sin(T*floor(u_gazeCx + .5)), -1., 1.), gy = clamp(u_lookY + u_gaze*.7*sin(T*floor(u_gazeCy + .5) + .7), -1., 1.);
     float ir = u_irisR*c*1.1;
     vec2 ic = vec2(sd*gx*max(a - ir, 0.)*.8, gy*c*.3), iq = e - ic;   // both eyes look the same way
@@ -6272,7 +6343,7 @@ vec3 image(vec2 p){
   }
   // lips: a notched upper lip over a fuller lower one, and a parting line
   if(u_pout > 0.){
-    float mw = .2*u_pout, mh = .13*u_pout; vec2 q = vec2(m.x, u.y - u_mouthY);
+    float mw = .2*u_pout*u_mouthW, mh = .13*u_pout; vec2 q = vec2(m.x, u.y - u_mouthY);
     float lo = (length((q + vec2(0., mh*.35))/vec2(mw*.88, mh*.62)) - 1.)*mh*.62;
     float up = max((length((q - vec2(0., mh*.22))/vec2(mw, mh*.46)) - 1.)*mh*.46, mh*.2 - length(q - vec2(0., mh*.72)));
     float ls = min(lo, up), sl = clamp(-ls/(mh*.4), 0., 1.);

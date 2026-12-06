@@ -3421,15 +3421,17 @@ section('mask');
 {
   const sc = R.SCENES.mask, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
   ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks');
-  for (const id of ['focusX', 'focusY', 'size', 'plate', 'plateShape', 'plateW', 'plateH', 'eyeSep', 'eyeY', 'eyeW', 'eyeH', 'slant', 'lids', 'lidFold', 'liner', 'blinks', 'blinkDur', 'irisR', 'pupil', 'lookX', 'lookY', 'gaze', 'gazeCx', 'gazeCy', 'lashes', 'lashLen', 'lashCurl', 'lashW', 'brow', 'browY', 'pout', 'mouthY', 'smile', 'crest', 'crestY', 'crestSep', 'crestLen', 'crestCurl', 'crestW', 'tines', 'rings', 'shade', 'gloss', 'platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos']) ok(!!P(id), `has a ${id} control`);
+  for (const id of ['focusX', 'focusY', 'size', 'tilt', 'mouthW', 'crestTilt', 'plate', 'plateShape', 'plateW', 'plateH', 'eyeSep', 'eyeY', 'eyeW', 'eyeH', 'slant', 'lids', 'lidFold', 'liner', 'blinks', 'blinkDur', 'irisR', 'pupil', 'lookX', 'lookY', 'gaze', 'gazeCx', 'gazeCy', 'lashes', 'lashLen', 'lashCurl', 'lashW', 'brow', 'browY', 'pout', 'mouthY', 'smile', 'crest', 'crestY', 'crestSep', 'crestLen', 'crestCurl', 'crestW', 'tines', 'rings', 'shade', 'gloss', 'platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos']) ok(!!P(id), `has a ${id} control`);
   ok(/none · horns · antlers/.test(P('crest')[1]) && /face · eye mask/.test(P('plateShape')[1]), 'an optional crest of horns or antlers, and a face or eye-mask plate');
-  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
-  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  for (const d of sc.params.filter(d => d[6] === 'int' && !/^d\dType$/.test(d[0]))) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Details', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok(/const PARAM_GROUPS = \['Shape', 'Layout', 'Details', /.test(html), 'the panel shows a Details group, after Layout');
   ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') > g.indexOf('vec3 image(') && g.indexOf('fwidth') < g.indexOf('if(ck > .5)'), 'pixel width taken once, before any branch');
   const Ts = (g.match(/\bT\*[^,;)]*/g) || []).sort();
   ok(Ts.join('|') === 'T*floor(u_gazeCx + .5|T*floor(u_gazeCy + .5', 'the gaze drifts on whole-cycle paths (no other clock)');
-  ok(/float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/\bpal\(off \+ /g) || []).length === 7 && (g.match(/\bpal\(/g) || []).length === 7, 'every colour comes from the palette, flowing whole turns');
-  ok(/vec2 F = vec2\(u_focusX\*asp, u_focusY\);/.test(g) && /float S = u_size\*fit, pl = px\/S, t; vec2 u = \(p - F\)\/S, m = vec2\(abs\(u\.x\), u\.y\);/.test(g), 'the mask is drawn round the shared focal point, mirrored about its centre line, shrinking to fit a narrow frame');
+  ok(/float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/\bpal\(off \+ /g) || []).length === 11 && (g.match(/\bpal\(/g) || []).length === 11, 'every colour comes from the palette, flowing whole turns');
+  ok(/vec2 F = vec2\(u_focusX\*asp, u_focusY\);/.test(g) && /float S = u_size\*fit, pl = px\/S, t; vec2 u = rot\(u_tilt\)\*\(p - F\)\/S, m = vec2\(abs\(u\.x\), u\.y\);/.test(g), 'the mask is drawn round the shared focal point, tilted as a whole, mirrored about its centre line, shrinking to fit a narrow frame');
+  ok(/D = rot\(u_crestTilt\)\*normalize\(vec2\(\.3, 1\.\)\);/.test(g) && /float mw = \.2\*u_pout\*u_mouthW, mh = \.13\*u_pout;/.test(g), 'the crest tilts and the mouth widens on their own controls');
   // the almond, ported: an exact distance, with tips at the eye's length and its top at the eye's height
   const ves = (x, y, r, d) => { const qx = Math.abs(y), qy = Math.abs(x), b = Math.sqrt(r * r - d * d); return (qy - b) * d > qx * b ? Math.hypot(qx, qy - b) : Math.hypot(qx + d, qy) - r; };
   ok(/vec2 q = abs\(e\.yx\); float b = sqrt\(r\*r - d\*d\);\n  return \(\(q\.y - b\)\*d > q\.x\*b\) \? length\(q - vec2\(0\., b\)\) : length\(q - vec2\(-d, 0\.\)\) - r;/.test(g)
@@ -3507,16 +3509,53 @@ section('mask');
   ok(/float gx = clamp\(u_lookX \+ u_gaze\*sin\(T\*floor\(u_gazeCx \+ \.5\)\), -1\., 1\.\)/.test(g) && /\*max\(a - ir, 0\.\)\*\.8/.test(g), 'the gaze is clamped so the iris stays inside the eye');
   // lashes hang off the lid's edge, so they follow it through a blink
   ok(/float lr = sqrt\(max\(r\*r - lx\*lx, 1e-8\)\), ly = \(lr - dd\)\*k2, ls = -k2\*lx\/lr/.test(g) && /mkArc\(e, vec2\(lx, ly\), D, Li, -u_lashCurl\*Li, t\) - u_lashW\*\(1\. - \.9\*t\)/.test(g), 'lashes root on the lid\'s edge (following it through a blink), curl up and taper to their tips');
+  // detail slots: four, each picking a kind and moved, sized, turned and mirrored in the mask's units
+  const KINDS = ['none', 'nose', 'blush', 'tear', 'beauty mark', 'third eye', 'face paint', 'star'];
+  for (let n = 1; n <= 4; n++) {
+    const T0 = P(`d${n}Type`);
+    ok(T0 && T0[1] === `Detail ${n}: ` + KINDS.join(' · ') && T0[2] === 0 && T0[3] === KINDS.length - 1 && T0[6] === 'int', `detail ${n} picks one of ${KINDS.length - 1} kinds (or none)`);
+    ok(['X', 'Y', 'Size', 'Rot', 'Mirror', 'Pos'].every(k => P(`d${n}${k}`) && sc.groups[`d${n}${k}`] === 'Details') && sc.groups[`d${n}Type`] === 'Details' && P(`d${n}Mirror`)[6] === 'bool', `detail ${n} moves, sizes, turns, mirrors and takes a palette colour, all in the Details group`);
+    ok(new RegExp(`col = mkDetail\\(col, u, u_d${n}Type, vec2\\(u_d${n}X, u_d${n}Y\\), u_d${n}Size, u_d${n}Rot, u_d${n}Mirror, pal\\(off \\+ u_d${n}Pos\\), ink, scl, k2, pl\\);`).test(g), `detail ${n} is drawn from its own controls`);
+  }
+  ok(/ty = floor\(ty \+ \.5\);/.test(g) && [.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5].every(k => g.includes(`if(ty < ${String(k).replace(/^0/, '')}`)) && /\/\/ star: glossy, outlined/.test(g), 'each kind has its own branch, rounded from the menu');
+  ok(/vec2 v = rot\(ang\)\*\(\(mir > \.5 \? vec2\(abs\(u\.x\), u\.y\) : u\) - at\)\/z;/.test(g) && /float z = max\(sz, 1e-3\), l = pl\/z, t;/.test(g), 'a detail sits where it is put (mirrored when asked), scaled and turned about its own centre, with the pixel width scaled to match');
+  ok(g.indexOf('col = mkDetail(col, u, u_d4Type') < g.indexOf('if(u_lidFold > 0.)') && g.indexOf('col = mkDetail(col, u, u_d1Type') > g.indexOf('// plate:'), 'details are painted on the plate, under the eyes');
+  // every kind stays inside the radius its skip assumes
+  ok(/if\(ty < \.5 \|\| length\(v\) > 1\.6 \+ l\) return col;/.test(g), 'a detail is skipped beyond radius 1.6 of its centre');
+  const reach = [];
+  for (const [R0, D0, len, bend] of [[[-.42, .02], [1, -.9], 1, -2.2], [[-.05, 1.25], [-.15, -1], 1.05, .3]]) {
+    const dl = Math.hypot(...D0), D = D0.map(v => v / dl);
+    for (let i = 0; i <= 100; i++) { const [pt] = arcPt(R0, D, len, bend, i / 100); reach.push(Math.hypot(...pt) + .045); }
+  }
+  ok(/mkArc\(v, vec2\(-\.42, \.02\), normalize\(vec2\(1\., -\.9\)\), 1\., -2\.2, t\) - \.045/.test(g) && /mkArc\(v, vec2\(-\.05, 1\.25\), normalize\(vec2\(-\.15, -1\.\)\), 1\.05, \.3, t\) - \.03/.test(g), 'the shader\'s nose strokes are the ones modelled here');
+  reach.push(Math.hypot(.22, .12) + .11 / .62, .3 + .95 - .3, .35, Math.hypot(.42, .75) + .13, 1 + .05, .95);   // nostrils, tear tip, beauty mark, face paint, third eye, star
+  ok(Math.max(...reach) < 1.6, `every kind fits inside the skip radius (furthest reach ${Math.max(...reach).toFixed(2)})`);
+  // the star, ported: five points at the tip radius, a fivefold symmetry, a filled centre
+  const star = (x, y, r, rf) => {
+    const k1 = [.809016994, -.587785252], k2 = [-.809016994, -.587785252];
+    let p = [Math.abs(x), y]; let t = 2 * Math.max(k1[0] * p[0] + k1[1] * p[1], 0); p = [p[0] - t * k1[0], p[1] - t * k1[1]];
+    t = 2 * Math.max(k2[0] * p[0] + k2[1] * p[1], 0); p = [p[0] - t * k2[0], p[1] - t * k2[1]]; p = [Math.abs(p[0]), p[1] - r];
+    const ba = [-rf * k1[1], rf * k1[0] - 1], h = Math.min(Math.max((p[0] * ba[0] + p[1] * ba[1]) / (ba[0] ** 2 + ba[1] ** 2), 0), r);
+    return Math.hypot(p[0] - ba[0] * h, p[1] - ba[1] * h) * Math.sign(p[1] * ba[0] - p[0] * ba[1]);
+  };
+  ok(/float d = mkStar\(v, \.95, \.45\)/.test(g) && /p\.x = abs\(p\.x\); p -= 2\.\*max\(dot\(k1, p\), 0\.\)\*k1; p -= 2\.\*max\(dot\(k2, p\), 0\.\)\*k2; p\.x = abs\(p\.x\); p\.y -= r;/.test(g) && /vec2 ba = rf\*vec2\(-k1\.y, k1\.x\) - vec2\(0\., 1\.\); float h = clamp\(dot\(p, ba\)\/dot\(ba, ba\), 0\., r\);/.test(g), 'the shader\'s star is the one modelled here');
+  let starOk = star(0, 0, .95, .45) < -.2, symErr = 0;
+  for (let k = 0; k < 5; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / 5; if (Math.abs(star(.95 * Math.cos(a), .95 * Math.sin(a), .95, .45)) > 1e-6) starOk = false; }
+  for (let i = 0; i < 200; i++) { const x = Math.sin(i * 1.7), y = Math.cos(i * 2.3), a = 2 * Math.PI / 5; symErr = Math.max(symErr, Math.abs(star(x, y, .95, .45) - star(x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), .95, .45))); }
+  ok(starOk && symErr < 1e-6, 'the star has five points at its tip radius, point up, a filled centre and fivefold symmetry');
+  // the third eye blinks with the others
+  ok(/float xc = clamp\(e\.x, -a, a\), root = sqrt\(max\(r\*r - xc\*xc, 1e-8\)\), yl = \(root - dd\)\*k2, dyl = -k2\*xc\/root;\n    float lid = \(e\.y - yl\)\/sqrt\(1\. \+ dyl\*dyl\), ve = mkVes\(e, r, dd\), so = max\(ve, lid\);/.test(g), 'the third eye uses the same lid as the others, so it blinks with them');
   // presets
   const B = R.BANKS.mask, base = B[0];
   ok(B.length === 6 && R.MOTION_DEFS.mask.length === 6, 'six presets and six motion sets');
   ok(B.map(b => b.name).join() === 'Wide-eyed,Sleepy lids,Horned crest,Mask only,Antler crown,Floating eyes', 'the presets the issue asks for (wide-eyed, sleepy lids, horned crest, mask only) and two more');
   ok(sc.params.every(d => d[0] in base.p), 'the base preset sets every control, so the variants inherit them all');
+  ok([1, 2, 3, 4, 5, 6, 7].every(k => B.some(b => [1, 2, 3, 4].some(n => b.p[`d${n}Type`] === k))), 'between them the presets show every kind of detail');
   ok([0, 1, 2].every(k => B.some(b => b.p.crest === k)) && [0, 1].every(k => B.some(b => b.p.plateShape === k)) && B.some(b => b.p.plate === 0), 'between them the presets show no crest, horns and antlers, both plates and eyes with no plate');
   ok(B.find(b => b.name === 'Sleepy lids').p.lids > base.p.lids + .3, 'sleepy lids are much heavier');
   ok(B.filter(b => b.bg.mode === 2).length >= 3, 'several presets are on clear grounds, ready to stack');
   const flat = x => [0, 1, 2, 3, 4, 5].some(k => Math.abs(x - k / 6) < 1e-3);
-  ok(B.every(b => ['platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos'].every(k => flat(b.p[k]))), 'every colour lands exactly on a palette stop: flat colours');
+  ok(B.every(b => ['platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos', 'd1Pos', 'd2Pos', 'd3Pos', 'd4Pos'].every(k => flat(b.p[k]))), 'every colour lands exactly on a palette stop: flat colours');
   ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
 }
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
