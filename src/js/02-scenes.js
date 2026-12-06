@@ -6120,4 +6120,170 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+mask: {
+  name:'Mask', kind:'2d', bg:true,
+  params:[
+    ['focusX','Focus X',-1,1,.005,0], ['focusY','Focus Y',-1,1,.005,0], ['size','Mask size',.2,1.6,.005,.9],
+    ['plate','Mask plate',0,1,.01,1], ['plateShape','Plate: face · eye mask',0,1,1,0,I], ['plateW','Face width',.3,1.2,.005,.62], ['plateH','Face height',.4,1.6,.005,.85],
+    ['eyeSep','Eye spacing',.12,.6,.005,.3], ['eyeY','Eye height',-.3,.5,.005,.1], ['eyeW','Eye length',.06,.4,.005,.22], ['eyeH','Eye height (open)',.03,.3,.005,.11],
+    ['slant','Eye slant',-.6,.6,.005,.12], ['lids','Heavy lids',0,.9,.01,.1], ['lidFold','Lid fold',0,1,.01,.55], ['liner','Liner width',0,.04,.0005,.012],
+    ['blinks','Blinks / loop',0,8,1,2,I], ['blinkDur','Blink length',.01,.2,.005,.04],
+    ['irisR','Iris size',.3,1,.01,.88], ['pupil','Pupil size',0,.9,.01,.35],
+    ['lookX','Look left · right',-1,1,.01,0], ['lookY','Look down · up',-1,1,.01,0], ['gaze','Gaze drift',0,1,.01,.35],
+    ['gazeCx','Gaze drifts across / loop',0,4,1,1,I], ['gazeCy','Gaze drifts up and down / loop',0,4,1,2,I],
+    ['lashes','Lashes per eye',0,12,1,7,I], ['lashLen','Lash length',0,.4,.005,.12], ['lashCurl','Lash curl',0,12,.05,5], ['lashW','Lash width',.002,.03,.0005,.008],
+    ['brow','Brow width',0,.05,.0005,.014], ['browY','Brow lift',0,.3,.005,.06],
+    ['pout','Pout (lips)',0,1.5,.01,.7], ['mouthY','Mouth height',-1,-.1,.005,-.5], ['smile','Smile',-1,1,.01,.1],
+    ['crest','Crest: none · horns · antlers',0,2,1,0,I], ['crestY','Crest height',0,1.2,.005,.62], ['crestSep','Crest spacing',0,.6,.005,.25],
+    ['crestLen','Crest length',.1,1.4,.005,.6], ['crestCurl','Crest curl (+ out · − in)',-3,3,.01,1.4], ['crestW','Crest width',.01,.2,.001,.08],
+    ['tines','Antler tines',0,4,1,2,I], ['rings','Horn ridges',0,20,.5,8],
+    ['shade','Shading',0,1,.01,.45], ['gloss','Gloss',0,1.5,.01,.8],
+    ['platePos','Plate colour (palette pos)',0,1,.005,0], ['lashPos','Lash & liner colour (palette pos)',0,1,.005,.1667],
+    ['irisPos','Iris colour (palette pos)',0,1,.005,.3333], ['lidPos','Lid colour (palette pos)',0,1,.005,.5],
+    ['lipPos','Lip colour (palette pos)',0,1,.005,.6667], ['scleraPos','Eye white (palette pos)',0,1,.005,.8333],
+    ['crestPos','Crest colour (palette pos)',0,1,.005,.5],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{focusX:'Layout', focusY:'Layout', size:'Layout', plate:'Shape', plateShape:'Shape', plateW:'Shape', plateH:'Shape',
+    eyeSep:'Layout', eyeY:'Layout', eyeW:'Shape', eyeH:'Shape', slant:'Shape', lids:'Shape', lidFold:'Shape', liner:'Shape',
+    blinks:'Animation', blinkDur:'Animation', irisR:'Shape', pupil:'Shape', lookX:'Layout', lookY:'Layout', gaze:'Animation', gazeCx:'Animation', gazeCy:'Animation',
+    lashes:'Shape', lashLen:'Shape', lashCurl:'Shape', lashW:'Shape', brow:'Shape', browY:'Layout', pout:'Shape', mouthY:'Layout', smile:'Shape',
+    crest:'Shape', crestY:'Layout', crestSep:'Layout', crestLen:'Shape', crestCurl:'Shape', crestW:'Shape', tines:'Shape', rings:'Shape',
+    shade:'Colour & shading', gloss:'Glow & effects', platePos:'Colour & shading', lashPos:'Colour & shading', irisPos:'Colour & shading',
+    lidPos:'Colour & shading', lipPos:'Colour & shading', scleraPos:'Colour & shading', crestPos:'Colour & shading'},
+  glsl: `
+// Mask: a procedural focal mask with big almond eyes, sweeping lashes, a pout and a horned crest.
+//   Drawn in the mask's own units round the focal point, mirrored about its centre line (the gaze is not).
+//   eyes: almonds (two circles' lens); the upper lid's edge runs between the upper rim (open) and the
+//     lower rim (shut), a lid fold above it, liner along it, palette irises with a pupil and highlights;
+//   lashes, brows and crest: tapering circular arcs, swept from a root by a bend angle; antler tines
+//     branch off the beam; horns carry ridges;
+//   lips: an upper lip with a notched bow over a fuller lower lip, a parting line that curls into a smile.
+// Seamless: blinks come a whole number of times per loop, the gaze drifts on whole-cycle paths, and colour
+// flows whole palette turns.
+float mkVes(vec2 e, float r, float d){           // a horizontal lens: two circles (radius r, centres d above and below)
+  vec2 q = abs(e.yx); float b = sqrt(r*r - d*d);
+  return ((q.y - b)*d > q.x*b) ? length(q - vec2(0., b)) : length(q - vec2(-d, 0.)) - r;
+}
+// distance to an arc from R heading D, turning by bend radians over its length (+ clockwise); t runs 0 → 1 along it
+float mkArc(vec2 p, vec2 R, vec2 D, float len, float bend, out float t){
+  float sg = bend < 0. ? -1. : 1., th = clamp(abs(bend), .05, 3.), rad = len/th;
+  vec2 C = R + sg*vec2(D.y, -D.x)*rad, s = R - C, v = p - C;
+  float a = -sg*atan(s.x*v.y - s.y*v.x, dot(s, v));   // angle swept from the root
+  if(a >= 0. && a <= th){ t = a/th; return abs(length(v) - rad); }
+  vec2 E = C + rot(sg*th)*s; float dR = length(p - R), dE = length(p - E);
+  t = dR < dE ? 0. : 1.; return min(dR, dE);
+}
+vec2 mkArcPt(vec2 R, vec2 D, float len, float bend, float t, out vec2 tg){   // a point on that arc, and its heading
+  float sg = bend < 0. ? -1. : 1., th = clamp(abs(bend), .05, 3.);
+  vec2 C = R + sg*vec2(D.y, -D.x)*len/th; mat2 Q = rot(sg*th*t);
+  tg = Q*D; return C + Q*(R - C);
+}
+vec3 mkHorn(vec3 col, float hd, float w, vec3 c, float ridge, float pl){   // a rounded, tapering stroke
+  float rs = clamp(-hd/max(w, 1e-4), 0., 1.);
+  vec3 hc = c*(1. - u_shade + u_shade*(.35 + .65*sqrt(rs)))*(1. - .3*ridge) + vec3(u_gloss*.35*pow(rs, 8.));
+  return mix(col, hc, clamp(.5 - hd/pl, 0., 1.));
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y, fit = min(1., asp); vec2 F = vec2(u_focusX*asp, u_focusY);
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float S = u_size*fit, pl = px/S, t; vec2 u = (p - F)/S, m = vec2(abs(u.x), u.y); float sd = u.x < 0. ? -1. : 1.;
+  vec3 ink = pal(off + u_lashPos);
+  // crest: horns (ridged) or antlers (a beam with tines), behind the plate
+  float ck = floor(u_crest + .5);
+  if(ck > .5){
+    vec3 cc = pal(off + u_crestPos);
+    vec2 R = vec2(u_crestSep, u_crestY), D = normalize(vec2(.3, 1.));
+    float w = ck < 1.5 ? u_crestW : u_crestW*.5, d = mkArc(m, R, D, u_crestLen, u_crestCurl, t);
+    w *= ck < 1.5 ? pow(1. - t, .8) + .02 : 1. - .6*t;
+    col = mkHorn(col, d - w, w, cc, ck < 1.5 ? smoothstep(.55, 1., sin(TAU*u_rings*t)) : 0., pl);
+    float NT = ck > 1.5 ? floor(u_tines + .5) : 0.;
+    for(int k = 0; k < 4; k++){
+      float fk = float(k); if(fk >= NT) break;
+      vec2 tg, B = mkArcPt(R, D, u_crestLen, u_crestCurl, .3 + .55*fk/max(NT - 1., 1.), tg);
+      float tl = u_crestLen*(.42 - .07*fk), tw = u_crestW*.38, dt = mkArc(m, B, rot(-sign(u_crestCurl + 1e-6)*.75)*tg, tl, -.6*sign(u_crestCurl + 1e-6), t);
+      tw *= 1. - .75*t;
+      col = mkHorn(col, dt - tw, tw, cc, 0., pl);
+    }
+  }
+  // plate: a face (an egg) or an eye mask round the eyes
+  if(u_plate > 0.){
+    float ps;
+    if(floor(u_plateShape + .5) < .5){
+      vec2 q = u - vec2(0., -.05); float xs = u_plateW*(1. - .22*smoothstep(0., 1., -q.y/u_plateH));   // narrowing smoothly toward the chin
+      ps = (length(vec2(q.x/xs, q.y/u_plateH)) - 1.)*min(xs, u_plateH);
+    } else {
+      vec2 e1 = rot(u_slant)*(m - vec2(u_eyeSep, u_eyeY)), s1 = vec2(u_eyeW*1.6 + .04, u_eyeH*2.4 + .05), s2 = vec2(u_eyeSep*.7, u_eyeH*1.4 + .02);
+      ps = smin((length(e1/s1) - 1.)*s1.y, (length((m - vec2(0., u_eyeY - u_eyeH*.3))/s2) - 1.)*s2.y, .06);
+    }
+    float ss = clamp(-ps/.18, 0., 1.);
+    col = mix(col, pal(off + u_platePos)*(1. - u_shade*.45*(1. - ss)*(1. - ss)), clamp(.5 - ps/pl, 0., 1.)*u_plate);
+  }
+  // eyes: the lid's edge runs from the upper rim (open) to the lower rim (shut)
+  float a = u_eyeW, c = min(u_eyeH, .95*a), r = .5*(a*a/c + c), dd = .5*(a*a/c - c);
+  vec2 e = rot(u_slant)*(m - vec2(u_eyeSep, u_eyeY));
+  float bl = floor(u_blinks + .5), ph = fract(uPhase*bl + .37);
+  float shut = bl > .5 ? 1. - smoothstep(0., u_blinkDur, min(ph, 1. - ph)) : 0.;
+  float k2 = 2.*(1. - u_lids)*(1. - shut) - 1.;
+  float xc = clamp(e.x, -a, a), root = sqrt(max(r*r - xc*xc, 1e-8)), arc = root - dd, yl = arc*k2, dyl = -k2*xc/root;
+  float lidD = (e.y - yl)/sqrt(1. + dyl*dyl), so = max(mkVes(e, r, dd), lidD);
+  if(u_lidFold > 0.){
+    float af = a*1.08 + .01, cf = min(c*(1. + 1.6*u_lidFold), .95*af), rf = .5*(af*af/cf + cf), df = .5*(af*af/cf - cf);
+    float fs = max(mkVes(e - vec2(0., c*.15), rf, df), -(e.y + arc));   // above the eye's lower rim (the opening covers the rest)
+    float fl = clamp(-fs/(cf*.6), 0., 1.);
+    col = mix(col, pal(off + u_lidPos)*(1. - u_shade*.4*(1. - fl)), clamp(.5 - fs/pl, 0., 1.));
+    col = mix(col, ink, .35*(1. - smoothstep(.002, .002 + pl, abs(fs)))*step(0., e.y));   // the crease
+  }
+  if(so < pl){
+    float lidSh = smoothstep(0., c*.7, yl - e.y);                   // shadow under the lid
+    vec3 ec = pal(off + u_scleraPos)*mix(.62, 1., lidSh);
+    float gx = clamp(u_lookX + u_gaze*sin(T*floor(u_gazeCx + .5)), -1., 1.), gy = clamp(u_lookY + u_gaze*.7*sin(T*floor(u_gazeCy + .5) + .7), -1., 1.);
+    float ir = u_irisR*c*1.1;
+    vec2 ic = vec2(sd*gx*max(a - ir, 0.)*.8, gy*c*.3), iq = e - ic;   // both eyes look the same way
+    float rr = length(iq), id = rr - ir;
+    if(id < pl){
+      vec3 icl = pal(off + u_irisPos)*(.5 + .7*(1. - rr/ir)*(.85 + .15*sin(22.*atan(iq.y, iq.x))));
+      icl = mix(icl, ink, .6*smoothstep(.8, 1., rr/ir));            // dark limbal ring
+      icl = mix(icl, ink*.4, clamp(.5 - (rr - u_pupil*ir)/pl, 0., 1.));
+      ec = mix(ec, icl*mix(.6, 1., lidSh), clamp(.5 - id/pl, 0., 1.));
+    }
+    float hl = min(length(e - ic - vec2(-.35, .38)*ir) - .2*ir, length(e - ic - vec2(.32, -.3)*ir) - .08*ir);
+    ec = mix(ec, vec3(1.), min(u_gloss, 1.)*.9*clamp(.5 - hl/pl, 0., 1.));
+    col = mix(col, ec, clamp(.5 - so/pl, 0., 1.));
+  }
+  float ld = max(abs(lidD) - u_liner*(1. - .7*(xc/a)*(xc/a)), abs(e.x) - a);   // liner along the lid's edge
+  col = mix(col, ink, clamp(.5 - ld/pl, 0., 1.)*step(1e-4, u_liner));
+  float NL = floor(u_lashes + .5);
+  if(length(e) < a + u_lashLen + u_lashW + .05){
+    for(int i = 0; i < 12; i++){                   // lashes rise from the lid's edge, longer and more swept toward the outer corner
+      float fi = float(i); if(fi >= NL) break;
+      float tt = (fi + .5)/NL, lx = mix(-.7*a, .96*a, pow(tt, .8));
+      float lr = sqrt(max(r*r - lx*lx, 1e-8)), ly = (lr - dd)*k2, ls = -k2*lx/lr, Li = u_lashLen*(.5 + .5*tt);
+      vec2 D = rot(mix(-.25, 1.05, tt))*normalize(vec2(-ls, 1.));
+      float dl = mkArc(e, vec2(lx, ly), D, Li, -u_lashCurl*Li, t) - u_lashW*(1. - .9*t);
+      col = mix(col, ink, clamp(.5 - dl/pl, 0., 1.));
+    }
+  }
+  if(u_brow > 1e-4){
+    float db = mkArc(e, vec2(-a*1.05, c + u_browY), normalize(vec2(1., .5)), a*2.3, 1.1, t) - u_brow*(.35 + .65*sin(PI*t));
+    col = mix(col, ink, clamp(.5 - db/pl, 0., 1.));
+  }
+  // lips: a notched upper lip over a fuller lower one, and a parting line
+  if(u_pout > 0.){
+    float mw = .2*u_pout, mh = .13*u_pout; vec2 q = vec2(m.x, u.y - u_mouthY);
+    float lo = (length((q + vec2(0., mh*.35))/vec2(mw*.88, mh*.62)) - 1.)*mh*.62;
+    float up = max((length((q - vec2(0., mh*.22))/vec2(mw, mh*.46)) - 1.)*mh*.46, mh*.2 - length(q - vec2(0., mh*.72)));
+    float ls = min(lo, up), sl = clamp(-ls/(mh*.4), 0., 1.);
+    vec3 lc = pal(off + u_lipPos), lcc = lc*(1. - u_shade*.5*(1. - sl)*(1. - sl));
+    lcc += vec3(u_gloss*.6*(1. - smoothstep(0., mh*.12 + pl, length((q - vec2(0., -mh*.45))/vec2(3., 1.)) - mh*.05)));
+    col = mix(col, lcc, clamp(.5 - ls/pl, 0., 1.));
+    float yp = u_smile*mh*.5*(q.x/mw)*(q.x/mw) - mh*.05;
+    float pd = max(abs(q.y - yp) - mh*.06*max(1. - (q.x/mw)*(q.x/mw), 0.), q.x - mw*.9);
+    col = mix(col, lc*.35, clamp(.5 - pd/pl, 0., 1.));
+  }
+  return col;
+}`
+},
 };

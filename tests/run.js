@@ -3417,6 +3417,108 @@ section('gems');
   ok(B.filter(b => b.p.poly > 0).every(b => lum(b.pal.stops[Math.round(b.p.edgePos * 6) % 6]) > lum(b.pal.stops[Math.round(b.p.polyPos * 6) % 6]) + .3), 'polyhedron presets glow: edges much brighter than the dark faces');
   ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
 }
+section('mask');
+{
+  const sc = R.SCENES.mask, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks');
+  for (const id of ['focusX', 'focusY', 'size', 'plate', 'plateShape', 'plateW', 'plateH', 'eyeSep', 'eyeY', 'eyeW', 'eyeH', 'slant', 'lids', 'lidFold', 'liner', 'blinks', 'blinkDur', 'irisR', 'pupil', 'lookX', 'lookY', 'gaze', 'gazeCx', 'gazeCy', 'lashes', 'lashLen', 'lashCurl', 'lashW', 'brow', 'browY', 'pout', 'mouthY', 'smile', 'crest', 'crestY', 'crestSep', 'crestLen', 'crestCurl', 'crestW', 'tines', 'rings', 'shade', 'gloss', 'platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos']) ok(!!P(id), `has a ${id} control`);
+  ok(/none · horns · antlers/.test(P('crest')[1]) && /face · eye mask/.test(P('plateShape')[1]), 'an optional crest of horns or antlers, and a face or eye-mask plate');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') > g.indexOf('vec3 image(') && g.indexOf('fwidth') < g.indexOf('if(ck > .5)'), 'pixel width taken once, before any branch');
+  const Ts = (g.match(/\bT\*[^,;)]*/g) || []).sort();
+  ok(Ts.join('|') === 'T*floor(u_gazeCx + .5|T*floor(u_gazeCy + .5', 'the gaze drifts on whole-cycle paths (no other clock)');
+  ok(/float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/\bpal\(off \+ /g) || []).length === 7 && (g.match(/\bpal\(/g) || []).length === 7, 'every colour comes from the palette, flowing whole turns');
+  ok(/vec2 F = vec2\(u_focusX\*asp, u_focusY\);/.test(g) && /float S = u_size\*fit, pl = px\/S, t; vec2 u = \(p - F\)\/S, m = vec2\(abs\(u\.x\), u\.y\);/.test(g), 'the mask is drawn round the shared focal point, mirrored about its centre line, shrinking to fit a narrow frame');
+  // the almond, ported: an exact distance, with tips at the eye's length and its top at the eye's height
+  const ves = (x, y, r, d) => { const qx = Math.abs(y), qy = Math.abs(x), b = Math.sqrt(r * r - d * d); return (qy - b) * d > qx * b ? Math.hypot(qx, qy - b) : Math.hypot(qx + d, qy) - r; };
+  ok(/vec2 q = abs\(e\.yx\); float b = sqrt\(r\*r - d\*d\);\n  return \(\(q\.y - b\)\*d > q\.x\*b\) \? length\(q - vec2\(0\., b\)\) : length\(q - vec2\(-d, 0\.\)\) - r;/.test(g)
+    && /float a = u_eyeW, c = min\(u_eyeH, \.95\*a\), r = \.5\*\(a\*a\/c \+ c\), dd = \.5\*\(a\*a\/c - c\);/.test(g), 'the shader\'s almond is the one modelled here');
+  let almErr = 0, rimErr = 0, almOk = true;
+  for (const [a, c0] of [[.22, .11], [.3, .05], [.1, .09], [.2, .25]]) {
+    const c = Math.min(c0, .95 * a), r = .5 * (a * a / c + c), d = .5 * (a * a / c - c), arcH = x => Math.sqrt(r * r - x * x) - d;
+    if (Math.abs(ves(a, 0, r, d)) > 1e-9 || Math.abs(ves(0, c, r, d)) > 1e-9 || Math.abs(ves(0, 0, r, d) + c) > 1e-9) almOk = false;
+    const outline = [];
+    for (let i = 0; i <= 4000; i++) { const x = -a + 2 * a * i / 4000; outline.push([x, arcH(x)], [x, -arcH(x)]); rimErr = Math.max(rimErr, Math.abs(ves(x, arcH(x), r, d))); }
+    for (let k = 0; k < 300; k++) {
+      const x = Math.sin(k * 12.9898) * 1.6 * a, y = Math.sin(k * 78.233) * 3 * c, dv = ves(x, y, r, d);
+      if (dv <= 0) continue;
+      almErr = Math.max(almErr, Math.abs(dv - Math.min(...outline.map(([ox, oy]) => Math.hypot(x - ox, y - oy)))));
+    }
+  }
+  ok(almOk, 'the almond\'s tips sit at the eye\'s length, its top at the eye\'s height, its centre that far inside');
+  ok(almErr < 1e-3 && rimErr < 1e-9, `the almond is an exact distance outside (worst ${almErr.toExponential(1)}), and its rim is the arc the lid follows`);
+  // the lid: from the upper rim (open) to the lower rim (shut)
+  ok(/float k2 = 2\.\*\(1\. - u_lids\)\*\(1\. - shut\) - 1\.;/.test(g) && /arc = root - dd, yl = arc\*k2, dyl = -k2\*xc\/root;/.test(g) && /so = max\(mkVes\(e, r, dd\), lidD\);/.test(g), 'the shader\'s lid is the one modelled here');
+  let shutOk = true, openOk = true, dErr = 0;
+  { const a = .22, c = .11, r = .5 * (a * a / c + c), d = .5 * (a * a / c - c);
+    const so = (x, y, k2) => { const xc = Math.max(-a, Math.min(a, x)), root = Math.sqrt(Math.max(r * r - xc * xc, 1e-8)), yl = (root - d) * k2, dyl = -k2 * xc / root; return Math.max(ves(x, y, r, d), (y - yl) / Math.sqrt(1 + dyl * dyl)); };
+    for (let i = 0; i <= 60; i++) for (let j = 0; j <= 30; j++) {
+      const x = -a + 2 * a * i / 60, y = -c + 2 * c * j / 30;
+      if (so(x, y, -1) < -1e-9) shutOk = false;
+      if (ves(x, y, r, d) < -1e-3 && so(x, y, 1) >= 0) openOk = false;
+    }
+    for (const k2 of [1, .3, -.6]) for (const x of [-.18, -.05, .1, .2]) { const yl = X => (Math.sqrt(r * r - X * X) - d) * k2, e = 1e-6; dErr = Math.max(dErr, Math.abs((yl(x + e) - yl(x - e)) / (2 * e) - (-k2 * x / Math.sqrt(r * r - x * x)))); }
+  }
+  ok(shutOk, 'a shut eye shows nothing: the lid has reached the lower rim');
+  ok(openOk, 'a wide-open eye shows the whole almond');
+  ok(dErr < 1e-6, 'the lid edge\'s slope is exact, so the liner keeps an even width');
+  // blinks: a whole number per loop
+  ok(/float bl = floor\(u_blinks \+ \.5\), ph = fract\(uPhase\*bl \+ \.37\);\n  float shut = bl > \.5 \? 1\. - smoothstep\(0\., u_blinkDur, min\(ph, 1\. - ph\)\) : 0\.;/.test(g), 'the shader\'s blink is the one modelled here');
+  const ss = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }, fr = x => x - Math.floor(x);
+  const shut = (uPhase, bl, dur) => bl > .5 ? 1 - ss(0, dur, Math.min(fr(uPhase * bl + .37), 1 - fr(uPhase * bl + .37))) : 0;
+  let blinkOk = true;
+  for (let bl = 0; bl <= 8; bl++) for (const dur of [.01, .04, .2]) {
+    if (Math.abs(shut(0, bl, dur) - shut(1, bl, dur)) > 1e-9) blinkOk = false;
+    let n = 0, prev = 0; for (let i = 0; i < 4000; i++) { const s = shut(i / 4000, bl, dur) > .5 ? 1 : 0; if (s && !prev) n++; prev = s; }
+    if (n !== bl) blinkOk = false;
+  }
+  ok(blinkOk, 'the eyes shut exactly "Blinks / loop" times, and the loop meets itself');
+  // arcs (lashes, brows, horns), ported: exact distance to a curve of the given length and bend
+  const rotv = (a, v) => [Math.cos(a) * v[0] + Math.sin(a) * v[1], -Math.sin(a) * v[0] + Math.cos(a) * v[1]];   // the shader's rot(a)*v: clockwise by a
+  const arcD = (p, R, D, len, bend) => {
+    const sg = bend < 0 ? -1 : 1, th = Math.min(Math.max(Math.abs(bend), .05), 3), rad = len / th, C = [R[0] + sg * D[1] * rad, R[1] - sg * D[0] * rad], s = [R[0] - C[0], R[1] - C[1]], v = [p[0] - C[0], p[1] - C[1]];
+    const a = -sg * Math.atan2(s[0] * v[1] - s[1] * v[0], s[0] * v[0] + s[1] * v[1]);
+    if (a >= 0 && a <= th) return [Math.abs(Math.hypot(...v) - rad), a / th];
+    const Er = rotv(sg * th, s), E = [C[0] + Er[0], C[1] + Er[1]], dR = Math.hypot(p[0] - R[0], p[1] - R[1]), dE = Math.hypot(p[0] - E[0], p[1] - E[1]);
+    return [Math.min(dR, dE), dR < dE ? 0 : 1];
+  };
+  const arcPt = (R, D, len, bend, t) => { const sg = bend < 0 ? -1 : 1, th = Math.min(Math.max(Math.abs(bend), .05), 3), C = [R[0] + sg * D[1] * len / th, R[1] - sg * D[0] * len / th], q = rotv(sg * th * t, [R[0] - C[0], R[1] - C[1]]); return [[C[0] + q[0], C[1] + q[1]], rotv(sg * th * t, D)]; };
+  ok(/mat2 rot\(float a\)\{ float c=cos\(a\), s=sin\(a\); return mat2\(c,-s,s,c\); \}/.test(html), 'the shared rot() turns a vector clockwise, as modelled');
+  ok(/vec2 C = R \+ sg\*vec2\(D\.y, -D\.x\)\*rad, s = R - C, v = p - C;\n  float a = -sg\*atan\(s\.x\*v\.y - s\.y\*v\.x, dot\(s, v\)\);/.test(g) && /vec2 E = C \+ rot\(sg\*th\)\*s;/.test(g) && /tg = Q\*D; return C \+ Q\*\(R - C\);/.test(g), 'the shader\'s arcs are the ones modelled here');
+  let arcErr = 0, lenErr = 0, endErr = 0, tOk = true, rng = 5;
+  const rand = () => (rng = (rng * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 40; k++) {
+    const R = [rand() - .5, rand() - .5], ang = rand() * 6.28, D = [Math.cos(ang), Math.sin(ang)], len = .1 + rand() * .6, bend = (rand() - .5) * 5.6;
+    const pts = Array.from({length: 801}, (_, i) => arcPt(R, D, len, bend, i / 800)[0]);
+    let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    lenErr = Math.max(lenErr, Math.abs(L - len) / len);
+    const [P0, T0] = arcPt(R, D, len, bend, 0); endErr = Math.max(endErr, Math.hypot(P0[0] - R[0], P0[1] - R[1]), Math.hypot(T0[0] - D[0], T0[1] - D[1]));
+    let lastT = -1;
+    for (let i = 0; i <= 800; i += 40) { const [d, t] = arcD(pts[i], R, D, len, bend); endErr = Math.max(endErr, d); if (t < lastT - 1e-9) tOk = false; lastT = t; }
+    for (let s = 0; s < 30; s++) { const p = [R[0] + (rand() - .5) * 1.4, R[1] + (rand() - .5) * 1.4], [d] = arcD(p, R, D, len, bend); arcErr = Math.max(arcErr, Math.abs(d - Math.min(...pts.map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))))); }
+    const sgn = bend < 0 ? -1 : 1, [P1, T1] = arcPt(R, D, len, bend, .001);
+    if (sgn * ((P1[0] - R[0]) * D[1] - (P1[1] - R[1]) * D[0]) < -1e-12) tOk = false;   // + bends clockwise, to the right of the heading
+  }
+  ok(arcErr < 2e-3, `lashes, brows and horns are exact distances to their arcs (worst ${arcErr.toExponential(1)})`);
+  ok(lenErr < 1e-4 && endErr < 1e-6 && tOk, 'each arc starts at its root along its heading, is as long as asked, bends the way its sign says, and t runs root → tip');
+  // the gaze: both eyes look the same way
+  ok(/vec2 ic = vec2\(sd\*gx\*max\(a - ir, 0\.\)\*\.8, gy\*c\*\.3\)/.test(g) && /float sd = u\.x < 0\. \? -1\. : 1\.;/.test(g), 'the iris shifts by the gaze in screen space, the same way for both (mirrored) eyes');
+  ok(/float gx = clamp\(u_lookX \+ u_gaze\*sin\(T\*floor\(u_gazeCx \+ \.5\)\), -1\., 1\.\)/.test(g) && /\*max\(a - ir, 0\.\)\*\.8/.test(g), 'the gaze is clamped so the iris stays inside the eye');
+  // lashes hang off the lid's edge, so they follow it through a blink
+  ok(/float lr = sqrt\(max\(r\*r - lx\*lx, 1e-8\)\), ly = \(lr - dd\)\*k2, ls = -k2\*lx\/lr/.test(g) && /mkArc\(e, vec2\(lx, ly\), D, Li, -u_lashCurl\*Li, t\) - u_lashW\*\(1\. - \.9\*t\)/.test(g), 'lashes root on the lid\'s edge (following it through a blink), curl up and taper to their tips');
+  // presets
+  const B = R.BANKS.mask, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.mask.length === 6, 'six presets and six motion sets');
+  ok(B.map(b => b.name).join() === 'Wide-eyed,Sleepy lids,Horned crest,Mask only,Antler crown,Floating eyes', 'the presets the issue asks for (wide-eyed, sleepy lids, horned crest, mask only) and two more');
+  ok(sc.params.every(d => d[0] in base.p), 'the base preset sets every control, so the variants inherit them all');
+  ok([0, 1, 2].every(k => B.some(b => b.p.crest === k)) && [0, 1].every(k => B.some(b => b.p.plateShape === k)) && B.some(b => b.p.plate === 0), 'between them the presets show no crest, horns and antlers, both plates and eyes with no plate');
+  ok(B.find(b => b.name === 'Sleepy lids').p.lids > base.p.lids + .3, 'sleepy lids are much heavier');
+  ok(B.filter(b => b.bg.mode === 2).length >= 3, 'several presets are on clear grounds, ready to stack');
+  const flat = x => [0, 1, 2, 3, 4, 5].some(k => Math.abs(x - k / 6) < 1e-3);
+  ok(B.every(b => ['platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos'].every(k => flat(b.p[k]))), 'every colour lands exactly on a palette stop: flat colours');
+  ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
+}
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

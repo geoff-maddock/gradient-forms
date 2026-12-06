@@ -612,6 +612,14 @@ const MOTION_DEFS = {
     'Lean sway | p.lean sin 1 .2',
     'Tilt rock | p.tiltX sin 1 .2',
   ],
+  mask:[
+    'Gaze wander | p.lookX sin 1 .3',
+    'Colour drift | p.offset ramp 1 1',
+    'Kick | m.zoom kick 4 .03',
+    'Lash flutter | p.lashCurl sin 4 1.2',
+    'Pout pulse | p.pout sin 2 .12',
+    'Crest sway | p.crestCurl sin 1 .25',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',
