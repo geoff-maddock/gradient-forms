@@ -512,11 +512,11 @@ const VARIANTS = {
     {n:'Shard halo', p:{shape:2, place:1, count:12, ring:.7, facets:5, tiltX:.6, bob:.03, bobCycles:2, glow:.35, crystalStep:.1667, size:.11}, pal:['#ff4fa3','#3fd0ff','#ffd6e5','#7b2cff','#ffffff','#1a0b2e'], bg:'clear'},
   ],
   mask:[
-    {n:'Sleepy lids', p:{lids:.55, blinks:1, blinkDur:.08, gaze:.15, lashLen:.1, lidFold:.8, smile:-.1}, pal:['#e8d9f2','#3a2a4a','#7b2cff','#c9a7e8','#ff6f91','#fff6fb']},
-    {n:'Horned crest', p:{crest:1, crestCurl:1.6, crestLen:.65, rings:10, crestW:.09, slant:.2, lidFold:.7}, pal:['#f2d7c0','#1a0f14','#2bd96b','#3a1c2a','#b3001b','#fff4e6']},
-    {n:'Mask only', p:{plateShape:1, pout:0, brow:0, lidFold:0, platePos:.5, eyeW:.2, slant:.18}, pal:['#111111','#000000','#ffd23f','#d4202f','#c8102e','#f6f1e6'], bg:'clear'},
-    {n:'Antler crown', p:{crest:2, crestLen:.7, crestCurl:1, crestW:.09, tines:3, crestY:.6, crestSep:.22}, pal:['#cfe3d0','#14261c','#0fd1c9','#355e2b','#ff4fa3','#f4fbf2'], bg:'clear'},
-    {n:'Floating eyes', p:{plate:0, pout:0, lidFold:0, eyeSep:.34, gaze:.6, gazeCx:2, gazeCy:1, irisR:.95, lashes:9, lashLen:.16, brow:.01}, bg:'clear'},
+    {n:'Sleepy lids', p:{lids:.55, blinks:1, blinkDur:.08, gaze:.15, lashLen:.1, lidFold:.8, smile:-.1, d3Type:3, d3Mirror:0, d3X:.34, d3Y:-.06, d3Pos:.3333, d2Type:2, d2Pos:.6667}, pal:['#e8d9f2','#3a2a4a','#7b2cff','#c9a7e8','#ff6f91','#fff6fb']},
+    {n:'Horned crest', p:{crest:1, crestCurl:1.6, crestLen:.65, rings:10, crestW:.09, slant:.2, lidFold:.7, d1Type:1, d4Type:5, d4Y:.47, d4Size:.11, d4Pos:.3333, d2Type:4, d2Mirror:0, d2X:-.28, d2Y:-.36, d2Size:.06, d2Pos:.1667}, pal:['#f2d7c0','#1a0f14','#2bd96b','#3a1c2a','#b3001b','#fff4e6']},
+    {n:'Mask only', p:{plateShape:1, pout:0, brow:0, lidFold:0, platePos:.5, eyeW:.2, slant:.18, d4Type:7, d4Y:.13, d4Size:.055, d4Pos:.3333}, pal:['#111111','#000000','#ffd23f','#d4202f','#c8102e','#f6f1e6'], bg:'clear'},
+    {n:'Antler crown', p:{crest:2, crestLen:.7, crestCurl:1, crestW:.09, tines:3, crestY:.6, crestSep:.22, d1Type:1, d1Pos:.5, d2Type:6, d2X:.4, d2Y:-.18, d2Size:.13, d2Rot:.15, d2Pos:.5}, pal:['#cfe3d0','#14261c','#0fd1c9','#355e2b','#ff4fa3','#f4fbf2'], bg:'clear'},
+    {n:'Floating eyes', p:{plate:0, pout:0, lidFold:0, eyeSep:.34, gaze:.6, gazeCx:2, gazeCy:1, irisR:.95, lashes:9, lashLen:.16, brow:.01, d3Type:3, d3Y:-.1, d3X:.34}, bg:'clear'},
   ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
