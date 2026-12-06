@@ -5852,4 +5852,135 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+drops: {
+  name:'Drops & splatter', kind:'2d', bg:true,
+  params:[
+    ['mode','Drops: hanging · seed stream · splatter',0,2,1,0,I],
+    ['focusX','Focus X',-1,1,.005,0], ['focusY','Focus Y',-1,1,.005,0],
+    ['size','Drop size',.005,.15,.001,.045], ['stretch','Tip length (share of the size)',0,4,.01,1.3], ['sizeVar','Size variety',0,1,.01,.35],
+    ['cols','Hanging columns',2,40,1,12,I], ['rows','Hanging rows',1,4,1,1,I], ['rowGap','Gap between rows',.1,1,.005,.45],
+    ['hangY','Top row height',.4,1.2,.005,1], ['falls','Falls / loop',1,4,1,1,I], ['swell','Share of each fall spent swelling',.2,.95,.01,.7],
+    ['colJitter','Column jitter',0,1,.01,.3],
+    ['seeds','Seeds per arm',4,48,1,24,I], ['arms','Stream arms',1,4,1,2,I], ['turns','Spiral turns',.25,3,.01,1.25],
+    ['inner','Inner radius',0,1,.005,.12], ['outer','Outer radius',.1,1.5,.005,.85], ['taper','Inner seed size (share)',.1,1,.01,.35],
+    ['slide','Slide (spacings / loop)',-8,8,1,2,I], ['spin','Stream turns / loop',-2,2,1,0,I],
+    ['wobble','Stream wobble',0,.2,.002,.03], ['wobbleWaves','Wobble waves along the stream',0,12,1,3,I],
+    ['bursts','Bursts',1,6,1,3,I], ['spread','Burst spread from the focus',0,1.5,.005,.55], ['droplets','Droplets per burst',4,24,1,14,I],
+    ['reach','Burst reach',.05,1,.005,.38], ['splash','Centre splash',0,1,.01,.5], ['rate','Bursts / loop (each site)',1,4,1,1,I],
+    ['pop','Pop speed',1,30,.1,8], ['hold','Stays before fading',0,.95,.01,.6],
+    ['onBeat','Fire bursts on the beat',0,1,1,0,B], ['beats','Beats / loop',1,32,1,4,I],
+    ['gloss','Gloss highlight',0,1.5,.01,.7], ['shade','Edge shading',0,1,.01,.45], ['lineW','Outline width',0,.01,.0005,.0015],
+    ['dropPos','Drop colour (palette pos)',0,1,.005,0], ['dropStep','Colour step (row · arm · burst)',-.5,.5,.005,.1667],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{mode:'Shape', focusX:'Layout', focusY:'Layout', size:'Shape', stretch:'Shape', sizeVar:'Shape',
+    cols:'Layout', rows:'Layout', rowGap:'Layout', hangY:'Layout', falls:'Animation', swell:'Animation', colJitter:'Layout',
+    seeds:'Layout', arms:'Layout', turns:'Shape', inner:'Layout', outer:'Layout', taper:'Shape', slide:'Animation', spin:'Animation',
+    wobble:'Shape', wobbleWaves:'Shape', bursts:'Layout', spread:'Layout', droplets:'Shape', reach:'Shape', splash:'Shape',
+    rate:'Animation', pop:'Animation', hold:'Animation', onBeat:'Beat', beats:'Beat',
+    gloss:'Glow & effects', shade:'Colour & shading', lineW:'Glow & effects', dropPos:'Colour & shading', dropStep:'Colour & shading'},
+  glsl: `
+// Drops & splatter: glossy teardrops in three behaviours.
+//   hanging: rows of drops hang from the top, swell and stretch, then let go and fall out of the frame;
+//   seed stream: teardrops flow along a spiral round the focal point, tips trailing, growing outward;
+//   splatter: bursts of droplets fly out round a lobed splash, tips pointing back at its centre, then fade.
+// Each teardrop is a disc with a cone tangent to it (an exact distance), shaded darker at its edge, with a
+// highlight and an outline.
+// Seamless: each drop falls a whole number of times per loop, seeds slide whole spacings (and fade in and
+// out at the ends of the stream), bursts restart a whole number of times (or on every beat) at sites
+// keyed by their cycle, and colour flows whole palette turns.
+float dsTear(vec2 q, float r, float h){          // bulb of radius r at the origin, tip at (0, h), h > r
+  q.x = abs(q.x);
+  float s = r/h, c = sqrt(1. - s*s);
+  vec2 v = q - vec2(0., h);
+  float t = dot(v, vec2(s, -c));                  // along the cone side from the tip
+  if(t < 0.) return length(v);                    // beyond the tip
+  if(t > h*c) return length(q) - r;               // past the tangent point: the bulb
+  return dot(v, vec2(c, s));
+}
+vec3 dsShade(vec3 col, vec2 p, float d, vec2 c, float r, vec3 base, float a, float px){
+  float cov = clamp(.5 - d/px, 0., 1.)*a;
+  if(cov <= 0.) return col;
+  float s = clamp(-d/max(r, 1e-4), 0., 1.);
+  vec3 dc = base*(1. - u_shade*.7*(1. - s)*(1. - s));                         // darker toward the rim
+  dc += vec3(u_gloss*(1. - smoothstep(.1*r, .3*r + px, length(p - c - vec2(-.32, .34)*r))));   // highlight, lit from the top left
+  dc = mix(dc, vec3(.02), (1. - smoothstep(u_lineW, u_lineW + px, -d))*step(1e-4, u_lineW));
+  return mix(col, dc, cov);
+}
+vec3 dsDrop(vec3 col, vec2 p, vec2 c, vec2 up, float r, float h, vec3 base, float a, float px){   // up: toward the tip
+  vec2 q = p - c; float b = h + px + u_lineW;
+  if(r < 1e-4 || dot(q, q) > b*b) return col;
+  return dsShade(col, p, dsTear(vec2(dot(q, vec2(up.y, -up.x)), dot(q, up)), r, h), c, r, base, a, px);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y, fit = min(1., asp); vec2 F = vec2(u_focusX*asp, u_focusY);
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float md = floor(u_mode + .5);
+  if(md < .5){
+    // hanging: each drop swells from nothing at its hang point, stretching, then falls clear of the frame
+    float NC = floor(u_cols + .5), cw = 2.*asp/NC, NR = floor(u_rows + .5), fl = floor(u_falls + .5);
+    for(int kk = 0; kk < 4; kk++){
+      float k = float(kk); if(k >= NR) break;
+      float y0 = u_hangY - k*u_rowGap, sh = mod(k, 2.)*.5*cw, ci0 = floor((p.x + asp - sh)/cw);
+      vec3 base = pal(off + u_dropPos + k*u_dropStep);
+      for(int jj = -1; jj <= 1; jj++){             // a drop can lean into the next column
+        float ci = ci0 + float(jj), hs = ci*1.37 + k*17.1;
+        float xc = (ci + .5)*cw - asp + sh + u_colJitter*cw*.3*(2.*hash11(hs + .5) - 1.);
+        float R = min(u_size*(1. - u_sizeVar*hash11(hs + 2.7)), cw);
+        float ph = fract(uPhase*fl + hash11(hs + 4.1)), r, h, yc;
+        if(ph < u_swell){ float u = ph/u_swell; r = R*pow(u, .6); h = r*(1.001 + u_stretch*(.4 + .6*u)); yc = y0 - h; }
+        else { float tf = (ph - u_swell)/(1. - u_swell); r = R; h = R*(1.001 + u_stretch); yc = y0 - h - tf*tf*(y0 + 1.6 + h + 2.*R); }
+        col = dsDrop(col, p, vec2(xc, yc), vec2(0., 1.), r, h, base, 1., px);
+      }
+    }
+  } else if(md < 1.5){
+    // seed stream: seeds slide along a spiral, smallest at the inner end, fading in and out at its ends
+    float NA = floor(u_arms + .5), N = floor(u_seeds + .5), sl = floor(u_slide + .5), dirn = sl < 0. ? -1. : 1.;
+    float rot0 = T*floor(u_spin + .5), WW = floor(u_wobbleWaves + .5);
+    if(length(p - F) <= max(u_inner, u_outer)*fit + u_wobble*fit + u_size*(2. + u_stretch) + px){
+      for(int aa = 0; aa < 4; aa++){
+        float a = float(aa); if(a >= NA) break;
+        vec3 base = pal(off + u_dropPos + a*u_dropStep);
+        for(int m = 0; m < 48; m++){
+          float fm = float(m); if(fm >= N) break;
+          float s = fract((fm + uPhase*sl)/N);
+          float th = TAU*a/NA + rot0 + u_turns*TAU*s, rho = mix(u_inner, u_outer, s)*fit;
+          vec2 er = vec2(cos(th), sin(th)), et = vec2(-er.y, er.x);
+          vec2 dir = normalize((u_outer - u_inner)*fit*er + rho*u_turns*TAU*et + 1e-9);
+          vec2 c = F + rho*er + vec2(-dir.y, dir.x)*u_wobble*fit*sin(TAU*WW*s + a*2.1);
+          float r = u_size*mix(u_taper, 1., s)*smoothstep(0., .06, s)*(1. - smoothstep(.94, 1., s));
+          col = dsDrop(col, p, c, -dir*dirn, r, r*(1.001 + u_stretch), base, 1., px);
+        }
+      }
+    }
+  } else {
+    // splatter: each burst throws droplets out from a lobed splash, then fades and restarts somewhere new
+    float NB = floor(u_bursts + .5), D = floor(u_droplets + .5), RF = u_reach*fit, RT = floor(u_rate + .5);
+    for(int bb = 0; bb < 6; bb++){
+      float b = float(bb); if(b >= NB) break;
+      float cyc = u_onBeat > .5 ? uPhase*floor(u_beats + .5) : uPhase*RT + hash11(b*3.1 + .4);
+      float ph = fract(cyc), key = u_onBeat > .5 ? floor(cyc) : mod(floor(cyc), RT);
+      float sd = b*7.13 + key*13.7 + 1.;
+      float ang = TAU*(b/NB + .35*hash11(sd)), rad = u_spread*fit*(NB < 1.5 ? hash11(sd + 1.3) : .4 + .6*hash11(sd + 1.3));
+      vec2 cB = F + rad*vec2(cos(ang), sin(ang)), q = p - cB;
+      if(length(q) > RF*1.3 + u_size*(2. + u_stretch) + px) continue;
+      float e = 1. - exp(-ph*u_pop), grow = 1. - exp(-2.*ph*u_pop), fade = 1. - smoothstep(u_hold, 1., ph);
+      vec3 base = pal(off + u_dropPos + b*u_dropStep);
+      float aq = atan(q.y, q.x), rr = u_splash*RF*.35*sqrt(e)*(1. + .22*sin(5.*aq + sd) + .12*sin(9.*aq + 2.*sd));
+      if(rr > 1e-4) col = dsShade(col, p, length(q) - rr, cB, rr, base, fade, px);
+      for(int i = 0; i < 24; i++){
+        float fi = float(i); if(fi >= D) break;
+        float hi = sd + fi*1.7, spray = step(2.5, mod(fi, 3.));   // every third is a small round spray dot, thrown further
+        float a = TAU*(fi + .6*hash11(hi))/D, dist = RF*(.3 + .7*hash11(hi + 2.3))*e;
+        float r = u_size*(1. - u_sizeVar*hash11(hi + 3.9))*(1. - .45*dist/RF)*grow*(1. - .55*spray);
+        vec2 dir = vec2(cos(a), sin(a));
+        col = dsDrop(col, p, cB + dir*dist*(1. + .25*spray), -dir, r, r*(1.001 + u_stretch*(1. - spray)*e), base, fade, px);
+      }
+    }
+  }
+  return col;
+}`
+},
 };
