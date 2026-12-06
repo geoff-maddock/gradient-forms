@@ -434,4 +434,12 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#2fd8ff','#0b5f8a','#bff6ff','#7b2cff','#e9fbff','#0a1430']},
   bg:{mode:0,c0:'#101a3a',c1:'#04070f',shift:0,cycles:0}},
+ {name:'Wide-eyed', scene:'mask',
+  p:{focusX:0,focusY:0,size:.9,plate:1,plateShape:0,plateW:.62,plateH:.85,eyeSep:.3,eyeY:.1,eyeW:.22,eyeH:.11,slant:.12,lids:.1,lidFold:.55,liner:.012,
+     blinks:2,blinkDur:.04,irisR:.88,pupil:.35,lookX:0,lookY:0,gaze:.35,gazeCx:1,gazeCy:2,lashes:7,lashLen:.12,lashCurl:5,lashW:.008,brow:.014,browY:.06,
+     pout:.7,mouthY:-.5,smile:.1,crest:0,crestY:.62,crestSep:.25,crestLen:.6,crestCurl:1.4,crestW:.08,tines:2,rings:8,shade:.45,gloss:.8,
+     platePos:0,lashPos:.1667,irisPos:.3333,lidPos:.5,lipPos:.6667,scleraPos:.8333,crestPos:.5,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#f3e3c3','#2a1d3a','#3fd0ff','#ff4fa3','#c8102e','#fff8ec']},
+  bg:{mode:0,c0:'#1b1446',c1:'#08061a',shift:0,cycles:0}},
 ];

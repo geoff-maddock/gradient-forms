@@ -511,6 +511,13 @@ const VARIANTS = {
     {n:'Dodecahedron crown', p:{poly:2, polySize:.24, polyLift:.5, polyTurns:-1, tumble:1, count:6, place:1, ring:.45, shape:0, size:.12, glow:.5, glowPos:.5, edgePos:.6667}, pal:['#7b2cff','#2a0b5a','#e0c3ff','#ffd23f','#fff3c4','#0c0420']},
     {n:'Shard halo', p:{shape:2, place:1, count:12, ring:.7, facets:5, tiltX:.6, bob:.03, bobCycles:2, glow:.35, crystalStep:.1667, size:.11}, pal:['#ff4fa3','#3fd0ff','#ffd6e5','#7b2cff','#ffffff','#1a0b2e'], bg:'clear'},
   ],
+  mask:[
+    {n:'Sleepy lids', p:{lids:.55, blinks:1, blinkDur:.08, gaze:.15, lashLen:.1, lidFold:.8, smile:-.1}, pal:['#e8d9f2','#3a2a4a','#7b2cff','#c9a7e8','#ff6f91','#fff6fb']},
+    {n:'Horned crest', p:{crest:1, crestCurl:1.6, crestLen:.65, rings:10, crestW:.09, slant:.2, lidFold:.7}, pal:['#f2d7c0','#1a0f14','#2bd96b','#3a1c2a','#b3001b','#fff4e6']},
+    {n:'Mask only', p:{plateShape:1, pout:0, brow:0, lidFold:0, platePos:.5, eyeW:.2, slant:.18}, pal:['#111111','#000000','#ffd23f','#d4202f','#c8102e','#f6f1e6'], bg:'clear'},
+    {n:'Antler crown', p:{crest:2, crestLen:.7, crestCurl:1, crestW:.09, tines:3, crestY:.6, crestSep:.22}, pal:['#cfe3d0','#14261c','#0fd1c9','#355e2b','#ff4fa3','#f4fbf2'], bg:'clear'},
+    {n:'Floating eyes', p:{plate:0, pout:0, lidFold:0, eyeSep:.34, gaze:.6, gazeCx:2, gazeCy:1, irisR:.95, lashes:9, lashLen:.16, brow:.01}, bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
