@@ -5765,4 +5765,91 @@ vec3 image(vec2 p){
   return col + halo;
 }`
 },
+ribbons: {
+  name:'Ribbons', kind:'2d', bg:true,
+  params:[
+    ['path','Path: loop · figure-eight · S-curve',0,2,1,0,I], ['ribbons','Ribbons',1,3,1,1,I],
+    ['focusX','Focus X',-1,1,.005,0], ['focusY','Focus Y',-1,1,.005,0],
+    ['size','Path size',.1,1.5,.005,.62], ['stretch','Path stretch (wide ↔ narrow)',.3,3,.01,1.4], ['squash','Loop tilt (flattening)',.1,1,.005,.45],
+    ['angle','Path angle',-3.1416,3.1416,.005,0], ['spread','Turn between ribbons',0,3.1416,.005,1.0472], ['sizeStep','Size step per ribbon',-.3,.3,.005,-.08],
+    ['width','Ribbon width',.01,.4,.001,.12], ['pinch','Narrowest (share of the width)',0,1,.01,.08],
+    ['twists','Twists around the path',0,8,1,3,I], ['twistPhase','Twist phase',-3.1416,3.1416,.005,0], ['roll','Twist rolls (turns / loop)',-4,4,1,1,I],
+    ['wave','Wave',0,.3,.002,.05], ['waves','Waves around the path',1,12,1,4,I], ['waveCycles','Wave travel (cycles / loop)',-6,6,1,1,I],
+    ['spin','Path turns / loop',-3,3,1,0,I], ['segments','Smoothness (segments)',16,96,1,64,I],
+    ['gloss','Gloss',0,1.5,.01,.6], ['sheen','Edge sheen',0,1.5,.01,.7], ['backDark','Back-face darkness',0,1,.01,.45], ['lineW','Outline width',0,.015,.0005,.002],
+    ['frontPos','Front colour (palette pos)',0,1,.005,0], ['backPos','Back colour (palette pos)',0,1,.005,.1667],
+    ['sheenPos','Sheen colour (palette pos)',0,1,.005,.5], ['ribbonStep','Colour step per ribbon',-.5,.5,.005,.3333],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{path:'Shape', ribbons:'Shape', focusX:'Layout', focusY:'Layout', size:'Layout', stretch:'Layout', squash:'Layout', angle:'Layout', spread:'Layout', sizeStep:'Layout',
+    width:'Shape', pinch:'Shape', twists:'Shape', twistPhase:'Shape', roll:'Animation', wave:'Shape', waves:'Shape', waveCycles:'Animation', spin:'Animation', segments:'Shape',
+    gloss:'Glow & effects', sheen:'Glow & effects', backDark:'Colour & shading', lineW:'Glow & effects',
+    frontPos:'Colour & shading', backPos:'Colour & shading', sheenPos:'Colour & shading', ribbonStep:'Colour & shading'},
+  glsl: `
+// Ribbons: thick bands curling round the shared focal point along closed paths (a tilted loop, a
+// figure-eight or a looped S), twisting so their width pinches.
+//   Each ribbon is a closed polyline of capsules; its width is scaled by |cos(twist)| (a flat band seen
+//   turning edge-on), the face showing is the front or the back (darker) by the sign of cos(twist),
+//   with gloss where the band faces the light and a coloured sheen along its edges.
+//   Where a path crosses itself or another ribbon, the nearer strand (its depth along the path) is
+//   drawn over the farther one; the two nearest strands are kept so crossings stay antialiased.
+// Seamless: whole twists round the path, rolling whole turns; a wave travelling whole cycles; the path
+// turning whole turns; colour flowing whole palette turns.
+float rbOff, rbFit;
+vec3 rbNode(float pth, float th, out vec2 der){   // unit path: xy, and z (depth: + is nearer)
+  if(pth < .5){ der = vec2(-sin(th), cos(th)*u_squash); return vec3(cos(th), sin(th)*u_squash, -sin(th)); }
+  if(pth < 1.5){ der = vec2(cos(th), cos(2.*th)); return vec3(sin(th), .5*sin(2.*th), cos(th)); }
+  der = vec2(cos(th), 1.35*cos(3.*th + .5)); return vec3(sin(th), .45*sin(3.*th + .5), cos(th));
+}
+float rbTw(float s, float j){ return TAU*floor(u_twists + .5)*s + T*floor(u_roll + .5) + u_twistPhase + j*1.3; }
+float rbHalf(float s, float j){ return .5*u_width*rbFit*(u_pinch + (1. - u_pinch)*abs(cos(rbTw(s, j)))); }
+bool rbSame(vec4 a, float ja, vec4 b, float jb){ return ja == jb && abs(fract(a.y - b.y + .5) - .5) < .08; }   // the same strand of the same ribbon
+void rbHit(inout vec4 h1, inout float j1, inout vec4 h2, inout float j2, vec4 c, float j){   // keep the two nearest strands (h: z, s, d, half width)
+  if(rbSame(c, j, h1, j1)){ if(c.w - c.z > h1.w - h1.z) h1 = c; return; }   // the same strand: keep the sample it sits deepest in
+  if(c.x > h1.x){ if(!rbSame(h1, j1, h2, j2) || h1.x > h2.x){ h2 = h1; j2 = j1; } h1 = c; j1 = j; return; }
+  if(rbSame(c, j, h2, j2)){ if(c.w - c.z > h2.w - h2.z) h2 = c; return; }
+  if(c.x > h2.x){ h2 = c; j2 = j; }
+}
+vec3 rbShade(vec4 h, float j, float px){
+  float tw = rbTw(h.y, j), c = cos(tw), across = clamp(h.z/h.w, 0., 1.);
+  vec3 base = c >= 0. ? pal(rbOff + u_frontPos + j*u_ribbonStep) : pal(rbOff + u_backPos + j*u_ribbonStep)*(1. - u_backDark);
+  vec3 col = base*mix(.55, 1., abs(c));                                  // a band turned edge-on catches less light
+  col += vec3(u_gloss*pow(max(cos(tw - .8), 0.), 12.)*(1. - across*across));   // gloss where the face turns to the light
+  col += pal(rbOff + u_sheenPos)*u_sheen*smoothstep(.45, 1., across);   // coloured sheen along the edges
+  return mix(col, vec3(.02), (1. - smoothstep(u_lineW, u_lineW + px, h.w - h.z))*step(1e-4, u_lineW));
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y; vec2 F = vec2(u_focusX*asp, u_focusY);
+  rbFit = min(1., asp);                          // a narrow frame shrinks the ribbons to fit across it
+  rbOff = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float NR = floor(u_ribbons + .5), N = floor(u_segments + .5), pth = floor(u_path + .5);
+  float wph = T*floor(u_waveCycles + .5), K = floor(u_waves + .5);
+  vec4 h1 = vec4(-1e9, 0., 1e9, 0.), h2 = h1; float j1 = -1., j2 = -1.;
+  for(int jj = 0; jj < 3; jj++){
+    float j = float(jj); if(j >= NR) break;
+    float R = u_size*rbFit*max(1. + j*u_sizeStep, .1), wv = u_wave*rbFit;
+    vec2 sc = vec2(R*u_stretch, R);
+    if(length(p - F) > length(sc) + wv + .5*u_width*rbFit + u_lineW + px) continue;   // well clear of this ribbon
+    mat2 M = rot(u_angle + j*u_spread + T*floor(u_spin + .5));
+    vec2 A = vec2(0.); float sA = 0.;
+    for(int i = 0; i <= 96; i++){
+      float s = float(i)/N; if(s > 1.) break;
+      vec2 der; vec3 nd = rbNode(pth, TAU*s, der);
+      vec2 tg = M*(der*sc), nrm = normalize(vec2(-tg.y, tg.x) + 1e-9);
+      vec2 B = F + M*(nd.xy*sc) + nrm*wv*sin(TAU*K*s - wph + j*2.1);
+      if(i > 0){
+        vec2 ab = B - A; float t = clamp(dot(p - A, ab)/max(dot(ab, ab), 1e-12), 0., 1.), sm = mix(sA, s, t);
+        float d = length(p - A - ab*t), hw = rbHalf(sm, j);
+        if(d < hw + px){ vec2 dd; float z = rbNode(pth, TAU*sm, dd).z + j*.01; rbHit(h1, j1, h2, j2, vec4(z, sm, d, hw), j); }
+      }
+      A = B; sA = s;
+    }
+  }
+  if(j2 > -.5) col = mix(col, rbShade(h2, j2, px), clamp((h2.w - h2.z)/px + .5, 0., 1.));
+  if(j1 > -.5) col = mix(col, rbShade(h1, j1, px), clamp((h1.w - h1.z)/px + .5, 0., 1.));
+  return col;
+}`
+},
 };

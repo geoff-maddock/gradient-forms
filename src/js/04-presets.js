@@ -412,4 +412,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#141040','#0e5a66','#355e2b','#ff4fa3','#ffd23f','#e9dcc0']},
   bg:{mode:0,c0:'#141040',c1:'#06050f',shift:0,cycles:0}},
+ {name:'Black banner', scene:'ribbons',
+  p:{path:0,ribbons:1,focusX:0,focusY:0,size:.62,stretch:1.4,squash:.45,angle:0,spread:1.0472,sizeStep:-.08,width:.12,pinch:.08,
+     twists:3,twistPhase:0,roll:1,wave:.05,waves:4,waveCycles:1,spin:0,segments:64,gloss:.6,sheen:.7,backDark:.45,lineW:.002,
+     frontPos:0,backPos:.1667,sheenPos:.5,ribbonStep:.3333,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#121212','#2b2b33','#d4202f','#3fd0ff','#f2c94c','#1d3fbf']},
+  bg:{mode:0,c0:'#f1e6cf',c1:'#c9b79a',shift:0,cycles:0}},
 ];

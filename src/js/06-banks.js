@@ -490,6 +490,13 @@ const VARIANTS = {
     {n:'Grain halo', p:{patches:6, grainPlace:1, patchRing:.75, patchSize:.42, grainRing:1, band:.035, waveFreq:3, runs:.35, focusY:.1}, pal:['#1a1446','#0f5e6b','#3f6b2a','#ff4fa3','#ffd23f','#efe2c4']},
     {n:'Clear drips', p:{cover:0, patches:0, runs:.7, perCol:2, speed:1, speedVar:2, glow:1.2, stain:0, runLen:.55}, bg:'clear'},
   ],
+  ribbons:[
+    {n:'Blue streamer', p:{path:2, size:.7, stretch:1.2, width:.1, twists:4, wave:.04, waves:5, sheen:.9, backDark:.35}, pal:['#1f4fff','#0d1f66','#7fb2ff','#ffffff','#ff4fa3','#0a0f2e'], bg:'clear'},
+    {n:'Twin ribbons', p:{path:1, ribbons:2, spread:1.5708, sizeStep:-.12, width:.1, twists:2, roll:-1, ribbonStep:.3333}, pal:['#d4202f','#5a0b14','#f2c94c','#fff1c2','#1d3fbf','#0b1440']},
+    {n:'Satin loop', p:{width:.2, pinch:.15, twists:2, squash:.38, gloss:.7, sheen:.4, backDark:.3, wave:.03, lineW:0}, pal:['#e85a8c','#8a2347','#ffd6e5','#fff4f8','#c2185b','#3a0d1f'], bg:'clear'},
+    {n:'Triple streamers', p:{ribbons:3, width:.07, size:.7, sizeStep:-.15, wave:.045, waves:4, roll:2, twists:4, spread:1.0472, ribbonStep:.1667, sheenPos:.8333}, pal:['#ff4fa3','#ffd23f','#3fd0ff','#7b2cff','#2bd96b','#ffffff'], bg:'clear'},
+    {n:'Twisting eight', p:{path:1, size:.6, stretch:1.45, width:.16, twists:5, roll:-1, wave:.02, gloss:.9}, pal:['#2bd96b','#0b3d22','#c6ff7a','#e8fff0','#0fd1c9','#06110b']},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
