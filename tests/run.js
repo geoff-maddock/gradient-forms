@@ -2870,7 +2870,7 @@ section('arcade portal');
   const st = R.SCENE_DEFS.find(s => s.name === 'Arcade portal'), L = st && st.layers, look = l => (R.BANKS[l.vis][l.preset] || {}).name;
   ok(L && L.map(l => l.vis).join() === 'gradField,lines,portal,sigil,arcadeConsole,glyphs,fxRgb,texture', 'Arcade portal stacks the temple kit, back to front (the portal and console are already mirrored, so no kaleidoscope)');
   ok(L.map(look).join() === 'Radial pulse,Checker corridor,Red temple,White totem,Clear console,Chip wall,RGB fringe,Film', 'each layer uses the intended look');
-  ok(/\['Poster kits', \['Altar totem', 'Arcade portal'\]\]/.test(script), 'the poster kits (Altar totem, Arcade portal) share a group');
+  ok(/\['Poster kits', \['Altar totem', 'Arcade portal', 'Pop-surreal tableau'\]\]/.test(script), 'the poster kits (Altar totem, Arcade portal, Pop-surreal tableau) share a group');
   // square: the scene carries a frame shape from the frame menu, and loading it switches to it
   ok(st.aspect === 1 && html.includes('<option value="1">1:1</option>'), 'the scene is square, one of the frame menu\'s shapes');
   ok(/if\(e\.aspect && S\)\{ S\.aspect = e\.aspect;[^}]*aspectSel\.value = String\(e\.aspect\)/.test(fnSource('loadScene')) && fnSource('loadScene').indexOf('S.aspect = e.aspect') < fnSource('loadScene').indexOf('setLayers('), 'loading a scene with an aspect sets the frame (and its menu) before the layers are built');
@@ -2899,7 +2899,7 @@ section('scene search');
   ok(find('ARCADE Portal').join() === 'Arcade portal', 'every word must match, in any case');
   const sg = find('sigil');
   ok(sg.slice(0, 2).join() === 'Sigil on gradient,Whirlpool sigil' && sg.includes('Altar totem') && sg.includes('Arcade portal'), 'scenes named for the word come first, then scenes that stack a visualizer of that name');
-  ok(find('poster kits').join() === 'Altar totem,Arcade portal' && find('poster').includes('Thermal bloom') && find('kits console').join() === 'Arcade portal', 'a scene\'s group counts too, and words may match across name, group and visualizers');
+  ok(find('poster kits').join() === 'Altar totem,Arcade portal,Pop-surreal tableau' && find('poster').includes('Thermal bloom') && find('kits console').join() === 'Arcade portal', 'a scene\'s group counts too, and words may match across name, group and visualizers');
   ok(find('zzqx').length === 0, 'no match, no scenes');
   const hit = R.sceneMatches('portal', defs, groups(null, ['Arcade portal'])).find(h => defs[h.i] && defs[h.i].name === 'Arcade portal');
   ok(hit && hit.group === 'Poster kits', 'a starter shows its own group, not Favourites');
@@ -3605,6 +3605,40 @@ section('mask');
   ok(base.p.part === 0 && base.p.talk === 0 && B.some(b => b.p.part > 0) && B.some(b => b.p.talk > 0) && B.some(b => b.p.smirk) && B.some(b => b.p.lipLine > 0) && B.some(b => b.p.lipStep) && B.some(b => b.p.upperLip !== b.p.lowerLip), 'the base mouth is shut; between them the presets part, talk, smirk, line and two-tone the lips');
   ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
 }
+section('pop-surreal tableau');
+{
+  // the palette: seven colours in the issue's order, offered in the Colour section's picker
+  const PS = R.PALS.popSurreal, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const hsl = h => { const [r, g, b] = rgb(h), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    if (!d) return [0, 0, l]; const s = d / (1 - Math.abs(2 * l - 1)); let hu = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [(hu * 60 + 360) % 360, s, l]; };
+  ok(PS && PS.length === 7 && PS.every(c => /^#[0-9a-f]{6}$/i.test(c)) && new Set(PS).size === 7, 'the Pop surreal palette has seven distinct colours');
+  const want = [[230, 270, 0, .3], [170, 195, .1, .5], [70, 100, .1, .45], [315, 340, .5, .7], [345, 360, .1, .4], [175, 195, .45, .75], [35, 55, .8, 1]], names = ['deep indigo', 'teal', 'moss', 'hot pink', 'blood red', 'cyan', 'cream'];
+  PS.forEach((c, i) => { const [h, sat, l] = hsl(c), [h0, h1, l0, l1] = want[i]; ok(h >= h0 && h <= h1 && l >= l0 && l <= l1 && sat > .3, `stop ${i} is ${names[i]} (${c}: hue ${h.toFixed(0)}, lightness ${l.toFixed(2)})`); });
+  ok(R.GRADIENT_SETS.find(([f]) => f === 'Vivid')[1].some(([n, st]) => n === 'Pop surreal' && st === PS), 'the palette is a preset in the Colour section\'s picker');
+  // the starter: the five scenes, back to front, all on that palette
+  const st = R.SCENE_DEFS.find(s => s.name === 'Pop-surreal tableau'), L = st && st.layers, bank = l => R.BANKS[l.vis][l.preset];
+  ok(L && L.map(l => l.vis).join() === 'dripCurtain,ribbons,mask,gems,drops', 'the tableau stacks Drip curtain → Ribbons → Mask → Gems → Drops & splatter, back to front');
+  ok(L.map(l => bank(l).name).join() === 'Night curtain,Blue streamer,Horned crest,Shard halo,Cream rain', 'each layer uses the intended look');
+  ok(L.every(l => Array.isArray(l.pal) && l.pal.join() === PS.join()), 'every layer shares the Pop surreal palette');
+  ok(L[0].blend === 0 && L[0].key === 0 && (L[0].bg || bank(L[0]).bg).mode !== 2 && L.slice(1).every(l => l.blend === 0 && l.key === 0 && (l.bg ? l.bg.mode : bank(l).bg.mode) === 2), 'the curtain is the ground; every layer above it is Normal on a clear ground');
+  // every colour lands on one of the seven stops (a missing override would sit on a sixth, between two)
+  const val = (l, k) => l.p && k in l.p ? l.p[k] : bank(l).p[k], on7 = x => { const y = ((x % 1) + 1) % 1 * 7; return Math.abs(y - Math.round(y)) < 1e-9; };
+  for (const l of L) {
+    const pos = R.SCENES[l.vis].params.filter(d => /Pos$/.test(d[0])).map(d => d[0]);
+    ok(pos.length > 0 && pos.every(k => on7(val(l, k))) && val(l, 'offset') === 0 && bank(l).p.flow === 0 && bank(l).g.palCycles === 0, `${l.vis}: every colour sits exactly on a stop and stays there (no offset, flow or cycling)`);
+  }
+  const mk = L[2];
+  ok(on7(val(mk, 'lipPos') + val(mk, 'lipStep')), 'the upper lip lands on a stop too');
+  const stop = (l, k) => PS[Math.round(((val(l, k) % 1) + 1) % 1 * 7) % 7];
+  ok(stop(L[0], 'curtainPos') === PS[0] && stop(L[0], 'runPos') === PS[3], 'an indigo curtain with hot-pink runs');
+  ok(stop(L[1], 'frontPos') === PS[4], 'a blood-red ribbon');
+  ok(stop(mk, 'platePos') === PS[3] && stop(mk, 'crestPos') === PS[1] && stop(mk, 'irisPos') === PS[5] && stop(mk, 'scleraPos') === PS[6] && stop(mk, 'lipPos') === PS[4], 'a hot-pink mask with a teal crest, cyan irises on cream, blood-red lips');
+  ok(stop(L[3], 'crystalPos') === PS[5] && stop(L[4], 'dropPos') === PS[6], 'cyan shards and cream drops');
+  ok(stop(mk, 'platePos') !== stop(mk, 'scleraPos') && stop(mk, 'irisPos') !== stop(mk, 'scleraPos') && stop(mk, 'lipPos') !== stop(mk, 'platePos'), 'the face reads: eyes and lips stand out from the plate');
+  const defs = R.SCENE_DEFS, list = R.sceneMatches('tableau', defs, R.groupScenes(defs, [], R.STARTER_GROUPS, [], []));
+  ok(list.length === 1 && defs[list[0].i].name === 'Pop-surreal tableau' && list[0].group === 'Poster kits', 'searching "tableau" finds it, in Poster kits');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

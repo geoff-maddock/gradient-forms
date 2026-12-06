@@ -219,6 +219,16 @@ const SCENE_DEFS = [
     {vis:'glyphs', preset:4, blend:0, key:0, mask:1, mPos:.8, mSoft:.01},
     {vis:'fxRgb', preset:0, blend:0, key:0, opacity:.6},
     {vis:'texture', preset:0, blend:5, key:0, opacity:.8}]},
+  // the pop-surreal kit (Roadmap 3): every layer shares the seven-colour Pop surreal palette, each colour
+  // picked by its stop (k/7: 0 indigo, 1 teal, 2 moss, 3 hot pink, 4 blood red, 5 cyan, 6 cream). An indigo
+  // drip curtain with hot-pink runs, a blood-red ribbon, a hot-pink mask with a teal crest, a halo of cyan
+  // shards round it, and cream drops falling over it all.
+  {name:'Pop-surreal tableau', layers:[
+    {vis:'dripCurtain', preset:0, ...BOTTOM, pal:PALS.popSurreal, p:{curtainPos:0, runPos:3/7, grainPos:1/7, grainLinePos:2/7, offset:0}},
+    {vis:'ribbons', preset:1, blend:0, key:0, bg:{mode:2}, pal:PALS.popSurreal, p:{frontPos:4/7, backPos:3/7, sheenPos:6/7, offset:0}},
+    {vis:'mask', preset:2, blend:0, key:0, bg:{mode:2}, pal:PALS.popSurreal, p:{platePos:3/7, lashPos:0, irisPos:5/7, lidPos:2/7, lipPos:4/7, lipStep:0, scleraPos:6/7, crestPos:1/7, d1Pos:4/7, d2Pos:0, d3Pos:1/7, d4Pos:5/7, offset:0}},
+    {vis:'gems', preset:5, blend:0, key:0, bg:{mode:2}, pal:PALS.popSurreal, p:{crystalPos:5/7, rimPos:6/7, glowPos:5/7, polyPos:3/7, edgePos:6/7, offset:0}},
+    {vis:'drops', preset:0, blend:0, key:0, bg:{mode:2}, pal:PALS.popSurreal, p:{dropPos:6/7, offset:0}}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -237,7 +247,7 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole']],
-  ['Poster kits', ['Altar totem', 'Arcade portal']],
+  ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
 let USER_GROUPS = [];
