@@ -6134,6 +6134,10 @@ mask: {
     ['lashes','Lashes per eye',0,12,1,7,I], ['lashLen','Lash length',0,.4,.005,.12], ['lashCurl','Lash curl',0,12,.05,5], ['lashW','Lash width',.002,.03,.0005,.008],
     ['brow','Brow width',0,.05,.0005,.014], ['browY','Brow lift',0,.3,.005,.06],
     ['pout','Pout (lips)',0,1.5,.01,.7], ['mouthW','Mouth width',.5,2,.01,1], ['mouthY','Mouth height',-1,-.1,.005,-.5], ['smile','Smile',-1,1,.01,.1],
+    ['upperLip','Upper lip fullness',.2,2,.01,1], ['lowerLip','Lower lip fullness',.2,2,.01,1], ['bow','Lip bow depth',0,1.5,.01,.5], ['bowW','Lip bow width',.3,2.5,.01,1],
+    ['part','Lips parted',0,1,.01,0], ['teeth','Teeth showing',0,1,.01,.6], ['talk','Talking (lips open and close)',0,1,.01,0], ['talks','Words / loop',1,8,1,2,I],
+    ['smirk','Smirk (one corner up)',-1,1,.01,0], ['mouthRot','Mouth turn',-.6,.6,.005,0], ['lipLine','Lip liner width',0,.01,.0002,0],
+    ['lipGloss','Lip gloss',0,1.5,.01,.5], ['lipStep','Upper lip colour step',-.5,.5,.005,0],
     ['crest','Crest: none · horns · antlers',0,2,1,0,I], ['crestY','Crest height',0,1.2,.005,.62], ['crestSep','Crest spacing',0,.6,.005,.25],
     ['crestLen','Crest length',.1,1.4,.005,.6], ['crestCurl','Crest curl (+ out · − in)',-3,3,.01,1.4], ['crestW','Crest width',.01,.2,.001,.08], ['crestTilt','Crest tilt',-1.2,1.2,.005,0],
     ['tines','Antler tines',0,4,1,2,I], ['rings','Horn ridges',0,20,.5,8],
@@ -6152,14 +6156,15 @@ mask: {
     ['crestPos','Crest colour (palette pos)',0,1,.005,.5],
     ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
-  groups:{focusX:'Layout', focusY:'Layout', size:'Layout', tilt:'Layout', mouthW:'Shape', crestTilt:'Layout',
+  groups:{focusX:'Layout', focusY:'Layout', size:'Layout', tilt:'Layout', mouthW:'Lips', crestTilt:'Layout',
     d1Type:'Details', d1X:'Details', d1Y:'Details', d1Size:'Details', d1Rot:'Details', d1Mirror:'Details', d1Pos:'Details', d2Type:'Details', d2X:'Details', d2Y:'Details', d2Size:'Details', d2Rot:'Details', d2Mirror:'Details', d2Pos:'Details', d3Type:'Details', d3X:'Details', d3Y:'Details', d3Size:'Details', d3Rot:'Details', d3Mirror:'Details', d3Pos:'Details', d4Type:'Details', d4X:'Details', d4Y:'Details', d4Size:'Details', d4Rot:'Details', d4Mirror:'Details', d4Pos:'Details', plate:'Shape', plateShape:'Shape', plateW:'Shape', plateH:'Shape',
     eyeSep:'Layout', eyeY:'Layout', eyeW:'Shape', eyeH:'Shape', slant:'Shape', lids:'Shape', lidFold:'Shape', liner:'Shape',
     blinks:'Animation', blinkDur:'Animation', irisR:'Shape', pupil:'Shape', lookX:'Layout', lookY:'Layout', gaze:'Animation', gazeCx:'Animation', gazeCy:'Animation',
-    lashes:'Shape', lashLen:'Shape', lashCurl:'Shape', lashW:'Shape', brow:'Shape', browY:'Layout', pout:'Shape', mouthY:'Layout', smile:'Shape',
+    lashes:'Shape', lashLen:'Shape', lashCurl:'Shape', lashW:'Shape', brow:'Shape', browY:'Layout', pout:'Lips', mouthY:'Lips', smile:'Lips', upperLip:'Lips', lowerLip:'Lips', bow:'Lips', bowW:'Lips', part:'Lips', teeth:'Lips',
+    talk:'Lips', talks:'Lips', smirk:'Lips', mouthRot:'Lips', lipLine:'Lips', lipGloss:'Lips', lipStep:'Lips',
     crest:'Shape', crestY:'Layout', crestSep:'Layout', crestLen:'Shape', crestCurl:'Shape', crestW:'Shape', tines:'Shape', rings:'Shape',
     shade:'Colour & shading', gloss:'Glow & effects', platePos:'Colour & shading', lashPos:'Colour & shading', irisPos:'Colour & shading',
-    lidPos:'Colour & shading', lipPos:'Colour & shading', scleraPos:'Colour & shading', crestPos:'Colour & shading'},
+    lidPos:'Colour & shading', lipPos:'Lips', scleraPos:'Colour & shading', crestPos:'Colour & shading'},
   glsl: `
 // Mask: a procedural focal mask with big almond eyes, sweeping lashes, a pout and a horned crest.
 //   Drawn in the mask's own units round the focal point, mirrored about its centre line (the gaze is not).
@@ -6167,10 +6172,11 @@ mask: {
 //     lower rim (shut), a lid fold above it, liner along it, palette irises with a pupil and highlights;
 //   lashes, brows and crest: tapering circular arcs, swept from a root by a bend angle; antler tines
 //     branch off the beam; horns carry ridges;
-//   lips: an upper lip with a notched bow over a fuller lower lip, a parting line that curls into a smile;
+//   lips: an upper lip with a notched bow over a fuller lower lip, each as full as asked; they curl into a smile or
+//     a smirk, turn, part to show the mouth and upper teeth, and can talk (open and close whole times per loop);
 //   details: four slots, each a nose, blush, tear, beauty mark, third eye, face paint or star, moved, sized and
 //     turned in the mask's units, on one side or mirrored to both.
-// Seamless: blinks come a whole number of times per loop, the gaze drifts on whole-cycle paths, and colour
+// Seamless: blinks and words come a whole number of times per loop, the gaze drifts on whole-cycle paths, and colour
 // flows whole palette turns.
 float mkVes(vec2 e, float r, float d){           // a horizontal lens: two circles (radius r, centres d above and below)
   vec2 q = abs(e.yx); float b = sqrt(r*r - d*d);
@@ -6341,18 +6347,34 @@ vec3 image(vec2 p){
     float db = mkArc(e, vec2(-a*1.05, c + u_browY), normalize(vec2(1., .5)), a*2.3, 1.1, t) - u_brow*(.35 + .65*sin(PI*t));
     col = mix(col, ink, clamp(.5 - db/pl, 0., 1.));
   }
-  // lips: a notched upper lip over a fuller lower one, and a parting line
+  // lips: an upper lip with a bow over a lower one; they curl, turn, part (showing teeth) and talk
   if(u_pout > 0.){
-    float mw = .2*u_pout*u_mouthW, mh = .13*u_pout; vec2 q = vec2(m.x, u.y - u_mouthY);
-    float lo = (length((q + vec2(0., mh*.35))/vec2(mw*.88, mh*.62)) - 1.)*mh*.62;
-    float up = max((length((q - vec2(0., mh*.22))/vec2(mw, mh*.46)) - 1.)*mh*.46, mh*.2 - length(q - vec2(0., mh*.72)));
-    float ls = min(lo, up), sl = clamp(-ls/(mh*.4), 0., 1.);
-    vec3 lc = pal(off + u_lipPos), lcc = lc*(1. - u_shade*.5*(1. - sl)*(1. - sl));
-    lcc += vec3(u_gloss*.6*(1. - smoothstep(0., mh*.12 + pl, length((q - vec2(0., -mh*.45))/vec2(3., 1.)) - mh*.05)));
-    col = mix(col, lcc, clamp(.5 - ls/pl, 0., 1.));
-    float yp = u_smile*mh*.5*(q.x/mw)*(q.x/mw) - mh*.05;
-    float pd = max(abs(q.y - yp) - mh*.06*max(1. - (q.x/mw)*(q.x/mw), 0.), q.x - mw*.9);
-    col = mix(col, lc*.35, clamp(.5 - pd/pl, 0., 1.));
+    float mw = .2*u_pout*u_mouthW, mh = .13*u_pout;
+    vec2 q = rot(u_mouthRot)*vec2(u.x, u.y - u_mouthY);
+    float cx = q.x/mw;
+    q.y -= mh*(.5*u_smile*cx*cx + .6*u_smirk*max(cx, 0.)*max(cx, 0.));   // corners curl up (smile), one more than the other (smirk)
+    q.x = abs(q.x);
+    float op = mh*.7*clamp(u_part + u_talk*(.5 - .5*cos(T*floor(u_talks + .5))), 0., 1.);   // the gap between the lips
+    float y0 = -.05*mh, uh = mh*.46*u_upperLip, lh = mh*.62*u_lowerLip;
+    float yu = y0 + .5*op + .6*uh, yd = y0 - .5*op - .48*lh;          // the lips' centres, pushed apart by the gap
+    float rN = mh*.2*u_bowW, nc = yu + uh + rN - u_bow*.6*uh;         // the bow: a round-bottomed notch u_bow deep, open to the top of the upper lip
+    float mr = max(.5*op, 1e-5), mo = op > 1e-4 ? (length(vec2(q.x/(mw*.8), (q.y - y0)/mr)) - 1.)*mr : 1.;   // the opening: a lens op tall, cut out of both lips (none while shut)
+    float up = max(max((length(vec2(q.x/mw, (q.y - yu)/uh)) - 1.)*uh, rN - length(vec2(q.x, min(q.y - nc, 0.)))), -mo);
+    float lo = max((length(vec2(q.x/(mw*.88), (q.y - yd)/lh)) - 1.)*lh, -mo);
+    vec3 lc = pal(off + u_lipPos), uc = pal(off + u_lipPos + u_lipStep);
+    if(op > 1e-4){                                 // the open mouth, with the upper teeth along its top
+      float tb = max(max(q.y - y0 - .5*op, y0 + .5*op - u_teeth*.6*op - q.y), q.x - mw*.5);
+      vec3 mc = mix(lc*.22, scl*mix(.72, 1., smoothstep(0., .12, abs(fract(q.x/(mw*.17) + .5) - .5))), clamp(.5 - tb/pl, 0., 1.)*step(1e-3, u_teeth));
+      col = mix(col, mc, clamp(.5 - mo/pl, 0., 1.));
+    }
+    float sL = clamp(-lo/(lh*.6), 0., 1.), sU = clamp(-up/(uh*.6), 0., 1.);
+    vec3 lcc = lc*(1. - u_shade*.5*(1. - sL)*(1. - sL));
+    lcc += vec3(u_lipGloss*(1. - smoothstep(0., mh*.12 + pl, length(vec2(q.x/3., q.y - yd + .15*lh)) - mh*.05)));
+    col = mix(col, lcc, clamp(.5 - lo/pl, 0., 1.));
+    col = mix(col, uc*(1. - u_shade*.5*(1. - sU)*(1. - sU)), clamp(.5 - up/pl, 0., 1.));
+    col = mix(col, lc*.3, clamp(.5 - (abs(min(up, lo)) - u_lipLine)/pl, 0., 1.)*step(1e-4, u_lipLine));   // liner round both lips
+    float pd = max(abs(q.y - y0) - mh*.06*max(1. - (q.x/mw)*(q.x/mw), 0.), q.x - mw*.9);   // the parting line, while they are closed
+    col = mix(col, lc*.35, clamp(.5 - pd/pl, 0., 1.)*(1. - smoothstep(0., mh*.08, op)));
   }
   return col;
 }`

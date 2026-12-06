@@ -3421,15 +3421,15 @@ section('mask');
 {
   const sc = R.SCENES.mask, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
   ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks');
-  for (const id of ['focusX', 'focusY', 'size', 'tilt', 'mouthW', 'crestTilt', 'plate', 'plateShape', 'plateW', 'plateH', 'eyeSep', 'eyeY', 'eyeW', 'eyeH', 'slant', 'lids', 'lidFold', 'liner', 'blinks', 'blinkDur', 'irisR', 'pupil', 'lookX', 'lookY', 'gaze', 'gazeCx', 'gazeCy', 'lashes', 'lashLen', 'lashCurl', 'lashW', 'brow', 'browY', 'pout', 'mouthY', 'smile', 'crest', 'crestY', 'crestSep', 'crestLen', 'crestCurl', 'crestW', 'tines', 'rings', 'shade', 'gloss', 'platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos']) ok(!!P(id), `has a ${id} control`);
+  for (const id of ['focusX', 'focusY', 'size', 'tilt', 'mouthW', 'crestTilt', 'plate', 'plateShape', 'plateW', 'plateH', 'eyeSep', 'eyeY', 'eyeW', 'eyeH', 'slant', 'lids', 'lidFold', 'liner', 'blinks', 'blinkDur', 'irisR', 'pupil', 'lookX', 'lookY', 'gaze', 'gazeCx', 'gazeCy', 'lashes', 'lashLen', 'lashCurl', 'lashW', 'brow', 'browY', 'pout', 'mouthY', 'smile', 'upperLip', 'lowerLip', 'bow', 'bowW', 'part', 'teeth', 'talk', 'talks', 'smirk', 'mouthRot', 'lipLine', 'lipGloss', 'lipStep', 'crest', 'crestY', 'crestSep', 'crestLen', 'crestCurl', 'crestW', 'tines', 'rings', 'shade', 'gloss', 'platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos']) ok(!!P(id), `has a ${id} control`);
   ok(/none · horns · antlers/.test(P('crest')[1]) && /face · eye mask/.test(P('plateShape')[1]), 'an optional crest of horns or antlers, and a face or eye-mask plate');
   for (const d of sc.params.filter(d => d[6] === 'int' && !/^d\dType$/.test(d[0]))) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
-  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Details', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
-  ok(/const PARAM_GROUPS = \['Shape', 'Layout', 'Details', /.test(html), 'the panel shows a Details group, after Layout');
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Details', 'Lips', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok(/const PARAM_GROUPS = \['Shape', 'Layout', 'Details', 'Lips', /.test(html), 'the panel shows Details and Lips groups, after Layout');
   ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') > g.indexOf('vec3 image(') && g.indexOf('fwidth') < g.indexOf('if(ck > .5)'), 'pixel width taken once, before any branch');
   const Ts = (g.match(/\bT\*[^,;)]*/g) || []).sort();
-  ok(Ts.join('|') === 'T*floor(u_gazeCx + .5|T*floor(u_gazeCy + .5', 'the gaze drifts on whole-cycle paths (no other clock)');
-  ok(/float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/\bpal\(off \+ /g) || []).length === 11 && (g.match(/\bpal\(/g) || []).length === 11, 'every colour comes from the palette, flowing whole turns');
+  ok(Ts.join('|') === 'T*floor(u_gazeCx + .5|T*floor(u_gazeCy + .5|T*floor(u_talks + .5', 'the gaze drifts and the lips talk on whole-cycle paths (no other clock)');
+  ok(/float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/\bpal\(off \+ /g) || []).length === 12 && (g.match(/\bpal\(/g) || []).length === 12, 'every colour comes from the palette, flowing whole turns');
   ok(/vec2 F = vec2\(u_focusX\*asp, u_focusY\);/.test(g) && /float S = u_size\*fit, pl = px\/S, t; vec2 u = rot\(u_tilt\)\*\(p - F\)\/S, m = vec2\(abs\(u\.x\), u\.y\);/.test(g), 'the mask is drawn round the shared focal point, tilted as a whole, mirrored about its centre line, shrinking to fit a narrow frame');
   ok(/D = rot\(u_crestTilt\)\*normalize\(vec2\(\.3, 1\.\)\);/.test(g) && /float mw = \.2\*u_pout\*u_mouthW, mh = \.13\*u_pout;/.test(g), 'the crest tilts and the mouth widens on their own controls');
   // the almond, ported: an exact distance, with tips at the eye's length and its top at the eye's height
@@ -3545,6 +3545,52 @@ section('mask');
   ok(starOk && symErr < 1e-6, 'the star has five points at its tip radius, point up, a filled centre and fivefold symmetry');
   // the third eye blinks with the others
   ok(/float xc = clamp\(e\.x, -a, a\), root = sqrt\(max\(r\*r - xc\*xc, 1e-8\)\), yl = \(root - dd\)\*k2, dyl = -k2\*xc\/root;\n    float lid = \(e\.y - yl\)\/sqrt\(1\. \+ dyl\*dyl\), ve = mkVes\(e, r, dd\), so = max\(ve, lid\);/.test(g), 'the third eye uses the same lid as the others, so it blinks with them');
+  // lips: two full lips with a bow, parting to show the teeth, talking a whole number of times a loop
+  const LIPS = ['pout', 'mouthW', 'mouthY', 'smile', 'upperLip', 'lowerLip', 'bow', 'bowW', 'part', 'teeth', 'talk', 'talks', 'smirk', 'mouthRot', 'lipLine', 'lipGloss', 'lipStep', 'lipPos'];
+  ok(LIPS.every(k => sc.groups[k] === 'Lips') && Object.keys(sc.groups).filter(k => sc.groups[k] === 'Lips').length === LIPS.length, 'every mouth control, and only those, sits in the Lips group');
+  ok(P('talks')[6] === 'int' && P('talks')[2] >= 1 && P('part')[2] === 0 && P('part')[3] === 1 && P('talk')[2] === 0, 'talking is a whole number of words a loop; parting and talking run from closed');
+  ok(/float op = mh\*\.7\*clamp\(u_part \+ u_talk\*\(\.5 - \.5\*cos\(T\*floor\(u_talks \+ \.5\)\)\), 0\., 1\.\);/.test(g), 'the shader\'s opening is the one modelled here');
+  const opening = (ph, part, talk, talks) => .7 * Math.min(Math.max(part + talk * (.5 - .5 * Math.cos(2 * Math.PI * ph * Math.floor(talks + .5))), 0), 1);
+  let talkOk = true;
+  for (let n = 1; n <= 8; n++) for (const [part, talk] of [[0, .6], [.2, 1], [0, .3]]) {
+    if (Math.abs(opening(0, part, talk, n) - opening(1, part, talk, n)) > 1e-9 || Math.abs(opening(0, part, talk, n) - .7 * part) > 1e-9) talkOk = false;
+    let peaks = 0; for (let i = 1; i < 4000; i++) { const a = opening((i - 1) / 4000, part, talk, n), b = opening(i / 4000, part, talk, n), c = opening((i + 1) / 4000, part, talk, n); if (b > a && b >= c) peaks++; }
+    if (peaks !== n) talkOk = false;
+  }
+  ok(talkOk && opening(.3, 0, 0, 3) === 0, 'the lips open and close exactly "Words / loop" times, start where they stop, and stay shut when neither parted nor talking');
+  ok(/float y0 = -\.05\*mh, uh = mh\*\.46\*u_upperLip, lh = mh\*\.62\*u_lowerLip;\n    float yu = y0 \+ \.5\*op \+ \.6\*uh, yd = y0 - \.5\*op - \.48\*lh;/.test(g)
+    && /float rN = mh\*\.2\*u_bowW, nc = yu \+ uh \+ rN - u_bow\*\.6\*uh;/.test(g)
+    && /float mr = max\(\.5\*op, 1e-5\), mo = op > 1e-4 \? \(length\(vec2\(q\.x\/\(mw\*\.8\), \(q\.y - y0\)\/mr\)\) - 1\.\)\*mr : 1\.;/.test(g)
+    && /float up = max\(max\(\(length\(vec2\(q\.x\/mw, \(q\.y - yu\)\/uh\)\) - 1\.\)\*uh, rN - length\(vec2\(q\.x, min\(q\.y - nc, 0\.\)\)\)\), -mo\);/.test(g)
+    && /float lo = max\(\(length\(vec2\(q\.x\/\(mw\*\.88\), \(q\.y - yd\)\/lh\)\) - 1\.\)\*lh, -mo\);/.test(g), 'the shader\'s lips are the ones modelled here');
+  const lipsAt = (x, y, o) => {   // mouth units: mh = 1, mw = 1.54; o = the opening's height
+    const mw = 1.54, y0 = -.05, uh = .46 * o.upper, lh = .62 * o.lower, yu = y0 + .5 * o.op + .6 * uh, yd = y0 - .5 * o.op - .48 * lh, rN = .2 * o.bowW, nc = yu + uh + rN - o.bow * .6 * uh;
+    const mr = Math.max(.5 * o.op, 1e-5), mo = o.op > 1e-4 ? (Math.hypot(x / (mw * .8), (y - y0) / mr) - 1) * mr : 1;
+    return [Math.max((Math.hypot(x / mw, (y - yu) / uh) - 1) * uh, rN - Math.hypot(x, Math.min(y - nc, 0)), -mo), Math.max((Math.hypot(x / (mw * .88), (y - yd) / lh) - 1) * lh, -mo), mo, yu, uh];
+  };
+  let lipShutOk = true, gapOk = true, bowOk = true;
+  for (const upper of [.5, 1, 2]) for (const lower of [.5, 1, 2]) {
+    const o = {upper, lower, bow: .5, bowW: 1, op: 0}, [u0, l0] = lipsAt(0, -.05, o), [u1, l1] = lipsAt(.5, -.05, o);
+    if (Math.min(u0, l0) >= 0 || Math.min(u1, l1) >= 0) lipShutOk = false;                                       // closed: the lips meet, nothing shows between them
+    for (const op of [.05, .3, .7]) {
+      const oo = {...o, op};
+      for (let i = 0; i <= 40; i++) { const x = -1.2 + 2.4 * i / 40, [, , mo] = lipsAt(x, -.05, oo), [uu, ll] = lipsAt(x, -.05, oo); if (mo < 0 && (uu <= 0 || ll <= 0)) gapOk = false; }
+      if (Math.abs(lipsAt(0, -.05 + .5 * op, oo)[2]) > 1e-9 || Math.abs(lipsAt(0, -.05 - .5 * op, oo)[2]) > 1e-9) gapOk = false;   // the gap is as tall as the opening
+    }
+    for (const bow of [.2, .5, 1.2]) {   // the top of the upper lip on the centre line dips by the bow depth
+      const ob = {...o, bow}, [, , , yu, uh] = lipsAt(0, 0, ob);
+      let top = -9; for (let i = 0; i <= 20000; i++) { const y = yu - uh + 2.2 * uh * i / 20000; if (lipsAt(0, y, ob)[0] < 0) top = y; }
+      if (Math.abs(top - (yu + uh - bow * .6 * uh)) > 2e-4 || lipsAt(.6, yu + uh * .85, ob)[0] >= 0) bowOk = false;
+    }
+  }
+  ok(lipShutOk, 'shut lips meet, whatever their fullness');
+  ok(gapOk, 'parted lips leave a gap exactly as tall as the opening, and neither lip covers it');
+  ok(bowOk, 'the bow dips the middle of the upper lip by its depth, leaving the sides full');
+  ok(g.indexOf('q.y -= mh*(.5*u_smile*cx*cx + .6*u_smirk*max(cx, 0.)*max(cx, 0.));') > 0 && g.indexOf('q.y -= mh*(.5*u_smile') < g.indexOf('q.x = abs(q.x);\n    float op') && /vec2 q = rot\(u_mouthRot\)\*vec2\(u\.x, u\.y - u_mouthY\);\n    float cx = q\.x\/mw;/.test(g), 'the mouth turns, smiles and smirks (one corner only) before it is mirrored');
+  ok(/float tb = max\(max\(q\.y - y0 - \.5\*op, y0 \+ \.5\*op - u_teeth\*\.6\*op - q\.y\), q\.x - mw\*\.5\);/.test(g) && /\*step\(1e-3, u_teeth\)\);\n      col = mix\(col, mc, clamp\(\.5 - mo\/pl, 0\., 1\.\)\);/.test(g), 'the upper teeth hang from the top of the opening, as far as "Teeth showing" says, only inside it');
+  ok(/vec3 lc = pal\(off \+ u_lipPos\), uc = pal\(off \+ u_lipPos \+ u_lipStep\);/.test(g) && /col = mix\(col, uc\*\(1\. - u_shade/.test(g), 'the upper lip can take a neighbouring palette colour');
+  ok(/col = mix\(col, lc\*\.3, clamp\(\.5 - \(abs\(min\(up, lo\)\) - u_lipLine\)\/pl, 0\., 1\.\)\*step\(1e-4, u_lipLine\)\);/.test(g) && /lcc \+= vec3\(u_lipGloss\*/.test(g), 'an optional liner round both lips, and the gloss on its own control');
+  ok(/clamp\(\.5 - pd\/pl, 0\., 1\.\)\*\(1\. - smoothstep\(0\., mh\*\.08, op\)\)\);/.test(g), 'the line between the lips fades out as they part');
   // presets
   const B = R.BANKS.mask, base = B[0];
   ok(B.length === 6 && R.MOTION_DEFS.mask.length === 6, 'six presets and six motion sets');
@@ -3555,7 +3601,8 @@ section('mask');
   ok(B.find(b => b.name === 'Sleepy lids').p.lids > base.p.lids + .3, 'sleepy lids are much heavier');
   ok(B.filter(b => b.bg.mode === 2).length >= 3, 'several presets are on clear grounds, ready to stack');
   const flat = x => [0, 1, 2, 3, 4, 5].some(k => Math.abs(x - k / 6) < 1e-3);
-  ok(B.every(b => ['platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos', 'd1Pos', 'd2Pos', 'd3Pos', 'd4Pos'].every(k => flat(b.p[k]))), 'every colour lands exactly on a palette stop: flat colours');
+  ok(B.every(b => ['platePos', 'lashPos', 'irisPos', 'lidPos', 'lipPos', 'scleraPos', 'crestPos', 'd1Pos', 'd2Pos', 'd3Pos', 'd4Pos'].every(k => flat(b.p[k])) && flat(((b.p.lipPos + b.p.lipStep) % 1 + 1) % 1)), 'every colour lands exactly on a palette stop: flat colours');
+  ok(base.p.part === 0 && base.p.talk === 0 && B.some(b => b.p.part > 0) && B.some(b => b.p.talk > 0) && B.some(b => b.p.smirk) && B.some(b => b.p.lipLine > 0) && B.some(b => b.p.lipStep) && B.some(b => b.p.upperLip !== b.p.lowerLip), 'the base mouth is shut; between them the presets part, talk, smirk, line and two-tone the lips');
   ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
 }
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
