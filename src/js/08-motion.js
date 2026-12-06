@@ -620,6 +620,14 @@ const MOTION_DEFS = {
     'Pout pulse | p.pout sin 2 .12',
     'Crest sway | p.crestCurl sin 1 .25',
   ],
+  inkPaint:[
+    'Boil swell | p.boil sin 2 .2',
+    'Colour drift | p.offset ramp 1 1',
+    'Kick | m.zoom kick 4 .03',
+    'Curl sway | p.curl sin 1 .3',
+    'Paint breathe | p.swashW sin 2 .02',
+    'Wander focus | p.focusX sin 1 .1; p.focusY sin 2 .08',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

@@ -3639,6 +3639,97 @@ section('pop-surreal tableau');
   ok(list.length === 1 && defs[list[0].i].name === 'Pop-surreal tableau' && list[0].group === 'Poster kits', 'searching "tableau" finds it, in Poster kits');
 }
 
+section('ink & paint');
+{
+  const sc = R.SCENES.inkPaint, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks');
+  for (const id of ['focusX', 'focusY', 'spread', 'arrange', 'swashes', 'swashLen', 'swashW', 'swashBend', 'swashTaper', 'rough', 'bristles', 'paintAlpha', 'strands', 'segs', 'segLen', 'curl', 'branch', 'hooks', 'loops', 'inkW', 'inkTaper', 'boil', 'boilSteps', 'draws', 'paintPos', 'paintCols', 'paintStep', 'inkPos', 'inkCols', 'inkStep', 'offset', 'flow']) ok(!!P(id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(P('swashes')[2] === 0 && P('strands')[2] === 0 && P('boilSteps')[2] >= 1 && P('draws')[2] === 0, 'either kind of mark can be turned off; the boil steps at least once a loop; drawing on can be off');
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok(/const PARAM_GROUPS = \['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Animation', /.test(html) && ['swashes', 'rough', 'bristles', 'paintAlpha'].every(k => sc.groups[k] === 'Paint') && ['strands', 'curl', 'branch', 'hooks', 'loops', 'inkW'].every(k => sc.groups[k] === 'Ink'), 'the panel shows Paint and Ink groups, holding their controls');
+  ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') > g.indexOf('vec3 image(') && g.indexOf('fwidth') < g.indexOf('for(int i'), 'pixel width taken once, before any branch');
+  // clocks: only whole steps and whole cycles of uPhase
+  ok(!/\bT\b/.test(g.replace(/\/\/.*$/gm, '')) && (g.match(/uPhase[^;,)]*/g) || []).sort().join('|') === 'uPhase*(floor(u_flow + .5|uPhase*NBs|uPhase*dr + .3*hash11(h + .8|uPhase*dr + .3*hash11(h + 1.4', 'everything moves on whole steps or whole cycles of the loop');
+  ok(/float NBs = floor\(u_boilSteps \+ \.5\), bst = mod\(floor\(uPhase\*NBs\), NBs\), dr = floor\(u_draws \+ \.5\)/.test(g), 'the shader\'s boil step is the one modelled here');
+  const bst = (u, n) => ((Math.floor(u * n) % n) + n) % n;
+  let boilOk = true;
+  for (let n = 1; n <= 48; n++) { if (bst(0, n) !== bst(1, n)) boilOk = false; const seen = new Set(); let jumps = 0, prev = bst(0, n); for (let i = 1; i <= 9600; i++) { const b = bst(i / 9600, n); seen.add(b); if (b !== prev) jumps++; prev = b; } if (seen.size !== n || jumps !== (n > 1 ? n : 0)) boilOk = false; }
+  ok(boilOk, 'the boil jumps through exactly "Boil steps / loop" looks a loop, and the loop meets itself');
+  ok((g.match(/float rev = dr > \.5 \? smoothstep\(0\., \.45, ph\) : 1\., fade = dr > \.5 \? 1\. - smoothstep\(\.8, 1\., ph\) : 1\.;/g) || []).length === 2 && (g.match(/step\(t, rev\)|step\(tt, rev\)|step\(bt, rev\)/g) || []).length === 3, 'paint and ink draw on and fade the same way, hidden past the drawn-on length');
+  const ss = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); }, fr = x => x - Math.floor(x);
+  const shown = (u, dr, c) => { const ph = fr(u * dr + c); return dr > .5 ? [ss(0, .45, ph), 1 - ss(.8, 1, ph)] : [1, 1]; };
+  let drawOk = true;
+  for (let dr = 0; dr <= 4; dr++) for (const c of [0, .13, .29]) {
+    const a = shown(0, dr, c), b = shown(1, dr, c); if (Math.abs(a[0] - b[0]) > 1e-9 || Math.abs(a[1] - b[1]) > 1e-9) drawOk = false;
+    let gone = 0, prev = false; for (let i = 0; i < 8000; i++) { const [rv, fd] = shown(i / 8000, dr, c), g0 = rv < 1e-6 || fd < 1e-6; if (g0 && !prev) gone++; prev = g0; }
+    if (gone !== dr) drawOk = false;
+  }
+  ok(drawOk, 'with drawing on, every mark is drawn, held and cleared "Draw on / loop" times (always shown when off), and the loop meets itself');
+  // arcs, ported: exact distance, t running root → tip, and the step lands on the arc's end, heading along it
+  ok(/float sg = bend < 0\. \? -1\. : 1\., th = clamp\(abs\(bend\), \.05, 6\.\), rad = len\/th;\n  vec2 C = R \+ sg\*vec2\(D\.y, -D\.x\)\*rad, s = R - C, v = p - C;\n  float a = mod\(-sg\*atan\(s\.x\*v\.y - s\.y\*v\.x, dot\(s, v\)\), TAU\), r = length\(v\);\n  if\(a <= th\) return vec3\(abs\(r - rad\), a\/th, \(r - rad\)\*sg\);/.test(g)
+    && /vec2 C = R \+ sg\*vec2\(D\.y, -D\.x\)\*rad; mat2 Q = rot\(sg\*th\);\n  R = C \+ Q\*\(R - C\); D = Q\*D;/.test(g), 'the shader\'s arcs and steps are the ones modelled here');
+  const rotv = (a, v) => [Math.cos(a) * v[0] + Math.sin(a) * v[1], -Math.sin(a) * v[0] + Math.cos(a) * v[1]];
+  const geo = (R, D, len, bend) => { const sg = bend < 0 ? -1 : 1, th = Math.min(Math.max(Math.abs(bend), .05), 6), rad = len / th; return {sg, th, rad, C: [R[0] + sg * D[1] * rad, R[1] - sg * D[0] * rad]}; };
+  const arc = (p, R, D, len, bend) => {
+    const {sg, th, rad, C} = geo(R, D, len, bend), s = [R[0] - C[0], R[1] - C[1]], v = [p[0] - C[0], p[1] - C[1]];
+    let a = -sg * Math.atan2(s[0] * v[1] - s[1] * v[0], s[0] * v[0] + s[1] * v[1]); a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const r = Math.hypot(...v); if (a <= th) return [Math.abs(r - rad), a / th];
+    const Er = rotv(sg * th, s), E = [C[0] + Er[0], C[1] + Er[1]], dR = Math.hypot(p[0] - R[0], p[1] - R[1]), dE = Math.hypot(p[0] - E[0], p[1] - E[1]);
+    return [Math.min(dR, dE), dR < dE ? 0 : 1];
+  };
+  const step = (R, D, len, bend) => { const {sg, th, C} = geo(R, D, len, bend), q = rotv(sg * th, [R[0] - C[0], R[1] - C[1]]); return [[C[0] + q[0], C[1] + q[1]], rotv(sg * th, D)]; };
+  const pt = (R, D, len, bend, t) => { const {sg, th, C} = geo(R, D, len, bend), q = rotv(sg * th * t, [R[0] - C[0], R[1] - C[1]]); return [C[0] + q[0], C[1] + q[1]]; };
+  let aErr = 0, lErr = 0, eErr = 0, tOk = true, rng = 11;
+  const rand = () => (rng = (rng * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 40; k++) {
+    const R = [rand() - .5, rand() - .5], an = rand() * 6.28, D = [Math.cos(an), Math.sin(an)], len = .05 + rand() * .4, bend = (rand() - .5) * 12;
+    const pts = Array.from({length: 1201}, (_, i) => pt(R, D, len, bend, i / 1200));
+    let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    lErr = Math.max(lErr, Math.abs(L - len) / len);
+    const [E, DE] = step(R, D, len, bend), last = pts[pts.length - 1], prev = pts[pts.length - 2], tg = [last[0] - prev[0], last[1] - prev[1]], tl = Math.hypot(...tg);
+    eErr = Math.max(eErr, Math.hypot(E[0] - last[0], E[1] - last[1]), Math.hypot(DE[0] - tg[0] / tl, DE[1] - tg[1] / tl) * 1e-3);
+    let lastT = -1; for (let i = 0; i <= 1200; i += 60) { const [d, t] = arc(pts[i], R, D, len, bend); eErr = Math.max(eErr, d); if (t < lastT - 1e-6) tOk = false; lastT = t; }
+    for (let s2 = 0; s2 < 25; s2++) { const p = [R[0] + (rand() - .5) * len * 3, R[1] + (rand() - .5) * len * 3], [d] = arc(p, R, D, len, bend); aErr = Math.max(aErr, Math.abs(d - Math.min(...pts.map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))))); }
+  }
+  ok(aErr < 1e-3, `paint swashes and ink are exact distances to their arcs, loops (turns past half a circle) included (worst ${aErr.toExponential(1)})`);
+  ok(lErr < 1e-4 && eErr < 1e-5 && tOk, 'each arc is as long as asked, t runs root → tip, and a step lands on its end heading along it, so a filament\'s segments join smoothly');
+  // marks stay inside the radius their skip assumes
+  ok(/if\(length\(p - R0\) > L \+ W \+ px\) continue;/.test(g) && /float w = \.5\*W\*prof\*\(1\. \+ u_rough\*\(\.8\*\(n - \.5\) \+ \.5\*\(n2 - \.5\)\)\);/.test(g) && .5 * (1 + 1 * (.8 * .5 + .5 * .5)) < 1 && P('rough')[3] === 1, 'a swash (as long as its arc, at most .83 of its width wide even at full roughness) is skipped only beyond its reach');
+  ok(/if\(length\(p - R\) > \(SG \+ 1\.\)\*1\.3\*sl \+ u_inkW \+ px\) continue;/.test(g) && /float len = sl\*\(\.7 \+ \.6\*hash11\(hs \+ \.1\)\)/.test(g) && /len\*\(\.45 \+ \.4\*hash11\(hs \+ 1\.5\)\)/.test(g), 'the shader\'s filament lengths are the ones modelled here');
+  let reachOk = true;
+  for (let k = 0; k < 200; k++) {
+    const SG = 1 + Math.floor(rand() * 8), sl = .02 + rand() * .38; let R = [0, 0], D = [1, 0];
+    for (let s2 = 0; s2 < SG; s2++) {
+      let len = sl * (.7 + .6 * rand()), bend = (rand() - .5) * 12; if (rand() < .3) len *= .8;
+      for (let i = 0; i <= 20; i++) if (Math.hypot(...pt(R, D, len, bend, i / 20)) > (SG + 1) * 1.3 * sl + 1e-9) reachOk = false;
+      [R, D] = step(R, D, len, bend);
+      const bl = len * (.45 + .4 * rand()), BD = rotv((rand() - .5) * 2.2, D), bb = (rand() - .5) * 12;
+      for (let i = 0; i <= 20; i++) if (Math.hypot(...pt(R, BD, bl, bb, i / 20)) > (SG + 1) * 1.3 * sl + 1e-9) reachOk = false;
+    }
+  }
+  ok(reachOk, 'a filament and its branches never reach past the radius its skip assumes');
+  ok(/if\(hash11\(hs \+ \.7\) < u_loops\)\{ bend = sgn\*5\.8; len \*= \.8; \}/.test(g) && /if\(fs == SG - 1\.\) bend \+= sgn\*u_hooks\*4\.;/.test(g) && /fs < SG - 1\. && hash11\(hs \+ \.9\) < u_branch/.test(g), 'loops are near-full turns, hooks curl the last segment, branches grow off the joints (never past the tip)');
+  ok(/u_inkW\*\(1\. - \.85\*u_inkTaper\*tt\)/.test(g) && /pow\(max\(sin\(PI\*pow\(t, \.7\)\), 0\.\), \.6\), u_swashTaper\)/.test(g), 'ink tapers root → tip; a swash is loaded near its start and thins to its tail');
+  ok(/u_bristles\*\.85\*dry/.test(g) && /\+ \.45\*t - \.25\)/.test(g) && /cov\*u_paintAlpha\*fade/.test(g), 'paint is translucent, with dry-brush streaks thickening toward the tail');
+  ok(/hash33\(vec3\(h, bst, 1\.3\)\)/.test(g) && /hash33\(vec3\(h, bst, 2\.9\)\)/.test(g) && /vnoise3\(vec3\(nq\*2\.6, bst\*1\.7 \+ h\)\)/.test(g), 'the boil re-jitters every mark and re-roughs the paint edges each step');
+  // colour
+  ok(/float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/\bpal\(/g) || []).length === 2 && /pal\(off \+ u_paintPos \+ mod\(fi, PC\)\*u_paintStep\)/.test(g) && /pal\(off \+ u_inkPos \+ mod\(fj, IC\)\*u_inkStep\)/.test(g), 'every colour comes from the palette, cycling through as many paint and ink colours as asked, flowing whole turns');
+  // presets
+  const B = R.BANKS.inkPaint, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.inkPaint.length === 6, 'six presets and six motion sets');
+  ok(B.map(b => b.name).join() === 'Peach swashes,Ink nest,Wet wash,Hooks & loops,Drawn on,Boiling marks', 'the presets');
+  ok(sc.params.every(d => d[0] in base.p), 'the base preset sets every control, so the variants inherit them all');
+  ok(B.some(b => b.p.swashes === 0 && b.p.strands > 0) && B.some(b => b.p.strands === 0 && b.p.swashes > 0) && B.some(b => b.p.draws > 0) && B.some(b => b.p.boil >= .8) && B.some(b => b.p.loops >= .5) && B.some(b => b.p.branch >= .7), 'between them the presets show ink alone, paint alone, drawing on, a hard boil, loops and dense branching');
+  ok(B.filter(b => b.bg.mode === 2).length >= 3, 'several presets are on clear grounds, ready to stack');
+  const flat = x => { const y = ((x % 1) + 1) % 1 * 6; return Math.abs(y - Math.round(y)) < 3e-3; };
+  ok(B.every(b => [0, 1, 2, 3, 4, 5].every(k => (k >= b.p.paintCols || flat(b.p.paintPos + k * b.p.paintStep)) && (k >= b.p.inkCols || flat(b.p.inkPos + k * b.p.inkStep)))), 'every paint and ink colour lands exactly on a palette stop: flat colours');
+  const idx = (pos, k, st) => Math.round((((pos + k * st) % 1) + 1) % 1 * 6) % 6;
+  ok(B.every(b => { const pc = new Set([...Array(b.p.paintCols)].map((_, k) => idx(b.p.paintPos, k, b.p.paintStep))), ic = [...Array(b.p.inkCols)].map((_, k) => idx(b.p.inkPos, k, b.p.inkStep)); return b.p.strands === 0 || b.p.swashes === 0 || ic.every(i => !pc.has(i)); }), 'ink never shares a colour with the paint it crosses');
+  ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
+  ok(/#[0-9a-f]{6}/.test(base.pal.stops[0]) && base.pal.stops.slice(0, 2).every(c => { const [r, gg, bb] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return r > gg && gg > bb && r > 180; }) && [2, 3].every(i => { const [r, gg, bb] = [1, 3, 5].map(j => parseInt(base.pal.stops[i].slice(j, j + 2), 16)); return Math.max(r, gg, bb) - Math.min(r, gg, bb) < 8 && r < 110; }), 'the base preset paints peach and tan, inked in black and grey, as the issue describes');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

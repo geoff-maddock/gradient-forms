@@ -520,6 +520,13 @@ const VARIANTS = {
     {n:'Antler crown', p:{crest:2, crestLen:.7, crestCurl:1, crestW:.09, tines:3, crestY:.6, crestSep:.22, d1Type:1, d1Pos:.5, d2Type:6, d2X:.4, d2Y:-.18, d2Size:.13, d2Rot:.15, d2Pos:.5, talk:.6, talks:3, teeth:.7, lipStep:-.3333}, pal:['#cfe3d0','#14261c','#0fd1c9','#355e2b','#ff4fa3','#f4fbf2'], bg:'clear'},
     {n:'Floating eyes', p:{plate:0, pout:0, lidFold:0, eyeSep:.34, gaze:.6, gazeCx:2, gazeCy:1, irisR:.95, lashes:9, lashLen:.16, brow:.01, d3Type:3, d3Y:-.1, d3X:.34}, bg:'clear'},
   ],
+  inkPaint:[
+    {n:'Ink nest', p:{swashes:0, strands:8, segs:7, segLen:.09, curl:1.6, branch:.75, hooks:.8, loops:.1, inkW:.002, spread:.45}, bg:'white'},
+    {n:'Wet wash', p:{swashes:9, swashLen:.9, swashW:.22, swashBend:1.2, rough:.7, bristles:.3, paintAlpha:.4, strands:0, paintCols:5, paintStep:.1667}, pal:['#ff9fb2','#ffd29c','#9fd8ff','#c7b3ff','#9ff0c8','#2a2a2a'], bg:'clear'},
+    {n:'Hooks & loops', p:{swashes:2, strands:6, segs:4, segLen:.16, curl:.8, loops:.55, hooks:1, branch:.2, inkW:.004, arrange:7, inkPos:.6667, inkCols:2}, bg:'clear'},
+    {n:'Drawn on', p:{draws:1, boil:.1, swashes:4, strands:5, arrange:3}, bg:'clear'},
+    {n:'Boiling marks', p:{boil:.9, boilSteps:24, swashes:7, strands:6, rough:.8, branch:.5, inkPos:.8333, inkCols:1, arrange:11}, pal:['#ff3d7f','#ffd23f','#111111','#3bf7ff','#7b2cff','#ffffff'], bg:'black'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

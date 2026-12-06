@@ -6379,4 +6379,111 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+inkPaint: {
+  name:'Ink & paint', kind:'2d', bg:true,
+  params:[
+    ['focusX','Focus X',-1,1,.005,0], ['focusY','Focus Y',-1,1,.005,0], ['spread','Spread (1 = the whole frame)',.05,1.5,.005,.7], ['arrange','Arrangement',0,99,1,0,I],
+    ['swashes','Paint swashes',0,12,1,5,I], ['swashLen','Swash length',.05,1.6,.005,.6], ['swashW','Swash width',.01,.4,.002,.11],
+    ['swashBend','Swash bend',0,3,.01,.8], ['swashTaper','Swash taper',0,1,.01,.6], ['rough','Edge roughness',0,1,.01,.5],
+    ['bristles','Dry-brush streaks',0,1,.01,.45], ['paintAlpha','Paint opacity',0,1,.01,.6],
+    ['strands','Ink filaments',0,10,1,4,I], ['segs','Segments per filament',1,8,1,5,I], ['segLen','Segment length',.02,.4,.002,.12],
+    ['curl','Curl',0,3,.01,1.1], ['branch','Branching',0,1,.01,.4], ['hooks','Hooks at the ends',0,1,.01,.6], ['loops','Loops',0,1,.01,.15],
+    ['inkW','Ink width',.0005,.02,.0001,.0025], ['inkTaper','Ink taper',0,1,.01,.7],
+    ['boil','Boil (jitter)',0,1,.01,.3], ['boilSteps','Boil steps / loop',1,48,1,12,I], ['draws','Draw on / loop (0 = off)',0,4,1,0,I],
+    ['paintPos','Paint colour (palette pos)',0,1,.005,0], ['paintCols','Paint colours',1,6,1,2,I], ['paintStep','Paint colour step',-.5,.5,.005,.1667],
+    ['inkPos','Ink colour (palette pos)',0,1,.005,.3333], ['inkCols','Ink colours',1,6,1,2,I], ['inkStep','Ink colour step',-.5,.5,.005,.1667],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{focusX:'Layout', focusY:'Layout', spread:'Layout', arrange:'Layout',
+    swashes:'Paint', swashLen:'Paint', swashW:'Paint', swashBend:'Paint', swashTaper:'Paint', rough:'Paint', bristles:'Paint', paintAlpha:'Paint',
+    strands:'Ink', segs:'Ink', segLen:'Ink', curl:'Ink', branch:'Ink', hooks:'Ink', loops:'Ink', inkW:'Ink', inkTaper:'Ink',
+    boil:'Animation', boilSteps:'Animation', draws:'Animation',
+    paintPos:'Colour & shading', paintCols:'Colour & shading', paintStep:'Colour & shading', inkPos:'Colour & shading', inkCols:'Colour & shading', inkStep:'Colour & shading'},
+  glsl: `
+// Ink & paint: loose hand-made marks over a clear ground.
+//   paint swashes: translucent brush strokes along arcs, swelling and tapering, with rough edges and dry-brush
+//   streaks that thin toward the tail;
+//   ink filaments: thin strands walked as chains of arcs (each turning by a random curl), with side branches,
+//   tight loops and hooked ends, tapering from root to tip.
+// Seamless: the boil jumps every mark to a new jitter a whole number of times per loop (the step index wraps),
+// drawing on runs a whole number of times per loop (each mark drawn, held, then faded), and colour flows
+// whole palette turns.
+vec3 ipArc(vec2 p, vec2 R, vec2 D, float len, float bend){   // exact distance to an arc from R heading D, turning by bend (+ clockwise); .y 0 → 1 along it, .z signed offset across it
+  float sg = bend < 0. ? -1. : 1., th = clamp(abs(bend), .05, 6.), rad = len/th;
+  vec2 C = R + sg*vec2(D.y, -D.x)*rad, s = R - C, v = p - C;
+  float a = mod(-sg*atan(s.x*v.y - s.y*v.x, dot(s, v)), TAU), r = length(v);
+  if(a <= th) return vec3(abs(r - rad), a/th, (r - rad)*sg);
+  vec2 E = C + rot(sg*th)*s;
+  float dR = length(p - R), dE = length(p - E);
+  return vec3(min(dR, dE), dR < dE ? 0. : 1., 1e3);
+}
+void ipStep(inout vec2 R, inout vec2 D, float len, float bend){   // on to the arc's far end, heading along it
+  float sg = bend < 0. ? -1. : 1., th = clamp(abs(bend), .05, 6.), rad = len/th;
+  vec2 C = R + sg*vec2(D.y, -D.x)*rad; mat2 Q = rot(sg*th);
+  R = C + Q*(R - C); D = Q*D;
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y, fit = min(1., asp); vec2 F = vec2(u_focusX*asp, u_focusY);
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float NBs = floor(u_boilSteps + .5), bst = mod(floor(uPhase*NBs), NBs), dr = floor(u_draws + .5), sd = floor(u_arrange + .5)*7.31;
+  float jit = u_boil*.025*fit;                   // how far the boil jumps a mark
+  // paint swashes, behind the ink
+  float NS = floor(u_swashes + .5), PC = floor(u_paintCols + .5);
+  for(int i = 0; i < 12; i++){
+    float fi = float(i); if(fi >= NS) break;
+    float h = sd + fi*3.17 + 1.;
+    vec3 jb = hash33(vec3(h, bst, 1.3)) - .5;
+    float L = u_swashLen*fit*(.6 + .6*hash11(h + .2)), W = u_swashW*fit*(.6 + .6*hash11(h + .4));
+    float ang = TAU*hash11(h + .6) + jb.z*u_boil*.15;
+    vec2 D = vec2(cos(ang), sin(ang)), R0 = F + u_spread*vec2(asp, 1.)*(2.*vec2(hash11(h + .8), hash11(h + 1.)) - 1.) + jb.xy*jit - .5*L*D;
+    if(length(p - R0) > L + W + px) continue;
+    vec3 a = ipArc(p, R0, D, L, u_swashBend*(2.*hash11(h + 1.2) - 1.));
+    float t = a.y, ph = fract(uPhase*dr + .3*hash11(h + 1.4));
+    float rev = dr > .5 ? smoothstep(0., .45, ph) : 1., fade = dr > .5 ? 1. - smoothstep(.8, 1., ph) : 1.;
+    float prof = mix(1., pow(max(sin(PI*pow(t, .7)), 0.), .6), u_swashTaper);   // loaded near the start, thinning to the tail
+    vec2 nq = p/max(W, 1e-3);
+    float n = vnoise3(vec3(nq*2.6, bst*1.7 + h)), n2 = vnoise3(vec3(nq*8.3, bst*1.7 - h));
+    float w = .5*W*prof*(1. + u_rough*(.8*(n - .5) + .5*(n2 - .5)));
+    float cov = clamp(.5 - (a.x - w)/px, 0., 1.)*step(t, rev);
+    if(cov <= 0.) continue;
+    float across = clamp(a.z/max(.5*W, 1e-4), -1.5, 1.5);
+    float dry = smoothstep(.3, .75, vnoise3(vec3(across*5.5 + h, t*1.2, h*.37)) + .45*t - .25);   // bristle streaks, drier toward the tail
+    col = mix(col, pal(off + u_paintPos + mod(fi, PC)*u_paintStep), cov*u_paintAlpha*fade*(1. - u_bristles*.85*dry));
+  }
+  // ink filaments: chains of arcs from a root, with branches off the joints
+  float NI = floor(u_strands + .5), SG = floor(u_segs + .5), IC = floor(u_inkCols + .5), sl = u_segLen*fit;
+  for(int j = 0; j < 10; j++){
+    float fj = float(j); if(fj >= NI) break;
+    float h = sd + fj*5.71 + 101.;
+    vec3 jb = hash33(vec3(h, bst, 2.9)) - .5;
+    float ang = TAU*hash11(h + .6) + jb.z*u_boil*.3;
+    vec2 R = F + u_spread*vec2(asp, 1.)*(2.*vec2(hash11(h + .2), hash11(h + .4)) - 1.) + jb.xy*jit, D = vec2(cos(ang), sin(ang));
+    if(length(p - R) > (SG + 1.)*1.3*sl + u_inkW + px) continue;
+    float ph = fract(uPhase*dr + .3*hash11(h + .8));
+    float rev = dr > .5 ? smoothstep(0., .45, ph) : 1., fade = dr > .5 ? 1. - smoothstep(.8, 1., ph) : 1.;
+    float cov = 0.;
+    for(int s = 0; s < 8; s++){
+      float fs = float(s); if(fs >= SG) break;
+      float hs = h + fs*1.93, sgn = hash11(hs + .5) < .5 ? -1. : 1.;
+      float len = sl*(.7 + .6*hash11(hs + .1)), bend = u_curl*(2.*hash11(hs + .3) - 1.) + u_boil*.25*(hash13(vec3(hs, bst, .7)) - .5);
+      if(hash11(hs + .7) < u_loops){ bend = sgn*5.8; len *= .8; }   // a tight loop
+      if(fs == SG - 1.) bend += sgn*u_hooks*4.;                   // the end curls into a hook
+      vec3 a = ipArc(p, R, D, len, bend);
+      float tt = (fs + a.y)/SG;
+      cov = max(cov, clamp(.5 - (a.x - u_inkW*(1. - .85*u_inkTaper*tt))/px, 0., 1.)*step(tt, rev));
+      ipStep(R, D, len, bend);
+      if(fs < SG - 1. && hash11(hs + .9) < u_branch){             // a side branch off the joint, thinner, curling away
+        float bs = hash11(hs + 1.1) < .5 ? -1. : 1.;
+        vec3 b = ipArc(p, R, rot(bs*(.5 + .6*hash11(hs + 1.3)))*D, len*(.45 + .4*hash11(hs + 1.5)), bs*(u_curl + 2.*u_hooks)*(.5 + .5*hash11(hs + 1.7)));
+        float bt = (fs + 1. + .8*b.y)/SG;
+        cov = max(cov, clamp(.5 - (b.x - .7*u_inkW*(1. - .85*u_inkTaper*bt)*(1. - .6*b.y))/px, 0., 1.)*step(bt, rev));
+      }
+    }
+    if(cov > 0.) col = mix(col, pal(off + u_inkPos + mod(fj, IC)*u_inkStep), cov*fade);
+  }
+  return col;
+}`
+},
 };
