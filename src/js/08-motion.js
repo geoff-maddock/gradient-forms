@@ -596,6 +596,14 @@ const MOTION_DEFS = {
     'Sheen pulse | p.sheen sin 2 .3',
     'Sway | p.angle sin 1 .15',
   ],
+  drops:[
+    'Size breathe | p.size sin 2 .008',
+    'Colour drift | p.offset ramp 1 1',
+    'Kick | m.zoom kick 4 .03',
+    'Stretch pulse | p.stretch sin 2 .4',
+    'Gloss pulse | p.gloss sin 2 .3',
+    'Wander focus | p.focusX sin 1 .15; p.focusY sin 2 .1',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

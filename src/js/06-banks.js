@@ -497,6 +497,13 @@ const VARIANTS = {
     {n:'Triple streamers', p:{ribbons:3, width:.07, size:.7, sizeStep:-.15, wave:.045, waves:4, roll:2, twists:4, spread:1.0472, ribbonStep:.1667, sheenPos:.8333}, pal:['#ff4fa3','#ffd23f','#3fd0ff','#7b2cff','#2bd96b','#ffffff'], bg:'clear'},
     {n:'Twisting eight', p:{path:1, size:.6, stretch:1.45, width:.16, twists:5, roll:-1, wave:.02, gloss:.9}, pal:['#2bd96b','#0b3d22','#c6ff7a','#e8fff0','#0fd1c9','#06110b']},
   ],
+  drops:[
+    {n:'Seed swirl', p:{mode:1, size:.035, stretch:1.6, seeds:28, arms:2, turns:1.4, slide:3, dropStep:0, gloss:.5, shade:.55}, pal:['#3b2416','#5a3a1e','#1a120c','#c9a46a','#f3e6c8','#0e0906'], bg:'warm'},
+    {n:'Blood splatter', p:{mode:2, bursts:3, droplets:16, reach:.42, splash:.6, size:.04, stretch:1.6, hold:.7, dropStep:0, gloss:.8}, pal:['#b3001b','#7a0012','#e0303f','#ff6f7d','#3a0008','#ffd0d4'], bg:'white'},
+    {n:'Beat bursts', p:{mode:2, onBeat:1, beats:4, bursts:4, droplets:12, reach:.35, splash:.45, pop:14, hold:.35, spread:.6, dropStep:.1667, size:.035}, pal:['#ff2fd0','#3bf7ff','#f9ff4a','#7b2cff','#2bd96b','#ffffff'], bg:'clear'},
+    {n:'Ink rain', p:{rows:3, rowGap:.55, cols:18, size:.03, stretch:1.8, falls:2, swell:.6, dropStep:.1667, colJitter:.5}, pal:['#1d2b6b','#2f4fbf','#5c7fff','#a9bcff','#0b1033','#e8eeff'], bg:'white'},
+    {n:'Gold seed spiral', p:{mode:1, arms:3, seeds:20, turns:.9, inner:.18, outer:.95, taper:.25, slide:-2, spin:1, wobble:.05, size:.04, dropStep:.1667, gloss:1}, pal:['#ffd23f','#ff9f1c','#ffe9a8','#c77d0a','#fff6d6','#7a4a00'], bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

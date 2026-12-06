@@ -3183,6 +3183,106 @@ section('ribbons');
   ok(/Wave swell \| p\.wave sin 1/.test(mo) && /Width breathe \| p\.width sin 2/.test(mo), 'motion sets swell the wave and breathe the width, whole cycles per loop');
 }
 
+section('drops & splatter');
+{
+  const sc = R.SCENES.drops, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks');
+  for (const id of ['mode', 'focusX', 'focusY', 'size', 'stretch', 'sizeVar', 'cols', 'rows', 'rowGap', 'hangY', 'falls', 'swell', 'colJitter', 'seeds', 'arms', 'turns', 'inner', 'outer', 'taper', 'slide', 'spin', 'wobble', 'wobbleWaves', 'bursts', 'spread', 'droplets', 'reach', 'splash', 'rate', 'pop', 'hold', 'onBeat', 'beats', 'gloss', 'shade', 'lineW', 'dropPos', 'dropStep']) ok(!!P(id), `has a ${id} control`);
+  ok(/hanging · seed stream · splatter/.test(P('mode')[1]) && P('mode')[3] === 2, 'three behaviours: hanging, seed stream, splatter');
+  ok(P('onBeat')[6] === 'bool' && sc.groups.onBeat === 'Beat' && sc.groups.beats === 'Beat', 'a Beat option fires the bursts on kicks');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') < g.indexOf('if(md < .5)'), 'pixel width taken once, before the behaviours branch');
+  const Ts = g.match(/\bT\*[^,;)]*/g) || [];
+  ok(Ts.length === 1 && Ts[0] === 'T*floor(u_spin + .5', 'the stream turns whole turns per loop (no other free clock)');
+  ok(/float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/\bpal\(off \+ u_dropPos \+ /g) || []).length === 3 && (g.match(/\bpal\(/g) || []).length === 3, 'every colour comes from the palette, flowing whole turns');
+  ok(/vec2 F = vec2\(u_focusX\*asp, u_focusY\);/.test(g) && /vec2 c = F \+ rho\*er/.test(g) && /vec2 cB = F \+ rad\*/.test(g), 'the stream and the bursts centre on the shared focal point');
+  // the teardrop, ported: an exact distance (checked against the outline sampled densely)
+  const tear = (x, y, r, h) => {
+    x = Math.abs(x); const s = r / h, c = Math.sqrt(1 - s * s), vx = x, vy = y - h, t = vx * s - vy * c;
+    if (t < 0) return Math.hypot(vx, vy);
+    if (t > h * c) return Math.hypot(x, y) - r;
+    return vx * c + vy * s;
+  };
+  ok(/float t = dot\(v, vec2\(s, -c\)\);/.test(g) && /if\(t < 0\.\) return length\(v\);/.test(g) && /if\(t > h\*c\) return length\(q\) - r;/.test(g) && /return dot\(v, vec2\(c, s\)\);/.test(g), 'the shader\'s teardrop is the one modelled here');
+  let worst = 0, signOk = true;
+  for (const [r, h] of [[.05, .051], [.05, .115], [.03, .15], [.1, .5]]) {
+    const al = Math.asin(r / h), tp = [r * Math.cos(al), r * Math.sin(al)], outline = [];   // right tangent point (bulb centre at origin)
+    for (let i = 0; i <= 3000; i++) { const a = al - i / 3000 * (Math.PI + 2 * al); outline.push([r * Math.cos(a), r * Math.sin(a)]); }
+    for (let i = 0; i <= 3000; i++) { const u = i / 3000; outline.push([tp[0] * (1 - u), tp[1] + (h - tp[1]) * u]); }
+    const inside = (x, y) => Math.hypot(x, y) < r || (y > tp[1] && y < h && Math.abs(x) < tp[0] * (h - y) / (h - tp[1]));
+    for (let k = 0; k < 400; k++) {
+      const x = Math.sin(k * 12.9898) * 2 * h, y = (Math.sin(k * 78.233) * .5 + .2) * 3 * h, d = tear(x, y, r, h);
+      let best = Infinity; for (const [ox, oy] of outline) best = Math.min(best, Math.hypot(Math.abs(x) - ox, y - oy));
+      if (d > 0) worst = Math.max(worst, Math.abs(d - best) / r);
+      else if (-d > best + 1e-3 * r) signOk = false;   // inside it never overstates the distance to the edge
+      if (Math.abs(d) > 1e-3 * r && (d < 0) !== inside(x, y)) signOk = false;
+    }
+  }
+  ok(signOk && worst < 2e-3, `inside is negative and never overstated; outside, the teardrop distance is exact, so edges antialias evenly (worst ${worst.toExponential(1)} of the size)`);
+  ok(tear(0, 0, .05, .1) === -.05 && tear(0, .1, .05, .1) === 0 && tear(.05, 0, .05, .1) > -1e-12 && tear(0, .2, .05, .1) > 0, 'centre inside by the radius, tip and rim on the outline, beyond the tip outside');
+  ok(/h = r\*\(1\.001 \+ u_stretch/.test(g) && /r\*\(1\.001 \+ u_stretch\)/.test(g) && /R\*\(1\.001 \+ u_stretch\)/.test(g), 'the tip always sits beyond the bulb (h > r), so the cone is defined');
+  // hanging, ported: swell from nothing at the hang point, let go, fall clear of the frame
+  const hang = (ph, R, y0, sw, st) => {
+    if (ph < sw) { const u = ph / sw, r = R * Math.pow(u, .6), h = r * (1.001 + st * (.4 + .6 * u)); return {r, h, yc: y0 - h}; }
+    const tf = (ph - sw) / (1 - sw), h = R * (1.001 + st); return {r: R, h, yc: y0 - h - tf * tf * (y0 + 1.6 + h + 2 * R)};
+  };
+  ok(/if\(ph < u_swell\)\{ float u = ph\/u_swell; r = R\*pow\(u, \.6\); h = r\*\(1\.001 \+ u_stretch\*\(\.4 \+ \.6\*u\)\); yc = y0 - h; \}/.test(g)
+    && /else \{ float tf = \(ph - u_swell\)\/\(1\. - u_swell\); r = R; h = R\*\(1\.001 \+ u_stretch\); yc = y0 - h - tf\*tf\*\(y0 \+ 1\.6 \+ h \+ 2\.\*R\); \}/.test(g), 'the shader\'s hanging drop is the one modelled here');
+  ok(/float ph = fract\(uPhase\*fl \+ hash11\(hs \+ 4\.1\)\)/.test(g), 'each drop falls a whole number of times per loop');
+  let jump = 0, clear = true, born = true;
+  for (const R of [.005, .045, .15]) for (const y0 of [.4, 1, 1.2]) for (const sw of [.2, .7, .95]) for (const st of [0, 1.3, 4]) {
+    const a = hang(sw - 1e-7, R, y0, sw, st), b = hang(sw, R, y0, sw, st);
+    jump = Math.max(jump, Math.abs(a.r - b.r), Math.abs(a.h - b.h), Math.abs(a.yc - b.yc));
+    const e = hang(1 - 1e-9, R, y0, sw, st); if (e.yc + e.h > -1.5) clear = false;   // the tip is out of the frame (with room for zoom)
+    if (hang(0, R, y0, sw, st).r !== 0) born = false;
+  }
+  ok(jump < 1e-5, 'letting go is smooth: size, tip and height carry straight from swelling into falling');
+  ok(clear && born, 'a drop has fallen out of the frame before the next appears, and the next starts from nothing: the loop is seamless');
+  ok(/float R = min\(u_size\*\(1\. - u_sizeVar\*hash11\(hs \+ 2\.7\)\), cw\);/.test(g) && /u_colJitter\*cw\*\.3\*/.test(g) && /for\(int jj = -1; jj <= 1; jj\+\+\)/.test(g)
+    && .3 + 1 - .5 < 1, 'a drop is at most a column wide and jitters under a third of one, so it never reaches past the next column (only three are checked)');
+  // seed stream, ported: whole spacings per loop, fading in and out at the ends
+  const seeds = (uPhase, N, sl) => Array.from({length: N}, (_, m) => { const s = (((m + uPhase * sl) / N) % 1 + 1) % 1; return s; });
+  ok(/float s = fract\(\(fm \+ uPhase\*sl\)\/N\);/.test(g), 'the shader\'s seed positions are the ones modelled here');
+  let setErr = 0;
+  for (const N of [4, 24, 48]) for (let sl = -8; sl <= 8; sl++) {
+    const A = seeds(0, N, sl).sort((x, y) => x - y), B2 = seeds(1, N, sl).sort((x, y) => x - y);
+    setErr = Math.max(setErr, ...A.map((v, i) => Math.min(Math.abs(v - B2[i]), 1 - Math.abs(v - B2[i]))));
+  }
+  ok(setErr < 1e-9, 'after one loop every seed sits where another started: the stream is seamless');
+  const ss = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+  const env = s => ss(0, .06, s) * (1 - ss(.94, 1, s));
+  ok(/\*smoothstep\(0\., \.06, s\)\*\(1\. - smoothstep\(\.94, 1\., s\)\)/.test(g) && env(0) === 0 && env(1) === 0 && env(.5) === 1, 'a seed shrinks to nothing at both ends of the stream, so wrapping round never pops');
+  ok(/col = dsDrop\(col, p, c, -dir\*dirn,/.test(g), 'seeds point their tips back along the way they slide');
+  // splatter: each burst starts from nothing, fades to nothing, and restarts at a site keyed by its cycle
+  const burst = (uPhase, b, RT, beat, beats) => {
+    const cyc = beat ? uPhase * beats : uPhase * RT + ((Math.sin(b * 3.1 + .4) * 43758.5453) % 1 + 1) % 1, ph = cyc - Math.floor(cyc);
+    return {ph, key: beat ? Math.floor(cyc) : Math.floor(cyc) % RT};
+  };
+  ok(/float cyc = u_onBeat > \.5 \? uPhase\*floor\(u_beats \+ \.5\) : uPhase\*RT \+ hash11\(b\*3\.1 \+ \.4\);/.test(g) && /key = u_onBeat > \.5 \? floor\(cyc\) : mod\(floor\(cyc\), RT\);/.test(g), 'the shader\'s burst clock is the one modelled here');
+  let keyOk = true;
+  for (let RT = 1; RT <= 4; RT++) for (let b = 0; b < 6; b++) { const a = burst(0, b, RT, false), z = burst(1 - 1e-9, b, RT, false), w = burst(1, b, RT, false); if (w.key !== a.key || Math.abs(w.ph - a.ph) > 1e-9 || z.key < 0 || z.key >= RT) keyOk = false; }
+  for (let beats = 1; beats <= 32; beats++) { const z = burst(1 - 1e-9, 0, 1, true, beats); if (burst(0, 0, 1, true, beats).key !== 0 || z.key !== beats - 1) keyOk = false; }
+  ok(keyOk, 'after one loop each burst is back at the same site and moment (on the beat: one burst per beat, sites cycling)');
+  const pop = 8, hold = .6, grow = ph => 1 - Math.exp(-2 * ph * pop), fade = ph => 1 - ss(hold, 1, ph), e = ph => 1 - Math.exp(-ph * pop);
+  ok(/float e = 1\. - exp\(-ph\*u_pop\), grow = 1\. - exp\(-2\.\*ph\*u_pop\), fade = 1\. - smoothstep\(u_hold, 1\., ph\);/.test(g) && grow(0) === 0 && e(0) === 0 && fade(1) === 0 && fade(0) === 1,
+    'a burst starts with no splash and no droplets and has faded away when it restarts');
+  ok(/rr = u_splash\*RF\*\.35\*sqrt\(e\)\*/.test(g) && /\*grow\*\(1\. - \.55\*spray\)/.test(g) && /, base, fade, px\);\n      \}/.test(g), 'the splash and every droplet scale with the burst and share its fade');
+  ok(/if\(length\(q\) > RF\*1\.3 \+ u_size\*\(2\. \+ u_stretch\) \+ px\) continue;/.test(g) && 1.25 * 1 < 1.3 && .35 * 1.34 < 1.3, 'the skip radius covers the furthest spray dot and the widest splash');
+  ok(/col = dsDrop\(col, p, cB \+ dir\*dist\*\(1\. \+ \.25\*spray\), -dir,/.test(g), 'droplets point their tips back at the splash they flew from');
+  // presets
+  const B = R.BANKS.drops, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.drops.length === 6, 'six presets and six motion sets');
+  ok(B.map(b => b.name).join() === 'Cream rain,Seed swirl,Blood splatter,Beat bursts,Ink rain,Gold seed spiral', 'the presets the issue asks for (cream rain, seed swirl, blood splatter, beat bursts) and two more');
+  ok(sc.params.every(d => d[0] in base.p), 'the base preset sets every control, so the variants inherit them all');
+  ok([0, 1, 2].every(k => B.some(b => b.p.mode === k)) && B.some(b => b.p.onBeat === 1), 'between them the presets show all three behaviours and the beat bursts');
+  const blood = B.find(b => b.name === 'Blood splatter'), hx = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  { const [r, gg, bb] = hx(blood.pal.stops[Math.round(blood.p.dropPos * 6) % 6]); ok(r > 150 && gg < 40 && bb < 60, 'blood splatter is red'); }
+  ok(B.filter(b => b.bg.mode === 2).length >= 2, 'presets on clear grounds, ready to stack');
+  const flat = x => [0, 1, 2, 3, 4, 5].some(k => Math.abs(x - k / 6) < 1e-3);
+  ok(B.every(b => flat(b.p.dropPos) && flat(Math.abs(b.p.dropStep))), 'drop colours (and the step per row, arm or burst) land exactly on palette stops: flat colours');
+  ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
+}
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

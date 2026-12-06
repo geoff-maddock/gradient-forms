@@ -419,4 +419,12 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#121212','#2b2b33','#d4202f','#3fd0ff','#f2c94c','#1d3fbf']},
   bg:{mode:0,c0:'#f1e6cf',c1:'#c9b79a',shift:0,cycles:0}},
+ {name:'Cream rain', scene:'drops',
+  p:{mode:0,focusX:0,focusY:0,size:.045,stretch:1.3,sizeVar:.35,cols:12,rows:1,rowGap:.45,hangY:1,falls:1,swell:.7,colJitter:.3,
+     seeds:24,arms:2,turns:1.25,inner:.12,outer:.85,taper:.35,slide:2,spin:0,wobble:.03,wobbleWaves:3,
+     bursts:3,spread:.55,droplets:14,reach:.38,splash:.5,rate:1,pop:8,hold:.6,onBeat:0,beats:4,
+     gloss:.7,shade:.45,lineW:.0015,dropPos:0,dropStep:.1667,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#f3e6c8','#e8d2a6','#fff8e8','#c9a46a','#7a5c3a','#2a1d14']},
+  bg:{mode:0,c0:'#1b2140',c1:'#0a0d1c',shift:0,cycles:0}},
 ];
