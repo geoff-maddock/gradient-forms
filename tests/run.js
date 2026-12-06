@@ -3030,6 +3030,75 @@ section('image cut-out');
   ok(!/p\.(bob|sway|breathe|spin)\b/.test(R.MOTION_DEFS.cutout.join('\n')), 'motion sets move the placement, never the motion amounts themselves');
 }
 
+section('drip curtain');
+{
+  const sc = R.SCENES.dripCurtain, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D backdrop over an optional (transparent) background');
+  for (const id of ['streaks', 'stretch', 'texture', 'cover', 'shimmer', 'shimmerCycles', 'focusX', 'focusY', 'dripCols', 'runs', 'perCol', 'runLen', 'runW', 'wobble', 'speed', 'speedVar', 'glow', 'glowW', 'stain', 'patches', 'grainPlace', 'patchSize', 'patchRing', 'patchSoft', 'patchRough', 'band', 'grainAngle', 'grainRing', 'wave', 'waveFreq', 'warp', 'grainCycles', 'grainLine', 'curtainPos', 'curtainSpan', 'runPos', 'runStep', 'grainPos', 'grainLinePos']) ok(!!P(id), `has a ${id} control`);
+  ok(/corners · around focus · scattered/.test(P('grainPlace')[1]) && P('grainPlace')[3] === 2, 'grain patches in the corners, round the focus or scattered');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1 && /fwidth\(vec3\(p, gf\)\)/.test(g) && g.indexOf('fwidth') < g.indexOf('for(') && g.indexOf('fwidth') < g.indexOf('if('), 'one derivative call, before any loop or branch, covering both the pixel and the grain field');
+  // seamless: the only clocks are whole grain-wave cycles and a shimmer circling whole turns; runs slide whole cells
+  const Ts = g.match(/\bT\*[^,;)]*/g) || [];
+  ok(Ts.length === 3 && Ts.filter(t => t === 'T*floor(u_grainCycles + .5').length === 1 && Ts.filter(t => t === 'T*floor(u_shimmerCycles + .5').length === 2, 'grain waves travel whole cycles and the shimmer circles back (no other clock)');
+  ok(/vec3 sh = vec3\(0\., sin\(T\*floor\(u_shimmerCycles \+ \.5\)\), cos\(T\*floor\(u_shimmerCycles \+ \.5\)\)\)\*u_shimmer;/.test(g), 'the shimmer walks a circle through the noise, back where it started each loop');
+  ok(/float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/pal\(off \+ /g) || []).length === 4 && (g.match(/\bpal\(/g) || []).length === 4, 'every colour comes from the palette, flowing whole turns');
+  ok(/vec2 F = vec2\(u_focusX\*asp, u_focusY\);/.test(g) && /c = F \+ vec2\(cos\(a\), sin\(a\)\)\*u_patchRing/.test(g) && /length\(\(w - F\)\*vec2\(1\., 1\.6\)\)/.test(g), 'the shared focal point places the ring of patches and centres the grain rings');
+  // runs, modelled: the cells tile the column, and a run slides a whole number of them per loop
+  ok(/Pd = 2\.\/floor\(u_perCol \+ \.5\)/.test(g), 'a column is cut into cells that tile the frame height');
+  for (let pc = 1; pc <= 6; pc++) ok(Math.abs(pc * (2 / pc) - 2) < 1e-12, `${pc} runs per column: the cells add up to the frame height`);
+  ok(/float spd = S \+ floor\(hash11\(ci\*2\.93 \+ 1\.1\)\*\(SV \+ 1\.\)\)\*sign\(S\);/.test(g) && /float ly = mod\(p\.y \+ 1\. \+ uPhase\*spd\*Pd \+ hash11\(ci\*5\.17 \+ \.7\)\*Pd, Pd\);/.test(g), 'each column slides its runs by a whole number of cells per loop');
+  const mod = (a, b) => a - b * Math.floor(a / b);
+  let worst = 0, frozen = true;
+  for (let S = 0; S <= 6; S++) for (let SV = 0; SV <= 3; SV++) for (const h of [0, .2, .49, .5, .77, .999]) for (const pc of [1, 2, 5]) {
+    const Pd = 2 / pc, spd = S + Math.floor(h * (SV + 1)) * Math.sign(S);
+    if (!Number.isInteger(spd)) worst = 1;
+    if (S === 0 && spd !== 0) frozen = false;
+    for (const y of [-1, -.37, 0, .61, .999]) { const ly = ph => mod(y + 1 + ph * spd * Pd + .3 * Pd, Pd), dd = Math.abs(ly(1) - ly(0)); worst = Math.max(worst, Math.min(dd, Pd - dd)); }
+  }
+  ok(worst < 1e-9, `every run is back where it started at the end of the loop (worst gap ${worst.toExponential(1)})`);
+  ok(frozen, 'a speed of 0 holds every run still, whatever the variety');
+  // the run's shape, ported: a round head at the leading edge, a tail tapering up from it, fitting its cell
+  const dcRun = (x, y, L, rw) => { const head = Math.hypot(x, y - rw) - rw, t = Math.min(Math.max((y - rw) / (L - rw), 0), 1), cy = Math.min(Math.max(y, rw), L), tail = Math.hypot(x, y - cy) - (rw * .72 + (rw * .18 - rw * .72) * t); return Math.min(head, tail); };
+  ok(/float head = length\(vec2\(q\.x, q\.y - rw\)\) - rw;/.test(g) && /mix\(rw\*\.72, rw\*\.18, t\)/.test(g), 'the shader draws the head and tail this model ports');
+  const rw = .05, L = .4;
+  ok(Math.abs(dcRun(0, 0, L, rw)) < 1e-12 && Math.abs(dcRun(0, rw, L, rw) + rw) < 1e-12, 'the head\'s bottom is the run\'s leading edge');
+  ok(Math.abs(dcRun(0, L + rw * .18, L, rw)) < 1e-12 && dcRun(0, L + rw * .2, L, rw) > 0, 'the tail ends a hair past its length');
+  ok(dcRun(rw * .71, rw * 1.5, L, rw) < 0 && dcRun(rw * .3, L * .95, L, rw) > 0, 'the tail is widest by the head and tapers toward its tip');
+  ok(/rw = min\(u_runW\*cw, \.4\*Pd\), L = min\(max\(u_runLen\*Pd, 2\.2\*rw\), Pd - \.2\*rw\)/.test(g), 'the run is capped to fit its cell');
+  let fits = true;
+  for (const Pd of [2 / 6, 1, 2]) for (const cw of [.03, .2, 1.78]) for (const rl of [P('runLen')[2], .45, P('runLen')[3]]) for (const rws of [P('runW')[2], P('runW')[3]]) {
+    const w = Math.min(rws * cw, .4 * Pd), Lc = Math.min(Math.max(rl * Pd, 2.2 * w), Pd - .2 * w);
+    if (Lc + w * .18 > Pd + 1e-12 || Lc < 2 * w - 1e-12) fits = false;
+  }
+  ok(fits, 'at every slider extreme the run (head and tail) fits inside its cell, so looking one cell up finds all of it');
+  ok(/min\(dcRun\(vec2\(x, ly\), L, rw\), dcRun\(vec2\(x, ly - Pd\), L, rw\)\)/.test(g), 'the glow under a head that crosses into the cell below is found too');
+  // neighbouring columns: a run's glow fades out before the next-but-one column replaces it in the search
+  ok(/for\(int jj = -1; jj <= 1; jj\+\+\)/.test(g) && /float reach = 1\. - smoothstep\(cw, 1\.5\*cw, abs\(p\.x - \(ci \+ \.5\)\*cw \+ asp\)\);/.test(g) && /\*reach;\n/.test(g), 'runs in the columns either side are looked at, their glow fading to nothing by the edge of the search');
+  const ss = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+  ok(1 - ss(1, 1.5, 1.5) === 0 && 1 - ss(1, 1.5, 1) === 1, 'the glow is whole within a column of its own and gone by one and a half (no seam)');
+  ok(P('runW')[3] + .25 * P('wobble')[3] < 1, 'even the widest, most wobbly run stays inside its own column and the neighbours searched');
+  // wood grain: the marbling wave comb, shown in soft patches
+  ok(/vec2 w = p - D\*u_wave\*sin\(u_waveFreq\*PI\*dot\(p, Nn\) \+ T\*floor\(u_grainCycles \+ \.5\)\);/.test(g), 'the grain is bent by a wave comb that slides along the grain, waving across it');
+  ok(/1\. - smoothstep\(1\. - u_patchSoft, 1\., d\)/.test(g) && !/smoothstep\(1\., 1\. - /.test(g), 'patch edges fade with smoothstep\'s edges in order (reversed edges are undefined in GLSL)');
+  ok(/const vec2 DC_CORNER\[6\]/.test(g) && /DC_CORNER\[i\]\*vec2\(asp, 1\.\)\*\.92/.test(g), 'corner patches sit in the four corners, then the side middles');
+  ok(/float fine = smoothstep\(\.6, \.2, gw\)/.test(g) && /\*fine;/.test(g), 'grain finer than a pixel settles to its average instead of shimmering');
+  ok(/vec3 col = mix\(background\(gl_FragCoord\.xy\/uRes\), cur, u_cover\);/.test(g) && P('cover')[2] === 0, 'the curtain can be lifted to leave only the runs and grain over a clear ground');
+  // presets
+  const B = R.BANKS.dripCurtain, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.dripCurtain.length === 6, 'six presets and six motion sets');
+  ok(B.map(b => b.name).join() === 'Night curtain,Neon drizzle,Wood-grain corners,Pale wash,Grain halo,Clear drips', 'the presets the issue asks for (night curtain, neon drizzle, wood-grain corners, pale wash) and two more');
+  ok(sc.params.every(d => d[0] in base.p), 'the base preset sets every control, so the variants inherit them all');
+  ok([0, 1, 2].every(k => B.some(b => b.p.grainPlace === k)) && B.some(b => b.p.patches === 0) && B.some(b => b.p.grainRing === 1), 'between them the presets show every patch placement, rings, and no grain at all');
+  ok(B.some(b => b.bg.mode === 2 && b.p.cover === 0), 'one preset is runs alone on a clear ground, ready to stack');
+  const flat = x => [0, 1, 2, 3, 4, 5].some(k => Math.abs(x - k / 6) < 1e-3);
+  ok(B.every(b => flat(b.p.curtainPos) && flat(b.p.curtainSpan) && flat(b.p.runPos) && flat(Math.abs(b.p.runStep)) && flat(b.p.grainPos) && flat(b.p.grainLinePos)), 'curtain, run and grain colours land exactly on palette stops: flat colours');
+  ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
+  const mo = R.MOTION_DEFS.dripCurtain.join('\n');
+  ok(/Glow pulse \| p\.glow sin 2/.test(mo) && /Grain swell \| p\.wave sin 1/.test(mo), 'motion sets pulse the glow and swell the grain, whole cycles per loop');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
