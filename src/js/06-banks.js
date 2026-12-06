@@ -21,11 +21,13 @@ const PALS = {
   blood:['#120004','#8a0010','#ff1e3c','#ffc2cc'],
   royal:['#14004d','#5a2dff','#ffd400','#ffffff','#a000ff'],
   retro:['#ef476f','#ffd166','#06d6a0','#118ab2','#073b4c'],
+  // pop-surreal (Roadmap 3): deep indigo, teal, moss, hot pink, blood red, cyan, cream; stop k sits at k/7
+  popSurreal:['#1b1457','#0f8b8d','#5d7a2c','#ff2e93','#a3001b','#2ee6f0','#f6ecd2'],
 };
 /* Gradient presets for the Colour section's picker, by family: [name, stops]. The gradient is
    cyclic, so the last stop blends back into the first (duotones go there and back). */
 const GRADIENT_SETS = [
-  ['Vivid', [['Neon', PALS.neon], ['Acid', PALS.acid], ['Vapor', PALS.vapor], ['Retro', PALS.retro], ['Royal', PALS.royal], ['RGB', PALS.rgb],
+  ['Vivid', [['Neon', PALS.neon], ['Acid', PALS.acid], ['Vapor', PALS.vapor], ['Retro', PALS.retro], ['Pop surreal', PALS.popSurreal], ['Royal', PALS.royal], ['RGB', PALS.rgb],
     ['Hyper', ['#ff006e','#8338ec','#3a86ff','#06d6a0']], ['Electric', ['#00f5ff','#7b2ff7','#f107a3']]]],
   ['Warm', [['Sunset', PALS.sunset], ['Ember', PALS.ember], ['Gold', PALS.gold], ['Copper', PALS.copper], ['Blood', PALS.blood],
     ['Magma', ['#000004','#3b0f70','#8c2981','#de4968','#fe9f6d','#fcfdbf']], ['Peach', ['#ffcdb2','#ffb4a2','#e5989b','#b5838d','#6d6875']],
