@@ -5983,4 +5983,141 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+gems: {
+  name:'Gems', kind:'2d', bg:true,
+  params:[
+    ['focusX','Focus X',-1,1,.005,0], ['focusY','Focus Y',-1,1,.005,0],
+    ['count','Crystals',0,12,1,7,I], ['shape','Crystal: bipyramid · shard · mixed',0,2,1,2,I], ['facets','Facets around',3,8,1,6,I],
+    ['size','Crystal size',.02,.4,.001,.13], ['sizeVar','Size variety',0,1,.01,.4], ['elong','Crystal length (× width)',1,5,.01,2.6],
+    ['place','Placement: upper third · round the focus · scattered · rain',0,3,1,0,I], ['ring','Ring radius (round the focus)',.1,1.5,.005,.6],
+    ['lean','Lean',0,1.5708,.005,.5], ['tiltX','Tilt toward you',0,1.2,.005,.35],
+    ['turns','Crystal turns / loop',0,4,1,1,I], ['bob','Bob',0,.1,.001,.02], ['bobCycles','Bobs / loop',1,4,1,1,I], ['rainFalls','Rain: falls / loop',1,4,1,1,I],
+    ['poly','Polyhedron: none · icosahedron · dodecahedron',0,2,1,0,I], ['polySize','Polyhedron size',.05,.9,.005,.3],
+    ['polyLift','Polyhedron height above the focus',-1,1,.005,.45], ['polyTilt','Polyhedron axis tilt',0,1.5708,.005,.45],
+    ['polyTurns','Polyhedron turns / loop',-3,3,1,1,I], ['tumble','Polyhedron tumbles / loop',-2,2,1,0,I],
+    ['gloss','Gloss',0,2,.01,.8], ['inner','Inner glow (thick parts)',0,1,.01,.35], ['lineW','Facet line width',0,.01,.0005,.0015],
+    ['glow','Crystal edge glow',0,2,.01,.3], ['polyGlow','Polyhedron edge glow',0,3,.01,1.2], ['glowW','Glow width',.002,.08,.001,.015],
+    ['polyDark','Polyhedron face darkness',0,1,.01,.85],
+    ['crystalPos','Crystal colour (palette pos)',0,1,.005,0], ['crystalStep','Colour step per crystal',-.5,.5,.005,.1667],
+    ['rimPos','Rim light colour (palette pos)',0,1,.005,.5], ['glowPos','Crystal line colour (palette pos)',0,1,.005,.3333],
+    ['polyPos','Polyhedron face colour (palette pos)',0,1,.005,.8333], ['edgePos','Polyhedron edge colour (palette pos)',0,1,.005,.5],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{focusX:'Layout', focusY:'Layout', count:'Layout', shape:'Shape', facets:'Shape', size:'Shape', sizeVar:'Shape', elong:'Shape',
+    place:'Layout', ring:'Layout', lean:'Layout', tiltX:'Layout', turns:'Animation', bob:'Animation', bobCycles:'Animation', rainFalls:'Animation',
+    poly:'Shape', polySize:'Layout', polyLift:'Layout', polyTilt:'Layout', polyTurns:'Animation', tumble:'Animation',
+    gloss:'Glow & effects', inner:'Glow & effects', lineW:'Glow & effects', glow:'Glow & effects', polyGlow:'Glow & effects', glowW:'Glow & effects',
+    polyDark:'Colour & shading', crystalPos:'Colour & shading', crystalStep:'Colour & shading', rimPos:'Colour & shading', glowPos:'Colour & shading',
+    polyPos:'Colour & shading', edgePos:'Colour & shading'},
+  glsl: `
+// Gems: floating faceted crystals and a dark polyhedron with glowing edges.
+//   Every gem is a convex solid cut by flat face planes: a crystal's faces turn round its axis between
+//   the knots of its profile (a bipyramid, or a shard: a prism with a long point and a short one), the
+//   icosahedron's faces look along the dodecahedron's vertices and the dodecahedron's along the
+//   icosahedron's. A straight ray toward the viewer enters at the nearest front-facing plane and leaves at
+//   the farthest back-facing one; it misses when they cross, and the gap over its slope is the distance to
+//   the outline. On the face hit, the distance to the nearest other plane (across the face) finds the
+//   facet edges. Facets are flat-shaded from fixed lights.
+// Seamless: crystals turn and bob whole cycles, rain falls whole spans, the polyhedron turns and tumbles
+// whole turns, and colour flows whole palette turns.
+const vec3 GM_ICO[12] = vec3[12](vec3(0., .525731, .850651), vec3(.525731, .850651, 0.), vec3(.850651, 0., .525731), vec3(0., .525731, -.850651), vec3(.525731, -.850651, 0.), vec3(-.850651, 0., .525731), vec3(0., -.525731, .850651), vec3(-.525731, .850651, 0.), vec3(.850651, 0., -.525731), vec3(0., -.525731, -.850651), vec3(-.525731, -.850651, 0.), vec3(-.850651, 0., -.525731));
+const vec3 GM_DOD[20] = vec3[20](vec3(.57735, .57735, .57735), vec3(.57735, .57735, -.57735), vec3(.57735, -.57735, .57735), vec3(.57735, -.57735, -.57735), vec3(-.57735, .57735, .57735), vec3(-.57735, .57735, -.57735), vec3(-.57735, -.57735, .57735), vec3(-.57735, -.57735, -.57735), vec3(0., .356822, .934172), vec3(.356822, .934172, 0.), vec3(.934172, 0., .356822), vec3(0., .356822, -.934172), vec3(.356822, -.934172, 0.), vec3(-.934172, 0., .356822), vec3(0., -.356822, .934172), vec3(-.356822, .934172, 0.), vec3(.934172, 0., -.356822), vec3(0., -.356822, -.934172), vec3(-.356822, -.934172, 0.), vec3(-.934172, 0., -.356822));
+float gmOff;
+mat3 gmRx(float a){ float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
+mat3 gmRy(float a){ float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
+mat3 gmRz(float a){ float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
+// face plane i (n·x = d) of a gem: kind 0 bipyramid, 1 shard (L long, rho wide), 2 icosahedron, 3 dodecahedron (L the circumradius)
+float gmPlane(float kind, float nf, int i, float L, float rho, out vec3 n){
+  if(kind > 2.5){ n = GM_ICO[i]; return .7946545*L; }
+  if(kind > 1.5){ n = GM_DOD[i]; return .7946545*L; }
+  float j = floor(float(i)/nf), k = float(i) - j*nf, m = TAU*(k + .5)/nf, c = cos(PI/nf);
+  vec2 A, B;                                       // profile knots: (height, radius)
+  if(kind < .5){ A = j < .5 ? vec2(-.4*L, 0.) : vec2(0., rho); B = j < .5 ? vec2(0., rho) : vec2(.6*L, 0.); }
+  else { A = j < .5 ? vec2(-.3*L, 0.) : j < 1.5 ? vec2(-.18*L, rho) : vec2(.32*L, rho); B = j < .5 ? vec2(-.18*L, rho) : j < 1.5 ? vec2(.32*L, rho) : vec2(.5*L, 0.); }
+  float dv = B.x - A.x, dr = (B.y - A.y)*c, ln = length(vec2(dv, dr));   // a face sits cos(pi/n) in from its ring's corners
+  n = vec3(cos(m)*dv, -dr, sin(m)*dv)/ln;
+  return (dv*A.y*c - dr*A.x)/ln;
+}
+vec3 gmGem(vec3 col, vec2 q, mat3 M, float kind, float nf, float L, float rho, vec3 base, vec3 lc, float glow, float px){
+  int NP = kind < .5 ? int(2.*nf) : kind < 1.5 ? int(3.*nf) : kind < 2.5 ? 20 : 12;
+  float zf = 1e9, zb = -1e9, zs[24]; vec2 gr[24]; bool fr[24]; vec3 nF = vec3(0., 0., 1.); int fi = -1;
+  for(int i = 0; i < 24; i++){                     // the ray (q, z) toward the viewer: inside every plane between zb and zf
+    if(i >= NP) break;
+    vec3 n; float d = gmPlane(kind, nf, i, L, rho, n); n = M*n;
+    float nz = n.z >= 0. ? max(n.z, 1e-4) : min(n.z, -1e-4);
+    zs[i] = (d - dot(n.xy, q))/nz; gr[i] = -n.xy/nz; fr[i] = n.z >= 0.;   // where the ray crosses the plane, and how that moves across the screen
+    if(n.z >= 0.){ if(zs[i] < zf){ zf = zs[i]; nF = n; fi = i; } } else zb = max(zb, zs[i]);
+  }
+  float ds = -1e9;                                 // each front/back pair bounds the outline by a line: the farthest is the distance to it
+  for(int f = 0; f < 24; f++){
+    if(f >= NP) break;
+    if(!fr[f]) continue;
+    for(int b = 0; b < 24; b++){
+      if(b >= NP) break;
+      if(fr[b]) continue;
+      ds = max(ds, (zs[b] - zs[f])/max(length(gr[b] - gr[f]), 1e-6));
+    }
+  }
+  float g = zb - zf;
+  float e = max(ds, 0.);
+  if(ds < px){
+    vec3 P = vec3(q, zf); float ef = 1e9;
+    for(int i = 0; i < 24; i++){                   // across the face hit, the nearest other plane is the nearest facet edge
+      if(i >= NP) break;
+      if(i == fi) continue;
+      vec3 n; float d = gmPlane(kind, nf, i, L, rho, n); n = M*n;
+      float cn = dot(n, nF);
+      ef = min(ef, (d - dot(n, P))/sqrt(max(1. - cn*cn, 1e-6)));
+    }
+    vec3 L1 = normalize(vec3(-.5, .7, .6)), L2 = normalize(vec3(.75, -.3, .45));
+    float dif = max(dot(nF, L1), 0.), rim = max(dot(nF, L2), 0.), spec = pow(max(dot(reflect(-L1, nF), vec3(0., 0., 1.)), 0.), 24.);
+    vec3 fc;
+    if(kind < 1.5){
+      fc = base*(.28 + .85*dif) + pal(gmOff + u_rimPos)*.55*rim*rim + vec3(u_gloss*spec);
+      fc = mix(fc, lc, u_inner*.6*clamp(-g/(2.*rho), 0., 1.));                   // thicker crystal glows from inside
+    } else fc = base*(1. - u_polyDark)*(.35 + .65*dif) + vec3(u_gloss*.5*spec);
+    fc = mix(fc, lc, (1. - smoothstep(u_lineW, u_lineW + px, ef))*step(1e-4, u_lineW));
+    col = mix(col, fc, clamp(.5 - ds/px, 0., 1.));
+    if(ds < 0.) e = ef;
+  }
+  return col + lc*glow*exp(-e/u_glowW);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y, fit = min(1., asp); vec2 F = vec2(u_focusX*asp, u_focusY);
+  gmOff = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float reach = 6.*u_glowW + px;
+  // the polyhedron, behind the crystals
+  float pk = floor(u_poly + .5);
+  if(pk > .5){
+    float R = u_polySize*fit; vec2 c = F + vec2(0., u_polyLift);
+    if(length(p - c) < R + reach){
+      mat3 M = gmRx(u_polyTilt)*gmRy(T*floor(u_polyTurns + .5))*gmRx(T*floor(u_tumble + .5));
+      col = gmGem(col, p - c, M, pk + 1., 0., R, 0., pal(gmOff + u_polyPos), pal(gmOff + u_edgePos), u_polyGlow, px);
+    }
+  }
+  // crystals
+  float NC = floor(u_count + .5), sh = floor(u_shape + .5), nf = floor(u_facets + .5), pl = floor(u_place + .5);
+  vec3 lc = pal(gmOff + u_glowPos);
+  for(int ii = 0; ii < 12; ii++){
+    float i = float(ii); if(i >= NC) break;
+    float sz = u_size*fit*(1. - u_sizeVar*hash11(i*3.7 + .2)), L = sz*u_elong, rho = .5*sz, br = .6*L + rho;
+    float kind = sh < 1.5 ? sh : mod(i, 2.);
+    vec2 c = vec2(((i + .5)/NC*2. - 1. + (hash11(i*5.3 + .1) - .5)*.6/NC)*asp*.85, mix(.42, .85, hash11(i*2.9 + .6)));   // upper third
+    if(pl > .5 && pl < 1.5){ float a = TAU*i/NC + .5; c = F + vec2(cos(a), sin(a))*u_ring*fit; }
+    else if(pl > 1.5 && pl < 2.5) c = (vec2(hash11(i*4.1 + .3), hash11(i*6.7 + .9))*2. - 1.)*vec2(asp, 1.)*.8;
+    else if(pl > 2.5){                             // rain: falls whole spans, wrapping out of sight
+      float sp = 2. + 2.*(br + u_bob*fit + reach);
+      c.y = mod(hash11(i*8.3 + .5)*sp - uPhase*floor(u_rainFalls + .5)*sp, sp) - .5*sp;
+    }
+    c.y += u_bob*fit*sin(T*floor(u_bobCycles + .5) + i*2.1);
+    if(length(p - c) > br + reach) continue;
+    float spin = T*floor(u_turns + .5)*(hash11(i*9.1 + .4) < .5 ? -1. : 1.) + TAU*hash11(i*1.9 + .8);
+    mat3 M = gmRz(u_lean*(2.*hash11(i*7.7 + .3) - 1.))*gmRx(u_tiltX)*gmRy(spin);
+    col = gmGem(col, p - c, M, kind, nf, L, rho, pal(gmOff + u_crystalPos + i*u_crystalStep), lc, u_glow, px);
+  }
+  return col;
+}`
+},
 };

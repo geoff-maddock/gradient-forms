@@ -604,6 +604,14 @@ const MOTION_DEFS = {
     'Gloss pulse | p.gloss sin 2 .3',
     'Wander focus | p.focusX sin 1 .15; p.focusY sin 2 .1',
   ],
+  gems:[
+    'Bob swell | p.bob sin 1 .015',
+    'Colour drift | p.offset ramp 1 1',
+    'Kick | m.zoom kick 4 .03',
+    'Glow pulse | p.glow sin 2 .3; p.polyGlow sin 2 .6',
+    'Lean sway | p.lean sin 1 .2',
+    'Tilt rock | p.tiltX sin 1 .2',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',

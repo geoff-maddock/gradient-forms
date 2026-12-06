@@ -504,6 +504,13 @@ const VARIANTS = {
     {n:'Ink rain', p:{rows:3, rowGap:.55, cols:18, size:.03, stretch:1.8, falls:2, swell:.6, dropStep:.1667, colJitter:.5}, pal:['#1d2b6b','#2f4fbf','#5c7fff','#a9bcff','#0b1033','#e8eeff'], bg:'white'},
     {n:'Gold seed spiral', p:{mode:1, arms:3, seeds:20, turns:.9, inner:.18, outer:.95, taper:.25, slide:-2, spin:1, wobble:.05, size:.04, dropStep:.1667, gloss:1}, pal:['#ffd23f','#ff9f1c','#ffe9a8','#c77d0a','#fff6d6','#7a4a00'], bg:'clear'},
   ],
+  gems:[
+    {n:'Emerald cluster', p:{shape:0, count:9, place:1, ring:.42, size:.16, facets:8, elong:2.2, tiltX:.5, glow:.2}, pal:['#1fbf6a','#0b4d2c','#9dffc8','#ffd23f','#eafff2','#06140c']},
+    {n:'Dark icosahedron', p:{count:0, poly:1, polyPos:0, edgePos:.5, polySize:.45, polyLift:0, polyGlow:1.6, glowW:.02, polyDark:.9}, pal:['#0b0b12','#1a1a2a','#ff4fa3','#3bf7ff','#ffd23f','#000000'], bg:'clear'},
+    {n:'Crystal rain', p:{place:3, count:12, shape:1, size:.1, glowPos:.8333, sizeVar:.5, turns:2, lean:.25, crystalStep:.1667, glow:.4, bob:0}, pal:['#2fd8ff','#ff4fa3','#ffd23f','#7b2cff','#2bd96b','#ffffff'], bg:'clear'},
+    {n:'Dodecahedron crown', p:{poly:2, polySize:.24, polyLift:.5, polyTurns:-1, tumble:1, count:6, place:1, ring:.45, shape:0, size:.12, glow:.5, glowPos:.5, edgePos:.6667}, pal:['#7b2cff','#2a0b5a','#e0c3ff','#ffd23f','#fff3c4','#0c0420']},
+    {n:'Shard halo', p:{shape:2, place:1, count:12, ring:.7, facets:5, tiltX:.6, bob:.03, bobCycles:2, glow:.35, crystalStep:.1667, size:.11}, pal:['#ff4fa3','#3fd0ff','#ffd6e5','#7b2cff','#ffffff','#1a0b2e'], bg:'clear'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},
