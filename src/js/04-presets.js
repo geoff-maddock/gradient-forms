@@ -427,4 +427,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#f3e6c8','#e8d2a6','#fff8e8','#c9a46a','#7a5c3a','#2a1d14']},
   bg:{mode:0,c0:'#1b2140',c1:'#0a0d1c',shift:0,cycles:0}},
+ {name:'Cyan shards', scene:'gems',
+  p:{focusX:0,focusY:0,count:7,shape:1,facets:6,size:.13,sizeVar:.4,elong:2.6,place:0,ring:.6,lean:.5,tiltX:.35,turns:1,bob:.02,bobCycles:1,rainFalls:1,
+     poly:0,polySize:.3,polyLift:.45,polyTilt:.45,polyTurns:1,tumble:0,gloss:.8,inner:.35,lineW:.0015,glow:.3,polyGlow:1.2,glowW:.015,polyDark:.85,
+     crystalPos:0,crystalStep:0,rimPos:.5,glowPos:.6667,polyPos:.8333,edgePos:0,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#2fd8ff','#0b5f8a','#bff6ff','#7b2cff','#e9fbff','#0a1430']},
+  bg:{mode:0,c0:'#101a3a',c1:'#04070f',shift:0,cycles:0}},
 ];

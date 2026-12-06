@@ -3283,6 +3283,140 @@ section('drops & splatter');
   ok(B.every(b => flat(b.p.dropPos) && flat(Math.abs(b.p.dropStep))), 'drop colours (and the step per row, arm or burst) land exactly on palette stops: flat colours');
   ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
 }
+section('gems');
+{
+  const sc = R.SCENES.gems, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks');
+  for (const id of ['focusX', 'focusY', 'count', 'shape', 'facets', 'size', 'sizeVar', 'elong', 'place', 'ring', 'lean', 'tiltX', 'turns', 'bob', 'bobCycles', 'rainFalls', 'poly', 'polySize', 'polyLift', 'polyTilt', 'polyTurns', 'tumble', 'gloss', 'inner', 'lineW', 'glow', 'polyGlow', 'glowW', 'polyDark', 'crystalPos', 'crystalStep', 'rimPos', 'glowPos', 'polyPos', 'edgePos']) ok(!!P(id), `has a ${id} control`);
+  ok(/bipyramid · shard · mixed/.test(P('shape')[1]) && /none · icosahedron · dodecahedron/.test(P('poly')[1]) && P('facets')[2] === 3 && P('facets')[3] === 8, 'bipyramid and shard crystals (3–8 facets), and an icosahedron or dodecahedron');
+  ok(/upper third/.test(P('place')[1]) && P('place')[5] === 0 && /mix\(\.42, \.85, hash11/.test(g), 'crystals sit in the upper third by default');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
+  ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') > g.indexOf('vec3 image(') && g.indexOf('fwidth') < g.indexOf('if(pk > .5)'), 'pixel width taken once, before any branch');
+  const Ts = (g.match(/\bT\*[^,;)]*/g) || []).sort();
+  ok(Ts.join('|') === ['T*floor(u_bobCycles + .5', 'T*floor(u_polyTurns + .5', 'T*floor(u_tumble + .5', 'T*floor(u_turns + .5'].join('|'), 'crystals turn and bob, the polyhedron turns and tumbles, all whole cycles per loop (no other clock)');
+  ok(/gmOff = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(g) && (g.match(/\bpal\(gmOff \+ /g) || []).length === 5 && (g.match(/\bpal\(/g) || []).length === 5, 'every colour comes from the palette, flowing whole turns');
+  ok(/vec2 F = vec2\(u_focusX\*asp, u_focusY\);/.test(g) && /vec2 c = F \+ vec2\(0\., u_polyLift\);/.test(g) && /c = F \+ vec2\(cos\(a\), sin\(a\)\)\*u_ring\*fit;/.test(g), 'the polyhedron and the crystal ring sit on the shared focal point');
+  // geometry, ported
+  const vecs = name => [...g.match(new RegExp('const vec3 ' + name + '\\[\\d+\\] = vec3\\[\\d+\\]\\(([^;]*)\\);'))[1].matchAll(/vec3\(([^)]*)\)/g)].map(m => m[1].split(',').map(Number));
+  const ICO = vecs('GM_ICO'), DOD = vecs('GM_DOD');
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => a.map((v, i) => v - b[i]), len = a => Math.hypot(...a);
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const plane = (kind, nf, i, L, rho) => {
+    if (kind > 2.5) return [ICO[i], .7946545 * L];
+    if (kind > 1.5) return [DOD[i], .7946545 * L];
+    const j = Math.floor(i / nf), k = i - j * nf, m = 2 * Math.PI * (k + .5) / nf, c = Math.cos(Math.PI / nf);
+    const K = kind < .5 ? [[-.4 * L, 0], [0, rho], [.6 * L, 0]] : [[-.3 * L, 0], [-.18 * L, rho], [.32 * L, rho], [.5 * L, 0]], A = K[j], B = K[j + 1];
+    const dv = B[0] - A[0], dr = (B[1] - A[1]) * c, ln = Math.hypot(dv, dr);
+    return [[Math.cos(m) * dv / ln, -dr / ln, Math.sin(m) * dv / ln], (dv * A[1] * c - dr * A[0]) / ln];
+  };
+  ok(/if\(kind < \.5\)\{ A = j < \.5 \? vec2\(-\.4\*L, 0\.\) : vec2\(0\., rho\); B = j < \.5 \? vec2\(0\., rho\) : vec2\(\.6\*L, 0\.\); \}/.test(g)
+    && /else \{ A = j < \.5 \? vec2\(-\.3\*L, 0\.\) : j < 1\.5 \? vec2\(-\.18\*L, rho\) : vec2\(\.32\*L, rho\); B = j < \.5 \? vec2\(-\.18\*L, rho\) : j < 1\.5 \? vec2\(\.32\*L, rho\) : vec2\(\.5\*L, 0\.\); \}/.test(g)
+    && /n = vec3\(cos\(m\)\*dv, -dr, sin\(m\)\*dv\)\/ln;\n  return \(dv\*A\.y\*c - dr\*A\.x\)\/ln;/.test(g), 'the shader\'s crystal faces are the ones modelled here');
+  ok((g.match(/return \.7946545\*L; \}/g) || []).length === 2 && /m = TAU\*\(k \+ \.5\)\/nf, c = cos\(PI\/nf\);/.test(g), 'the shader\'s polyhedron inradius and facet inset are the ones modelled here');
+  ok(/if\(!fr\[f\]\) continue;\n    for\(int b = 0; b < 24; b\+\+\)\{\n      if\(b >= NP\) break;\n      if\(fr\[b\]\) continue;/.test(g), 'the outline distance pairs each front face with each back face, as modelled');
+  const NPf = (kind, nf) => kind < .5 ? 2 * nf : kind < 1.5 ? 3 * nf : kind < 2.5 ? 20 : 12;
+  ok(/int NP = kind < \.5 \? int\(2\.\*nf\) : kind < 1\.5 \? int\(3\.\*nf\) : kind < 2\.5 \? 20 : 12;/.test(g), 'the shader\'s face counts are the ones modelled here');
+  // the corners of each solid: where three faces meet and every face holds
+  const corners = (kind, nf, L, rho) => {
+    const pl = Array.from({length: NPf(kind, nf)}, (_, i) => plane(kind, nf, i, L, rho)), out = [];
+    for (let a = 0; a < pl.length; a++) for (let b = a + 1; b < pl.length; b++) for (let c = b + 1; c < pl.length; c++) {
+      const [na, da] = pl[a], [nb, db] = pl[b], [nc, dc] = pl[c], det = dot(na, cross(nb, nc));
+      if (Math.abs(det) < 1e-9) continue;
+      const x = cross(nb, nc).map(v => v * da), y = cross(nc, na).map(v => v * db), z = cross(na, nb).map(v => v * dc), X = x.map((v, i) => (v + y[i] + z[i]) / det);
+      if (pl.every(([n, d]) => dot(n, X) <= d + 1e-6) && !out.some(o => len(sub(o, X)) < 1e-5)) out.push(X);
+    }
+    return {pl, out};
+  };
+  { const {pl, out} = corners(2, 0, 1, 0), fv = pl.map(([n, d]) => out.filter(X => Math.abs(dot(n, X) - d) < 1e-6).length);
+    ok(out.length === 12 && out.every(X => Math.abs(len(X) - 1) < 1e-5) && fv.every(k => k === 3), 'icosahedron: 20 triangular faces meeting at 12 corners, all on the unit sphere (size is its corner radius)'); }
+  { const {pl, out} = corners(3, 0, 1, 0), fv = pl.map(([n, d]) => out.filter(X => Math.abs(dot(n, X) - d) < 1e-6).length);
+    ok(out.length === 20 && out.every(X => Math.abs(len(X) - 1) < 1e-5) && fv.every(k => k === 5), 'dodecahedron: 12 pentagonal faces meeting at 20 corners, all on the unit sphere'); }
+  let crystOk = true;
+  for (const kind of [0, 1]) for (let nf = 3; nf <= 8; nf++) {
+    const {pl, out} = corners(kind, nf, 1, .3), rings = kind ? 2 : 1;
+    if (out.length !== 2 + rings * nf) crystOk = false;
+    const want = [[0, kind ? -.3 : -.4, 0], [0, kind ? .5 : .6, 0]];
+    for (const [v, r] of (kind ? [[-.18, .3], [.32, .3]] : [[0, .3]])) for (let k = 0; k < nf; k++) want.push([r * Math.cos(2 * Math.PI * k / nf), v, r * Math.sin(2 * Math.PI * k / nf)]);
+    if (!want.every(W => out.some(X => len(sub(W, X)) < 1e-6))) crystOk = false;
+  }
+  ok(crystOk, 'every crystal (bipyramid or shard, 3–8 facets) is a closed solid whose corners are its two points and its rings of facet corners');
+  // the ray cast, ported: the outline distance and the facet edge distance
+  const rot = (lean, tilt, spin) => v => {
+    let [x, y, z] = v, c = Math.cos(spin), s = Math.sin(spin);[x, z] = [c * x + s * z, -s * x + c * z];
+    c = Math.cos(tilt); s = Math.sin(tilt);[y, z] = [c * y - s * z, s * y + c * z];
+    c = Math.cos(lean); s = Math.sin(lean);[x, y] = [c * x - s * y, s * x + c * y];
+    return [x, y, z];
+  };
+  ok(/mat3 M = gmRz\(u_lean\*\(2\.\*hash11\(i\*7\.7 \+ \.3\) - 1\.\)\)\*gmRx\(u_tiltX\)\*gmRy\(spin\);/.test(g) && /mat3 gmRx\(float a\)\{ float c = cos\(a\), s = sin\(a\); return mat3\(1\., 0\., 0\., 0\., c, s, 0\., -s, c\); \}/.test(g), 'the shader\'s crystal rotation is the one modelled here');
+  const cast = (pl, M, q) => {
+    const W = pl.map(([n, d]) => [M(n), d]);
+    let zf = 1e9, nF = null; const zs = [], gr = [], fr = [];
+    for (const [n, d] of W) { const nz = n[2] >= 0 ? Math.max(n[2], 1e-4) : Math.min(n[2], -1e-4), z = (d - n[0] * q[0] - n[1] * q[1]) / nz; zs.push(z); gr.push([-n[0] / nz, -n[1] / nz]); fr.push(n[2] >= 0); if (n[2] >= 0 && z < zf) { zf = z; nF = n; } }
+    let ds = -1e9;
+    for (let f = 0; f < W.length; f++) if (fr[f]) for (let b = 0; b < W.length; b++) if (!fr[b]) ds = Math.max(ds, (zs[b] - zs[f]) / Math.max(Math.hypot(gr[b][0] - gr[f][0], gr[b][1] - gr[f][1]), 1e-6));
+    let ef = 1e9; const Pt = [q[0], q[1], zf];
+    for (const [n, d] of W) { if (n === nF) continue; const cn = dot(n, nF); ef = Math.min(ef, (d - dot(n, Pt)) / Math.sqrt(Math.max(1 - cn * cn, 1e-6))); }
+    return {ds, ef, Pt, nF, W};
+  };
+  ok(/ds = max\(ds, \(zs\[b\] - zs\[f\]\)\/max\(length\(gr\[b\] - gr\[f\]\), 1e-6\)\);/.test(g) && /zs\[i\] = \(d - dot\(n\.xy, q\)\)\/nz; gr\[i\] = -n\.xy\/nz; fr\[i\] = n\.z >= 0\.;/.test(g)
+    && /ef = min\(ef, \(d - dot\(n, P\)\)\/sqrt\(max\(1\. - cn\*cn, 1e-6\)\)\);/.test(g), 'the shader\'s ray cast is the one modelled here');
+  const hull = pts => {                            // monotone chain, counter-clockwise
+    const s = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+    for (const p of s) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 1e-12) lo.pop(); lo.push(p); }
+    for (const p of s.reverse()) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 1e-12) up.pop(); up.push(p); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  };
+  const segD = (p, a, b) => { const ab = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / (ab[0] ** 2 + ab[1] ** 2))); return Math.hypot(p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t); };
+  let lowOk = true, nearExact = 0, inOk = true, edgeErr = 0, rng = 11, cases = 0;
+  const rand = () => (rng = (rng * 16807) % 2147483647) / 2147483647;
+  for (const [kind, nf, L, rho] of [[0, 6, .26, .065], [1, 6, .26, .065], [0, 3, .3, .1], [1, 8, .2, .05], [2, 0, .3, 0], [3, 0, .3, 0]]) {
+    const {pl, out} = corners(kind, nf, L, rho);
+    for (let t = 0; t < 12; t++) {
+      const M = rot((rand() - .5) * 3, rand() * 1.2, rand() * 6.3), H = hull(out.map(X => M(X).slice(0, 2)));
+      const mitre = q => Math.max(...H.map((a, i) => { const b = H[(i + 1) % H.length], ex = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ex, ey); return ((q[0] - a[0]) * ey - (q[1] - a[1]) * ex) / l; }));
+      for (let s = 0; s < 40; s++) {
+        const q = [(rand() - .5) * 2.4 * L, (rand() - .5) * 2.4 * L], {ds, ef, Pt, nF, W} = cast(pl, M, q), m = mitre(q);
+        const inside = m < 0, trueOut = inside ? 0 : Math.min(...H.map((a, i) => segD(q, a, H[(i + 1) % H.length])));
+        cases++;
+        if (inside) {
+          if (Math.abs(ds - m) > 1e-6) inOk = false;   // inside: minus the distance to the outline
+          // the facet edge distance: to the boundary of the face hit, measured in its plane
+          const fc = out.filter(X => Math.abs(dot(nF, M(X)) - W.find(w => w[0] === nF)[1]) < 1e-7).map(M);
+          const u = cross(nF, Math.abs(nF[0]) < .9 ? [1, 0, 0] : [0, 1, 0]), un = u.map(v => v / len(u)), vn = cross(nF, un), pr = X => [dot(X, un), dot(X, vn)];
+          const F2 = hull(fc.map(pr)), P2 = pr(Pt), bd = Math.min(...F2.map((a, i) => segD(P2, a, F2[(i + 1) % F2.length])));
+          edgeErr = Math.max(edgeErr, Math.abs(bd - ef));
+        } else {
+          if (ds < m - 1e-6 || ds > trueOut + 1e-6) lowOk = false;   // never past the outline, never short of the mitred edges
+          if (Math.abs(ds - trueOut) < 1e-6) nearExact++;
+        }
+      }
+    }
+  }
+  ok(inOk, 'inside a gem the outline distance is exact (antialiased edges, and no false hits)');
+  ok(lowOk && nearExact > 0, 'outside, the outline distance lies between the mitred edge lines and the true distance: glow hugs the outline, no streaks off the corners');
+  ok(edgeErr < 1e-6, `on the face hit, the facet edge distance is the exact distance to that face's edges (worst ${edgeErr.toExponential(1)})`);
+  // rain: whole spans per loop, wrapping out of sight
+  ok(/float sp = 2\. \+ 2\.\*\(br \+ u_bob\*fit \+ reach\);\n      c\.y = mod\(hash11\(i\*8\.3 \+ \.5\)\*sp - uPhase\*floor\(u_rainFalls \+ \.5\)\*sp, sp\) - \.5\*sp;/.test(g)
+    && /if\(length\(p - c\) > br \+ reach\) continue;/.test(g), 'rain falls whole spans, and a crystal wraps only once it and its glow are out of the frame');
+  const md = (a, b) => ((a % b) + b) % b;
+  let rainOk = true;
+  for (const sp of [2.2, 2.9]) for (const h of [0, .37, .91]) for (let k = 1; k <= 4; k++) if (Math.abs(md(h * sp, sp) - md(h * sp - k * sp, sp)) > 1e-9 && Math.abs(Math.abs(md(h * sp, sp) - md(h * sp - k * sp, sp)) - sp) > 1e-9) rainOk = false;
+  ok(rainOk, 'after one loop every raindrop crystal is back where it began');
+  ok(/br = \.6\*L \+ rho/.test(g) && .6 >= .6 && .5 <= .6 && .4 <= .6, 'a crystal stays inside its skip radius (its points reach .6 and .5 of its length, its rings its width)');
+  // presets
+  const B = R.BANKS.gems, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.gems.length === 6, 'six presets and six motion sets');
+  ok(B.map(b => b.name).join() === 'Cyan shards,Emerald cluster,Dark icosahedron,Crystal rain,Dodecahedron crown,Shard halo', 'the presets the issue asks for (cyan shards, emerald cluster, dark icosahedron, crystal rain) and two more');
+  ok(sc.params.every(d => d[0] in base.p), 'the base preset sets every control, so the variants inherit them all');
+  ok([0, 1, 2].every(k => B.some(b => b.p.shape === k)) && [1, 2].every(k => B.some(b => b.p.poly === k)) && [0, 1, 3].every(k => B.some(b => b.p.place === k)), 'between them the presets show every crystal shape, both polyhedra, and the upper third, ring and rain placements');
+  ok(B.filter(b => b.bg.mode === 2).length >= 3, 'several presets are on clear grounds, ready to stack');
+  const flat = x => [0, 1, 2, 3, 4, 5].some(k => Math.abs(x - k / 6) < 1e-3);
+  ok(B.every(b => ['crystalPos', 'rimPos', 'glowPos', 'polyPos', 'edgePos'].every(k => flat(b.p[k])) && flat(Math.abs(b.p.crystalStep))), 'every colour (and the step per crystal) lands exactly on a palette stop: flat colours');
+  const lum = h => { const [r, gg, bb] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return .2126 * r + .7152 * gg + .0722 * bb; };
+  ok(B.filter(b => b.p.poly > 0).every(b => lum(b.pal.stops[Math.round(b.p.edgePos * 6) % 6]) > lum(b.pal.stops[Math.round(b.p.polyPos * 6) % 6]) + .3), 'polyhedron presets glow: edges much brighter than the dark faces');
+  ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
+}
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
