@@ -697,7 +697,7 @@ section('sequencer');
     function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
     const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
     script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
-    ';globalThis.Q = {SEQ, seqAdd, seqUpdate, stepTiming, seqStatus, fmtDur, seqApply, seqOnLoop, seqStart, seqExportPlan, canMorph, layersFromLook, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, setLayers, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get seqPlay(){ return seqPlay; }, get xfade(){ return xfade; }, XF_IDS, XF_KINDS, xfSnapshot, startXfade};', c);
+    ';globalThis.Q = {seqSetLoop, seqSetAll, stepHow, LOOP_DEF, seqStop, seqSeconds, SEQ, seqAdd, seqUpdate, stepTiming, seqStatus, fmtDur, seqApply, seqOnLoop, seqStart, seqExportPlan, canMorph, layersFromLook, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, setLayers, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get seqPlay(){ return seqPlay; }, get xfade(){ return xfade; }, XF_IDS, XF_KINDS, xfSnapshot, startXfade};', c);
   const Q = c.Q;
   const look = (id, i) => { const st = Q.stateFromEntry(Q.BANKS[id][i], i); st.mo = Q.motionFromSet(id, 0, false); st.aspect = .5625; st.res = 1; Q.set(st); Q.seqAdd(); };
   look('petalVortex', 0); look('flower', 1); look('flower', 3);
@@ -761,6 +761,29 @@ section('sequencer');
   { const st = Q.stateFromEntry(Q.BANKS.petalVortex[1], 1); st.mo = Q.motionFromSet('petalVortex', 0, false); st.aspect = .5625; st.res = 1; Q.set(st); }
   Q.seqUpdate(2);
   ok(Q.SEQ.steps[2].look.layers[0].st.scene === 'petalVortex' && /Petal vortex/.test(Q.SEQ.steps[2].name) && Q.SEQ.steps[2].trans === 'cut', 'updating to a different visualizer renames the step and turns its morph into a cut');
+  // step times set from the Sequence tab (#201)
+  ok(Q.LOOP_DEF[2] === 2 && Q.LOOP_DEF[3] === 60 && Q.LOOP_DEF[4] === .5, 'step loop lengths use the Loop length slider\'s range (2–60 s, 0.5 s steps)');
+  Q.seqStop();
+  ok(Q.seqSetLoop(1, 7.3) && Q.stepLoopSec(Q.SEQ.steps[1]) === 7.5 && Q.SEQ.steps[1].look.layers[0].st.g.loop === 7.5, 'a step\'s loop length is set from its row, rounded to 0.5 s');
+  ok(Q.seqSetLoop(1, 0.6) && Q.stepLoopSec(Q.SEQ.steps[1]) === 2 && Q.seqSetLoop(1, 999) && Q.stepLoopSec(Q.SEQ.steps[1]) === 60, 'and kept between 2 and 60 s');
+  ok(!Q.seqSetLoop(1, 'x') && !Q.seqSetLoop(1, 0) && !Q.seqSetLoop(1, -4) && !Q.seqSetLoop(9, 5) && Q.stepLoopSec(Q.SEQ.steps[1]) === 60, 'nonsense, zero, negative and missing steps change nothing');
+  ok(Q.stepTiming(1) === `1 min 0 s loop × 1 = 1 min 0 s · ${Q.stepHow(1)}`, `the row's total follows (${Q.stepTiming(1)})`);
+  const before2 = Q.stepLoopSec(Q.SEQ.steps[2]), live0 = Q.LAYERS[0].st.g.loop;
+  Q.seqSetLoop(0, 9);
+  ok(Q.LAYERS[0].st.g.loop === live0, 'with the sequence stopped, the look on screen is left alone');
+  Q.seqStart(); Q.seqSetLoop(0, 5);
+  ok(Q.seqPlay.idx === 0 && Q.LAYERS[0].st.g.loop === 5, 'editing the step that\'s playing changes the live loop, so the time readout follows');
+  Q.seqSetLoop(2, 11); ok(Q.LAYERS[0].st.g.loop === 5, 'editing another step leaves the live loop alone');
+  Q.seqStop();
+  ok(Q.seqSetAll(4, null) && Q.SEQ.steps.every(s => Q.stepLoopSec(s) === 4) && Q.SEQ.steps.map(s => s.loops).join() === '2,1,2', 'Every step: a loop length alone sets every step\'s and keeps their loops');
+  ok(Q.seqSetAll(null, 3.4) && Q.SEQ.steps.every(s => s.loops === 3 && Q.stepLoopSec(s) === 4), 'loops alone sets every step\'s loops (whole numbers) and keeps their lengths');
+  ok(Q.seqSetAll(6.2, 99) && Q.SEQ.steps.every(s => s.loops === 64 && Q.stepLoopSec(s) === 6), 'both at once, clamped');
+  ok(!Q.seqSetAll(null, null) && !Q.seqSetAll(null, 0), 'nothing to set: nothing changes');
+  const P4 = Q.seqExportPlan(30, 1);
+  ok(P4.total === Q.SEQ.steps.length * 64 * Math.round(6 * 30) && Math.abs(Q.seqSeconds() - Q.SEQ.steps.length * 64 * 6) < 1e-9, 'exports and the sequence total use the new times');
+  const bs = fnSource('buildSequenceSection');
+  ok(/value="\$\{stepLoopSec\(s\)\}" data-a="sec"/.test(bs) && /seqSetLoop\(i, e\.target\.value\)/.test(bs) && /seqSetAll\(v\('#seqAllSec'\), v\('#seqAllLoops'\)\)/.test(bs) && /saveOnEnter\(inp, allSet\)/.test(bs), 'each row has a Loop seconds field, and Every step sets them all (Enter works)');
+  ok(/t === '' \? null : \+t/.test(bs), 'a blank Every step field keeps that part as it is');
 }
 
 /* 18. short share links (async, so run after the synchronous checks) */
