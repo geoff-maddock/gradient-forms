@@ -4054,6 +4054,79 @@ section('voronoi cartoon stones');
   ok(/Light swing \| p\.lightAngle/.test(M) && /Stone wobble \| p\.wobble/.test(M), 'motion sets swing the light and swell the wobble');
 }
 
+/* Molten sculpture visualizer (#161) */
+section('molten sculpture');
+{
+  const sc = R.SCENES.molten, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '3d' && sc.custom && /#define CUSTOM_SHADE/.test(g) && /vec3 sceneShade\(vec3 p, vec3 n, vec3 rd, vec3 m\)/.test(g), 'a raymarched 3D scene with its own shading');
+  const ids = ['form', 'size', 'blobby', 'legW', 'lobes', 'lobeAmt', 'lobeShape', 'holes', 'holeSize', 'surface', 'bump', 'bumpScale', 'grooves', 'grooveN', 'grooveDepth',
+    'gems', 'gemSize', 'gemPos', 'gemStep', 'stainBy', 'stainA', 'stainB', 'stainSoft', 'melt', 'meltSwing', 'meltCycles', 'spin', 'turn', 'lightAngle', 'lightCycles',
+    'gloss', 'rim', 'shadow', 'floor', 'floorPos'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  ok(sc.params.length === ids.length, 'no other controls');
+  for (const id of ['form', 'lobes', 'holes', 'grooves', 'grooveN', 'gems', 'meltCycles', 'spin', 'lightCycles']) ok(P(id)[4] === 1 && P(id)[6] === 'int' && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(gc), `${id} is a whole number, rounded in the shader`);
+  const opts = id => P(id)[1].split(':')[1].split('·').map(x => x.trim());
+  ok(opts('form').join() === 'table,chair,bed,stool,pillar,throne' && P('form')[3] === 5, 'forms: a table, a chair, a bed, a stool, a pillar, a throne');
+  ok(opts('lobeShape').join() === 'round,flame' && opts('surface').join() === 'dimpled,chiselled' && opts('grooves').join() === 'none,spiral,rings' && opts('stainBy').join() === 'height,distance from the edge', 'round or flame lobes; dimpled or chiselled; spiral or ring grooves; stain by height or by distance from the edge');
+  ok((gc.match(/else if\(fm < \d\.5\)/g) || []).length >= 8 && /if\(fm < \.5\)\{ gC = /.test(gc), 'every form sets up its carved panel and builds its own parts');
+  // seamless clocks
+  ok((gc.match(/\bT\b[^;,)]*/g) || []).sort().join('|') === 'T*floor(u_lightCycles + .5|T*floor(u_spin + .5|T*mc' && /mc = floor\(u_meltCycles \+ \.5\)/.test(gc), 'only the melt, the turn and the light sweep move, each in whole cycles');
+  ok((gc.match(/uPhase[^;,)]*/g) || []).join('|') === 'uPhase*uPalCycles', 'uPhase only cycles the palette');
+  ok(/float m = u_melt \+ u_meltSwing\*\(\.5 - \.5\*cos\(T\*mc\)\)/.test(g), 'the shader\'s melt is the one modelled here');
+  const melt = (u, mc, base, sw) => base + sw * (.5 - .5 * Math.cos(2 * Math.PI * u * mc));
+  let mOk = true;
+  for (let mc = 0; mc <= 4; mc++) for (const sw of [0, .3, 1]) { if (Math.abs(melt(0, mc, .1, sw) - melt(1, mc, .1, sw)) > 1e-9) mOk = false; if (mc > 0 && sw > 0 && Math.abs(melt(.5 / mc, mc, .1, sw) - .1 - sw) > 1e-9) mOk = false; }
+  ok(mOk && melt(.37, 0, .2, .9) === .2, 'the melt meets itself at the loop, swings fully each cycle, and holds still at 0 cycles');
+  ok(/hgt = clamp\(q\.y \+ 1\., 0\., 2\.2\)/.test(g) && /q\.y \+= m\*\.2\*hgt\*/.test(g) && /q\.xz \/= 1\. \+ m\*\.35\*max\(0\., 1\. - hgt\*1\.4\)/.test(g), 'melting sags the top and spreads the foot, but leaves the floor line (y = −1) where it is');
+  // feet on the floor, at every size
+  ok(/length\(q - vec3\(b\.x, -1\. \+ r\*1\.25, b\.z\)\) - r\*1\.25/.test(g) && /vec3 q = p\/S;/.test(g) && /res\.x \*= S;/.test(g) && /p\.y \+ u_size < res\.x\) res = vec3\(p\.y \+ u_size, 0\., 1\.\)/.test(g), 'the shader\'s feet and floor are the ones modelled here');
+  let feet = true;
+  for (const S of [.5, 1, 1.5]) for (const r of [.05, .12, .3]) if (Math.abs((-1 + r * 1.25 - r * 1.25) * S - (-S)) > 1e-12) feet = false;
+  ok(feet, 'every ball foot rests exactly on the floor, whatever the size and leg thickness');
+  // the carved panel
+  ok(/f = nl < \.5 \? 0\. : u_lobeShape < \.5 \? cos\(nl\*a\) : 1\. - 2\.\*abs\(sin\(nl\*a\*\.5\)\)/.test(g), 'the shader\'s lobes are the ones modelled here');
+  const flame = (a, n) => 1 - 2 * Math.abs(Math.sin(n * a * .5)), e = 1e-5;
+  let lobeOk = true;
+  for (let n = 1; n <= 12; n++) {
+    const tip = 0, dl = (flame(tip, n) - flame(tip - e, n)) / e, dr = (flame(tip + e, n) - flame(tip, n)) / e;
+    if (!(flame(tip, n) === 1 && dl > n * .9 && dr < -n * .9)) lobeOk = false;                 // a sharp point at every tip
+    if (Math.abs(flame(Math.PI, n) - flame(-Math.PI, n)) > 1e-9 || Math.abs(Math.cos(n * Math.PI) - Math.cos(-n * Math.PI)) > 1e-9) lobeOk = false;   // no seam behind
+    for (let i = 0; i <= 360; i++) { const a = -Math.PI + i * Math.PI / 180, f = flame(a, n); if (f < -1 - 1e-9 || f > 1 + 1e-9) lobeOk = false; }
+  }
+  ok(lobeOk, 'flame lobes come to sharp points, round lobes stay smooth; both run between −1 and 1 and close up behind the panel');
+  ok(/float x = r\*gn \+ \(gs < 1\.5 \? a\/TAU : 0\.\);/.test(g) && /smoothstep\(rr - \.04, rr - \.2, r\)/.test(g), 'a spiral (radius plus angle) or rings (radius only), kept off the rim');
+  const fr = x => x - Math.floor(x);
+  let spOk = true;
+  for (let gn = 1; gn <= 14; gn++) for (const r of [.1, .37, .8]) if (Math.abs(fr(r * gn + .5) - fr(r * gn - .5)) > 1e-9) spOk = false;
+  ok(spOk, 'the spiral has no seam where the angle wraps round');
+  ok(/d \+= u_grooveDepth\*gm;/.test(g) && /\*\(1\. - \.5\*m\.y\)/.test(g), 'grooves are carved into the surface, and the stain pools darker in them');
+  // holes cut last; gems on the front
+  const scene = g.slice(g.indexOf('vec3 msScene('), g.indexOf('vec3 map('));
+  ok(/d = msSmax\(d, -msHoles\(q\), max\(u_blobby\*\.3, 1e-3\)\);/.test(scene) && scene.indexOf('msHoles(q)') > scene.lastIndexOf('d = smin(') && scene.indexOf('msHoles(q)') < scene.indexOf('if(u_bump > 0.)'), 'holes are cut after every part is merged, so blobby legs and posts can\'t fill them');
+  ok(/return max\(h, abs\(dot\(o, gN\)\) - gTh\*2\.\);/.test(g), 'holes are capped, so they pierce only the panel and what touches it');
+  ok(/float ang = TAU\*fi\/nh \+ PI\*\.5;/.test(g) && /hc = nh < 1\.5 \? vec2\(0\.\)/.test(g), 'one hole sits in the middle; a ring of them starts at the top');
+  ok(/vec3 c = gC \+ gN\*gTh\*1\.05 \+ \(gU\*cos\(ang\)\*gR\.x \+ gV\*sin\(ang\)\*gR\.y\)\*\.76;/.test(g) && /for\(int j = -1; j <= 1; j\+\+\)/.test(g.slice(g.indexOf('vec2 msGems('))), 'gems sit half-set in the panel\'s front, round a ring outside the holes, found by checking the nearest three');
+  ok(.76 - .48 > .4 * .5, 'the gem ring clears the hole ring');
+  // bounding sphere holds every form
+  const bound = (x, y, z) => Math.hypot(x, y + .1, z) - 1.9;
+  const extremes = [[.95 * 1.35, .15, .72 * 1.35], [.44 + .15, -1, .3 + .15], [.88 * 1.35, .12 + .6 * 1.35, -.5], [.62 * 1.35, -.42, 1.02 + .08], [.8 + .1, -1, .3 + .75 + .1], [.62 + .2, .5 + .72 * 1.35, -.4]];
+  ok(/float bnd = length\(q - vec3\(0\., -\.1, 0\.\)\) - 1\.9;/.test(g) && /if\(bnd > \.3\) return vec3\(bnd\*S, 0\., 0\.\);/.test(g) && extremes.every(p => bound(...p) < .3), 'the bounding sphere holds every form at full lobe depth');
+  // shading
+  ok(/msShadow\(p \+ n\*\.015, L\)/.test(g) && /float h = msScene\(ro \+ L\*t\)\.x;/.test(g), 'a soft shadow from the sculpture alone (the floor never shadows itself)');
+  ok(/la = u_lightAngle \+ T\*floor\(u_lightCycles \+ \.5\)/.test(g) && /vec3 L = normalize\(vec3\(sin\(la\)\*\.8, \.8, cos\(la\)\*\.8\)\)/.test(g), 'the light sweeps round the sculpture');
+  ok(/u_stainBy < \.5 \? clamp\(\(p\.y\/u_size \+ 1\.\)\*\.5, 0\., 1\.\)/.test(g) && /-msScene\(p - n\*\.12\*u_size\)\.x\/\(\.12\*u_size\)/.test(g) && /mix\(pal\(u_stainA \+ cyc\), pal\(u_stainB \+ cyc\)/.test(g), 'the stain runs between two palette colours, by height or by depth inside the form');
+  ok(/if\(m\.z > 1\.5\)\{/.test(g) && /pal\(u_gemPos \+ m\.y\*u_gemStep \+ cyc\)/.test(g) && /floor\(n\*2\.2 \+ \.5\)/.test(g), 'gems are faceted, each a step along the palette');
+  ok(/smoothstep\(3\.5, 8\., length\(p\.xz\)\)/.test(g) && /background\(gl_FragCoord\.xy\/uRes\)/.test(g), 'the floor fades into the background far off');
+  // presets and motion
+  const B = R.BANKS.molten, names = B.map(p => p.n || p.name);
+  ok(names.join() === 'Blobby table,Spiral chair,Flame bed,Melting stool,Pillar,Throne', 'presets: a blobby table, a spiral chair, a flame bed, a melting stool, a pillar, a throne');
+  ok(B.map(p => p.p.form).join() === '0,1,2,3,4,5', 'one preset for each form, in order');
+  const by = n => B[names.indexOf(n)].p;
+  ok(by('Spiral chair').grooves === 1 && by('Flame bed').lobeShape === 1 && by('Melting stool').melt >= .4 && by('Throne').lobeShape === 1 && by('Pillar').surface === 1, 'the chair has a spiral back, the bed and throne flame lobes, the stool melts, the pillar is chiselled');
+  const M = R.MOTION_DEFS.molten.join('\n');
+  ok(/Slow turn \| p\.turn ramp 1 6\.2832/.test(M) && /Melt \| p\.melt/.test(M) && /Light sweep \| p\.lightAngle ramp 1 6\.2832/.test(M), 'motion sets: a slow turn, a gentle melt, a light sweep, each a whole turn a loop');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
