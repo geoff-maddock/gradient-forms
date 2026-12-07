@@ -524,6 +524,99 @@ vec3 image(vec2 p){
   return mix(src(p), col, m);
 }`
 },
+fxGlitter: {
+  name:'Glitter & rhinestones', kind:'fx', section:'fx',
+  params:[
+    ['sparkle','Sparkle: glitter · rhinestones · both',0,2,1,0,I],
+    ['amount','Glitter strength',0,1,.01,.85], ['density','Glitter flecks up the frame',30,400,1,160], ['fill','Share of cells with a fleck',0,1,.01,.55], ['fleckSize','Fleck size',.2,1,.01,.7],
+    ['layout','Rhinestones: rows · scattered',0,1,1,0,I], ['stoneSize','Rhinestone size',.01,.12,.001,.035], ['spacing','Rhinestone spacing (stone widths)',1.1,4,.01,1.6],
+    ['star','Star glint length (stone widths)',0,3,.01,1.5],
+    ['glintCycles','Glints / loop',1,8,1,2,I], ['sharp','Glint sharpness',1,40,.5,12],
+    ['where','Where: everywhere · on the lights · on the darks',0,2,1,1,I], ['threshold','Light / dark threshold',0,1,.01,.45], ['soft','Threshold softness',.01,.5,.01,.15],
+    ['colour','Colour: from below · palette · silver · gold',0,3,1,0,I], ['colPos','Palette colour (pos)',0,1,.005,0], ['colSpread','Palette spread across the sparkles',0,1,.01,.5],
+    ['rescatter','Re-scatters / loop (0 = fixed)',0,24,1,0,I], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  glsl: `
+// Glitter & rhinestones: sparkle laid over the layers below. Glitter is a dense scatter of tiny hexagonal
+// flecks, one at most per cell, each glinting on its own phase; rhinestones are larger faceted stones in
+// offset rows or scattered, each with a flat table, lit facets, a dark girdle and a star-shaped glint.
+// They only land where the picture below is light (or dark), judged at each sparkle's centre so a fleck or
+// stone is never cut in half, and take their colour from below, the palette, silver or gold. A layer mask
+// keeps them to one area. Glints flash a whole number of times per loop and the scatter stays put or
+// re-scatters a whole number of times, so the loop is seamless.
+float glCov(vec2 c){
+  float w = floor(u_where + .5);
+  if(w < .5) return 1.;
+  float k = smoothstep(u_threshold - u_soft, u_threshold + u_soft, srcLum(c));
+  return w < 1.5 ? k : 1. - k;
+}
+vec3 glCol(vec2 c, float h, float off){
+  float m = floor(u_colour + .5);
+  if(m < .5) return min(src(c)*1.5 + .12, vec3(1.));          // the picture below, lifted
+  if(m < 1.5) return pal(off + h*u_colSpread);
+  if(m < 2.5) return vec3(.86, .88, .93)*(.92 + .16*h);       // silver
+  return vec3(1., .78, .32)*(.9 + .2*h);                      // gold
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;            // once, outside every branch
+  vec3 col = src(p);
+  float rs = floor(u_rescatter + .5), salt = rs > 0. ? mod(floor(uPhase*rs), rs) : 0.;
+  float gc = floor(u_glintCycles + .5), md = floor(u_sparkle + .5), off = u_colPos + uPhase*(floor(u_flow + .5) + uPalCycles);
+  // glitter: a fleck in some cells, inside its own cell so no neighbours need checking
+  if(md < .5 || md > 1.5){
+    float cs = 2./u_density;
+    vec2 id = floor(p/cs);
+    vec3 h = hash33(vec3(id, salt*7.7 + 1.3));
+    if(h.x < u_fill){
+      vec2 c = (id + .3 + .4*h.yz)*cs;            // .3 from the cell's edge: past the largest hexagon's reach (.25 x 1.155 of a cell)
+      float hz = hash12(id + salt*3.1 + 9.2), r = u_fleckSize*.25*cs*(.6 + .4*h.y);
+      vec2 v = abs(rot(hz*TAU)*(p - c));
+      float hx = max(v.x*.866 + v.y*.5, v.y);     // a hexagon
+      float m = clamp((r - hx)/px + .5, 0., 1.)*glCov(c);
+      float g = pow(max(sin(T*gc + hz*TAU), 0.), u_sharp);
+      float facet = .8 + .45*fract(hz*7.31);       // each fleck tilts its own way: a little darker or brighter at rest
+      col = mix(col, min(glCol(c, hz, off)*(facet + .8*g) + g*g*.7, vec3(1.5)), m*u_amount);
+    }
+  }
+  // rhinestones: the stones in the 3 x 3 cells round this one, so their star glints can cross into it
+  if(md > .5){
+    float R = u_stoneSize, sp = 2.*R*u_spacing;
+    bool rows = floor(u_layout + .5) < .5;
+    vec2 g0 = p/sp;
+    for(int j = -1; j <= 1; j++){
+      float ry = floor(g0.y) + float(j), sh = rows ? mod(ry, 2.)*.5 : 0.;
+      for(int k = -1; k <= 1; k++){
+        vec2 id = vec2(floor(g0.x - sh) + float(k), ry);
+        vec3 h = hash33(vec3(id, salt*5.1 + 7.7));
+        if(!rows && h.z > .75) continue;          // scattered: some cells stay empty
+        vec2 c = rows ? (id + vec2(.5 + sh, .5))*sp : (id + .2 + .6*h.xy)*sp;
+        float cv = glCov(c);
+        if(cv <= 0.) continue;
+        vec2 v = p - c;
+        float r = length(v);
+        if(r < R + px){
+          // eight facets round a flat table, lit from the upper left, darker toward the girdle
+          float a = atan(v.y, v.x), fa = floor(a/(TAU/8.) + .5)*(TAU/8.), t = r/R;
+          float lit = cos(fa - 2.356);
+          float facet = (t < .45 ? 1.05 : .55 + .45*lit)*(1. - .5*smoothstep(.8, 1., t));
+          vec3 sc = glCol(c, h.y, off)*facet*1.1 + pow(max(lit, 0.), 6.)*.35*step(.45, t);
+          col = mix(col, sc, clamp((R - r)/px + .5, 0., 1.)*cv);
+        }
+        // the star: four long rays and four short ones from the highlight, flashing on the stone's own phase
+        float g = pow(max(sin(T*gc + h.y*TAU), 0.), u_sharp);
+        if(u_star > 0. && g > .001){
+          vec2 w = v - vec2(-.3, .3)*R, aw = abs(w), dw = abs(rot(.7854)*w);
+          float L = min(u_star*2.*R*(.6 + .4*g), sp*.95), wd = max(px*.8, R*.04);   // never longer than a cell, so the 3 x 3 search sees it all
+          float st = max(max(0., 1. - aw.x/L)*exp(-aw.y/wd), max(0., 1. - aw.y/L)*exp(-aw.x/wd));
+          st = max(st, .6*max(max(0., 1. - dw.x/(L*.5))*exp(-dw.y/wd), max(0., 1. - dw.y/(L*.5))*exp(-dw.x/wd)));
+          col += vec3(1., .97, .9)*st*g*cv;
+        }
+      }
+    }
+  }
+  return col;
+}`
+},
 });
 
 // presets: one base preset each here, five variants each in 06-banks.js
@@ -546,5 +639,8 @@ vec3 image(vec2 p){
       {pal:{mode:1, stops:['#0d0d0d','#ff2a6d','#05d9e8']}}),
     FX('Stop-motion boil', 'fxBoil', {mode:1, amount:.006, blockSize:.15, steps:24, hold:1, rotate:0, scale:0, mosaic:0, mosaicSize:.03, stale:.5, smear:0, smearEdge:0, smearLen:.25, smearRow:.012}),
     FX('Slit screen', 'fxSlit', {count:48, open:.7, soft:.1, angle:0, widthVar:0, mode:1, amount:.05, axis:0, waves:1.5, cycles:1, steps:12, lens:0, ridge:0, gap:1, gapPos:0, mask:0, maskSize:.7, maskSoft:.15, maskX:0, maskY:0}),
+    Object.assign(FX('Fine glitter', 'fxGlitter', {sparkle:0, amount:.85, density:160, fill:.55, fleckSize:.7, layout:0, stoneSize:.035, spacing:1.6, star:1.5, glintCycles:2, sharp:12,
+      where:1, threshold:.45, soft:.15, colour:0, colPos:0, colSpread:.5, rescatter:0, flow:0}),
+      {pal:{mode:1, stops:['#ff4fd8','#4fd8ff','#ffe14f','#9b5cff','#4fff9b','#ffffff']}}),
   );
 }
