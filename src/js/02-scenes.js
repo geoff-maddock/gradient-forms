@@ -3949,6 +3949,77 @@ vec3 image(vec2 p){
   return mix(background(gl_FragCoord.xy/uRes), col, cover);
 }`
 },
+gradLens: (() => {
+  // up to six lenses, each a slot of controls (l1… l6); the Lenses list in the panel adds, removes and reorders them
+  const N = 6, D = [   // the default arrangement: a horizon arc, a sphere and a ring that flip and shift the gradient, then three spares
+    [2, 1, 0, -.45, .85, 1, .01, .45], [0, 1, 0, .22, .42, .9, .01, .5], [1, 0, 0, .22, .6, .3, .02, .3],
+    [0, 0, .55, .62, .16, .45, .01, .4], [3, 2, -.5, -.7, .3, .6, .03, .2], [0, 3, 0, 0, .3, .2, .02, .3]];
+  const lens = i => { const [sh, op, x, y, sz, amt, soft, rim] = D[i - 1], k = 'l' + i; return [
+    [k + 'Shape', 'Shape: circle · ring · horizon arc · ellipse', 0, 3, 1, sh, I], [k + 'Op', 'Does: offset · invert · scale · radial', 0, 3, 1, op, I],
+    [k + 'X', 'Centre X', -1.5, 1.5, .005, x], [k + 'Y', 'Centre Y', -1, 1, .005, y], [k + 'Size', 'Size', .02, 1.5, .005, sz],
+    [k + 'Amt', 'Amount', -2, 2, .01, amt], [k + 'Soft', 'Edge softness', 0, .5, .005, soft], [k + 'Rim', 'Glossy rim', 0, 1, .01, rim],
+    [k + 'Orbit', 'Orbit (slide round a loop)', 0, .6, .005, 0], [k + 'Breathe', 'Breathe (grow and shrink)', 0, .5, .005, .04]]; };
+  const params = [
+    ['base', 'Base gradient: vertical · radial · angular', 0, 2, 1, 0, I], ['baseAngle', 'Base angle', -3.1416, 3.1416, .005, 0],
+    ['baseScale', 'Base span (palette per frame height)', .1, 3, .01, .8], ['baseCx', 'Base centre X', -1.5, 1.5, .005, 0], ['baseCy', 'Base centre Y', -1, 1, .005, 0],
+    ['drift', 'Base drift (cycles / loop, minus = back)', -4, 4, 1, 0, I], ['mirror', 'Mirror: none · left/right · four ways', 0, 2, 1, 1, I],
+    ['lenses', 'Lenses in use', 1, N, 1, 3, I], ['lensCycles', 'Lens motion cycles / loop', 1, 4, 1, 1, I], ['rimLight', 'Rim highlight', 0, 1, .01, .35],
+    ['offset', 'Colour offset (palette pos)', 0, 1, .005, 0], ['flow', 'Colour flow cycles / loop', -8, 8, 1, 0, I],
+  ];
+  const groups = {base: 'Shape', baseAngle: 'Shape', baseScale: 'Shape', baseCx: 'Layout', baseCy: 'Layout', mirror: 'Layout', lenses: 'Shape', drift: 'Animation', lensCycles: 'Animation', rimLight: 'Colour & shading'};
+  for (let i = 1; i <= N; i++) for (const d of lens(i)) { params.push(d); groups[d[0]] = 'Lens ' + i; }
+  const calls = Array.from({length: N}, (_, j) => { const k = 'u_l' + (j + 1); return `
+  { float ph = T1 + ${(j * 2 * Math.PI / N).toFixed(4)};   // each lens starts a sixth of a turn on
+    vec2 c = vec2(${k}X, ${k}Y) + ${k}Orbit*vec2(cos(ph), sin(ph));
+    tg = glLens(tg, p, step(${j + .5}, nL), floor(${k}Shape + .5), floor(${k}Op + .5), c, ${k}Size*(1. + ${k}Breathe*sin(ph)), ${k}Amt, ${k}Soft, ${k}Rim, px); }`; }).join('');
+  return {
+  name:'Gradient lens', kind:'2d', group:'layer', lenses:N,
+  params, groups,
+  glsl: `
+// Gradient lens: soft gradients built from lens shapes, in the style of animated-gradient motion graphics.
+// One gradient coordinate per pixel (vertical, radial or angular), coloured through the palette; a stack of up
+// to six lenses, applied in order, each changes the coordinate inside its shape: shifts it, flips it (the lens
+// look), stretches it, or replaces it with a radial gradient of its own. Edges can be soft, and a glossy rim
+// (a thin band where the coordinate is pushed and lit) marks where shapes meet. Mirror symmetry, and the
+// global grain keeps the soft ramps from banding.
+// Seamless: lenses orbit and breathe on whole cycles per loop, the base drifts whole palette cycles.
+float glDist(vec2 p, float sh, vec2 c, float r){   // negative inside
+  vec2 q = p - c;
+  if(sh < .5) return length(q) - r;                                   // circle
+  if(sh < 1.5) return abs(length(q) - r) - r*.18;                      // ring
+  if(sh < 2.5){ float R = r*3.; return length(q + vec2(0., R)) - R; }  // horizon arc: the crest of a wide circle
+  return (length(q/vec2(1.7, .65)) - r)*.65;                           // ellipse
+}
+// tg.x: the gradient coordinate, tg.y: the rim light so far
+vec2 glLens(vec2 tg, vec2 p, float on, float sh, float op, vec2 c, float r, float amt, float soft, float rim, float px){
+  if(on < .5) return tg;
+  float d = glDist(p, sh, c, r), w = max(soft, px*1.5), m = 1. - smoothstep(-w, w, d);
+  float t = tg.x, t2;
+  if(op < .5) t2 = t + amt;                                    // offset: shift the gradient
+  else if(op < 1.5) t2 = amt - t;                              // invert: flip it
+  else if(op < 2.5) t2 = t*(1. + amt);                         // scale: stretch it
+  else t2 = amt + .5*length(p - c)/max(r, .01);                // radial: a gradient of its own, from the centre
+  float rw = max(soft*.6, px*2.) + .004, band = rim*exp(-d*d/(rw*rw));
+  return vec2(mix(t, t2, m) + band*.12, tg.y + band);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float mr = floor(u_mirror + .5);
+  if(mr > .5) p.x = abs(p.x);
+  if(mr > 1.5) p.y = abs(p.y);
+  float T1 = T*floor(u_lensCycles + .5), nL = floor(u_lenses + .5), bs = floor(u_base + .5), t;
+  vec2 b = p - vec2(u_baseCx, u_baseCy);
+  if(bs < .5) t = dot(b, vec2(sin(u_baseAngle), cos(u_baseAngle)))*u_baseScale*.5;
+  else if(bs < 1.5) t = length(b)*u_baseScale*.5;
+  else t = (atan(b.y, b.x) - u_baseAngle)/TAU*max(1., floor(u_baseScale*2. + .5));   // whole repeats round, so no seam
+  t -= uPhase*floor(u_drift + .5);
+  vec2 tg = vec2(t, 0.);${calls}
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 col = pal(tg.x + off);
+  return mix(col, vec3(1.), clamp(u_rimLight*tg.y*.6, 0., .8));   // the glossy rims
+}`
+  };
+})(),
 cymatics: {
   name:'Cymatics plate', kind:'2d', bg:true,
   params:[

@@ -482,4 +482,9 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.01,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#ff3b30','#ff9f0a','#ffd60a','#30d158','#0a84ff','#ff6fd8','#ffffff']},
   bg:{mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:0}},
+ {name:'Lens bloom', scene:'gradLens',
+  p:{base:0,baseAngle:0,baseScale:.8,baseCx:0,baseCy:0,drift:0,mirror:1,lenses:3,lensCycles:1,rimLight:.35,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:.025,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#2a0a4a','#3a4bd8','#ff5fa8','#ff9a3c','#e8302a','#0a0410']},
+  bg:{mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:0}},
 ];

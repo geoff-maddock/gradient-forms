@@ -3864,7 +3864,7 @@ section('carved relief');
   ok(P('window')[2] === 0 && P('grooves')[2] === 0 && P('spirals')[2] === 0 && P('gems')[2] === 0 && P('shadow')[2] === 0 && P('halo')[2] === 0 && P('recarve')[2] === 0 && P('meltCycles')[2] === 0,
     'the window, grooves, spirals, gems, shadow, halo, re-carving and melt can each be turned off');
   const known = ['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Carving', 'Gems & light', 'Wall', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'];
-  ok(/const PARAM_GROUPS = \['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Carving', 'Gems & light', 'Wall', 'Animation', /.test(html), 'the panel has Carving, Gems & light and Wall groups');
+  ok(/const PARAM_GROUPS = \['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Carving', 'Gems & light', 'Wall', [^\]]*'Animation', /.test(html), 'the panel has Carving, Gems & light and Wall groups');
   ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => known.includes(v)), 'every grouped control exists and sits in a known group');
   ok(sc.params.every(d => ['offset', 'flow'].includes(d[0]) || sc.groups[d[0]]), 'every control but the colour offset and flow sits in a group');
   ok(['bevelW', 'grooves', 'spirals', 'surface'].every(k => sc.groups[k] === 'Carving') && ['gems', 'lightAngle', 'shadow'].every(k => sc.groups[k] === 'Gems & light') && ['wall', 'horizon', 'halo'].every(k => sc.groups[k] === 'Wall'), 'the new groups hold their controls');
@@ -4416,6 +4416,90 @@ section('marker vortex');
   ok(B[2].p.dots > B[2].p.dashes && B[4].bg.mode === 0 && B[4].bg.c0 === '#f4f2ee' && B.some(b => b.bg.mode === 2), 'a dot storm, a pastel preset on white, and one with a clear background for layering');
   const M = R.MOTION_DEFS.markerVortex.join('\n');
   ok(/Twist sway \| p\.twist sin/.test(M) && /Wander \| p\.cx sin 1 [.\d]+; p\.cy sin/.test(M) && /Colour drift \| p\.offset ramp 1 1/.test(M), 'motion sets sway the twist, wander the vanishing point and drift the colours');
+}
+
+section('gradient lens');
+{
+  const sc = R.SCENES.gradLens, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.lenses === 6 && R.groupOf('gradLens') === 'layer', 'a 2D scene with six lens slots, listed with the layer tools');
+  const F = ['Shape', 'Op', 'X', 'Y', 'Size', 'Amt', 'Soft', 'Rim', 'Orbit', 'Breathe'];
+  for (let i = 1; i <= 6; i++) ok(F.every(f => P('l' + i + f) && sc.groups['l' + i + f] === 'Lens ' + i), `lens ${i} has all its controls, in its own group`);
+  ok(/: circle · ring · horizon arc · ellipse/.test(P('l1Shape')[1]) && /: offset · invert · scale · radial/.test(P('l1Op')[1]), 'each lens picks a shape (circle, ring, horizon arc, ellipse) and what it does (offset, invert, scale, radial)');
+  for (const id of ['base', 'drift', 'mirror', 'lenses', 'lensCycles', 'flow']) ok(P(id)[6] === 'int' && P(id)[4] === 1 && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(gc), `${id} is a whole number, rounded in the shader`);
+  // the stack: six lens calls in order, each on only when it's in use
+  const calls = [...gc.matchAll(/tg = glLens\(tg, p, step\(([\d.]+), nL\), floor\(u_l(\d)Shape \+ \.5\), floor\(u_l\2Op \+ \.5\), c, u_l\2Size\*\(1\. \+ u_l\2Breathe\*sin\(ph\)\), u_l\2Amt, u_l\2Soft, u_l\2Rim, px\);/g)];
+  ok(calls.length === 6 && calls.every((m, j) => +m[2] === j + 1 && +m[1] === j + .5), 'the six lenses are applied in order, lens n only when "lenses" is n or more');
+  ok((gc.match(/vec2 c = vec2\(u_l(\d)X, u_l\1Y\) \+ u_l\1Orbit\*vec2\(cos\(ph\), sin\(ph\)\);/g) || []).length === 6, 'each lens orbits round its centre');
+  // seamless: lens motion on whole cycles, the base drifting whole palette cycles
+  ok(/float T1 = T\*floor\(u_lensCycles \+ \.5\)/.test(gc) && (gc.match(/float ph = T1 \+ [\d.]+;/g) || []).length === 6, 'orbits and breathing run whole cycles a loop (each lens a sixth of a turn on)');
+  ok(/t -= uPhase\*floor\(u_drift \+ \.5\);/.test(gc) && /float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(gc), 'the base drifts and the colours flow whole palette cycles a loop');
+  ok(/max\(1\., floor\(u_baseScale\*2\. \+ \.5\)\)/.test(gc), 'the angular base repeats a whole number of times round, so it has no seam');
+  ok(/if\(mr > \.5\) p\.x = abs\(p\.x\);/.test(gc) && /if\(mr > 1\.5\) p\.y = abs\(p\.y\);/.test(gc), 'mirror left/right, or four ways');
+  ok((g.match(/fwidth\(/g) || []).length === 1 && g.indexOf('fwidth(') < g.indexOf('if(mr'), 'fwidth is called once, before any branch');
+  // the lens maths, ported (each line checked against the source)
+  const src = [
+    /if\(sh < \.5\) return length\(q\) - r;/, /if\(sh < 1\.5\) return abs\(length\(q\) - r\) - r\*\.18;/,
+    /if\(sh < 2\.5\)\{ float R = r\*3\.; return length\(q \+ vec2\(0\., R\)\) - R; \}/, /return \(length\(q\/vec2\(1\.7, \.65\)\) - r\)\*\.65;/,
+    /float d = glDist\(p, sh, c, r\), w = max\(soft, px\*1\.5\), m = 1\. - smoothstep\(-w, w, d\);/,
+    /if\(op < \.5\) t2 = t \+ amt;/, /else if\(op < 1\.5\) t2 = amt - t;/, /else if\(op < 2\.5\) t2 = t\*\(1\. \+ amt\);/, /else t2 = amt \+ \.5\*length\(p - c\)\/max\(r, \.01\);/,
+    /float rw = max\(soft\*\.6, px\*2\.\) \+ \.004, band = rim\*exp\(-d\*d\/\(rw\*rw\)\);/, /return vec2\(mix\(t, t2, m\) \+ band\*\.12, tg\.y \+ band\);/,
+  ];
+  src.forEach((re, i) => ok(re.test(gc), `lens line ${i + 1} is as the test models it`));
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const dist = (p, sh, c, r) => { const q = [p[0] - c[0], p[1] - c[1]], L = Math.hypot(...q);
+    return sh === 0 ? L - r : sh === 1 ? Math.abs(L - r) - r * .18 : sh === 2 ? Math.hypot(q[0], q[1] + r * 3) - r * 3 : (Math.hypot(q[0] / 1.7, q[1] / .65) - r) * .65; };
+  const lens = (tg, p, on, sh, op, c, r, amt, soft, rim, px = .002) => {
+    if (!on) return tg;
+    const d = dist(p, sh, c, r), w = Math.max(soft, px * 1.5), m = 1 - ss(-w, w, d), t = tg[0];
+    const t2 = op === 0 ? t + amt : op === 1 ? amt - t : op === 2 ? t * (1 + amt) : amt + .5 * Math.hypot(p[0] - c[0], p[1] - c[1]) / Math.max(r, .01);
+    const rw = Math.max(soft * .6, px * 2) + .004, band = rim * Math.exp(-d * d / (rw * rw));
+    return [t + (t2 - t) * m + band * .12, tg[1] + band];
+  };
+  const c = [0, 0];
+  ok(dist([0, 0], 0, c, .4) < 0 && dist([.5, 0], 0, c, .4) > 0, 'circle: inside is negative');
+  ok(dist([.4, 0], 1, c, .4) < 0 && dist([0, 0], 1, c, .4) > 0 && dist([.6, 0], 1, c, .4) > 0, 'ring: only the band is inside');
+  ok(Math.abs(dist([0, 0], 2, c, .4)) < 1e-9 && dist([0, -.3], 2, c, .4) < 0 && dist([0, .1], 2, c, .4) > 0 && dist([.5, -.2], 2, c, .4) < 0 && dist([1, -.1], 2, c, .4) > 0, 'horizon arc: its crest is at the centre, everything under the curve is inside, and it curves down to the sides');
+  ok(dist([.6, 0], 3, c, .4) < 0 && dist([0, .35], 3, c, .4) > 0, 'ellipse: wide and flat');
+  const at = (p, op, amt) => lens([.3, 0], p, true, 0, op, c, .4, amt, .01, 0);
+  ok(Math.abs(at([0, .1], 1, 1)[0] - .7) < 1e-6 && Math.abs(at([.9, 0], 1, 1)[0] - .3) < 1e-6, 'invert flips the gradient inside the lens (t → amount − t) and leaves it outside');
+  ok(Math.abs(at([0, .1], 0, .25)[0] - .55) < 1e-6 && Math.abs(at([0, .1], 2, 1)[0] - .6) < 1e-6, 'offset shifts it, scale stretches it');
+  ok(Math.abs(at([0, 0], 3, .2)[0] - .2) < 1e-6 && at([.3, 0], 3, .2)[0] > at([.1, 0], 3, .2)[0], 'radial replaces it with a gradient running out from the centre');
+  const rimAt = x => lens([.3, 0], [x, 0], true, 0, 1, c, .4, 1, 0, 1)[1];
+  ok(rimAt(.4) > .99 && rimAt(.43) < .2 && rimAt(.2) < 1e-6, 'a glossy rim lights a thin band on the edge');
+  const off = lens([.3, 0], [0, 0], false, 0, 1, c, .4, 1, .01, 1);
+  ok(off[0] === .3 && off[1] === 0, 'a lens that isn\'t in use changes nothing');
+  ok(/return mix\(col, vec3\(1\.\), clamp\(u_rimLight\*tg\.y\*\.6, 0\., \.8\)\);/.test(gc), 'rims light up toward white, by Rim highlight');
+  // the Lenses list: add, remove and reorder by moving slot values
+  const c2 = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c2);
+  vm.runInContext(script.slice(0, cut) + morphKind + script.slice(script.indexOf('const PARAM_GROUPS'), script.indexOf('function buildGroupedParams')) +
+    ';globalThis.Lz = {lensAdd, lensRemove, lensMove, lensSwap, lensLabel, lensCount, groupParams, defaultsFor, LENS_FIELDS};', c2);
+  const Lz = c2.Lz, slot = (p, i) => F.map(f => p['l' + (i + 1) + f]).join();
+  let p = Lz.defaultsFor('gradLens'); const s0 = [0, 1, 2, 3, 4, 5].map(i => slot(p, i));
+  ok(Lz.LENS_FIELDS.join() === F.join(), 'the list moves every control of a lens');
+  ok(Lz.lensCount(p) === 3 && Lz.lensLabel(p, 0) === 'Horizon arc, invert' && Lz.lensLabel(p, 2) === 'Ring, offset', 'it shows the lenses in use, each named by its shape and what it does');
+  ok(Lz.lensMove(p, 2, -1) && slot(p, 1) === s0[2] && slot(p, 2) === s0[1] && slot(p, 0) === s0[0], 'moving a lens up swaps it with the one before');
+  ok(!Lz.lensMove(p, 0, -1) && !Lz.lensMove(p, 2, 1), 'the first can\'t move up and the last in use can\'t move down');
+  p = Lz.defaultsFor('gradLens');
+  ok(Lz.lensRemove(p, 1) && p.lenses === 2 && slot(p, 0) === s0[0] && slot(p, 1) === s0[2] && slot(p, 5) === s0[1] && slot(p, 2) === s0[3], 'removing a lens moves the later ones up, keeps their order, and keeps its values as the last spare');
+  ok(Lz.lensRemove(p, 0) && p.lenses === 1 && !Lz.lensRemove(p, 0) && p.lenses === 1, 'the last lens can\'t be removed');
+  p = Lz.defaultsFor('gradLens');
+  ok(Lz.lensAdd(p) && p.lenses === 4 && slot(p, 3) === s0[3], 'adding brings the next slot into use with its values');
+  p.lenses = 6; ok(!Lz.lensAdd(p) && p.lenses === 6, 'at most six');
+  p = Lz.defaultsFor('gradLens');
+  const gp = Lz.groupParams('gradLens', p).map(([gname]) => gname), all = Lz.groupParams('gradLens').map(([gname]) => gname);
+  ok(gp.includes('Lens 3') && !gp.includes('Lens 4') && all.includes('Lens 6'), 'the sliders show only the lenses in use');
+  ok(!Lz.groupParams('gradLens', p).some(([, d]) => d.some(x => x[0] === 'lenses')), 'how many is set by the list, not a slider');
+  const bp = fnSource('buildPanel'), bg = fnSource('buildGroupedParams'), bl = fnSource('buildLensList');
+  ok(/if\(sc\.lenses\) buildLensList\(s1\);/.test(bp) && /groupParams\(sceneId, S\.p\)/.test(bg) && /lensLabel\(S\.p, \+g\.slice\(5\) - 1\)/.test(bg), 'the panel shows the Lenses list and names each lens group');
+  ok(/const act = f => \{ cancelMorph\(\); if\(f\(\)\)\{ buildPanel\(\); saveHash\(\); \} \};/.test(bl) && /id="lensAdd" \$\{n >= LENS_MAX \? 'disabled' : ''\}/.test(bl) && /data-a="x"[^`]*\$\{n < 2 \? 'disabled' : ''\}/.test(bl), 'each change is saved (one Undo step); Add and Remove are disabled at the limits');
+  // presets and motion
+  const B = R.BANKS.gradLens, names = B.map(b => b.n || b.name);
+  ok(names.join() === 'Lens bloom,Sunset horizon,Twin spheres,Ring stack,Radial bloom,Four-way', 'presets: lens bloom, sunset horizon, twin spheres, ring stack, radial bloom, four-way');
+  ok(B[0].pal.stops.join() === '#2a0a4a,#3a4bd8,#ff5fa8,#ff9a3c,#e8302a,#0a0410' && B[0].g.stopSoft === 1 && B[0].g.grain > 0, 'the base preset: deep purple → blue → pink → orange → red → black, smooth stops, grain against banding');
+  ok(new Set(B.map(b => b.p.mirror)).size >= 2 && new Set(B.map(b => b.p.base)).size >= 2 && new Set(B.map(b => b.p.lenses)).size >= 3, 'the presets use different mirrors, bases and numbers of lenses');
+  const M = R.MOTION_DEFS.gradLens.join('\n');
+  ok(/Slide \| p\.l1Y sin/.test(M) && /Grow \| p\.l2Size swell/.test(M) && /Flip pulse \| p\.l2Amt sin/.test(M) && /Colour drift \| p\.offset ramp 1 1/.test(M), 'motion sets slide, grow and pulse the lenses and drift the colours');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
