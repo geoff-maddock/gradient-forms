@@ -77,6 +77,17 @@ function sliderRow(def, obj, onChange){
   };
   return row;
 }
+/* in a layered look only the bottom layer's Loop length counts (the readout, the loop, sequence steps, exports),
+   so an upper layer's Loop length row sets that main loop instead of its own unused one */
+const upperLayer = () => layered() && ACTIVE > 0;
+function loopRow(def){
+  if(!upperLayer()) return sliderRow(def, S.g, saveHashSoon);
+  return sliderRow([def[0], 'Main loop (s)', ...def.slice(2)], LAYERS[0].st.g, saveHashSoon);
+}
+function loopNote(){
+  const n = Math.max(1, Math.round(+LAYERS[ACTIVE].rate || 1));
+  return `<b>Main loop</b> is Layer 1's loop, shared by every layer; this layer plays ${n === 1 ? 'once' : n + ' times'} per main loop (<b>Loops per main loop</b>, in Layers).`;
+}
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
 const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live'], ['flyer', 'Flyer']];
 const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live'};
@@ -298,9 +309,9 @@ function buildPanel(){
 
   if(sc.kind === 'fx'){   // an effect layer works on the picture below: no palette, view or background of its own
     const s5 = section('Timing & output', true);
-    for(const d of GLOBAL.filter(d=>['loop','seed'].includes(d[0]))) s5.appendChild(sliderRow(d, S.g, saveHashSoon));
+    for(const d of GLOBAL.filter(d=>['loop','seed'].includes(d[0]))) s5.appendChild(d[0] === 'loop' ? loopRow(d) : sliderRow(d, S.g, saveHashSoon));
     const h = document.createElement('div'); h.className='hint';
-    h.innerHTML = `An effect changes the layers below it. Its <b>Loop length</b> only paces its own motion; the bottom layer sets the loop.${LAYERS[0] && LAYERS[0].st === S ? ' <b>It is the bottom layer, so it has nothing to work on yet:</b> add a visualizer below it (↓).' : ''}`;
+    h.innerHTML = `An effect changes the layers below it. ${upperLayer() ? loopNote() : `<b>Loop length</b> sets the loop.${layered() ? ' <b>It is the bottom layer, so it has nothing to work on yet:</b> add a visualizer below it (↓).' : ''}`}`;
     s5.appendChild(h);
     buildLiveSection(); buildTransitionsSection(); buildLibrarySection(); syncCollapseBtn();
     return;
@@ -384,10 +395,10 @@ function buildPanel(){
     }
   }
   const s5 = section('Timing & output', true);
-  for(const d of GLOBAL.filter(d=>['loop','grain','seed','invert'].includes(d[0]))) s5.appendChild(sliderRow(d, S.g, saveHashSoon));
+  for(const d of GLOBAL.filter(d=>['loop','grain','seed','invert'].includes(d[0]))) s5.appendChild(d[0] === 'loop' ? loopRow(d) : sliderRow(d, S.g, saveHashSoon));
   s5.appendChild(sliderRow(['showFps','Show frame rate',0,1,1,0,B], SETTINGS, saveSettings));   // shown next to the time code
   const h = document.createElement('div'); h.className='hint';
-  h.innerHTML = 'Every motion is a whole number of cycles per loop, so the loop is always seamless. <b>Export…</b> renders whole loops to MP4, WebM or an animated GIF at any size.';
+  h.innerHTML = (upperLayer() ? loopNote() + ' ' : '') + 'Every motion is a whole number of cycles per loop, so the loop is always seamless. <b>Export…</b> renders whole loops to MP4, WebM or an animated GIF at any size.';
   s5.appendChild(h);
   buildLiveSection();
   buildTransitionsSection();
