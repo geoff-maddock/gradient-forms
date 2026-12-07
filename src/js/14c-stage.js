@@ -199,7 +199,7 @@ function buildStageSection(){
   const sec = section('Stage', true), n = STAGE.slots.length;
   const transOpts = s => `<option value="cut" ${s.trans === 'cut' ? 'selected' : ''}>Cut</option><option value="morph" ${s.trans === 'morph' ? 'selected' : ''} title="Between looks of the same single visualizer; otherwise it crossfades">Morph</option>${XF_KINDS.map(([v, t])=>`<option value="${v}" ${s.trans === v ? 'selected' : ''}>${t}</option>`).join('')}`;
   sec.innerHTML = `
-    <div class="btns stgTop"><button id="stgMode" class="${stageMode ? 'on' : ''}" aria-pressed="${stageMode}" title="In stage mode the number keys fire slots (Shift for 11–20) and [ ] step through them (G)">${stageMode ? 'Stage mode on' : 'Stage mode'} <kbd>G</kbd></button><button id="stgAdd" ${n >= STAGE_MAX ? `disabled title="${STAGE_MAX} slots at most"` : 'title="Saves the look as it is now, every layer"'}>+ Add current look</button></div>
+    <div class="btns stgTop"><button id="stgMode" class="${stageMode ? 'on' : ''}" aria-pressed="${stageMode}" title="${stageMode ? 'On: ' : ''}In stage mode the number keys fire slots (Shift for 11–20) and [ ] step through them (G)">Stage mode <kbd>G</kbd></button><button id="stgAdd" ${n >= STAGE_MAX ? `disabled title="${STAGE_MAX} slots at most"` : 'title="Saves the look as it is now, every layer"'}>+ Add current look</button></div>
     <div class="stgList">${STAGE.slots.map((s, i)=>`<div class="stgSlot${i === stageAt ? ' on' : ''}${i === stagePending ? ' wait' : ''}" data-i="${i}">
         <button class="stgFire" draggable="true" title="Fire this slot${stageKeyName(i) ? ` (${stageKeyName(i)} in stage mode)` : ''}. Drag to reorder." aria-label="Fire slot ${i + 1}: ${esc(s.name)}"><span class="stgTh"${s.still ? ` style="background-image:url(${s.still})"` : ''}></span><span class="stgNo">${stageKeyName(i)}</span></button>
         <div class="stgBody">
@@ -211,7 +211,7 @@ function buildStageSection(){
     <div class="hint">${n ? `<b>${n} of ${STAGE_MAX} slots.</b> Click a still, press its key in stage mode, or right-click it to learn a MIDI pad. A morph only works between looks of the same single visualizer; anything else crossfades. Firing during a transition carries on from what is on screen.` : 'Gather looks to play live: set one up, press <b>+ Add current look</b>, then fire it with a click, its number key in <b>Stage mode</b> (G), or a MIDI pad.'}</div>
     <div class="btns stgFiles">${n ? '<button id="stgSave">Save stage file</button>' : ''}<button id="stgLoad">Load stage file…</button><input type="file" id="stgFile" accept=".json,application/json" hidden>${n ? '<button id="stgToSeq" title="Replace the sequence with these looks, two loops each">Send to sequence</button>' : ''}${SEQ.steps.length ? '<button id="stgFromSeq" title="Replace the stage with the sequence\'s looks (the first 20)">Load sequence</button>' : ''}${n ? '<button id="stgClear">Clear</button>' : ''}</div>
     <div class="hint" id="stgMsg" hidden></div>`;
-  sec.insertBefore(sliderRow(['stageQuant', 'Wait for the loop to end', 0, 1, 1, 0, B], SETTINGS, saveSettings), sec.querySelector('.stgList'));
+  sec.insertBefore(sliderRow(['stageQuant', 'Wait for the loop', 0, 1, 1, 0, B], SETTINGS, saveSettings), sec.querySelector('.stgList'));
   const msg = t=>{ const m = sec.querySelector('#stgMsg'); if(m){ m.hidden = !t; m.textContent = t || ''; } };
   sec.querySelector('#stgMode').onclick = ()=>setStageMode(!stageMode);
   sec.querySelector('#stgAdd').onclick = ()=>{ stageAdd(); buildPanel(); };
