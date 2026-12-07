@@ -470,4 +470,10 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.015,stopSoft:0,elev:.3,azim:0,orbit:0,zoom:1},
   pal:{mode:1,stops:['#5a1a0c','#e8743b','#ffd23f','#2ec4b6','#ff3d7f','#d7263d']},
   bg:{mode:0,c0:'#2a4bd7',c1:'#14206b',shift:0,cycles:0}},
+ {name:'Mercury drops', scene:'liquidChrome',
+  p:{mode:0,count:7,size:.2,sizeVar:.5,spreadX:.45,spreadY:.75,maxFreq:1,wobble:.25,wobbleCycles:2,viscosity:.4,rippleType:2,rippleScale:12,rippleAmp:.35,rippleCycles:2,
+     depth:1.2,horizon:0,tilt:0,strips:3,sun:1,sharp:.75,envSpin:1,tint:.3,tintPos:0,skyPos:.1667,groundPos:.6667,bright:1.1,rim:.4,flow:0},
+  g:{loop:10,palCycles:0,palScale:1,grain:.01,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#ffffff','#9fd3ff','#2a4bd7','#ff8fd8','#2b1d0e','#f7d27a']},
+  bg:{mode:0,c0:'#101014',c1:'#000000',shift:0,cycles:0}},
 ];

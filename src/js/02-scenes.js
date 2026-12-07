@@ -3783,6 +3783,105 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   return col + u_rim*pow(1. - fv, 3.)*pal(u_stainB + cyc)*.45*ao;
 }`
 },
+liquidChrome: {
+  name:'Liquid chrome', kind:'2d', bg:true,
+  params:[
+    ['mode','Surface: blobs · rippling sheet · blobs on a sheet',0,2,1,0,I],
+    ['count','Blobs',1,16,1,7,I], ['size','Blob size',.04,.5,.005,.2], ['sizeVar','Size variation',0,1,.01,.5],
+    ['spreadX','Spread X (share of the frame)',0,1.2,.005,.45], ['spreadY','Spread Y (share of the frame)',0,1.2,.005,.75],
+    ['maxFreq','Orbit speed (most cycles / loop)',1,6,1,1,I], ['wobble','Size wobble',0,1,.01,.25], ['wobbleCycles','Wobble cycles / loop',1,8,1,2,I],
+    ['viscosity','Viscosity (thick merges, damped ripples)',0,1,.01,.4],
+    ['rippleType','Ripples: rings · crossing waves · both',0,2,1,2,I],
+    ['rippleScale','Ripple scale',1,40,.1,12], ['rippleAmp','Ripple height',0,1,.01,.35], ['rippleCycles','Ripple cycles / loop',0,8,1,2,I],
+    ['depth','Depth (how domed)',0,3,.01,1.2],
+    ['horizon','Horizon height',-1,1,.01,0], ['tilt','Horizon tilt',-1,1,.01,0],
+    ['strips','Highlights (softboxes)',0,8,1,3,I], ['sun','Sun highlight',0,2,.01,1],
+    ['sharp','Reflection sharpness',0,1,.01,.75], ['envSpin','Environment turns / loop',-4,4,1,1,I],
+    ['tint','Tint amount',0,1,.01,.3], ['tintPos','Tint colour (palette pos)',0,1,.005,0],
+    ['skyPos','Sky colour (palette pos)',0,1,.005,.1667], ['groundPos','Ground colour (palette pos)',0,1,.005,.6667],
+    ['bright','Brightness',0,3,.01,1.1], ['rim','Edge darkening',0,1,.01,.4],
+    ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{mode:'Shape', count:'Shape', size:'Shape', sizeVar:'Shape', viscosity:'Shape', depth:'Shape',
+    spreadX:'Layout', spreadY:'Layout', maxFreq:'Animation', wobble:'Animation', wobbleCycles:'Animation',
+    rippleType:'Details', rippleScale:'Details', rippleAmp:'Details', rippleCycles:'Animation',
+    horizon:'Gems & light', tilt:'Gems & light', strips:'Gems & light', sun:'Gems & light', sharp:'Gems & light', envSpin:'Animation',
+    tint:'Colour & shading', tintPos:'Colour & shading', skyPos:'Colour & shading', groundPos:'Colour & shading', bright:'Colour & shading', rim:'Colour & shading'},
+  glsl: `
+// Liquid chrome: a liquid-metal surface seen from above, shallow 3D. A height field (metaball blobs
+// with domed, almost vertical edges; a rippling sheet of rings and crossing waves; or blobs rising out
+// of the sheet) gives a normal at every pixel from its exact gradient, and the view ray, reflected off
+// it, looks up a fake studio: a palette sky and ground split by a horizon, softbox strips and a sun.
+// Sharpness blurs the whole studio at once; the tint colours the metal. Viscosity thickens the necks
+// where blobs merge and damps the ripples away from their source. Outside the blobs the background
+// shows (Transparent for layering, e.g. over or under text).
+// Seamless: blobs orbit on Lissajous paths with whole-number frequencies, sizes wobble, waves travel
+// and the studio turns, all a whole number of times per loop.
+vec3 lcEnv(vec3 r, float sw, float off){        // the studio, looked up along the reflected ray r
+  float a = atan(r.x, r.z) + T*floor(u_envSpin + .5), y = r.y + u_tilt*r.x, hz = u_horizon*.6;
+  vec3 sky = pal(u_skyPos + off), gnd = pal(u_groundPos + off);
+  vec3 col = mix(gnd*mix(.12, .5, smoothstep(hz, hz - 1., y)), sky*mix(1.1, .3, smoothstep(hz, hz + .7, y)), smoothstep(hz - sw, hz + sw, y));
+  col += vec3(.45)*(1. - smoothstep(0., sw*2. + .01, abs(y - hz - .03)));   // a bright line along the horizon
+  float ns = floor(u_strips + .5);
+  if(ns > .5){
+    float f = abs(fract(a/TAU*ns) - .5), band = smoothstep(hz + .08, hz + .14 + sw, y)*(1. - smoothstep(hz + .55, hz + .62 + sw, y));
+    col += vec3(.95)*(1. - smoothstep(.07, .08 + sw*.6, f))*band;
+  }
+  float sa = .9 - T*floor(u_envSpin + .5);       // the sun turns with the softboxes
+  vec3 s0 = normalize(vec3(sin(sa), .55, cos(sa)));
+  col += vec3(1., .97, .9)*u_sun*3.*pow(max(dot(r, s0), 0.), mix(12., 700., u_sharp));
+  return col;
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p))*.7 + 1e-6;   // once, outside every branch
+  float st = floor(u_mode + .5), N = floor(u_count + .5), mf = floor(u_maxFreq + .5), wc = floor(u_wobbleCycles + .5), ar = uRes.x/uRes.y;
+  float off = uPhase*(floor(u_flow + .5) + uPalCycles), v = .15 + .6*u_viscosity;
+  // blobs: F = sum of r²/(d² + v·r²), with its exact gradient G
+  float F = 0.;
+  vec2 G = vec2(0.);
+  for(int j = 0; j < 16; j++){
+    float i = float(j);
+    if(i >= N) break;
+    float h1 = hash11(i*7.13 + .5), h2 = hash11(i*3.71 + 9.1), h3 = hash11(i*5.37 + 2.3), h4 = hash11(i*1.93 + 4.7);
+    float fx = 1. + floor(h1*mf), fy = 1. + floor(h2*mf);   // whole cycles per loop on each axis
+    vec2 c = vec2(u_spreadX*ar*sin(T*fx + h3*TAU), u_spreadY*sin(T*fy + h4*TAU));
+    float r = u_size*(1. - u_sizeVar*h3*.7)*(1. + u_wobble*.3*sin(T*wc + h1*TAU)), r2 = r*r;
+    vec2 d = p - c;
+    float q = dot(d, d) + v*r2;
+    F += r2/q;
+    G += -2.*r2*d/(q*q);
+  }
+  float fe = max(F - 1., 0.), fc = .3 + u_viscosity, tb = fe/(fe + fc);   // never quite flat on top
+  float sq = max(sqrt(tb*(2. - tb)), .06);                              // a round dome: steep at the rim
+  vec2 gb = G*(1. - tb)/sq*fc/((fe + fc)*(fe + fc))*(F > 1. ? 1. : 0.);
+  // the sheet: rings from the middle and three crossing waves, travelling whole cycles per loop
+  float S = u_rippleScale, rc = floor(u_rippleCycles + .5), rt = floor(u_rippleType + .5), hs = 0.;
+  vec2 gs = vec2(0.);
+  if(st > .5){
+    if(rt != 1.){
+      float L = sqrt(dot(p, p) + .002), dmp = exp(-u_viscosity*2.*L), ph = L*S - T*rc;
+      hs += sin(ph)*dmp; gs += cos(ph)*dmp*S*p/L;
+    }
+    if(rt > .5){
+      for(int k = 0; k < 3; k++){
+        float fk = float(k), an = .35 + fk*2.1;
+        vec2 kd = vec2(cos(an), sin(an));
+        float ph = dot(p, kd)*S*(.8 + .2*fk) - T*rc*(k == 1 ? -1. : 1.);
+        hs += sin(ph)*.6; gs += cos(ph)*.6*S*(.8 + .2*fk)*kd;
+      }
+    }
+    hs *= u_rippleAmp*.02; gs *= u_rippleAmp*.02;
+  }
+  vec2 grad = st < .5 ? gb*.25 : st < 1.5 ? gs : gs + gb*.25;
+  float cover = st < .5 ? smoothstep(-1., 1., (F - 1.)/(px*length(G) + 1e-4)) : 1.;
+  vec3 n = normalize(vec3(-grad*u_depth, 1.));
+  vec3 r = reflect(normalize(vec3(0., .35, -1.)), n);   // seen a little from the front, so flat metal shows sky
+  float sw = mix(.35, .004, u_sharp);
+  vec3 col = lcEnv(r, sw, off)*mix(vec3(1.), pal(u_tintPos + off)*1.4, u_tint)*u_bright;
+  col *= mix(1., smoothstep(0., .6, n.z), u_rim);                     // steep edges reflect the dark floor
+  return mix(background(gl_FragCoord.xy/uRes), col, cover);
+}`
+},
 cymatics: {
   name:'Cymatics plate', kind:'2d', bg:true,
   params:[
