@@ -11,10 +11,10 @@ function compile(type, src){
   if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw shaderError(s, src);
   return s;
 }
-// a small fullscreen-triangle program with the named uniforms looked up
-function quadProgram(fs, names){
+// a small fullscreen-triangle program (or another vertex shader's) with the named uniforms looked up
+function quadProgram(fs, names, vs = VS){
   const pr = gl.createProgram();
-  gl.attachShader(pr, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, fs));
+  gl.attachShader(pr, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, compile(gl.FRAGMENT_SHADER, fs));
   gl.bindAttribLocation(pr, 0, 'pos'); gl.linkProgram(pr);
   if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
   const loc = {}; for(const n of names) loc[n] = gl.getUniformLocation(pr, n);
@@ -30,17 +30,21 @@ let pscExt = gl ? gl.getExtension('KHR_parallel_shader_compile') : null;
 const progPending = {}, progFailed = {};
 let startsThisFrame = 0;
 const startsPerFrame = ()=> pscExt ? 4 : 1;
+// compile and link without asking how it went (that would wait for the compile)
+function beginProgram(vsrc, fsrc){
+  const vs = gl.createShader(gl.VERTEX_SHADER), fs = gl.createShader(gl.FRAGMENT_SHADER), pr = gl.createProgram();
+  gl.shaderSource(vs, vsrc); gl.compileShader(vs);
+  gl.shaderSource(fs, fsrc); gl.compileShader(fs);
+  gl.attachShader(pr, vs); gl.attachShader(pr, fs);
+  gl.bindAttribLocation(pr, 0, 'pos');
+  gl.linkProgram(pr);
+  return {pr, vs, fs};
+}
 function startProgram(id){
   if(progCache[id] || progPending[id] || progFailed[id] || startsThisFrame >= startsPerFrame()) return;
   startsThisFrame++;
-  const src = buildSource(id), vs = gl.createShader(gl.VERTEX_SHADER), fs = gl.createShader(gl.FRAGMENT_SHADER);
-  gl.shaderSource(vs, VS); gl.compileShader(vs);
-  gl.shaderSource(fs, src); gl.compileShader(fs);
-  const pr = gl.createProgram();
-  gl.attachShader(pr, vs); gl.attachShader(pr, fs);
-  gl.bindAttribLocation(pr, 0, 'pos');
-  gl.linkProgram(pr);   // no status query here: that would wait for the compile
-  progPending[id] = {pr, vs, fs, src, polls: 0};
+  const src = buildSource(id), {pr, vs, fs} = beginProgram(VS, src);
+  progPending[id] = {pr, vs, fs, src, polls: 0, sim: SCENES[id].sim && !simProgs[id] ? simStart(id) : null};   // a simulation's passes compile alongside (09e-sim.js)
 }
 // collect a pending program (waits for the driver if it isn't done yet)
 function finishProgram(id){
@@ -56,12 +60,14 @@ function finishProgram(id){
   const n = gl.getProgramParameter(P.pr, gl.ACTIVE_UNIFORMS);
   for(let i=0;i<n;i++){ const info = gl.getActiveUniform(P.pr, i); const name = info.name.replace(/\[0\]$/,''); loc[name] = gl.getUniformLocation(P.pr, info.name); }
   gl.detachShader(P.pr, P.vs); gl.detachShader(P.pr, P.fs); gl.deleteShader(P.vs); gl.deleteShader(P.fs);
+  const simErr = P.sim ? simFinish(id, P.sim) : '';
+  if(simErr){ progFailed[id] = simErr; gl.deleteProgram(P.pr); return; }
   progCache[id] = {pr: P.pr, loc};
 }
 function pollPrograms(){
   for(const id of Object.keys(progPending)){
     const P = progPending[id]; P.polls++;
-    if(pscExt ? gl.getProgramParameter(P.pr, pscExt.COMPLETION_STATUS_KHR) : P.polls > 1) finishProgram(id);
+    if(pscExt ? gl.getProgramParameter(P.pr, pscExt.COMPLETION_STATUS_KHR) && (!P.sim || simCompiled(P.sim, pscExt)) : P.polls > 1) finishProgram(id);
   }
 }
 // 'ready' | 'pending' | 'failed', starting a compile when there is none yet
@@ -301,7 +307,7 @@ function tick(now){
   stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
   if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
   if(!recording && glReady()){
-    startsThisFrame = 0;
+    startsThisFrame = 0; simWork = SIM_FRAME_WORK;   // simulations' shared steps for this frame (09e-sim.js)
     pollPrograms();
     if(thumbStep(now)) requestDraw();   // a list thumbnail was drawn into the canvas corner: draw the frame over it
     const busy = playing || morph || xfade || moFade || (moGain > 0 && moGain < 1) || audioActive();   // live audio keeps a paused frame moving

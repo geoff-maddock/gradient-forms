@@ -469,6 +469,14 @@ const MOTION_DEFS = {
     'Slow turn | m.roll ramp 1 6.2832',
     'Ripple | m.ripple sin 1 .01; p.colSpan sin 2 .3',
   ],
+  slimeMould:[
+    'Colour drift | p.offset ramp 1 1',
+    'Exposure breathe | p.exposure sin 2 .8',
+    'Contrast pulse | p.contrast sin 4 .25',
+    'Kick | m.zoom kick 4 .04',
+    'Slow turn | m.roll ramp 1 6.2832',
+    'Ripple | m.ripple sin 1 .01; p.colSpan sin 2 .3',
+  ],
   flowField:[
     'Breathe | p.fieldScale sin 1 .2',
     'Gusts | p.wind swell 1 .8',

@@ -500,4 +500,10 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.01,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#ff6f59','#ffd166','#06d6a0','#118ab2','#073b4c']},
   bg:{mode:0,c0:'#0b1320',c1:'#05080f',shift:0,cycles:0}},
+ {name:'Slime network', scene:'slimeMould',
+  p:{sensorAngle:.785,sensorDist:9,turnAngle:.785,stepSize:1,wander:.4,deposit:1,decay:.3,diffuse:.3,agents:150,seedShape:0,seedSize:.3,grid:480,speed:60,warm:600,xfade:.25,
+     exposure:2.5,contrast:1,colorBy:0,colSpan:1,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:.01,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#0b0221','#3a0ca3','#f72585','#ffd166','#fff8e7']},
+  bg:{mode:0,c0:'#07040f',c1:'#020106',shift:0,cycles:0}},
 ];
