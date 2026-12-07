@@ -53,12 +53,39 @@ function layerThumbStep(){
   }
   return false;
 }
+/* Preset stills (#74): the current visualizer's preset buttons first, then the favourites in the list */
+function presetStill(sc, i, e, key){
+  const st = stateFromEntry(e, i);
+  st.aspect = 1; st.mo = null;
+  if(SCENES[sc].image && S && S.scene === sc) st.img = S.img || '';   // a picture visualizer shows your picture
+  const d = renderThumb(st);
+  if(!d) return;
+  PTHUMBS[key] = d;
+  const b = document.querySelector(`#bank button[data-i="${i}"] .pth`);
+  if(b && S && S.scene === sc) b.style.backgroundImage = `url(${d})`;
+  const f = document.querySelector(`#presets li[data-fav="${CSS.escape(key)}"] .thumb`);
+  if(f) f.style.backgroundImage = `url(${d})`;
+}
+function presetThumbStep(){
+  const bank = document.getElementById('bank');
+  if(S && bank && bank.offsetParent && programState(S.scene) === 'ready'){
+    const L = bankList(S.scene), i = L.findIndex((e, j) => !PTHUMBS[presetThumbKey(S.scene, j, e)]);
+    if(i >= 0){ presetStill(S.scene, i, L[i], presetThumbKey(S.scene, i, L[i])); return true; }
+  }
+  const list = document.getElementById('presets');
+  if(!list || !list.offsetParent) return false;
+  const f = favEntries(favList(), '').find(f => !PTHUMBS[f.key] && programState(f.sc) === 'ready');
+  if(!f) return false;
+  presetStill(f.sc, f.i, bankList(f.sc)[f.i], f.key);
+  return true;
+}
 // called by tick() before the frame is drawn; true when it drew into the canvas, so the frame must be drawn again
 function thumbStep(now){
   if(recording || liveOn || overviewOn || now - thumbAt < 150 || now < 1500) return false;
   const list = document.getElementById('presets');
   if(canvas.width < THUMB_W || canvas.height < THUMB_W) return false;
   if(layerThumbStep()){ thumbAt = now; return true; }   // the layer rows first: they show what you're editing
+  if(presetThumbStep()){ thumbAt = now; return true; }  // then the presets you can pick from
   if(!list || !list.offsetParent) return false;
   const todo = PICK_ORDER().filter(sc => !THUMBS[sc] && !progFailed[sc]);
   if(!todo.length) return false;

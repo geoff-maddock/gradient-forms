@@ -525,17 +525,20 @@ function buildBankSection(){
   const sec = section('Presets', true);
   const L = bankList(S.scene), cur = S.bank|0;
   const keyFor = i => i < 9 ? String(i+1) : (i === 9 ? '0' : '');
+  const favs = favList(), curFav = !!L[cur] && isFav(favs, S.scene, L[cur].name);
+  const still = (e, i) => { const d = PTHUMBS[presetThumbKey(S.scene, i, e)]; return `<i class="pth" aria-hidden="true"${d ? ` style="background-image:url(${d})"` : ''}></i>`; };
   sec.innerHTML = `
-    <div class="bank" id="bank">${L.map((e,i)=>`<button data-i="${i}" class="${i===cur?'on':''}${e.user?' user':''}" title="${esc(e.name)}${keyFor(i)?' (key '+keyFor(i)+')':''}">${keyFor(i)?`<kbd>${keyFor(i)}</kbd>`:''}<span>${esc(e.name)}</span></button>`).join('')}</div>
+    <div class="bank" id="bank">${L.map((e,i)=>`<button data-i="${i}" class="${i===cur?'on':''}${e.user?' user':''}" title="${esc(e.name)}${keyFor(i)?' (key '+keyFor(i)+')':''}${isFav(favs, S.scene, e.name)?' · favourite':''}">${still(e, i)}${keyFor(i)?`<kbd>${keyFor(i)}</kbd>`:''}<span>${esc(e.name)}</span>${isFav(favs, S.scene, e.name)?'<b class="pstar" aria-label="favourite">★</b>':''}</button>`).join('')}</div>
     <div class="hint morphNote">${SETTINGS.morph ? `Morph on · ${(+SETTINGS.morphDur).toFixed(1)} s` : 'Presets switch instantly'} · <button class="linkish" id="toTrans">Transitions…</button></div>
     <div class="prog mprog"><div id="morphProg"></div></div>
     <div class="saveRow">
       <input type="text" id="pName" placeholder="Name for a new preset" maxlength="40">
       <button id="pSave">Save new</button>
     </div>
-    <div class="btns"><button id="pOver" ${L[cur]&&L[cur].user?'':'disabled'}>Overwrite this preset</button><button id="pDel" ${L[cur]&&L[cur].user?'':'disabled'}>Delete</button></div>
+    <div class="btns"><button id="pOver" ${L[cur]&&L[cur].user?'':'disabled'}>Overwrite this preset</button><button id="pDel" ${L[cur]&&L[cur].user?'':'disabled'}>Delete</button><button id="pFav" aria-pressed="${curFav}" title="Star this preset: favourites head the visualizer list">${curFav ? '★ Favourite' : '☆ Favourite'}</button></div>
     <div class="hint" id="pMsg"><kbd>1</kbd>–<kbd>0</kbd> load · <kbd>[</kbd> <kbd>]</kbd> previous / next · <kbd>M</kbd> morph on/off · <kbd>←</kbd> <kbd>→</kbd> visualizers. Your presets are saved in this browser.</div>`;
   sec.querySelectorAll('#bank button').forEach(b=>b.onclick = ()=>loadBank(+b.dataset.i));
+  sec.querySelector('#pFav').onclick = ()=>{ const e = L[cur]; if(!e) return; toggleFav(favList(), S.scene, e.name); saveSettings(); buildPresetList(); buildPanel(); };
   sec.querySelector('#toTrans').onclick = ()=>{ setTab('live'); const t = panel.querySelector('details[data-title="Transitions"]'); if(t){ t.open = true; t.scrollIntoView({block: 'start'}); } };
   const msg = t=>{ sec.querySelector('#pMsg').textContent = t; };
   const snapshot = name=>({name, p:clone(S.p), g:clone(S.g), pal:clone(S.pal), bg:clone(S.bg), txt:S.text ? clone(S.text) : undefined});
@@ -641,6 +644,21 @@ const thumbStyle = sc => THUMBS[sc] ? ` style="background-image:url(${THUMBS[sc]
 function buildPresetList(){
   const ul = document.getElementById('presets'); ul.innerHTML='';
   let lastGrp = null, shown = 0;
+  // your starred presets first (#74), from any visualizer
+  const favs = favEntries(favList(), visQuery);
+  if(favs.length){ const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = 'Favourites'; ul.appendChild(h); }
+  for(const f of favs){
+    const li = document.createElement('li'), on = !!S && S.scene === f.sc && (S.bank|0) === f.i, d = PTHUMBS[f.key] || THUMBS[f.sc];
+    li.dataset.fav = f.key;
+    li.innerHTML = `<span class="thumb"${d ? ` style="background-image:url(${d})"` : ''}></span><span class="nm"><span>${esc(f.name)}</span><small>\u2605 ${esc(SCENES[f.sc].name)}</small></span>`;
+    li.title = `${f.name} \u00b7 ${SCENES[f.sc].name} \u00b7 favourite`;
+    li.classList.toggle('on', on);
+    li.tabIndex = 0; li.setAttribute('role', 'button'); li.setAttribute('aria-pressed', on ? 'true' : 'false');
+    li.setAttribute('aria-label', `Favourite: ${SCENES[f.sc].name}, preset ${f.name}`);
+    li.onclick = ()=>selectVisualizer(f.sc, f.i);
+    li.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectVisualizer(f.sc, f.i); } };
+    ul.appendChild(li); shown++;
+  }
   PICK_ORDER().forEach(sc=>{
     const names = bankList(sc).map(e => e.name), m = visMatch(visQuery, SCENES[sc].name, names);
     if(!m) return;
