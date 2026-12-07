@@ -78,10 +78,10 @@ function sliderRow(def, obj, onChange){
   return row;
 }
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
-const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['stage', 'Stage'], ['live', 'Live'], ['flyer', 'Flyer']];
-const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'stage', 'Live': 'live', 'Transitions': 'live'};
+const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live'], ['flyer', 'Flyer']];
+const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live'};
 const tabOf = title => TAB_OF[title] || 'look';
-const curTab = () => PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';
+const curTab = () => SETTINGS.tab === 'stage' ? 'live' : PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';   // Stage had a tab of its own before it joined Live
 function setTab(t){
   SETTINGS.tab = t; saveSettings();
   panel.querySelectorAll(':scope > details[data-tab]').forEach(d => d.hidden = d.dataset.tab !== t);
@@ -92,8 +92,10 @@ function setTab(t){
 function tabBadge(t){
   if(t === 'layers') return LAYERS.length > 1 ? String(LAYERS.length) : '';
   if(t === 'sequence') return SEQ.steps.length ? String(SEQ.steps.length) + (seqPlay ? ' ▶' : '') : '';
-  if(t === 'stage') return STAGE.slots.length || stageMode ? String(STAGE.slots.length) + (stageMode ? ' ●' : '') : '';
-  if(t === 'live') return liveOn || (outWin && !outWin.closed) || midiState === 'on' || SETTINGS.morph ? '●' : '';
+  if(t === 'live'){   // the stage's slot count, and a dot while something here is on
+    const n = STAGE.slots.length, on = liveOn || (outWin && !outWin.closed) || midiState === 'on' || SETTINGS.morph || stageMode;
+    return (n ? String(n) : '') + (n && on ? ' ' : '') + (on ? '●' : '');
+  }
   return '';
 }
 function buildTabBar(){

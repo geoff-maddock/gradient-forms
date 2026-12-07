@@ -194,7 +194,7 @@ function stageThumbStep(){
   return false;
 }
 
-/* panel section: its own tab */
+/* panel section: first on the Live tab, above output, MIDI and Transitions */
 function buildStageSection(){
   const sec = section('Stage', true), n = STAGE.slots.length;
   const transOpts = s => `<option value="cut" ${s.trans === 'cut' ? 'selected' : ''}>Cut</option><option value="morph" ${s.trans === 'morph' ? 'selected' : ''} title="Between looks of the same single visualizer; otherwise it crossfades">Morph</option>${XF_KINDS.map(([v, t])=>`<option value="${v}" ${s.trans === v ? 'selected' : ''}>${t}</option>`).join('')}`;

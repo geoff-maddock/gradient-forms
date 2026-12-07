@@ -924,20 +924,24 @@ section('panel header');
 /* 54. panel tabs */
 section('panel tabs');
 {
-  const c = {console, SETTINGS: {}, saveSettings(){}, LAYERS: [{}, {}], SEQ: {steps: [1, 2, 3]}, seqPlay: null, liveOn: false, outWin: null, midiState: 'off'};
+  const c = {console, SETTINGS: {}, saveSettings(){}, LAYERS: [{}, {}], SEQ: {steps: [1, 2, 3]}, seqPlay: null, liveOn: false, outWin: null, midiState: 'off', STAGE: {slots: []}, stageMode: false};
   vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const PANEL_TABS'), script.indexOf('function setTab')) + fnSource('tabBadge') + ';globalThis.T = {PANEL_TABS, tabOf, curTab, tabBadge};', c);
   const T = c.T;
-  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Look,Layers,Sequence,Stage,Live,Flyer', 'six tabs: Look, Layers, Sequence, Stage, Live, Flyer');
-  ok(T.tabOf('Stage') === 'stage', 'the Stage section goes to its own tab');
+  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Look,Layers,Sequence,Live,Flyer', 'five tabs: Look, Layers, Sequence, Live, Flyer');
+  ok(T.tabOf('Stage') === 'live', 'the Stage section is on the Live tab');
   ok(T.tabOf('Flyer') === 'flyer' && T.tabOf('Show details') === 'flyer' && T.tabOf('Images') === 'flyer', 'Flyer, Show details and Images go to the Flyer tab');
   ok(T.tabOf('Layers') === 'layers' && T.tabOf('Sequence') === 'sequence' && T.tabOf('Live') === 'live' && T.tabOf('Transitions') === 'live', 'Layers, Sequence, Live and Transitions each go to their tab');
   ok(['Presets', 'Motion', 'Form & motion', 'Colour', 'Background', 'Timing & output', 'Library', 'Text'].every(t => T.tabOf(t) === 'look'), 'everything about the look itself goes to Look');
   ok(T.curTab() === 'look', 'Look is the default tab');
   c.SETTINGS.tab = 'live'; ok(T.curTab() === 'live', 'the open tab is remembered in settings');
   c.SETTINGS.tab = 'bogus'; ok(T.curTab() === 'look', 'an unknown remembered tab falls back to Look');
+  c.SETTINGS.tab = 'stage'; ok(T.curTab() === 'live', 'a remembered Stage tab opens Live, where the stage now is'); c.SETTINGS.tab = undefined;
   ok(T.tabBadge('layers') === '2' && T.tabBadge('sequence') === '3' && T.tabBadge('live') === '', 'tabs show the layer and step counts');
   c.SETTINGS.morph = true; ok(T.tabBadge('live') === '●', 'the Live tab shows a dot while something there is on (Morph, clean output, the output window, MIDI)');
+  c.STAGE.slots = [1, 2, 3, 4]; ok(T.tabBadge('live') === '4 ●', 'the Live tab shows the stage\'s slot count beside the dot');
+  c.SETTINGS.morph = false; ok(T.tabBadge('live') === '4', 'just the count when nothing is on');
+  c.stageMode = true; c.STAGE.slots = []; ok(T.tabBadge('live') === '●', 'stage mode lights the dot');
   c.LAYERS = [{}]; c.SEQ.steps = []; ok(T.tabBadge('layers') === '' && T.tabBadge('sequence') === '', 'no badge with one layer or no steps');
   const sec = fnSource('section');
   ok(/d\.dataset\.tab = tabOf\(title\); d\.hidden = d\.dataset\.tab !== curTab\(\)/.test(sec), 'each section is tagged with its tab and hidden when another tab is shown');
@@ -5036,7 +5040,7 @@ section('stage');
   ok(/thumbData\(canvas, 0, 0, canvas\.width, canvas\.height\)/.test(fnSource('stageStill')), 'Add and Update keep a still of the picture on screen');
   ok(/body\.live #stgHint\{display:none\}/.test(html.replace(/#stgHint\[hidden\],/, '')) && /document\.getElementById\('stage'\)\.appendChild\(stageHint\)/.test(script), 'the stage-mode hint is a page element over the picture (never in exports or the output window), hidden in clean output');
   ok(/esc\(cur\.name\)/.test(fnSource('stageShow')) && /value="\$\{esc\(s\.name\)\}"/.test(fnSource('buildStageSection')) && /aria-label="Fire slot \$\{i \+ 1\}: \$\{esc\(s\.name\)\}"/.test(fnSource('buildStageSection')), 'slot names are escaped everywhere they are shown');
-  ok(/buildStageSection\(\);/.test(fnSource('buildPanel')) && /'Stage': 'stage'/.test(script), 'the Stage tab is built with the panel');
+  ok(/buildStageSection\(\);/.test(fnSource('buildPanel')) && /'Stage': 'live'/.test(script) && fnSource('buildPanel').indexOf('buildStageSection()') < fnSource('buildPanel').lastIndexOf('buildLiveSection()'), 'the Stage section is built with the panel, at the top of the Live tab');
   ok(/class="stgFire" draggable="true"/.test(fnSource('buildStageSection')) && /stageMove\(from, i\)/.test(fnSource('buildStageSection')), 'drag a slot\'s still to reorder');
   ok(/xf\.from\.prev/.test(fnSource('xfLevel')) && /xfLevel\(xf\.from\.prev, xf\.from, set\[0\]\.fb, d \+ 1/.test(fnSource('xfLevel')), 'a nested transition is drawn as the outgoing picture of the one after it');
   // MIDI: a pad fires a slot
