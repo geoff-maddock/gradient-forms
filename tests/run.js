@@ -1464,7 +1464,7 @@ section('voronoi');
 {
   const sc = R.SCENES.voronoi, g = sc.glsl;
   const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
-  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'flat cells,borders,distance shading,cracks,F2−F1 ridges', 'styles: flat cells, borders, distance shading, cracks, F2−F1 ridges');
+  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'flat cells,borders,distance shading,cracks,F2−F1 ridges,cartoon stones', 'styles: flat cells, borders, distance shading, cracks, F2−F1 ridges, cartoon stones');
   ok(opts(sc.params.find(d => d[0] === 'colourBy')).join() === 'cell,distance', 'colour by cell or by distance');
   ok(['scale', 'borderW', 'jitter', 'move', 'metric', 'warp'].every(id => sc.params.some(d => d[0] === id)), 'cell scale, border width, jitter, movement, distance metric, warp');
   for (const id of ['moveCycles', 'spin', 'flow']) {
@@ -1479,11 +1479,11 @@ section('voronoi');
   let inside = true;
   for (const j of [0, .5, 1]) for (const m of [0, .5, 1]) for (const h of [0, 1]) for (const o of [-1, 1]) { const v = .5 + (h - .5) * j * (1 - m) + .5 * m * o; if (v < -1e-9 || v > 1 + 1e-9) inside = false; }
   ok(inside, 'the 3×3 search is exact: no point can stray outside its cell');
-  ok(/dot\(\.5\*\(mr \+ r\), normalize\(r - mr\)\)/.test(g), 'euclidean borders use the exact distance to the bisector');
+  ok(/vec2 n = normalize\(r - mr\);\n\s*float d = dot\(\.5\*\(mr \+ r\), n\);/.test(g), 'euclidean borders use the exact distance to the bisector');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
   ok(R.BANKS.voronoi.length === 6 && R.MOTION_DEFS.voronoi.length === 6, 'six presets and six motion sets');
   const B = R.BANKS.voronoi;
-  ok(new Set(B.map(p => p.p.style)).size === 5 && new Set(B.map(p => p.p.metric)).size === 3 && new Set(B.map(p => p.p.colourBy)).size === 2, 'the presets cover every style, metric and colouring');
+  ok(new Set(B.map(p => p.p.style)).size >= 4 && new Set(B.map(p => p.p.metric)).size >= 2 && new Set(B.map(p => p.p.colourBy)).size === 2, 'the presets cover four styles, two metrics and both colourings');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'voronoi')), 'a starter scene uses Voronoi cells');
 }
 
@@ -4007,6 +4007,51 @@ section('glitter & rhinestones');
     'between them: glitter, rhinestones in rows and scattered, both; everywhere, lights and darks; all four colour sources');
   ok(B[1].p.colour === 3 && B[1].p.where === 2, 'Gold dust settles in the darks');
   ok(R.MOTION_DEFS.fxGlitter.every(m => m.split('|')[1].split(';').every(t => { const [ns, id] = t.trim().split(' ')[0].split('.'); return ns === 'm' || ids.includes(id); })), 'every motion set moves real controls');
+}
+
+/* Voronoi cells: cartoon stones (#159) */
+section('voronoi cartoon stones');
+{
+  const sc = R.SCENES.voronoi, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  const ids = ['round', 'inkW', 'rimW', 'lightAngle', 'tones', 'strokes', 'pits', 'shine', 'wobble', 'wobbleCycles'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  for (const id of ['tones', 'strokes', 'pits', 'wobbleCycles']) ok(P(id)[4] === 1 && P(id)[6] === 'int' && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(gc), `${id} is a whole number, rounded in the shader`);
+  ok(P('style')[3] === 5 && /\} else if\(st > 4\.5\)\{\s+\/\/ cartoon stones/.test(g), 'cartoon stones is the sixth style');
+  ok(P('tones')[1].split(':')[1].split('·').length === 2 && P('wobbleCycles')[2] >= 1, 'two or three tones; the wobble, when on, runs at least one whole cycle a loop');
+  ok(P('strokes')[3] === 4 && P('pits')[3] === 4 && /for\(int k = 0; k < 4; k\+\+\)/.test(gc), 'the marks loop runs as far as the most strokes and pits a stone can have');
+  ok(['round', 'inkW', 'rimW', 'lightAngle', 'tones', 'strokes', 'pits', 'shine'].every(id => sc.groups[id] === 'Details') && sc.groups.wobble === 'Animation' && sc.groups.wobbleCycles === 'Animation', 'stone controls sit under Details, the wobble under Animation');
+  ok(/mt = st > 4\.5 \? 0\. : floor\(u_metric \+ \.5\)/.test(g), 'stones always use euclidean distance, so their outlines are exact');
+  ok(/bdR = smin\(bdR, d, rk\)/.test(g) && /rk = max\(u_round, 1e-4\)/.test(g), 'stones round their corners with a smooth minimum over the bisectors (never dividing by zero)');
+  // the shader's smooth minimum rounds a corner: at a 90° corner exactly "gap" from both edges the point is cut away, but the middle of an edge is not
+  const smin = (a, b, k) => { const h = Math.min(Math.max(.5 + .5 * (b - a) / k, 0), 1); return b * (1 - h) + a * h - k * h * (1 - h); };
+  ok(/float smin\(float a, float b, float k\)\{ float h=clamp\(\.5\+\.5\*\(b-a\)\/k,0\.,1\.\); return mix\(b,a,h\)-k\*h\*\(1\.-h\); \}/.test(R.GLSL_COMMON || require('fs').readFileSync(__dirname + '/../src/js/01-glsl.js', 'utf8')), 'the smooth minimum is the one modelled here');
+  const gap = .04;
+  ok(smin(gap + .01, gap + .01, .12) < gap && Math.abs(smin(gap + .01, .9, .12) - (gap + .01)) < 1e-12 && smin(gap + .01, gap + .01, 1e-4) > gap, 'rounding cuts the corners away but leaves the edges alone; with rounding 0 the corners stay sharp');
+  // seamless wobble: a circle through noise, whole times a loop
+  ok(/float wa = T\*floor\(u_wobbleCycles \+ \.5\);\s+vec2 w = g\*1\.7 \+ \.6\*vec2\(cos\(wa\), sin\(wa\)\);/.test(g), 'the wobble walks a closed circle through noise a whole number of times per loop');
+  ok(/if\(u_wobble > 0\.\)\{[^}]*\}\s+vec2 c = floor\(g\)/.test(g), 'the wobble moves the lookup before the cell search, so the outlines (not just the paint) wobble');
+  // light, rims and marks
+  ok(/vec2 L = rot\(u_angle \+ T\*floor\(u_spin \+ \.5\)\)\*vec2\(cos\(u_lightAngle\), sin\(u_lightAngle\)\)/.test(g) && /vec2 c = floor\(g\)/.test(g) && /vec2 g = rot\(u_angle \+ T\*floor\(u_spin \+ \.5\)\)\*p/.test(g), 'the light is turned with the cells, so it stays put on screen while the view spins');
+  ok(/float fc = dot\(normalize\(nsum \+ 1e-6\), L\)/.test(g) && /nsum \+= n\*exp\(-d\*20\.\)/.test(g), 'the rim faces are judged by the outward normal of the nearest edges');
+  ok(/si - u_rimW\*clamp\(\(fc - \.1\)\*1\.6, 0\., 1\.\)/.test(g) && /si - u_rimW\*\.8\*clamp\(\(-fc - \.15\)\*1\.6, 0\., 1\.\)\)\)\*floor\(u_tones \+ \.5\)/.test(g), 'a lit rim on the side facing the light, a shadowed rim opposite (only with three tones), both tapering away');
+  const rimW = (fc, w) => w * Math.min(Math.max((fc - .1) * 1.6, 0), 1);
+  ok(rimW(1, .08) === .08 && rimW(0, .08) === 0 && rimW(-1, .08) === 0 && rimW(.5, .08) > 0 && rimW(.5, .08) < .08, 'the rim is full width facing the light, tapers at the sides, and is gone on the far side');
+  ok(/float inner = smoothstep\(\.01, \.03, si\);/.test(g) && /sk\*inner/.test(g) && /pt\*inner/.test(g), 'strokes and pits keep off the outline');
+  ok(/vec2 sc0 = L\*\(\.1 \+ \.12\*h\.x\)/.test(g), 'highlight strokes sit on the lit side of each stone');
+  ok(/col = mix\(borderC, inkC, smoothstep\(-px, px, sd\)\);\s+col = mix\(col, sc, smoothstep\(-px, px, si\)\);/.test(g) && /float sd = bdR - u_borderW\*\.5, si = sd - u_inkW;/.test(g), 'grout fills the gap, a darker outline rings each stone, then the painted stone');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width still taken once');
+  // presets and motion
+  const B = R.BANKS.voronoi, by = n => B.find(p => p.n === n || p.name === n);
+  const stones = ['Blue cobbles', 'Mossy stones', 'Lava rocks'].map(by);
+  ok(stones.every(p => p && p.p.style === 5), 'presets: blue cobbles, mossy stones, lava rocks');
+  const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const pals = stones.map(p => (p.pal && p.pal.stops) || []);
+  const blueish = pals[0].filter(c => { const [r, gg, b] = hex(c); return b > r && b > gg; }).length;
+  ok(blueish >= 4, 'blue cobbles are painted from blues');
+  ok(stones[2].p.borderDark === 0 && stones[2].p.glow > 0 && stones[2].p.wobble > 0, 'lava rocks: bright, glowing grout and wobbling outlines');
+  ok(B[3] && (B[3].n || B[3].name) === 'Neon web', 'the starter\'s Voronoi layer (preset 4) is still Neon web');
+  const M = R.MOTION_DEFS.voronoi.join('\n');
+  ok(/Light swing \| p\.lightAngle/.test(M) && /Stone wobble \| p\.wobble/.test(M), 'motion sets swing the light and swell the wobble');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

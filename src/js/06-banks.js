@@ -279,10 +279,10 @@ const VARIANTS = {
     {n:'Mandelbrot dive', p:{mode:1,depth:3,iters:300,aa:1,zoom:.8,density:.02}, pal:['#000814','#003566','#ffc300','#ffd60a','#ffffff']},
   ],
   voronoi:[
-    {n:'Cracked earth', p:{style:3,scale:5,warp:.6,warpScale:3,borderW:.03,borderDark:.95,bevel:.5,move:.12,colSpan:.4}, pal:['#3b2414','#7a4a24','#b07a43','#d9a86c','#8c5a32']},
-    {n:'Crystal', p:{style:2,metric:2,scale:4,borderW:.015,borderDark:.6,move:.3,colSpan:.7}, pal:'ice', bg:'black'},
+    {n:'Blue cobbles', p:{style:5,scale:5,jitter:.8,move:.06,borderW:.08,borderPos:0,borderDark:.35,colSpan:.75,offset:.2,round:.14,inkW:.018,rimW:.07,strokes:2,pits:2,tones:1,shine:.7}, pal:['#0b1640','#1d47c8','#3a78ff','#6aa6ff','#a8d0ff']},
+    {n:'Mossy stones', p:{style:5,scale:6,jitter:.9,move:.05,borderW:.06,borderPos:0,borderDark:.2,colSpan:.8,offset:.18,round:.18,inkW:.016,rimW:.06,strokes:1,pits:3,tones:1,shine:.4,wobble:.25,wobbleCycles:1}, pal:['#1c2e17','#55743a','#86a35c','#9a9c8f','#6e7166','#b4c48e']},
     {n:'Neon web', p:{style:1,scale:7,borderW:.025,borderPos:.3,borderDark:0,glow:.8,move:.5}, pal:'neon', bg:'clear'},
-    {n:'Ridges', p:{style:4,scale:5,ridgeScale:4,colSpan:.8,move:.5,moveCycles:2}, pal:'vapor', bg:'deep'},
+    {n:'Lava rocks', p:{style:5,scale:4.5,jitter:.9,move:.08,borderW:.1,borderPos:.75,borderDark:0,colSpan:.4,offset:0,round:.16,inkW:.022,rimW:.06,strokes:2,pits:2,tones:1,shine:.35,wobble:.35,wobbleCycles:1,glow:.7}, pal:['#1e1414','#3a2220','#56302a','#ff4d12','#ffb21e']},
     {n:'Cell bloom', p:{style:2,colourBy:1,metric:1,scale:3,move:.8,path:1,moveCycles:2,spin:1,borderW:.02,colSpan:.6}, pal:'retro', bg:'black'},
   ],
   metaballs:[

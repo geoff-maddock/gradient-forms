@@ -353,8 +353,8 @@ const MOTION_DEFS = {
     'Breathe | p.scale sin 2 .4',
     'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
     'Border swell | p.borderW sin 2 .02',
-    'Colour drift | p.offset ramp 1 1',
-    'Jitter sway | p.jitter sin 1 .2; p.move sin 2 .2',
+    'Light swing | p.lightAngle sin 1 .5',
+    'Stone wobble | p.wobble swell 1 .3; p.jitter sin 1 .1',
   ],
   metaballs:[
     'Turn | m.roll ramp 1 6.2832',
