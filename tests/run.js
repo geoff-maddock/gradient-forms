@@ -4342,6 +4342,82 @@ section('molten room');
   ok(R.sceneMatches('drip flora voronoi', defs, G).some(h => defs[h.i].name === 'Molten room'), 'searching the visualizers it stacks finds it');
 }
 
+section('marker vortex');
+{
+  const sc = R.SCENES.markerVortex, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D scene with an optional (transparent) background, for layering');
+  const ids = ['cx', 'cy', 'squash', 'tilt', 'lanes', 'twist', 'cellLen', 'repeat', 'flowCycles', 'spin', 'dashes', 'dots', 'dotCount', 'markW', 'dashMin', 'gap', 'lumpy', 'jitter', 'wobble', 'colSpan', 'offset', 'flow', 'depthFade', 'hole'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  for (const id of ['lanes', 'repeat', 'flowCycles', 'spin', 'dotCount', 'flow']) ok(P(id)[6] === 'int' && P(id)[4] === 1 && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(gc), `${id} is a whole number, rounded in the shader`);
+  ok(P('cx')[2] <= -1 && P('cx')[3] >= 1 && P('cy')[2] <= -1 && P('cy')[3] >= 1, 'the vanishing point can sit well off-centre');
+  // the shader's mapping, ported line for line (each line is checked against the source)
+  const lines = [
+    /z = vec2\(ca\*z\.x \+ sa\*z\.y, -sa\*z\.x \+ ca\*z\.y\)\/vec2\(max\(u_squash, \.05\), 1\.\);/,
+    /float r = max\(length\(z\), 1e-6\), u = log\(r\);/,
+    /float T2 = u_twist\*TAU\/nl, Sv = r\/\(\(nl\/TAU\)\*sqrt\(1\. \+ T2\*T2\)\), A = u_cellLen, k = \(nl\/TAU\)\*\(1\. \+ T2\*T2\)\/A;/,
+    /float ang = atan\(z\.y, z\.x\) \+ TAU\*uPhase\*floor\(u_spin \+ \.5\);/,
+    /float v = ang\*nl\/TAU \+ u_twist\*u;/,
+    /float li = mod\(floor\(v\), nl\), fv = fract\(v\);/,
+    /float s = u\*k \+ uPhase\*N\*floor\(u_flowCycles \+ \.5\) - k\*T2\*TAU\/\(nl\*\(1\. \+ T2\*T2\)\)\*\(fv - \.5\);/,
+    /float ci = mod\(floor\(s\), N\), fs = fract\(s\);/,
+  ];
+  lines.forEach((re, i) => ok(re.test(gc), `mapping line ${i + 1} is as the test models it`));
+  const TAU = Math.PI * 2, fract = x => x - Math.floor(x), mod = (a, b) => a - b * Math.floor(a / b);
+  const map = (px, py, o, ph) => {
+    const ca = Math.cos(o.tilt), sa = Math.sin(o.tilt); let zx = px - o.cx, zy = py - o.cy;
+    [zx, zy] = [(ca * zx + sa * zy) / Math.max(o.squash, .05), -sa * zx + ca * zy];
+    const r = Math.max(Math.hypot(zx, zy), 1e-6), u = Math.log(r), nl = o.lanes, N = o.repeat;
+    const T2 = o.twist * TAU / nl, Sv = r / ((nl / TAU) * Math.sqrt(1 + T2 * T2)), A = o.cellLen, k = (nl / TAU) * (1 + T2 * T2) / A;
+    const ang = Math.atan2(zy, zx) + TAU * ph * o.spin, v = ang * nl / TAU + o.twist * u;
+    const li = mod(Math.floor(v), nl), fv = fract(v);
+    const s = u * k + ph * N * o.flowCycles - k * T2 * TAU / (nl * (1 + T2 * T2)) * (fv - .5);
+    return {li, fv, ci: mod(Math.floor(s), N), fs: fract(s), s, v, Sv, A};
+  };
+  const base = R.BANKS.markerVortex[0].p, presets = R.BANKS.markerVortex.map(b => Object.assign({}, base, b.p));
+  const flat = Object.assign({}, base, {squash: 1, tilt: 0, cx: 0, cy: 0});
+  let worst = 0;
+  for (const o of presets) for (let i = 0; i < 40; i++) {
+    const x = Math.sin(i * 12.9898) * .9, y = Math.cos(i * 78.233) * .9, a = map(x, y, o, 0), b = map(x, y, o, 1);
+    worst = Math.max(worst, a.li !== b.li || a.ci !== b.ci ? 9 : Math.abs(a.fs - b.fs) + Math.abs(a.fv - b.fv));
+  }
+  ok(worst < 1e-6, `seamless: the last frame lands on the first in every preset (worst ${worst.toExponential(1)})`);
+  // across the angle's seam (just above and just below the negative x-axis) the lane and cell carry on
+  let seam = 0;
+  for (const o of presets.map(o => Object.assign({}, o, {cx: 0, cy: 0, tilt: 0, squash: 1}))) for (const r of [.1, .4, .9]) {
+    const a = map(-r, 1e-7, o, .3), b = map(-r, -1e-7, o, .3);
+    seam = Math.max(seam, a.li !== b.li || a.ci !== b.ci ? 9 : Math.abs(a.fv - b.fv) + Math.abs(a.fs - b.fs));
+  }
+  ok(seam < 1e-4, `no seam where the angle wraps (worst ${seam.toExponential(1)})`);
+  // the geometry the marks are drawn in: lane width on screen, cells A lane widths long, cut square to the lane
+  const gradAt = (f, x, y, o) => { const e = 1e-5, c = f(map(x, y, o, .2)); return [(f(map(x + e, y, o, .2)) - c) / e, (f(map(x, y + e, o, .2)) - c) / e]; };
+  let wErr = 0, lErr = 0, sq = 0;
+  for (const tw of [0, 3, 7, -11, 20]) for (const [x, y] of [[.3, .2], [-.5, .4], [.1, -.7]]) {
+    const o = Object.assign({}, flat, {twist: tw}), gv = gradAt(m => m.v, x, y, o), gs = gradAt(m => m.s, x, y, o), m = map(x, y, o, .2);
+    const nv = Math.hypot(...gv), ns = Math.hypot(...gs);
+    wErr = Math.max(wErr, Math.abs(1 / nv - m.Sv) / m.Sv);                     // Sv: the real distance between lane edges
+    lErr = Math.max(lErr, Math.abs(1 / ns - m.A * m.Sv) / (m.A * m.Sv));       // a cell is A lane widths long
+    sq = Math.max(sq, Math.abs(gv[0] * gs[0] + gv[1] * gs[1]) / (nv * ns));    // cells cut square across the lane
+  }
+  ok(wErr < 1e-3, `marks are sized by the lane's real width on screen (worst error ${(wErr * 100).toFixed(3)}%)`);
+  ok(lErr < 1e-3, `a mark's room is "Mark room" lane widths long at any twist (worst error ${(lErr * 100).toFixed(3)}%)`);
+  ok(sq < 1e-3, `cells are cut square to the lane, so dashes keep round ends (worst cos ${sq.toExponential(1)})`);
+  // marks
+  ok(/float sh = u_dashes \+ u_dots, kind = h\.x\*max\(sh, 1\.\);/.test(gc) && /kind < u_dashes/.test(gc) && /kind < sh/.test(gc), 'a cell holds a dash, a run of dots or a gap, by the shares (normalised when they add up past 1)');
+  ok(/hash33\(vec3\(li, ci, 7\.31\)\)/.test(gc) && /hash33\(vec3\(ci, li, 3\.17\)\)/.test(gc), 'each mark\'s dice come from its lane and its cell in the repeat, so they repeat with it');
+  ok(/1\. \+ \.45\*u_lumpy\*sin\(PI\*t\) : 1\. - \.35\*u_lumpy\*sin\(PI\*t\)/.test(gc), 'dashes are lumpy: a bulge or a pinch along their length');
+  ok(/float cover = \(1\. - smoothstep\(-px, px, d\*Sv\)\)\*smoothstep\(px, 3\.\*px, Sv\*u_markW\);/.test(gc), 'edges are antialiased in pixels, and marks too thin to draw fade out toward the centre');
+  ok(/vec3 col = pal\(off \+ h2\.y\*u_colSpan\)/.test(gc) && /return mix\(background\(gl_FragCoord\.xy\/uRes\), col, cover\);/.test(gc), 'one palette colour per mark over the background (black, a colour or transparent)');
+  ok((g.match(/fwidth\(/g) || []).length === 1 && g.indexOf('fwidth(') < g.indexOf('if('), 'fwidth is called once, before any branch');
+  // presets and motion
+  const B = R.BANKS.markerVortex, names = B.map(p => p.n || p.name);
+  ok(names.join() === 'Paint-pen whirlpool,Centred tunnel,Dot storm,Neon on black,Pastel on white,Slow drain', 'presets: paint-pen whirlpool, centred tunnel, dot storm, neon on black, pastel on white, slow drain');
+  ok(B[0].g.stopSoft === 0 && B[0].bg.mode === 0 && B[0].bg.c0 === '#000000', 'the base preset is flat marker colours on black');
+  ok(B[0].p.cx !== 0 && B[1].p.cx === 0 && B[1].p.cy === 0 && B[1].p.squash === 1, 'the whirlpool sits off-centre; the centred tunnel doesn\'t');
+  ok(B[2].p.dots > B[2].p.dashes && B[4].bg.mode === 0 && B[4].bg.c0 === '#f4f2ee' && B.some(b => b.bg.mode === 2), 'a dot storm, a pastel preset on white, and one with a clear background for layering');
+  const M = R.MOTION_DEFS.markerVortex.join('\n');
+  ok(/Twist sway \| p\.twist sin/.test(M) && /Wander \| p\.cx sin 1 [.\d]+; p\.cy sin/.test(M) && /Colour drift \| p\.offset ramp 1 1/.test(M), 'motion sets sway the twist, wander the vanishing point and drift the colours');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

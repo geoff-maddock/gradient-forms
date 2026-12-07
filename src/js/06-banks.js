@@ -397,6 +397,13 @@ const VARIANTS = {
     {n:'Oil slick', p:{mode:1,rippleType:1,rippleScale:7,rippleAmp:.9,rippleCycles:1,tint:.75,tintPos:0,flow:1,sharp:.5,strips:2,horizon:.45,bright:.8}, pal:'vapor'},
     {n:'Molten neon', p:{count:11,size:.13,sizeVar:.7,maxFreq:3,viscosity:.7,tint:.6,tintPos:.5,skyPos:.5,strips:5,envSpin:-1}, pal:'neon', bg:'clear'},
   ],
+  markerVortex:[
+    {n:'Centred tunnel', p:{cx:0,cy:0,squash:1,tilt:0,lanes:26,twist:4,cellLen:3.5,dashes:.6,dots:.2,depthFade:.35}},
+    {n:'Dot storm', p:{lanes:30,twist:9,cellLen:3,dashes:.15,dots:.75,dotCount:4,markW:.7,gap:.08,flowCycles:2}},
+    {n:'Neon on black', p:{lanes:16,twist:-6,cellLen:6,markW:.5,lumpy:.5,wobble:0,dashes:.7,dots:.15,spin:1}, pal:'neon'},
+    {n:'Pastel on white', p:{cx:-.2,cy:.05,squash:.85,tilt:-.4,lanes:16,dashes:.5,dots:.3,depthFade:0,hole:0}, pal:['#ff9fb2','#ffd29c','#9fd8ff','#c7b3ff','#9ff0c8','#ffe98a'], bg:'white'},
+    {n:'Slow drain', p:{cx:.1,cy:-.15,lanes:14,twist:11,cellLen:7,repeat:12,markW:.75,dashMin:.7,dashes:.8,dots:.1,lumpy:.6,depthFade:.5}, bg:'clear'},
+  ],
   cymatics:[
     {n:'Circle sand', p:{shape:1,m1:2,n1:3,m2:4,n2:3,scatter:.1,width:.018}},
     {n:'Neon nodes', p:{style:1,morph:1,steps:4,stepN:1,glow:1.2,width:.012,colSpan:.8}, pal:'neon', bg:'black'},

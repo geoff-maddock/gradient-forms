@@ -3882,6 +3882,73 @@ vec3 image(vec2 p){
   return mix(background(gl_FragCoord.xy/uRes), col, cover);
 }`
 },
+markerVortex: {
+  name:'Marker vortex', kind:'2d', bg:true,
+  params:[
+    ['cx','Vanishing point X',-1.5,1.5,.005,.25], ['cy','Vanishing point Y',-1,1,.005,.1],
+    ['squash','Ellipse squash (width : height)',.4,2,.01,1.25], ['tilt','Ellipse tilt',-1.571,1.571,.005,.3],
+    ['lanes','Spiral lanes',3,48,1,22,I], ['twist','Twist (lanes crossed per depth step)',-24,24,.05,7],
+    ['cellLen','Mark room (lane widths per mark)',1.5,12,.05,4.5], ['repeat','Pattern repeat (marks)',2,24,1,8,I],
+    ['flowCycles','Inward flow (repeats / loop, minus = out)',-4,4,1,1,I], ['spin','Turn (turns / loop)',-4,4,1,0,I],
+    ['dashes','Share of dashes',0,1,.01,.55], ['dots','Share of dot runs',0,1,.01,.25], ['dotCount','Dots in a run',2,5,1,3,I],
+    ['markW','Mark width (share of a lane)',.15,.95,.01,.6], ['dashMin','Shortest dash (share of the room)',.1,1,.01,.45],
+    ['gap','Gap between marks (lane widths)',0,.8,.01,.15], ['lumpy','Lumpiness (bulges and pinches)',0,1,.01,.3],
+    ['jitter','Off the lane centre',0,.4,.01,.08], ['wobble','Hand-drawn edge',0,1,.01,.2],
+    ['colSpan','Colour span (palette)',0,2,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['depthFade','Darken toward the centre',0,1,.01,.2], ['hole','Centre hole',0,.5,.005,.02],
+  ],
+  groups:{cx:'Layout', cy:'Layout', squash:'Layout', tilt:'Layout', hole:'Layout', lanes:'Shape', twist:'Shape', cellLen:'Shape', repeat:'Shape',
+    dashes:'Details', dots:'Details', dotCount:'Details', markW:'Details', dashMin:'Details', gap:'Details', lumpy:'Details', jitter:'Details', wobble:'Details',
+    flowCycles:'Animation', spin:'Animation', depthFade:'Colour & shading'},
+  glsl: `
+// Marker vortex: a whirlpool tunnel drawn in rounded paint-pen marks. Round a vanishing point (which can
+// sit off-centre, in a squashed and tilted ellipse) each pixel goes to log-polar coordinates: depth u =
+// log r, and a lane coordinate v = angle·lanes/2π + twist·u, so the lanes spiral in and shrink toward
+// the centre by themselves. Each lane is cut into cells along its depth (s = u·cells); a cell holds a
+// capsule dash (lumpy: a bulge or a pinch along it), a run of dots, or nothing. Marks are drawn in lane
+// widths and converted to pixels with the lane's real width there, so the ink looks even at every depth;
+// inside a lane the depth is sheared so cells are cut square to the lane and the dashes keep round ends.
+// Seamless: the marks repeat every N cells along a lane and flow inward a whole number of repeats per
+// loop; the lane index wraps with the angle (whole lanes), and turning adds whole turns.
+vec3 image(vec2 p){
+  float ca = cos(u_tilt), sa = sin(u_tilt);
+  vec2 z = p - vec2(u_cx, u_cy);
+  z = vec2(ca*z.x + sa*z.y, -sa*z.x + ca*z.y)/vec2(max(u_squash, .05), 1.);   // into the ellipse's frame
+  float px = length(fwidth(z)) + 1e-6;          // once, outside every branch
+  float r = max(length(z), 1e-6), u = log(r);
+  float nl = floor(u_lanes + .5), N = floor(u_repeat + .5);
+  // the lane's width on screen (in the ellipse's units), and cells A lane widths long: k cells per unit of depth
+  float T2 = u_twist*TAU/nl, Sv = r/((nl/TAU)*sqrt(1. + T2*T2)), A = u_cellLen, k = (nl/TAU)*(1. + T2*T2)/A;
+  float ang = atan(z.y, z.x) + TAU*uPhase*floor(u_spin + .5);
+  float v = ang*nl/TAU + u_twist*u;
+  float li = mod(floor(v), nl), fv = fract(v);
+  // along the lane: depth, sheared inside the lane so cells are cut square to it (not along circles)
+  float s = u*k + uPhase*N*floor(u_flowCycles + .5) - k*T2*TAU/(nl*(1. + T2*T2))*(fv - .5);
+  float ci = mod(floor(s), N), fs = fract(s);
+  vec3 h = hash33(vec3(li, ci, 7.31)), h2 = hash33(vec3(ci, li, 3.17));
+  float R = u_markW*.5, g = u_gap, x0 = g + R, x1 = A - g - R;
+  vec2 q = vec2(fs*A, fv - .5 - (h2.z - .5)*2.*u_jitter*(1. - u_markW));
+  float sh = u_dashes + u_dots, kind = h.x*max(sh, 1.);   // the shares: dashes, dot runs, then gaps
+  float d = 1e3;
+  if(x1 > x0 && kind < u_dashes){                // a dash: random length and place in the room the cell has
+    float len = (x1 - x0)*mix(u_dashMin, 1., h.y), a0 = x0 + (x1 - x0 - len)*h.z, a1 = a0 + len;
+    float t = clamp((q.x - a0)/max(a1 - a0, 1e-4), 0., 1.);
+    float lump = h2.x > .5 ? 1. + .45*u_lumpy*sin(PI*t) : 1. - .35*u_lumpy*sin(PI*t);   // a bulge or a pinch
+    d = length(vec2(q.x - mix(a0, a1, t), q.y)) - R*lump;
+  } else if(x1 > x0 - R && kind < sh){          // a run of dots, evenly along the cell
+    float n = floor(u_dotCount + .5), w = max(x1 - x0, 0.), step_ = w/max(n - 1., 1.);
+    float i = clamp(floor((q.x - x0)/max(step_, 1e-4) + .5), 0., n - 1.);
+    float rd = min(R*.85, n > 1. ? step_*.42 : R);
+    d = length(vec2(q.x - (x0 + i*step_), q.y)) - rd;
+  }
+  d += u_wobble*.035*sin(dot(q, vec2(3.1, 7.)) + h2.y*40.);   // a hand-drawn edge, fixed to the mark
+  float cover = (1. - smoothstep(-px, px, d*Sv))*smoothstep(px, 3.*px, Sv*u_markW);   // marks too thin to draw fade out at the centre
+  cover *= smoothstep(u_hole, u_hole + 2.*px + .01, r);
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 col = pal(off + h2.y*u_colSpan)*mix(1., smoothstep(0., .7, r), u_depthFade);   // one palette colour per mark, flat like marker ink
+  return mix(background(gl_FragCoord.xy/uRes), col, cover);
+}`
+},
 cymatics: {
   name:'Cymatics plate', kind:'2d', bg:true,
   params:[
