@@ -242,6 +242,14 @@ const SCENE_DEFS = [
     {vis:'glyphs', preset:1, blend:0, key:0, p:{symDensity:10, symSize:.5}},
     {vis:'fxWire', preset:0, blend:0, key:0, opacity:.45},
     {vis:'fxBoil', preset:1, blend:0, key:0}]},
+  // a carved frame hung on an airbrushed wall: the painting below is mirrored, the wall is masked out of the
+  // frame's window (an inverted oval a little larger than the window, so the frame covers its edge), glitter on top
+  {name:'Gallery wall', aspect:.8, layers:[
+    {vis:'inkPaint', preset:2, ...BOTTOM, p:{paintAlpha:.8}, pal:['#ff3d7f','#ffb400','#2fb8ff','#8a4dff','#29d38a','#141414'], bg:{mode:0, c0:'#fff1dc', c1:'#ffc7dd'}},
+    {vis:'fxKaleido', preset:3, blend:0, key:0},
+    {vis:'gradField', preset:2, blend:0, key:0, mask:4, mPos:.025, mX:0, mSize:.29, mSoft:0, mInv:1, p:{haloY:.02, cy:.02, haloSize:.75, horizon:-.62}},
+    {vis:'carvedRelief', preset:0, blend:0, key:0, bg:{mode:2}, p:{wall:0, halo:0}},
+    {vis:'fxGlitter', preset:1, blend:0, key:0, opacity:.85}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -260,7 +268,7 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole']],
-  ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage']],
+  ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
 let USER_GROUPS = [];
