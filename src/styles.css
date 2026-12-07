@@ -67,6 +67,13 @@
   .seqMeta{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:11px}
   .seqMeta span{min-width:0}
   .seqMeta button{flex:none}
+  .seqSec{display:flex;align-items:center;gap:3px;flex:none;color:var(--muted);font-size:11px}
+  .seqSec input,.seqAll input{width:52px;min-width:0;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:2px 3px;font:11px ui-monospace,monospace}
+  .seqMeta span{flex:1}
+  .seqAll{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 2px;font-size:11px;color:var(--muted)}
+  .seqAll label{display:flex;align-items:center;gap:3px}
+  .seqAll input{width:46px}
+  .seqAll button{padding:2px 10px;font-size:11px}
   /* Stage (#198): slots with a still to click, its key in the corner */
   .stgTop{margin-bottom:4px}
   #stgMode.on{background:var(--accent);color:#000}
