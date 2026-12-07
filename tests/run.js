@@ -5166,6 +5166,37 @@ section('stage');
   ok(/const slot = el\.closest\('\.stgSlot \.stgFire'\);\s*if\(slot\)\{ const i = \+slot\.closest\('\.stgSlot'\)\.dataset\.i; return \{t: 'stage', i, label: `Stage slot \$\{i \+ 1\}`\}; \}/.test(fnSource('targetOf')), 'right-clicking a slot\'s still offers Learn MIDI for that slot (labelled by number, so renaming keeps the mapping)');
 }
 
+{
+  section('upper-layer loop length');
+  // in a layered look only the bottom layer's loop counts, so an upper layer's Loop length row sets that one
+  const up = script.match(/const upperLayer = \(\) => [^\n]*\n/)[0];
+  const lc = {console, LAYERS: [], ACTIVE: 0, S: null, saveHashSoon(){}, sliderRow: (def, obj, cb) => ({def, obj, cb})};
+  lc.layered = () => lc.LAYERS.length > 1;
+  vm.createContext(lc);
+  vm.runInContext(up + fnSource('loopRow') + fnSource('loopNote') + ';globalThis.U = {upperLayer, loopRow, loopNote};', lc);
+  const def = ['loop','Loop length (s)',2,60,.5,14,null,'all'];
+  const mk = (loop, rate) => ({rate, st: {g: {loop}}});
+  const set = (layers, a) => { lc.LAYERS = layers; lc.ACTIVE = a; lc.S = layers[a].st; };
+  set([mk(12, 1)], 0);
+  let row = lc.U.loopRow(def);
+  ok(row.obj === lc.S.g && row.def === def && !lc.U.upperLayer(), 'a single-layer look keeps its own Loop length row');
+  lc.ACTIVE = 1; ok(!lc.U.upperLayer() && lc.U.loopRow(def).obj === lc.S.g, 'even with a stale layer index left over from a removed layer');
+  const two = [mk(12, 1), mk(30, 3)];
+  set(two, 0); row = lc.U.loopRow(def);
+  ok(row.obj === two[0].st.g && row.def[1] === 'Loop length (s)', 'the bottom layer edits its own loop, which is the main loop');
+  set(two, 1); row = lc.U.loopRow(def);
+  ok(lc.U.upperLayer() && row.obj === two[0].st.g && row.obj !== two[1].st.g, 'an upper layer\'s row edits the bottom layer\'s loop, not its own unused one');
+  ok(row.def[0] === 'loop' && row.def[1] === 'Main loop (s)' && row.def.slice(2).join() === def.slice(2).join() && row.cb === lc.saveHashSoon, 'labelled Main loop, with the same range, step and default, and saved with the look');
+  ok(/plays 3 times per main loop/.test(lc.U.loopNote()) && /Layer 1's loop, shared by every layer/.test(lc.U.loopNote()), `the note says how often this layer plays per main loop (${lc.U.loopNote()})`);
+  two[1].rate = 1; ok(/plays once per main loop/.test(lc.U.loopNote()), 'once, at one loop per main loop');
+  two[1].rate = undefined; ok(/plays once per main loop/.test(lc.U.loopNote()), 'and once when the layer has no rate yet');
+  // both kinds of panel use it
+  const bp = fnSource('buildPanel');
+  ok((bp.match(/d\[0\] === 'loop' \? loopRow\(d\) : sliderRow\(d, S\.g, saveHashSoon\)/g) || []).length === 2, 'visualizer and effect panels both build Loop length with loopRow');
+  ok(/\(upperLayer\(\) \? loopNote\(\) \+ ' ' : ''\) \+ 'Every motion/.test(bp) && /\$\{upperLayer\(\) \? loopNote\(\) :/.test(bp), 'and both explain the main loop on an upper layer');
+  ok(!/only paces its own motion/.test(bp), 'the effect note no longer claims its own loop paces it');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
