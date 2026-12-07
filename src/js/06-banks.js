@@ -219,8 +219,11 @@ const VARIANTS = {
   ],
   gradField:[
     {n:'Radial pulse', p:{shape:1,scale:2,pulse:.25,pulseCycles:2,flow:1}, pal:['#14002e','#7a2cff','#ff5fd2','#ffe08a']},
-    {n:'Conic spin', p:{shape:2,scale:2,mirror:1,spin:1,flow:0}, pal:['#00e5ff','#1b1464','#ff2e88','#1b1464']},
-    {n:'Spiral bands', p:{shape:1,scale:3,spiral:3,bands:8,mirror:0,flow:1}, pal:['#f7f3e8','#e4572e','#29335c','#f3a712'], g:{stopSoft:0}},
+    // airbrush (#158) took the Conic spin and Spiral bands slots (no starter used them)
+    {n:'Blue wall halo', p:{shape:1,cx:0,cy:.15,scale:.6,mirror:1,flow:0,dither:0,spray:.55,dot:.004,floor:1,horizon:-.45,horizonSoft:.02,floorPos:.75,
+      halo:1,haloX:0,haloY:.15,haloSize:.6,haloSoft:.85,haloPos:.5}, pal:['#2a4bd7','#1a2a8c','#ffd23f','#d7263d'], g:{stopSoft:0,palScale:.25}},
+    {n:'Speckled sunset', p:{shape:0,angle:1.571,cx:0,cy:-1,scale:.999,mirror:0,flow:0,dither:0,spray:.7,dot:.005,sprayCycles:0},
+      pal:['#ffd56b','#ff7b54','#d53a9d','#7b2cbf','#2b1055'], g:{stopSoft:0,palScale:.8}},
     {n:'Liquid noise', p:{shape:4,scale:1.2,warp:.35,warpScale:1.2,warpCycles:1,flow:1}, pal:['#03071e','#3a86ff','#8338ec','#ff006e','#ffbe0b']},
     {n:'Spotlight mask', p:{shape:1,scale:1.4,falloff:.45,falloffSoft:.7,fade:.4,orbit:.35,orbitCycles:1,flow:1}, pal:['#ffffff','#9be7ff','#ff9be0']},
   ],

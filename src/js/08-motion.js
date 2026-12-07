@@ -289,8 +289,8 @@ const MOTION_DEFS = {
     'Breathe | p.scale sin 2 .3',
     'Wobble | p.warp swell 2 .15',
     'Drift | p.cx sin 1 .3; p.cy noise 1 .25',
-    'Turn | m.roll ramp 1 6.2832',
-    'Band steps | p.bands step 4 4; p.bias sin 1 .4',
+    'Halo breathe | p.haloSize sin 2 .06; p.halo sin 2 .15',
+    'Halo drift | p.haloX sin 1 .12; p.haloY sin 2 .06',
   ],
   shape:[
     'Breathe | p.size sin 2 .06',

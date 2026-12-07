@@ -3876,6 +3876,63 @@ section('carved relief');
   ok(list && list.preset === -1 && R.VIS_ORDER.includes('carvedRelief'), 'searching "carved" finds it in the visualizer list');
 }
 
+section('gradient field airbrush');
+{
+  const sc = R.SCENES.gradField, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  const ids = ['spray', 'dot', 'sprayCycles', 'floor', 'horizon', 'horizonSoft', 'floorPos', 'halo', 'haloX', 'haloY', 'haloSize', 'haloSoft', 'haloPos'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  ok(P('spray')[5] === 0 && P('floor')[5] === 0 && P('halo')[5] === 0 && P('sprayCycles')[5] === 0, 'all of it is off by default, so existing gradients and starters look the same');
+  ok(P('sprayCycles')[6] === 'int' && /floor\(u_sprayCycles \+ \.5\)/.test(gc) && P('floor')[6] === 'bool' && /if\(u_floor > \.5\)/.test(gc), 're-sprays are whole numbers; the floor is on or off');
+  ok(['floor', 'horizon', 'horizonSoft', 'floorPos', 'halo', 'haloX', 'haloY', 'haloSize', 'haloSoft', 'haloPos'].every(k => sc.groups[k] === 'Wall') && sc.groups.spray === 'Glow & effects' && sc.groups.dot === 'Glow & effects' && sc.groups.sprayCycles === 'Animation',
+    'the floor and halo sit in the Wall group, the speckle with the effects, the re-spray with the animation');
+  // re-spray: fixed, or a whole number of times a loop
+  ok(/float sc = floor\(u_sprayCycles \+ \.5\), salt = sc > 0\. \? mod\(floor\(uPhase\*sc\), sc\) : 0\.;\n  vec2 dc = floor\(p\/u_dot\) \+ salt\*vec2\(17\.3, 5\.9\);/.test(g), 'the shader\'s dots and re-spray are the ones modelled here');
+  const salt = (u, n) => n > 0 ? ((Math.floor(u * n) % n) + n) % n : 0;
+  let rsOk = true;
+  for (let n = 0; n <= 24; n++) { if (salt(0, n) !== salt(1, n)) rsOk = false; let jumps = 0, prev = salt(0, n); for (let i = 1; i <= 9600; i++) { const b = salt(i / 9600, n); if (b !== prev) jumps++; prev = b; } if (jumps !== (n > 1 ? n : 0)) rsOk = false; }
+  ok(rsOk, 'the dots re-spray exactly "Re-sprays / loop" times a loop (never when 0), and the loop meets itself');
+  ok((gc.match(/uPhase\*sc\b/g) || []).length === 1 && !/\bT\b/.test(gc.slice(gc.indexOf('float sc ='))), 'nothing else in the airbrush moves with time');
+  // the ramp speckle: each dot reads the ramp a little early or late, clamped, before the bands
+  const jit = gc.indexOf('f = clamp(f + (hash12(dc) - .5)*u_spray*.35, 0., 1.);');
+  ok(jit > gc.indexOf('f = pow(f, u_bias);') && jit < gc.indexOf('float nb = floor(u_bands + .5);'), 'the speckle shifts the ramp by up to ±spray x .175, clamped, after the bias and before the bands');
+  // speckled edges, ported: unbiased, and nothing lights where the edge has no coverage (even for a hash of exactly 0)
+  ok((gc.match(/mix\((fl|g), float\(hash12\(dc \+ (31\.7|63\.1)\) < \1\), spk\)/g) || []).length === 2 && /float spk = min\(u_spray\*2\., 1\.\);/.test(gc), 'the floor and halo edges break into dots the same way');
+  const speck = (c, h, spk) => c + ((h < c ? 1 : 0) - c) * spk;
+  let spOk = true;
+  for (const spk of [0, .5, 1]) {
+    if (speck(0, 0, spk) !== 0 || speck(1, 0, spk) !== 1 || speck(1, .9999, spk) !== 1) spOk = false;
+    for (const c of [.1, .37, .8]) { let sum = 0; const n = 20000; for (let i = 0; i < n; i++) sum += speck(c, (i + .5) / n, spk); if (Math.abs(sum / n - c) > 1e-3) spOk = false; }
+  }
+  ok(spOk, 'a speckled edge keeps its average coverage, stays empty where there\'s none and full where it\'s full');
+  // the floor and halo, ported
+  ok(/float fl = smoothstep\(-u_horizonSoft - 1e-4, u_horizonSoft \+ 1e-4, u_horizon - p\.y\);/.test(g) && /col = mix\(col, pal\(u_floorPos \+ uPhase\*uPalCycles\), fl\);/.test(g), 'the shader\'s floor is the one modelled here');
+  const ssJ = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+  const floorAt = (y, hz, soft) => ssJ(-soft - 1e-4, soft + 1e-4, hz - y);
+  ok(floorAt(-.9, -.45, .03) === 1 && floorAt(0, -.45, .03) === 0 && Math.abs(floorAt(-.45, -.45, .03) - .5) < 1e-9 && floorAt(-.46, -.45, 0) === 1 && floorAt(-.44, -.45, 0) === 0, 'the floor fills below the horizon, the wall shows above, and a softness of 0 gives a clean line');
+  ok(/float g = 1\. - smoothstep\(u_haloSize\*\(1\. - u_haloSoft\) - 1e-4, u_haloSize, length\(p - vec2\(u_haloX, u_haloY\)\)\);/.test(g) && /col = mix\(col, pal\(u_haloPos \+ uPhase\*uPalCycles\), g\*u_halo\);/.test(g), 'the shader\'s halo is the one modelled here');
+  const haloAt = (d, size, soft) => 1 - ssJ(size * (1 - soft) - 1e-4, size, d);
+  ok(haloAt(0, .5, .6) === 1 && haloAt(.5, .5, .6) === 0 && haloAt(.9, .5, .6) === 0 && haloAt(.2, .5, .6) > .5 && haloAt(.51, .5, 0) === 0 && haloAt(.49, .5, 0) === 1 && haloAt(0, .5, 1) > .999 && haloAt(.25, .5, 1) > .4 && haloAt(.25, .5, 1) < .6, 'the halo is full at its centre, gone past its size, softens toward the edge, and works at softness 0 and 1');
+  ok(gc.indexOf('if(u_floor > .5)') > gc.indexOf('if(u_falloff > 0.)') && gc.indexOf('if(u_halo > 0.)') > gc.indexOf('if(u_floor > .5)'), 'the floor goes over the wall, and the halo is sprayed over both');
+  // presets: the airbrush took the two slots no starter uses
+  const B = R.BANKS.gradField;
+  ok(B.map(b => b.name).join() === 'Soft sweep,Radial pulse,Blue wall halo,Speckled sunset,Liquid noise,Spotlight mask', 'Blue wall halo and Speckled sunset replace Conic spin and Spiral bands');
+  const used = new Set(); for (const d of R.SCENE_DEFS) for (const l of d.layers) if (l.vis === 'gradField') used.add(l.preset);
+  ok(!used.has(2) && !used.has(3), 'no starter used the replaced presets');
+  ok(ids.every(k => k in B[0].p), 'the base preset sets every new control');
+  ok(B.filter((b, i) => ![2, 3].includes(i)).every(b => b.p.spray === 0 && b.p.floor === 0 && b.p.halo === 0), 'the other presets are unchanged (no speckle, floor or halo)');
+  const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), at = (b, x) => hex(b.pal.stops[Math.round(((x % 1) + 1) % 1 * b.pal.stops.length) % b.pal.stops.length]);
+  const bw = B[2], [wr, wgg, wb] = at(bw, 0), [fr, fg, fb] = at(bw, bw.p.floorPos), [hr, hg, hb] = at(bw, bw.p.haloPos);
+  ok(bw.p.floor === 1 && bw.p.halo === 1 && bw.p.spray > 0 && bw.p.flow === 0 && bw.g.stopSoft === 0, 'Blue wall halo: a still, speckled wall with a floor and a full halo');
+  ok(wb > wr + 100 && fr > fb + 100 && fr > fg + 100 && hr > 200 && hg > 180 && hb < 120, 'a saturated blue wall, a red floor and a yellow halo');
+  ok(Math.abs(bw.p.haloX - bw.p.cx) < 1e-9 && Math.abs(bw.p.haloY - bw.p.cy) < 1e-9 && bw.p.horizon < bw.p.haloY - bw.p.haloSize * .5, 'the wall\'s gradient is centred on the halo, and the halo sits above the floor');
+  ok(bw.g.palScale * 1 <= .25 + 1e-9, 'the wall ramp only spans its two blues, so it never reaches the halo or floor colours');
+  const ss = B[3];
+  ok(ss.p.spray > 0 && ss.p.floor === 0 && ss.p.halo === 0 && ss.p.flow === 0 && ss.p.shape === 0 && ss.pal.stops.length === 5, 'Speckled sunset: a still, speckled five-colour ramp');
+  ok(at(ss, 0)[0] > 240 && at(ss, 0)[1] > 180 && hex(ss.pal.stops[4])[2] > hex(ss.pal.stops[4])[1] && ss.g.palScale <= .8 + 1e-9, 'yellow at the horizon rising to purple, without wrapping back round to yellow');
+  const M = R.MOTION_DEFS.gradField;
+  ok(M.length === 6 && M.includes('Halo breathe | p.haloSize sin 2 .06; p.halo sin 2 .15') && M.includes('Halo drift | p.haloX sin 1 .12; p.haloY sin 2 .06'), 'two new motion sets breathe and drift the halo');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

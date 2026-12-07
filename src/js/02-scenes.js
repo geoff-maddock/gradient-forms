@@ -1894,15 +1894,24 @@ vec3 image(vec2 p){
     ['warp','Warp amount',0,1,.005,0], ['warpScale','Warp scale',.2,8,.05,1.5], ['warpCycles','Warp evolve cycles / loop',0,4,1,1,I],
     ['falloff','Fade-out radius (0 = off)',0,3,.01,0], ['falloffSoft','Fade-out softness',.01,2,.01,.6], ['fade','Darken along the ramp',0,1,.01,0],
     ['dither','Dither (against banding)',0,1,.01,.5],
+    ['spray','Spray speckle (airbrush)',0,1,.01,0], ['dot','Speckle dot size',.001,.03,.0005,.004], ['sprayCycles','Re-sprays / loop (0 = fixed)',0,24,1,0,I],
+    ['floor','Floor below a horizon',0,1,1,0,B], ['horizon','Horizon height',-1,1,.005,-.45], ['horizonSoft','Horizon softness',0,.5,.005,.03], ['floorPos','Floor colour (palette pos)',0,1,.005,.75],
+    ['halo','Halo',0,1,.01,0], ['haloX','Halo X',-1.5,1.5,.005,0], ['haloY','Halo Y',-1,1,.005,.15], ['haloSize','Halo size',.02,2,.005,.5], ['haloSoft','Halo softness',0,1,.01,.6],
+    ['haloPos','Halo colour (palette pos)',0,1,.005,.5],
   ],
-  groups:{orbit:'Animation', bias:'Colour & shading', bands:'Colour & shading', falloff:'Glow & effects', falloffSoft:'Glow & effects', fade:'Glow & effects', dither:'Glow & effects'},
+  groups:{orbit:'Animation', bias:'Colour & shading', bands:'Colour & shading', falloff:'Glow & effects', falloffSoft:'Glow & effects', fade:'Glow & effects', dither:'Glow & effects',
+    spray:'Glow & effects', dot:'Glow & effects', sprayCycles:'Animation', floor:'Wall', horizon:'Wall', horizonSoft:'Wall', floorPos:'Wall',
+    halo:'Wall', haloX:'Wall', haloY:'Wall', haloSize:'Wall', haloSoft:'Wall', haloPos:'Wall'},
   glsl: `
 // Gradient field: a plain palette gradient, made to sit in a layer stack. A linear, radial, angular,
 // diamond or noise ramp, wrapped or mirrored (ping-pong), curved by a bias and optionally cut into
 // bands. Everything that moves turns a whole number of times per loop: the colours flow along the
 // ramp, the field spins, pulses, warps and its centre orbits, so it loops seamlessly under any layer.
 // For Screen / Add layers it can fade to black outside a radius or along the ramp; dither breaks up
-// banding in slow ramps.
+// banding in slow ramps. Airbrush: spray speckle breaks the ramp's transitions into fine dots (each dot
+// reads the ramp a little early or late), a halo is sprayed round a point and a floor meets the wall at
+// a horizon, their edges speckled the same way. The dots stay put, or re-spray a whole number of times
+// a loop.
 float gfFbm(vec3 x){ return (.5*vnoise3(x) + .25*vnoise3(x*2.03 + 5.2) + .125*vnoise3(x*4.01 + 9.7))/.875; }
 vec3 image(vec2 p){
   float sh = floor(u_shape + .5), oc = floor(u_orbitCycles + .5);
@@ -1925,11 +1934,25 @@ vec3 image(vec2 p){
   t += uPhase*floor(u_flow + .5)*(mir ? 2. : 1.);   // ping-pong repeats every 2, so flow by twice as much
   float f = mir ? abs(fract(t*.5)*2. - 1.) : fract(t);
   f = pow(f, u_bias);
+  float sc = floor(u_sprayCycles + .5), salt = sc > 0. ? mod(floor(uPhase*sc), sc) : 0.;
+  vec2 dc = floor(p/u_dot) + salt*vec2(17.3, 5.9);                 // the dot a pixel is in
+  float spk = min(u_spray*2., 1.);                                  // how far the halo and horizon edges break into dots
+  f = clamp(f + (hash12(dc) - .5)*u_spray*.35, 0., 1.);
   float nb = floor(u_bands + .5);
   if(nb > 0.) f = min(floor(f*nb)/max(nb - 1., 1.), 1.);   // n flat bands, first to last colour
   vec3 col = pal(f*uPalScale + u_offset + uPhase*uPalCycles);
   col *= mix(1., f, u_fade);
   if(u_falloff > 0.) col *= 1. - smoothstep(u_falloff, u_falloff + u_falloffSoft, length(p - c));
+  if(u_floor > .5){
+    float fl = smoothstep(-u_horizonSoft - 1e-4, u_horizonSoft + 1e-4, u_horizon - p.y);
+    fl = mix(fl, float(hash12(dc + 31.7) < fl), spk);   // < not step(): a hash of exactly 0 mustn't light a dot
+    col = mix(col, pal(u_floorPos + uPhase*uPalCycles), fl);
+  }
+  if(u_halo > 0.){
+    float g = 1. - smoothstep(u_haloSize*(1. - u_haloSoft) - 1e-4, u_haloSize, length(p - vec2(u_haloX, u_haloY)));
+    g = mix(g, float(hash12(dc + 63.1) < g), spk);
+    col = mix(col, pal(u_haloPos + uPhase*uPalCycles), g*u_halo);
+  }
   return col + (hash12(floor(p*uRes.y*.5) + fract(uPhase)*61.) - .5)*u_dither*(3./255.);
 }`
 },
