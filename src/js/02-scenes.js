@@ -2782,10 +2782,10 @@ vec3 image(vec2 p){
 voronoi: {
   name:'Voronoi cells', kind:'2d', bg:true,
   params:[
-    ['style','Style: flat cells · borders · distance shading · cracks · F2−F1 ridges',0,4,1,0,I],
+    ['style','Style: flat cells · borders · distance shading · cracks · F2−F1 ridges · cartoon stones',0,5,1,0,I],
     ['scale','Cells (down the frame)',1,40,.1,6], ['jitter','Jitter',0,1,.01,.9],
     ['metric','Distance: euclidean · manhattan · chebyshev',0,2,1,0,I],
-    ['borderW','Border width',0,.3,.002,.05], ['borderPos','Border colour (palette pos)',0,1,.005,0],
+    ['borderW','Border width (gap between stones)',0,.3,.002,.05], ['borderPos','Border colour (palette pos)',0,1,.005,0],
     ['borderDark','Border darkness',0,1,.01,.85], ['soft','Edge softness',0,1,.01,0],
     ['bevel','Bevel (raised cells)',0,1,.01,.35],
     ['warp','Warp (jagged edges)',0,1,.01,0], ['warpScale','Warp scale',.5,8,.01,2.5],
@@ -2794,19 +2794,28 @@ voronoi: {
     ['colourBy','Colour by: cell · distance',0,1,1,0,I],
     ['colSpan','Colour span (palette)',0,2,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
     ['ridgeScale','Ridge sharpness (F2−F1)',.5,10,.01,3], ['glow','Glow',0,2,.01,0],
+    ['round','Stone rounding',0,.4,.005,.12], ['inkW','Stone outline width',0,.1,.001,.02],
+    ['rimW','Lit rim width',0,.3,.005,.08], ['lightAngle','Light angle',-3.14,3.14,.01,2.36],
+    ['tones','Tones: two · three',0,1,1,1,I], ['strokes','Highlight strokes per stone',0,4,1,2,I],
+    ['pits','Pits per stone',0,4,1,2,I], ['shine','Highlight brightness',0,1,.01,.6],
+    ['wobble','Outline wobble',0,1,.01,0], ['wobbleCycles','Wobble cycles / loop',1,8,1,1,I],
   ],
   groups:{scale:'Layout', angle:'Layout', move:'Animation', path:'Animation', borderPos:'Colour & shading', borderDark:'Colour & shading',
-    bevel:'Colour & shading', soft:'Glow & effects', ridgeScale:'Shape'},
+    bevel:'Colour & shading', soft:'Glow & effects', ridgeScale:'Shape',
+    round:'Details', inkW:'Details', rimW:'Details', lightAngle:'Details', tones:'Details', strokes:'Details', pits:'Details', shine:'Details',
+    wobble:'Animation', wobbleCycles:'Animation'},
   glsl: `
 // Voronoi cells: a cellular (Worley) pattern for stained glass, cracked earth or crystals. Each cell
 // has one point; a pixel belongs to the nearest. Flat cells (a palette colour per cell, with
 // borders), borders only, distance shading (domes, bright at each point), cracks (jagged with a
 // warp, bevelled toward the edges), or F2−F1 ridges (the gap between the nearest and second-nearest
-// point: a glowing network). Euclidean, manhattan or chebyshev distance. The exact border distance
+// point: a glowing network), or cartoon stones (hand-painted cobbles: each cell a rounded stone inset
+// from its neighbours by grout and a dark outline, painted flat in two or three tones with a lit rim,
+// a shadowed rim, short highlight strokes and pits). Euclidean, manhattan or chebyshev distance. The exact border distance
 // (the euclidean bisector between neighbouring points) gives clean, even borders.
 // Seamless: every point orbits a circle or figure eight a whole number of times per loop, inside its
 // own cell (jitter shrinks as movement grows, so a 3×3 search stays exact), and the view rotates
-// whole turns.
+// whole turns; the outline wobble walks a circle through noise a whole number of times per loop.
 vec2 vrPoint(vec2 c){
   vec2 h = vec2(hash12(c), hash12(c + 17.31));
   float ph = hash12(c + 41.13), dir = hash12(c + 73.7) < .5 ? -1. : 1.;
@@ -2817,9 +2826,14 @@ vec2 vrPoint(vec2 c){
 float vrMetric(vec2 d, float mt){ d = abs(d); return mt < .5 ? length(d) : mt < 1.5 ? (d.x + d.y)*.7071 : max(d.x, d.y); }
 vec3 image(vec2 p){
   float px = length(fwidth(p))*.7*u_scale*.5 + 1e-6;   // once, outside every branch (in cells)
-  float st = floor(u_style + .5), mt = floor(u_metric + .5);
+  float st = floor(u_style + .5), mt = st > 4.5 ? 0. : floor(u_metric + .5);   // stones: always euclidean
   vec2 g = rot(u_angle + T*floor(u_spin + .5))*p*u_scale*.5;
   if(u_warp > 0.){ vec2 w = g*u_warpScale/u_scale*2.; g += u_warp*.45*(vec2(vnoise3(vec3(w, 1.3)), vnoise3(vec3(w, 7.9))) - .5)*2.; }
+  if(u_wobble > 0.){                            // stone outlines wobble: a closed loop through noise
+    float wa = T*floor(u_wobbleCycles + .5);
+    vec2 w = g*1.7 + .6*vec2(cos(wa), sin(wa));
+    g += u_wobble*.18*(vec2(vnoise3(vec3(w, 4.1)), vnoise3(vec3(w, 11.7))) - .5)*2.;
+  }
   vec2 c = floor(g), f = g - c, mr = vec2(0.), mc = vec2(0.);
   float F1 = 9., F2 = 9.;
   for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){
@@ -2828,13 +2842,20 @@ vec3 image(vec2 p){
     if(d < F1){ F2 = F1; F1 = d; mr = r; mc = c + o; } else if(d < F2) F2 = d;
   }
   // border distance: exact (to the bisector) for euclidean, half the F2−F1 gap otherwise
-  float bd = 9.;
+  // (stones also take a smooth minimum over the bisectors, which rounds every corner, and the
+  // outward normal of the nearest edges, for the lit and shadowed rims)
+  float bd = 9., bdR = 9., rk = max(u_round, 1e-4);
+  vec2 nsum = vec2(0.);
   if(mt < .5){
     for(int j = -2; j <= 2; j++) for(int i = -2; i <= 2; i++){
       vec2 o = mc - c + vec2(float(i), float(j)), r = o + vrPoint(c + o) - f;
-      if(dot(mr - r, mr - r) > 1e-5) bd = min(bd, dot(.5*(mr + r), normalize(r - mr)));
+      if(dot(mr - r, mr - r) > 1e-5){
+        vec2 n = normalize(r - mr);
+        float d = dot(.5*(mr + r), n);
+        bd = min(bd, d); bdR = smin(bdR, d, rk); nsum += n*exp(-d*20.);
+      }
     }
-  } else bd = (F2 - F1)*.5;
+  } else { bd = (F2 - F1)*.5; bdR = bd; }
   float cellH = hash12(mc + 3.1), off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   vec3 bg = background(gl_FragCoord.xy/uRes), col = bg, glow = vec3(0.);
   vec3 cellC = pal(off + (u_colourBy < .5 ? cellH : F1)*u_colSpan);
@@ -2852,6 +2873,37 @@ vec3 image(vec2 p){
   } else if(st < 3.5){                          // cracks
     col = cellC*(.75 + .25*hash12(mc + 9.7))*mix(1., .5 + .5*smoothstep(0., .15, bd), max(u_bevel, .4));
     col = mix(col, borderC, edge);
+  } else if(st > 4.5){                          // cartoon stones
+    float sd = bdR - u_borderW*.5, si = sd - u_inkW;   // into the stone; inside its outline
+    vec2 L = rot(u_angle + T*floor(u_spin + .5))*vec2(cos(u_lightAngle), sin(u_lightAngle)), P = vec2(-L.y, L.x);
+    float fc = dot(normalize(nsum + 1e-6), L);   // +1 where the edge faces the light
+    vec3 dark = cellC*.55, lite = mix(cellC, vec3(1.), .45), sc = cellC;
+    float shd = (1. - smoothstep(-px, px, si - u_rimW*.8*clamp((-fc - .15)*1.6, 0., 1.)))*floor(u_tones + .5);
+    float rim = 1. - smoothstep(-px, px, si - u_rimW*clamp((fc - .1)*1.6, 0., 1.));
+    sc = mix(sc, dark, shd); sc = mix(sc, lite, rim);
+    vec2 q = -mr;                                // from the stone's point
+    float sk = 0., pt = 0., ns = floor(u_strokes + .5), np = floor(u_pits + .5);
+    for(int k = 0; k < 4; k++){
+      float fk = float(k);
+      vec3 h = vec3(hash12(mc + fk*5.3 + 1.7), hash12(mc + fk*7.1 + 3.9), hash12(mc + fk*2.9 + 8.3));
+      if(fk < ns){                               // short strokes on the lit side, along the rim
+        vec2 sc0 = L*(.1 + .12*h.x) + P*(h.y - .5)*.3, ax = normalize(P + L*(h.z - .5)*.6);
+        vec2 dv = q - sc0;
+        float t = clamp(dot(dv, ax), -(.04 + .05*h.z), .04 + .05*h.z);
+        sk = max(sk, 1. - smoothstep(.016 - px, .016 + px, length(dv - ax*t)));
+      }
+      if(fk < np){                               // pits: small dark dots anywhere on the stone
+        vec2 pc = (h.yz - .5)*.42;
+        pt = max(pt, 1. - smoothstep(.018 + .016*h.x - px, .018 + .016*h.x + px, length(q - pc)));
+      }
+    }
+    float inner = smoothstep(.01, .03, si);      // keep the marks off the outline
+    sc = mix(sc, mix(lite, vec3(1.), u_shine), sk*inner);
+    sc = mix(sc, dark*.75, pt*inner*(1. - sk));
+    vec3 inkC = mix(borderC, vec3(0.), .7);
+    col = mix(borderC, inkC, smoothstep(-px, px, sd));
+    col = mix(col, sc, smoothstep(-px, px, si));
+    edge = 1. - smoothstep(-px, px, sd);
   } else {                                      // F2−F1 ridges
     float r = exp(-(F2 - F1)*u_ridgeScale);
     col = mix(bg, pal(off + (1. - r)*u_colSpan + cellH*.15), r);
