@@ -830,7 +830,7 @@ section('mode settings');
   const modes = all.filter(d => c.modeOptions(d));
   ok(modes.length >= 19, `${modes.length} settings are choices of modes`);
   const sh = c.modeOptions(R.SCENES.gradField.params.find(d => d[0] === 'shape'));
-  ok(sh && sh.name === 'Shape' && sh.opts.join() === 'linear,radial,angular,diamond,noise', 'Gradient field Shape: five named modes');
+  ok(sh && sh.name === 'Shape' && sh.opts.join() === 'linear,radial,angular,diamond,noise,mesh,aurora', 'Gradient field Shape: seven named modes');
   const inv = c.modeOptions(R.GLOBAL.find(d => d[0] === 'invert'));
   ok(inv && inv.opts.join() === 'off,all,left,right', 'the global Invert setting is a mode choice too');
   const surf = all.find(d => /^Surface:/.test(d[1]));
@@ -3984,7 +3984,7 @@ section('gradient field airbrush');
   ok(gc.indexOf('if(u_floor > .5)') > gc.indexOf('if(u_falloff > 0.)') && gc.indexOf('if(u_halo > 0.)') > gc.indexOf('if(u_floor > .5)'), 'the floor goes over the wall, and the halo is sprayed over both');
   // presets: the airbrush took the two slots no starter uses
   const B = R.BANKS.gradField;
-  ok(B.map(b => b.name).join() === 'Soft sweep,Radial pulse,Blue wall halo,Speckled sunset,Liquid noise,Spotlight mask', 'Blue wall halo and Speckled sunset replace Conic spin and Spiral bands');
+  ok(B[2].name === 'Blue wall halo', 'Blue wall halo replaces Conic spin (Speckled sunset, which replaced Spiral bands, later gave way to Aurora)');
   const used = new Set(); for (const d of R.SCENE_DEFS) if (d.name !== 'Gallery wall') for (const l of d.layers) if (l.vis === 'gradField') used.add(l.preset);
   ok(!used.has(2) && !used.has(3), 'no starter that came before them used the replaced presets (Gallery wall was built on Blue wall halo)');
   ok(ids.every(k => k in B[0].p), 'the base preset sets every new control');
@@ -3995,9 +3995,6 @@ section('gradient field airbrush');
   ok(wb > wr + 100 && fr > fb + 100 && fr > fg + 100 && hr > 200 && hg > 180 && hb < 120, 'a saturated blue wall, a red floor and a yellow halo');
   ok(Math.abs(bw.p.haloX - bw.p.cx) < 1e-9 && Math.abs(bw.p.haloY - bw.p.cy) < 1e-9 && bw.p.horizon < bw.p.haloY - bw.p.haloSize * .5, 'the wall\'s gradient is centred on the halo, and the halo sits above the floor');
   ok(bw.g.palScale * 1 <= .25 + 1e-9, 'the wall ramp only spans its two blues, so it never reaches the halo or floor colours');
-  const ss = B[3];
-  ok(ss.p.spray > 0 && ss.p.floor === 0 && ss.p.halo === 0 && ss.p.flow === 0 && ss.p.shape === 0 && ss.pal.stops.length === 5, 'Speckled sunset: a still, speckled five-colour ramp');
-  ok(at(ss, 0)[0] > 240 && at(ss, 0)[1] > 180 && hex(ss.pal.stops[4])[2] > hex(ss.pal.stops[4])[1] && ss.g.palScale <= .8 + 1e-9, 'yellow at the horizon rising to purple, without wrapping back round to yellow');
   const M = R.MOTION_DEFS.gradField;
   ok(M.length === 6 && M.includes('Halo breathe | p.haloSize sin 2 .06; p.halo sin 2 .15') && M.includes('Halo drift | p.haloX sin 1 .12; p.haloY sin 2 .06'), 'two new motion sets breathe and drift the halo');
 }
@@ -4608,6 +4605,66 @@ section('flow-field strokes');
   ok(presets.every(o => o.perCell <= 2 && o.perCell * o.length ** 2 <= 8), 'presets get density from the grid (free) rather than strokes per cell (costly), within a drawing budget');
   const M = R.MOTION_DEFS.flowField.join('\n');
   ok(/Breathe \| p\.fieldScale sin/.test(M) && /Gusts \| p\.wind swell/.test(M) && /Turn \| p\.wind hold 1 [.\d]+; p\.windAngle ramp 1 6\.2832/.test(M) && /Colour drift \| p\.offset ramp 1 1/.test(M), 'motion sets breathe the field, gust and turn the prevailing flow, and drift the colours');
+}
+
+section('gradient field mesh and aurora');
+{
+  const sc = R.SCENES.gradField, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(P('shape')[3] === 6 && /· mesh · aurora$/.test(P('shape')[1]), 'Shape gains mesh (5) and aurora (6)');
+  const ids = ['meshPoints', 'meshSoft', 'meshMove', 'meshCycles', 'curtains', 'curtainHeight', 'fold', 'rays', 'evolve'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc) && !!sc.groups[id], `has a ${id} control, used by the shader and grouped`);
+  for (const id of ['meshPoints', 'meshCycles', 'curtains']) ok(P(id)[6] === 'int' && P(id)[4] === 1 && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(gc), `${id} is a whole number, rounded in the shader`);
+  ok(P('meshPoints')[2] === 4 && P('meshPoints')[3] === 9 && /for\(int i = 0; i < 9; i\+\+\)\{ if\(float\(i\) >= n\) break;/.test(gc), '4 to 9 mesh points, as many as the control says');
+  const B = R.BANKS.gradField, base = B[0];
+  ok(ids.every(k => k in base.p), 'the base preset sets every new control');
+  // the old shapes are untouched: the new branches only add to the chain
+  ok(/else if\(sh < 4\.5\) t = gfFbm\(vec3\(q\*u_scale\*\.8, 0\.\) \+ vec3\(cos\(T\), sin\(T\), 0\.\)\*\.6\)\*2\.;/.test(gc) && /else if\(sh < 5\.5\)\{/.test(gc), 'noise stays shape 4; mesh and aurora follow it');
+  // mesh: points on closed paths, colours blended by Gaussian weights normalised to the nearest
+  ok(/float k1 = mc\*\(1\. \+ floor\(h\.z\*2\.\)\), k2 = mc\*\(1\. \+ floor\(fract\(h\.z\*7\.31\)\*2\.\)\);/.test(gc) &&
+     /return \(h\.xy\*2\. - 1\.\)\*vec2\(1\.25, \.8\) \+ u_meshMove\*\.6\*vec2\(cos\(T\*k1 \+ h\.x\*TAU\), sin\(T\*k2 \+ h\.y\*TAU\)\);/.test(gc), 'mesh points: scattered by the seed, each on a Lissajous path of whole cycles');
+  const fract = x => x - Math.floor(x), TAU = Math.PI * 2;
+  const pt = (h, mc, move, T) => { const k1 = mc * (1 + Math.floor(h[2] * 2)), k2 = mc * (1 + Math.floor(fract(h[2] * 7.31) * 2));
+    return [(h[0] * 2 - 1) * 1.25 + move * .6 * Math.cos(T * k1 + h[0] * TAU), (h[1] * 2 - 1) * .8 + move * .6 * Math.sin(T * k2 + h[1] * TAU)]; };
+  let seam = 0, moved = 0;
+  for (let i = 0; i < 50; i++) { const h = [fract(Math.sin(i * 12.9) * 437.5), fract(Math.sin(i * 78.2) * 917.3), fract(Math.sin(i * 39.4) * 551.1)];
+    for (const mc of [1, 2, 3, 4]) { const a = pt(h, mc, 1, 0), b = pt(h, mc, 1, TAU), m = pt(h, mc, 1, TAU * .37);
+      seam = Math.max(seam, Math.hypot(a[0] - b[0], a[1] - b[1])); moved = Math.max(moved, Math.hypot(a[0] - m[0], a[1] - m[1])); } }
+  ok(seam < 1e-9 && moved > .3, `seamless: every mesh point travels and comes back to its start each loop (worst ${seam.toExponential(1)})`);
+  ok(/float w = exp\(-\(dot\(d, d\) - dmin\)\/ss\);/.test(gc) && /mesh \+= w\*pal\(float\(i\)\/n\*uPalScale \+ u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\)\); ws \+= w;/.test(gc) && /mesh \/= ws;/.test(gc), 'mesh colours: each point a palette colour, flowing whole cycles a loop, blended by normalised Gaussian weights');
+  const blend = (z, pts, cols, soft) => { const ss = soft * soft, d2 = pts.map(p => (z[0] - p[0]) ** 2 + (z[1] - p[1]) ** 2), dm = Math.min(...d2);
+    let ws = 0, c = 0; d2.forEach((d, i) => { const w = Math.exp(-(d - dm) / ss); ws += w; c += w * cols[i]; }); return {c: c / ws, ws}; };
+  const pts = [[-1, 0], [1, 0], [0, .8], [0, -.8]], cols = [0, 1, .3, .6];
+  ok(Math.abs(blend([-1, 0], pts, cols, .2).c - 0) < 1e-3 && Math.abs(blend([1, 0], pts, cols, .2).c - 1) < 1e-3, 'at a point its own colour shows (with a tight blend)');
+  ok(Math.abs(blend([0, 0], pts, cols, 5).c - .475) < .01, 'a soft blend washes toward the average of all the points');
+  ok(blend([40, 40], pts, cols, .05).ws >= 1 && isFinite(blend([40, 40], pts, cols, .05).c), 'far from every point it still has a colour (the nearest weighs 1, so the sum never vanishes)');
+  ok(/bool msh = sh > 4\.5 && sh < 5\.5;/.test(gc) && /vec3 col = msh \? mesh : pal\(f\*uPalScale \+ u_offset \+ uPhase\*uPalCycles\);/.test(gc) && /col \*= mix\(1\., msh \? 1\. : f, u_fade\)\*aI;/.test(gc), 'mesh replaces the ramp colour (Darken along the ramp has no ramp to follow there)');
+  // aurora: curtains over black, all variation from looping noise
+  const au = gc.slice(gc.indexOf('else {', gc.indexOf('else if(sh < 5.5)')), gc.indexOf('t = sT/max(sI, 1e-4);') + 60);
+  ok(au.length > 200 && (au.match(/lnoise\(/g) || []).length >= 6 && !/vnoise3\(|gfFbm\(|hash/.test(au), 'every change in the aurora comes from noise that loops (lnoise goes once round a circle a loop)');
+  ok(/float lnoise\(float x, float evolve, float salt\)\{\s*return vnoise3\(vec3\(x, cos\(T\)\*evolve \+ salt, sin\(T\)\*evolve - salt\*1\.7\)\);/.test(R.FRAG_HEAD || script), 'lnoise samples a circle in noise space, so it loops');
+  ok(/float s = x \+ u_fold\*1\.2\*\(lnoise\(/.test(au) && /float edge = \(fj - \(nc - 1\.\)\*\.5\)\*\.22 \+ /.test(au) && /mix\(1\., \.1 \+ 2\.6\*ray\*ray\*ray, u_rays\)/.test(au), 'curtains fold sideways, hang from staggered wavy edges and are streaked with rays');
+  ok(/float I = smoothstep\(-\.035, 0\., y\)\*exp\(-max\(y, 0\.\)\*2\.5\/max\(hgt, \.01\)\)/.test(au), 'each curtain is brightest at its lower edge and fades upward');
+  const env = (y, h) => { const t = Math.min(1, Math.max(0, (y + .035) / .035)); return t * t * (3 - 2 * t) * Math.exp(-Math.max(y, 0) * 2.5 / h); };
+  ok(env(-.05, .7) === 0 && env(0, .7) === 1 && env(.3, .7) < env(.1, .7) && env(.7, .7) < .1, 'nothing below the edge, full at it, fading to under a tenth by the curtain height');
+  ok(/sT \+= I\*clamp\(y\/max\(hgt, \.01\), 0\., \.999\);/.test(au) && /aI = 1\. - exp\(-1\.4\*sI\);/.test(gc), 'the height up the curtains is the ramp, kept under 1 so it never wraps back to the first colour; light saturates softly');
+  ok(fract(.999) > .99 && fract(1) === 0, '(a ramp of exactly 1 would wrap)');
+  // presets
+  const names = B.map(b => b.n || b.name);
+  ok(names.join() === 'Soft sweep,Radial pulse,Blue wall halo,Aurora,Liquid noise,Mesh', 'Aurora and Mesh take the Speckled sunset and Spotlight mask slots');
+  const pr = i => Object.assign({}, base.p, B[i].p), A = pr(3), Me = pr(5);
+  const hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  ok(A.shape === 6 && A.mirror === 0 && A.flow === 0 && A.angle === 0 && B[3].g.palScale * .999 < 1, 'Aurora: straight curtains, the height running once up the palette without wrapping');
+  ok(hx(B[3].pal.stops[0])[1] > 200 && hx(B[3].pal.stops[0])[0] < 100 && hx(B[3].pal.stops[B[3].pal.stops.length - 1])[0] > 200, 'green at the base of the curtains, pink at the top');
+  ok(Me.shape === 5 && Me.meshPoints === B[5].pal.stops.length && Me.meshMove > 0 && Me.flow === 0 && B[5].g.palScale === 1, 'Mesh: one point per palette colour, each exactly on its stop, moving, colours steady');
+  // the starter that used Spotlight mask keeps its look, rebuilt from Radial pulse
+  const sv = R.SCENE_DEFS.find(d => d.name === 'Spotlit vortex').layers.find(l => l.vis === 'gradField');
+  const was = Object.assign({}, base.p, {shape: 1, scale: 1.4, falloff: .45, falloffSoft: .7, fade: .4, orbit: .35, orbitCycles: 1, flow: 1});
+  const now = Object.assign({}, base.p, B[sv.preset].p, sv.p), keys = new Set([...Object.keys(was), ...Object.keys(now)]);
+  ok(sv.preset === 1 && [...keys].every(k => now[k] === was[k]) && sv.pal.join() === '#ffffff,#9be7ff,#ff9be0' && JSON.stringify(B[1].g) === JSON.stringify(base.g), 'Spotlit vortex: the same spotlight as before, built from Radial pulse');
+  // a word GLSL ES 3.00 reserves (like "patch") breaks the whole shader
+  const RES = /\b(patch|sample|input|output|filter|common|partition|active|superp|resource|buffer|shared|union|enum|class|template|goto|inline|noinline|volatile|public|static|extern|external|interface|long|short|half|fixed|unsigned|cast|namespace|using|sizeof|asm|varying|attribute)\b/;
+  const bad = Object.entries(R.SCENES).filter(([, s]) => typeof s.glsl === 'string' && RES.test(s.glsl.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''))).map(([k]) => k);
+  ok(bad.length === 0, `no scene shader uses a GLSL reserved word${bad.length ? ': ' + bad.join(', ') : ''}`);
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

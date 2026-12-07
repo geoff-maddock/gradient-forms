@@ -1883,7 +1883,7 @@ vec3 image(vec2 p){
 },gradField: {
   name:'Gradient field', kind:'2d', group:'layer',
   params:[
-    ['shape','Shape: linear · radial · angular · diamond · noise',0,4,1,0,I],
+    ['shape','Shape: linear · radial · angular · diamond · noise · mesh · aurora',0,6,1,0,I],
     ['angle','Angle',-3.14,3.14,.01,.6], ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0],
     ['scale','Scale (repeats; whole numbers for angular)',.1,8,.01,1], ['mirror','Mirror (ping-pong) instead of wrap',0,1,1,1,B],
     ['spiral','Spiral (arms on radial, twist on angular)',-6,6,1,0,I],
@@ -1898,10 +1898,16 @@ vec3 image(vec2 p){
     ['floor','Floor below a horizon',0,1,1,0,B], ['horizon','Horizon height',-1,1,.005,-.45], ['horizonSoft','Horizon softness',0,.5,.005,.03], ['floorPos','Floor colour (palette pos)',0,1,.005,.75],
     ['halo','Halo',0,1,.01,0], ['haloX','Halo X',-1.5,1.5,.005,0], ['haloY','Halo Y',-1,1,.005,.15], ['haloSize','Halo size',.02,2,.005,.5], ['haloSoft','Halo softness',0,1,.01,.6],
     ['haloPos','Halo colour (palette pos)',0,1,.005,.5],
+    ['meshPoints','Mesh points',4,9,1,6,I], ['meshSoft','Mesh blend softness',.05,1.5,.01,.35],
+    ['meshMove','Mesh point travel',0,1,.01,.35], ['meshCycles','Mesh paths / loop',1,4,1,1,I],
+    ['curtains','Aurora curtains',1,4,1,3,I], ['curtainHeight','Curtain height',.1,2,.01,.7],
+    ['fold','Curtain folds',0,1,.01,.5], ['rays','Rays (vertical streaks)',0,1,.01,.6], ['evolve','Aurora change per loop',.1,3,.01,1],
   ],
   groups:{orbit:'Animation', bias:'Colour & shading', bands:'Colour & shading', falloff:'Glow & effects', falloffSoft:'Glow & effects', fade:'Glow & effects', dither:'Glow & effects',
     spray:'Glow & effects', dot:'Glow & effects', sprayCycles:'Animation', floor:'Wall', horizon:'Wall', horizonSoft:'Wall', floorPos:'Wall',
-    halo:'Wall', haloX:'Wall', haloY:'Wall', haloSize:'Wall', haloSoft:'Wall', haloPos:'Wall'},
+    halo:'Wall', haloX:'Wall', haloY:'Wall', haloSize:'Wall', haloSoft:'Wall', haloPos:'Wall',
+    meshPoints:'Shape', meshSoft:'Shape', meshMove:'Animation', meshCycles:'Animation',
+    curtains:'Shape', curtainHeight:'Shape', fold:'Shape', rays:'Shape', evolve:'Animation'},
   glsl: `
 // Gradient field: a plain palette gradient, made to sit in a layer stack. A linear, radial, angular,
 // diamond or noise ramp, wrapped or mirrored (ping-pong), curved by a bias and optionally cut into
@@ -1912,6 +1918,18 @@ vec3 image(vec2 p){
 // reads the ramp a little early or late), a halo is sprayed round a point and a floor meets the wall at
 // a horizon, their edges speckled the same way. The dots stay put, or re-spray a whole number of times
 // a loop.
+// Mesh: a few palette-coloured points, each going round its own closed path (whole cycles a loop), their
+// colours blended with soft Gaussian weights (normalised against the nearest, so it never divides by
+// nothing); the softness runs from cell-like patches to one smooth wash. Flow turns every point through
+// the palette. Aurora: curtains of light hanging from wavy lower edges, each fading upward, streaked with
+// vertical rays and folded sideways; everything evolves on a circle in noise space, so it loops. The
+// height up a curtain is the ramp (so bias, bands and spray work on it) and the light sits over black,
+// for Screen or Add layers.
+vec2 gfMeshPt(float i, float mc){
+  vec3 h = hash33(vec3(i, 3.3, 9.1));
+  float k1 = mc*(1. + floor(h.z*2.)), k2 = mc*(1. + floor(fract(h.z*7.31)*2.));   // whole cycles: a closed Lissajous path
+  return (h.xy*2. - 1.)*vec2(1.25, .8) + u_meshMove*.6*vec2(cos(T*k1 + h.x*TAU), sin(T*k2 + h.y*TAU));
+}
 float gfFbm(vec3 x){ return (.5*vnoise3(x) + .25*vnoise3(x*2.03 + 5.2) + .125*vnoise3(x*4.01 + 9.7))/.875; }
 vec3 image(vec2 p){
   float sh = floor(u_shape + .5), oc = floor(u_orbitCycles + .5);
@@ -1923,12 +1941,38 @@ vec3 image(vec2 p){
     q += u_warp*(vec2(gfFbm(a), gfFbm(a + vec3(5.2, 1.3, 7.7))) - .5)*2.;
   }
   q *= rot(-(u_angle + T*floor(u_spin + .5)));
-  float r = length(q), an = atan(q.y, q.x)/TAU, t;
+  float r = length(q), an = atan(q.y, q.x)/TAU, t, aI = 1.;
+  vec3 mesh = vec3(0.);
   if(sh < .5) t = q.x*u_scale*.5;
   else if(sh < 1.5) t = r*u_scale + floor(u_spiral + .5)*an;
   else if(sh < 2.5) t = an*max(1., floor(u_scale + .5)) + floor(u_spiral + .5)*r*.5;   // whole repeats, so no seam
   else if(sh < 3.5) t = (abs(q.x) + abs(q.y))*u_scale;
-  else t = gfFbm(vec3(q*u_scale*.8, 0.) + vec3(cos(T), sin(T), 0.)*.6)*2.;
+  else if(sh < 4.5) t = gfFbm(vec3(q*u_scale*.8, 0.) + vec3(cos(T), sin(T), 0.)*.6)*2.;
+  else if(sh < 5.5){                            // mesh: blend the points' colours
+    float n = floor(u_meshPoints + .5), mc = floor(u_meshCycles + .5), ss = u_meshSoft*u_meshSoft, dmin = 1e9, ws = 0.;
+    vec2 z = q*u_scale;
+    for(int i = 0; i < 9; i++){ if(float(i) >= n) break; vec2 d = z - gfMeshPt(float(i), mc); dmin = min(dmin, dot(d, d)); }
+    for(int i = 0; i < 9; i++){
+      if(float(i) >= n) break;
+      vec2 d = z - gfMeshPt(float(i), mc);
+      float w = exp(-(dot(d, d) - dmin)/ss);   // the nearest point weighs 1, so the sum never vanishes
+      mesh += w*pal(float(i)/n*uPalScale + u_offset + uPhase*(floor(u_flow + .5) + uPalCycles)); ws += w;
+    }
+    mesh /= ws; t = 0.;
+  } else {                                      // aurora: curtains over black
+    float nc = floor(u_curtains + .5), sI = 0., sT = 0., ev = u_evolve;
+    for(int j = 0; j < 4; j++){
+      if(float(j) >= nc) break;
+      float fj = float(j), x = q.x*u_scale;
+      float s = x + u_fold*1.2*(lnoise(x*.6 + fj*3.1, ev*.5, fj*1.3) - .5);   // folds: the curtain slides sideways along itself
+      float edge = (fj - (nc - 1.)*.5)*.22 + .7*(lnoise(s*.9 + fj*7.7, ev, fj*2.9 + 4.) - .5) + .18*(lnoise(s*3.1 + fj*2.3, ev, fj*6.1 + 1.) - .5);
+      float hgt = u_curtainHeight*(.6 + .8*lnoise(s*2.1 + fj, ev*.7, fj + 8.)), y = q.y - edge;
+      float ray = lnoise(s*24. + fj*13., ev*1.5, fj*5.1), along = smoothstep(.2, .65, lnoise(s*.8 + fj*4.4, ev, fj*11.3));   // curtains fade in and out along their length
+      float I = smoothstep(-.035, 0., y)*exp(-max(y, 0.)*2.5/max(hgt, .01))*mix(1., .1 + 2.6*ray*ray*ray, u_rays)*(.5 + .6*lnoise(s*2.7, ev, fj*9.))*along;
+      sI += I; sT += I*clamp(y/max(hgt, .01), 0., .999);   // just under 1, so the ramp never wraps back to its first colour
+    }
+    t = sT/max(sI, 1e-4); aI = 1. - exp(-1.4*sI);   // the height up the curtains, and how much light
+  }
   t *= 1. + u_pulse*.5*sin(T*floor(u_pulseCycles + .5));
   bool mir = u_mirror > .5;
   t += uPhase*floor(u_flow + .5)*(mir ? 2. : 1.);   // ping-pong repeats every 2, so flow by twice as much
@@ -1940,8 +1984,9 @@ vec3 image(vec2 p){
   f = clamp(f + (hash12(dc) - .5)*u_spray*.35, 0., 1.);
   float nb = floor(u_bands + .5);
   if(nb > 0.) f = min(floor(f*nb)/max(nb - 1., 1.), 1.);   // n flat bands, first to last colour
-  vec3 col = pal(f*uPalScale + u_offset + uPhase*uPalCycles);
-  col *= mix(1., f, u_fade);
+  bool msh = sh > 4.5 && sh < 5.5;
+  vec3 col = msh ? mesh : pal(f*uPalScale + u_offset + uPhase*uPalCycles);
+  col *= mix(1., msh ? 1. : f, u_fade)*aI;
   if(u_falloff > 0.) col *= 1. - smoothstep(u_falloff, u_falloff + u_falloffSoft, length(p - c));
   if(u_floor > .5){
     float fl = smoothstep(-u_horizonSoft - 1e-4, u_horizonSoft + 1e-4, u_horizon - p.y);

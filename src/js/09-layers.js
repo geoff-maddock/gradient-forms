@@ -82,7 +82,8 @@ const SCENE_DEFS = [
     {vis:'fxWire', preset:3, blend:0, key:0}]},
   {name:'Spotlit vortex', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
-    {vis:'gradField', preset:5, blend:5, key:0, opacity:.85}]},
+    {vis:'gradField', preset:1, blend:5, key:0, opacity:.85,   // the old Spotlight mask preset, built from Radial pulse
+      p:{scale:1.4, falloff:.45, falloffSoft:.7, fade:.4, orbit:.35, orbitCycles:1, flow:1, pulse:0}, pal:['#ffffff', '#9be7ff', '#ff9be0']}]},
   {name:'Ripple rings', layers:[
     {vis:'petalVortex', preset:0, ...BOTTOM},
     {vis:'shape', preset:3, blend:0, key:0}]},
