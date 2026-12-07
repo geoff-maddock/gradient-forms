@@ -43,7 +43,7 @@ for (const id of R.VIS_ORDER) {
     const [pid, , min, max, step, def] = p;
     ok(min < max && step > 0, `${id}.${pid}: bad range`);
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
-    ok(sc.glsl.includes('u_' + pid), `${id}.${pid}: not used by the shader`);
+    ok(sc.glsl.includes('u_' + pid) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts are read by the page
   }
   ok(R.BANKS[id] && R.BANKS[id].length === 6, `${id}: expected 6 presets`);
   for (const e of R.BANKS[id] || []) {
@@ -4773,6 +4773,121 @@ section('control menu and MIDI badges');
   ok(/if\(e\.key === 'Escape'\)\{ e\.preventDefault\(\); closeCtlMenu\(\); return; \}/.test(live) && /r\.focus\(\)/.test(live) && /ArrowDown/.test(live), 'the menu works from the keyboard and returns focus to the control');
   ok(/markMidi\(\);[^\n]*\n\}/.test(fnSource('buildPanel')) && /markMidi\(\);\n\}/.test(fnSource('buildPresetList')), 'badges are redrawn whenever the panel or the visualizer list is');
   ok(/#bank button\.midiOn::after/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8')), 'the badge is styled');
+}
+
+section('reaction-diffusion');
+{
+  const c4 = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c4);
+  vm.runInContext(script.slice(0, cut) + morphKind + ';globalThis.D = {SCENES, BANKS, PRESETS, MOTION_BANKS, tgtInfo, stateFromEntry, simCounts, simPlan, simGrid, simKey, SIM_LIB, SIM_MAIN};', c4);
+  const D = c4.D, sc = D.SCENES.reactDiff, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true && sc.sim, 'a 2D simulation scene with an optional background');
+  // what restarts the simulation, and what only changes how it looks
+  const keys = sc.sim.keys, cpu = sc.sim.cpu, look = ['level', 'edge', 'emboss', 'colSpan', 'offset', 'flow'];
+  ok(['feed', 'kill', 'diffRatio', 'feedSpread', 'killSpread', 'seedShape', 'seedSize', 'seedCount', 'grid', 'speed', 'warm', 'xfade'].every(k => keys.includes(k)), 'the chemistry, the seed, the grid and the step counts restart it');
+  ok(look.every(k => !!P(k) && !keys.includes(k)) && sc.params.every(p => keys.includes(p[0]) || look.includes(p[0])), 'colour and shading controls change the picture without restarting it');
+  ok(cpu.every(k => keys.includes(k) && !new RegExp('u_' + k + '\\b').test(gc)) && ['grid', 'speed', 'warm', 'xfade'].every(k => cpu.includes(k)), 'grid size and step counts are read by the page, not the shader');
+  ok(keys.filter(k => !cpu.includes(k)).every(k => new RegExp('u_' + k + '\\b').test(gc)), 'every other simulation control is read by the shader');
+  for (const id of ['seedShape', 'seedCount', 'grid', 'flow']) ok(P(id)[6] === 'int', `${id} is a whole number`);
+  ok(/: dots · ring · stripes · speckle · square$/.test(P('seedShape')[1]), 'seed buttons: dots, ring, stripes, speckle or a square');
+  // steps per loop
+  const st = {scene: 'reactDiff', p: {speed: 150, xfade: .25, warm: 2500, grid: 256}, g: {loop: 12, seed: 3}};
+  let c = D.simCounts(st);
+  ok(c.K === 1800 && c.F === 450 && c.warm === 2500, 'steps per loop = loop × speed; the closing blend is its share of them; the head start as set');
+  c = D.simCounts({p: {speed: 1, xfade: .9, warm: -5}, g: {loop: 1}});
+  ok(c.K === 8 && c.F === 7 && c.warm === 0, 'at least 8 steps a loop, the blend shorter than the loop, no negative head start');
+  ok(D.simCounts({p: {speed: 400, xfade: .01}, g: {loop: 600}}).K === 20000 && D.simCounts({p: {speed: 10, xfade: .01}, g: {loop: 1}}).F === 1, 'at most 20000 steps a loop; the blend at least one step');
+  // the seamless loop: run A from S1 (= warm + F steps) and, in the last F steps, run B from S0 (= warm steps)
+  {
+    const K = 1800, F = 450, warm = 2500, shown = ph => { const p = D.simPlan(ph, K, F); return {A: warm + F + p.a, B: p.b < 0 ? null : warm + p.b, mix: p.mix, p}; };
+    let good = true, prev = -1, mono = true;
+    for (let i = 0; i < K; i++) {
+      const s = shown((i + .5) / K);
+      if (s.p.a !== i) good = false;
+      if (i < K - F ? s.B !== null || s.mix !== 0 : s.B !== s.A - K) good = false;   // B is always exactly one loop behind A
+      if (s.mix < prev) mono = false; if (i >= K - F) prev = s.mix;
+    }
+    ok(good, 'A steps once per frame of the loop; B, one loop behind it, runs only in the closing blend');
+    ok(mono && shown((K - F + .5) / K).mix === 0 && shown((K - .5) / K).mix > .99, 'the blend rises smoothly from all A to (almost) all B');
+    const end = shown((K - .5) / K), start = shown(0);
+    ok(end.B + 1 === start.A && start.p.b === -1 && start.mix === 0, 'one step after the last frame, B reaches S1: exactly where A starts the next loop');
+    ok(D.simPlan(1.25, K, F).a === D.simPlan(.25, K, F).a && D.simPlan(-.75, K, F).a === D.simPlan(.25, K, F).a && D.simPlan(.9999999, K, F).a === K - 1, 'phases wrap; never past the last step');
+    const s1 = D.simPlan(1 - F / K / 2, K, F);
+    ok(Math.abs(s1.mix - .5) < .01, 'halfway through the blend it shows half of each');
+    const q = D.simPlan((K - F + 112.5) / K, K, F), x = 112 / F;
+    ok(Math.abs(q.mix - x * x * (3 - 2 * x)) < 1e-9 && shown((K - .5) / K).mix > .9999, 'the blend eases in and out (no sudden start or stop of the change)');
+  }
+  // the grid and what restarts it
+  ok(JSON.stringify(D.simGrid({p: {grid: 256}}, 1080, 1920)) === '[144,256]' && JSON.stringify(D.simGrid({p: {grid: 100}}, 1000, 500)) === '[200,100]' && JSON.stringify(D.simGrid({p: {grid: 2}}, 10, 1000)) === '[16,16]', 'grid: cells across the height, its width following the frame (never under 16)');
+  const st2 = D.stateFromEntry(D.BANKS.reactDiff[0], 0), k0 = D.simKey(st2, 144, 256), alt = (f) => { const s = JSON.parse(JSON.stringify(st2)); f(s); return D.simKey(s, 144, 256); };
+  ok(look.every(id => alt(s => { s.p[id] = +s.p[id] + .1; }) === k0) && alt(s => { s.pal = {mode: 1, stops: ['#000', '#fff']}; s.g.zoom = 2; }) === k0, 'changing colours, shading, palette or zoom keeps the simulation');
+  ok(keys.every(id => alt(s => { s.p[id] = +s.p[id] + 1; }) !== k0) && alt(s => { s.g.seed = 99; }) !== k0 && alt(s => { s.g.loop = 7; }) !== k0 && D.simKey(st2, 145, 256) !== k0, 'changing a simulation control, the seed, the loop or the grid restarts it');
+  // the shader: Gray-Scott with Karl Sims' nine-point Laplacian, wrapping round
+  const lines = [
+    /vec2 rdAt\(ivec2 c\)\{ ivec2 n = ivec2\(uSimSize\); return texelFetch\(uSimA, \(c % n \+ n\) % n, 0\)\.rg; \}/,
+    /vec2 lap = -s \+ \.2\*\(rdAt\(c \+ ivec2\(1, 0\)\) \+ rdAt\(c - ivec2\(1, 0\)\) \+ rdAt\(c \+ ivec2\(0, 1\)\) \+ rdAt\(c - ivec2\(0, 1\)\)\)\s*\+ \.05\*\(rdAt\(c \+ ivec2\(1, 1\)\) \+ rdAt\(c \+ ivec2\(-1, 1\)\) \+ rdAt\(c \+ ivec2\(1, -1\)\) \+ rdAt\(c - ivec2\(1, 1\)\)\);/,
+    /float f = u_feed \+ u_feedSpread\*\.025\*q\.x, k = u_kill \+ u_killSpread\*\.012\*q\.y;/,
+    /float r = s\.x\*s\.y\*s\.y;/,
+    /return vec4\(clamp\(s \+ vec2\(lap\.x - r \+ f\*\(1\. - s\.x\), u_diffRatio\*lap\.y \+ r - \(f \+ k\)\*s\.y\), 0\., 1\.\), 0\., 1\.\);/,
+    /v = step\(1\. - r\*\.25, hash12\(floor\(vec2\(c\)\/4\.\)\*\.731 \+ 3\.1\)\);/,
+    /return vec4\(1\. - \.5\*v, \.25\*v, 0\., 1\.\);/,
+    /float rdV\(vec2 uv\)\{ return mix\(simTex\(uSimA, uv\)\.g, simTex\(uSimB, uv\)\.g, uSimMix\); \}/,
+  ];
+  lines.forEach((re, i) => ok(re.test(gc), `simulation line ${i + 1} is as the test models it`));
+  ok(-1 + 4 * .2 + 4 * .05 === 0 || Math.abs(-1 + 4 * .2 + 4 * .05) < 1e-12, 'the Laplacian weights sum to zero');
+  ok(!/texture\(uSim/.test(gc) && /texelFetch\(t, \(\(c \+ o\) % n \+ n\) % n, 0\)/.test(D.SIM_LIB) && /mix\(mix\(SIMAT\(ivec2\(0, 0\)\), SIMAT\(ivec2\(1, 0\)\), f\.x\), mix\(SIMAT\(ivec2\(0, 1\)\), SIMAT\(ivec2\(1, 1\)\), f\.x\), f\.y\)/.test(D.SIM_LIB), 'the state is read with filtering done in the shader (32-bit float state needn\'t be filterable), wrapping round');
+  ok(/uSimInit > \.5 \? simSeed\(c\) : simStep\(c\)/.test(D.SIM_MAIN), 'a pass either seeds or steps');
+  // a CPU model of the step, on a small grid: a coral seed grows rather than dying out
+  {
+    const n = 48, A = new Float64Array(n * n).fill(1), B = new Float64Array(n * n);
+    for (let y = 20; y < 28; y++) for (let x = 20; x < 28; x++) { A[y * n + x] = .5; B[y * n + x] = .25; }
+    const at = (a, x, y) => a[((y + n) % n) * n + (x + n) % n];
+    let a = A, b = B;
+    for (let t = 0; t < 1500; t++) {
+      const a2 = new Float64Array(n * n), b2 = new Float64Array(n * n);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const L = q => -at(q, x, y) + .2 * (at(q, x + 1, y) + at(q, x - 1, y) + at(q, x, y + 1) + at(q, x, y - 1)) + .05 * (at(q, x + 1, y + 1) + at(q, x - 1, y + 1) + at(q, x + 1, y - 1) + at(q, x - 1, y - 1));
+        const u = at(a, x, y), v = at(b, x, y), r = u * v * v, f = .0545, k = .062;
+        a2[y * n + x] = Math.min(1, Math.max(0, u + L(a) - r + f * (1 - u))); b2[y * n + x] = Math.min(1, Math.max(0, v + .5 * L(b) + r - (f + k) * v));
+      }
+      a = a2; b = b2;
+    }
+    const cover = b.filter(v => v > .2).length / (n * n);
+    ok(cover > .1 && b.every(v => v >= 0 && v <= 1), `with the Coral growth rates the pattern spreads from its seed (covers ${(cover * 100).toFixed(0)}%)`);
+  }
+  // presets
+  const bank = D.BANKS.reactDiff;
+  ok(bank.length === 6 && bank[0].name === 'Coral growth' && bank.map(e => e.name).join() === 'Coral growth,Dividing cells,Maze,Fingerprint,Worms,Pattern map', 'six presets: coral, dividing cells, maze, fingerprint, worms, a map of patterns');
+  ok(bank.every(e => Object.entries(e.p).every(([id, v]) => { const d = P(id); return d && v >= d[2] && v <= d[3]; })), 'every preset value is within its control\'s range');
+  ok(bank[1].p.seedShape === 0 && bank[4].p.seedShape === 0 && bank[2].p.seedShape === 3 && bank[5].p.seedShape === 3, 'the fragile patterns start from dots; mazes and the map from speckle');
+  ok(Math.abs(bank[5].p.feedSpread) > .3 && Math.abs(bank[5].p.killSpread) > .3, 'the pattern map varies feed and kill across the frame');
+  // motion never targets what the simulation reads
+  ok(D.MOTION_BANKS.reactDiff.length === 6 && D.MOTION_BANKS.reactDiff.every(s => s.mods.length && s.mods.every(m => !(m.tgt.startsWith('p.') && keys.includes(m.tgt.slice(2))))), 'six motion sets, none moving a simulation control');
+  ok(D.tgtInfo('reactDiff', 'p.feed') === null && D.tgtInfo('reactDiff', 'p.kill') === null && D.tgtInfo('reactDiff', 'p.level') !== null, 'simulation controls aren\'t offered as motion targets (moving them would do nothing); shading ones are');
+  // morphs switch the simulation's controls halfway
+  {
+    const mb = fnSource('morphBlendInto');
+    ok(/const sim = SCENES\[to\.scene\]\.sim;/.test(mb) && /kind = sim && sim\.keys\.includes\(id\) \? 'switch' : morphKind\(def\)/.test(mb) && /kind = sim && id === 'loop' \? 'switch' : morphKind\(def\)/.test(mb), 'a morph switches simulation controls and the loop halfway instead of blending them (which would restart it every frame)');
+    const c5 = {console, S: {p: {}, g: {}, pal: {}, bg: {}}, palSample: () => [0, 0, 0], rgb2hex: () => '#000000', mixHex: () => '#000000', GLOBAL: vm.runInContext('GLOBAL', c4), B: vm.runInContext('B', c4), I: vm.runInContext('I', c4), SCENES: D.SCENES};
+    vm.createContext(c5);
+    vm.runInContext(morphKind + mb, c5);
+    const from = D.stateFromEntry(bank[0], 0), to = D.stateFromEntry(bank[2], 2);
+    to.g.loop = 20; from.g.loop = 12;
+    c5.from = from; c5.to = to; vm.runInContext('morphBlendInto(from, to, .3)', c5);
+    const S5 = c5.S;
+    ok(S5.p.feed === from.p.feed && S5.p.seedShape === from.p.seedShape && S5.g.loop === 12 && Math.abs(S5.p.level - (from.p.level + (to.p.level - from.p.level) * .3)) < 1e-9, 'before halfway: the first preset\'s simulation, the shading already blending');
+    vm.runInContext('morphBlendInto(from, to, .7)', c5);
+    ok(S5.p.feed === to.p.feed && S5.p.kill === to.p.kill && S5.g.loop === 20, 'after halfway: the second preset\'s simulation');
+  }
+  // wiring
+  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simFBSet'), ctxReset = script.slice(script.indexOf('function forgetGLResources'), script.indexOf('function forgetGLResources') + 900);
+  ok(/sc\.sim \? SIM_LIB : ''/.test(bs), 'simulation scenes get the state uniforms');
+  ok(raw.indexOf('simPrepare(st, ph)') > 0 && raw.indexOf('simPrepare(st, ph)') < raw.indexOf('gl.useProgram') && /TEXTURE6\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.a\)/.test(raw) && /TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.b\)/.test(raw) && /f\('uSimMix', sim\.mix\)/.test(raw), 'the scene steps its simulation before drawing, then reads both runs and the blend');
+  ok(/let budget = recording \|\| VIEW \? Infinity : 400;/.test(prep) && /if\(!out\.ready\) requestDraw\(\);/.test(prep) && /gl\.bindFramebuffer\(gl\.FRAMEBUFFER, keepFB\);/.test(prep), 'live it catches up a few hundred steps a frame (and keeps drawing until it has); exports and stills are exact; the frame\'s target is restored');
+  ok(/if\(s\.done === warm\) simCopy\(s\.A\[s\.ac\], s\.snap\[0\]\);/.test(prep) && /if\(s\.done === warm \+ F\)\{ simCopy\(s\.A\[s\.ac\], s\.snap\[1\]\);/.test(prep) && /if\(pl\.a < s\.a\)\{ simCopy\(s\.snap\[1\], s\.A\[s\.ac\]\); s\.a = 0; \}/.test(prep) && /simCopy\(s\.snap\[0\], s\.B\[s\.bc\]\); s\.b = 0;/.test(prep), 'it keeps S0 and S1 from the head start; A restarts from S1, B from S0');
+  ok(/gl\.RGBA32F, w, h, 0, gl\.RGBA, gl\.FLOAT/.test(fbs) && /TEXTURE_MIN_FILTER, gl\.NEAREST/.test(fbs) && /if\(!simFloat32\)\{ ensureFBSet\(arr, 2, w, h\); return; \}/.test(fbs) && /checkFramebufferStatus\(gl\.FRAMEBUFFER\) !== gl\.FRAMEBUFFER_COMPLETE/.test(fbs), 'state in 32-bit floats (16-bit stores round toward zero on many GPUs and kill the finer patterns), falling back to the shared buffers');
+  ok(/SIMS\.length = 0; simFloat32 = null; for\(const k of Object\.keys\(simProgs\)\) delete simProgs\[k\];/.test(ctxReset), 'a lost GPU context forgets the simulations, their buffers\' format and programs');
+  ok(/while\(SIMS\.length > SIM_MAX\) simFree\(SIMS\.pop\(\)\);/.test(fnSource('simFor')) && /const SIM_MAX = 8;/.test(script), 'at most eight simulations are kept (the six presets in Overview and the main view), the oldest freed');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

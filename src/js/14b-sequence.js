@@ -80,12 +80,13 @@ function seqApply(i, quiet){
 // the blend the morph engine uses, at an explicit amount k (0 = from, 1 = to), written into S
 function morphBlendInto(from, to, k){
   const lerp = (a, b)=> (+a) + ((+b) - (+a))*k;
+  const sim = SCENES[to.scene].sim;   // a simulation's own controls (and the loop) switch halfway: blending them would restart it every frame
   for(const def of SCENES[to.scene].params){
-    const id = def[0], kind = morphKind(def), a = from.p[id], b = to.p[id];
+    const id = def[0], kind = sim && sim.keys.includes(id) ? 'switch' : morphKind(def), a = from.p[id], b = to.p[id];
     S.p[id] = kind==='switch' ? (k < .5 ? a : b) : kind==='round' ? Math.round(lerp(a, b)) : lerp(a, b);
   }
   for(const def of GLOBAL){
-    const id = def[0], kind = morphKind(def), a = from.g[id], b = to.g[id];
+    const id = def[0], kind = sim && id === 'loop' ? 'switch' : morphKind(def), a = from.g[id], b = to.g[id];
     S.g[id] = kind==='switch' ? (k < .5 ? a : b) : lerp(a, b);
   }
   const N = 8;

@@ -13,6 +13,7 @@ function forgetGLResources(){
   forgetXfade();
   textCache.clear();
   accState = null; accProg = null; resolveProg = null;
+  SIMS.length = 0; simFloat32 = null; for(const k of Object.keys(simProgs)) delete simProgs[k];   // simulations restart from their seed
 }
 if(gl){
   canvas.addEventListener('webglcontextlost', e=>{
