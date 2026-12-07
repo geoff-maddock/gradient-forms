@@ -410,8 +410,8 @@ section('randomise');
 {
   const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
   vm.createContext(c);
-  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + fnSource('randomPalette') + fnSource('randomise') +
-    `\n;const rr = (a,b)=>a+Math.random()*(b-a); let flashed = ''; function cancelMorph(){} function buildPanel(){} function saveHash(){} function flash(sel, t){ flashed = t; }
+  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + ['randomPalette', 'randomGroups', 'anyGroup', 'randomiseState', 'flushPendingSave', 'randomise', 'randomiseAll'].map(fnSource).join('') +
+    `\n;const rr = (a,b)=>a+Math.random()*(b-a); let flashed = '', hashTimer = null; function cancelMorph(){} function buildPanel(){} function saveHash(){} function flash(sel, t){ flashed = t; }
     globalThis.Z = {randomise, SETTINGS, stateFromEntry, BANKS, motionFromSet, setS(st){ S = st; }, get S(){ return S; }, get flashed(){ return flashed; }};`, c);
   const Z = c.Z, fresh = id => { const st = Z.stateFromEntry(Z.BANKS[id][0], 0); st.mo = Z.motionFromSet(id, 0, false); Z.setS(st); return st; };
   const snap = st => JSON.stringify({p: st.p, seed: st.g.seed, pal: st.pal, mo: st.mo, text: st.text});
@@ -437,6 +437,74 @@ section('randomise');
   st = fresh('petalVortex'); const preset = Object.assign({}, st.p); Z.randomise();
   const steps = Object.fromEntries(R.SCENES.petalVortex.params.map(d => [d[0], d[4]]));
   ok(Object.keys(preset).every(k => Math.abs(st.p[k] - preset[k]) <= steps[k] / 2 + 1e-9), 'variation 0: parameters stay on the preset (to the slider step)');
+}
+
+/* 16b. Randomise all layers, with per-layer locks (#179) */
+section('randomise all layers');
+{
+  const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c);
+  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + ['randomPalette', 'randomGroups', 'anyGroup', 'randomiseState', 'flushPendingSave', 'randomise', 'randomiseAll', 'histSnap', 'histRecord', 'histGo'].map(fnSource).join('') +
+    `\n;const rr = (a,b)=>a+Math.random()*(b-a); let flashed = '', saves = 0, morph = null, seqPlay = false, hashTimer = null; const HIST_MAX = 150; let hist = [], histIdx = -1, histRestoring = false;
+    function cancelMorph(){} function buildPanel(){} function buildPresetList(){} function resize(){} function syncUndoBtns(){} function saveHash(){ saves++; histRecord(); } function flash(sel, t){ flashed = t; } function clearTimeout(){}
+    globalThis.Z = {pend(){ hashTimer = 1; }, get pending(){ return hashTimer; }, randomise, randomiseAll, histRecord, histGo, linkedPal, newLayer, layerProps, SETTINGS, stateFromEntry, BANKS, motionFromSet, BOTTOM,
+      set(list, a){ LAYERS = list; ACTIVE = a; S = list[a].st; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get flashed(){ return flashed; }, get saves(){ return saves; }, get histLen(){ return hist.length; }};`, c);
+  const Z = c.Z;
+  const look = id => { const st = Z.stateFromEntry(Z.BANKS[id][0], 0); st.mo = Z.motionFromSet(id, 0, false); st.aspect = .8; st.res = 1; return st; };
+  const snap = st => JSON.stringify({p: st.p, seed: st.g.seed, pal: st.pal, mo: st.mo, text: st.text});
+  const stack = () => [Z.newLayer(look('gradField'), Z.BOTTOM), Z.newLayer(look('voronoi'), {blend: 0, palLink: 1}), Z.newLayer(look('molten'), {blend: 0, lock: true})];
+  Object.assign(Z.SETTINGS.keep, {form: false, colour: false, motion: false, text: true}); Z.SETTINGS.variation = .5;
+  // every unlocked layer changes; the locked one doesn't; a linked layer keeps following layer 1's colours
+  let L = stack(); Z.set(L, 2); Z.histRecord();
+  const before = L.map(l => snap(l.st)), pal1 = JSON.stringify(L[1].st.pal), saves0 = Z.saves, hist0 = Z.histLen;
+  ok(Z.randomiseAll() === true, 'Randomise all layers reports a change');
+  ok(snap(L[0].st) !== before[0] && JSON.stringify(L[0].st.p) !== JSON.parse(before[0]).p && JSON.stringify(L[0].st.pal) !== JSON.stringify(JSON.parse(before[0]).pal), 'the bottom layer gets a new form and palette');
+  ok(JSON.stringify(L[1].st.p) !== JSON.stringify(JSON.parse(before[1]).p), 'the second layer gets a new form too');
+  ok(JSON.stringify(L[1].st.pal) === pal1, 'a layer linked to layer 1\'s colours gets no random palette of its own');
+  ok(JSON.stringify(Z.linkedPal(L[1])) === JSON.stringify(L[0].st.pal), 'and it draws with layer 1\'s new palette');
+  ok(snap(L[2].st) === before[2], 'the locked layer is left exactly as it was, though it is the one being edited');
+  ok(Z.saves - saves0 === 1 && Z.histLen - hist0 === 1, 'the whole randomise is saved once: one Undo step');
+  ok(Z.histGo(-1) && Z.LAYERS.map(l => snap(l.st)).join('|') === before.join('|'), 'one Undo puts every layer back');
+  ok(Z.LAYERS[2].lock === true && !Z.LAYERS[0].lock, 'and the lock survives Undo');
+  // a lock clicked just before Randomise all layers (its save still waiting) is its own Undo step
+  L = stack(); L[2].lock = false; Z.set(L, 0); Z.histRecord(); const b3 = L.map(l => snap(l.st)), h3 = Z.histLen;
+  L[1].lock = true; Z.pend(); Z.randomiseAll();
+  ok(Z.pending === null && Z.histLen - h3 === 2, 'an edit still waiting to be saved is saved first, as its own step');
+  ok(Z.histGo(-1) && Z.LAYERS[1].lock === true && Z.LAYERS.map(l => snap(l.st)).join('|') === b3.join('|'), 'so Undo after it restores the layers and keeps the lock just set');
+  // plain Randomise
+  L = stack(); Z.set(L, 2); let b2 = L.map(l => snap(l.st));
+  ok(Z.randomise() === false && Z.flashed === 'Layer locked' && L.map(l => snap(l.st)).join('|') === b2.join('|'), 'plain Randomise on a locked layer changes nothing and says "Layer locked"');
+  Z.set(L, 0); b2 = L.map(l => snap(l.st));
+  ok(Z.randomise() === true && snap(L[0].st) !== b2[0] && snap(L[1].st) === b2[1] && snap(L[2].st) === b2[2], 'plain Randomise on an unlocked layer changes only that layer');
+  Object.assign(Z.SETTINGS.keep, {form: true, motion: true});   // only colour is randomised
+  Z.set(L, 1); b2 = L.map(l => snap(l.st));
+  ok(Z.randomise() === false && Z.flashed === 'Colours linked' && snap(L[1].st) === b2[1], 'a linked layer with only colour to randomise says its colours are linked');
+  Object.assign(Z.SETTINGS.keep, {form: false, motion: false});
+  // nothing to do
+  for (const l of L) l.lock = true;
+  ok(Z.randomiseAll() === false && Z.flashed === 'All layers locked', 'with every layer locked, Randomise all layers says so');
+  for (const l of L) l.lock = false;
+  Object.assign(Z.SETTINGS.keep, {form: true, colour: true, motion: true, text: true});
+  ok(Z.randomiseAll() === false && Z.flashed === 'All kept', 'with everything kept it says "All kept"');
+  Object.assign(Z.SETTINGS.keep, {form: false, colour: false, motion: false});
+  // a single visualizer: plain Randomise
+  const one = look('petalVortex'), s1 = snap(one), sv = Z.saves; Z.set([Z.newLayer(one, Z.BOTTOM)], 0);
+  ok(Z.randomiseAll() === true && snap(one) !== s1 && Z.saves - sv === 1, 'with a single visualizer it randomises that one, as before');
+  ok(Z.layerProps(Z.newLayer(one, {lock: true})).lock === true && Z.newLayer(one).lock === false, 'the lock is a saved layer setting, off by default');
+  // each layer's form stays near its own preset, not the selected layer's
+  Object.assign(Z.SETTINGS.keep, {form: false, colour: true, motion: true, text: true}); Z.SETTINGS.variation = 0;
+  L = stack(); L[2].lock = false; Z.set(L, 2); const p0 = JSON.parse(JSON.stringify(L[0].st.p)), steps0 = Object.fromEntries(R.SCENES.gradField.params.map(d => [d[0], d[4]]));
+  Z.randomiseAll();
+  ok(Object.keys(p0).every(k => Math.abs(L[0].st.p[k] - p0[k]) <= steps0[k] / 2 + 1e-9), 'variation 0: a layer that isn\'t selected stays on its own preset');
+  Z.SETTINGS.variation = .5;
+  // the controls
+  const rows = fnSource('buildLayersSection'), hd = fnSource('buildPanel'), keys = script.slice(script.indexOf("addEventListener('keydown'"));
+  ok(/<button data-a="lock" class="\$\{l\.lock \? 'on' : ''\}" aria-pressed=/.test(rows) && /\$\{l\.lock \? '🔒' : '🔓'\}/.test(rows), 'each layer row has a lock toggle showing its state');
+  ok(/lk\.onclick = \(\)=>\{ const L = LAYERS\[i\]; L\.lock = !L\.lock;/.test(rows) && /row\.classList\.toggle\('locked', L\.lock\); saveHashSoon\(\);/.test(rows), 'clicking it flips the lock and saves it');
+  ok(/b\.dataset\.a !== 'solo' && b\.dataset\.a !== 'lock'\) b\.onclick/.test(rows), 'the lock button doesn\'t also act as Remove');
+  ok(/id="rndAll"/.test(hd) && /#rndAll'\)\.onclick = \(\)=>randomiseAll\(\)/.test(hd) && /layered\(\) \? '<button id="rndAll"/.test(hd), 'the Randomise pop-up offers Randomise all layers when there are layers');
+  ok(/if\(e\.shiftKey\) randomiseAll\(\); else randomise\(\);/.test(keys) && /K\('⇧R'\), 'Randomise every unlocked layer/.test(script), 'Shift+R randomises all layers, and the shortcut list says so');
+  ok(/'mInv','lock'\];/.test(script) && /mInv:0, lock:false\};\nconst round6/.test(script), 'locks travel with layers (scenes, undo, links) and are left out of links when off');
 }
 
 /* 17. grouped Form & motion sliders */
@@ -714,11 +782,12 @@ const linkTests = (async () => {
   ok(h.length < legacy.length * .4, `much shorter than the old format (${h.length} vs ${legacy.length})`);
   // layered scene through loadHash
   const a = look('streakTunnel'), b = look('textGlitch', 1); b.bg.mode = 2; b.text.str = 'RAVE';
-  H.set(b, [H.newLayer(a, H.BOTTOM), H.newLayer(b, {blend: 11, key: 0, scale: 1.3, rate: 2})], 1);
+  H.set(b, [H.newLayer(a, H.BOTTOM), H.newLayer(b, {blend: 11, key: 0, scale: 1.3, rate: 2, lock: true})], 1);
   h = await H.encodeHash(H.linkObject());
   c.location.hash = '#' + h; H.set(null, [], 0);
   ok(await H.loadHash() && H.LAYERS.length === 2 && H.ACTIVE === 1, `a layered link opens both layers (${h.length} chars)`);
   ok(H.LAYERS[1].blend === 11 && H.LAYERS[1].scale === 1.3 && H.LAYERS[1].rate === 2 && H.LAYERS[0].blend === 0, 'layer blend, scale and rate survive');
+  ok(H.LAYERS[1].lock === true && H.LAYERS[0].lock === false, 'a layer\'s lock survives the link; an unlocked layer stays unlocked');
   ok(key(H.LAYERS[1].st) === key(b) && key(H.LAYERS[0].st) === key(a), 'each layer\'s look survives');
   // a look based on your own preset is self-contained
   H.USER.flower = [{name: 'Mine', p: {petals: 9, petalLen: .9}, g: {}, bg: {}, pal: {mode: 1, stops: ['#ff0000', '#0000ff']}}];

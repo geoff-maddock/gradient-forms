@@ -236,7 +236,7 @@ function buildPanel(){
   head.innerHTML = `<h1>${esc(sc.name)}</h1><div class="sub">${layered() ? `Layer ${ACTIVE + 1} of ${LAYERS.length} · ` : ''}Preset: ${esc(entry ? entry.name : 'Custom')}${entry && entry.user ? ' (yours)' : ''} · ${sc.kind.toUpperCase()}</div>
     <div class="sec headBar">
       <button id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z / ⌘Z)">↶</button><button id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z / ⌘⇧Z)">↷</button>
-      <span class="split"><button id="rnd" title="Randomise (R)">Randomise</button><button id="rndMore" class="arrow" aria-haspopup="dialog" aria-controls="rndPop" aria-label="Randomise options" title="What Randomise keeps, how far it goes, a random palette">▾</button></span>
+      <span class="split"><button id="rnd" title="${layered() ? 'Randomise this layer (R) · all layers: Shift+R' : 'Randomise (R)'}">Randomise</button><button id="rndMore" class="arrow" aria-haspopup="dialog" aria-controls="rndPop" aria-label="Randomise options" title="What Randomise keeps, how far it goes, a random palette">▾</button></span>
       <button id="more" class="icon" aria-haspopup="menu" aria-controls="moreMenu" aria-label="More: reset, copy link, copy JSON, collapse all" title="Reset, copy link, copy JSON, collapse all">⋯</button>
     </div>
     <div id="rndPop" class="pop" role="dialog" aria-label="Randomise options" hidden></div>
@@ -251,7 +251,8 @@ function buildPanel(){
   keepRow.appendChild(sliderRow(['variation','Variation',0,1,.01,.5], SETTINGS, saveSettings));
   const rp = head.querySelector('#rndPop');
   rp.appendChild(keepRow);
-  rp.insertAdjacentHTML('beforeend', '<div class="btns"><button id="rndPal">Random palette</button></div>');
+  rp.insertAdjacentHTML('beforeend', `<div class="btns">${layered() ? '<button id="rndAll" title="Randomise every unlocked layer (Shift+R); lock a layer with 🔓 in the Layers tab">Randomise all layers</button>' : ''}<button id="rndPal">Random palette</button></div>`);
+  if(layered()) head.querySelector('#rndAll').onclick = ()=>randomiseAll();
   head.querySelector('#rndPal').onclick = ()=>{ randomPalette(); buildPanel(); saveHash(); };
   head.querySelector('#rndMore').onclick = ()=>setHeadPop(headPop === 'rnd' ? null : 'rnd');
   head.querySelector('#more').onclick = ()=>setHeadPop(headPop === 'more' ? null : 'more');

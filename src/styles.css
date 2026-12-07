@@ -106,6 +106,8 @@
   .lyr button{padding:0 6px;line-height:18px;font-size:12px;color:var(--muted)}
   .lyr button[data-a="solo"]{font-weight:700;font-size:10.5px}
   .lyr button[data-a="solo"].on{background:#f2c94c;border-color:#f2c94c;color:#1a1300}
+  .lyr button[data-a="lock"]{font-size:10.5px;padding:0 4px;filter:grayscale(1);opacity:.55}
+  .lyr button[data-a="lock"].on{filter:none;opacity:1;border-color:#6a7fc0}
   .lyr button:disabled{opacity:.25;cursor:default}
   .layers.soloing .lyr:not(.solo) .ln,.layers.soloing .lyr:not(.solo) .lthumb{opacity:.35}
   .lyr.solo{box-shadow:inset 3px 0 0 #f2c94c}
