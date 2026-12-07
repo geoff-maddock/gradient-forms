@@ -2870,7 +2870,7 @@ section('arcade portal');
   const st = R.SCENE_DEFS.find(s => s.name === 'Arcade portal'), L = st && st.layers, look = l => (R.BANKS[l.vis][l.preset] || {}).name;
   ok(L && L.map(l => l.vis).join() === 'gradField,lines,portal,sigil,arcadeConsole,glyphs,fxRgb,texture', 'Arcade portal stacks the temple kit, back to front (the portal and console are already mirrored, so no kaleidoscope)');
   ok(L.map(look).join() === 'Radial pulse,Checker corridor,Red temple,White totem,Clear console,Chip wall,RGB fringe,Film', 'each layer uses the intended look');
-  ok(/\['Poster kits', \['Altar totem', 'Arcade portal', 'Pop-surreal tableau'\]\]/.test(script), 'the poster kits (Altar totem, Arcade portal, Pop-surreal tableau) share a group');
+  ok(/\['Poster kits', \['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage'\]\]/.test(script), 'the poster kits (Altar totem, Arcade portal, Pop-surreal tableau, Psychedelic collage) share a group');
   // square: the scene carries a frame shape from the frame menu, and loading it switches to it
   ok(st.aspect === 1 && html.includes('<option value="1">1:1</option>'), 'the scene is square, one of the frame menu\'s shapes');
   ok(/if\(e\.aspect && S\)\{ S\.aspect = e\.aspect;[^}]*aspectSel\.value = String\(e\.aspect\)/.test(fnSource('loadScene')) && fnSource('loadScene').indexOf('S.aspect = e.aspect') < fnSource('loadScene').indexOf('setLayers('), 'loading a scene with an aspect sets the frame (and its menu) before the layers are built');
@@ -2899,7 +2899,7 @@ section('scene search');
   ok(find('ARCADE Portal').join() === 'Arcade portal', 'every word must match, in any case');
   const sg = find('sigil');
   ok(sg.slice(0, 2).join() === 'Sigil on gradient,Whirlpool sigil' && sg.includes('Altar totem') && sg.includes('Arcade portal'), 'scenes named for the word come first, then scenes that stack a visualizer of that name');
-  ok(find('poster kits').join() === 'Altar totem,Arcade portal,Pop-surreal tableau' && find('poster').includes('Thermal bloom') && find('kits console').join() === 'Arcade portal', 'a scene\'s group counts too, and words may match across name, group and visualizers');
+  ok(find('poster kits').join() === 'Altar totem,Arcade portal,Pop-surreal tableau,Psychedelic collage' && find('poster').includes('Thermal bloom') && find('kits console').join() === 'Arcade portal', 'a scene\'s group counts too, and words may match across name, group and visualizers');
   ok(find('zzqx').length === 0, 'no match, no scenes');
   const hit = R.sceneMatches('portal', defs, groups(null, ['Arcade portal'])).find(h => defs[h.i] && defs[h.i].name === 'Arcade portal');
   ok(hit && hit.group === 'Poster kits', 'a starter shows its own group, not Favourites');
@@ -3728,6 +3728,54 @@ section('ink & paint');
   ok(B.every(b => { const pc = new Set([...Array(b.p.paintCols)].map((_, k) => idx(b.p.paintPos, k, b.p.paintStep))), ic = [...Array(b.p.inkCols)].map((_, k) => idx(b.p.inkPos, k, b.p.inkStep)); return b.p.strands === 0 || b.p.swashes === 0 || ic.every(i => !pc.has(i)); }), 'ink never shares a colour with the paint it crosses');
   ok(B.every(b => b.pal.stops.length === 6), 'every preset has a six-stop palette');
   ok(/#[0-9a-f]{6}/.test(base.pal.stops[0]) && base.pal.stops.slice(0, 2).every(c => { const [r, gg, bb] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return r > gg && gg > bb && r > 180; }) && [2, 3].every(i => { const [r, gg, bb] = [1, 3, 5].map(j => parseInt(base.pal.stops[i].slice(j, j + 2), 16)); return Math.max(r, gg, bb) - Math.min(r, gg, bb) < 8 && r < 110; }), 'the base preset paints peach and tan, inked in black and grey, as the issue describes');
+}
+
+section('psychedelic collage');
+{
+  // the Roadmap 4 kit stacked back to front, in the order the roadmap gives
+  const st = R.SCENE_DEFS.find(s => s.name === 'Psychedelic collage'), L = st && st.layers, bank = l => R.BANKS[l.vis][l.preset];
+  const val = (l, k) => l.p && k in l.p ? l.p[k] : bank(l).p[k], ground = l => l.bg ? l.bg.mode : bank(l).bg.mode;
+  ok(L && L.map(l => l.vis).join() === 'lines,inkPaint,glyphs,inkPaint,glyphs,beadCoils,fxSlit,glyphs,fxWire,fxBoil',
+    'paper → paint → pixel panels → ink → radiant eyes → bead coils → slit screen → symbols → mesh → boil, back to front');
+  for (const v of ['glyphs', 'fxBoil', 'beadCoils', 'fxSlit', 'inkPaint']) ok(L.some(l => l.vis === v), `it uses the kit's ${R.SCENES[v].name}`);
+  ok(L.every(l => bank(l)), 'every layer names a preset that exists');
+  for (const l of L) for (const k of Object.keys(l.p || {})) {
+    const d = R.SCENES[l.vis].params.find(d => d[0] === k);
+    ok(d && l.p[k] >= d[2] && l.p[k] <= d[3], `${l.vis}.${k} = ${l.p[k]} is a real control, in range`);
+  }
+  // the ground: dotted paper; everything above is Normal, and the drawn layers sit on a clear ground so the paper shows
+  const P0 = L[0];
+  ok(P0.blend === 0 && P0.key === 0 && ground(P0) !== 2 && val(P0, 'mode') === 2, 'the bottom layer is opaque dotted paper');
+  const lum = h => [1, 3, 5].reduce((a, i) => a + parseInt(h.slice(i, i + 2), 16) / 255, 0) / 3;
+  ok(P0.pal.length === 2 && lum(P0.pal[1]) > .85 && lum(P0.pal[0]) > .5 && lum(P0.pal[0]) < lum(P0.pal[1]), 'pale dots on cream paper, so the dots stay quiet');
+  ok(val(P0, 'duty') < .3 && val(P0, 'spacing') <= .05 && val(P0, 'scroll') === 0 && val(P0, 'pulse') === 0, 'small, close, still dots');
+  ok(L.slice(1).every(l => l.blend === 0 && l.key === 0), 'every layer above the paper is Normal with no key');
+  ok(L.slice(1).filter(l => !R.isFx(l.vis)).every(l => ground(l) === 2), 'every drawn layer above the paper has a clear ground');
+  ok(L.filter(l => R.isFx(l.vis)).map(l => l.vis).join() === 'fxSlit,fxWire,fxBoil' && L[L.length - 1].vis === 'fxBoil', 'three effects, with the boil last so it jitters everything');
+  // each layer brings one part of the collage
+  const [, paint, panels, ink, eyes, beads, , syms, mesh] = L;
+  ok(val(paint, 'swashes') > 0 && val(paint, 'strands') === 0, 'the paint layer is swashes only');
+  ok(val(ink, 'strands') > 0 && val(ink, 'swashes') === 0, 'the ink layer is filaments only');
+  ok(val(panels, 'panels') > 0 && val(panels, 'symbols') === 0 && val(panels, 'eyes') === 0 && val(panels, 'panelShape') !== 3, 'one glyph layer is pixel panels only (not a full wall that would hide the paper)');
+  ok(val(eyes, 'eyes') > 0 && val(eyes, 'symbols') === 0 && val(eyes, 'panels') === 0 && val(eyes, 'eyeCentre') !== 2, 'one is radiant eyes only, with eyes in them');
+  ok(val(syms, 'symbols') > 0 && val(syms, 'panels') === 0 && val(syms, 'eyes') === 0, 'one is the symbol scatter only');
+  ok(val(syms, 'symDensity') <= 14 && val(syms, 'symSize') <= .6, 'the symbols are sparse and small enough not to bury the layers under them');
+  ok(val(beads, 'beads') > 0, 'the bead coils draw beads');
+  ok(mesh.opacity > 0 && mesh.opacity <= .6, 'the mesh is a faint overlay');
+  // colour: vivid paint, dark ink
+  const pal = l => l.pal || bank(l).pal.stops, rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const sat = h => { const c = rgb(h), mx = Math.max(...c), mn = Math.min(...c), l = (mx + mn) / 2; return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); };
+  const at = (l, x) => { const S = pal(l); return S[Math.round(((x % 1) + 1) % 1 * S.length) % S.length]; };
+  const paintCols = Array.from({length: val(paint, 'paintCols')}, (_, k) => at(paint, val(paint, 'paintPos') + k * val(paint, 'paintStep')));
+  ok(paintCols.length >= 3 && paintCols.every(c => { const x = rgb(c), l = (Math.max(...x) + Math.min(...x)) / 2; return sat(c) > .6 && l > .25 && l < .75; }), `the paint swashes are vivid, not pastel (${paintCols.join(' ')})`);
+  ok(val(paint, 'paintAlpha') >= .6, 'the paint is strong enough to read over the paper');
+  const inkCols = Array.from({length: val(ink, 'inkCols')}, (_, k) => at(ink, val(ink, 'inkPos') + k * val(ink, 'inkStep')));
+  ok(inkCols.every(c => lum(c) < .45), `the ink is dark, so the filaments show on paper (${inkCols.join(' ')})`);
+  // where it's listed
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []), list = R.sceneMatches('psychedelic', defs, G);
+  ok(list.length === 1 && defs[list[0].i].name === 'Psychedelic collage' && list[0].group === 'Poster kits', 'searching "psychedelic" finds it, in Poster kits');
+  ok(R.sceneMatches('collage', defs, G).map(h => defs[h.i].name).includes('Psychedelic collage'), 'searching "collage" finds it with the other collage starters');
+  ok(R.sceneMatches('bead slit', defs, G).some(h => defs[h.i].name === 'Psychedelic collage'), 'searching the visualizers it stacks finds it');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

@@ -229,6 +229,19 @@ const SCENE_DEFS = [
     {vis:'mask', preset:2, blend:0, key:0, bg:{mode:2}, pal:PALS.popSurreal, p:{platePos:3/7, lashPos:0, irisPos:5/7, lidPos:2/7, lipPos:4/7, lipStep:0, scleraPos:6/7, crestPos:1/7, d1Pos:4/7, d2Pos:0, d3Pos:1/7, d4Pos:5/7, offset:0}},
     {vis:'gems', preset:5, blend:0, key:0, bg:{mode:2}, pal:PALS.popSurreal, p:{crystalPos:5/7, rimPos:6/7, glowPos:5/7, polyPos:3/7, edgePos:6/7, offset:0}},
     {vis:'drops', preset:0, blend:0, key:0, bg:{mode:2}, pal:PALS.popSurreal, p:{dropPos:6/7, offset:0}}]},
+  /* the Roadmap 4 collage kit stacked back to front: dotted paper, paint swashes, pixel panels, ink filaments,
+     radiant eyes, bead coils, a slit-screen window, symbol scatter, a glass mesh, then a cut-out boil over it all */
+  {name:'Psychedelic collage', layers:[
+    {vis:'lines', preset:2, ...BOTTOM, p:{mode:2, spacing:.03, duty:.16, angle:0, scroll:0, pulse:0}, pal:['#b9b2a4', '#f4efe4']},
+    {vis:'inkPaint', preset:2, blend:0, key:0, p:{paintAlpha:.7}, pal:['#ff3d7f','#ffb400','#2fb8ff','#8a4dff','#29d38a','#141414']},
+    {vis:'glyphs', preset:0, blend:0, key:0, bg:{mode:2}, p:{symbols:0, eyes:0, panels:5, panelShape:0}},
+    {vis:'inkPaint', preset:3, blend:0, key:0, p:{swashes:0, inkPos:1/3, inkW:.003}},
+    {vis:'glyphs', preset:0, blend:0, key:0, bg:{mode:2}, p:{symbols:0, panels:0, eyes:3, eyeCentre:0}},
+    {vis:'beadCoils', preset:1, blend:0, key:0},
+    {vis:'fxSlit', preset:3, blend:0, key:0},
+    {vis:'glyphs', preset:1, blend:0, key:0, p:{symDensity:10, symSize:.5}},
+    {vis:'fxWire', preset:0, blend:0, key:0, opacity:.45},
+    {vis:'fxBoil', preset:1, blend:0, key:0}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -247,7 +260,7 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole']],
-  ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau']],
+  ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
 let USER_GROUPS = [];
