@@ -41,6 +41,8 @@
   .bank{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
   .bank button{display:flex;align-items:center;gap:6px;padding:5px 8px;font-size:12px;max-width:100%}
   .bank button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+  .bank .pth{flex:none;width:32px;height:18px;margin:-1px 0 -1px -3px;border-radius:2px;background:#0b0c0f center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--line)}   /* a preset's still (#74) */
+  .bank .pstar{color:#ffd166;font-weight:normal;font-size:11px;margin-left:-2px}
   .bank button.on{background:#2c3550;border-color:#6a7fc0;color:#fff}
   .bank button.user{border-style:dashed}
   details.scGroup>summary{display:flex;align-items:center;gap:6px}

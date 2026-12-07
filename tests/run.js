@@ -4667,6 +4667,59 @@ section('gradient field mesh and aurora');
   ok(bad.length === 0, `no scene shader uses a GLSL reserved word${bad.length ? ': ' + bad.join(', ') : ''}`);
 }
 
+section('preset stills and favourites');
+{
+  const store = {};
+  const c3 = {console, performance, localStorage: {getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; }}, document: {}, window: {}};
+  vm.createContext(c3);
+  vm.runInContext(script.slice(0, cut) + morphKind + ';globalThis.F = {hashStr, presetThumbKey, favList, isFav, toggleFav, favEntries, SETTINGS, USER, bankList, BANKS, SCENES, PTHUMBS};', c3);
+  const F = c3.F, B = F.BANKS.flower;
+  // stills: one per preset, keyed so a built-in keeps its still and your own gets a new one when it changes
+  ok(F.presetThumbKey('flower', 2, B[2]) === 'flower:2' && F.presetThumbKey('flower', 2, B[3]) === 'flower:2', 'a built-in preset\'s still is keyed by its place (they never change)');
+  const u = {name: 'Mine', p: {petals: 9}, g: {}, pal: {mode: 1, stops: ['#000', '#fff']}, bg: {}, user: true};
+  const k1 = F.presetThumbKey('flower', 6, u), k2 = F.presetThumbKey('flower', 6, Object.assign({}, u, {p: {petals: 10}})), k3 = F.presetThumbKey('flower', 6, JSON.parse(JSON.stringify(u)));
+  ok(/^flower:u:/.test(k1) && k1 !== k2 && k1 === k3, 'your own preset\'s still is keyed by its settings: overwrite it and it gets a fresh still');
+  ok(F.presetThumbKey('flower', 6, Object.assign({}, u, {name: 'Other'})) !== k1, 'two of your presets with the same settings but different names keep separate stills');
+  ok(F.hashStr('abc') === F.hashStr('abc') && F.hashStr('abc') !== F.hashStr('abd') && /^[0-9a-z]+$/.test(F.hashStr('x')), 'a short, stable fingerprint');
+  ok(Object.keys(F.PTHUMBS).length === 0 && !('PTHUMBS' in F.SETTINGS), 'stills are made in the session, never saved with your settings');
+  // favourites: starred by visualizer and name
+  const favs = F.favList();
+  ok(Array.isArray(favs) && favs === F.SETTINGS.pFav && favs.length === 0, 'favourites live in your settings, empty to start');
+  ok(F.toggleFav(favs, 'flower', B[3].name) === true && F.isFav(favs, 'flower', B[3].name) && !F.isFav(favs, 'flower', B[2].name), 'the star adds a preset');
+  F.toggleFav(favs, 'petalVortex', F.BANKS.petalVortex[4].name);
+  ok(F.toggleFav(favs, 'flower', B[3].name) === false && !F.isFav(favs, 'flower', B[3].name) && favs.length === 1, 'and takes it off again');
+  F.toggleFav(favs, 'flower', B[3].name);
+  let fe = F.favEntries(favs, '');
+  ok(fe.map(f => f.sc + ':' + f.i).join() === 'petalVortex:4,flower:3', 'favourites are listed in the order they were starred, each opening its own preset');
+  ok(fe[1].key === 'flower:3' && fe[1].name === B[3].name, 'each carries its still\'s key');
+  ok(F.favEntries(favs, 'petal').length === 1 && F.favEntries(favs, B[3].name.split(' ')[0].toLowerCase() + ' flower').length >= 1 && F.favEntries(favs, 'zzzz').length === 0, 'the list search filters favourites too (preset or visualizer name)');
+  favs.push({sc: 'noSuchScene', n: 'x'}, {sc: 'flower', n: 'Gone'});
+  ok(F.favEntries(favs, '').length === 2, 'a favourite whose visualizer or preset is gone is skipped, not shown broken');
+  F.USER.flower = [{name: 'Mine', p: {}, g: {}, pal: {mode: 1, stops: ['#000', '#fff']}, bg: {}}];
+  F.toggleFav(favs, 'flower', 'Mine');
+  fe = F.favEntries(favs, '');
+  ok(!!fe[2] && fe[2].sc === 'flower' && fe[2].i === B.length && /^flower:u:/.test(fe[2].key), 'your own presets can be favourites');
+  F.USER.flower.unshift({name: 'Newer', p: {}, g: {}, pal: {mode: 1, stops: ['#000']}, bg: {}});
+  ok((F.favEntries(favs, '')[2] || {}).i === B.length + 1, 'found by name, so the star follows a preset when the list around it changes');
+  // the panel
+  const bb = fnSource('buildBankSection');
+  ok(/PTHUMBS\[presetThumbKey\(S\.scene, i, e\)\]/.test(bb) && /<i class="pth" aria-hidden="true"/.test(bb) && /\$\{still\(e, i\)\}/.test(bb), 'each preset button shows its still (once it has been made)');
+  ok(/isFav\(favs, S\.scene, e\.name\)\?'<b class="pstar" aria-label="favourite">★<\/b>'/.test(bb), 'starred presets carry a star');
+  ok(/id="pFav" aria-pressed="\$\{curFav\}"/.test(bb) && /toggleFav\(favList\(\), S\.scene, e\.name\); saveSettings\(\); buildPresetList\(\); buildPanel\(\);/.test(bb), 'the Favourite button stars the current preset, saves it and refreshes the list');
+  const bl = fnSource('buildPresetList');
+  ok(bl.indexOf("textContent = 'Favourites'") > 0 && bl.indexOf("textContent = 'Favourites'") < bl.indexOf('PICK_ORDER().forEach'), 'a Favourites group heads the visualizer list');
+  ok(/const favs = favEntries\(favList\(\), visQuery\);/.test(bl) && /li\.onclick = \(\)=>selectVisualizer\(f\.sc, f\.i\);/.test(bl) && /PTHUMBS\[f\.key\] \|\| THUMBS\[f\.sc\]/.test(bl), 'each opens its visualizer at that preset, showing its still (or the visualizer\'s until it has one)');
+  // making the stills
+  const ts = fnSource('thumbStep'), ps = fnSource('presetThumbStep'), st = fnSource('presetStill');
+  ok(ts.indexOf('layerThumbStep()') < ts.indexOf('presetThumbStep()') && ts.indexOf('presetThumbStep()') < ts.indexOf('PICK_ORDER()'), 'stills are made while idle: layer rows, then preset buttons, then the visualizer list');
+  ok(/bank && bank\.offsetParent && programState\(S\.scene\) === 'ready'/.test(ps) && /!PTHUMBS\[presetThumbKey\(S\.scene, j, e\)\]/.test(ps), 'only while the presets are on screen, one missing still at a time');
+  ok(/favEntries\(favList\(\), ''\)\.find\(f => !PTHUMBS\[f\.key\] && programState\(f\.sc\) === 'ready'\)/.test(ps), 'favourites from other visualizers get stills once their shaders are ready');
+  ok(/st\.aspect = 1; st\.mo = null;/.test(st) && /PTHUMBS\[key\] = d;/.test(st), 'a still is the preset itself (square, no motion), cached for the session');
+  const oe = fnSource('overviewEntries'), dov = fnSource('drawOverview');
+  ok(/key: mo \? null : presetThumbKey\(sc, i, e\)/.test(oe) && /if\(t\.key && !PTHUMBS\[t\.key\]\)/.test(dov), 'Overview\'s preset tiles fill the cache for free, unless your motion is on (so the stills match)');
+  ok(/\.bank \.pth\{[^}]*background:#0b0c0f center\/cover/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8')), 'the still is a small tile on the button');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

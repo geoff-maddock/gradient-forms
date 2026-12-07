@@ -14,7 +14,7 @@ function overviewEntries(){
       const st = ovStates[key] || (ovStates[key] = stateFromEntry(e, i));
       st.mo = mo ? JSON.parse(JSON.stringify(mo)) : null;   // your current motion, so the presets compare like for like
       if(st.text && str) st.text.str = str;                  // and your words, on text visualizers
-      return {scene: sc, st, label: e.name, current: i === (S.bank|0), pick: ()=>loadBank(i, {instant:true})};
+      return {scene: sc, st, label: e.name, current: i === (S.bank|0), pick: ()=>loadBank(i, {instant:true}), key: mo ? null : presetThumbKey(sc, i, e)};
     });
   }
   return PICK_ORDER().map(sc=>({scene: sc, st: ovStates[sc] || (ovStates[sc] = stateFromEntry(BANKS[sc][0], 0)), label: SCENES[sc].name, current: !!S && S.scene === sc, pick: ()=>selectVisualizer(sc)}));
@@ -48,6 +48,7 @@ function drawOverview(ph, now){
       drawScene(t.st, ph, now);
       octx.drawImage(canvas, 0, canvas.height - rh, rw, rh, x, y, w, h);
       if(ovMode === 'all' && !THUMBS[t.scene]) storeThumb(t.scene, canvas, 0, canvas.height - rh, rw, rh);   // the list's still, for free
+      if(t.key && !PTHUMBS[t.key]){ const d = thumbData(canvas, 0, canvas.height - rh, rw, rh); if(d) PTHUMBS[t.key] = d; }   // a preset button's still (without motion, so it matches)
       if(t.current){ octx.strokeStyle = '#9fb4ff'; octx.lineWidth = 2*dpr; octx.strokeRect(x + dpr, y + dpr, w - 2*dpr, h - 2*dpr); }
       const m = octx.measureText(t.label).width;
       octx.fillStyle='rgba(0,0,0,.55)'; octx.fillRect(x, y, m+10*dpr, 16*dpr);
