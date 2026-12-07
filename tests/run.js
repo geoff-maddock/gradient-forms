@@ -4127,6 +4127,65 @@ section('molten sculpture');
   ok(/Slow turn \| p\.turn ramp 1 6\.2832/.test(M) && /Melt \| p\.melt/.test(M) && /Light sweep \| p\.lightAngle ramp 1 6\.2832/.test(M), 'motion sets: a slow turn, a gentle melt, a light sweep, each a whole turn a loop');
 }
 
+/* Liquid chrome visualizer (#72) */
+section('liquid chrome');
+{
+  const sc = R.SCENES.liquidChrome, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D scene with an optional (transparent) background, for layering with text');
+  const ids = ['mode', 'count', 'size', 'sizeVar', 'spreadX', 'spreadY', 'maxFreq', 'wobble', 'wobbleCycles', 'viscosity', 'rippleType', 'rippleScale', 'rippleAmp', 'rippleCycles',
+    'depth', 'horizon', 'tilt', 'strips', 'sun', 'sharp', 'envSpin', 'tint', 'tintPos', 'skyPos', 'groundPos', 'bright', 'rim', 'flow'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  ok(sc.params.length === ids.length, 'no other controls');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(gc), `${d[0]} is rounded in the shader`);
+  const opts = id => P(id)[1].split(':')[1].split('·').map(x => x.trim());
+  ok(opts('mode').join() === 'blobs,rippling sheet,blobs on a sheet' && opts('rippleType').join() === 'rings,crossing waves,both', 'blobs, a rippling sheet or both; ring ripples, crossing waves or both');
+  ok(['viscosity', 'rippleScale', 'sharp', 'tint'].every(id => !!P(id)), 'viscosity, ripple scale, reflection sharpness and tint amount, as the issue asks');
+  const img = g.indexOf('vec3 image(');
+  ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') > img && g.indexOf('fwidth') < g.indexOf('if(', img), 'pixel width taken once, before any branch');
+  // seamless clocks
+  ok((gc.match(/\bT\b[^;,)]*/g) || []).sort().join('|') === 'T*floor(u_envSpin + .5|T*floor(u_envSpin + .5|T*fx + h3*TAU|T*fy + h4*TAU|T*rc|T*rc*(k == 1 ? -1. : 1.|T*wc + h1*TAU', 'only the orbits, wobble, ripples and studio move, each with T');
+  ok(/float fx = 1\. \+ floor\(h1\*mf\), fy = 1\. \+ floor\(h2\*mf\);/.test(g) && /wc = floor\(u_wobbleCycles \+ \.5\)/.test(g) && /rc = floor\(u_rippleCycles \+ \.5\)/.test(g), 'orbit, wobble and ripple frequencies are whole numbers, so every one closes up at the loop');
+  ok((gc.match(/uPhase[^;,)]*/g) || []).join('|') === 'uPhase*(floor(u_flow + .5', 'uPhase only flows the colours, in whole cycles');
+  // blobs: the field and its exact gradient
+  ok(/float q = dot\(d, d\) \+ v\*r2;\s+F \+= r2\/q;\s+G \+= -2\.\*r2\*d\/\(q\*q\);/.test(g) && /v = \.15 \+ \.6\*u_viscosity/.test(g), 'the shader\'s blob field and gradient are the ones modelled here');
+  const field = (x, y, r, v) => r * r / (x * x + y * y + v * r * r);
+  const grad = (x, y, r, v) => { const q = x * x + y * y + v * r * r; return [-2 * r * r * x / (q * q), -2 * r * r * y / (q * q)]; };
+  let gOk = true;
+  for (const [x, y] of [[.05, .02], [-.13, .2], [.3, -.1]]) for (const v of [.15, .45, .75]) {
+    const e = 1e-6, gx = (field(x + e, y, .2, v) - field(x - e, y, .2, v)) / (2 * e), gy = (field(x, y + e, .2, v) - field(x, y - e, .2, v)) / (2 * e), [ax, ay] = grad(x, y, .2, v);
+    if (Math.abs(gx - ax) > 1e-4 * Math.max(1, Math.abs(ax)) || Math.abs(gy - ay) > 1e-4 * Math.max(1, Math.abs(ay))) gOk = false;
+  }
+  ok(gOk, 'the gradient matches the field, so normals (and reflections) are exact, not finite differences');
+  ok(field(0, 0, .2, .15) > field(0, 0, .2, .75) && field(.25, 0, .2, .75) / field(0, 0, .2, .75) > field(.25, 0, .2, .15) / field(0, 0, .2, .15), 'more viscous metal: a lower, broader field, so blobs merge with thicker necks');
+  ok(/tb = fe\/\(fe \+ fc\)/.test(g) && /fc = \.3 \+ u_viscosity/.test(g), 'the dome rises as fe/(fe + c)');
+  const dome = (F, c) => { const fe = Math.max(F - 1, 0); return fe / (fe + c); };
+  let dOk = true;
+  for (const c of [.3, .8, 1.3]) { let prev = -1; for (let F = 1; F < 20; F += .25) { const t = dome(F, c); if (t <= prev - 1e-12 || t >= 1) dOk = false; prev = t; } }
+  ok(dOk, 'the dome climbs all the way to the middle and never goes flat, so the studio sweeps across every blob');
+  ok(/smoothstep\(-1\., 1\., \(F - 1\.\)\/\(px\*length\(G\) \+ 1e-4\)\)/.test(g), 'blob edges are antialiased by their true distance (field over gradient, in pixels)');
+  // the sheet
+  ok(/float L = sqrt\(dot\(p, p\) \+ \.002\)/.test(g), 'the ring centre is smoothed, so it doesn\'t pinch to a point');
+  ok(/dmp = exp\(-u_viscosity\*2\.\*L\)/.test(g), 'viscosity damps the rings away from their source');
+  ok(/hs \+= sin\(ph\)\*\.6; gs \+= cos\(ph\)\*\.6\*S\*\(\.8 \+ \.2\*fk\)\*kd;/.test(g) && /float ph = dot\(p, kd\)\*S\*\(\.8 \+ \.2\*fk\) - T\*rc\*\(k == 1 \? -1\. : 1\.\);/.test(g), 'crossing waves carry their exact gradient; one runs against the others');
+  // reflection and the studio
+  ok(/vec3 r = reflect\(normalize\(vec3\(0\., \.35, -1\.\)\), n\);/.test(g), 'seen a little from the front, so flat metal reflects sky above the horizon');
+  const refl = (v, n) => { const d = v[0] * n[0] + v[1] * n[1] + v[2] * n[2]; return v.map((c, i) => c - 2 * d * n[i]); };
+  const vv = [0, .35, -1].map(c => c / Math.hypot(0, .35, -1)), rf = refl(vv, [0, 0, 1]);
+  ok(rf[1] > .3 && rf[2] > 0, `a flat surface reflects up into the sky (r.y = ${rf[1].toFixed(2)}), not down into the ground`);
+  ok(/vec3 n = normalize\(vec3\(-grad\*u_depth, 1\.\)\);/.test(g), 'depth scales the slopes');
+  ok(/float sw = mix\(\.35, \.004, u_sharp\);/.test(g) && (g.match(/\bsw\b/g) || []).length >= 6 && /mix\(12\., 700\., u_sharp\)/.test(g), 'sharpness blurs the horizon, the softboxes and the sun together');
+  ok(/float a = atan\(r\.x, r\.z\) \+ T\*floor\(u_envSpin \+ \.5\)/.test(g) && /float sa = \.9 - T\*floor\(u_envSpin \+ \.5\);/.test(g), 'the studio turns whole turns a loop, and the sun turns with the softboxes');
+  ok(/mix\(vec3\(1\.\), pal\(u_tintPos \+ off\)\*1\.4, u_tint\)/.test(g) && /pal\(u_skyPos \+ off\)/.test(g) && /pal\(u_groundPos \+ off\)/.test(g), 'palette sky, ground and tint');
+  ok(/return mix\(background\(gl_FragCoord\.xy\/uRes\), col, cover\);/.test(g) && /float cover = st < \.5 \?/.test(g), 'outside the blobs the background shows; a sheet covers everything');
+  // presets and motion
+  const B = R.BANKS.liquidChrome, names = B.map(p => p.n || p.name);
+  ok(names.join() === 'Mercury drops,Chrome sheet,Rising drops,Liquid gold,Oil slick,Molten neon', 'presets: mercury drops, a chrome sheet, rising drops, liquid gold, an oil slick, molten neon');
+  ok(new Set(B.map(p => p.p.mode === undefined ? 0 : p.p.mode)).size === 3, 'the presets cover all three surfaces');
+  ok(B.some(p => p.bg && p.bg.mode === 2), 'one preset has a clear (transparent) background, ready to layer');
+  const M = R.MOTION_DEFS.liquidChrome.join('\n');
+  ok(/Thicken \| p\.viscosity/.test(M) && /Horizon sway \| p\.horizon/.test(M) && /Tint drift \| p\.tintPos ramp 1 1/.test(M), 'motion sets thicken the metal, sway the horizon and drift the tint');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

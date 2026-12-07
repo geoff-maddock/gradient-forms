@@ -390,6 +390,13 @@ const VARIANTS = {
     {n:'Pillar', p:{form:4,surface:1,bump:.5,bumpScale:7,grooves:2,grooveN:4,gems:8,gemSize:.04,holes:1,holeSize:.22,lobes:10,lobeAmt:.1,turn:.25}},
     {n:'Throne', p:{form:5,lobeShape:1,lobes:9,lobeAmt:.18,holes:2,gems:10,gemSize:.045,stainBy:1,grooves:1,grooveN:7,turn:.4}, g:{zoom:.9}},
   ],
+  liquidChrome:[
+    {n:'Chrome sheet', p:{mode:1,rippleType:2,rippleScale:9,rippleAmp:.5,rippleCycles:2,viscosity:.25,depth:1.2,strips:2,bright:.9,horizon:.4}},
+    {n:'Rising drops', p:{mode:2,count:5,size:.24,rippleType:0,rippleScale:16,rippleAmp:.3,rippleCycles:3,viscosity:.5,bright:.95}},
+    {n:'Liquid gold', p:{count:9,size:.17,maxFreq:2,tint:.85,tintPos:.8333,skyPos:.8333,groundPos:.6667,sharp:.6,bright:1.2}},
+    {n:'Oil slick', p:{mode:1,rippleType:1,rippleScale:7,rippleAmp:.9,rippleCycles:1,tint:.75,tintPos:0,flow:1,sharp:.5,strips:2,horizon:.45,bright:.8}, pal:'vapor'},
+    {n:'Molten neon', p:{count:11,size:.13,sizeVar:.7,maxFreq:3,viscosity:.7,tint:.6,tintPos:.5,skyPos:.5,strips:5,envSpin:-1}, pal:'neon', bg:'clear'},
+  ],
   cymatics:[
     {n:'Circle sand', p:{shape:1,m1:2,n1:3,m2:4,n2:3,scatter:.1,width:.018}},
     {n:'Neon nodes', p:{style:1,morph:1,steps:4,stepN:1,glow:1.2,width:.012,colSpan:.8}, pal:'neon', bg:'black'},

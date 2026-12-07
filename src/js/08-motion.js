@@ -460,6 +460,14 @@ const MOTION_DEFS = {
     'Tilt sway | p.tilt sin 1 .2',
     'Warp sway | p.warp sin 2 .3',
   ],
+  liquidChrome:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Horizon sway | p.horizon sin 1 .25',
+    'Tint drift | p.tintPos ramp 1 1',
+    'Swell | p.rippleAmp sin 2 .15; p.size sin 2 .02',
+    'Thicken | p.viscosity sin 1 .2',
+  ],
   molten:[
     'Slow turn | p.turn ramp 1 6.2832',
     'Melt | p.melt swell 1 .4',
