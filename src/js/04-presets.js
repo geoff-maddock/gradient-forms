@@ -452,4 +452,13 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#f2b48c','#c99a6b','#141414','#5e5e5e','#e8735f','#f4ead8']},
   bg:{mode:0,c0:'#f4efe4',c1:'#e9e1d0',shift:0,cycles:0}},
+ {name:'Molten pink', scene:'carvedRelief',
+  p:{size:.62,aspect:.82,outline:1,features:11,featLen:.35,featW:.2,wobble:.1,wobbleScale:1.8,mirror:1,variant:0,window:1,inset:.5,windowY:.05,
+     bevelW:.14,bevelH:1,grooves:3,grooveDepth:.6,grooveGap:.04,grooveW:.45,spirals:0,spiralSize:.12,surface:1,surfAmt:.4,surfScale:16,
+     gems:6,gemSize:.055,gemRing:.5,lightAngle:2.2,lightHeight:.7,shine:.45,shadow:.5,shadowDist:.05,shadowSoft:.05,wall:1,horizon:-.55,halo:.5,haloSize:.3,
+     melt:.25,meltCycles:1,sweep:0,glint:.6,glintCycles:2,recarve:0,rimPos:0,corePos:.1667,stainSpread:.4,grooveDark:.6,grain:.3,gemPos:.3333,
+     wallPos:.5,floorPos:.6667,haloPos:.8333,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#ffd23f','#e83f6f','#3bceac','#2a4bd7','#d7263d','#f7f7f2']},
+  bg:{mode:0,c0:'#3a0ca3',c1:'#1b1446',shift:0,cycles:0}},
 ];

@@ -527,6 +527,18 @@ const VARIANTS = {
     {n:'Drawn on', p:{draws:1, boil:.1, swashes:4, strands:5, arrange:3}, bg:'clear'},
     {n:'Boiling marks', p:{boil:.9, boilSteps:24, swashes:7, strands:6, rough:.8, branch:.5, inkPos:.8333, inkCols:1, arrange:11}, pal:['#ff3d7f','#ffd23f','#111111','#3bf7ff','#7b2cff','#ffffff'], bg:'black'},
   ],
+  carvedRelief:[
+    {n:'Flame frame', p:{outline:3, features:9, featLen:.6, featW:.16, window:2, inset:.48, windowY:-.05, grooves:2, surface:3, surfAmt:.6, gems:0, wall:0, halo:0, shadow:.4},
+      pal:['#ffe066','#f25f1c','#7b2cbf','#14213d','#3a0ca3','#ffba08'], bg:'clear'},
+    {n:'Cloud frame', p:{outline:1, features:14, featLen:.5, featW:.26, window:3, inset:.42, grooves:4, grooveGap:.035, surface:0, shine:.75, gems:0, wall:0, halo:0},
+      pal:['#ffffff','#a0c4ff','#ffadad','#5e60ce','#ff7aa2','#fdffb6'], bg:'clear'},
+    {n:'Sunburst', p:{outline:4, features:24, featLen:.6, featW:.14, mirror:0, window:3, inset:.45, windowY:0, grooves:2, surface:2, surfAmt:.5, gems:8, gemRing:.7, gemSize:.04, wall:0, halo:0, sweep:1},
+      pal:['#f2d16b','#c9a227','#e63946','#1d3557','#8a6a12','#fff3b0'], bg:'black'},
+    {n:'Bone knobs', p:{outline:5, features:8, featLen:.5, featW:.22, window:4, inset:.5, grooves:1, surface:1, surfAmt:.6, gems:4, gemRing:.3, wall:0, halo:0, grain:.15},
+      pal:['#f1e9da','#cdb79e','#9b2226','#264653','#6b705c','#e9d8a6'], bg:'clear'},
+    {n:'Fur blob', p:{outline:0, wobble:.25, wobbleScale:1.4, window:1, inset:.4, bevelW:.3, grooves:0, surface:4, surfAmt:.8, surfScale:30, shine:.1, gems:0, melt:0, recarve:12, wall:0, halo:0},
+      pal:['#ff5ab4','#ff9de0','#40e0d0','#1e2a78','#ff4d00','#ffffff'], bg:'white'},
+  ],
   fxKaleido:[
     {n:'Mandala 12', p:{segments:12, spin:1, drift:.06, scale:.8, srcY:.3}},
     {n:'Spiral twist', p:{segments:8, twist:1.6, spin:-1, drift:.1}},

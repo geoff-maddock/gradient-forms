@@ -6486,4 +6486,233 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+carvedRelief: {
+  name:'Carved relief', kind:'2d', bg:true,
+  params:[
+    ['size','Size',.2,1,.005,.62], ['aspect','Width : height',.4,1.6,.01,.82],
+    ['outline','Outline: blob · lobes · drips · flames · sunburst · knobs · horns',0,6,1,1,I],
+    ['features','Lobes, drips, spikes or limbs',2,24,1,9,I], ['featLen','Feature length',0,1,.01,.35], ['featW','Feature width',.02,.5,.005,.2],
+    ['wobble','Wobble (noise warp)',0,.4,.005,.08], ['wobbleScale','Wobble scale',.5,6,.05,1.8], ['mirror','Mirror symmetry',0,1,1,1,B], ['variant','Variant',0,20,1,0,I],
+    ['window','Window: none · oval · arch · round · echo of the outline',0,4,1,1,I], ['inset','Window size',.15,.85,.005,.5], ['windowY','Window height',-.5,.5,.005,.05],
+    ['bevelW','Bevel width',.02,.4,.005,.14], ['bevelH','Bevel height',0,2,.01,1],
+    ['grooves','Grooves',0,8,1,3,I], ['grooveDepth','Groove depth',0,1,.01,.6], ['grooveGap','Groove spacing',.015,.12,.001,.04], ['grooveW','Groove width (share of spacing)',.1,.9,.01,.45],
+    ['spirals','Carved spirals',0,8,1,0,I], ['spiralSize','Spiral size',.05,.3,.005,.12],
+    ['surface','Surface: smooth · dimples · chisel facets · wood grain · fur',0,4,1,1,I], ['surfAmt','Surface depth',0,1,.01,.5], ['surfScale','Surface scale',4,60,.5,16],
+    ['gems','Gems',0,16,1,0,I], ['gemSize','Gem size',.02,.15,.002,.06], ['gemRing','Gem placement (window → rim)',0,1,.01,.5],
+    ['lightAngle','Light direction',-3.14,3.14,.01,2.2], ['lightHeight','Light height',.1,1.5,.01,.7], ['shine','Shine',0,1,.01,.45],
+    ['shadow','Drop shadow',0,1,.01,.45], ['shadowDist','Shadow distance',0,.2,.002,.05], ['shadowSoft','Shadow softness',.005,.2,.001,.05],
+    ['wall','Wall round the frame',0,1,1,0,B], ['horizon','Floor line',-1,1,.005,-.55], ['halo','Spray halo',0,1,.01,0], ['haloSize','Halo size',.05,1,.005,.3],
+    ['melt','Melt drift',0,1,.01,.25], ['meltCycles','Melt cycles / loop',0,4,1,1,I], ['sweep','Light sweep turns / loop',-2,2,1,0,I],
+    ['glint','Gem glints',0,1,.01,.6], ['glintCycles','Glints / loop',0,8,1,2,I], ['recarve','Re-carves / loop (stop-motion)',0,24,1,0,I],
+    ['rimPos','Rim stain (palette pos)',0,1,.005,0], ['corePos','Inner stain (palette pos)',0,1,.005,.1667], ['stainSpread','Stain spread',0,1,.01,.4],
+    ['grooveDark','Groove darkening',0,1,.01,.6], ['grain','Grain showing through',0,1,.01,.3], ['gemPos','Gem colour (palette pos)',0,1,.005,.3333],
+    ['wallPos','Wall colour (palette pos)',0,1,.005,.5], ['floorPos','Floor colour (palette pos)',0,1,.005,.6667], ['haloPos','Halo colour (palette pos)',0,1,.005,.8333],
+    ['offset','Colour offset',0,1,.005,0], ['flow','Colour flow cycles / loop',-4,4,1,0,I],
+  ],
+  groups:{size:'Shape', aspect:'Shape', outline:'Shape', features:'Shape', featLen:'Shape', featW:'Shape', wobble:'Shape', wobbleScale:'Shape', mirror:'Shape', variant:'Shape',
+    window:'Layout', inset:'Layout', windowY:'Layout',
+    bevelW:'Carving', bevelH:'Carving', grooves:'Carving', grooveDepth:'Carving', grooveGap:'Carving', grooveW:'Carving', spirals:'Carving', spiralSize:'Carving',
+    surface:'Carving', surfAmt:'Carving', surfScale:'Carving',
+    gems:'Gems & light', gemSize:'Gems & light', gemRing:'Gems & light', lightAngle:'Gems & light', lightHeight:'Gems & light', shine:'Gems & light',
+    shadow:'Gems & light', shadowDist:'Gems & light', shadowSoft:'Gems & light',
+    wall:'Wall', horizon:'Wall', halo:'Wall', haloSize:'Wall',
+    melt:'Animation', meltCycles:'Animation', sweep:'Animation', glint:'Animation', glintCycles:'Animation', recarve:'Animation',
+    rimPos:'Colour & shading', corePos:'Colour & shading', stainSpread:'Colour & shading', grooveDark:'Colour & shading', grain:'Colour & shading',
+    gemPos:'Colour & shading', wallPos:'Colour & shading', floorPos:'Colour & shading', haloPos:'Colour & shading'},
+  glsl: `
+// Carved relief: a 2D outline turned into a lit height field, so it reads as a thick carved and stained
+// object. The outline is a noise-warped oval with lobes, drips, flames, rays, knobbed limbs or horns
+// (mirrored or not); a window cut out of it is see-through, so a layer below shows inside the frame.
+// The height is a rounded bevel from the edge, minus grooves gouged parallel to the outer edge, carved
+// spirals and a surface texture (dimples, chisel facets, wood grain or fur), with cabochon gems set in it.
+// Normals come from the height's differences one pixel apart; a key light, a stain from the rim inward
+// that darkens in the grooves, and a soft drop shadow finish it. Optionally it hangs on a wall over a
+// floor with a sprayed halo round it. Melt drift moves round a closed path, the light sweeps whole
+// turns and re-carves step a whole number of times per loop, so the loop is seamless.
+float crSalt;    // the re-carve step: shifts every noise and hash
+float crGem;     // the gem a pixel is on
+float crN(vec2 q, float s){   // noise that moves round a circle melt-cycles times a loop
+  float mc = floor(u_meltCycles + .5);
+  vec3 x = vec3(q, s*3.7 + crSalt*5.3 + floor(u_variant + .5)*1.9) + u_melt*vec3(cos(T*mc), sin(T*mc), 0.)*.8;
+  return .6667*vnoise3(x) + .3333*vnoise3(x*2.07 + 4.1);
+}
+// the wobble: a noise shift. Mirrored, the noise is read at a rounded |x| and the sideways shift fades to
+// nothing at the centre line, so the two halves meet smoothly instead of in a crease.
+vec2 crWob(vec2 m, float o, float k){
+  bool mir = u_mirror > .5;
+  float sx = mir ? sqrt(m.x*m.x + .02) : m.x;
+  vec2 v = vec2(sx, m.y)*u_wobbleScale + o;
+  vec2 w = (vec2(crN(v, 1. + o), crN(v, 2. + o)) - .5)*2.*u_wobble*k;
+  if(mir) w.x *= m.x/sx;
+  return w;
+}
+float crCone(vec2 p, vec2 a, vec2 b, float ra, float rb){ vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba)/dot(ba, ba), 0., 1.); return length(pa - ba*h) - mix(ra, rb, h); }
+// the outline, in units of the half-height: an oval of half-width aspect, with features round it
+float crOutline(vec2 q){
+  bool mir = u_mirror > .5;
+  vec2 m = mir ? vec2(abs(q.x), q.y) : q;
+  m += crWob(m, 0., 1.);
+  vec2 A = vec2(u_aspect, 1.);
+  float d = (length(m/A) - 1.)*min(A.x, A.y);
+  float ol = floor(u_outline + .5), n = floor(u_features + .5), L = u_featLen, W = u_featW;
+  if(ol < .5) return d;
+  float span = mir ? PI : TAU, dd = 1e3;
+  for(int i = 0; i < 24; i++){
+    float fi = float(i); if(fi >= n) break;
+    float h = hash11(fi*7.31 + crSalt*13.1 + floor(u_variant + .5)*3.3);
+    float a = (fi + .5)/n*span + (mir ? 0. : (h - .5)*span/n*.6);   // from the top, clockwise
+    vec2 dir = vec2(sin(a), cos(a)), rim = dir*A;
+    float f;
+    if(ol < 1.5){          // lobes: cloud bumps round the rim
+      f = length(m - rim*(1. - .15*W)) - W*(.6 + .8*L)*(.8 + .4*h);
+    } else if(ol < 2.5){   // drips: running down from the lower edge, ending in a bulb
+      float x = mir ? A.x*.85*(fi + .5)/n : mix(-A.x, A.x, (fi + .5)/n)*.85;
+      vec2 a0 = vec2(x, -sqrt(max(1. - x*x/(A.x*A.x), 0.))*.9), b0 = a0 - vec2(0., L*(.3 + .9*h));
+      f = min(crCone(m, a0, b0, W*.5, W*.3), length(m - b0) - W*.45);
+    } else if(ol < 3.5){   // flames: tongues that taper as they lick upward
+      float len = L*(.5 + .7*h);
+      vec2 mid = rim + dir*len*.4 + vec2(0., len*.25), tip = rim + dir*len*.7 + vec2(0., len*.75);
+      f = min(crCone(m, rim*.9, mid, W*.6, W*.35), crCone(m, mid, tip, W*.35, .004));
+    } else if(ol < 4.5){   // sunburst: straight rays, long and short by turns
+      f = crCone(m, rim*.85, rim + dir*L*(.6 + .4*mod(fi, 2.)), W*.5, .004);
+    } else if(ol < 5.5){   // knobs: limbs ending in round knobs, like bones
+      vec2 b0 = rim + dir*L*(.6 + .5*h);
+      f = min(crCone(m, rim*.8, b0, W*.32, W*.28), length(m - b0) - W*.55);
+    } else {               // horns curving up and out on the upper half, small teeth below
+      bool up = dir.y > 0.;
+      float len = L*(up ? .9 + .5*h : .3);
+      vec2 mid = rim + dir*len*.5 + (up ? vec2(dir.x*len*.35, 0.) : vec2(0.)), tip = rim + dir*len + (up ? vec2(dir.x*.2, .25)*len : vec2(0.));
+      f = min(crCone(m, rim*.9, mid, W*.5, W*.3), crCone(m, mid, tip, W*.3, .003));
+    }
+    dd = min(dd, f);
+  }
+  return smin(d, dd, .06);
+}
+float crWindow(vec2 q){
+  float w = floor(u_window + .5); if(w < .5) return 1e3;
+  vec2 c = q - vec2(0., u_windowY);
+  if(w > 3.5) return crOutline(c/u_inset)*u_inset;   // an echo of the outline
+  vec2 A = vec2(u_aspect, 1.)*u_inset, m = u_mirror > .5 ? vec2(abs(c.x), c.y) : c;
+  m += crWob(m, 9., .5);
+  if(w < 1.5) return (length(m/A) - 1.)*min(A.x, A.y);
+  if(w < 2.5){ vec2 a = vec2(m.x, m.y - (A.y - A.x)); return a.y > 0. ? length(a) - A.x : max(abs(m.x) - A.x, -A.y - m.y); }   // an arch
+  return length(m) - min(A.x, A.y);
+}
+// a point on the band between the window and the rim: angle a, share k of the way out
+vec2 crRing(float a, float k){ return vec2(sin(a), cos(a))*vec2(u_aspect, 1.)*k + vec2(0., u_windowY*.5); }
+// the carved height at q (units of the half-height); inf = (distance in from the outer edge, groove cut, gem cover, frame distance)
+float crHeight(vec2 q, out vec4 inf){
+  float dO = crOutline(q), dW = crWindow(q), d = max(dO, -dW);
+  float eo = max(-dO, 0.), t = clamp(-d/u_bevelW, 0., 1.);
+  float H = u_bevelH*u_bevelW*(1. - (1. - t)*(1. - t)), cut = 0., keep = smoothstep(0., u_bevelW*.6, dW);
+  bool mir = u_mirror > .5;
+  vec2 m = mir ? vec2(abs(q.x), q.y) : q;
+  float span = mir ? PI : TAU;
+  // grooves gouged parallel to the outer edge, inside the bevel
+  float ng = floor(u_grooves + .5);
+  if(ng > 0.){
+    float s = (eo - u_bevelW*.7)/u_grooveGap;
+    if(s > 0. && s < ng){ float f = abs(fract(s) - .5)/(u_grooveW*.5); cut += (f < 1. ? sqrt(1. - f*f) : 0.)*u_grooveDepth*u_grooveGap*.6*keep; }
+  }
+  // carved spirals on the band
+  float ns = floor(u_spirals + .5);
+  for(int i = 0; i < 8; i++){
+    float fi = float(i); if(fi >= ns) break;
+    vec2 v = m - crRing((fi + .5)/ns*span, mix(u_inset, 1., .55));
+    float r = length(v)/u_spiralSize;
+    if(r < 1.){
+      float f = abs(fract(r*3. - atan(v.y, v.x)/TAU) - .5)/(u_grooveW*.5);
+      cut += (f < 1. ? sqrt(1. - f*f) : 0.)*u_grooveDepth*u_grooveGap*.5*smoothstep(1., .8, r);
+    }
+  }
+  // the surface
+  float sf = floor(u_surface + .5), sc = u_surfScale;
+  if(sf > .5 && u_surfAmt > 0.){
+    vec2 v = q*sc + crSalt*17.3, cell = floor(v);
+    if(sf < 2.5){   // dimples (round dents) or chisel facets (tilted planes), one per jittered cell
+      float best = 1e3, dent = 0.; vec2 bc = vec2(0.), bh = vec2(0.);
+      for(int j = -1; j <= 1; j++) for(int k = -1; k <= 1; k++){
+        vec3 hh = hash33(vec3(cell + vec2(j, k), 4.2));
+        vec2 c = cell + vec2(j, k) + .2 + .6*hh.xy;
+        float r = length(v - c);
+        dent = max(dent, max(0., 1. - r*r/.3));
+        if(r < best){ best = r; bc = c; bh = hh.yz - .5; }
+      }
+      if(sf < 1.5) cut += dent*u_surfAmt*.25/sc;
+      else H += dot(v - bc, normalize(bh + 1e-4))*u_surfAmt*.3/sc;
+    } else if(sf < 3.5){   // wood grain following the edge
+      H += sin((eo*sc*1.5 + crN(q*2., 5.)*3.)*TAU)*u_surfAmt*.06/sc;
+    } else {               // fur: fine fibres
+      H += (vnoise3(vec3(v*3., 1.3)) + .5*vnoise3(vec3(v*7.1, 2.7)) - .75)*u_surfAmt*.25/sc;
+    }
+  }
+  H -= cut*step(d, 0.);
+  // cabochons on bezels
+  float ngm = floor(u_gems + .5), cover = 0.; crGem = 0.;
+  for(int i = 0; i < 16; i++){
+    float fi = float(i); if(fi >= ngm) break;
+    float gs = u_gemSize;
+    vec2 v = m - crRing((fi + .5)/ngm*span + (mir ? 0. : .5/ngm), mix(u_inset + gs*1.3, 1. - u_bevelW*.5 - gs*.6, u_gemRing));
+    float r = length(v)/gs;
+    if(r < 1.3 && d < -gs*.3){
+      float top = u_bevelH*u_bevelW*.9;
+      H = max(H, top + gs*.15*max(0., 1. - abs(r - 1.12)/.15));
+      if(r < 1.){ H = max(H, top + gs*.7*sqrt(1. - r*r)); cover = max(cover, smoothstep(1., .92, r)); crGem = fi; }
+    }
+  }
+  inf = vec4(eo, cut, cover, d);
+  return H;
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float asp = uRes.x/uRes.y, S = u_size*min(1., asp/max(u_aspect + u_featLen*.5, .01));
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float rc = floor(u_recarve + .5);
+  crSalt = rc > 0. ? mod(floor(uPhase*rc), rc) : 0.;
+  vec2 q = p/S;
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 inf; float H0 = crHeight(q, inf);
+  float d = inf.w, dW = crWindow(q), gem = inf.z, gemId = crGem;
+  float inWin = clamp(.5 - dW*S/px, 0., 1.);
+  // the wall and floor round the frame (the window stays see-through)
+  if(u_wall > .5){
+    vec3 wc = mix(pal(off + u_floorPos), pal(off + u_wallPos), clamp(.5 + (p.y - u_horizon)/px, 0., 1.));
+    col = mix(wc, col, inWin);
+  }
+  float la = u_lightAngle + T*floor(u_sweep + .5);
+  // a sprayed halo: a soft glow and speckles thinning outward
+  if(u_halo > 0.){
+    float g = u_halo*exp(-max(crOutline(q)*S, 0.)/u_haloSize*2.5)*(1. - inWin);
+    float dots = step(hash12(floor(gl_FragCoord.xy*.5) + crSalt*7.7), g*1.1 - .05);
+    col = mix(col, pal(off + u_haloPos), max(g*.55, dots*.9));
+  }
+  // the drop shadow, away from the light, on the wall and on whatever shows in the window
+  if(u_shadow > 0.){
+    vec2 qs = q + vec2(cos(la), sin(la))*u_shadowDist/S;
+    float ds = max(crOutline(qs), -crWindow(qs))*S;
+    col = mix(col, vec3(.02), u_shadow*.8*(1. - smoothstep(-u_shadowSoft, u_shadowSoft, ds)));
+  }
+  float cov = clamp(.5 - d*S/px, 0., 1.);
+  if(cov > 0.){
+    float e = px/S; vec4 i1, i2;
+    vec3 n = normalize(vec3(-(crHeight(q + vec2(e, 0.), i1) - H0)/e, -(crHeight(q + vec2(0., e), i2) - H0)/e, 1.));
+    float el = u_lightHeight;
+    vec3 Ld = normalize(vec3(cos(la)*cos(el), sin(la)*cos(el), sin(el))), hv = normalize(Ld + vec3(0., 0., 1.));
+    float diff = max(dot(n, Ld), 0.), sp = max(dot(n, hv), 0.);
+    // the stain: rim colour soaking inward, the grain showing through, darker in the cuts
+    float ts = clamp(inf.x/(u_bevelW*.6 + u_stainSpread*.8), 0., 1.);
+    vec3 st = mix(pal(off + u_rimPos), pal(off + u_corePos), smoothstep(0., 1., ts));
+    st *= 1. - u_grain*.35*(.5 + .5*sin(inf.x*40. + crN(q*2.5, 6.)*4.));
+    st *= 1. - u_grooveDark*.7*clamp(inf.y/(u_grooveGap*.6 + 1e-4), 0., 1.);
+    vec3 lit = st*(.35 + .85*diff) + vec3(pow(sp, 40.)*u_shine);
+    if(gem > 0.){
+      float gc = floor(u_glintCycles + .5), gl = gc > 0. ? u_glint*pow(max(sin(T*gc + gemId*2.4), 0.), 24.) : 0.;
+      vec3 gcol = pal(off + u_gemPos)*(.35 + .9*diff) + vec3(pow(sp, 80.)*(1.2 + 2.5*gl) + gl*.25);
+      lit = mix(lit, gcol, gem);
+    }
+    col = mix(col, lit, cov);
+  }
+  return col;
+}`
+},
 };

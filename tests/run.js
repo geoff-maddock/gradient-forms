@@ -3647,7 +3647,7 @@ section('ink & paint');
   for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
   ok(P('swashes')[2] === 0 && P('strands')[2] === 0 && P('boilSteps')[2] >= 1 && P('draws')[2] === 0, 'either kind of mark can be turned off; the boil steps at least once a loop; drawing on can be off');
   ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => ['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'].includes(v)), 'every grouped control exists and sits in a known group');
-  ok(/const PARAM_GROUPS = \['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Animation', /.test(html) && ['swashes', 'rough', 'bristles', 'paintAlpha'].every(k => sc.groups[k] === 'Paint') && ['strands', 'curl', 'branch', 'hooks', 'loops', 'inkW'].every(k => sc.groups[k] === 'Ink'), 'the panel shows Paint and Ink groups, holding their controls');
+  ok(/const PARAM_GROUPS = \['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', [^\]]*'Animation', /.test(html) && ['swashes', 'rough', 'bristles', 'paintAlpha'].every(k => sc.groups[k] === 'Paint') && ['strands', 'curl', 'branch', 'hooks', 'loops', 'inkW'].every(k => sc.groups[k] === 'Ink'), 'the panel shows Paint and Ink groups, holding their controls');
   ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') > g.indexOf('vec3 image(') && g.indexOf('fwidth') < g.indexOf('for(int i'), 'pixel width taken once, before any branch');
   // clocks: only whole steps and whole cycles of uPhase
   ok(!/\bT\b/.test(g.replace(/\/\/.*$/gm, '')) && (g.match(/uPhase[^;,)]*/g) || []).sort().join('|') === 'uPhase*(floor(u_flow + .5|uPhase*NBs|uPhase*dr + .3*hash11(h + .8|uPhase*dr + .3*hash11(h + 1.4', 'everything moves on whole steps or whole cycles of the loop');
@@ -3776,6 +3776,104 @@ section('psychedelic collage');
   ok(list.length === 1 && defs[list[0].i].name === 'Psychedelic collage' && list[0].group === 'Poster kits', 'searching "psychedelic" finds it, in Poster kits');
   ok(R.sceneMatches('collage', defs, G).map(h => defs[h.i].name).includes('Psychedelic collage'), 'searching "collage" finds it with the other collage starters');
   ok(R.sceneMatches('bead slit', defs, G).some(h => defs[h.i].name === 'Psychedelic collage'), 'searching the visualizers it stacks finds it');
+}
+
+section('carved relief');
+{
+  const sc = R.SCENES.carvedRelief, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D layer over an optional (transparent) background, so it stacks');
+  const ids = ['size', 'aspect', 'outline', 'features', 'featLen', 'featW', 'wobble', 'wobbleScale', 'mirror', 'variant', 'window', 'inset', 'windowY',
+    'bevelW', 'bevelH', 'grooves', 'grooveDepth', 'grooveGap', 'grooveW', 'spirals', 'spiralSize', 'surface', 'surfAmt', 'surfScale', 'gems', 'gemSize', 'gemRing',
+    'lightAngle', 'lightHeight', 'shine', 'shadow', 'shadowDist', 'shadowSoft', 'wall', 'horizon', 'halo', 'haloSize', 'melt', 'meltCycles', 'sweep', 'glint', 'glintCycles', 'recarve',
+    'rimPos', 'corePos', 'stainSpread', 'grooveDark', 'grain', 'gemPos', 'wallPos', 'floorPos', 'haloPos', 'offset', 'flow'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  ok(sc.params.length === ids.length, 'no other controls');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(gc), `${d[0]} is rounded in the shader`);
+  for (const d of sc.params.filter(d => d[6] === 'bool')) ok(new RegExp('u_' + d[0] + ' > \\.5').test(gc), `${d[0]} is read as on/off`);
+  ok(P('outline')[1].split('·').length === 7 && P('outline')[3] === 6 && P('window')[1].split('·').length === 5 && P('window')[3] === 4 && P('surface')[1].split('·').length === 5 && P('surface')[3] === 4,
+    'seven outlines, five windows (none first) and five surfaces (smooth first), each with a name');
+  ok(P('window')[2] === 0 && P('grooves')[2] === 0 && P('spirals')[2] === 0 && P('gems')[2] === 0 && P('shadow')[2] === 0 && P('halo')[2] === 0 && P('recarve')[2] === 0 && P('meltCycles')[2] === 0,
+    'the window, grooves, spirals, gems, shadow, halo, re-carving and melt can each be turned off');
+  const known = ['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Carving', 'Gems & light', 'Wall', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'];
+  ok(/const PARAM_GROUPS = \['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Carving', 'Gems & light', 'Wall', 'Animation', /.test(html), 'the panel has Carving, Gems & light and Wall groups');
+  ok(Object.keys(sc.groups).every(k => sc.params.some(d => d[0] === k)) && Object.values(sc.groups).every(v => known.includes(v)), 'every grouped control exists and sits in a known group');
+  ok(sc.params.every(d => ['offset', 'flow'].includes(d[0]) || sc.groups[d[0]]), 'every control but the colour offset and flow sits in a group');
+  ok(['bevelW', 'grooves', 'spirals', 'surface'].every(k => sc.groups[k] === 'Carving') && ['gems', 'lightAngle', 'shadow'].every(k => sc.groups[k] === 'Gems & light') && ['wall', 'horizon', 'halo'].every(k => sc.groups[k] === 'Wall'), 'the new groups hold their controls');
+  const img = g.indexOf('vec3 image(');
+  ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') > img && g.indexOf('fwidth') < g.indexOf('if(', img), 'pixel width taken once, before any branch');
+  // clocks: whole cycles and whole steps of the loop only
+  const tUses = gc.match(/\bT\b[^;,)]*/g) || [];
+  ok(tUses.length === 4 && tUses.sort().join('|') === 'T*floor(u_sweep + .5|T*gc + gemId*2.4|T*mc|T*mc', 'T only moves the melt, the light and the glints, in whole cycles');
+  ok(/float mc = floor\(u_meltCycles \+ \.5\);/.test(gc) && /float gc = floor\(u_glintCycles \+ \.5\)/.test(gc), 'the melt and glint cycles are whole numbers');
+  ok((gc.match(/uPhase[^;,)]*/g) || []).sort().join('|') === 'uPhase*(floor(u_flow + .5|uPhase*rc', 'uPhase only flows colour and steps the re-carve');
+  ok(/float rc = floor\(u_recarve \+ \.5\);\n  crSalt = rc > 0\. \? mod\(floor\(uPhase\*rc\), rc\) : 0\.;/.test(g), 'the shader\'s re-carve step is the one modelled here');
+  const salt = (u, n) => n > 0 ? ((Math.floor(u * n) % n) + n) % n : 0;
+  let rcOk = true;
+  for (let n = 0; n <= 24; n++) { if (salt(0, n) !== salt(1, n)) rcOk = false; const seen = new Set(); let jumps = 0, prev = salt(0, n); for (let i = 1; i <= 9600; i++) { const b = salt(i / 9600, n); seen.add(b); if (b !== prev) jumps++; prev = b; } if (seen.size !== Math.max(n, 1) || jumps !== (n > 1 ? n : 0)) rcOk = false; }
+  ok(rcOk, 'it re-carves exactly "Re-carves / loop" times a loop (never when 0), and the loop meets itself');
+  ok(/crSalt\*5\.3/.test(g) && /crSalt\*13\.1/.test(g) && /crSalt\*17\.3/.test(g), 'a re-carve shifts the noise, the features and the surface');
+  // the profile: a rounded bevel, ported
+  ok(/float eo = max\(-dO, 0\.\), t = clamp\(-d\/u_bevelW, 0\., 1\.\);\n  float H = u_bevelH\*u_bevelW\*\(1\. - \(1\. - t\)\*\(1\. - t\)\)/.test(g), 'the shader\'s bevel is the one modelled here');
+  const bev = (e, w, h) => { const t = Math.min(Math.max(e / w, 0), 1); return h * w * (1 - (1 - t) * (1 - t)); };
+  let bevOk = true;
+  for (const w of [.02, .14, .4]) for (const h of [.5, 1, 2]) {
+    if (bev(0, w, h) !== 0 || Math.abs(bev(w, w, h) - h * w) > 1e-12 || bev(2 * w, w, h) !== bev(w, w, h)) bevOk = false;
+    const e = 1e-6, s0 = (bev(e, w, h) - bev(0, w, h)) / e, s1 = (bev(w, w, h) - bev(w - e, w, h)) / e;
+    if (Math.abs(s0 - 2 * h) > 1e-3 || Math.abs(s1) > 1e-3) bevOk = false;
+    for (let i = 1; i <= 100; i++) if (bev(i / 100 * w, w, h) < bev((i - 1) / 100 * w, w, h)) bevOk = false;
+  }
+  ok(bevOk, 'the bevel rises from the edge with slope 2 x height and levels off flat at the bevel width');
+  // grooves, ported
+  ok(/float s = \(eo - u_bevelW\*\.7\)\/u_grooveGap;\n    if\(s > 0\. && s < ng\)\{ float f = abs\(fract\(s\) - \.5\)\/\(u_grooveW\*\.5\); cut \+= \(f < 1\. \? sqrt\(1\. - f\*f\) : 0\.\)\*u_grooveDepth\*u_grooveGap\*\.6\*keep; \}/.test(g), 'the shader\'s grooves are the ones modelled here');
+  const groove = (eo, ng, bw, gap, gw, dep) => { const s = (eo - bw * .7) / gap; if (!(s > 0 && s < ng)) return 0; const f = Math.abs(s - Math.floor(s) - .5) / (gw * .5); return (f < 1 ? Math.sqrt(1 - f * f) : 0) * dep * gap * .6; };
+  let grOk = true;
+  for (const ng of [1, 3, 8]) {
+    const bw = .14, gap = .04, gw = .45, dep = .6;
+    let count = 0, prev = 0;
+    for (let i = 0; i <= 20000; i++) { const c = groove(i / 20000, ng, bw, gap, gw, dep); if (c > 0 && prev === 0) count++; prev = c; if (c > dep * gap * .6 + 1e-12) grOk = false; }
+    if (count !== ng) grOk = false;
+    if (Math.abs(groove(bw * .7 + gap * .5, ng, bw, gap, gw, dep) - dep * gap * .6) > 1e-12) grOk = false;
+    if (groove(bw * .7 + gap * (.5 + gw * .5 + .01), ng, bw, gap, gw, dep) !== 0) grOk = false;
+    if (groove(bw * .5, ng, bw, gap, gw, dep) !== 0 || groove(bw * .7 + gap * (ng + .5), ng, bw, gap, gw, dep) !== 0) grOk = false;
+  }
+  ok(grOk, '"Grooves" gouges that many grooves, starting inside the bevel, each "Groove width" of the spacing wide and deepest in the middle');
+  ok(/keep = smoothstep\(0\., u_bevelW\*\.6, dW\)/.test(g), 'grooves fade out before they reach the window edge');
+  ok(/st \*= 1\. - u_grooveDark\*\.7\*clamp\(inf\.y\/\(u_grooveGap\*\.6 \+ 1e-4\), 0\., 1\.\);/.test(g), 'the stain darkens in the cuts');
+  // outline pieces, ported
+  ok(/float crCone\(vec2 p, vec2 a, vec2 b, float ra, float rb\)\{ vec2 pa = p - a, ba = b - a; float h = clamp\(dot\(pa, ba\)\/dot\(ba, ba\), 0\., 1\.\); return length\(pa - ba\*h\) - mix\(ra, rb, h\); \}/.test(g), 'the shader\'s tapered limbs are the ones modelled here');
+  const cone = (p, a, b, ra, rb) => { const pa = [p[0] - a[0], p[1] - a[1]], ba = [b[0] - a[0], b[1] - a[1]], h = Math.min(Math.max((pa[0] * ba[0] + pa[1] * ba[1]) / (ba[0] ** 2 + ba[1] ** 2), 0), 1); return Math.hypot(pa[0] - ba[0] * h, pa[1] - ba[1] * h) - (ra + (rb - ra) * h); };
+  ok(Math.abs(cone([0, .3], [0, 0], [1, 0], .2, .05) - .1) < 1e-12 && Math.abs(cone([1, .3], [0, 0], [1, 0], .2, .05) - .25) < 1e-12 && Math.abs(cone([-.5, 0], [0, 0], [1, 0], .2, .05) - .3) < 1e-12 && cone([.5, 0], [0, 0], [1, 0], .2, .05) < 0,
+    'a limb is wide at its root, thin at its tip, and solid along its axis');
+  ok(/return smin\(d, dd, \.06\);/.test(g) && /if\(ol < \.5\) return d;/.test(g), 'the blob outline is the bare oval; the others melt their features into it');
+  ok(/w\.x \*= m\.x\/sx;/.test(g) && /float sx = mir \? sqrt\(m\.x\*m\.x \+ \.02\) : m\.x;/.test(g), 'mirrored, the wobble has no crease at the centre line');
+  // the window, wall, halo and shadow
+  ok(/col = mix\(wc, col, inWin\);/.test(g) && /\*\(1\. - inWin\)/.test(g), 'the wall and halo stay out of the window, so it shows what\'s behind');
+  ok(/vec3 col = background\(gl_FragCoord\.xy\/uRes\);/.test(g), 'the window shows the background (see-through on a clear ground)');
+  ok(/vec2 qs = q \+ vec2\(cos\(la\), sin\(la\)\)\*u_shadowDist\/S;/.test(g) && /float la = u_lightAngle \+ T\*floor\(u_sweep \+ \.5\);/.test(g) && /vec3 Ld = normalize\(vec3\(cos\(la\)\*cos\(el\), sin\(la\)\*cos\(el\), sin\(el\)\)\)/.test(g),
+    'the drop shadow falls away from the light (a pixel reads the frame one shadow-distance toward the light)');
+  ok(/max\(crOutline\(qs\), -crWindow\(qs\)\)/.test(g), 'the shadow has the window\'s hole in it too');
+  ok(/vec3 n = normalize\(vec3\(-\(crHeight\(q \+ vec2\(e, 0\.\), i1\) - H0\)\/e, -\(crHeight\(q \+ vec2\(0\., e\), i2\) - H0\)\/e, 1\.\)\);/.test(g) && /float e = px\/S;/.test(g), 'normals come from the carved height one pixel apart, so the grooves and texture catch the light');
+  ok(/if\(r < 1\.3 && d < -gs\*\.3\)/.test(g), 'gems are only set where the frame is');
+  // presets
+  const B = R.BANKS.carvedRelief, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.carvedRelief.length === 6, 'six presets and six motion sets');
+  ok(B.map(b => b.name).join() === 'Molten pink,Flame frame,Cloud frame,Sunburst,Bone knobs,Fur blob', 'the presets');
+  ok(ids.every(k => k in base.p), 'the base preset sets every control');
+  ok(B.every(b => Object.keys(b.p).every(k => ids.includes(k))), 'presets only set real controls');
+  ok(B.every(b => b.p.window >= 1), 'every preset is a frame, with a window');
+  ok(new Set(B.map(b => b.p.outline)).size >= 5 && B.some(b => b.p.mirror === 0), 'between them the presets show five outlines, and one breaks the mirror');
+  ok(new Set(B.map(b => b.p.surface)).size >= 4 && B.some(b => b.p.gems > 0) && B.some(b => b.p.recarve > 0) && B.some(b => b.p.sweep !== 0) && B.some(b => b.p.wall > .5 && b.p.halo > 0), 'and four surfaces, gems, a re-carve, a light sweep and a wall with a halo');
+  ok(B.filter(b => b.bg.mode === 2).length >= 3, 'several presets are on clear grounds, ready to stack');
+  const on6 = x => { const y = x * 6; return Math.abs(y - Math.round(y)) < .01; };
+  ok(['rimPos', 'corePos', 'gemPos', 'wallPos', 'floorPos', 'haloPos'].every(k => on6(base.p[k])) && new Set(['rimPos', 'corePos', 'gemPos', 'wallPos', 'floorPos', 'haloPos'].map(k => Math.round(base.p[k] * 6))).size === 6, 'the base preset\'s six colours each sit on their own stop');
+  const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), stop = (b, k) => hex(b.pal.stops[Math.round(b.p[k] * 6) % 6]);
+  const [rr, rg, rb] = stop(base, 'rimPos'), [cr, cg, cb] = stop(base, 'corePos'), [wr, wg, wb] = stop(base, 'wallPos'), [fr2, fg, fb] = stop(base, 'floorPos');
+  ok(rr > 200 && rg > 170 && rb < 120 && cr > 200 && cg < 120, 'molten pink: yellow rims staining to pink-red');
+  ok(wb > wr + 80 && fr2 > fb + 80 && base.p.wall === 1 && base.p.halo > 0, 'hung on a blue wall over a red floor, with a halo');
+  ok(B.every(b => R.MOTION_DEFS.carvedRelief.every(m => m.split('|')[1].split(';').every(t => { const [k] = t.trim().split(' '); const [ns, id] = k.split('.'); return ns === 'm' || ids.includes(id); }))), 'every motion set moves real controls');
+  // where it sits
+  const defs = R.SCENE_DEFS, list = R.visMatch('carved', sc.name, B.map(b => b.name));
+  ok(list && list.preset === -1 && R.VIS_ORDER.includes('carvedRelief'), 'searching "carved" finds it in the visualizer list');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

@@ -628,6 +628,14 @@ const MOTION_DEFS = {
     'Paint breathe | p.swashW sin 2 .02',
     'Wander focus | p.focusX sin 1 .1; p.focusY sin 2 .08',
   ],
+  carvedRelief:[
+    'Melt drift | p.melt sin 1 .1',
+    'Swing light | p.lightAngle sin 1 .6',
+    'Breathe | p.bevelH sin 2 .25',
+    'Kick | m.zoom kick 4 .03',
+    'Colour drift | p.offset ramp 1 1',
+    'Halo pulse | p.halo sin 2 .2',
+  ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
     'Segment steps | p.segments step 4 6',
