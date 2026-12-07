@@ -882,7 +882,7 @@ section('panel tabs');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxSlit', `twelve effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxSlit,fxGlitter', `thirteen effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -3931,6 +3931,82 @@ section('gradient field airbrush');
   ok(at(ss, 0)[0] > 240 && at(ss, 0)[1] > 180 && hex(ss.pal.stops[4])[2] > hex(ss.pal.stops[4])[1] && ss.g.palScale <= .8 + 1e-9, 'yellow at the horizon rising to purple, without wrapping back round to yellow');
   const M = R.MOTION_DEFS.gradField;
   ok(M.length === 6 && M.includes('Halo breathe | p.haloSize sin 2 .06; p.halo sin 2 .15') && M.includes('Halo drift | p.haloX sin 1 .12; p.haloY sin 2 .06'), 'two new motion sets breathe and drift the halo');
+}
+
+section('glitter & rhinestones');
+{
+  const sc = R.SCENES.fxGlitter, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === 'fx' && sc.section === 'fx' && R.isFx('fxGlitter'), 'an effect layer: it reads the picture below, so it can sit on its lights or darks and take its colours');
+  const ids = ['sparkle', 'amount', 'density', 'fill', 'fleckSize', 'layout', 'stoneSize', 'spacing', 'star', 'glintCycles', 'sharp', 'where', 'threshold', 'soft', 'colour', 'colPos', 'colSpread', 'rescatter', 'flow'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  ok(sc.params.length === ids.length, 'no other controls');
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(gc), `${d[0]} is rounded in the shader`);
+  ok(P('sparkle')[1].split('·').length === 3 && P('where')[1].split('·').length === 3 && P('colour')[1].split('·').length === 4 && P('layout')[1].split('·').length === 2, 'glitter, rhinestones or both; everywhere, lights or darks; four colour sources; rows or scattered');
+  ok(P('glintCycles')[2] >= 1 && P('rescatter')[2] === 0 && P('spacing')[2] > 1, 'every sparkle glints at least once a loop; re-scattering can be off; stones never overlap in rows');
+  const img = g.indexOf('vec3 image(');
+  ok((g.match(/fwidth/g) || []).length === 1 && g.indexOf('fwidth') > img && g.indexOf('fwidth') < g.indexOf('if(', img), 'pixel width taken once, before any branch');
+  // clocks
+  ok((gc.match(/\bT\b[^;,)]*/g) || []).sort().join('|') === 'T*gc + h.y*TAU|T*gc + hz*TAU' && /float gc = floor\(u_glintCycles \+ \.5\)/.test(gc), 'only the glints move with T, in whole cycles, each on its own phase');
+  ok((gc.match(/uPhase[^;,)]*/g) || []).sort().join('|') === 'uPhase*(floor(u_flow + .5|uPhase*rs', 'uPhase only flows colour and steps the re-scatter');
+  ok(/float rs = floor\(u_rescatter \+ \.5\), salt = rs > 0\. \? mod\(floor\(uPhase\*rs\), rs\) : 0\.;/.test(g), 'the shader\'s re-scatter is the one modelled here');
+  const salt = (u, n) => n > 0 ? ((Math.floor(u * n) % n) + n) % n : 0;
+  let rsOk = true;
+  for (let n = 0; n <= 24; n++) { if (salt(0, n) !== salt(1, n)) rsOk = false; let jumps = 0, prev = salt(0, n); for (let i = 1; i <= 9600; i++) { const b = salt(i / 9600, n); if (b !== prev) jumps++; prev = b; } if (jumps !== (n > 1 ? n : 0)) rsOk = false; }
+  ok(rsOk, 'the sparkles re-scatter exactly "Re-scatters / loop" times a loop (never when 0), and the loop meets itself');
+  ok((g.match(/float g = pow\(max\(sin\(T\*gc \+ (hz|h\.y)\*TAU\), 0\.\), u_sharp\);/g) || []).length === 2, 'flecks and stones glint the same way');
+  const glint = (u, n, ph, k) => Math.pow(Math.max(Math.sin(2 * Math.PI * u * n + ph * 2 * Math.PI), 0), k);
+  let glOk = true;
+  for (let n = 1; n <= 8; n++) for (const ph of [0, .23, .71]) for (const k of [1, 12, 40]) {
+    if (Math.abs(glint(0, n, ph, k) - glint(1, n, ph, k)) > 1e-9) glOk = false;
+    let flashes = 0, on = glint(0, n, ph, k) > .5; for (let i = 1; i <= 8000; i++) { const o = glint(i / 8000, n, ph, k) > .5; if (o && !on) flashes++; on = o; }
+    if (flashes !== n && !(flashes === n - 1 && glint(0, n, ph, k) > .5)) glOk = false;
+  }
+  ok(glOk, 'each sparkle flashes "Glints / loop" times a loop, and the loop meets itself');
+  // coverage, judged at each sparkle's centre
+  ok(/float k = smoothstep\(u_threshold - u_soft, u_threshold \+ u_soft, srcLum\(c\)\);\n  return w < 1\.5 \? k : 1\. - k;/.test(g) && /if\(w < \.5\) return 1\.;/.test(g), 'the shader\'s coverage is the one modelled here');
+  ok((gc.match(/glCov\(c\)/g) || []).length === 2 && !/glCov\(p\)/.test(gc), 'coverage is read at each fleck\'s and stone\'s centre, so none is cut in half by an edge in the picture');
+  const ssJ = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+  const cov = (w, lum, th, sf) => w === 0 ? 1 : w === 1 ? ssJ(th - sf, th + sf, lum) : 1 - ssJ(th - sf, th + sf, lum);
+  ok(cov(0, .1, .5, .1) === 1 && cov(1, .9, .5, .1) === 1 && cov(1, .1, .5, .1) === 0 && cov(2, .1, .5, .1) === 1 && cov(2, .9, .5, .1) === 0 && Math.abs(cov(1, .5, .5, .1) - .5) < 1e-12, 'everywhere covers all; "lights" covers above the threshold, "darks" below, softly across it');
+  // glitter geometry: a fleck stays inside its own cell, so no neighbours are needed
+  ok(/vec2 c = \(id \+ \.3 \+ \.4\*h\.yz\)\*cs;/.test(g) && /r = u_fleckSize\*\.25\*cs\*\(\.6 \+ \.4\*h\.y\);/.test(g) && /float hx = max\(v\.x\*\.866 \+ v\.y\*\.5, v\.y\);/.test(g), 'the shader\'s flecks are the ones modelled here');
+  let hexMax = 0; for (let i = 0; i < 3600; i++) { const a = i / 3600 * 2 * Math.PI, x = Math.abs(Math.cos(a)), y = Math.abs(Math.sin(a)), hx = Math.max(x * .866 + y * .5, y); hexMax = Math.max(hexMax, 1 / hx); }
+  ok(.3 >= .25 * 1 * hexMax - 1e-9, `the biggest fleck (reach ${(.25 * hexMax).toFixed(3)} of a cell) never crosses its cell's edge (.3 away)`);
+  // rhinestones: the 3 x 3 search finds every stone that can touch a pixel, star included
+  ok(/float ry = floor\(g0\.y\) \+ float\(j\), sh = rows \? mod\(ry, 2\.\)\*\.5 : 0\.;/.test(g) && /vec2 id = vec2\(floor\(g0\.x - sh\) \+ float\(k\), ry\);/.test(g)
+    && /vec2 c = rows \? \(id \+ vec2\(\.5 \+ sh, \.5\)\)\*sp : \(id \+ \.2 \+ \.6\*h\.xy\)\*sp;/.test(g) && /float L = min\(u_star\*2\.\*R\*\(\.6 \+ \.4\*g\), sp\*\.95\)/.test(g) && /vec2 w = v - vec2\(-\.3, \.3\)\*R/.test(g), 'the shader\'s stone layout and star reach are the ones modelled here');
+  const fr = x => x - Math.floor(x);
+  const centre = (ix, iy, rows, hx, hy) => rows ? [(ix + .5 + (((iy % 2) + 2) % 2) * .5), iy + .5] : [ix + .2 + .6 * hx, iy + .2 + .6 * hy];
+  let srOk = true;
+  for (const rows of [true, false]) for (const spacing of [1.1, 1.6, 4]) for (let t = 0; t < 400; t++) {
+    const px = (Math.sin(t * 12.9898) * 43758.5453 % 1) * 20, py = (Math.sin(t * 78.233) * 12543.123 % 1) * 20, R = 1 / (2 * spacing);   // in pitches
+    const reach = .95 + Math.hypot(.3, .3) * R + 1e-9;
+    const seen = new Set();
+    for (let j = -1; j <= 1; j++) { const ry = Math.floor(py) + j, sh = rows ? (((ry % 2) + 2) % 2) * .5 : 0; for (let k = -1; k <= 1; k++) seen.add((Math.floor(px - sh) + k) + ',' + ry); }
+    for (let iy = Math.floor(py) - 4; iy <= Math.floor(py) + 4; iy++) for (let ix = Math.floor(px) - 4; ix <= Math.floor(px) + 4; ix++) {
+      for (const [hx, hy] of rows ? [[0, 0]] : [[0, 0], [1, 1], [0, 1], [1, 0]]) {
+        const [cx, cy] = centre(ix, iy, rows, hx, hy);
+        if (Math.hypot(px - cx, py - cy) < Math.max(reach, R + .01) && !seen.has(ix + ',' + iy)) srOk = false;
+      }
+    }
+  }
+  ok(srOk, 'every stone whose body or star can reach a pixel is among the 3 x 3 cells searched, in rows and scattered');
+  ok(/if\(!rows && h\.z > \.75\) continue;/.test(g) && (g.match(/continue;/g) || []).length === 2, 'rows are complete; only the scattered layout leaves a quarter of its cells empty');
+  ok(/float lit = cos\(fa - 2\.356\);/.test(g) && /fa = floor\(a\/\(TAU\/8\.\) \+ \.5\)\*\(TAU\/8\.\)/.test(g), 'eight facets, brightest toward the upper left, where the star\'s highlight sits');
+  // colour
+  ok(/if\(m < \.5\) return min\(src\(c\)\*1\.5 \+ \.12, vec3\(1\.\)\);/.test(g) && /if\(m < 1\.5\) return pal\(off \+ h\*u_colSpread\);/.test(g), 'colour from the picture below (lifted, so it sparkles) or spread along the palette');
+  const silver = (g.match(/return vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)\*\(\.92/) || []).slice(1).map(Number), gold = (g.match(/return vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)\*\(\.9 \+/) || []).slice(1).map(Number);
+  ok(silver.length === 3 && Math.max(...silver) - Math.min(...silver) < .1 && silver[2] >= silver[0], 'silver is a cool near-neutral');
+  ok(gold.length === 3 && gold[0] > gold[1] && gold[1] > gold[2] + .3, 'gold is warm');
+  // presets
+  const B = R.BANKS.fxGlitter, base = B[0];
+  ok(B.length === 6 && R.MOTION_DEFS.fxGlitter.length === 6, 'six presets and six motion sets');
+  ok(B.map(b => b.name).join() === 'Fine glitter,Gold dust,Rhinestone rows,Scattered stones,Disco sparkle,Twinkle', 'the presets');
+  ok(ids.every(k => k in base.p) && B.every(b => Object.keys(b.p).every(k => ids.includes(k))), 'the base preset sets every control; the others only real ones');
+  ok(new Set(B.map(b => b.p.sparkle)).size === 3 && new Set(B.map(b => b.p.where)).size === 3 && new Set(B.map(b => b.p.colour)).size === 4 && B.some(b => b.p.sparkle === 1 && b.p.layout === 1) && B.some(b => b.p.sparkle === 1 && b.p.layout === 0),
+    'between them: glitter, rhinestones in rows and scattered, both; everywhere, lights and darks; all four colour sources');
+  ok(B[1].p.colour === 3 && B[1].p.where === 2, 'Gold dust settles in the darks');
+  ok(R.MOTION_DEFS.fxGlitter.every(m => m.split('|')[1].split(';').every(t => { const [ns, id] = t.trim().split(' ')[0].split('.'); return ns === 'm' || ids.includes(id); })), 'every motion set moves real controls');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

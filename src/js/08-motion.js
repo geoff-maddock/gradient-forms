@@ -436,6 +436,14 @@ const MOTION_DEFS = {
     'Window breathe | p.maskSize sin 2 .08',
     'Opening pulse | p.open swell 4 .2',
   ],
+  fxGlitter:[
+    'Glint swell | p.amount sin 2 .15',
+    'Threshold sweep | p.threshold sin 1 .15',
+    'Colour drift | p.colPos ramp 1 1',
+    'Star breathe | p.star sin 2 .4',
+    'Kick | m.zoom kick 4 .04',
+    'Density pulse | p.density sin 1 30',
+  ],
   hyperbolic:[
     'Turn | m.roll ramp 1 6.2832',
     'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',

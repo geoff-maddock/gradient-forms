@@ -355,6 +355,13 @@ const VARIANTS = {
     {n:'Paper strips', p:{count:24, open:.82, widthVar:.6, angle:.12, mode:0, steps:8, amount:.04, gap:2, soft:.05}},
     {n:'Interlace band', p:{count:120, open:.5, gap:0, mode:3, amount:.02, cycles:4, mask:3, maskSize:.55, maskSoft:.1}},
   ],
+  fxGlitter:[
+    {n:'Gold dust', p:{colour:3, where:2, threshold:.4, density:220, fill:.4, fleckSize:.6, sharp:16}},
+    {n:'Rhinestone rows', p:{sparkle:1, layout:0, stoneSize:.03, spacing:1.5, star:1.6, colour:2, where:0, glintCycles:1, sharp:20}},
+    {n:'Scattered stones', p:{sparkle:1, layout:1, stoneSize:.045, spacing:2.2, star:1.2, colour:1, colSpread:1, where:1}},
+    {n:'Disco sparkle', p:{sparkle:2, colour:1, colSpread:1, density:120, stoneSize:.028, spacing:2.4, star:2, glintCycles:3, where:0}},
+    {n:'Twinkle', p:{fill:.12, density:90, fleckSize:.9, sharp:30, glintCycles:4, colour:2, where:0, amount:1}},
+  ],
   hyperbolic:[
     {n:'Fish school', p:{p:6,q:4,motif:3,motifSize:.9,colourBy:2,motion:1,lineW:.015,shade:.2,motifPos:.45}, pal:['#f4a261','#e9c46a','#2a9d8f','#264653','#e76f51']},
     {n:'Star disk', p:{p:5,q:4,motif:2,motifSize:.8,colourBy:1,depthStep:.12,motion:2,lineW:.02}, pal:'vapor', bg:'black'},
