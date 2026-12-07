@@ -390,6 +390,7 @@ function buildPanel(){
   buildLibrarySection();
   drawStrip();
   syncCollapseBtn();
+  markMidi();   // the MIDI badges (18b-live.js)
 }
 /* library file: your presets, motion sets and scenes in one JSON file, for backup or another
    browser. Loading also opens a single look (Copy JSON) or a layered one (the link's contents). */
@@ -695,6 +696,7 @@ function buildPresetList(){
     ul.appendChild(li); shown++;
   }
   if(!shown){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No visualizer, preset or scene matches.'; ul.appendChild(li); }
+  markMidi();
 }
 // the search box: type to filter, Enter opens the first match, \u2193 moves into the list, Esc clears
 {
