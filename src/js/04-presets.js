@@ -463,4 +463,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#ffd23f','#e83f6f','#3bceac','#2a4bd7','#d7263d','#f7f7f2']},
   bg:{mode:0,c0:'#3a0ca3',c1:'#1b1446',shift:0,cycles:0}},
+ {name:'Blobby table', scene:'molten',
+  p:{form:0,size:1,blobby:.16,legW:.12,lobes:6,lobeAmt:.12,lobeShape:0,holes:2,holeSize:.16,surface:0,bump:.35,bumpScale:9,
+     grooves:1,grooveN:5,grooveDepth:.02,gems:6,gemSize:.06,gemPos:.3333,gemStep:.1667,stainBy:0,stainA:0,stainB:.1667,stainSoft:.6,
+     melt:.1,meltSwing:.25,meltCycles:1,spin:0,turn:.5,lightAngle:.7,lightCycles:0,gloss:.8,rim:.4,shadow:.7,floor:1,floorPos:.8333},
+  g:{loop:12,palCycles:0,palScale:1,grain:.015,stopSoft:0,elev:.3,azim:0,orbit:0,zoom:1},
+  pal:{mode:1,stops:['#5a1a0c','#e8743b','#ffd23f','#2ec4b6','#ff3d7f','#d7263d']},
+  bg:{mode:0,c0:'#2a4bd7',c1:'#14206b',shift:0,cycles:0}},
 ];

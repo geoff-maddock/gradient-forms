@@ -383,6 +383,13 @@ const VARIANTS = {
     {n:'Pulse', p:{kick:1,beats:8,kickDecay:9,grow:0,spikeH:.55,rings:12}, pal:'neon', bg:'black'},
     {n:'Floating', p:{floor:0,spread:.6,lobes:4,wobble:.2,growCycles:2}, bg:'clear'},
   ],
+  molten:[
+    {n:'Spiral chair', p:{form:1,holes:0,grooves:1,grooveN:6,grooveDepth:.025,gems:0,lobes:8,lobeAmt:.08,stainBy:1,turn:.6}},
+    {n:'Flame bed', p:{form:2,lobeShape:1,lobes:7,lobeAmt:.24,holes:3,holeSize:.12,grooves:0,gems:5,turn:.45}, g:{zoom:.9}},
+    {n:'Melting stool', p:{form:3,melt:.45,meltSwing:.4,grooves:2,grooveN:4,holes:1,holeSize:.18,gems:7,legW:.13,lobes:5,lobeAmt:.1}},
+    {n:'Pillar', p:{form:4,surface:1,bump:.5,bumpScale:7,grooves:2,grooveN:4,gems:8,gemSize:.04,holes:1,holeSize:.22,lobes:10,lobeAmt:.1,turn:.25}},
+    {n:'Throne', p:{form:5,lobeShape:1,lobes:9,lobeAmt:.18,holes:2,gems:10,gemSize:.045,stainBy:1,grooves:1,grooveN:7,turn:.4}, g:{zoom:.9}},
+  ],
   cymatics:[
     {n:'Circle sand', p:{shape:1,m1:2,n1:3,m2:4,n2:3,scatter:.1,width:.018}},
     {n:'Neon nodes', p:{style:1,morph:1,steps:4,stepN:1,glow:1.2,width:.012,colSpan:.8}, pal:'neon', bg:'black'},

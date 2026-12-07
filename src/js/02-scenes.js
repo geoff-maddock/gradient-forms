@@ -3592,6 +3592,197 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   return mix(base, refl, u_floorRefl*(.4 + .6*fr))*exp(-length(p.xz)*.3);
 }`
 },
+molten: {
+  name:'Molten sculpture', kind:'3d', custom:true, steps:200, step:.6,
+  cam:{dist:5.2, fov:2.4, target:[0,-.15,0]},
+  params:[
+    ['form','Form: table · chair · bed · stool · pillar · throne',0,5,1,0,I],
+    ['size','Size',.5,1.5,.005,1], ['blobby','Blobbiness (how the parts flow together)',0,.4,.005,.16], ['legW','Leg thickness',.05,.3,.005,.12],
+    ['lobes','Lobes round the carved panel',0,12,1,6,I], ['lobeAmt','Lobe depth',0,.35,.005,.12], ['lobeShape','Lobe shape: round · flame',0,1,1,0,I],
+    ['holes','Holes through the panel',0,6,1,2,I], ['holeSize','Hole size',.05,.4,.005,.16],
+    ['surface','Surface: dimpled · chiselled',0,1,1,0,I], ['bump','Surface bump',0,1,.01,.35], ['bumpScale','Bump scale',2,24,.1,9],
+    ['grooves','Grooves on the panel: none · spiral · rings',0,2,1,1,I], ['grooveN','Groove turns / rings',1,14,1,5,I], ['grooveDepth','Groove depth',0,.06,.001,.02],
+    ['gems','Gems set in the panel',0,12,1,6,I], ['gemSize','Gem size',.02,.14,.002,.06], ['gemPos','Gem colour (palette pos)',0,1,.005,.5], ['gemStep','Colour step per gem',0,.5,.005,.17],
+    ['stainBy','Stain by: height · distance from the edge',0,1,1,0,I], ['stainA','Stain colour A (palette pos)',0,1,.005,0], ['stainB','Stain colour B (palette pos)',0,1,.005,.33],
+    ['stainSoft','Stain blend',.05,1,.01,.6],
+    ['melt','Melt',0,1,.01,.1], ['meltSwing','Melt swing',0,1,.01,.25], ['meltCycles','Melt cycles / loop',0,4,1,1,I],
+    ['spin','Turn (turns / loop)',-4,4,1,0,I], ['turn','Turn angle',-3.14,3.14,.01,.5],
+    ['lightAngle','Light angle',-3.14,3.14,.01,.7], ['lightCycles','Light sweeps / loop',0,4,1,0,I],
+    ['gloss','Gloss',0,2,.01,.8], ['rim','Rim light',0,2,.01,.4], ['shadow','Shadow',0,1,.01,.7],
+    ['floor','Floor',0,1,1,1,B], ['floorPos','Floor colour (palette pos)',0,1,.005,.85],
+  ],
+  groups:{form:'Shape', size:'Shape', blobby:'Shape', legW:'Shape', lobes:'Shape', lobeAmt:'Shape', lobeShape:'Shape',
+    holes:'Carving', holeSize:'Carving', surface:'Carving', bump:'Carving', bumpScale:'Carving', grooves:'Carving', grooveN:'Carving', grooveDepth:'Carving',
+    gems:'Gems & light', gemSize:'Gems & light', gemPos:'Gems & light', gemStep:'Gems & light', lightAngle:'Gems & light', lightCycles:'Gems & light',
+    stainBy:'Colour & shading', stainA:'Colour & shading', stainB:'Colour & shading', stainSoft:'Colour & shading', gloss:'Colour & shading', rim:'Colour & shading',
+    shadow:'Colour & shading', floorPos:'Colour & shading',
+    melt:'Animation', meltSwing:'Animation', meltCycles:'Animation', spin:'Animation', turn:'Layout', floor:'Layout'},
+  glsl: `
+// Molten sculpture: raymarched blob furniture, as if carved from wood and stained. Each form (a
+// table, a chair, a bed, a stool, a pillar, a throne) has one carved panel (a lobed, pillowy slab with
+// round or flame-shaped lobes) with holes punched through it, a spiral or rings of grooves on its
+// faces and gems set round its front; legs, posts, seats and arms flow into it with a smooth minimum.
+// The surface is dimpled or chiselled; the stain runs between two palette colours by height or by
+// distance from the edge, pooling dark in the grooves. A soft shadow falls on an optional floor.
+// Seamless: the melt sags and spreads the form, the sculpture turns and the light sweeps round, all
+// in whole cycles per loop.
+#define CUSTOM_SHADE
+#define FAR 12.
+vec3 gC, gU, gV, gN; vec2 gR; float gTh;        // the carved panel: centre, frame, half-size, thickness
+float msSmax(float a, float b, float k){ return -smin(-a, -b, k); }
+float msCap(vec3 p, vec3 a, vec3 b, float r){ vec3 pa = p - a, ba = b - a; return length(pa - ba*clamp(dot(pa, ba)/dot(ba, ba), 0., 1.)) - r; }
+float msDisc(vec3 p, float r, float h){ vec2 w = vec2(length(p.xz) - r + .05, abs(p.y) - h + .05); return length(max(w, 0.)) + min(max(w.x, w.y), 0.) - .05; }
+float msLeg(vec3 q, vec3 a, vec3 b, float r, float k){   // a leg with a knee and a ball foot on the floor (y = −1)
+  float d = smin(msCap(q, a, b, r), length(q - mix(a, b, .5)) - r*1.35, k);
+  return smin(d, length(q - vec3(b.x, -1. + r*1.25, b.z)) - r*1.25, k);
+}
+void msFrame(float fm){
+  gU = vec3(1., 0., 0.); gV = vec3(0., 1., 0.); gN = vec3(0., 0., 1.);   // upright panels face the camera
+  if(fm < .5){ gC = vec3(0., .05, 0.); gV = vec3(0., 0., -1.); gN = vec3(0., 1., 0.); gR = vec2(.95, .72); gTh = .1; }   // table top
+  else if(fm < 1.5){ gC = vec3(0., .45, -.36); gR = vec2(.5, .56); gTh = .085; }   // chair back
+  else if(fm < 2.5){ gC = vec3(0., .12, -.5); gR = vec2(.88, .6); gTh = .09; }      // headboard
+  else if(fm < 3.5){ gC = vec3(0., -.28, 0.); gV = vec3(0., 0., -1.); gN = vec3(0., 1., 0.); gR = vec2(.62); gTh = .12; }   // stool seat
+  else if(fm < 4.5){ gC = vec3(0., .12, .27); gR = vec2(.4); gTh = .06; }          // medallion on the pillar
+  else { gC = vec3(0., .5, -.4); gR = vec2(.62, .72); gTh = .1; }                  // throne back
+}
+vec2 msPanel(vec3 q, vec3 C, vec3 U, vec3 V, vec3 N, vec2 R, float th, bool carve){   // (distance, groove)
+  vec3 o = q - C;
+  float u = dot(o, U), v = dot(o, V), w = dot(o, N), mR = min(R.x, R.y);
+  vec2 e = vec2(u/R.x, v/R.y);
+  float r = length(e), a = atan(e.y, e.x), nl = floor(u_lobes + .5);
+  float f = nl < .5 ? 0. : u_lobeShape < .5 ? cos(nl*a) : 1. - 2.*abs(sin(nl*a*.5));   // flame: pointed tips
+  float rr = 1. + u_lobeAmt*f;
+  vec2 w2 = vec2((r - rr)*mR*.75 + th*.65, abs(w) - th*.35);   // pillowy: a thin core, rounded out
+  float d = length(max(w2, 0.)) + min(max(w2.x, w2.y), 0.) - th*.65, gm = 0.;
+  if(carve){
+    float gs = floor(u_grooves + .5), gn = floor(u_grooveN + .5);
+    if(gs > .5){                                 // a spiral (r·n + angle/2π) or rings (r·n), kept off the rim
+      float x = r*gn + (gs < 1.5 ? a/TAU : 0.);
+      gm = (1. - smoothstep(.1, .24, abs(fract(x) - .5)))*smoothstep(rr - .04, rr - .2, r);
+      d += u_grooveDepth*gm;
+    }
+  }
+  return vec2(d, gm);
+}
+float msHoles(vec3 q){                          // holes through the panel: one in the middle, or a ring of them
+  float nh = floor(u_holes + .5), hr = u_holeSize*min(gR.x, gR.y), h = 1e9;
+  vec3 o = q - gC;
+  vec2 uv = vec2(dot(o, gU), dot(o, gV));
+  for(int i = 0; i < 6; i++){
+    float fi = float(i);
+    if(fi >= nh) break;
+    float ang = TAU*fi/nh + PI*.5;          // the ring starts at the top, clear of the legs
+    vec2 hc = nh < 1.5 ? vec2(0.) : .48*vec2(cos(ang)*gR.x, sin(ang)*gR.y);
+    h = min(h, length(uv - hc) - hr);
+  }
+  return max(h, abs(dot(o, gN)) - gTh*2.);       // capped, so they only pierce the panel and what touches it
+}
+vec2 msGems(vec3 q){                            // (distance, gem index): a ring of gems on the panel's front
+  float G = floor(u_gems + .5);
+  if(G < .5) return vec2(1e9, 0.);
+  vec3 o = q - gC;
+  float sec = TAU/G, a = atan(dot(o, gV)/gR.y, dot(o, gU)/gR.x) - .2, k0 = floor(a/sec + .5);
+  vec2 best = vec2(1e9, 0.);
+  for(int j = -1; j <= 1; j++){
+    float k = k0 + float(j), ang = k*sec + .2;
+    vec3 c = gC + gN*gTh*1.05 + (gU*cos(ang)*gR.x + gV*sin(ang)*gR.y)*.76;
+    float d = length(q - c) - u_gemSize;
+    if(d < best.x) best = vec2(d, mod(k, G));
+  }
+  return best;
+}
+vec3 msScene(vec3 p){                           // (distance, groove or gem index, material: 0 wood, 2 gem)
+  float S = u_size;
+  vec3 q = p/S;
+  q.xz = rot(u_turn + T*floor(u_spin + .5))*q.xz;
+  float bnd = length(q - vec3(0., -.1, 0.)) - 1.9;
+  if(bnd > .3) return vec3(bnd*S, 0., 0.);      // far away: the bounding sphere is enough
+  float fm = floor(u_form + .5), mc = floor(u_meltCycles + .5);
+  float m = u_melt + u_meltSwing*(.5 - .5*cos(T*mc)), hgt = clamp(q.y + 1., 0., 2.2);
+  q.y += m*.2*hgt*(.75 + .25*sin(q.x*3.1 + q.z*2.3));   // melt: the top sags, unevenly...
+  q.xz /= 1. + m*.35*max(0., 1. - hgt*1.4);             // ...and the foot spreads; the floor line stays put
+  msFrame(fm);
+  float k = max(u_blobby, 1e-3), lw = u_legW, ft = -1. + lw*1.25;
+  vec2 pn = msPanel(q, gC, gU, gV, gN, gR, gTh, true);
+  float d = pn.x;
+  vec3 qx = vec3(abs(q.x), q.y, q.z);
+  if(fm < .5){                                  // table: four legs under the top
+    d = smin(d, msLeg(vec3(abs(q.x), q.y, abs(q.z)), vec3(.52, 0., .36), vec3(.44, ft, .3), lw, k), k);
+  } else if(fm < 1.5){                          // chair: a seat, four legs, two posts up to the back
+    d = smin(d, sdBoxR(q - vec3(0., -.27, .05), vec3(.52, .09, .46), .08), k);
+    d = smin(d, msLeg(vec3(abs(q.x), q.y, abs(q.z - .05)), vec3(.38, -.3, .33), vec3(.42, ft, .37), lw, k), k);
+    d = smin(d, msCap(qx, vec3(.3, -.25, -.36), vec3(.3, .05, -.36), lw*.8), k);
+  } else if(fm < 2.5){                          // bed: a base on short legs and a low footboard
+    d = smin(d, sdBoxR(q - vec3(0., -.66, .3), vec3(.8, .12, .75), .1), k);
+    d = smin(d, msLeg(vec3(abs(q.x), q.y, abs(q.z - .3)), vec3(.66, -.7, .62), vec3(.7, ft, .66), lw, k), k);
+    d = smin(d, msPanel(q, vec3(0., -.42, 1.02), gU, gV, gN, vec2(.62, .3), .08, false).x, k);
+  } else if(fm < 3.5){                          // stool: three splayed legs, drips off the rim
+    float sa = TAU/3., a = atan(q.z, q.x), an = mod(a + sa*.5, sa) - sa*.5, lr = length(q.xz);
+    d = smin(d, msLeg(vec3(lr*cos(an), q.y, lr*sin(an)), vec3(.28, -.32, 0.), vec3(.5, ft, 0.), lw, k), k);
+    float sd = TAU/7., ad = a + .3, id = floor(ad/sd + .5), adn = ad - id*sd, hd = mod(id, 7.);
+    vec3 dq = vec3(lr*cos(adn), q.y, lr*sin(adn));
+    float len = (.1 + .25*hash11(hd + 7.))*(.3 + m*1.6), dr = .045 + .02*hash11(hd + 3.);
+    d = smin(d, smin(msCap(dq, vec3(.6, -.3, 0.), vec3(.6, -.3 - len, 0.), dr), length(dq - vec3(.6, -.3 - len, 0.)) - dr*1.4, .04), k*.6);
+  } else if(fm < 4.5){                          // pillar: a bulging column on a base, under a capital
+    float rc = .23 + .05*sin(q.y*8. + 1.);
+    d = smin(d, max(length(q.xz) - rc, abs(q.y + .06) - .84)*.85, k);
+    d = smin(d, msDisc(q - vec3(0., -.93, 0.), .44, .07), k);
+    d = smin(d, msDisc(q - vec3(0., .83, 0.), .4, .07), k);
+  } else {                                      // throne: a seat, legs, arms ending in balls, posts
+    d = smin(d, sdBoxR(q - vec3(0., -.3, .08), vec3(.58, .11, .48), .09), k);
+    d = smin(d, msLeg(vec3(abs(q.x), q.y, abs(q.z - .08)), vec3(.45, -.35, .4), vec3(.5, ft, .44), lw, k), k);
+    d = smin(d, msCap(qx, vec3(.62, -.18, .48), vec3(.62, .14, -.32), lw*1.1), k);
+    d = smin(d, length(qx - vec3(.62, -.1, .52)) - lw*1.7, k);
+    d = smin(d, msCap(qx, vec3(.4, -.25, -.4), vec3(.4, .1, -.4), lw*.9), k);
+  }
+  d = msSmax(d, -msHoles(q), max(u_blobby*.3, 1e-3));   // cut last, so blobby legs and posts can't fill them
+  if(u_bump > 0.){                              // dimpled (an egg-crate of hollows) or chiselled (gouged ridges)
+    float bs = u_bumpScale;
+    if(u_surface < .5) d += u_bump*.016*smoothstep(.1, 1., sin(q.x*bs)*sin(q.y*bs)*sin(q.z*bs));
+    else d += u_bump*.03*(1. - abs(vnoise3(q*bs*.6)*2. - 1.));
+  }
+  vec3 res = vec3(d, pn.y*smoothstep(.05, 0., pn.x - d), 0.);
+  vec2 gm = msGems(q);
+  if(gm.x < d) res = vec3(gm.x, gm.y, 2.);
+  res.x *= S;
+  return res;
+}
+vec3 map(vec3 p){
+  vec3 res = msScene(p);
+  if(u_floor > .5 && p.y + u_size < res.x) res = vec3(p.y + u_size, 0., 1.);
+  return res;
+}
+float msShadow(vec3 ro, vec3 L){
+  float res = 1., t = .02;
+  for(int i = 0; i < 40; i++){
+    float h = msScene(ro + L*t).x;
+    res = min(res, 10.*h/t);
+    t += clamp(h*.8, .02, .25);
+    if(res < .01 || t > 5.) break;
+  }
+  return clamp(res, 0., 1.);
+}
+vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  float cyc = uPhase*uPalCycles, la = u_lightAngle + T*floor(u_lightCycles + .5);
+  vec3 L = normalize(vec3(sin(la)*.8, .8, cos(la)*.8));   // the light sweeps round the sculpture
+  float sh = mix(1., msShadow(p + n*.015, L), u_shadow), dif = clamp(dot(n, L), 0., 1.)*sh, fv = clamp(dot(n, -rd), 0., 1.);
+  float ao = .45 + .55*clamp(msScene(p + n*.08).x/.08, 0., 1.);
+  if(m.z > 1.5){                                // a gem: faceted, with a hard sparkle
+    vec3 gc = pal(u_gemPos + m.y*u_gemStep + cyc), nf = normalize(floor(n*2.2 + .5) + n*.01);
+    return gc*(.18 + .8*clamp(dot(nf, L), 0., 1.)*sh) + gc*.25*pow(1. - fv, 2.) + vec3(1.6)*pow(clamp(dot(reflect(rd, nf), L), 0., 1.), 50.)*sh;
+  }
+  if(m.z > .5){                                 // the floor: shadowed, fading into the background far off
+    vec3 col = pal(u_floorPos + cyc)*(.3 + .7*dif)*ao;
+    return mix(col, background(gl_FragCoord.xy/uRes), smoothstep(3.5, 8., length(p.xz)));
+  }
+  float t = u_stainBy < .5 ? clamp((p.y/u_size + 1.)*.5, 0., 1.)
+                           : clamp(-msScene(p - n*.12*u_size).x/(.12*u_size), 0., 1.);   // how deep inside: 0 at thin edges
+  vec3 base = mix(pal(u_stainA + cyc), pal(u_stainB + cyc), smoothstep(.5 - u_stainSoft*.5, .5 + u_stainSoft*.5, t))*(1. - .5*m.y);
+  vec3 col = base*((.28 + .12*n.y)*ao + .9*dif);
+  col += u_gloss*(pow(clamp(dot(reflect(rd, n), L), 0., 1.), 36.)*sh*.9 + pow(1. - fv, 4.)*.12)*mix(vec3(1.), pal(u_stainB + .5 + cyc), .2);
+  return col + u_rim*pow(1. - fv, 3.)*pal(u_stainB + cyc)*.45*ao;
+}`
+},
 cymatics: {
   name:'Cymatics plate', kind:'2d', bg:true,
   params:[

@@ -460,6 +460,14 @@ const MOTION_DEFS = {
     'Tilt sway | p.tilt sin 1 .2',
     'Warp sway | p.warp sin 2 .3',
   ],
+  molten:[
+    'Slow turn | p.turn ramp 1 6.2832',
+    'Melt | p.melt swell 1 .4',
+    'Light sweep | p.lightAngle ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
+    'Bob | g.elev sin 1 .12',
+    'Stain drift | p.stainB sin 1 .08',
+  ],
   ferrofluid:[
     'Orbit | m.orbit ramp 1 6.2832',
     'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
