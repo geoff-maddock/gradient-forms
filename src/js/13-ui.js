@@ -281,6 +281,7 @@ function buildPanel(){
   if(sc.text) buildTextSection();
   if(sc.image) buildImageSection();
   const s1 = section('Form & motion', true);
+  if(sc.lenses) buildLensList(s1);   // Gradient lens: add, remove and reorder its lenses
   if(sc.params.length > 15) buildGroupedParams(s1, S.scene);
   else for(const p of sc.params) s1.appendChild(sliderRow(p, S.p, saveHashSoon));
   NOTE_REFRESH = null;
@@ -461,7 +462,7 @@ function openLibraryText(text){
 }
 /* Long slider lists are grouped by their labels (a scene can override with groups:{id:'Group'}),
    each group a collapsible sub-section, with a filter box on top. */
-const PARAM_GROUPS = ['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Carving', 'Gems & light', 'Wall', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'];
+const PARAM_GROUPS = ['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Carving', 'Gems & light', 'Wall', 'Lens 1', 'Lens 2', 'Lens 3', 'Lens 4', 'Lens 5', 'Lens 6', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'];
 const GROUP_RULES = [
   ['Beat', /beat|kick|flash|pop on|strike/],
   ['Colour & shading', /colou?r|palette pos/],
@@ -475,20 +476,21 @@ function paramGroup(sceneId, def){
   for(const [g, re] of GROUP_RULES) if(re.test(t)) return g;
   return 'Shape';
 }
-function groupParams(sceneId){
-  const by = {};
-  for(const d of SCENES[sceneId].params) (by[paramGroup(sceneId, d)] = by[paramGroup(sceneId, d)] || []).push(d);
-  return PARAM_GROUPS.filter(g => by[g]).map(g => [g, by[g]]);
+// with the scene's values p, a lens scene (Gradient lens) shows only the lenses in use, and its Lenses list sets how many
+function groupParams(sceneId, p){
+  const by = {}, sc = SCENES[sceneId], n = sc.lenses && p ? lensCount(p) : Infinity;
+  for(const d of sc.params){ if(n < Infinity && d[0] === 'lenses') continue; (by[paramGroup(sceneId, d)] = by[paramGroup(sceneId, d)] || []).push(d); }
+  return PARAM_GROUPS.filter(g => by[g] && !(/^Lens \d+$/.test(g) && +g.slice(5) > n)).map(g => [g, by[g]]);
 }
 function buildGroupedParams(sec, sceneId){
   const filter = document.createElement('input');
   filter.type = 'search'; filter.className = 'pfilter'; filter.placeholder = 'Filter sliders…'; filter.setAttribute('aria-label', 'Filter sliders');
   sec.appendChild(filter);
   const mem = SETTINGS.sections || {}, subs = [];
-  for(const [g, defs] of groupParams(sceneId)){
+  for(const [g, defs] of groupParams(sceneId, S.p)){
     const key = 'Form & motion › ' + g, d = document.createElement('details');
     d.className = 'sub'; d.dataset.title = key; d.open = key in mem ? mem[key] : true;
-    d.innerHTML = `<summary><span>${g} <small>${defs.length}</small></span></summary>`;
+    d.innerHTML = `<summary><span>${g}${/^Lens \d+$/.test(g) ? ' · ' + esc(lensLabel(S.p, +g.slice(5) - 1)) : ''} <small>${defs.length}</small></span></summary>`;
     d.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>{ if(filter.value) return; (SETTINGS.sections || (SETTINGS.sections = {}))[key] = d.open; saveSettings(); syncCollapseBtn(); }, 0));
     for(const p of defs) d.appendChild(sliderRow(p, S.p, saveHashSoon));
     sec.appendChild(d); subs.push(d);

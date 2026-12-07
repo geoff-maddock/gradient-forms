@@ -404,6 +404,13 @@ const VARIANTS = {
     {n:'Pastel on white', p:{cx:-.2,cy:.05,squash:.85,tilt:-.4,lanes:16,dashes:.5,dots:.3,depthFade:0,hole:0}, pal:['#ff9fb2','#ffd29c','#9fd8ff','#c7b3ff','#9ff0c8','#ffe98a'], bg:'white'},
     {n:'Slow drain', p:{cx:.1,cy:-.15,lanes:14,twist:11,cellLen:7,repeat:12,markW:.75,dashMin:.7,dashes:.8,dots:.1,lumpy:.6,depthFade:.5}, bg:'clear'},
   ],
+  gradLens:[
+    {n:'Sunset horizon', p:{lenses:2, baseScale:.6, l1Y:-.25, l1Size:1.1, l1Amt:1.2, l2Y:.35, l2Size:.32, l2Op:0, l2Amt:.35, rimLight:.5}, pal:'sunset'},
+    {n:'Twin spheres', p:{lenses:3, l1Shape:0, l1X:.45, l1Y:.1, l1Size:.38, l2X:.45, l2Y:.1, l2Size:.22, l2Op:2, l2Amt:.8, l3X:.45, l3Y:.1, l3Size:.5, l1Orbit:.08, l2Orbit:.08, l3Orbit:.08}},
+    {n:'Ring stack', p:{lenses:4, l1Shape:1, l1Op:0, l1Y:0, l1Size:.75, l1Amt:.25, l2Shape:1, l2Y:0, l2Size:.5, l2Amt:.8, l3Shape:1, l3Op:2, l3Y:0, l3Size:.28, l3Amt:.6, l4Shape:0, l4X:0, l4Y:0, l4Size:.1, l4Op:1, rimLight:.6}, pal:'ocean'},
+    {n:'Radial bloom', p:{base:1, baseScale:1.2, lenses:3, l1Shape:0, l1Op:3, l1Y:0, l1Size:.7, l1Amt:.4, l2Op:3, l2Y:0, l2Size:.35, l2Amt:.1, l3Shape:3, l3Op:1, l3X:0, l3Y:-.5, l3Size:.35, flow:1}},
+    {n:'Four-way', p:{mirror:2, lenses:4, l1Shape:0, l1X:.5, l1Y:.5, l1Size:.4, l2Shape:0, l2X:.5, l2Y:.5, l2Size:.22, l3X:0, l3Y:0, l3Size:.3, l3Shape:0, l3Op:1, l4Shape:1, l4X:0, l4Y:0, l4Size:.6, l4Op:0, l4Amt:.4, drift:1}, pal:'neon'},
+  ],
   cymatics:[
     {n:'Circle sand', p:{shape:1,m1:2,n1:3,m2:4,n2:3,scatter:.1,width:.018}},
     {n:'Neon nodes', p:{style:1,morph:1,steps:4,stepN:1,glow:1.2,width:.012,colSpan:.8}, pal:'neon', bg:'black'},

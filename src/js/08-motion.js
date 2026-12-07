@@ -460,6 +460,14 @@ const MOTION_DEFS = {
     'Tilt sway | p.tilt sin 1 .2',
     'Warp sway | p.warp sin 2 .3',
   ],
+  gradLens:[
+    'Slide | p.l1Y sin 1 .1; p.l2Y sin 1 .08',
+    'Grow | p.l2Size swell 1 .15',
+    'Colour drift | p.offset ramp 1 1',
+    'Flip pulse | p.l2Amt sin 2 .3',
+    'Wander | p.l2X sin 1 .15; p.l3X sin 1 -.12',
+    'Kick | m.zoom kick 4 .04',
+  ],
   markerVortex:[
     'Twist sway | p.twist sin 1 .25',
     'Wander | p.cx sin 1 .12; p.cy sin 1 .08',
