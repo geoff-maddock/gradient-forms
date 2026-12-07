@@ -250,6 +250,13 @@ const SCENE_DEFS = [
     {vis:'gradField', preset:2, blend:0, key:0, mask:4, mPos:.025, mX:0, mSize:.29, mSoft:0, mInv:1, p:{haloY:.02, cy:.02, haloSize:.75, horizon:-.62}},
     {vis:'carvedRelief', preset:0, blend:0, key:0, bg:{mode:2}, p:{wall:0, halo:0}},
     {vis:'fxGlitter', preset:1, blend:0, key:0, opacity:.85}]},
+  // a room: the molten table on its red floor, in front of a low wall of cartoon stones (a band whose foot is under the
+  // floor), under a cave mural: painted streaks with glowing drips, and fronds hanging from the top over the stones
+  {name:'Molten room', aspect:.8, layers:[
+    {vis:'dripCurtain', preset:0, ...BOTTOM},
+    {vis:'voronoi', preset:1, blend:0, key:0, mask:3, mPos:.2, mSize:.5, mSoft:.02, p:{scale:11}},
+    {vis:'flora', preset:4, blend:0, key:0},
+    {vis:'molten', preset:0, blend:0, key:0, bg:{mode:2}}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -268,7 +275,7 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole']],
-  ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall']],
+  ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
 let USER_GROUPS = [];
