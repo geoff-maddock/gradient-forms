@@ -411,6 +411,13 @@ const VARIANTS = {
     {n:'Radial bloom', p:{base:1, baseScale:1.2, lenses:3, l1Shape:0, l1Op:3, l1Y:0, l1Size:.7, l1Amt:.4, l2Op:3, l2Y:0, l2Size:.35, l2Amt:.1, l3Shape:3, l3Op:1, l3X:0, l3Y:-.5, l3Size:.35, flow:1}},
     {n:'Four-way', p:{mirror:2, lenses:4, l1Shape:0, l1X:.5, l1Y:.5, l1Size:.4, l2Shape:0, l2X:.5, l2Y:.5, l2Size:.22, l3X:0, l3Y:0, l3Size:.3, l3Shape:0, l3Op:1, l4Shape:1, l4X:0, l4Y:0, l4Size:.6, l4Op:0, l4Amt:.4, drift:1}, pal:'neon'},
   ],
+  flowField:[
+    {n:'Ink on paper', p:{cells:28,perCell:2,length:1.9,width:.03,taper:.4,colorBy:2,colSpan:0,shade:.5,opacity:.85}, pal:['#1b1b1f','#2b2d42','#3d405b'], bg:'white'},
+    {n:'Compass colours', p:{cells:14,colorBy:1,colSpan:1,width:.07,turbulence:.6,fieldScale:1.6}, pal:'neon', bg:'black'},
+    {n:'Windswept', p:{fieldMode:1,turbulence:.2,wind:1.4,windAngle:.25,cells:18,length:2,width:.04,evolve:1.1}, pal:'ocean'},
+    {n:'Thick brush', p:{cells:8,perCell:2,length:1.9,width:.22,taper:.9,turbulence:.15,fieldScale:.7,colorBy:2,colSpan:1,shade:.4}, pal:'sunset'},
+    {n:'Fine silk', p:{cells:46,perCell:2,length:1.4,width:.035,taper:.8,fieldScale:2.2,turbulence:.8,opacity:.6,colSpan:1.2}, pal:'vapor', bg:'clear'},
+  ],
   cymatics:[
     {n:'Circle sand', p:{shape:1,m1:2,n1:3,m2:4,n2:3,scatter:.1,width:.018}},
     {n:'Neon nodes', p:{style:1,morph:1,steps:4,stepN:1,glow:1.2,width:.012,colSpan:.8}, pal:'neon', bg:'black'},
