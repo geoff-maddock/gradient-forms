@@ -44,10 +44,11 @@ function highlightBank(){
 
 /* randomisation within slider ranges */
 const rr = (a,b)=>a+Math.random()*(b-a);
-function randomPalette(){
-  if(S.pal.mode===1){
+function randomPalette(st = S){
+  const P = st.pal;
+  if(P.mode===1){
     const n = 4 + Math.floor(Math.random()*4), base = Math.random();
-    S.pal.stops = Array.from({length:n}, (_,i)=>{
+    P.stops = Array.from({length:n}, (_,i)=>{
       const kind = Math.random();
       if(kind<.15) return rgb2hex([rr(.0,.08),rr(.0,.08),rr(.02,.12)]);
       if(kind<.27) return rgb2hex([rr(.9,1),rr(.88,1),rr(.9,1)]);
@@ -56,39 +57,67 @@ function randomPalette(){
       return rgb2hex([fn(0), fn(8), fn(4)]);
     });
   } else {
-    S.pal.a = [rr(.35,.65),rr(.35,.65),rr(.35,.65)]; S.pal.b = [rr(.3,.55),rr(.3,.55),rr(.3,.55)];
-    S.pal.c = [1,1,1].map(()=>[.5,1,1,1,2][Math.floor(Math.random()*5)]); S.pal.d = [rr(0,1),rr(0,1),rr(0,1)];
+    P.a = [rr(.35,.65),rr(.35,.65),rr(.35,.65)]; P.b = [rr(.3,.55),rr(.3,.55),rr(.3,.55)];
+    P.c = [1,1,1].map(()=>[.5,1,1,1,2][Math.floor(Math.random()*5)]); P.d = [rr(0,1),rr(0,1),rr(0,1)];
   }
 }
-// Randomise every group that isn't kept (SETTINGS.keep): form (parameters and seed), colour
-// (palette), motion (a different motion set, switched on) and text (font and spacing).
-// Variation scales how far form parameters move from the preset. Returns false when everything is kept.
-function randomise(){
-  const keep = SETTINGS.keep, sc = SCENES[S.scene];
-  const doForm = !keep.form, doColour = !keep.colour, doMotion = !keep.motion && motionList(S.scene).length > 1, doText = !keep.text && !!sc.text;
-  if(!doForm && !doColour && !doMotion && !doText){ flash('#rnd', 'All kept'); return false; }
-  cancelMorph();
-  if(doForm){
-    const ce = currentEntry(), base = ce ? Object.assign(defaultsFor(S.scene), ce.p) : defaultsFor(S.scene), v = Math.max(0, Math.min(1, +SETTINGS.variation));
+// What Randomise would change on a state (its layer L, if any): every group that isn't kept (SETTINGS.keep).
+// A layer whose colours follow layer 1 (palette link) gets no palette of its own: it changes when layer 1 does.
+function randomGroups(st, L){
+  const keep = SETTINGS.keep, linked = !!L && LAYERS.length > 1 && LAYERS[0] !== L && !!linkSpec(L);
+  return {form: !keep.form, colour: !keep.colour && !linked, motion: !keep.motion && motionList(st.scene).length > 1, text: !keep.text && !!SCENES[st.scene].text};
+}
+function anyGroup(d){ return d.form || d.colour || d.motion || d.text; }
+// Randomise one state in place: form (parameters and seed), colour (palette), motion (a different motion set,
+// switched on) and text (font and spacing). Variation scales how far form parameters move from the preset.
+function randomiseState(st, L){
+  const d = randomGroups(st, L), sc = SCENES[st.scene];
+  if(d.form){
+    const bl = bankList(st.scene), ce = bl[Math.max(0, Math.min(bl.length - 1, st.bank|0))];
+    const base = ce ? Object.assign(defaultsFor(st.scene), ce.p) : defaultsFor(st.scene), v = Math.max(0, Math.min(1, +SETTINGS.variation));
     for(const [id,,min,max,step,,type] of sc.params){
-      if(type===B){ if(Math.random() < .6*v) S.p[id] = Math.random()<.5?0:1; continue; }
+      if(type===B){ if(Math.random() < .6*v) st.p[id] = Math.random()<.5?0:1; continue; }
       // stay near the preset so the result keeps the look, with occasional big jumps
       const span = (max-min)*(Math.random()<.2 ? v : .36*v);
       let x = base[id] + rr(-span, span);
-      S.p[id] = Math.max(min, Math.min(max, Math.round(x/step)*step));
+      st.p[id] = Math.max(min, Math.min(max, Math.round(x/step)*step));
     }
-    S.g.seed = Math.floor(Math.random()*100);
+    st.g.seed = Math.floor(Math.random()*100);
   }
-  if(doColour) randomPalette();
-  if(doMotion){
-    const n = motionList(S.scene).length, cur = S.mo ? S.mo.set|0 : -1;
+  if(d.colour) randomPalette(st);
+  if(d.motion){
+    const n = motionList(st.scene).length, cur = st.mo ? st.mo.set|0 : -1;
     let i = Math.floor(Math.random()*(n - 1)); if(i >= cur) i++;   // a different set
-    S.mo = motionFromSet(S.scene, i, true); moFade = null;
+    st.mo = motionFromSet(st.scene, i, true); if(st === S) moFade = null;
   }
-  if(doText){
-    S.text.font = TEXT_FONTS[Math.floor(Math.random()*TEXT_FONTS.length)];
-    S.text.track = Math.round(rr(-.03, .18)*200)/200;
+  if(d.text){
+    st.text.font = TEXT_FONTS[Math.floor(Math.random()*TEXT_FONTS.length)];
+    st.text.track = Math.round(rr(-.03, .18)*200)/200;
   }
+  return anyGroup(d);
+}
+// an edit still waiting to be saved (a slider, a lock) becomes its own Undo step before a randomise or an undo
+function flushPendingSave(){ if(hashTimer){ clearTimeout(hashTimer); hashTimer = null; saveHash(); } }
+// Randomise (R): the layer being edited. A locked layer is left alone. Returns false when nothing changed.
+function randomise(){
+  const L = layered() ? LAYERS[ACTIVE] : null;
+  if(L && L.lock){ flash('#rnd', 'Layer locked'); return false; }
+  if(!anyGroup(randomGroups(S, L))){ flash('#rnd', anyGroup(randomGroups(S, null)) ? 'Colours linked' : 'All kept'); return false; }
+  flushPendingSave(); cancelMorph();
+  randomiseState(S, L);
+  buildPanel(); saveHash();
+  return true;
+}
+// Randomise all layers (Shift+R): every unlocked layer at once, saved as one change so one Undo restores the stack.
+// With a single visualizer it is plain Randomise.
+function randomiseAll(){
+  if(!layered()) return randomise();
+  const open = LAYERS.filter(l => !l.lock);
+  if(!open.length){ flash('#rnd', 'All layers locked'); return false; }
+  const todo = open.filter(l => anyGroup(randomGroups(l.st, l)));
+  if(!todo.length){ flash('#rnd', 'All kept'); return false; }
+  flushPendingSave(); cancelMorph();
+  for(const l of todo) randomiseState(l.st, l);
   buildPanel(); saveHash();
   return true;
 }
@@ -98,7 +127,7 @@ function randomise(){
    browser can't compress. Old '#<base64 JSON>' links still open. Looks based on one of your own
    presets are stored relative to the visualizer's first preset, so links work in any browser. */
 let hashTimer = null, hashSeq = 0;
-const LAYER_DEFAULTS = {blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mSoft:.05, mInv:0};
+const LAYER_DEFAULTS = {blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mSoft:.05, mInv:0, lock:false};
 const round6 = v => typeof v === 'number' ? Number(v.toPrecision(6)) : v;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function diffFields(cur, base){
@@ -182,7 +211,7 @@ function histRecord(){
   syncUndoBtns();
 }
 function histGo(d){
-  if(hashTimer){ clearTimeout(hashTimer); hashTimer = null; saveHash(); }   // keep an edit still waiting to be saved
+  flushPendingSave();   // keep an edit still waiting to be saved
   if(morph){ cancelMorph(); saveHash(); }
   const j = histIdx + d; if(j < 0 || j >= hist.length) return false;
   const o = JSON.parse(hist[j]);

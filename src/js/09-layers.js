@@ -6,7 +6,7 @@
    ========================================================================== */
 const BLENDS = ['Normal','Add','Screen','Multiply','Overlay','Soft light','Difference','Exclusion','Lighten','Darken',
   'Stencil: show below through this','Knockout: cut this out of below','Colour dodge'];
-const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','rate','off','on','palLink','palTurn','mask','mPos','mX','mSize','mSoft','mInv'];
+const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','rate','off','on','palLink','palTurn','mask','mPos','mX','mSize','mSoft','mInv','lock'];
 const LAYER_DEFS = [
   ['opacity','Opacity',0,1,.01,1],
   ['key','Key out darks',0,1,.005,0],
@@ -28,7 +28,7 @@ const LAYER_DEFS = [
 const MASK_DETAIL = ['mPos','mX','mSize','mSoft','mInv'];
 // which mask settings matter for a mask kind (top/bottom: the edge; band: centre and height; oval: all)
 const maskUses = (m, id) => m > 0 && (id !== 'mX' || m === 4) && (id !== 'mSize' || m >= 3);
-function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mSoft:.05, mInv:0}, o || {}); }
+function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mSoft:.05, mInv:0, lock:false}, o || {}); }
 const BOTTOM = {blend:0, key:0};
 function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; return o; }
 let LAYERS = [], ACTIVE = 0, CUR_SCENE = -1;
@@ -628,6 +628,7 @@ function layerCostText(){
   return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (transparent layers count twice)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try Resolution: Auto' : ''}.`;
 }
 /* panel section */
+const lockTitle = l => l.lock ? 'Locked: Randomise leaves this layer alone (click to unlock)' : 'Lock: keep this layer when randomising';
 function buildLayersSection(){
   const sec = section('Layers', true);   // it has its own tab
   const N = LAYERS.length, scn = sceneList();
@@ -640,11 +641,11 @@ function buildLayersSection(){
     const l = LAYERS[i], st = l.st, e = bankList(st.scene)[st.bank|0];
     const meta = i === 0 && N > 1 ? 'bottom · sets the loop length' : BLENDS[l.blend|0].split(':')[0];
     const fx = isFx(st.scene), th = l._thumb && !fx ? ` style="background-image:url(${l._thumb})"` : '';
-    rows.push(`<div class="lyr${i === ACTIVE ? ' on' : ''}${l.on ? '' : ' hid'}${l === SOLO ? ' solo' : ''}" data-i="${i}">
+    rows.push(`<div class="lyr${i === ACTIVE ? ' on' : ''}${l.on ? '' : ' hid'}${l === SOLO ? ' solo' : ''}${l.lock ? ' locked' : ''}" data-i="${i}">
       <input type="checkbox" ${l.on ? 'checked' : ''} title="Show this layer" aria-label="Show layer ${i + 1}">
       <span class="lthumb${fx ? ' fx' : ''}"${th} title="Drag to reorder" aria-hidden="true">${fx ? 'FX' : ''}</span>
       <span class="ln"><b>${i + 1}. ${esc(SCENES[st.scene].name)}</b><small>${esc(e ? e.name : 'Custom')} · ${esc(meta)}${st.mo && st.mo.on ? ' · motion' : ''}${i > 0 && linkSpec(l) ? ' · colours: ' + esc(linkLabel(l)) : ''}</small></span>
-      <span class="lbtns"><button data-a="solo" class="${l === SOLO ? 'on' : ''}" aria-pressed="${l === SOLO ? 'true' : 'false'}" title="Solo: show only this layer (click to toggle, hold to peek)" aria-label="Solo layer ${i + 1}" ${N < 2 ? 'disabled' : ''}>S</button><button data-a="up" title="Move up" aria-label="Move up" ${i === N - 1 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move down" aria-label="Move down" ${i === 0 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove layer" aria-label="Remove layer" ${N < 2 ? 'disabled' : ''}>×</button></span>
+      <span class="lbtns"><button data-a="lock" class="${l.lock ? 'on' : ''}" aria-pressed="${l.lock ? 'true' : 'false'}" title="${lockTitle(l)}" aria-label="Lock layer ${i + 1}" ${N < 2 ? 'disabled' : ''}>${l.lock ? '🔒' : '🔓'}</button><button data-a="solo" class="${l === SOLO ? 'on' : ''}" aria-pressed="${l === SOLO ? 'true' : 'false'}" title="Solo: show only this layer (click to toggle, hold to peek)" aria-label="Solo layer ${i + 1}" ${N < 2 ? 'disabled' : ''}>S</button><button data-a="up" title="Move up" aria-label="Move up" ${i === N - 1 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move down" aria-label="Move down" ${i === 0 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove layer" aria-label="Remove layer" ${N < 2 ? 'disabled' : ''}>×</button></span>
       <input type="range" class="lop" min="0" max="1" step="0.01" value="${+l.opacity}" title="Opacity (double-click: 100%)" aria-label="Layer ${i + 1} opacity">
     </div>`);
   }
@@ -669,7 +670,12 @@ function buildLayersSection(){
     row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-label', `Edit layer ${i + 1}: ${SCENES[LAYERS[i].st.scene].name}`);
     row.onkeydown = e=>{ if(e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); setActiveLayer(i); const n = document.querySelector('.lyr.on'); if(n) n.focus(); };
     row.querySelector('input').onchange = e=>{ LAYERS[i].on = e.target.checked; row.classList.toggle('hid', !LAYERS[i].on); saveHashSoon(); };
-    row.querySelectorAll('button').forEach(b=>{ if(b.dataset.a !== 'solo') b.onclick = ()=>{ const a = b.dataset.a; if(a === 'up') moveLayer(i, 1); else if(a === 'dn') moveLayer(i, -1); else removeLayer(i); }; });
+    row.querySelectorAll('button').forEach(b=>{ if(b.dataset.a !== 'solo' && b.dataset.a !== 'lock') b.onclick = ()=>{ const a = b.dataset.a; if(a === 'up') moveLayer(i, 1); else if(a === 'dn') moveLayer(i, -1); else removeLayer(i); }; });
+    // Lock: Randomise (and Randomise all layers) leave a locked layer alone
+    const lk = row.querySelector('[data-a="lock"]');
+    lk.onclick = ()=>{ const L = LAYERS[i]; L.lock = !L.lock;
+      lk.textContent = L.lock ? '🔒' : '🔓'; lk.classList.toggle('on', L.lock); lk.setAttribute('aria-pressed', L.lock ? 'true' : 'false'); lk.title = lockTitle(L);
+      row.classList.toggle('locked', L.lock); saveHashSoon(); };
     // Solo: a quick click toggles it; holding it shows the layer alone until you let go
     const sb = row.querySelector('[data-a="solo"]');
     let held = null;

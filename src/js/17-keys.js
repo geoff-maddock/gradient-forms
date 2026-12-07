@@ -2,7 +2,7 @@
 const K = (...keys) => keys.map(k => `<kbd>${k}</kbd>`).join(' ');   // fixed text only, no user input
 const SHORTCUTS = [
   ['Playback', [[K('Space'), 'Play / pause'], [K('O'), 'Overview of every visualizer'], [K('F'), 'Clean output (live): panels hidden, fullscreen'], [K('Esc'), 'Close Overview, a dialog or clean output']]],
-  ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('/'), 'Search visualizers and presets'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")']]],
+  ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('/'), 'Search visualizers and presets'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")'], [K('⇧R'), 'Randomise every unlocked layer (lock layers with 🔓)']]],
   ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧6'), 'Motion set 1–6'], [K('{', '}'), 'Previous / next motion set']]],
   ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer']]],
   ['Edit', [[K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
@@ -43,7 +43,7 @@ window.addEventListener('keydown', e=>{
   if(e.key === '?'){ e.preventDefault(); setHelp(true); return; }
   if(e.key === '/'){ e.preventDefault(); const b = document.getElementById('visSearch'); if(b && b.offsetParent){ b.focus(); b.select(); } return; }
   if(e.code==='Space'){ e.preventDefault(); setPlaying(!playing); }
-  else if(e.key==='r'||e.key==='R') randomise();
+  else if(e.key==='r'||e.key==='R'){ if(e.shiftKey) randomiseAll(); else randomise(); }
   else if(e.key==='s'||e.key==='S') savePNG();
   else if(e.key==='o'||e.key==='O') setOverview(!overviewOn);
   else if(e.key==='f'||e.key==='F') setLive(!liveOn);
