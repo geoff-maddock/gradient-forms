@@ -44,11 +44,13 @@ function drawOverview(ph, now){
       const x = ox + (i%cols)*tw + gap/2, y = oy + Math.floor(i/cols)*th + gap/2;
       ovTiles.push({x:x/dpr, y:y/dpr, w:w/dpr, h:h/dpr, pick: t.pick});
       if(programState(t.scene) !== 'ready'){ if(!progFailed[t.scene]) drawPending = true; return; }   // compiling in the background
-      t.st.aspect = S.aspect;
+      t.st.aspect = S.aspect; simWaiting = false;
       drawScene(t.st, ph, now);
       octx.drawImage(canvas, 0, canvas.height - rh, rw, rh, x, y, w, h);
-      if(ovMode === 'all' && !THUMBS[t.scene]) storeThumb(t.scene, canvas, 0, canvas.height - rh, rw, rh);   // the list's still, for free
-      if(t.key && !PTHUMBS[t.key]){ const d = thumbData(canvas, 0, canvas.height - rh, rw, rh); if(d) PTHUMBS[t.key] = d; }   // a preset button's still (without motion, so it matches)
+      if(!simWaiting){   // (a simulation still catching up gives no stills yet)
+        if(ovMode === 'all' && !THUMBS[t.scene]) storeThumb(t.scene, canvas, 0, canvas.height - rh, rw, rh);   // the list's still, for free
+        if(t.key && !PTHUMBS[t.key]){ const d = thumbData(canvas, 0, canvas.height - rh, rw, rh); if(d) PTHUMBS[t.key] = d; }   // a preset button's still (without motion, so it matches)
+      }
       if(t.current){ octx.strokeStyle = '#9fb4ff'; octx.lineWidth = 2*dpr; octx.strokeRect(x + dpr, y + dpr, w - 2*dpr, h - 2*dpr); }
       const m = octx.measureText(t.label).width;
       octx.fillStyle='rgba(0,0,0,.55)'; octx.fillRect(x, y, m+10*dpr, 16*dpr);

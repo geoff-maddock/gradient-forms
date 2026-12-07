@@ -426,6 +426,13 @@ const VARIANTS = {
     {n:'Worms', p:{feed:.058,kill:.065,seedShape:0,seedSize:.08,seedCount:30,grid:160,warm:4000,emboss:.55,colSpan:2.2}, pal:'sunset'},
     {n:'Pattern map', p:{feed:.042,kill:.0605,feedSpread:.8,killSpread:.7,seedShape:3,seedSize:.4,grid:320,emboss:.4,flow:1}, pal:'vapor', bg:'clear'},
   ],
+  slimeMould:[
+    {n:'Cells', p:{sensorAngle:1.2,sensorDist:14}, pal:'acid', bg:'black'},
+    {n:'Rivers', p:{sensorAngle:.45,turnAngle:.35,wander:.05,decay:.08,diffuse:.8}, pal:'ember', bg:'black'},
+    {n:'Fine lace', p:{sensorDist:5,grid:640,agents:250}, pal:['#f4f1de','#81b29a','#3d405b'], bg:'white'},
+    {n:'Spreading disc', p:{seedShape:1,seedSize:.12,warm:30,agents:120}, pal:'ice', bg:'ink'},
+    {n:'Orientation', p:{colorBy:1,colSpan:1,exposure:3}, pal:'rgb', bg:'clear'},
+  ],
   cymatics:[
     {n:'Circle sand', p:{shape:1,m1:2,n1:3,m2:4,n2:3,scatter:.1,width:.018}},
     {n:'Neon nodes', p:{style:1,morph:1,steps:4,stepN:1,glow:1.2,width:.012,colSpan:.8}, pal:'neon', bg:'black'},

@@ -179,11 +179,14 @@ section('shader compile');
     const made = [];
     const gl = {VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, LINK_STATUS: 3, COMPILE_STATUS: 4, ACTIVE_UNIFORMS: 5,
       createShader: () => ({}), shaderSource() {}, compileShader() {}, createProgram: () => { const p = {done: false, ok: true}; made.push(p); return p; },
-      attachShader() {}, bindAttribLocation() {}, linkProgram() {}, detachShader() {}, deleteShader() {},
+      attachShader() {}, bindAttribLocation() {}, linkProgram() {}, detachShader() {}, deleteShader() {}, deleteProgram() {},
       getProgramParameter: (p, k) => k === 99 ? p.done : k === 3 ? p.ok : 0, getShaderParameter: () => false,
       getShaderInfoLog: () => 'ERROR: 0:2: oops', getProgramInfoLog: () => 'link failed', getActiveUniform: () => null, getUniformLocation: () => null,
       getExtension: n => n === 'KHR_parallel_shader_compile' && ext ? {COMPLETION_STATUS_KHR: 99} : null};
-    const c = {console, gl, VS: 'vs', progCache: {}, buildSource: id => 'void main(){}\n' + id};
+    const c = {console, gl, VS: 'vs', progCache: {}, buildSource: id => 'void main(){}\n' + id, SCENES: new Proxy({sim1: {sim: {}}}, {get: (t, k) => t[k] || {}}), simProgs: {},
+      // the simulation passes (09e-sim.js), faked: one program each, collected or failed as the fake GL says
+      simStart: () => [gl.createProgram(), gl.createProgram()], simCompiled: (list) => list.every(p => p.done),
+      simFinish(id, list){ if(list.some(p => !p.ok)) return 'sim pass failed'; c.simProgs[id] = list; return ''; }};
     vm.createContext(c);
     vm.runInContext(script.slice(script.indexOf('function shaderError'), script.indexOf('function drawSceneRaw')).replace(/^function resize[\s\S]*$/m, '') +
       '\n;globalThis.P = {programState, getProgram, pollPrograms, finishProgramsNow, scenesReady, progPending, progFailed, resetFrame(){ startsThisFrame = 0; }, get drawPending(){ return drawPending; }};', c);
@@ -209,6 +212,18 @@ section('shader compile');
     P.pollPrograms(); ok(!cache.a, 'no ext: not collected on the first poll (the badge gets a frame)');
     P.pollPrograms(); ok(!!cache.a, 'no ext: collected on the second poll');
     P.finishProgramsNow(['b']); ok(!!cache.b, 'finishProgramsNow compiles immediately');
+  }
+  { // a simulation scene: its passes compile alongside, and it's ready only when all of them are
+    const {P, made, cache} = mk(true);
+    P.programState('sim1');
+    ok(made.length === 3 && !!P.progPending.sim1.sim, 'sim: the scene\'s program and its passes start compiling together');
+    made[0].done = true; P.pollPrograms();
+    ok(!cache.sim1 && P.programState('sim1') === 'pending', 'sim: still pending while a pass compiles');
+    made[1].done = made[2].done = true; P.pollPrograms();
+    ok(!!cache.sim1 && P.programState('sim1') === 'ready', 'sim: ready once every pass has compiled');
+    const b = mk(true);
+    b.P.programState('sim1'); b.made.forEach(p => { p.done = true; }); b.made[2].ok = false; b.P.pollPrograms();
+    ok(!b.cache.sim1 && b.P.programState('sim1') === 'failed' && b.P.progFailed.sim1 === 'sim pass failed', 'sim: a pass that fails to compile fails the scene (its error shows)');
   }
 }
 
@@ -237,7 +252,7 @@ section('no duplication');
 {
   const count = re => (script.match(re) || []).length;
   ok(count(/function palSample\(/g) === 1 && count(/function palJS\(/g) === 0, 'one palette sampler');
-  ok(count(/gl\.createProgram\(\)/g) === 2, 'programs are created only by startProgram and quadProgram');
+  ok(count(/gl\.createProgram\(\)/g) === 2, 'programs are created only by beginProgram and quadProgram');
   ok(count(/vertexAttribPointer\(/g) === 1, 'the fullscreen triangle is set up once, in its VAO');
   ok(count(/dataset\.armed = '1'/g) === 1, 'one two-step delete helper');
   ok(count(/if\(e\.key ?=== ?'Enter'\) [\w.]*\.?click\(\)|if\(e\.key ?=== ?'Enter'\) button\.click\(\)|if\(e\.key ?=== ?'Enter'\) sec\.querySelector/g) === 1, 'one save-on-Enter helper');
@@ -899,7 +914,7 @@ section('layer list');
   const mt = fnSource('moveLayerTo');
   ok(/LAYERS\.splice\(i, 1\)/.test(mt) && /LAYERS\.indexOf\(act\)/.test(mt), 'reordering keeps the selected layer selected');
   const lt = fnSource('layerThumbStep');
-  ok(/isFx\(l\.st\.scene\)\) continue/.test(lt) && /linkedPal\(l\)/.test(lt) && /enumerable|defineProperty/.test(lt), 'layer thumbnails show linked colours, skip effects, and are never saved');
+  ok(/isFx\(l\.st\.scene\)\) continue/.test(lt) && /linkedPal\(l\)/.test(lt) && /hide\(l, '_thumbKey', key\)/.test(lt) && /const hide = \(o, k, v\) => Object\.defineProperty\(o, k, \{value: v, writable: true, configurable: true\}\);/.test(script), 'layer thumbnails show linked colours, skip effects, and are never saved');
   ok(/layerThumbStep\(\)/.test(fnSource('thumbStep')), 'layer thumbnails come before the list\'s');
 }
 
@@ -4719,7 +4734,7 @@ section('preset stills and favourites');
   ok(ts.indexOf('layerThumbStep()') < ts.indexOf('presetThumbStep()') && ts.indexOf('presetThumbStep()') < ts.indexOf('PICK_ORDER()'), 'stills are made while idle: layer rows, then preset buttons, then the visualizer list');
   ok(/bank && bank\.offsetParent && programState\(S\.scene\) === 'ready'/.test(ps) && /!PTHUMBS\[presetThumbKey\(S\.scene, j, e\)\]/.test(ps), 'only while the presets are on screen, one missing still at a time');
   ok(/favEntries\(favList\(\), ''\)\.find\(f => !PTHUMBS\[f\.key\] && programState\(f\.sc\) === 'ready'\)/.test(ps), 'favourites from other visualizers get stills once their shaders are ready');
-  ok(/st\.aspect = 1; st\.mo = null;/.test(st) && /PTHUMBS\[key\] = d;/.test(st), 'a still is the preset itself (square, no motion), cached for the session');
+  ok(/Object\.assign\(stateFromEntry\(e, i\), \{aspect: 1, mo: null\}\)/.test(st) && /PTHUMBS\[key\] = d;/.test(st), 'a still is the preset itself (square, no motion), cached for the session');
   const oe = fnSource('overviewEntries'), dov = fnSource('drawOverview');
   ok(/key: mo \? null : presetThumbKey\(sc, i, e\)/.test(oe) && /if\(t\.key && !PTHUMBS\[t\.key\]\)/.test(dov), 'Overview\'s preset tiles fill the cache for free, unless your motion is on (so the stills match)');
   ok(/\.bank \.pth\{[^}]*background:#0b0c0f center\/cover/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8')), 'the still is a small tile on the button');
@@ -4784,7 +4799,7 @@ section('reaction-diffusion');
 {
   const c4 = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
   vm.createContext(c4);
-  vm.runInContext(script.slice(0, cut) + morphKind + ';globalThis.D = {SCENES, BANKS, PRESETS, MOTION_BANKS, tgtInfo, stateFromEntry, simCounts, simPlan, simGrid, simKey, SIM_LIB, SIM_MAIN};', c4);
+  vm.runInContext(script.slice(0, cut) + morphKind + ';globalThis.D = {SCENES, BANKS, PRESETS, MOTION_BANKS, tgtInfo, stateFromEntry, simCounts, simPlan, simGrid, simKey, SIM_LIB, SIM_MAINS};', c4);
   const D = c4.D, sc = D.SCENES.reactDiff, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
   ok(sc && sc.kind === '2d' && sc.bg === true && sc.sim, 'a 2D simulation scene with an optional background');
   // what restarts the simulation, and what only changes how it looks
@@ -4841,7 +4856,7 @@ section('reaction-diffusion');
   lines.forEach((re, i) => ok(re.test(gc), `simulation line ${i + 1} is as the test models it`));
   ok(-1 + 4 * .2 + 4 * .05 === 0 || Math.abs(-1 + 4 * .2 + 4 * .05) < 1e-12, 'the Laplacian weights sum to zero');
   ok(!/texture\(uSim/.test(gc) && /texelFetch\(t, \(\(c \+ o\) % n \+ n\) % n, 0\)/.test(D.SIM_LIB) && /mix\(mix\(SIMAT\(ivec2\(0, 0\)\), SIMAT\(ivec2\(1, 0\)\), f\.x\), mix\(SIMAT\(ivec2\(0, 1\)\), SIMAT\(ivec2\(1, 1\)\), f\.x\), f\.y\)/.test(D.SIM_LIB), 'the state is read with filtering done in the shader (32-bit float state needn\'t be filterable), wrapping round');
-  ok(/uSimInit > \.5 \? simSeed\(c\) : simStep\(c\)/.test(D.SIM_MAIN), 'a pass either seeds or steps');
+  ok(/uSimInit > \.5 \? simSeed\(c\) : simStep\(c\)/.test(D.SIM_MAINS.cells), 'a pass either seeds or steps');
   // a CPU model of the step, on a small grid: a coral seed grows rather than dying out
   {
     const n = 48, A = new Float64Array(n * n).fill(1), B = new Float64Array(n * n);
@@ -4885,14 +4900,89 @@ section('reaction-diffusion');
     ok(S5.p.feed === to.p.feed && S5.p.kill === to.p.kill && S5.g.loop === 20, 'after halfway: the second preset\'s simulation');
   }
   // wiring
-  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simFBSet'), ctxReset = script.slice(script.indexOf('function forgetGLResources'), script.indexOf('function forgetGLResources') + 900);
+  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simBuffer') + fnSource('simFormats'), ctxReset = script.slice(script.indexOf('function forgetGLResources'), script.indexOf('function forgetGLResources') + 900);
   ok(/sc\.sim \? SIM_LIB : ''/.test(bs), 'simulation scenes get the state uniforms');
   ok(raw.indexOf('simPrepare(st, ph)') > 0 && raw.indexOf('simPrepare(st, ph)') < raw.indexOf('gl.useProgram') && /TEXTURE6\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.a\)/.test(raw) && /TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.b\)/.test(raw) && /f\('uSimMix', sim\.mix\)/.test(raw), 'the scene steps its simulation before drawing, then reads both runs and the blend');
-  ok(/let budget = recording \|\| VIEW \? Infinity : 400;/.test(prep) && /if\(!out\.ready\) requestDraw\(\);/.test(prep) && /gl\.bindFramebuffer\(gl\.FRAMEBUFFER, keepFB\);/.test(prep), 'live it catches up a few hundred steps a frame (and keeps drawing until it has); exports and stills are exact; the frame\'s target is restored');
-  ok(/if\(s\.done === warm\) simCopy\(s\.A\[s\.ac\], s\.snap\[0\]\);/.test(prep) && /if\(s\.done === warm \+ F\)\{ simCopy\(s\.A\[s\.ac\], s\.snap\[1\]\);/.test(prep) && /if\(pl\.a < s\.a\)\{ simCopy\(s\.snap\[1\], s\.A\[s\.ac\]\); s\.a = 0; \}/.test(prep) && /simCopy\(s\.snap\[0\], s\.B\[s\.bc\]\); s\.b = 0;/.test(prep), 'it keeps S0 and S1 from the head start; A restarts from S1, B from S0');
-  ok(/gl\.RGBA32F, w, h, 0, gl\.RGBA, gl\.FLOAT/.test(fbs) && /TEXTURE_MIN_FILTER, gl\.NEAREST/.test(fbs) && /if\(!simFloat32\)\{ ensureFBSet\(arr, 2, w, h\); return; \}/.test(fbs) && /checkFramebufferStatus\(gl\.FRAMEBUFFER\) !== gl\.FRAMEBUFFER_COMPLETE/.test(fbs), 'state in 32-bit floats (16-bit stores round toward zero on many GPUs and kill the finer patterns), falling back to the shared buffers');
-  ok(/SIMS\.length = 0; simFloat32 = null; for\(const k of Object\.keys\(simProgs\)\) delete simProgs\[k\];/.test(ctxReset), 'a lost GPU context forgets the simulations, their buffers\' format and programs');
+  ok(/const exact = recording \|\| simExact, cost = simStepCost\(s\);/.test(prep) && /let budget = exact \? Infinity : Math\.min\(simBudget\(sc\)\*\(VIEW \? \.5 : 1\), Math\.floor\(simWork\/cost\)\);/.test(prep) && /if\(!exact\) simWork = Math\.max\(0, simWork - \(allowed - budget\)\*cost\);/.test(prep) && /startsThisFrame = 0; simWork = SIM_FRAME_WORK;/.test(fnSource('tick')) && /const simBudget = sc => sc\.sim\.agents \? 150 : 400;/.test(script) && /if\(!out\.ready\)\{ simWaiting = true; requestDraw\(\); \}/.test(prep) && /gl\.bindFramebuffer\(gl\.FRAMEBUFFER, keepFB\);/.test(prep), 'live, in Overview and for stills it catches up a few hundred steps a frame (and keeps drawing until it has); exports and PNGs are exact; the frame\'s target is restored');
+  ok(/if\(s\.done === warm\) simSave\(s\.A, s\.snap\[0\]\);/.test(prep) && /if\(s\.done === warm \+ F\)\{ simSave\(s\.A, s\.snap\[1\]\);/.test(prep) && /if\(pl\.a < s\.a\)\{ simLoad\(s\.snap\[1\], s\.A\); s\.a = 0; \}/.test(prep) && /simLoad\(s\.snap\[0\], s\.B\); s\.b = 0;/.test(prep), 'it keeps S0 and S1 from the head start; A restarts from S1, B from S0');
+  ok(/simAdvance\(s, Ps, s\.A, false, s\.done\)/.test(prep) && /simAdvance\(s, Ps, s\.A, false, warm \+ F \+ s\.a\)/.test(prep) && /simAdvance\(s, Ps, s\.B, false, warm \+ s\.b\)/.test(prep), 'each step is numbered from the seed, so B retraces the head start\'s last F steps exactly (random numbers follow the number)');
+  ok(/run\.bufs\.forEach\(\(b, l\) => simCopy\(b\[run\.cur\], snap\[l\]\)\)/.test(script) && /run\.bufs\.forEach\(\(b, l\) => simCopy\(snap\[l\], b\[run\.cur\]\)\)/.test(script), 'snapshots keep every layer of the state');
+  ok(/simFmt = \{state: f \? F32 : U8, blend: f && gl\.getExtension\('EXT_float_blend'\) \? F32 : f \? F16 : U8\};/.test(fbs) && /TEXTURE_MIN_FILTER, gl\.NEAREST/.test(fbs) && /checkFramebufferStatus\(gl\.FRAMEBUFFER\) === gl\.FRAMEBUFFER_COMPLETE/.test(fbs) && /F\[kind\] = ifmt === gl\.RGBA32F \? \[gl\.RGBA16F, gl\.HALF_FLOAT\] : \[gl\.RGBA8, gl\.UNSIGNED_BYTE\];/.test(fbs), 'state in 32-bit floats (16-bit stores round toward zero on many GPUs and kill the finer patterns); a blended trail in 32-bit only where float blending is allowed; falling back a format at a time');
+  ok(/SIMS\.length = 0; simFmt = null; simVAO = null; for\(const k of Object\.keys\(simProgs\)\) delete simProgs\[k\];/.test(ctxReset), 'a lost GPU context forgets the simulations, their buffers\' format and programs');
   ok(/while\(SIMS\.length > SIM_MAX\) simFree\(SIMS\.pop\(\)\);/.test(fnSource('simFor')) && /const SIM_MAX = 8;/.test(script), 'at most eight simulations are kept (the six presets in Overview and the main view), the oldest freed');
+}
+
+section('slime mould');
+{
+  const c6 = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c6);
+  vm.runInContext(script.slice(0, cut) + morphKind + ';globalThis.D = {SCENES, BANKS, MOTION_BANKS, tgtInfo, stateFromEntry, simAgentSide, simLayers, simStepCost, simBudget, SIM_FRAME_WORK, SIM_DEPOSIT_VS, SIM_MAINS, SIM_UNIFORMS, simPasses: typeof simPasses === "function" ? simPasses : null};', c6);
+  const D = c6.D, sc = D.SCENES.slimeMould, gc = sc.glsl.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true && sc.sim && sc.sim.agents === true, 'a 2D agent simulation with an optional background');
+  // what restarts it
+  const keys = sc.sim.keys, cpu = sc.sim.cpu, look = ['exposure', 'contrast', 'colorBy', 'colSpan', 'offset', 'flow'];
+  ok(['sensorAngle', 'sensorDist', 'turnAngle', 'stepSize', 'wander', 'deposit', 'decay', 'diffuse', 'agents', 'seedShape', 'seedSize', 'grid', 'speed', 'warm', 'xfade'].every(k => keys.includes(k)) && sc.params.every(p => keys.includes(p[0]) || look.includes(p[0])), 'the agents\' behaviour, the trail, the start and the step counts restart it; colour and shading don\'t');
+  ok(JSON.stringify(cpu) === JSON.stringify(['agents', 'grid', 'speed', 'warm', 'xfade']) && cpu.every(k => !new RegExp('u_' + k + '\\b').test(gc)) && keys.filter(k => !cpu.includes(k)).every(k => new RegExp('u_' + k + '\\b').test(gc)), 'how many agents, the grid and the step counts are read by the page; every other control by the shader');
+  ok(/: everywhere · disc · ring · burst$/.test(P('seedShape')[1]) && /: density · orientation$/.test(P('colorBy')[1]) && P('agents')[6] === 'int', 'start buttons; colour by density or by the lines\' orientation; agents in whole thousands');
+  // agents and buffers
+  ok(D.simAgentSide({p: {agents: 150}}) === 388 && D.simAgentSide({p: {agents: 8}}) === 90 && D.simAgentSide({p: {agents: 1e9}}) === 1024 && D.simAgentSide({p: {agents: -5}}) === 32, 'agents fill a square texture: its side covers the count asked for (within 8…1024)');
+  const st = D.stateFromEntry(D.BANKS.slimeMould[0], 0), L = D.simLayers(st, 270, 480), Lr = D.simLayers(D.stateFromEntry(D.BANKS.reactDiff[0], 0), 144, 256);
+  ok(L.length === 2 && L[0].w === 388 && L[0].h === 388 && L[0].kind === 'state' && L[1].w === 270 && L[1].h === 480 && L[1].kind === 'blend', 'its state: the agents (full precision), then the trail on the grid (drawn into with blending)');
+  ok(Lr.length === 1 && Lr[0].w === 144 && Lr[0].kind === 'state', 'reaction-diffusion\'s state is just its grid');
+  ok(D.simStepCost({w: 270, h: 480, agents: true, layers: L}) === 270 * 480 + 2 * 388 * 388 && D.simStepCost({w: 144, h: 256, agents: false, layers: Lr}) === 144 * 256, 'a step costs its grid, plus a move and a deposit per agent');
+  ok(D.simBudget(sc) === 150 && D.simBudget(D.SCENES.reactDiff) === 400 && D.SIM_FRAME_WORK >= 270 * 480 + 2 * 388 * 388, 'agent steps are three passes, so fewer a frame; one frame\'s shared work fits at least one step of the default');
+  // the passes
+  ok(/uSimInit > \.5 \? agentSeed\(c\) : agentStep\(c\)/.test(D.SIM_MAINS.agent) && /uSimInit > \.5 \? vec4\(0\.\) : trailStep\(c\)/.test(D.SIM_MAINS.trail) && /in vec2 vDir;\s*void main\(\)\{ fragColor = agentDeposit\(vDir\); \}/.test(D.SIM_MAINS.deposit), 'three passes: the agents seed or move, the trail starts empty or spreads, each agent deposits');
+  ok(/ivec2\(gl_VertexID % n, gl_VertexID \/ n\)/.test(D.SIM_DEPOSIT_VS) && /gl_Position = vec4\(\(floor\(ag\.xy\) \+ \.5\)\/uSimSize\*2\. - 1\., 0\., 1\.\);/.test(D.SIM_DEPOSIT_VS) && /gl_PointSize = 1\.;/.test(D.SIM_DEPOSIT_VS) && /uniform highp sampler2D uSimA;/.test(D.SIM_DEPOSIT_VS), 'one point per agent, found by its vertex number, in the cell where it is');
+  ok(D.SIM_UNIFORMS.includes('uSimAgents') && D.SIM_UNIFORMS.includes('uSimStep'), 'the passes know the agents\' texture size and the step number');
+  const adv = fnSource('simAdvance');
+  ok(/gl\.bindVertexArray\(simVAO \|\| \(simVAO = gl\.createVertexArray\(\)\)\);/.test(adv) && /gl\.enable\(gl\.BLEND\); gl\.blendEquation\(gl\.FUNC_ADD\); gl\.blendFunc\(gl\.ONE, gl\.ONE\);/.test(adv) && /gl\.drawArrays\(gl\.POINTS, 0, N\);/.test(adv) && /gl\.disable\(gl\.BLEND\); bindQuad\(\);/.test(adv), 'deposits add up (blending on just for them), drawn with an empty vertex array, then the quad\'s is restored');
+  ok(adv.indexOf('Ps.agent') < adv.indexOf('Ps.trail') && adv.indexOf('Ps.trail') < adv.indexOf('Ps.deposit') && /simDraw\(Ps\.agent, ag\[o\], init \? null : ag\[c\]\.tex, init \? null : tr\[c\]\.tex, init, n\);/.test(adv), 'a step: agents move reading the last trail, then the trail spreads, then the moved agents deposit on it');
+  // the shader lines
+  const lines = [
+    /float smRand\(ivec2 c, float salt\)\{ return hash12\(vec2\(c\) \+ 97\.3\*fract\(vec2\(\.7548776, \.5698403\)\*\(uSimStep \+ salt\)\)\); \}/,
+    /float smSense\(vec2 pos, float a\)\{ return simTex\(uSimB, \(pos \+ u_sensorDist\*vec2\(cos\(a\), sin\(a\)\)\)\/uSimSize\)\.r; \}/,
+    /float f = smSense\(pos, a\), l = smSense\(pos, a \+ u_sensorAngle\), r = smSense\(pos, a - u_sensorAngle\);/,
+    /if\(f >= l && f >= r\)\{\}\s*else if\(f < l && f < r\) a \+= smRand\(c, 0\.\) < \.5 \? ta : -ta;\s*else a \+= l > r \? ta : -ta;/,
+    /a \+= \(smRand\(c, \.5\) - \.5\)\*u_wander;\s*pos \+= u_stepSize\*vec2\(cos\(a\), sin\(a\)\);\s*return vec4\(mod\(pos, uSimSize\), mod\(a, TAU\), 1\.\);/,
+    /return mix\(smAt\(c\), b\/9\., u_diffuse\)\*\(1\. - u_decay\);/,
+    /vec4 agentDeposit\(vec2 d\)\{ return u_deposit\*vec4\(1\., d\.x\*d\.x - d\.y\*d\.y, 2\.\*d\.x\*d\.y, 0\.\); \}/,
+    /float v = 1\. - exp\(-s\.r\*u_exposure\*\.02\), cover = pow\(v, u_contrast\);/,
+    /float key = floor\(u_colorBy \+ \.5\) < \.5 \? v : atan\(s\.b, s\.g\)\/TAU \+ \.5;/,
+  ];
+  lines.forEach((re, i) => ok(re.test(gc), `slime line ${i + 1} is as the test models it`));
+  // the turn rule and the orientation, modelled
+  {
+    const turn = (f, l, r, x, ta) => f >= l && f >= r ? 0 : f < l && f < r ? (x < .5 ? ta : -ta) : (l > r ? ta : -ta);
+    ok(turn(3, 1, 2, .9, .5) === 0 && turn(0, 0, 0, .1, .5) === 0 && turn(1, 2, 0, .9, .5) === .5 && turn(1, 0, 2, .1, .5) === -.5 && turn(0, 1, 2, .1, .5) === .5 && turn(0, 1, 2, .9, .5) === -.5, 'straight on when ahead is strongest (or all empty), toward a stronger side, either way when both beat ahead');
+    const dep = a => [Math.cos(a) ** 2 - Math.sin(a) ** 2, 2 * Math.cos(a) * Math.sin(a)];
+    const d1 = dep(.3), d2 = dep(.3 + Math.PI), d3 = dep(.3 + Math.PI / 2);
+    ok(Math.abs(d1[0] - d2[0]) < 1e-12 && Math.abs(d1[1] - d2[1]) < 1e-12 && Math.abs(d1[0] + d3[0]) < 1e-12, 'orientation as a doubled angle: walking a line either way adds the same; across it, the opposite');
+  }
+  const seed = gc.slice(gc.indexOf('vec4 agentSeed'), gc.indexOf('vec4 agentStep'));
+  ok(/if\(sh < \.5\) pos = h\.xy\*uSimSize;/.test(seed) && /else if\(sh < 2\.5\)\{ pos = mid \+ R\*vec2\(cos\(t\), sin\(t\)\); a = t \+ PI; \}/.test(seed) && /else \{ pos = mid \+ \.15\*R\*sqrt\(h\.x\)\*vec2\(cos\(t\), sin\(t\)\); a = t; \}/.test(seed) && /hash33\(hash33\(vec3\(vec2\(c\)\*\.7071 \+ \.31, 17\.9\)\)\*413\.7 \+ 2\.3\)/.test(seed), 'starts: anywhere; a disc; a ring facing in; a burst facing out (each agent from a twice-hashed seed)');
+  // presets and motion
+  const bank = D.BANKS.slimeMould;
+  ok(bank.length === 6 && bank.map(e => e.name).join() === 'Slime network,Cells,Rivers,Fine lace,Spreading disc,Orientation', 'six presets: network, cells, rivers, fine lace, a spreading disc, orientation colours');
+  ok(bank.every(e => Object.entries(e.p).every(([id, v]) => { const d = P(id); return d && v >= d[2] && v <= d[3]; })), 'every preset value is within its control\'s range');
+  ok(sc.params.every(p => bank[0].p[p[0]] === p[5]), 'the controls start where the Slime network preset has them');
+  ok(bank[0].p.decay >= .2 && Math.abs(bank[0].p.sensorAngle - bank[0].p.turnAngle) < 1e-9 && bank[0].p.wander >= .2, 'the network: a quick fade, sensors and turns at the same angle, some wander (slow fades coarsen into a few highways)');
+  ok(bank[4].p.seedShape === 1 && bank[4].p.warm <= 100 && bank[5].p.colorBy === 1, 'the spreading disc grows during the loop (a short head start); orientation colours by direction');
+  ok(D.MOTION_BANKS.slimeMould.length === 6 && D.MOTION_BANKS.slimeMould.every(s => s.mods.length && s.mods.every(m => !(m.tgt.startsWith('p.') && keys.includes(m.tgt.slice(2))))), 'six motion sets, none moving a simulation control');
+  ok(['sensorAngle', 'decay', 'agents'].every(k => D.tgtInfo('slimeMould', 'p.' + k) === null) && D.tgtInfo('slimeMould', 'p.exposure') !== null, 'simulation controls aren\'t offered as motion targets; shading ones are');
+  // wiring: formats, background compile, stills that wait, exact PNGs
+  const fm = fnSource('simFormats');
+  ok(/blend: f && gl\.getExtension\('EXT_float_blend'\) \? F32 : f \? F16 : U8/.test(fm), 'a trail is 32-bit only where float blending is allowed, else 16-bit');
+  ok(/sim: SCENES\[id\]\.sim && !simProgs\[id\] \? simStart\(id\) : null/.test(fnSource('startProgram')) && /simCompiled\(P\.sim, pscExt\)/.test(fnSource('pollPrograms')) && /const simErr = P\.sim \? simFinish\(id, P\.sim\) : '';/.test(fnSource('finishProgram')), 'a simulation\'s passes compile in the background with its scene, which is ready only when they all are');
+  ok(/return Object\.assign\(\{pass, vsrc, fsrc\}, beginProgram\(vsrc, fsrc\)\);/.test(fnSource('simStart')), 'passes start compiling through the shared helper');
+  const rt = fnSource('renderThumb'), ps = fnSource('presetStill'), ov = fnSource('drawOverview');
+  ok(/simWaiting = false;/.test(rt) && /if\(simWaiting\) return null;/.test(rt), 'a still isn\'t taken while a simulation is still catching up');
+  ok(/stillStates\[key\] \|\| \(stillStates\[key\] = /.test(ps) && /if\(simWaiting\) return;\s*delete stillStates\[key\]; simDrop\(st\);/.test(ps), 'a preset still keeps its state between goes, and frees its simulation once taken');
+  ok(/if\(simWaiting\) return true;/.test(fnSource('thumbStep')) && /if\(simWaiting\) return true;/.test(fnSource('layerThumbStep')), 'list and layer stills wait the same way');
+  ok(/if\(!simWaiting\)\{/.test(ov), 'Overview takes no stills from a simulation still catching up');
+  ok(/simExact = true;/.test(fnSource('savePNG')) && /finally \{ simExact = false; \}/.test(fnSource('savePNG')), 'a saved PNG steps its simulation all the way first');
+  ok(/function simDrop\(st\)\{ const k = SIMS\.findIndex\(x => x\.st === st\); if\(k >= 0\)\{ simFree\(SIMS\[k\]\); SIMS\.splice\(k, 1\); \} \}/.test(script), 'dropping a simulation frees its buffers');
+  ok(/const SIM_DEPOSIT_VS/.test(script) && /simFmt = null; simVAO = null;/.test(script), 'a lost context forgets the formats and the empty vertex array');
 }
 
 /* 75. stage (#198) */

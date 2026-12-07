@@ -4213,6 +4213,70 @@ vec3 image(vec2 p){
   return mix(background(gl_FragCoord.xy/uRes), col, cover);
 }`
 },
+slimeMould: {
+  name:'Slime mould', kind:'2d', bg:true,
+  // the simulation (09e-sim.js) restarts when one of these changes; the rest only change how it's shown
+  sim:{agents:true, keys:['sensorAngle', 'sensorDist', 'turnAngle', 'stepSize', 'wander', 'deposit', 'decay', 'diffuse', 'agents', 'seedShape', 'seedSize', 'grid', 'speed', 'warm', 'xfade'],
+    cpu:['agents', 'grid', 'speed', 'warm', 'xfade']},   // cpu: read by the page (how many agents, grid size and step counts), not the shader
+  params:[
+    ['sensorAngle','Sensor angle (radians)',.05,1.6,.01,.785], ['sensorDist','Sensor distance (cells)',1,40,.5,9], ['turnAngle','Turn angle (radians)',.02,1.6,.01,.785],
+    ['stepSize','Step (cells)',.2,4,.05,1], ['wander','Wander',0,1,.01,.4],
+    ['deposit','Trail deposit',.05,5,.05,1], ['decay','Trail fade (per step)',.005,.6,.005,.3], ['diffuse','Trail spread',0,1,.01,.3],
+    ['agents','Agents (thousands)',8,400,1,150,I], ['seedShape','Start: everywhere · disc · ring · burst',0,3,1,0,I], ['seedSize','Start size',.05,.5,.01,.3],
+    ['grid','Grid (cells per frame height)',128,900,1,480,I], ['speed','Speed (steps / second)',10,240,1,60], ['warm','Head start (steps before the loop)',0,6000,10,600],
+    ['xfade','Loop blend (share of the loop)',.05,.5,.01,.25],
+    ['exposure','Exposure',.1,20,.05,2.5], ['contrast','Contrast',.3,3,.01,1], ['colorBy','Colour: density · orientation',0,1,1,0,I],
+    ['colSpan','Colour span (palette)',0,4,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{sensorAngle:'Shape', sensorDist:'Shape', turnAngle:'Shape', stepSize:'Shape', wander:'Shape', deposit:'Shape', decay:'Shape', diffuse:'Shape',
+    agents:'Layout', seedShape:'Layout', seedSize:'Layout', grid:'Details', speed:'Animation', warm:'Animation', xfade:'Animation',
+    exposure:'Colour & shading', contrast:'Colour & shading'},
+  glsl: `
+// Slime mould (physarum): many agents roam a trail map. Each senses the trail ahead, ahead-left and
+// ahead-right, turns toward the strongest, steps forward and adds to the trail where it lands; the trail
+// spreads and fades. Networks of veins form, thicken and keep re-routing. The agents (x, y, heading, in
+// grid cells) and the trail live in float buffers (09e-sim.js); image() shows the trail through the
+// palette, by density or by the orientation of the lines.
+float smRand(ivec2 c, float salt){ return hash12(vec2(c) + 97.3*fract(vec2(.7548776, .5698403)*(uSimStep + salt))); }   // new each step
+float smSense(vec2 pos, float a){ return simTex(uSimB, (pos + u_sensorDist*vec2(cos(a), sin(a)))/uSimSize).r; }
+vec4 agentSeed(ivec2 c){
+  vec3 h = hash33(hash33(vec3(vec2(c)*.7071 + .31, 17.9))*413.7 + 2.3);
+  vec2 mid = .5*uSimSize; float R = u_seedSize*uSimSize.y, sh = floor(u_seedShape + .5), t = h.y*TAU, a = h.z*TAU;
+  vec2 pos;
+  if(sh < .5) pos = h.xy*uSimSize;                                            // everywhere, any heading
+  else if(sh < 1.5) pos = mid + R*sqrt(h.x)*vec2(cos(t), sin(t));              // a disc
+  else if(sh < 2.5){ pos = mid + R*vec2(cos(t), sin(t)); a = t + PI; }          // a ring, facing in
+  else { pos = mid + .15*R*sqrt(h.x)*vec2(cos(t), sin(t)); a = t; }             // a burst, facing out
+  return vec4(mod(pos, uSimSize), a, 1.);
+}
+vec4 agentStep(ivec2 c){
+  vec4 ag = texelFetch(uSimA, c, 0);
+  vec2 pos = ag.xy; float a = ag.z, ta = u_turnAngle;
+  float f = smSense(pos, a), l = smSense(pos, a + u_sensorAngle), r = smSense(pos, a - u_sensorAngle);
+  if(f >= l && f >= r){}                                     // straight on
+  else if(f < l && f < r) a += smRand(c, 0.) < .5 ? ta : -ta;  // both sides beat ahead: either way
+  else a += l > r ? ta : -ta;                                // toward the stronger side
+  a += (smRand(c, .5) - .5)*u_wander;
+  pos += u_stepSize*vec2(cos(a), sin(a));
+  return vec4(mod(pos, uSimSize), mod(a, TAU), 1.);
+}
+vec4 smAt(ivec2 c){ ivec2 n = ivec2(uSimSize); return texelFetch(uSimA, (c % n + n) % n, 0); }
+vec4 trailStep(ivec2 c){
+  vec4 b = vec4(0.);
+  for(int y = -1; y <= 1; y++) for(int x = -1; x <= 1; x++) b += smAt(c + ivec2(x, y));
+  return mix(smAt(c), b/9., u_diffuse)*(1. - u_decay);
+}
+// the amount, and the line's orientation as a doubled angle (so paths walked both ways don't cancel)
+vec4 agentDeposit(vec2 d){ return u_deposit*vec4(1., d.x*d.x - d.y*d.y, 2.*d.x*d.y, 0.); }
+vec3 image(vec2 p){
+  vec2 uv = vec2(p.x*uSimSize.y/uSimSize.x, p.y)*.5 + .5;   // the grid fills the frame (and wraps beyond it)
+  vec4 s = mix(simTex(uSimA, uv), simTex(uSimB, uv), uSimMix);
+  float v = 1. - exp(-s.r*u_exposure*.02), cover = pow(v, u_contrast);
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float key = floor(u_colorBy + .5) < .5 ? v : atan(s.b, s.g)/TAU + .5;
+  return mix(background(gl_FragCoord.xy/uRes), pal(off + key*u_colSpan), cover);
+}`
+},
 cymatics: {
   name:'Cymatics plate', kind:'2d', bg:true,
   params:[

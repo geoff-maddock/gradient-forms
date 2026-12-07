@@ -28,12 +28,15 @@ function storeThumb(sc, src, sx, sy, sw, sh){
   if(el) el.style.backgroundImage = `url(${d})`;
 }
 // draw a state square into the canvas corner and read the middle back
+// (null while a simulation is still catching up: the caller keeps the same state and tries again next time)
 function renderThumb(st){
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  VIEW = [THUMB_W, THUMB_W];
+  VIEW = [THUMB_W, THUMB_W]; simWaiting = false;
   try{ drawScene(st, .2, 0); } finally { VIEW = null; }
+  if(simWaiting) return null;
   return thumbData(canvas, 0, canvas.height - THUMB_W, THUMB_W, THUMB_W);
 }
+const hide = (o, k, v) => Object.defineProperty(o, k, {value: v, writable: true, configurable: true});   // not enumerable: never saved or copied
 /* Layer rows (#58): a still of each layer as it is now (its own preset, palette, linked colours,
    words), redrawn whenever the layer changes. Effect layers have nothing of their own to show. */
 const layerThumbKey = l => { const pal = linkedPal(l) || l.st.pal; return JSON.stringify(Object.assign({}, l.st, {pal, mo: null})); };
@@ -44,9 +47,12 @@ function layerThumbStep(){
     if(isFx(l.st.scene)) continue;
     const key = layerThumbKey(l);
     if(l._thumbKey === key || programState(l.st.scene) !== 'ready') continue;
-    const d = renderThumb(Object.assign({}, l.st, {pal: linkedPal(l) || l.st.pal, aspect: 1}));
-    Object.defineProperty(l, '_thumbKey', {value: key, writable: true, configurable: true});   // not enumerable: never saved or copied
-    Object.defineProperty(l, '_thumb', {value: d, writable: true, configurable: true});
+    if(!l._thumbSt || l._thumbStKey !== key){ hide(l, '_thumbSt', Object.assign({}, l.st, {pal: linkedPal(l) || l.st.pal, aspect: 1})); hide(l, '_thumbStKey', key); }
+    const d = renderThumb(l._thumbSt);
+    if(simWaiting) return true;   // a simulation catching up: the same state next time
+    simDrop(l._thumbSt);
+    hide(l, '_thumbKey', key);
+    hide(l, '_thumb', d);
     const el = document.querySelector(`.lyr[data-i="${LAYERS.indexOf(l)}"] .lthumb`);
     if(el && d) el.style.backgroundImage = `url(${d})`;
     return true;
@@ -54,11 +60,13 @@ function layerThumbStep(){
   return false;
 }
 /* Preset stills (#74): the current visualizer's preset buttons first, then the favourites in the list */
+const stillStates = {};   // a still's state, kept until it's made (a simulation takes a few goes to catch up)
 function presetStill(sc, i, e, key){
-  const st = stateFromEntry(e, i);
-  st.aspect = 1; st.mo = null;
+  const st = stillStates[key] || (stillStates[key] = Object.assign(stateFromEntry(e, i), {aspect: 1, mo: null}));
   if(SCENES[sc].image && S && S.scene === sc) st.img = S.img || '';   // a picture visualizer shows your picture
   const d = renderThumb(st);
+  if(simWaiting) return;
+  delete stillStates[key]; simDrop(st);
   if(!d) return;
   PTHUMBS[key] = d;
   const b = document.querySelector(`#bank button[data-i="${i}"] .pth`);
@@ -99,6 +107,8 @@ function thumbStep(now){
   const st = thumbStates[sc] || (thumbStates[sc] = stateFromEntry(BANKS[sc][0], 0));
   st.aspect = 1;   // square, then the middle is cropped out: the subject fills more of the small tile
   const d = renderThumb(st);
+  if(simWaiting) return true;   // a simulation catching up: the same state next time
+  simDrop(st);
   if(d){ THUMBS[sc] = d; const el = document.querySelector(`#presets li[data-sc="${sc}"] .thumb`); if(el) el.style.backgroundImage = `url(${d})`; }
   return true;
 }
