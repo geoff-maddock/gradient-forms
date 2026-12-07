@@ -67,6 +67,27 @@
   .seqMeta{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:11px}
   .seqMeta span{min-width:0}
   .seqMeta button{flex:none}
+  /* Stage (#198): slots with a still to click, its key in the corner */
+  .stgTop{margin-bottom:4px}
+  #stgMode.on{background:var(--accent);color:#000}
+  .stgList{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+  .stgSlot{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px;align-items:start;border:1px solid var(--line);border-radius:6px;padding:4px;background:#15171c}
+  .stgSlot.on{border-color:#6a7fc0;background:#1d2233}
+  .stgSlot.wait{border-style:dashed;border-color:#6a7fc0}
+  .stgSlot.drop{outline:2px dashed var(--accent);outline-offset:1px}
+  .stgFire{position:relative;width:76px;height:43px;padding:0;border-radius:4px;overflow:hidden;cursor:pointer;background:#0b0c0f}
+  .stgTh{position:absolute;inset:0;background:#0b0c0f center/cover no-repeat}
+  .stgNo{position:absolute;left:3px;top:2px;font-size:10px;line-height:13px;padding:0 3px;border-radius:3px;background:rgba(0,0,0,.65);color:#fff;font-weight:600}
+  .stgFire.midiOn::after{position:absolute;right:2px;bottom:2px;margin:0}
+  .stgBody{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .stgName{width:100%;min-width:0;font-size:12px;padding:2px 4px;background:none;border:1px solid transparent;border-radius:4px;color:var(--text)}
+  .stgName:hover,.stgName:focus{border-color:var(--line);background:#0f1115}
+  .stgCtl{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--muted)}
+  .stgCtl select{padding:2px 3px;font-size:11px;min-width:0;flex:1}
+  .stgCtl input{width:48px;padding:2px 3px;font-size:11px}
+  .stgAct{display:flex;gap:3px}
+  .stgAct button{padding:0 6px;line-height:18px;font-size:12px}
+  .stgAct button[data-a="upd"]{margin-right:auto}
   .seqLoops{display:flex;align-items:center;gap:2px;color:var(--muted);font:11px ui-monospace,monospace}
   .seqLoops input{width:100%;min-width:0;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:2px;font:11px ui-monospace,monospace}
   .audioRow{margin:2px 0 6px}
@@ -232,6 +253,11 @@ body.live #left, body.live #panel, body.live #transport{display:none}
 body.live #app{grid-template-columns:1fr;grid-template-rows:1fr;height:100vh;overflow:hidden;background:#000}
 body.live #stage{padding:0;background:#000;cursor:none}
 #liveBtn.on{background:var(--accent);color:#000}
+/* stage mode's hint over the picture: a page element, so never in an export or the output window */
+#stgHint{position:absolute;left:12px;top:10px;z-index:4;display:flex;gap:10px;align-items:center;max-width:calc(100% - 24px);padding:4px 9px;border-radius:6px;background:rgba(12,13,17,.8);border:1px solid #6a7fc0;color:#fff;font-size:11px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stgHint[hidden],body.live #stgHint{display:none}
+#stgHint span{color:var(--muted)}
+#stgHint kbd{font-size:10px}
 .learnSel{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 /* a control's right-click menu and MIDI badges (#75) */
 #ctlMenu{position:fixed;z-index:60;min-width:170px}

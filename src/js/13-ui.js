@@ -78,8 +78,8 @@ function sliderRow(def, obj, onChange){
   return row;
 }
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
-const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live'], ['flyer', 'Flyer']];
-const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Live': 'live', 'Transitions': 'live'};
+const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['stage', 'Stage'], ['live', 'Live'], ['flyer', 'Flyer']];
+const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'stage', 'Live': 'live', 'Transitions': 'live'};
 const tabOf = title => TAB_OF[title] || 'look';
 const curTab = () => PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';
 function setTab(t){
@@ -92,6 +92,7 @@ function setTab(t){
 function tabBadge(t){
   if(t === 'layers') return LAYERS.length > 1 ? String(LAYERS.length) : '';
   if(t === 'sequence') return SEQ.steps.length ? String(SEQ.steps.length) + (seqPlay ? ' ▶' : '') : '';
+  if(t === 'stage') return STAGE.slots.length || stageMode ? String(STAGE.slots.length) + (stageMode ? ' ●' : '') : '';
   if(t === 'live') return liveOn || (outWin && !outWin.closed) || midiState === 'on' || SETTINGS.morph ? '●' : '';
   return '';
 }
@@ -276,6 +277,7 @@ function buildPanel(){
   buildFlyerSection();
   buildLayersSection();
   buildSequenceSection();
+  buildStageSection();
   buildBankSection();
   buildMotionSection();
   if(sc.text) buildTextSection();

@@ -299,7 +299,7 @@ function tick(now){
   const rawDt = (now - lastNow)/1000, dt = Math.min(.1, rawDt); lastNow = now;
   let drew = false;
   stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
-  if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev) seqOnLoop(); }   // loop wrapped: the sequencer may move on
+  if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
   if(!recording && glReady()){
     startsThisFrame = 0;
     pollPrograms();

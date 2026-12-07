@@ -85,6 +85,7 @@ function thumbStep(now){
   const list = document.getElementById('presets');
   if(canvas.width < THUMB_W || canvas.height < THUMB_W) return false;
   if(layerThumbStep()){ thumbAt = now; return true; }   // the layer rows first: they show what you're editing
+  if(stageThumbStep()){ thumbAt = now; return true; }   // stage slots that came without a still (14c-stage.js)
   if(presetThumbStep()){ thumbAt = now; return true; }  // then the presets you can pick from
   if(!list || !list.offsetParent) return false;
   const todo = PICK_ORDER().filter(sc => !THUMBS[sc] && !progFailed[sc]);
