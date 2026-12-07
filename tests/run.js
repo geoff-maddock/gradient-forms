@@ -2870,7 +2870,7 @@ section('arcade portal');
   const st = R.SCENE_DEFS.find(s => s.name === 'Arcade portal'), L = st && st.layers, look = l => (R.BANKS[l.vis][l.preset] || {}).name;
   ok(L && L.map(l => l.vis).join() === 'gradField,lines,portal,sigil,arcadeConsole,glyphs,fxRgb,texture', 'Arcade portal stacks the temple kit, back to front (the portal and console are already mirrored, so no kaleidoscope)');
   ok(L.map(look).join() === 'Radial pulse,Checker corridor,Red temple,White totem,Clear console,Chip wall,RGB fringe,Film', 'each layer uses the intended look');
-  ok(/\['Poster kits', \['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall'\]\]/.test(script), 'the poster kits (Altar totem, Arcade portal, Pop-surreal tableau, Psychedelic collage, Gallery wall) share a group');
+  ok(/\['Poster kits', \['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room'\]\]/.test(script), 'the poster kits (Altar totem, Arcade portal, Pop-surreal tableau, Psychedelic collage, Gallery wall, Molten room) share a group');
   // square: the scene carries a frame shape from the frame menu, and loading it switches to it
   ok(st.aspect === 1 && html.includes('<option value="1">1:1</option>'), 'the scene is square, one of the frame menu\'s shapes');
   ok(/if\(e\.aspect && S\)\{ S\.aspect = e\.aspect;[^}]*aspectSel\.value = String\(e\.aspect\)/.test(fnSource('loadScene')) && fnSource('loadScene').indexOf('S.aspect = e.aspect') < fnSource('loadScene').indexOf('setLayers('), 'loading a scene with an aspect sets the frame (and its menu) before the layers are built');
@@ -2899,7 +2899,7 @@ section('scene search');
   ok(find('ARCADE Portal').join() === 'Arcade portal', 'every word must match, in any case');
   const sg = find('sigil');
   ok(sg.slice(0, 2).join() === 'Sigil on gradient,Whirlpool sigil' && sg.includes('Altar totem') && sg.includes('Arcade portal'), 'scenes named for the word come first, then scenes that stack a visualizer of that name');
-  ok(find('poster kits').join() === 'Altar totem,Arcade portal,Pop-surreal tableau,Psychedelic collage,Gallery wall' && find('poster').includes('Thermal bloom') && find('kits console').join() === 'Arcade portal', 'a scene\'s group counts too, and words may match across name, group and visualizers');
+  ok(find('poster kits').join() === 'Altar totem,Arcade portal,Pop-surreal tableau,Psychedelic collage,Gallery wall,Molten room' && find('poster').includes('Thermal bloom') && find('kits console').join() === 'Arcade portal', 'a scene\'s group counts too, and words may match across name, group and visualizers');
   ok(find('zzqx').length === 0, 'no match, no scenes');
   const hit = R.sceneMatches('portal', defs, groups(null, ['Arcade portal'])).find(h => defs[h.i] && defs[h.i].name === 'Arcade portal');
   ok(hit && hit.group === 'Poster kits', 'a starter shows its own group, not Favourites');
@@ -4227,6 +4227,50 @@ section('gallery wall');
   const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []), list = R.sceneMatches('gallery', defs, G);
   ok(list.length === 1 && defs[list[0].i].name === 'Gallery wall' && list[0].group === 'Poster kits', 'searching "gallery" finds it, in Poster kits');
   ok(R.sceneMatches('carved glitter', defs, G).some(h => defs[h.i].name === 'Gallery wall'), 'searching the visualizers it stacks finds it');
+}
+
+section('molten room');
+{
+  // the molten sculpture on a red floor, in front of a low wall of cartoon stones, under a cave mural
+  const st = R.SCENE_DEFS.find(s => s.name === 'Molten room'), L = st && st.layers, bank = l => R.BANKS[l.vis][l.preset];
+  const val = (l, k) => l.p && k in l.p ? l.p[k] : bank(l).p[k], ground = l => l.bg ? l.bg.mode : bank(l).bg.mode;
+  ok(L && L.map(l => l.vis).join() === 'dripCurtain,voronoi,flora,molten', 'mural → stones → fronds → sculpture, back to front');
+  ok(st.aspect === .8, 'it opens in a 4:5 poster frame');
+  ok(L.every(l => bank(l)), 'every layer names a preset that exists');
+  for (const l of L) for (const k of Object.keys(l.p || {})) {
+    const d = R.SCENES[l.vis].params.find(d => d[0] === k);
+    ok(d && l.p[k] >= d[2] && l.p[k] <= d[3], `${l.vis}.${k} = ${l.p[k]} is a real control, in range`);
+  }
+  ok(L.every(l => (l.blend || 0) === 0 && (l.key || 0) === 0), 'every layer is Normal with no key');
+  const [mural, stones, fronds, sculpt] = L;
+  // the cave mural: painted streaks with glowing drips, opaque, with fronds hanging over it
+  ok(ground(mural) !== 2 && val(mural, 'cover') > .5 && val(mural, 'runs') > 0 && val(mural, 'glow') > 0, 'the mural is an opaque curtain of streaks with glowing drips');
+  ok(val(fronds, 'kind') === 1 && val(fronds, 'place') === 2 && ground(fronds) === 2, 'fronds hang from the top on a clear ground');
+  // the sculpture: on a red floor, its own background clear so the room shows behind it
+  const sp = k => val(sculpt, k), sg = bank(sculpt).g, pal = bank(sculpt).pal.stops;
+  ok(ground(sculpt) === 2, 'the sculpture has a clear background');
+  const S6 = pal[Math.round(sp('floorPos') * pal.length) % pal.length], rgb = [1, 3, 5].map(i => parseInt(S6.slice(i, i + 2), 16));
+  ok(sp('floor') === 1 && rgb[0] > 150 && rgb[0] > 2 * rgb[1] && rgb[0] > 2 * rgb[2], `it stands on a red floor (${S6})`);
+  // where the floor fades out: shaded floor goes from opaque to clear between 3.5 and 8 units out (the shader's smoothstep)
+  const cam = R.SCENES.molten.cam, e = sg.elev, dist = cam.dist / (sg.zoom || 1), Tg = cam.target;
+  ok(/smoothstep\(3\.5, 8\., length\(p\.xz\)\)/.test(script), 'the molten floor fades into the background between 3.5 and 8 units out');
+  const sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  const nrm = a => { const l = Math.hypot(...a); return a.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const ro = [Tg[0], Tg[1] + dist * Math.sin(e), Tg[2] + dist * Math.cos(e)], ww = nrm(sub(Tg, ro)), uu = nrm(cross(ww, [0, 1, 0])), vv = cross(uu, ww);
+  const yAt = z => { const v = sub([0, -sp('size'), z], ro); return cam.fov * dot(v, vv) / dot(v, ww); };
+  const near = yAt(-3.5), far = yAt(-8);
+  // the stones: a band whose foot is under the opaque floor and whose top is above where the floor has gone
+  ok(val(stones, 'style') === 5, 'the wall is cartoon stones');
+  ok(stones.mask === 3 && !stones.mInv, 'the stones are a band across the frame');
+  const lo = stones.mPos - stones.mSize / 2, hi = stones.mPos + stones.mSize / 2;
+  ok(lo < near, `the foot of the stones (${lo.toFixed(2)}) is under the opaque floor (up to ${near.toFixed(2)}), so no mural shows between them`);
+  ok(hi > far + .1, `the top of the stones (${hi.toFixed(2)}) is well above where the floor has faded out (${far.toFixed(2)})`);
+  ok(hi < .6, 'and leaves the top of the frame to the mural');
+  ok(val(stones, 'scale') * stones.mSize / 2 >= 2.5, 'the stones are small enough that a few rows fill the band');
+  // where it's listed
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []), list = R.sceneMatches('molten room', defs, G);
+  ok(list.length >= 1 && defs[list[0].i].name === 'Molten room' && list[0].group === 'Poster kits', 'searching "molten room" finds it first, in Poster kits');
+  ok(R.sceneMatches('drip flora voronoi', defs, G).some(h => defs[h.i].name === 'Molten room'), 'searching the visualizers it stacks finds it');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
