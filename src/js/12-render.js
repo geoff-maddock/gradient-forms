@@ -140,6 +140,7 @@ function drawSceneRaw(st, ph, now, matte, single){
   catch(e){ errBox.style.display='block'; errBox.textContent = e.message; return; }
   if(!P){ drawPending = true; return; }
   errBox.style.display='none';
+  const sim = SCENES[st.scene].sim ? simPrepare(st, ph) : null;   // a simulation runs its own passes first (09e-sim.js)
   const {pr, loc} = P, sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(st.g, GLOBAL, M.g, true), ep = motionApply(st.p, sc.params, M.p);
   gl.viewport(0, 0, viewW(), viewH());
   gl.useProgram(pr);
@@ -174,7 +175,12 @@ function drawSceneRaw(st, ph, now, matte, single){
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
   const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
   if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); }
+  if(sim){   // its state on units 6 and 7, and how much of the closing run shows
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, sim.a); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, sim.b); gl.activeTexture(gl.TEXTURE0);
+    i1('uSimA', 6); i1('uSimB', 7); f('uSimMix', sim.mix); if(loc.uSimSize) gl.uniform2f(loc.uSimSize, sim.w, sim.h);
+  }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if(sim){ for(const u of [gl.TEXTURE6, gl.TEXTURE7]){ gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); }
   if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }   // unbound before that buffer is drawn into again
   if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
 }

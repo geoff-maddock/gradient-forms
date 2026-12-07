@@ -64,6 +64,7 @@ function tgtInfo(scene, tgt){
   if(ns === 'p.'){
     const d = sc.params.find(d => d[0] === id); if(!d) return null;
     const k = morphKind(d); if(k === 'switch' || (d[6] === I && k === 'lerp')) return null;
+    if(sc.sim && sc.sim.keys.includes(id)) return null;   // a simulation reads its controls as set: moving them would do nothing
     return {tgt, label:d[1], group:'This visualizer', amin:-1, amax:1, astep:.005, def:['sin',1,.15], d};
   }
   if(ns === 'g.'){
@@ -459,6 +460,14 @@ const MOTION_DEFS = {
     'Light sweep | p.lightAngle sin 1 .8',
     'Tilt sway | p.tilt sin 1 .2',
     'Warp sway | p.warp sin 2 .3',
+  ],
+  reactDiff:[
+    'Colour drift | p.offset ramp 1 1',
+    'Edge breathe | p.level sin 2 .04',
+    'Emboss swell | p.emboss swell 1 .4',
+    'Kick | m.zoom kick 4 .04',
+    'Slow turn | m.roll ramp 1 6.2832',
+    'Ripple | m.ripple sin 1 .01; p.colSpan sin 2 .3',
   ],
   flowField:[
     'Breathe | p.fieldScale sin 1 .2',

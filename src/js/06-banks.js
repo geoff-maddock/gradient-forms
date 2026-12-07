@@ -419,6 +419,13 @@ const VARIANTS = {
     {n:'Thick brush', p:{cells:8,perCell:2,length:1.9,width:.22,taper:.9,turbulence:.15,fieldScale:.7,colorBy:2,colSpan:1,shade:.4}, pal:'sunset'},
     {n:'Fine silk', p:{cells:46,perCell:2,length:1.4,width:.035,taper:.8,fieldScale:2.2,turbulence:.8,opacity:.6,colSpan:1.2}, pal:'vapor', bg:'clear'},
   ],
+  reactDiff:[
+    {n:'Dividing cells', p:{feed:.0367,kill:.0649,seedShape:0,seedSize:.08,seedCount:20,grid:160,warm:3500,emboss:.6,level:.18}, pal:'neon', bg:'black'},
+    {n:'Maze', p:{feed:.029,kill:.057,seedShape:3,seedSize:.4,level:.22,edge:.04,emboss:.3,colSpan:.6}, pal:['#f4f1de','#e07a5f','#3d405b'], bg:'white'},
+    {n:'Fingerprint', p:{feed:.037,kill:.06,seedShape:2,seedSize:.05,grid:320,emboss:.2,colSpan:.4,level:.2}, pal:['#1b1b1f','#3a3a48','#8b8ba7'], bg:'white'},
+    {n:'Worms', p:{feed:.058,kill:.065,seedShape:0,seedSize:.08,seedCount:30,grid:160,warm:4000,emboss:.55,colSpan:2.2}, pal:'sunset'},
+    {n:'Pattern map', p:{feed:.042,kill:.0605,feedSpread:.8,killSpread:.7,seedShape:3,seedSize:.4,grid:320,emboss:.4,flow:1}, pal:'vapor', bg:'clear'},
+  ],
   cymatics:[
     {n:'Circle sand', p:{shape:1,m1:2,n1:3,m2:4,n2:3,scatter:.1,width:.018}},
     {n:'Neon nodes', p:{style:1,morph:1,steps:4,stepN:1,glow:1.2,width:.012,colSpan:.8}, pal:'neon', bg:'black'},

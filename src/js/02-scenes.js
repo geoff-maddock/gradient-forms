@@ -4151,6 +4151,68 @@ vec3 image(vec2 p){
   return mix(bg, wsum > 0. ? acc/wsum : bg, 1. - trans);
 }`
 },
+reactDiff: {
+  name:'Reaction-diffusion', kind:'2d', bg:true,
+  // the simulation (09e-sim.js) restarts when one of these changes; the rest only change how it's shown
+  sim:{keys:['feed', 'kill', 'diffRatio', 'feedSpread', 'killSpread', 'seedShape', 'seedSize', 'seedCount', 'grid', 'speed', 'warm', 'xfade'], cpu:['grid', 'speed', 'warm', 'xfade']},   // cpu: read by the page (grid size and step counts), not the shader
+  params:[
+    ['feed','Feed rate',.01,.1,.0005,.0545], ['kill','Kill rate',.04,.075,.0005,.062], ['diffRatio','Diffusion ratio (catalyst : substrate)',.3,.7,.005,.5],
+    ['feedSpread','Feed varies left → right',-1,1,.01,0], ['killSpread','Kill varies bottom → top',-1,1,.01,0],
+    ['seedShape','Seed: dots · ring · stripes · speckle · square',0,4,1,0,I], ['seedSize','Seed size',.02,.4,.005,.06], ['seedCount','Seed dots',1,40,1,14,I],
+    ['grid','Grid (cells per frame height)',96,512,1,256,I], ['speed','Speed (steps / second)',10,400,1,150], ['warm','Head start (steps before the loop)',0,6000,10,2500],
+    ['xfade','Loop blend (share of the loop)',.05,.5,.01,.25],
+    ['level','Edge level',.05,.45,.005,.2], ['edge','Edge softness',.005,.25,.005,.06], ['emboss','Emboss',0,1,.01,.45],
+    ['colSpan','Colour span (palette)',0,4,.01,1.5], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{feed:'Shape', kill:'Shape', diffRatio:'Shape', feedSpread:'Layout', killSpread:'Layout', seedShape:'Layout', seedSize:'Layout', seedCount:'Layout',
+    grid:'Details', speed:'Animation', warm:'Animation', xfade:'Animation', level:'Colour & shading', edge:'Colour & shading', emboss:'Colour & shading'},
+  glsl: `
+// Reaction-diffusion (Gray-Scott): two chemicals on a wrapping grid. The substrate u is fed in, the
+// catalyst v turns it into more of itself (u + 2v → 3v) and is killed off; both spread, v more slowly.
+// The feed and kill rates choose the pattern (coral, spots that divide, mazes, stripes, worms), and
+// can vary across the frame to show several at once. Seeded from dots, a ring, stripes, speckle or a
+// square. The state lives in float buffers stepped by simStep; image() shows the catalyst through the
+// palette, with an emboss from its slope. Seamless: see 09e-sim.js (the end of the loop blends into a
+// second run that finishes on the loop's first frame).
+vec2 rdAt(ivec2 c){ ivec2 n = ivec2(uSimSize); return texelFetch(uSimA, (c % n + n) % n, 0).rg; }
+vec4 simStep(ivec2 c){
+  vec2 s = rdAt(c);
+  vec2 lap = -s + .2*(rdAt(c + ivec2(1, 0)) + rdAt(c - ivec2(1, 0)) + rdAt(c + ivec2(0, 1)) + rdAt(c - ivec2(0, 1)))
+           + .05*(rdAt(c + ivec2(1, 1)) + rdAt(c + ivec2(-1, 1)) + rdAt(c + ivec2(1, -1)) + rdAt(c - ivec2(1, 1)));   // weights sum to zero
+  vec2 q = (vec2(c) + .5)/uSimSize - .5;
+  float f = u_feed + u_feedSpread*.025*q.x, k = u_kill + u_killSpread*.012*q.y;
+  float r = s.x*s.y*s.y;   // the reaction
+  return vec4(clamp(s + vec2(lap.x - r + f*(1. - s.x), u_diffRatio*lap.y + r - (f + k)*s.y), 0., 1.), 0., 1.);
+}
+vec4 simSeed(ivec2 c){
+  vec2 q = (vec2(c) + .5 - .5*uSimSize)/uSimSize.y;   // frame-height units round the centre
+  float sh = floor(u_seedShape + .5), r = u_seedSize, v = 0., nd = floor(u_seedCount + .5);
+  if(sh < .5){
+    for(int i = 0; i < 40; i++){
+      if(float(i) >= nd) break;
+      vec3 h = hash33(vec3(float(i), 4.1, 7.3));
+      v = max(v, step(length(q - (h.xy - .5)*vec2(uSimSize.x/uSimSize.y, 1.)*.9), r*(.5 + .5*h.z)));
+    }
+  }
+  else if(sh < 1.5) v = step(abs(length(q) - r*3.), .012 + r*.1);                  // a ring
+  else if(sh < 2.5) v = step(abs(fract(q.x/(r*2.)) - .5), .07);                     // stripes
+  else if(sh < 3.5) v = step(1. - r*.25, hash12(floor(vec2(c)/4.)*.731 + 3.1));    // speckle, in 4×4 clumps (single cells die out)
+  else v = step(max(abs(q.x), abs(q.y)), r*1.5);                                    // a square
+  v *= .9 + .2*hash12(vec2(c) + 17.3);   // a little noise, so it doesn't stay perfectly symmetric
+  return vec4(1. - .5*v, .25*v, 0., 1.);
+}
+float rdV(vec2 uv){ return mix(simTex(uSimA, uv).g, simTex(uSimB, uv).g, uSimMix); }
+vec3 image(vec2 p){
+  vec2 uv = vec2(p.x*uSimSize.y/uSimSize.x, p.y)*.5 + .5, e = 1./uSimSize;   // the grid fills the frame (and wraps beyond it)
+  float v = rdV(uv);
+  vec2 g = vec2(rdV(uv + vec2(e.x, 0.)) - rdV(uv - vec2(e.x, 0.)), rdV(uv + vec2(0., e.y)) - rdV(uv - vec2(0., e.y)));
+  float lit = .55 + .45*dot(normalize(vec3(-g*30., 1.)), normalize(vec3(-.5, .6, .65)));
+  float cover = smoothstep(u_level - u_edge, u_level + u_edge, v);
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec3 col = pal(off + v*u_colSpan)*mix(1., lit*1.3, u_emboss);
+  return mix(background(gl_FragCoord.xy/uRes), col, cover);
+}`
+},
 cymatics: {
   name:'Cymatics plate', kind:'2d', bg:true,
   params:[

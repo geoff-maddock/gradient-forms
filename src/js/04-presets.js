@@ -494,4 +494,10 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.015,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#ff6b35','#f7c548','#2ec4b6','#3a86ff','#ff006e']},
   bg:{mode:0,c0:'#0d0f1a',c1:'#05060c',shift:0,cycles:0}},
+ {name:'Coral growth', scene:'reactDiff',
+  p:{feed:.0545,kill:.062,diffRatio:.5,feedSpread:0,killSpread:0,seedShape:0,seedSize:.06,seedCount:14,grid:256,speed:150,warm:2500,xfade:.25,
+     level:.2,edge:.06,emboss:.45,colSpan:1.5,offset:0,flow:0},
+  g:{loop:12,palCycles:0,palScale:1,grain:.01,stopSoft:1,zoom:1},
+  pal:{mode:1,stops:['#ff6f59','#ffd166','#06d6a0','#118ab2','#073b4c']},
+  bg:{mode:0,c0:'#0b1320',c1:'#05080f',shift:0,cycles:0}},
 ];
