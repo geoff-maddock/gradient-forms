@@ -101,6 +101,8 @@ function targetOf(el){
     return ctl.type === 'checkbox' ? {t: 'slider', scope, id: reg.id, min: 0, max: 1, step: 1, label} : {t: 'slider', scope, id: reg.id, min: +ctl.min, max: +ctl.max, step: +ctl.step || 0, label};
   }
   if(bankBtn) return {t: 'preset', i: +bankBtn.dataset.i, label: `Preset ${+bankBtn.dataset.i + 1}`};
+  const slot = el.closest('.stgSlot .stgFire');
+  if(slot){ const i = +slot.closest('.stgSlot').dataset.i; return {t: 'stage', i, label: `Stage slot ${i + 1}`}; }
   if(vis){ const name = vis.querySelector('span').textContent, id = VIS_ORDER.find(v => SCENES[v].name === name); return id ? {t: 'vis', id, label: name} : null; }
   const btn = el.closest('button[id], input[type=checkbox][id]');
   if(btn && !['midiLearn', 'midiConnect'].includes(btn.id) && !btn.id.startsWith('midiX')) return {t: 'click', sel: '#' + btn.id, label: (btn.textContent || btn.closest('label')?.textContent || btn.id).trim().slice(0, 40)};
@@ -123,6 +125,7 @@ function runTarget(tg, m){
   if(tg.t === 'preset') loadBank(tg.i);
   else if(tg.t === 'vis' && SCENES[tg.id]) selectVisualizer(tg.id);
   else if(tg.t === 'click'){ const el = document.querySelector(tg.sel); if(el) el.click(); }
+  else if(tg.t === 'stage') stageFire(tg.i);
 }
 const ccWasOn = {};
 function onMidi(data){
@@ -211,6 +214,7 @@ function midiSel(tg){
   if(tg.t === 'preset') return `#bank button[data-i="${tg.i}"]`;
   if(tg.t === 'vis') return `#presets li[data-sc="${tg.id}"]`;
   if(tg.t === 'click') return tg.sel;
+  if(tg.t === 'stage') return `.stgSlot[data-i="${tg.i|0}"] .stgFire`;
   if(tg.t === 'slider'){
     const reg = sliderReg.find(r => r.id === tg.id && r.obj === targetObj(tg.scope)), el = reg && (reg.row || (reg.r && reg.r.closest && reg.r.closest('.row')) || (reg.cb && reg.cb.closest('.row')));
     if(!el) return null;

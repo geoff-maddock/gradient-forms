@@ -9,21 +9,34 @@ const XF_KINDS = [['fade', 'Crossfade'], ['wipe', 'Wipe'], ['luma', 'Luma fade']
 const XF_IDS = XF_KINDS.map(k => k[0]);
 const xfLabel = kind => (XF_KINDS.find(k => k[0] === kind) || XF_KINDS[0])[1];
 let xfade = null;   // {from: {layers, active, s}, kind, k, t0?, dur?}: k is 0 (all outgoing) .. 1 (all incoming)
-// the outgoing look as it is drawn now: layer objects copied (their states are left alone from here on)
-function xfSnapshot(){ return {layers: LAYERS.map(l => Object.assign({}, l)), active: ACTIVE, s: S}; }
+const XF_DEPTH = 3;   // transitions started during a transition nest this deep; deeper ones finish at once
+// the outgoing look as it is drawn now: layer objects copied (their states are left alone from here on).
+// A live transition still running is kept with it (prev), so a new one starts from the blend on screen, with no jump.
+function xfSnapshot(){
+  const snap = {layers: LAYERS.map(l => Object.assign({}, l)), active: ACTIVE, s: S, prev: xfade && xfade.t0 !== undefined ? xfade : null};
+  let f = snap, d = 1;
+  while(f.prev){ if(++d > XF_DEPTH){ f.prev = null; break; } f = f.prev.from; }
+  return snap;
+}
 // start a live transition from the snapshot to whatever is current now
 function startXfade(from, kind, durMs){
   if(!from || !from.layers.length) return;
   xfade = {from, kind: XF_IDS.includes(kind) ? kind : 'fade', k: 0, t0: performance.now(), dur: Math.max(50, durMs)};
 }
 function cancelXfade(){ xfade = null; }
-const xfScenes = () => xfade ? xfade.from.layers.filter(l => l.on).map(l => l.st.scene) : [];
+// every scene a running transition draws, nested ones included
+function xfScenes(){ const out = []; for(let x = xfade; x; x = x.from.prev) out.push(...x.from.layers.filter(l => l.on).map(l => l.st.scene)); return out; }
 // live timing, called once per animation frame; waits while either look's shaders are still compiling
 function stepXfade(now){
   if(!xfade || xfade.t0 === undefined) return;
   if(!scenesReady(scenesInUse().concat(xfScenes()))){ xfade.t0 = now - xfade.k*xfade.dur; return; }
   const x = Math.min(1, (now - xfade.t0)/xfade.dur);
   xfade.k = x*x*(3 - 2*x);
+  for(let f = xfade.from; f.prev; ){   // nested transitions keep their own clocks; one that ends leaves its incoming look
+    const p = f.prev, y = Math.min(1, (now - p.t0)/p.dur);
+    p.k = y*y*(3 - 2*y);
+    if(y >= 1) f.prev = null; else f = p.from;
+  }
   if(x >= 1) xfade = null;
 }
 const XF_FS = `#version 300 es
@@ -54,7 +67,7 @@ void main(){
   o = mix(a, b, clamp(m, 0., 1.));
 }`;
 let xfProg = null;
-const xfFBs = [];
+const xfFBs = [];   // a pair of buffers for each nesting level
 function forgetXfade(){ xfProg = null; xfFBs.length = 0; }
 // draw one look (the current one, or a snapshot swapped in for the call) into a buffer
 function xfDrawLook(look, fb, ph, now){
@@ -65,24 +78,29 @@ function xfDrawLook(look, fb, ph, now){
 }
 // called by draw() while a transition runs
 function drawXfade(ph, now){
-  const w = canvas.width, h = canvas.height, out = OUT_FB;
-  ensureFBSet(xfFBs, 2, w, h);
-  if(!xfFBs[0] || !xfFBs[1]){ xfade = null; drawStack(ph, now); return; }   // no offscreen buffers: just cut
+  if(!xfLevel(xfade, null, OUT_FB, 0, ph, now)){ xfade = null; drawStack(ph, now); }   // no offscreen buffers: just cut
+}
+// one transition into a buffer: its outgoing look (itself a blend when a transition was running as it started) and its incoming one
+function xfLevel(xf, inLook, out, d, ph, now){
+  const w = canvas.width, h = canvas.height, set = xfFBs[d] || (xfFBs[d] = []);
+  ensureFBSet(set, 2, w, h);
+  if(!set[0] || !set[1]) return false;
   try{
-    xfDrawLook(xfade.from, xfFBs[0].fb, ph, now);
-    xfDrawLook(null, xfFBs[1].fb, ph, now);
+    if(!xf.from.prev || !xfLevel(xf.from.prev, xf.from, set[0].fb, d + 1, ph, now)) xfDrawLook(xf.from, set[0].fb, ph, now);
+    xfDrawLook(inLook, set[1].fb, ph, now);
   } finally { OUT_FB = out; }
   if(!xfProg) xfProg = quadProgram(XF_FS, ['uA', 'uB', 'uRes', 'uK', 'uKind']);
   const {pr, loc} = xfProg;
   gl.bindFramebuffer(gl.FRAMEBUFFER, out);
   gl.useProgram(pr); gl.viewport(0, 0, w, h);
   bindQuad();
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, xfFBs[0].tex);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, xfFBs[1].tex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, set[0].tex);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, set[1].tex);
   gl.uniform1i(loc.uA, 1); gl.uniform1i(loc.uB, 2); gl.uniform2f(loc.uRes, w, h);
-  gl.uniform1f(loc.uK, Math.max(0, Math.min(1, +xfade.k || 0))); gl.uniform1i(loc.uKind, Math.max(0, XF_IDS.indexOf(xfade.kind)));
+  gl.uniform1f(loc.uK, Math.max(0, Math.min(1, +xf.k || 0))); gl.uniform1i(loc.uKind, Math.max(0, XF_IDS.indexOf(xf.kind)));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE0);
+  return true;
 }

@@ -5,6 +5,7 @@ const SHORTCUTS = [
   ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('/'), 'Search visualizers and presets'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")'], [K('⇧R'), 'Randomise every unlocked layer (lock layers with 🔓)']]],
   ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧6'), 'Motion set 1–6'], [K('{', '}'), 'Previous / next motion set']]],
   ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer']]],
+  ['Stage', [[K('G'), 'Stage mode on / off (Stage tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
   ['Edit', [[K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
   ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video, GIF or PNG frames']]],
   ['Help', [[K('?'), 'Show / hide this list']]],
@@ -42,6 +43,11 @@ window.addEventListener('keydown', e=>{
   if(e.altKey) return;
   if(e.key === '?'){ e.preventDefault(); setHelp(true); return; }
   if(e.key === '/'){ e.preventDefault(); const b = document.getElementById('visSearch'); if(b && b.offsetParent){ b.focus(); b.select(); } return; }
+  if(e.key === 'g' || e.key === 'G'){ setStageMode(!stageMode); return; }
+  if(stageMode && !(e.key.startsWith('Arrow') && document.activeElement.type === 'range')){   // a focused slider keeps its arrow keys
+    const a = stageKey(e);
+    if(a){ e.preventDefault(); if('fire' in a) stageFire(a.fire); else stageStep(a.step); return; }
+  }
   if(e.code==='Space'){ e.preventDefault(); setPlaying(!playing); }
   else if(e.key==='r'||e.key==='R'){ if(e.shiftKey) randomiseAll(); else randomise(); }
   else if(e.key==='s'||e.key==='S') savePNG();

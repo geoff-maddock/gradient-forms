@@ -928,7 +928,8 @@ section('panel tabs');
   vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const PANEL_TABS'), script.indexOf('function setTab')) + fnSource('tabBadge') + ';globalThis.T = {PANEL_TABS, tabOf, curTab, tabBadge};', c);
   const T = c.T;
-  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Look,Layers,Sequence,Live,Flyer', 'five tabs: Look, Layers, Sequence, Live, Flyer');
+  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Look,Layers,Sequence,Stage,Live,Flyer', 'six tabs: Look, Layers, Sequence, Stage, Live, Flyer');
+  ok(T.tabOf('Stage') === 'stage', 'the Stage section goes to its own tab');
   ok(T.tabOf('Flyer') === 'flyer' && T.tabOf('Show details') === 'flyer' && T.tabOf('Images') === 'flyer', 'Flyer, Show details and Images go to the Flyer tab');
   ok(T.tabOf('Layers') === 'layers' && T.tabOf('Sequence') === 'sequence' && T.tabOf('Live') === 'live' && T.tabOf('Transitions') === 'live', 'Layers, Sequence, Live and Transitions each go to their tab');
   ok(['Presets', 'Motion', 'Form & motion', 'Colour', 'Background', 'Timing & output', 'Library', 'Text'].every(t => T.tabOf(t) === 'look'), 'everything about the look itself goes to Look');
@@ -4888,6 +4889,164 @@ section('reaction-diffusion');
   ok(/gl\.RGBA32F, w, h, 0, gl\.RGBA, gl\.FLOAT/.test(fbs) && /TEXTURE_MIN_FILTER, gl\.NEAREST/.test(fbs) && /if\(!simFloat32\)\{ ensureFBSet\(arr, 2, w, h\); return; \}/.test(fbs) && /checkFramebufferStatus\(gl\.FRAMEBUFFER\) !== gl\.FRAMEBUFFER_COMPLETE/.test(fbs), 'state in 32-bit floats (16-bit stores round toward zero on many GPUs and kill the finer patterns), falling back to the shared buffers');
   ok(/SIMS\.length = 0; simFloat32 = null; for\(const k of Object\.keys\(simProgs\)\) delete simProgs\[k\];/.test(ctxReset), 'a lost GPU context forgets the simulations, their buffers\' format and programs');
   ok(/while\(SIMS\.length > SIM_MAX\) simFree\(SIMS\.pop\(\)\);/.test(fnSource('simFor')) && /const SIM_MAX = 8;/.test(script), 'at most eight simulations are kept (the six presets in Overview and the main view), the oldest freed');
+}
+
+/* 75. stage (#198) */
+section('stage');
+{
+  const mem = {};
+  const mkStage = store => {
+    const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ store[k] = v; }}, document: {}, window: {}};
+    vm.createContext(c);
+    vm.runInContext(script.slice(0, cut) + morphKind +
+      `;let histRestoring = false, morph = null, phase = 0, playing = false, recording = false;
+      function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
+      function scenesReady(){ return true; } function scenesInUse(){ return []; } function stageShow(){}
+      const canvas = {width: 0, height: 0}; function thumbData(){ return ''; }
+      const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
+      script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
+      script.slice(script.indexOf('const STAGE_KEY'), script.indexOf('/* the on-screen hint')) +
+      script.slice(script.indexOf('/* file and sequence */'), script.indexOf('/* stills for slots')) +
+      `;globalThis.G = {STAGE, SEQ, SETTINGS, sanitizeSlot, sanitizeSlots, stageAdd, stageUpdate, stageRename, stageDup, stageDel, stageMove, stageTransFor, stageFire, stageGo, stageNext, stageStep, stageOnLoop, stageKey, stageKeyName,
+        stageImport, stageToSteps, stepsToSlots, stageFileText, lookOfNow, layersFromLook, canMorph, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, xfSnapshot, startXfade, stepXfade, cancelXfade, seqAdd, STAGE_MAX, XF_DEPTH,
+        set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
+        get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get xfade(){ return xfade; }, get at(){ return stageAt; }, get pending(){ return stagePending; }, set at(v){ stageAt = v; }, set playing(v){ playing = v; }};`, c);
+    return c.G;
+  };
+  const G = mkStage(mem);
+  const st = (id, i) => { const s = G.stateFromEntry(G.BANKS[id][i], i); s.mo = G.motionFromSet(id, 0, false); s.aspect = .5625; s.res = 1; return s; };
+  const use = (id, i) => G.set(st(id, i));
+  // capturing looks
+  use('flower', 0); ok(G.stageAdd() && G.STAGE.slots.length === 1, 'Add current look makes a slot');
+  const s0 = G.STAGE.slots[0];
+  ok(/Flower/.test(s0.name) && s0.trans === 'fade' && s0.dur === 2 && s0.look.layers.length === 1 && s0.look.layers[0].st.scene === 'flower', 'a new slot is named after its look and crossfades in over 2 s');
+  use('flower', 2); G.stageAdd(); use('petalVortex', 0); G.stageAdd();
+  G.set(st('flower', 1)); G.setLayers2(st('flower', 1), st('petalVortex', 1)); G.stageAdd();
+  ok(G.STAGE.slots.length === 4 && G.STAGE.slots[3].look.layers.length === 2 && /2 layers/.test(G.STAGE.slots[3].name), 'a slot holds every layer of the look');
+  // persistence
+  const stored = JSON.parse(mem[`gradientForms.stage.v1`] || '{}');
+  ok(Array.isArray(stored.slots) && stored.slots.length === 4, 'slots are kept in this browser');
+  const G2 = mkStage(Object.assign({}, mem));
+  ok(G2.STAGE.slots.length === 4 && G2.STAGE.slots.map(s => s.name).join() === G.STAGE.slots.map(s => s.name).join(), 'and come back after a reload');
+  // sanitizing: like favourites, looks whose visualizer is gone are dropped
+  const good = JSON.parse(JSON.stringify(G.STAGE.slots[0])), gone = JSON.parse(JSON.stringify(good)); gone.look.layers[0].st.scene = 'noSuchVisualizer';
+  ok(G.sanitizeSlot(gone) === null && G.sanitizeSlot(null) === null && G.sanitizeSlot({name: 'x'}) === null && G.sanitizeSlot({look: {layers: 'x'}}) === null, 'a slot with no visualizer this version has is skipped, and junk is ignored');
+  const mixed = JSON.parse(JSON.stringify(G.STAGE.slots[3])); mixed.look.layers[0].st.scene = 'noSuchVisualizer'; mixed.look.active = 1;
+  const mx = G.sanitizeSlot(mixed);
+  ok(mx && mx.look.layers.length === 1 && mx.look.layers[0].st.scene === 'petalVortex' && mx.look.active === 0, 'a layer whose visualizer is gone is dropped, keeping the rest');
+  const odd = G.sanitizeSlot(Object.assign({}, good, {name: '  ', trans: 'explode', dur: 999, still: 'javascript:alert(1)'}));
+  ok(odd && /Flower/.test(odd.name) && odd.trans === 'fade' && odd.dur === 30 && odd.still === '', 'a blank name, unknown transition, long time and odd still are made safe');
+  ok(G.sanitizeSlot(Object.assign({}, good, {dur: -1})).dur === 2 && G.sanitizeSlot(Object.assign({}, good, {dur: .01})).dur === .1 && G.sanitizeSlot(Object.assign({}, good, {name: 'x'.repeat(99)})).name.length === 60, 'times stay between 0.1 and 30 s, names at most 60 characters');
+  ok(G.sanitizeSlots(Array(25).fill(good)).length === G.STAGE_MAX && G.STAGE_MAX === 20, 'at most 20 slots (two banks of 10)');
+  // editing
+  G.STAGE.slots[1].trans = 'morph'; G.STAGE.slots[1].dur = 4; G.STAGE.slots[1].name = 'Mine';
+  use('flower', 3); G.stageUpdate(1);
+  ok(G.STAGE.slots[1].look.layers[0].st.bank === 3 && G.STAGE.slots[1].name === 'Mine' && G.STAGE.slots[1].trans === 'morph' && G.STAGE.slots[1].dur === 4, 'Update takes the look now and keeps the name, transition and time');
+  G.stageRename(1, '  Big bloom  '); ok(G.STAGE.slots[1].name === 'Big bloom', 'rename');
+  G.stageRename(1, '   '); ok(/Flower/.test(G.STAGE.slots[1].name), 'an empty name goes back to the look\'s description');
+  G.at = 2; G.stageDup(0);
+  ok(G.STAGE.slots.length === 5 && / copy$/.test(G.STAGE.slots[1].name) && JSON.stringify(G.STAGE.slots[1].look) === JSON.stringify(G.STAGE.slots[0].look) && G.STAGE.slots[1].look !== G.STAGE.slots[0].look && G.at === 3, 'Duplicate puts a separate copy after the slot; the highlight stays on its slot');
+  const names = () => G.STAGE.slots.map(s => s.name);
+  const before = names(); G.at = 0; G.stageMove(0, 3);
+  ok(names()[3] === before[0] && names()[0] === before[1] && G.at === 3, 'moving a slot keeps the highlight on it');
+  G.at = 2; G.stageMove(0, 4); ok(G.at === 1, 'moving another slot past it shifts the highlight');
+  ok(!G.stageMove(0, 9) && !G.stageMove(-1, 0), 'moves outside the list are ignored');
+  G.at = 3; G.stageDel(1); ok(G.STAGE.slots.length === 4 && G.at === 2, 'Delete removes the slot; the highlight follows its slot');
+  G.stageDel(2); ok(G.at === -1, 'deleting the highlighted slot clears the highlight');
+  // a full stage
+  const keep = G.STAGE.slots.slice();
+  while(G.STAGE.slots.length < 20) G.STAGE.slots.push(JSON.parse(JSON.stringify(good)));
+  ok(!G.stageAdd() && !G.stageDup(0) && G.STAGE.slots.length === 20, 'a full stage takes no more slots');
+  G.STAGE.slots.length = 0; keep.forEach(s => G.STAGE.slots.push(s));
+  // the transition choice
+  const flA = {look: {active: 0, layers: [{st: st('flower', 0)}]}}, flB = Object.assign({}, good, {look: {active: 0, layers: [{st: st('flower', 2)}]}});
+  const pv = {look: {active: 0, layers: [{st: st('petalVortex', 0)}]}}, two = {look: {active: 1, layers: [{st: st('flower', 1)}, {st: st('petalVortex', 1)}]}};
+  ok(G.stageTransFor(Object.assign({}, flB, {trans: 'morph'}), flA.look) === 'morph', 'a morph slot morphs from the same single visualizer');
+  ok(G.stageTransFor(Object.assign({}, flB, {trans: 'morph'}), pv.look) === 'fade' && G.stageTransFor(Object.assign({}, flB, {trans: 'morph'}), two.look) === 'fade', 'from another visualizer or a layered look, it crossfades instead');
+  ok(G.stageTransFor(Object.assign({}, flB, {trans: 'cut'}), flA.look) === 'cut' && G.stageTransFor(Object.assign({}, flB, {trans: 'iris'}), flA.look) === 'iris' && G.stageTransFor(Object.assign({}, flB, {trans: '??'}), flA.look) === 'fade', 'cuts cut, transitions use their own kind');
+  // firing
+  G.STAGE.slots.length = 0;
+  [['flower', 0, 'fade', 1.5], ['flower', 2, 'morph', 3], ['petalVortex', 0, 'wipe', 2], ['flower', 4, 'cut', 2], ['petalVortex', 1, 'dip', 1]].forEach(([id, i, tr, d]) => { use(id, i); G.stageAdd(); Object.assign(G.STAGE.slots[G.STAGE.slots.length - 1], {trans: tr, dur: d}); });
+  use('flower', 1); G.cancelXfade();
+  G.stageGo(1);
+  ok(G.morph && G.morph.to.bank === 2 && Math.abs(G.morph.dur - 3000) < 1e-9 && G.at === 1 && G.xfade === null, 'firing a morph slot from the same visualizer morphs over its own time');
+  G.stageGo(2);
+  ok(G.S.scene === 'petalVortex' && G.xfade && G.xfade.kind === 'wipe' && G.xfade.from.s.scene === 'flower' && Math.abs(G.xfade.dur - 2000) < 1e-9 && G.morph === null, 'firing a slot of another visualizer runs its transition over its time');
+  const first = G.xfade;
+  G.stageGo(0);
+  ok(G.xfade && G.xfade.kind === 'fade' && G.xfade.from.prev === first && G.S.scene === 'flower', 'firing during a transition starts from the blend on screen (the running one nests)');
+  G.stageGo(4); G.stageGo(2); G.stageGo(4);
+  let depth = 0; for(let x = G.xfade; x; x = x.from.prev) depth++;
+  ok(depth === G.XF_DEPTH && G.XF_DEPTH === 3, `transitions nest at most ${G.XF_DEPTH} deep`);
+  const t0 = G.xfade.t0, inner = G.xfade.from.prev;
+  inner.t0 = t0 - inner.dur - 1; G.stepXfade(t0 + 1);
+  ok(G.xfade && G.xfade.from.prev === null, 'a nested transition that finishes leaves its look, and the outer one carries on');
+  G.stageGo(3); ok(G.xfade === null && G.S.bank === 4, 'a cut slot cuts, ending any transition');
+  use('flower', 1); G.stageGo(0); const fx = G.xfade; G.stageGo(1);
+  ok(G.morph && G.xfade === fx, 'a morph fired during a transition morphs the incoming look while the transition carries on');
+  // Wait for the loop to end
+  G.cancelXfade(); G.SETTINGS.stageQuant = 1; G.playing = true; use('flower', 1);
+  G.stageFire(2);
+  ok(G.pending === 2 && G.S.scene === 'flower', 'with Wait for the loop on, a slot waits while playing');
+  G.stageOnLoop(); ok(G.pending === -1 && G.S.scene === 'petalVortex', 'and goes when the loop wraps');
+  G.playing = false; G.stageFire(3); ok(G.pending === -1 && G.S.bank === 4, 'paused, it goes at once');
+  G.SETTINGS.stageQuant = 0; G.playing = true; G.stageFire(0); ok(G.pending === -1 && G.at === 0, 'with it off, at once');
+  ok(!G.stageFire(9) && G.at === 0, 'an empty slot does nothing');
+  // keys
+  const kk = (code, key, shiftKey) => G.stageKey({code, key, shiftKey: !!shiftKey});
+  ok(kk('Digit1', '1').fire === 0 && kk('Digit9', '9').fire === 8 && kk('Digit0', '0').fire === 9, 'stage mode: 1–9 and 0 fire slots 1–10');
+  ok(kk('Digit1', '!', true).fire === 10 && kk('Digit0', ')', true).fire === 19 && kk('Digit3', '£', true).fire === 12, 'Shift+1–0 fire slots 11–20, whatever the keyboard layout prints');
+  ok(kk('Numpad5', '5').fire === 4, 'the number pad works too');
+  ok(kk('BracketRight', ']').step === 1 && kk('BracketLeft', '[').step === -1 && kk('ArrowRight', 'ArrowRight').step === 1 && kk('ArrowLeft', 'ArrowLeft').step === -1, '[ ] and ← → step through the slots');
+  ok(['KeyR', 'KeyM', 'KeyT', 'Space', 'KeyL'].every(c => kk(c, c.slice(-1).toLowerCase()) === null), 'every other key keeps its meaning in stage mode');
+  ok(G.stageKeyName(0) === '1' && G.stageKeyName(9) === '0' && G.stageKeyName(10) === '⇧1' && G.stageKeyName(19) === '⇧0' && G.stageKeyName(20) === '', 'slot labels show their keys');
+  G.at = -1; ok(G.stageNext(1) === 0 && G.stageNext(-1) === 4, 'stepping with nothing fired starts at the first (or last) slot');
+  G.at = 4; ok(G.stageNext(1) === 0 && G.stageNext(-1) === 3, 'and wraps around');
+  const kd = script.slice(script.indexOf("window.addEventListener('keydown'"));
+  const iG = kd.indexOf("if(e.key === 'g' || e.key === 'G'){ setStageMode(!stageMode); return; }"), iS = kd.indexOf('if(stageMode && '), iB = kd.indexOf("loadBank(e.key === '0'"), iM = kd.indexOf('loadMotion(d === 0'), iA = kd.indexOf("e.key==='ArrowRight' || e.key==='ArrowLeft'");
+  ok(iG > 0 && iS > iG && iS < iB && iS < iM && iS < iA, 'G toggles stage mode; in stage mode slots are checked before presets, motion sets and visualizers');
+  ok(/stageMode && !\(e\.key\.startsWith\('Arrow'\) && document\.activeElement\.type === 'range'\)/.test(kd) && /const a = stageKey\(e\);\s*if\(a\)\{ e\.preventDefault\(\); if\('fire' in a\) stageFire\(a\.fire\); else stageStep\(a\.step\); return; \}/.test(kd), 'only the stage keys are taken (and a focused slider keeps its arrows); out of stage mode nothing changes');
+  ok(kd.indexOf("/INPUT|SELECT|TEXTAREA/") < iG, 'typing in a field (a slot name) never fires slots');
+  ok(/K\('G'\), 'Stage mode on \/ off/.test(script) && /fire slot 11–20/.test(script), 'the shortcuts list has the stage keys');
+  // stage ↔ sequence
+  G.STAGE.slots[1].trans = 'morph';
+  const steps = G.stageToSteps(G.STAGE.slots);
+  ok(steps.length === 5 && steps.every(s => s.loops === 2) && steps[0].trans === 'cut' && steps[1].trans === 'morph' && steps[2].trans === 'wipe' && steps[3].trans === 'cut', 'Send to sequence: a step per slot, two loops each, entering the same way (the first cuts)');
+  const st2 = G.stageToSteps([G.STAGE.slots[2], G.STAGE.slots[1]]);
+  ok(st2[1].trans === 'fade', 'a morph after another visualizer crossfades in the sequence too');
+  ok(steps[2].look !== G.STAGE.slots[2].look && JSON.stringify(steps[2].look) === JSON.stringify(G.STAGE.slots[2].look), 'steps get their own copies of the looks');
+  const back = G.stepsToSlots(steps);
+  ok(back.length === 5 && back.map(s => s.name).join() === G.STAGE.slots.map(s => s.name).join() && back[2].trans === 'wipe' && back.every((s, i) => JSON.stringify(s.look) === JSON.stringify(G.STAGE.slots[i].look)), 'Load sequence: the looks, names and transitions come back');
+  ok(back.every((s, i) => Math.abs(s.dur - Math.min(30, G.stepLoopSec(steps[i]))) < 1e-9), 'a step\'s transition time (its first loop) becomes the slot\'s time');
+  const many = Array(23).fill(steps[0]).concat([Object.assign(JSON.parse(JSON.stringify(steps[0])), {look: {active: 0, layers: [{st: {scene: 'gone'}}]}})]);
+  ok(G.stepsToSlots(many).length === 20 && G.stepsToSlots([many[23]]).length === 0, 'only the first 20 steps fit, and missing visualizers are skipped');
+  // files
+  const file = JSON.parse(G.stageFileText());
+  ok(file.app === 'gradient-forms' && file.kind === 'stage' && file.v === 1 && file.slots.length === 5, 'a stage file holds every slot');
+  const n0 = G.STAGE.slots.length, extra = JSON.parse(JSON.stringify(file.slots[0])); extra.look.layers[0].st.bank = 7;
+  const msg = G.stageImport({kind: 'stage', slots: file.slots.concat([extra, gone])});
+  ok(G.STAGE.slots.length === n0 + 1 && /Added 1 stage slot, skipped 5 you already had/.test(msg), `loading a file adds new looks and skips ones you have (${msg})`);
+  while(G.STAGE.slots.length < 20) G.STAGE.slots.push(JSON.parse(JSON.stringify(good)));
+  const e2 = JSON.parse(JSON.stringify(extra)); e2.look.layers[0].st.bank = 6;
+  ok(/did not fit/.test(G.stageImport({slots: [e2]})) && G.STAGE.slots.length === 20, 'and says when the stage is full');
+  ok(/if\(!o \|\| o\.kind !== 'stage'\){ msg\('That is not a stage file\.'\); return; }/.test(fnSource('buildStageSection')), 'Load stage file only takes stage files');
+  // wiring
+  ok(/if\(phase < prev\)\{ seqOnLoop\(\); stageOnLoop\(\); \}/.test(fnSource('tick')), 'a slot waiting for the loop goes when it wraps');
+  ok(/stageThumbStep\(\)/.test(fnSource('thumbStep')) && /renderThumb\(st\)/.test(fnSource('stageThumbStep')), 'slots without a still (from a file or the sequence) get one drawn while idle');
+  ok(/thumbData\(canvas, 0, 0, canvas\.width, canvas\.height\)/.test(fnSource('stageStill')), 'Add and Update keep a still of the picture on screen');
+  ok(/body\.live #stgHint\{display:none\}/.test(html.replace(/#stgHint\[hidden\],/, '')) && /document\.getElementById\('stage'\)\.appendChild\(stageHint\)/.test(script), 'the stage-mode hint is a page element over the picture (never in exports or the output window), hidden in clean output');
+  ok(/esc\(cur\.name\)/.test(fnSource('stageShow')) && /value="\$\{esc\(s\.name\)\}"/.test(fnSource('buildStageSection')) && /aria-label="Fire slot \$\{i \+ 1\}: \$\{esc\(s\.name\)\}"/.test(fnSource('buildStageSection')), 'slot names are escaped everywhere they are shown');
+  ok(/buildStageSection\(\);/.test(fnSource('buildPanel')) && /'Stage': 'stage'/.test(script), 'the Stage tab is built with the panel');
+  ok(/class="stgFire" draggable="true"/.test(fnSource('buildStageSection')) && /stageMove\(from, i\)/.test(fnSource('buildStageSection')), 'drag a slot\'s still to reorder');
+  ok(/xf\.from\.prev/.test(fnSource('xfLevel')) && /xfLevel\(xf\.from\.prev, xf\.from, set\[0\]\.fb, d \+ 1/.test(fnSource('xfLevel')), 'a nested transition is drawn as the outgoing picture of the one after it');
+  // MIDI: a pad fires a slot
+  const mc = {console, document: {querySelector: () => null}, CSS: {escape: s => s}, fired: [], stageFire(i){ mc.fired.push(i); }, loadBank(){}, selectVisualizer(){}, SCENES: {}, applySlider(){}, cancelMorph(){}, refreshSliders(){}, requestDraw(){}, saveHashSoon(){}, sliderReg: []};
+  vm.createContext(mc);
+  vm.runInContext(fnSource('midiSel') + fnSource('runTarget') + ';globalThis.M = {midiSel, runTarget};', mc);
+  ok(mc.M.midiSel({t: 'stage', i: 3, label: 'Stage slot 4'}) === '.stgSlot[data-i="3"] .stgFire', 'a slot\'s MIDI badge sits on its still');
+  mc.M.runTarget({t: 'stage', i: 3}, {press: true, key: 'note:0:36'}); mc.M.runTarget({t: 'stage', i: 5}, {press: false, key: 'note:0:36', on: false});
+  ok(mc.fired.join() === '3', 'a pad hit fires its slot (a release does nothing)');
+  ok(/const slot = el\.closest\('\.stgSlot \.stgFire'\);\s*if\(slot\)\{ const i = \+slot\.closest\('\.stgSlot'\)\.dataset\.i; return \{t: 'stage', i, label: `Stage slot \$\{i \+ 1\}`\}; \}/.test(fnSource('targetOf')), 'right-clicking a slot\'s still offers Learn MIDI for that slot (labelled by number, so renaming keeps the mapping)');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
