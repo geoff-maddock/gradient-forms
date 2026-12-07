@@ -2870,7 +2870,7 @@ section('arcade portal');
   const st = R.SCENE_DEFS.find(s => s.name === 'Arcade portal'), L = st && st.layers, look = l => (R.BANKS[l.vis][l.preset] || {}).name;
   ok(L && L.map(l => l.vis).join() === 'gradField,lines,portal,sigil,arcadeConsole,glyphs,fxRgb,texture', 'Arcade portal stacks the temple kit, back to front (the portal and console are already mirrored, so no kaleidoscope)');
   ok(L.map(look).join() === 'Radial pulse,Checker corridor,Red temple,White totem,Clear console,Chip wall,RGB fringe,Film', 'each layer uses the intended look');
-  ok(/\['Poster kits', \['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage'\]\]/.test(script), 'the poster kits (Altar totem, Arcade portal, Pop-surreal tableau, Psychedelic collage) share a group');
+  ok(/\['Poster kits', \['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall'\]\]/.test(script), 'the poster kits (Altar totem, Arcade portal, Pop-surreal tableau, Psychedelic collage, Gallery wall) share a group');
   // square: the scene carries a frame shape from the frame menu, and loading it switches to it
   ok(st.aspect === 1 && html.includes('<option value="1">1:1</option>'), 'the scene is square, one of the frame menu\'s shapes');
   ok(/if\(e\.aspect && S\)\{ S\.aspect = e\.aspect;[^}]*aspectSel\.value = String\(e\.aspect\)/.test(fnSource('loadScene')) && fnSource('loadScene').indexOf('S.aspect = e.aspect') < fnSource('loadScene').indexOf('setLayers('), 'loading a scene with an aspect sets the frame (and its menu) before the layers are built');
@@ -2899,7 +2899,7 @@ section('scene search');
   ok(find('ARCADE Portal').join() === 'Arcade portal', 'every word must match, in any case');
   const sg = find('sigil');
   ok(sg.slice(0, 2).join() === 'Sigil on gradient,Whirlpool sigil' && sg.includes('Altar totem') && sg.includes('Arcade portal'), 'scenes named for the word come first, then scenes that stack a visualizer of that name');
-  ok(find('poster kits').join() === 'Altar totem,Arcade portal,Pop-surreal tableau,Psychedelic collage' && find('poster').includes('Thermal bloom') && find('kits console').join() === 'Arcade portal', 'a scene\'s group counts too, and words may match across name, group and visualizers');
+  ok(find('poster kits').join() === 'Altar totem,Arcade portal,Pop-surreal tableau,Psychedelic collage,Gallery wall' && find('poster').includes('Thermal bloom') && find('kits console').join() === 'Arcade portal', 'a scene\'s group counts too, and words may match across name, group and visualizers');
   ok(find('zzqx').length === 0, 'no match, no scenes');
   const hit = R.sceneMatches('portal', defs, groups(null, ['Arcade portal'])).find(h => defs[h.i] && defs[h.i].name === 'Arcade portal');
   ok(hit && hit.group === 'Poster kits', 'a starter shows its own group, not Favourites');
@@ -3916,8 +3916,8 @@ section('gradient field airbrush');
   // presets: the airbrush took the two slots no starter uses
   const B = R.BANKS.gradField;
   ok(B.map(b => b.name).join() === 'Soft sweep,Radial pulse,Blue wall halo,Speckled sunset,Liquid noise,Spotlight mask', 'Blue wall halo and Speckled sunset replace Conic spin and Spiral bands');
-  const used = new Set(); for (const d of R.SCENE_DEFS) for (const l of d.layers) if (l.vis === 'gradField') used.add(l.preset);
-  ok(!used.has(2) && !used.has(3), 'no starter used the replaced presets');
+  const used = new Set(); for (const d of R.SCENE_DEFS) if (d.name !== 'Gallery wall') for (const l of d.layers) if (l.vis === 'gradField') used.add(l.preset);
+  ok(!used.has(2) && !used.has(3), 'no starter that came before them used the replaced presets (Gallery wall was built on Blue wall halo)');
   ok(ids.every(k => k in B[0].p), 'the base preset sets every new control');
   ok(B.filter((b, i) => ![2, 3].includes(i)).every(b => b.p.spray === 0 && b.p.floor === 0 && b.p.halo === 0), 'the other presets are unchanged (no speckle, floor or halo)');
   const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), at = (b, x) => hex(b.pal.stops[Math.round(((x % 1) + 1) % 1 * b.pal.stops.length) % b.pal.stops.length]);
@@ -4184,6 +4184,49 @@ section('liquid chrome');
   ok(B.some(p => p.bg && p.bg.mode === 2), 'one preset has a clear (transparent) background, ready to layer');
   const M = R.MOTION_DEFS.liquidChrome.join('\n');
   ok(/Thicken \| p\.viscosity/.test(M) && /Horizon sway \| p\.horizon/.test(M) && /Tint drift \| p\.tintPos ramp 1 1/.test(M), 'motion sets thicken the metal, sway the horizon and drift the tint');
+}
+
+section('gallery wall');
+{
+  // a carved frame hung on an airbrushed wall, a mirrored painting in its window, glitter over it all
+  const st = R.SCENE_DEFS.find(s => s.name === 'Gallery wall'), L = st && st.layers, bank = l => R.BANKS[l.vis][l.preset];
+  const val = (l, k) => l.p && k in l.p ? l.p[k] : bank(l).p[k], ground = l => l.bg ? l.bg.mode : bank(l).bg.mode;
+  ok(L && L.map(l => l.vis).join() === 'inkPaint,fxKaleido,gradField,carvedRelief,fxGlitter',
+    'painting → mirror → wall → carved frame → glitter, back to front');
+  ok(st.aspect === .8, 'it opens in a 4:5 poster frame');
+  ok(L.every(l => bank(l)), 'every layer names a preset that exists');
+  for (const l of L) for (const k of Object.keys(l.p || {})) {
+    const d = R.SCENES[l.vis].params.find(d => d[0] === k);
+    ok(d && l.p[k] >= d[2] && l.p[k] <= d[3], `${l.vis}.${k} = ${l.p[k]} is a real control, in range`);
+  }
+  ok(L.every(l => (l.blend || 0) === 0 && (l.key || 0) === 0), 'every layer is Normal with no key');
+  const [paint, mirror, wall, frame, glitter] = L;
+  // the painting: an opaque, bright wash, mirrored
+  const lum = h => [1, 3, 5].reduce((a, i) => a + parseInt(h.slice(i, i + 2), 16) / 255, 0) / 3;
+  ok(ground(paint) === 0 && lum(paint.bg.c0) > .8 && lum(paint.bg.c1) > .7, 'the painting sits on a pale opaque ground, so it reads in the window');
+  ok(val(paint, 'swashes') > 0 && val(paint, 'paintAlpha') >= .6, 'the paint swashes are strong enough to show');
+  ok((bank(mirror).n || bank(mirror).name) === 'Mirror pair', 'the Kaleido layer mirrors the painting');
+  // the wall: airbrushed, with a floor and a halo, masked out of the frame's window
+  ok(val(wall, 'spray') > 0 && val(wall, 'floor') === 1 && val(wall, 'halo') === 1, 'the wall is airbrushed, with a floor and a halo');
+  ok(val(wall, 'horizon') < -.5, 'the floor line sits below the frame');
+  const fp = k => val(frame, k), S = fp('size') * Math.min(1, st.aspect / Math.max(fp('aspect') + fp('featLen') * .5, .01));
+  const win = {x: fp('aspect') * fp('inset') * S, y: fp('inset') * S, cy: fp('windowY') * S}, rim = {x: fp('aspect') * S, y: S};
+  const msk = {x: .78 * wall.mSize, y: wall.mSize};
+  ok(fp('window') === 1, 'the frame has an oval window');
+  ok(wall.mask === 4 && wall.mInv === 1 && wall.mX === 0, 'the wall has an inverted oval mask, centred');
+  ok(Math.abs(wall.mPos - win.cy) < .01, `the hole sits on the window (${wall.mPos} vs ${win.cy.toFixed(3)})`);
+  ok(msk.x > win.x * 1.05 && msk.y > win.y * 1.05, `the hole is a little larger than the window (${msk.x.toFixed(3)}×${msk.y.toFixed(3)} vs ${win.x.toFixed(3)}×${win.y.toFixed(3)}), so no wall shows in it`);
+  ok(msk.x < rim.x * .8 && msk.y < rim.y * .8, `and well inside the frame (${rim.x.toFixed(3)}×${rim.y.toFixed(3)}), so the frame covers its edge`);
+  ok(wall.mSoft === 0, 'a hard mask edge, hidden under the frame');
+  ok(Math.abs(val(wall, 'haloY') - win.cy) < .02 && val(wall, 'haloSize') > rim.y, 'the halo is centred on the frame and spreads past it');
+  // the frame: no wall or halo of its own, on a clear ground, so the wall and the painting show
+  ok(ground(frame) === 2 && fp('wall') === 0 && fp('halo') === 0, 'the carved frame has no wall or halo and a clear ground');
+  // glitter on top
+  ok(R.isFx(glitter.vis) && L.indexOf(glitter) === L.length - 1 && glitter.opacity > .5 && glitter.opacity < 1, 'glitter is the top layer, a little faded');
+  // where it's listed
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []), list = R.sceneMatches('gallery', defs, G);
+  ok(list.length === 1 && defs[list[0].i].name === 'Gallery wall' && list[0].group === 'Poster kits', 'searching "gallery" finds it, in Poster kits');
+  ok(R.sceneMatches('carved glitter', defs, G).some(h => defs[h.i].name === 'Gallery wall'), 'searching the visualizers it stacks finds it');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
