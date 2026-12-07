@@ -460,6 +460,14 @@ const MOTION_DEFS = {
     'Tilt sway | p.tilt sin 1 .2',
     'Warp sway | p.warp sin 2 .3',
   ],
+  flowField:[
+    'Breathe | p.fieldScale sin 1 .2',
+    'Gusts | p.wind swell 1 .8',
+    'Colour drift | p.offset ramp 1 1',
+    'Grow | p.length sin 2 .3',
+    'Turn | p.wind hold 1 .9; p.windAngle ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; p.width kick 4 .02',
+  ],
   gradLens:[
     'Slide | p.l1Y sin 1 .1; p.l2Y sin 1 .08',
     'Grow | p.l2Size swell 1 .15',

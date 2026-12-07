@@ -487,4 +487,10 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.025,stopSoft:1,zoom:1},
   pal:{mode:1,stops:['#2a0a4a','#3a4bd8','#ff5fa8','#ff9a3c','#e8302a','#0a0410']},
   bg:{mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:0}},
+ {name:'Plotter drift', scene:'flowField',
+  p:{cells:16,perCell:2,length:1.5,width:.05,taper:.7,jitter:1,fieldMode:0,fieldScale:1.1,turbulence:.35,wind:0,windAngle:0,evolve:.7,
+     colorBy:0,colSpan:.6,offset:0,flow:0,shade:.25,opacity:1},
+  g:{loop:12,palCycles:0,palScale:1,grain:.015,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#ff6b35','#f7c548','#2ec4b6','#3a86ff','#ff006e']},
+  bg:{mode:0,c0:'#0d0f1a',c1:'#05060c',shift:0,cycles:0}},
 ];

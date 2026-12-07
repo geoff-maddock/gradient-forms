@@ -4502,6 +4502,114 @@ section('gradient lens');
   ok(/Slide \| p\.l1Y sin/.test(M) && /Grow \| p\.l2Size swell/.test(M) && /Flip pulse \| p\.l2Amt sin/.test(M) && /Colour drift \| p\.offset ramp 1 1/.test(M), 'motion sets slide, grow and pulse the lenses and drift the colours');
 }
 
+section('flow-field strokes');
+{
+  const sc = R.SCENES.flowField, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.bg === true, 'a 2D scene with an optional (transparent) background');
+  const ids = ['cells', 'perCell', 'length', 'width', 'taper', 'jitter', 'fieldMode', 'fieldScale', 'turbulence', 'wind', 'windAngle', 'evolve', 'colorBy', 'colSpan', 'offset', 'flow', 'shade', 'opacity'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  for (const id of ['cells', 'perCell', 'colorBy', 'flow']) ok(P(id)[6] === 'int' && P(id)[4] === 1 && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(gc), `${id} is a whole number, rounded in the shader`);
+  ok(/: curl · angle$/.test(P('fieldMode')[1]) && /: along stroke · direction · per stroke$/.test(P('colorBy')[1]), 'mode buttons: curl or angle field; colour along the stroke, by direction or per stroke');
+  ok(P('perCell')[3] === 3 && /k < 3; k\+\+\)\{\s*if\(float\(k\) >= np\) break;/.test(gc), 'up to three strokes per cell, as many as the control says');
+  // the noise and the field, ported (each line checked against the source)
+  const src = [
+    /vec2 u = f\*f\*f\*\(f\*\(f\*6\. - 15\.\) \+ 10\.\), du = 30\.\*f\*f\*\(f\*\(f - 2\.\) \+ 1\.\);/,
+    /vec2 ga = hash33\(vec3\(i, salt\)\)\.xy\*2\. - 1\., gb = hash33\(vec3\(i \+ vec2\(1, 0\), salt\)\)\.xy\*2\. - 1\.;/,
+    /vec2 gc = hash33\(vec3\(i \+ vec2\(0, 1\), salt\)\)\.xy\*2\. - 1\., gd = hash33\(vec3\(i \+ 1\., salt\)\)\.xy\*2\. - 1\.;/,
+    /float va = dot\(ga, f\), vb = dot\(gb, f - vec2\(1, 0\)\), vc = dot\(gc, f - vec2\(0, 1\)\), vd = dot\(gd, f - 1\.\);/,
+    /return vec3\(va \+ u\.x\*\(vb - va\) \+ u\.y\*\(vc - va\) \+ u\.x\*u\.y\*k,\s*ga \+ u\.x\*\(gb - ga\) \+ u\.y\*\(gc - ga\) \+ u\.x\*u\.y\*\(ga - gb - gc \+ gd\) \+ du\*\(u\.yx\*k \+ vec2\(vb, vc\) - va\)\);/,
+    /vec3 a = ffNoised\(q \+ vec2\(cos\(T\), sin\(T\)\)\*u_evolve, 1\.7\);/,
+    /vec3 b = ffNoised\(q\*2\.3 \+ vec2\(5\.2, 1\.3\) \+ vec2\(cos\(T \+ 2\.1\), -sin\(T \+ 2\.1\)\)\*u_evolve\*1\.3, 4\.1\);/,
+    /if\(u_fieldMode < \.5\)\{ vec2 g = a\.yz \+ u_turbulence\*2\.3\*b\.yz; d = vec2\(g\.y, -g\.x\); \}/,
+    /else \{ float an = \(a\.x \+ u_turbulence\*b\.x\)\*TAU\*1\.2; d = vec2\(cos\(an\), sin\(an\)\); \}/,
+    /d = d\/\(length\(d\) \+ 1e-5\) \+ u_wind\*vec2\(cos\(u_windAngle\), sin\(u_windAngle\)\);/,
+  ];
+  src.forEach((re, i) => ok(re.test(gc), `field line ${i + 1} is as the test models it`));
+  const fract = x => x - Math.floor(x), TAU = Math.PI * 2;
+  const hash33 = (x, y, z) => {
+    let a = fract(x * .1031), b = fract(y * .1030), c = fract(z * .0973);
+    const d = a * (b + 33.33) + b * (a + 33.33) + c * (c + 33.33); a += d; b += d; c += d;
+    return [fract((a + b) * c), fract((a + a) * b), fract((b + a) * a)];
+  };
+  const noised = (px, py, salt) => {
+    const ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy;
+    const q = f => f * f * f * (f * (f * 6 - 15) + 10), dq = f => 30 * f * f * (f * (f - 2) + 1), ux = q(fx), uy = q(fy);
+    const G = (i, j) => { const h = hash33(ix + i, iy + j, salt); return [h[0] * 2 - 1, h[1] * 2 - 1]; };
+    const ga = G(0, 0), gb = G(1, 0), gcc = G(0, 1), gd = G(1, 1);
+    const va = ga[0] * fx + ga[1] * fy, vb = gb[0] * (fx - 1) + gb[1] * fy, vc = gcc[0] * fx + gcc[1] * (fy - 1), vd = gd[0] * (fx - 1) + gd[1] * (fy - 1), k = va - vb - vc + vd;
+    const v = va + ux * (vb - va) + uy * (vc - va) + ux * uy * k;
+    const dd = j => ga[j] + ux * (gb[j] - ga[j]) + uy * (gcc[j] - ga[j]) + ux * uy * (ga[j] - gb[j] - gcc[j] + gd[j]);
+    return [v, dd(0) + dq(fx) * (uy * k + vb - va), dd(1) + dq(fy) * (ux * k + vc - va)];
+  };
+  // the analytic derivatives match the noise's own slope, so the curl really runs along the contours
+  let dErr = 0;
+  for (let i = 0; i < 60; i++) {
+    const x = Math.sin(i * 12.9898) * 9, y = Math.cos(i * 78.233) * 9, e = 1e-6, n = noised(x, y, 1.7);
+    dErr = Math.max(dErr, Math.abs((noised(x + e, y, 1.7)[0] - n[0]) / e - n[1]), Math.abs((noised(x, y + e, 1.7)[0] - n[0]) / e - n[2]));
+  }
+  ok(dErr < 1e-4, `the noise's derivatives are exact (worst error ${dErr.toExponential(1)})`);
+  const raw = (x, y, o, ph) => {   // the field before normalising
+    const T = ph * TAU, qx = x * o.fieldScale, qy = y * o.fieldScale;
+    const a = noised(qx + Math.cos(T) * o.evolve, qy + Math.sin(T) * o.evolve, 1.7);
+    const b = noised(qx * 2.3 + 5.2 + Math.cos(T + 2.1) * o.evolve * 1.3, qy * 2.3 + 1.3 - Math.sin(T + 2.1) * o.evolve * 1.3, 4.1);
+    if (o.fieldMode === 0) { const gx = a[1] + o.turbulence * 2.3 * b[1], gy = a[2] + o.turbulence * 2.3 * b[2]; return {d: [gy, -gx], n: a[0] + o.turbulence * b[0]}; }
+    const an = (a[0] + o.turbulence * b[0]) * TAU * 1.2; return {d: [Math.cos(an), Math.sin(an)], n: a[0] + o.turbulence * b[0]};
+  };
+  const dir = (x, y, o, ph) => {
+    let [dx, dy] = raw(x, y, o, ph).d, L = Math.hypot(dx, dy) + 1e-5;
+    dx = dx / L + o.wind * Math.cos(o.windAngle); dy = dy / L + o.wind * Math.sin(o.windAngle); L = Math.hypot(dx, dy) + 1e-5;
+    return [dx / L, dy / L];
+  };
+  const base = R.BANKS.flowField[0].p, presets = R.BANKS.flowField.map(b => Object.assign({}, base, b.p));
+  // curl: the field runs along the noise's contour lines (it never pulls strokes into a point), so no divergence
+  let along = 0, div = 0;
+  for (let i = 0; i < 40; i++) {
+    const x = Math.sin(i * 3.7) * .9, y = Math.cos(i * 5.1) * .9, e = 1e-5, o = base, r = raw(x, y, o, .3), n = r.n;
+    const gx = (raw(x + e, y, o, .3).n - n) / e, gy = (raw(x, y + e, o, .3).n - n) / e;
+    along = Math.max(along, Math.abs(r.d[0] * gx + r.d[1] * gy) / (Math.hypot(...r.d) * Math.hypot(gx, gy) + 1e-9));
+    div = Math.max(div, Math.abs((raw(x + e, y, o, .3).d[0] - r.d[0]) / e + (raw(x, y + e, o, .3).d[1] - r.d[1]) / e) / (Math.hypot(...r.d) * o.fieldScale * 10));
+  }
+  ok(along < 1e-3, `curl mode follows the noise's contour lines (worst cos ${along.toExponential(1)})`);
+  ok(div < 1e-3, `curl mode has no divergence: strokes swirl and never bunch into a point (worst ${div.toExponential(1)})`);
+  // seamless: the field comes back after one loop
+  let seam = 0, moved = 0;
+  for (const o of presets) for (let i = 0; i < 30; i++) {
+    const x = Math.sin(i * 12.9898) * 1.4, y = Math.cos(i * 78.233) * .95, a = dir(x, y, o, 0), b = dir(x, y, o, 1), m = dir(x, y, o, .5);
+    seam = Math.max(seam, Math.hypot(a[0] - b[0], a[1] - b[1])); moved = Math.max(moved, Math.hypot(a[0] - m[0], a[1] - m[1]));
+  }
+  ok(seam < 1e-6 && moved > .5, `seamless: the field moves during the loop and comes back to where it began (worst ${seam.toExponential(1)})`);
+  ok(/vec2 s0 = \(cell \+ \.5 \+ \(hs\.xy - \.5\)\*u_jitter\)\*cs;/.test(gc) && !/uPhase|\bT\b/.test(gc.slice(gc.indexOf('vec2 s0'), gc.indexOf('vec2 s0') + 80)), 'the seeds stay put, so strokes bend in place rather than jump');
+  // tracing: each stroke stays within reach of the 3×3 cells searched, and its steps add up to its length
+  const m = gc.match(/float W = u_width\*cs\*\.5, hl = min\(u_length\*\.5, 1\. - u_width\*\.5\)\*cs, h = hl\/8\.;/);
+  ok(!!m && /for\(int j = -1; j <= 1; j\+\+\) for\(int i = -1; i <= 1; i\+\+\)/.test(gc) && /for\(int n = 0; n < 8; n\+\+\)/.test(gc) && /x \+= dir\*h;/.test(gc), 'strokes are traced 8 steps each way from the seed, searching the 3×3 cells around the pixel');
+  let reach = 0;
+  for (const w of [P('width')[2], .05, .15, P('width')[3]]) for (const len of [P('length')[2], 1, 1.5, P('length')[3]]) {
+    const hl = Math.min(len * .5, 1 - w * .5), W = w * .5; reach = Math.max(reach, hl + W);
+  }
+  ok(reach <= 1 + 1e-9, `a stroke (half its length plus its width) never reaches past the next cell, so no stroke is clipped (most ${reach.toFixed(3)} cells)`);
+  ok(/if\(length\(p - s0\) > hl \+ W \+ px\) continue;/.test(gc), 'pixels out of a stroke\'s reach skip tracing it');
+  ok(/if\(length\(pa\) > \(8\. - float\(n\)\)\*h \+ W \+ px\) break;/.test(gc) && gc.indexOf('if(length(pa)') < gc.indexOf('vec2 dir = ffDir(x)*sg;'), 'tracing stops once the rest of a stroke can\'t come back within reach (before it costs a field lookup)');
+  ok(/float tt = clamp\(dot\(pa, dir\)\/h, 0\., 1\.\), dd = length\(pa - dir\*h\*tt\);/.test(gc) && /bt = sg\*\(float\(n\) \+ tt\)\/8\.;/.test(gc), 'distance to each traced segment, and where along the stroke (−1 to 1) the nearest point is');
+  ok(/float r = W\*\(1\. - u_taper\*bt\*bt\), rr = max\(r, px\*\.6\);/.test(gc) && /\(r\/rr\)\*u_opacity/.test(gc), 'the line tapers toward its ends; lines thinner than a pixel draw fainter rather than break up');
+  // blending: weighted by a random depth, so the result doesn't depend on which cell a stroke came from
+  ok(/float w = a\*exp2\(hs\.z\*10\.\);/.test(gc) && /acc \+= col\*w; wsum \+= w; trans \*= 1\. - a;/.test(gc) && /return mix\(bg, wsum > 0\. \? acc\/wsum : bg, 1\. - trans\);/.test(gc), 'overlaps blend by a random depth per stroke, see-through by opacity');
+  const blend = list => { let acc = 0, ws = 0, tr = 1; for (const [c, a, z] of list) { const w = a * 2 ** (z * 10); acc += c * w; ws += w; tr *= 1 - a; } return (ws > 0 ? acc / ws : 0) * (1 - tr); };
+  const L = [[1, .9, .8], [0, 1, .1], [.5, .6, .5]];
+  ok(Math.abs(blend(L) - blend([L[2], L[0], L[1]])) < 1e-12 && Math.abs(blend([[1, 1, .9], [0, 1, .2]]) - 1) < .01, 'the same in any order, and the top stroke shows where two solid strokes cross');
+  ok(/atan\(bdir\.y, bdir\.x\)\/TAU\*max\(1\., floor\(u_colSpan \+ \.5\)\)/.test(gc), 'colour by direction goes whole palette turns round the compass, so no seam');
+  ok(/float off = u_offset \+ uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\);/.test(gc), 'colours flow whole palette cycles a loop');
+  const im = g.slice(g.indexOf('vec3 image('));
+  ok((g.match(/fwidth\(/g) || []).length === 1 && im.indexOf('fwidth(') > 0 && im.indexOf('fwidth(') < im.indexOf('if('), 'fwidth is called once, in image() before any branch');
+  // presets and motion
+  const B = R.BANKS.flowField, names = B.map(b => b.n || b.name);
+  ok(names.join() === 'Plotter drift,Ink on paper,Compass colours,Windswept,Thick brush,Fine silk', 'presets: plotter drift, ink on paper, compass colours, windswept, thick brush, fine silk');
+  ok(B[0].p.fieldMode === 0 && B[0].bg.mode === 0, 'the base preset: curl field, coloured lines on dark');
+  ok(B[1].bg.mode === 0 && B[1].bg.c0 === '#f4f2ee' && B.some(b => b.bg.mode === 2) && presets[3].fieldMode === 1 && presets[3].wind > 0 && presets[2].colorBy === 1, 'ink on paper, a clear background for layering, a windswept angle field and colour by direction');
+  ok(presets.every(o => o.perCell <= 2 && o.perCell * o.length ** 2 <= 8), 'presets get density from the grid (free) rather than strokes per cell (costly), within a drawing budget');
+  const M = R.MOTION_DEFS.flowField.join('\n');
+  ok(/Breathe \| p\.fieldScale sin/.test(M) && /Gusts \| p\.wind swell/.test(M) && /Turn \| p\.wind hold 1 [.\d]+; p\.windAngle ramp 1 6\.2832/.test(M) && /Colour drift \| p\.offset ramp 1 1/.test(M), 'motion sets breathe the field, gust and turn the prevailing flow, and drift the colours');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);

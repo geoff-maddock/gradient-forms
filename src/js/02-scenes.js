@@ -4020,6 +4020,92 @@ vec3 image(vec2 p){
 }`
   };
 })(),
+flowField: {
+  name:'Flow-field strokes', kind:'2d', bg:true,
+  params:[
+    ['cells','Stroke grid (cells per frame height)',4,60,1,16,I], ['perCell','Strokes per cell',1,3,1,2,I],
+    ['length','Stroke length (cells)',.1,2,.01,1.5], ['width','Line width (share of a cell)',.005,.3,.005,.05],
+    ['taper','Taper (thin ends)',0,1,.01,.7], ['jitter','Seed scatter',0,1,.01,1],
+    ['fieldMode','Field: curl · angle',0,1,1,0,I], ['fieldScale','Field scale (swirls per frame height)',.2,4,.01,1.1],
+    ['turbulence','Turbulence (finer swirls)',0,1.5,.01,.35], ['wind','Prevailing flow',0,3,.01,0],
+    ['windAngle','Flow direction',-3.1416,3.1416,.005,0], ['evolve','Evolve (how far the field travels per loop)',0,3,.01,.7],
+    ['colorBy','Colour: along stroke · direction · per stroke',0,2,1,0,I],
+    ['colSpan','Colour span (palette)',0,2,.01,.6], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+    ['shade','Light and dark strokes',0,1,.01,.25], ['opacity','Stroke opacity',.1,1,.01,1],
+  ],
+  groups:{cells:'Details', perCell:'Details', length:'Details', width:'Details', taper:'Details', jitter:'Details',
+    fieldMode:'Shape', fieldScale:'Shape', turbulence:'Shape', wind:'Shape', windAngle:'Shape', evolve:'Animation',
+    colorBy:'Colour & shading', shade:'Colour & shading', opacity:'Colour & shading'},
+  glsl: `
+// Flow-field strokes: generative pen-plotter lines that follow a noise field. The field is gradient noise
+// (two octaves, the second for turbulence) turned into directions, either by its curl (swirling, never
+// converging) or by reading the noise as an angle; a prevailing flow can be blended in. Strokes start
+// from scattered seeds on a grid, a few per cell, and are traced forward and back along the field in
+// short steps; each pixel measures its distance to the traced polylines, so the lines keep an even
+// width that can taper to the ends. Overlaps blend in a fixed random order (weighted, so it is the same
+// from any cell) and can be see-through.
+// Seamless: the field is sampled at offsets that go once round a circle in noise space per loop (the
+// octaves going opposite ways), so the strokes bend and come back; the seeds stay put.
+vec3 ffNoised(vec2 p, float salt){   // gradient noise and its derivatives
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f*f*f*(f*(f*6. - 15.) + 10.), du = 30.*f*f*(f*(f - 2.) + 1.);
+  vec2 ga = hash33(vec3(i, salt)).xy*2. - 1., gb = hash33(vec3(i + vec2(1, 0), salt)).xy*2. - 1.;
+  vec2 gc = hash33(vec3(i + vec2(0, 1), salt)).xy*2. - 1., gd = hash33(vec3(i + 1., salt)).xy*2. - 1.;
+  float va = dot(ga, f), vb = dot(gb, f - vec2(1, 0)), vc = dot(gc, f - vec2(0, 1)), vd = dot(gd, f - 1.);
+  float k = va - vb - vc + vd;
+  return vec3(va + u.x*(vb - va) + u.y*(vc - va) + u.x*u.y*k,
+              ga + u.x*(gb - ga) + u.y*(gc - ga) + u.x*u.y*(ga - gb - gc + gd) + du*(u.yx*k + vec2(vb, vc) - va));
+}
+vec2 ffDir(vec2 x){   // the unit direction of the field at x
+  vec2 q = x*u_fieldScale;
+  vec3 a = ffNoised(q + vec2(cos(T), sin(T))*u_evolve, 1.7);
+  vec3 b = ffNoised(q*2.3 + vec2(5.2, 1.3) + vec2(cos(T + 2.1), -sin(T + 2.1))*u_evolve*1.3, 4.1);
+  vec2 d;
+  if(u_fieldMode < .5){ vec2 g = a.yz + u_turbulence*2.3*b.yz; d = vec2(g.y, -g.x); }   // curl: along the noise contours
+  else { float an = (a.x + u_turbulence*b.x)*TAU*1.2; d = vec2(cos(an), sin(an)); }     // angle: the noise read as a heading
+  d = d/(length(d) + 1e-5) + u_wind*vec2(cos(u_windAngle), sin(u_windAngle));
+  return d/(length(d) + 1e-5);
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float cs = 2./floor(u_cells + .5), np = floor(u_perCell + .5), cb = floor(u_colorBy + .5);
+  float W = u_width*cs*.5, hl = min(u_length*.5, 1. - u_width*.5)*cs, h = hl/8.;   // radius, half length (stays within a cell, so 3×3 cells cover it), step
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  vec2 gi = floor(p/cs);
+  vec3 acc = vec3(0.); float wsum = 0., trans = 1.;
+  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++) for(int k = 0; k < 3; k++){
+    if(float(k) >= np) break;
+    vec2 cell = gi + vec2(i, j);
+    vec3 hs = hash33(vec3(cell, float(k)*13.1 + 2.7));
+    vec2 s0 = (cell + .5 + (hs.xy - .5)*u_jitter)*cs;
+    if(length(p - s0) > hl + W + px) continue;   // out of this stroke's reach: skip the tracing
+    float best = 1e3, bt = 0.; vec2 bdir = vec2(1, 0);
+    for(int side = 0; side < 2; side++){
+      float sg = side == 0 ? 1. : -1.;
+      vec2 x = s0;
+      for(int n = 0; n < 8; n++){
+        vec2 pa = p - x;
+        if(length(pa) > (8. - float(n))*h + W + px) break;   // the rest of this half can't come back within reach
+        vec2 dir = ffDir(x)*sg;
+        float tt = clamp(dot(pa, dir)/h, 0., 1.), dd = length(pa - dir*h*tt);
+        if(dd < best){ best = dd; bt = sg*(float(n) + tt)/8.; bdir = dir*sg; }
+        x += dir*h;
+      }
+    }
+    float r = W*(1. - u_taper*bt*bt), rr = max(r, px*.6);   // lines thinner than a pixel draw fainter, not broken
+    float a = (1. - smoothstep(-px, px, best - rr))*(r/rr)*u_opacity;
+    if(a <= 0.) continue;
+    float t = cb < .5 ? .5*u_colSpan*bt + .2*hs.z
+            : cb < 1.5 ? atan(bdir.y, bdir.x)/TAU*max(1., floor(u_colSpan + .5))   // whole palette turns round the compass, so no seam
+            : fract(hs.z*7.13)*u_colSpan;
+    vec3 col = pal(off + t)*(1. + u_shade*(fract(hs.x*5.3 + hs.y*3.1) - .5)*1.2);
+    float w = a*exp2(hs.z*10.);                 // a random depth: the top stroke wins wherever strokes cross
+    acc += col*w; wsum += w; trans *= 1. - a;
+  }
+  vec3 bg = background(gl_FragCoord.xy/uRes);
+  return mix(bg, wsum > 0. ? acc/wsum : bg, 1. - trans);
+}`
+},
 cymatics: {
   name:'Cymatics plate', kind:'2d', bg:true,
   params:[
