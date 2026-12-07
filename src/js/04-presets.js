@@ -476,4 +476,10 @@ const PRESETS = [
   g:{loop:10,palCycles:0,palScale:1,grain:.01,stopSoft:0,zoom:1},
   pal:{mode:1,stops:['#ffffff','#9fd3ff','#2a4bd7','#ff8fd8','#2b1d0e','#f7d27a']},
   bg:{mode:0,c0:'#101014',c1:'#000000',shift:0,cycles:0}},
+ {name:'Paint-pen whirlpool', scene:'markerVortex',
+  p:{cx:.25,cy:.1,squash:1.25,tilt:.3,lanes:22,twist:7,cellLen:4.5,repeat:8,flowCycles:1,spin:0,dashes:.55,dots:.25,dotCount:3,
+     markW:.6,dashMin:.45,gap:.15,lumpy:.3,jitter:.08,wobble:.2,colSpan:1,offset:0,flow:0,depthFade:.2,hole:.02},
+  g:{loop:12,palCycles:0,palScale:1,grain:.01,stopSoft:0,zoom:1},
+  pal:{mode:1,stops:['#ff3b30','#ff9f0a','#ffd60a','#30d158','#0a84ff','#ff6fd8','#ffffff']},
+  bg:{mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:0}},
 ];

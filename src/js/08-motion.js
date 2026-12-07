@@ -460,6 +460,14 @@ const MOTION_DEFS = {
     'Tilt sway | p.tilt sin 1 .2',
     'Warp sway | p.warp sin 2 .3',
   ],
+  markerVortex:[
+    'Twist sway | p.twist sin 1 .25',
+    'Wander | p.cx sin 1 .12; p.cy sin 1 .08',
+    'Colour drift | p.offset ramp 1 1',
+    'Kick | m.zoom kick 4 .05',
+    'Tilt swing | p.tilt sin 1 .35; p.squash sin 1 .12',
+    'Swell | p.markW sin 2 .1; p.lumpy sin 2 .25',
+  ],
   liquidChrome:[
     'Turn | m.roll ramp 1 6.2832',
     'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',
