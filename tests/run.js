@@ -989,7 +989,7 @@ section('live');
     VIS_ORDER: ['a'], SCENES: {flower: {params: [['petals', 'Petals', 3, 24, 1, 8, 'int'], ['size', 'Size', 0, 2, .01, 1]]}},
     GLOBAL: [['loop', 'Loop length (s)', 2, 60, .5, 12]], LAYERS: [], ACTIVE: 0,
     cancelMorph(){ calls.push('cancel'); }, refreshSliders(){ calls.push('refresh'); }, requestDraw(){}, saveHashSoon(){ calls.push('save'); },
-    clearLearnMark(){}, loadBank(i){ calls.push('bank' + i); }, selectVisualizer(id){ calls.push('vis:' + id); }, buildPanel(){}, panel: {contains: () => false}, sliderReg: []};
+    clearLearnMark(){}, learnHint(){}, buildPresetList(){}, loadBank(i){ calls.push('bank' + i); }, selectVisualizer(id){ calls.push('vis:' + id); }, buildPanel(){}, panel: {contains: () => false}, sliderReg: []};
   c.S = {scene: 'flower', p: {petals: 8, size: 1}, g: {loop: 12}, bg: {}, text: undefined};
   vm.createContext(c);
   vm.runInContext(live + ';globalThis.M = {parseMidi, onMidi, applySlider, runTarget, midiName, setLearn(v){ midiLearn = v; }, get learn(){ return midiLearn; }};', c);
@@ -4718,6 +4718,61 @@ section('preset stills and favourites');
   const oe = fnSource('overviewEntries'), dov = fnSource('drawOverview');
   ok(/key: mo \? null : presetThumbKey\(sc, i, e\)/.test(oe) && /if\(t\.key && !PTHUMBS\[t\.key\]\)/.test(dov), 'Overview\'s preset tiles fill the cache for free, unless your motion is on (so the stills match)');
   ok(/\.bank \.pth\{[^}]*background:#0b0c0f center\/cover/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8')), 'the still is a small tile on the button');
+}
+
+section('control menu and MIDI badges');
+{
+  const src = fnSource('onMidi') + fnSource('parseMidi') + fnSource('forgetMidi') + fnSource('presetValueFor') + fnSource('midiSel') + fnSource('markMidi');
+  const added = [], els = {};
+  const mkEl = sel => els[sel] || (els[sel] = {sel, dataset: {}, cls: new Set(), classList: {add(c){ this._e.cls.add(c); added.push(sel); }, remove(c){ this._e.cls.delete(c); }}, removeAttribute(a){ if(a === 'data-midi') delete this.dataset.midi; }});
+  const doc = {querySelector: sel => { const e = mkEl(sel); e.classList._e = e; return e; }, querySelectorAll: () => Object.values(els).filter(e => e.cls.has('midiOn')).map(e => { e.classList._e = e; return e; }), getElementById: () => null};
+  const row = {dataset: {}, closest: () => row};
+  const c = {console, document: doc, CSS: {escape: s => s}, SETTINGS: {midi: []}, saveSettings(){}, buildPanel(){}, buildPresetList(){}, clearLearnMark(){}, hints: [], learnHint(t){ c.hints.push(t); }, runTarget(){},
+    LAYER_DEFAULTS: {opacity: 1, blend: 2}, sliderReg: [], S: {p: {petals: 8}, g: {loop: 12}, bg: {}, text: undefined}, LAYERS: [], ACTIVE: 0};
+  c.targetObj = sc => sc === 'p' ? c.S.p : sc === 'g' ? c.S.g : null;
+  vm.createContext(c);
+  vm.runInContext(`const midiKey = (type, ch, n) => type + ':' + ch + ':' + n; const midiName = k => k; const ccWasOn = {}; let midiLearn = null, midiLast = '';
+    const sameTarget = (a, b) => JSON.stringify(a) === JSON.stringify(b); const midiFor = (maps, tg) => maps.filter(x => sameTarget(x.target, tg));
+    ${src};globalThis.C = {onMidi, forgetMidi, presetValueFor, midiSel, markMidi, sameTarget, midiFor, setLearn(v){ midiLearn = v; }, get learn(){ return midiLearn; }};`, c);
+  const C = c.C, tgA = {t: 'slider', scope: 'p', id: 'petals', min: 3, max: 24, step: 1, label: 'Petals'}, tgB = {t: 'preset', i: 2, label: 'Preset 3'};
+  // mappings for a control
+  const maps = [{key: 'cc:0:1', target: tgA}, {key: 'note:0:36', target: tgB}, {key: 'cc:0:2', target: JSON.parse(JSON.stringify(tgA))}];
+  ok(C.midiFor(maps, tgA).length === 2 && C.midiFor(maps, tgB).length === 1 && C.midiFor(maps, {t: 'preset', i: 3}).length === 0, 'a control\'s mappings are found by its target');
+  const left = C.forgetMidi(maps, tgA);
+  ok(left.length === 1 && left[0].key === 'note:0:36' && maps.length === 3, 'Forget MIDI drops every mapping of that control and only those');
+  // reset to preset
+  const ps = {p: {petals: 13}, g: {loop: 20}, bg: {c0: '#123'}, text: {size: .5}};
+  ok(C.presetValueFor(tgA, ps) === 13 && C.presetValueFor({t: 'slider', scope: 'g', id: 'loop'}, ps) === 20 && C.presetValueFor({t: 'slider', scope: 'text', id: 'size'}, ps) === .5, 'Reset to preset uses the value in the preset as saved (form, global, text)');
+  ok(C.presetValueFor({t: 'slider', scope: 'layer', id: 'opacity'}, ps) === 1 && C.presetValueFor(tgB, ps) === undefined && C.presetValueFor({t: 'click', sel: '#rnd'}, ps) === undefined && C.presetValueFor(null, ps) === undefined, 'layer settings go back to their defaults; buttons and presets have nothing to reset');
+  // learning from the menu: one mapping, then back to normal (the Live section's learn mode stays on for the next)
+  C.setLearn({target: tgA, once: true}); C.onMidi([0xb0, 7, 64]);
+  ok(C.learn === null && c.SETTINGS.midi.length === 1 && c.SETTINGS.midi[0].key === 'cc:0:7' && C.sameTarget(c.SETTINGS.midi[0].target, tgA), 'Learn MIDI from the menu maps the next knob or pad and ends learning');
+  ok(c.hints.some(h => /^Learnt: cc:0:7 → Petals$/.test(h || '')), 'and says what it learnt');
+  C.setLearn({target: tgB}); C.onMidi([0x90, 40, 90]);
+  ok(C.learn && C.learn.target === null && c.SETTINGS.midi.length === 2, 'learning from the Live section keeps learn mode on for the next control');
+  // badges
+  ok(C.midiSel(tgB) === '#bank button[data-i="2"]' && C.midiSel({t: 'vis', id: 'flower'}) === '#presets li[data-sc="flower"]' && C.midiSel({t: 'click', sel: '#rnd'}) === '#rnd', 'presets, visualizers and buttons are found on the page');
+  c.sliderReg.push({obj: c.S.p, id: 'petals', r: {closest: () => row}});
+  ok(C.midiSel(tgA) === '.row[data-mid="p:petals"]' && row.dataset.mid === 'p:petals', 'a slider is found by its row (tagged with its scope and id)');
+  ok(C.midiSel({t: 'slider', scope: 'g', id: 'loop'}) === null, 'a slider that isn\'t on the panel has no badge');
+  c.SETTINGS.midi = [{key: 'cc:0:1', target: tgB}, {key: 'cc:0:9', target: tgB}, {key: 'cc:0:3', target: {t: 'click', sel: '#rnd'}}];
+  C.markMidi();
+  const b = els['#bank button[data-i="2"]'];
+  ok(b.cls.has('midiOn') && b.dataset.midi === 'cc:0:1, cc:0:9' && els['#rnd'].cls.has('midiOn'), 'mapped controls get a MIDI badge naming their knobs and pads');
+  c.SETTINGS.midi = [{key: 'cc:0:3', target: {t: 'click', sel: '#rnd'}}];
+  C.markMidi();
+  ok(!b.cls.has('midiOn') && b.dataset.midi === undefined && els['#rnd'].cls.has('midiOn'), 'a forgotten mapping loses its badge');
+  // wiring: the menu, its triggers and the badges
+  const live = script.slice(script.indexOf('/* Right-click a control (#75)'), script.indexOf('function buildLiveSection'));
+  ok(/document\.addEventListener\('contextmenu', e=>\{\s*if\(e\.target\.closest\('#ctlMenu, \.liveSec, textarea, input\[type=text\], select'\)\) return;[^]*?const tg = targetOf\(e\.target\); if\(!tg\) return;\s*e\.preventDefault\(\);/.test(live), 'right-click on a control opens the menu (text fields and other places keep the browser\'s own)');
+  ok(/if\(!x && !y\)\{ const r = e\.target\.getBoundingClientRect\(\); x = r\.left \+ 8; y = r\.bottom; \}/.test(live), 'from the keyboard (Shift+F10, the menu key) it opens under the control');
+  ok(/e\.pointerType !== 'touch'/.test(live) && /}, 550\);/.test(live) && /> 8\) cancelPress\(\)/.test(live) && /if\(swallowClick\)\{ swallowClick = false;/.test(live), 'a long-press opens it on touch screens (moving cancels), and the lifting tap does nothing');
+  ok(/data-a="learn"/.test(live) && /data-a="forget" \$\{mapped\.length \? '' : 'disabled'\}/.test(live) && /data-a="reset" \$\{canReset \? '' : 'disabled'\}/.test(live), 'Learn MIDI, Forget MIDI (only when mapped) and Reset to preset (only when changed)');
+  ok(/if\(midiState !== 'on'\) await connectMidi\(\);/.test(live) && /midiLearn = \{target: tg, once: true\};/.test(live), 'Learn connects MIDI first if needed, then learns just this control');
+  ok(/else if\(a === 'reset'\)\{ cancelMorph\(\); obj\[tg\.id\] = pv; refreshSliders\(\); requestDraw\(\); saveHashSoon\(\); \}/.test(live), 'Reset sets the value, redraws and saves it');
+  ok(/if\(e\.key === 'Escape'\)\{ e\.preventDefault\(\); closeCtlMenu\(\); return; \}/.test(live) && /r\.focus\(\)/.test(live) && /ArrowDown/.test(live), 'the menu works from the keyboard and returns focus to the control');
+  ok(/markMidi\(\);[^\n]*\n\}/.test(fnSource('buildPanel')) && /markMidi\(\);\n\}/.test(fnSource('buildPresetList')), 'badges are redrawn whenever the panel or the visualizer list is');
+  ok(/#bank button\.midiOn::after/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8')), 'the badge is styled');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

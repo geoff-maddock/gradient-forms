@@ -233,6 +233,15 @@ body.live #app{grid-template-columns:1fr;grid-template-rows:1fr;height:100vh;ove
 body.live #stage{padding:0;background:#000;cursor:none}
 #liveBtn.on{background:var(--accent);color:#000}
 .learnSel{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+/* a control's right-click menu and MIDI badges (#75) */
+#ctlMenu{position:fixed;z-index:60;min-width:170px}
+#ctlMenu[hidden]{display:none}
+#ctlMenu .ctlHead{font-size:10px;color:var(--muted);padding:4px 10px 6px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-bottom:1px solid var(--line);margin-bottom:3px}
+#learnHint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:60;display:flex;gap:10px;align-items:center;background:#1d2130;border:1px solid #6a7fc0;border-radius:8px;padding:7px 10px;font-size:12px;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+#learnHint[hidden]{display:none}
+#learnHint button{padding:2px 8px;font-size:11px}
+.midiOn{position:relative}
+.row.midiOn>label::after,#bank button.midiOn::after,#presets li.midiOn .nm>span::after,button.midiOn:not(#bank button)::after{content:'MIDI';margin-left:5px;padding:0 3px;border-radius:3px;font-size:8px;line-height:12px;letter-spacing:.04em;vertical-align:1px;background:#3a4bd8;color:#fff;font-weight:600}
 .midiMap{display:flex;flex-direction:column;gap:3px;margin-top:6px}
 .midiRow{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;font-size:11px;color:var(--muted)}
 .midiRow span:nth-child(2){color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

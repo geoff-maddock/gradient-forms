@@ -133,7 +133,9 @@ function onMidi(data){
   if(midiLearn && midiLearn.target && (m.press || m.key.startsWith('cc'))){
     SETTINGS.midi = SETTINGS.midi.filter(x => x.key !== m.key && JSON.stringify(x.target) !== JSON.stringify(midiLearn.target));
     SETTINGS.midi.push({key: m.key, target: midiLearn.target});
-    saveSettings(); midiLearn = {target: null}; clearLearnMark(); buildPanel();
+    const once = midiLearn.once;   // learnt from a control's menu: one mapping, then back to normal
+    saveSettings(); midiLearn = once ? null : {target: null}; clearLearnMark(); learnHint(null); buildPanel(); buildPresetList();
+    if(once) learnHint(`Learnt: ${midiName(m.key)} → ${SETTINGS.midi[SETTINGS.midi.length - 1].target.label}`, 1800);
     return;
   }
   for(const x of SETTINGS.midi) if(x.key === m.key) runTarget(x.target, m.on === 'held' ? Object.assign({}, m, {on: false}) : m);
@@ -149,6 +151,117 @@ document.addEventListener('click', e=>{
   const s = document.getElementById('midiLearnMsg'); if(s) s.textContent = `Now move a knob or hit a pad for: ${tg.label}`;
 }, true);
 
+/* Right-click a control (#75), or long-press it, or Shift+F10 / the menu key on it: Learn MIDI,
+   Forget MIDI, Reset to preset. Mapped controls carry a small MIDI badge. */
+const sameTarget = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const midiFor = (maps, tg) => maps.filter(x => sameTarget(x.target, tg));
+function forgetMidi(maps, tg){ return maps.filter(x => !sameTarget(x.target, tg)); }
+// a slider's value in the preset as saved (layer settings go back to their defaults); undefined when there's nothing to reset to
+function presetValueFor(tg, ps){
+  if(!tg) return undefined;   // only sliders and switches carry a scope
+  const src = tg.scope === 'p' ? ps.p : tg.scope === 'g' ? ps.g : tg.scope === 'bg' ? ps.bg : tg.scope === 'text' ? ps.text : tg.scope === 'layer' ? LAYER_DEFAULTS : null;
+  return src ? src[tg.id] : undefined;
+}
+const ctlMenu = document.createElement('div');
+ctlMenu.id = 'ctlMenu'; ctlMenu.className = 'pop menu'; ctlMenu.setAttribute('role', 'menu'); ctlMenu.hidden = true;
+document.body.appendChild(ctlMenu);
+const learnBox = document.createElement('div');
+learnBox.id = 'learnHint'; learnBox.setAttribute('role', 'status'); learnBox.hidden = true;
+document.body.appendChild(learnBox);
+let learnHintTimer = null;
+function learnHint(text, ms){
+  clearTimeout(learnHintTimer);
+  if(!text){ learnBox.hidden = true; return; }
+  learnBox.innerHTML = `<span>${esc(text)}</span>${ms ? '' : '<button id="learnCancel">Cancel</button>'}`;
+  learnBox.hidden = false;
+  const c = learnBox.querySelector('#learnCancel');
+  if(c) c.onclick = ()=>{ midiLearn = null; clearLearnMark(); learnHint(null); };
+  if(ms) learnHintTimer = setTimeout(()=>{ learnBox.hidden = true; }, ms);
+}
+function closeCtlMenu(){ if(ctlMenu.hidden) return; ctlMenu.hidden = true; const r = ctlMenu._return; if(r && document.contains(r)) r.focus(); }
+function openCtlMenu(tg, el, x, y){
+  const mapped = midiFor(SETTINGS.midi, tg), ps = stateFromEntry(currentEntry(), S.bank|0), pv = presetValueFor(tg, ps), obj = tg.t === 'slider' ? targetObj(tg.scope) : null;
+  const canReset = pv !== undefined && obj && obj[tg.id] !== undefined && +obj[tg.id] !== +pv;
+  ctlMenu.innerHTML = `<div class="ctlHead">${esc(tg.label)}${mapped.length ? ` · ${esc(mapped.map(x => midiName(x.key)).join(', '))}` : ''}</div>
+    <button role="menuitem" data-a="learn">${mapped.length ? 'Learn MIDI again' : 'Learn MIDI'}</button>
+    <button role="menuitem" data-a="forget" ${mapped.length ? '' : 'disabled'}>Forget MIDI</button>
+    <button role="menuitem" data-a="reset" ${canReset ? '' : 'disabled'} title="${tg.t === 'slider' ? (tg.scope === 'layer' ? 'Back to the layer default' : 'Back to the value in the preset as saved') : 'Only sliders and switches have a value to reset'}">${tg.scope === 'layer' ? 'Reset to default' : 'Reset to preset'}</button>`;
+  ctlMenu._return = el.closest('button, input, li, [tabindex]') || null;
+  ctlMenu.hidden = false;
+  const w = ctlMenu.offsetWidth, h = ctlMenu.offsetHeight;
+  ctlMenu.style.left = Math.max(4, Math.min(x, innerWidth - w - 4)) + 'px';
+  ctlMenu.style.top = Math.max(4, Math.min(y, innerHeight - h - 4)) + 'px';
+  const first = ctlMenu.querySelector('button:not([disabled])'); if(first) first.focus();
+  ctlMenu.querySelectorAll('button').forEach(b => b.onclick = async ()=>{
+    closeCtlMenu();
+    const a = b.dataset.a;
+    if(a === 'forget'){ SETTINGS.midi = forgetMidi(SETTINGS.midi, tg); saveSettings(); buildPanel(); buildPresetList(); learnHint(`Forgot MIDI for ${tg.label}`, 1500); }
+    else if(a === 'reset'){ cancelMorph(); obj[tg.id] = pv; refreshSliders(); requestDraw(); saveHashSoon(); }
+    else if(a === 'learn'){
+      if(midiState !== 'on') await connectMidi();   // this click is the gesture the browser asks for
+      if(midiState !== 'on'){ learnHint(midiState === 'unsupported' ? 'This browser has no Web MIDI (Chrome and Edge have it).' : 'MIDI was blocked: open the HTML file on its own to use it.', 3500); return; }
+      midiLearn = {target: tg, once: true}; clearLearnMark();
+      const mk = document.querySelector(midiSel(tg)); if(mk) mk.classList.add('learnSel');
+      learnHint(`Move a knob or hit a pad for: ${tg.label}`);
+    }
+  });
+}
+// where a mapped control is on the page, as a selector (null when it isn't shown)
+function midiSel(tg){
+  if(tg.t === 'preset') return `#bank button[data-i="${tg.i}"]`;
+  if(tg.t === 'vis') return `#presets li[data-sc="${tg.id}"]`;
+  if(tg.t === 'click') return tg.sel;
+  if(tg.t === 'slider'){
+    const reg = sliderReg.find(r => r.id === tg.id && r.obj === targetObj(tg.scope)), el = reg && (reg.row || (reg.r && reg.r.closest && reg.r.closest('.row')) || (reg.cb && reg.cb.closest('.row')));
+    if(!el) return null;
+    if(!el.dataset.mid) el.dataset.mid = tg.scope + ':' + tg.id;
+    return `.row[data-mid="${CSS.escape(el.dataset.mid)}"]`;
+  }
+  return null;
+}
+// the MIDI badge on every mapped control that's on screen
+function markMidi(){
+  if(!Array.isArray(SETTINGS.midi)) return;
+  document.querySelectorAll('.midiOn').forEach(e => { e.classList.remove('midiOn'); e.removeAttribute('data-midi'); });
+  for(const x of SETTINGS.midi){
+    const sel = midiSel(x.target), el = sel && document.querySelector(sel);
+    if(el){ el.classList.add('midiOn'); el.dataset.midi = (el.dataset.midi ? el.dataset.midi + ', ' : '') + midiName(x.key); }
+  }
+}
+document.addEventListener('contextmenu', e=>{
+  if(e.target.closest('#ctlMenu, .liveSec, textarea, input[type=text], select')) return;   // text fields keep the browser's menu (paste)
+  const tg = targetOf(e.target); if(!tg) return;
+  e.preventDefault();
+  let x = e.clientX, y = e.clientY;
+  if(!x && !y){ const r = e.target.getBoundingClientRect(); x = r.left + 8; y = r.bottom; }   // from the keyboard: under the control
+  openCtlMenu(tg, e.target, x, y);
+});
+// long-press on touch screens opens the same menu (and the tap that ends it does nothing)
+let pressTimer = null, pressAt = null, swallowClick = false;
+document.addEventListener('pointerdown', e=>{
+  if(e.pointerType !== 'touch' || e.target.closest('#ctlMenu, .liveSec')) return;
+  const tg = targetOf(e.target); if(!tg) return;
+  pressAt = [e.clientX, e.clientY];
+  pressTimer = setTimeout(()=>{ pressTimer = null; swallowClick = true; openCtlMenu(tg, e.target, pressAt[0], pressAt[1]); }, 550);
+}, true);
+const cancelPress = ()=>{ clearTimeout(pressTimer); pressTimer = null; };
+document.addEventListener('pointermove', e=>{ if(pressTimer && pressAt && Math.hypot(e.clientX - pressAt[0], e.clientY - pressAt[1]) > 8) cancelPress(); }, true);
+document.addEventListener('pointerup', cancelPress, true);
+document.addEventListener('pointercancel', cancelPress, true);
+document.addEventListener('click', e=>{
+  if(swallowClick){ swallowClick = false; if(!e.target.closest('#ctlMenu')){ e.preventDefault(); e.stopPropagation(); } return; }
+  if(!ctlMenu.hidden && !e.target.closest('#ctlMenu')) closeCtlMenu();
+}, true);
+ctlMenu.addEventListener('keydown', e=>{
+  if(e.key === 'Escape'){ e.preventDefault(); closeCtlMenu(); return; }
+  if(e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const items = [...ctlMenu.querySelectorAll('button:not([disabled])')], n = items.length, k = items.indexOf(document.activeElement), down = e.key === 'ArrowDown';
+  if(n) items[k < 0 ? (down ? 0 : n - 1) : (k + (down ? 1 : n - 1)) % n].focus();
+});
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && midiLearn && midiLearn.once){ midiLearn = null; clearLearnMark(); learnHint(null); } });
+window.addEventListener('resize', closeCtlMenu);
+window.addEventListener('scroll', closeCtlMenu, true);
 function buildLiveSection(){
   const sec = section('Live', true);   // it has its own tab
   sec.classList.add('liveSec');
