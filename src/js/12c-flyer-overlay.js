@@ -194,6 +194,17 @@ function applyFlyerLook(i){
   flyerChanged();
 }
 
+/* the current look's own options (L.options), as sliders, colour pickers and switches */
+function flyerOptsHtml(){
+  const L = FLYER_LAYOUTS[FLYER.layout]; if(!L || !L.options) return '';
+  const v = flyerOpts(FLYER, L);
+  return `<div class="flyerOpts"><div class="flyerHeadName">Look options</div>` + L.options.map(o => o.type === 'check'
+    ? `<label class="flyerOn"><input type="checkbox" data-opt="${o.key}" ${v[o.key] ? 'checked' : ''}> ${esc(o.label)}</label>`
+    : `<div class="erow"><label for="flo_${o.key}">${esc(o.label)}</label>${o.type === 'color'
+      ? `<input type="color" id="flo_${o.key}" data-opt="${o.key}" value="${v[o.key]}">`
+      : `<div class="flyerRange"><input type="range" id="flo_${o.key}" data-opt="${o.key}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v[o.key]}"><span>${v[o.key]}</span></div>`}</div>`).join('') +
+    `<div class="btns"><button id="flOptsReset" title="Put this look's options back to how it ships">Reset look options</button></div></div>`;
+}
 /* the Flyer tab: looks, the type layout on its own, and the show's details */
 function buildFlyerSection(){
   const sec = section('Flyer', true);
@@ -206,13 +217,22 @@ function buildFlyerSection(){
     <div class="erow"><label for="flEnergy">Energy</label><select id="flEnergy" title="How hard the type hits the beat, in every look">${FLYER_ENERGY.map(([n], i)=>`<option value="${i}" ${i === FLYER.energy ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     <label class="flyerOn"><input type="checkbox" id="flOn" ${FLYER.on ? 'checked' : ''}> Show the flyer text</label>
     <div class="hint">Drag any line of type on the preview to move it; double-click it to put it back. Moves are kept for each look and frame shape (tall, square, wide).</div>
-    <div class="btns"><button id="flMoves" ${flyerHasMoves() ? '' : 'disabled'} title="Put every line of this look's type back where the layout sets it">Reset positions</button></div>`;
+    <div class="btns"><button id="flMoves" ${flyerHasMoves() ? '' : 'disabled'} title="Put every line of this look's type back where the layout sets it">Reset positions</button></div>` + flyerOptsHtml();
   sec.querySelectorAll('[data-look]').forEach(b => b.onclick = ()=>applyFlyerLook(+b.dataset.look));
   sec.querySelector('#flLayout').onchange = e=>{ FLYER.layout = e.target.value; FLYER.on = true; flyerChanged(); buildPanel(); };   // rebuilds Reset positions for the new look
   sec.querySelector('#flOn').onchange = e=>{ FLYER.on = e.target.checked; flyerChanged(); };
   sec.querySelector('#flArrange').onchange = e=>{ FLYER.arrange = e.target.value; sec.querySelector('#flArrangeHint').textContent = FLYER_ARRANGE[FLYER.arrange].hint; flyerChanged(); };
   sec.querySelector('#flEnergy').onchange = e=>{ FLYER.energy = +e.target.value; flyerChanged(); };
   sec.querySelector('#flMoves').onclick = ()=>{ for(const k of flyerLookSets()) delete FLYER.moves[k]; flyerChanged(); flyerMovesChanged(); };
+  const LO = FLYER_LAYOUTS[FLYER.layout];
+  sec.querySelectorAll('[data-opt]').forEach(el => el[el.type === 'checkbox' ? 'onchange' : 'oninput'] = ()=>{
+    const o = (LO.options || []).find(x => x.key === el.dataset.opt); if(!o) return;
+    const v = flyerOpt(o, o.type === 'check' ? el.checked : o.type === 'color' ? el.value : +el.value); if(v === undefined) return;
+    (FLYER.opts[FLYER.layout] = FLYER.opts[FLYER.layout] || {})[o.key] = v;
+    if(o.type === 'range') el.nextElementSibling.textContent = v;
+    flyerChanged();
+  });
+  const optReset = sec.querySelector('#flOptsReset'); if(optReset) optReset.onclick = ()=>{ delete FLYER.opts[FLYER.layout]; flyerChanged(); buildPanel(); };
   const det = section('Show details', true);
   const shows = flyerShows(FLYER, FLYER_LAYOUTS[FLYER.layout]), extra = new Set(FLYER_EXTRAS.map(e => e[0]));
   det.innerHTML = FLYER_FIELDS.map(([k, label, kind])=>`<div class="flyerField"><label for="fl_${k}">${esc(label)}</label>${extra.has(k)

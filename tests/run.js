@@ -1356,7 +1356,7 @@ section('julia');
 section('flyers');
 {
   const hexOk = h => /^#[0-9a-f]{6}$/i.test(h);
-  ok(R.FLYER_LOOKS.length === 11 && R.FLYER_LOOKS.map(l => l.layout).join() === Object.keys(R.FLYER_LAYOUTS).join(), 'eleven ready-made flyer looks, one per layout');
+  ok(R.FLYER_LOOKS.length === 12 && R.FLYER_LOOKS.map(l => l.layout).join() === Object.keys(R.FLYER_LAYOUTS).join(), 'twelve ready-made flyer looks, one per layout');
   ok(new Set(R.FLYER_LOOKS.map(l => l.layers[0].vis)).size >= 8, 'the looks sit on different visuals');
   for (const look of R.FLYER_LOOKS) {
     ok(!!R.FLYER_LAYOUTS[look.layout], `${look.name}: unknown layout ${look.layout}`);
@@ -1625,7 +1625,7 @@ section('flyers');
     { const c = af('hypno', 1080, 1350, .2, {arrange: 'card'}).log; ok(c.some(x => x[0] === '=fillStyle' && x[1] === R.FLYER_LAYOUTS.hypno.theme.card), 'Card: the look lays its card down behind the type'); }
     // banner, badge and tagline in any look
     const BAN = "CUTUPS' 50TH BIRTHDAY BASH", TAG = 'BRAIN-DEFRAG', BADGE = 'YEARS';
-    const defaults = {signal: 'tagline', blast: 'banner,badge', illustrated: 'banner'};
+    const defaults = {signal: 'tagline', blast: 'banner,badge', illustrated: 'banner', toon: 'tagline'};
     for (const layout of LAY) {
       const L = R.FLYER_LAYOUTS[layout], sh = R.flyerShows({}, L);
       ok(Object.keys(sh).filter(k => sh[k]).join() === (defaults[layout] || ''), `${layout}: shows ${defaults[layout] || 'no extras'} by default`);

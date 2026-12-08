@@ -30,7 +30,7 @@ const FLYER_FIELDS = [
 ];
 // fonts the layouts use: all are in the page's Google Fonts link, with system fallbacks
 const FLYER_FONTS = {'Rubik Mono One':'400', 'Space Grotesk':'700', 'Bungee':'400', 'Archivo Black':'400', 'Anton':'400', 'Press Start 2P':'400',
-  'Bebas Neue':'400', 'Monoton':'400', 'Orbitron':'900', 'Playfair Display':'900', 'Unbounded':'800'};
+  'Bebas Neue':'400', 'Monoton':'400', 'Orbitron':'900', 'Playfair Display':'900', 'Unbounded':'800', 'Bangers':'400', 'Luckiest Guy':'400', 'Creepster':'400'};
 const FLYER_MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace';
 
 const TAU = Math.PI*2;
@@ -192,7 +192,9 @@ function fhead(A, i, cx, mw, P, gap, side){
      deco    full-frame backdrop (drawn first); post: drawn last over everything
      panel   a backing for each region (a board, a window); inset: the room inside it for the rows
      rows    (ctx, R, p, f, A, k, group) → rows for one group in region R at size k
-     banner, tagline, badge   its own versions of the extras, where the generic ones don't suit it ---- */
+     banner, tagline, badge   its own versions of the extras, where the generic ones don't suit it
+     options settings of its own the viewer can change (see flyerOpts); their values reach deco, post and the badge
+             as a last argument and everything else as R.o ---- */
 const FLYER_EXTRAS = [['banner', 'Banner'], ['badge', 'Badge'], ['tagline', 'Tagline']];
 const FLYER_ARRANGE = {
   stack: {name:'Stack', hint:'One column down the whole frame: the line-up at the top, the details at the bottom'},
@@ -262,11 +264,11 @@ function fpart(ctx, row, key, R, moves, boxes){
   }};
 }
 // the whole flyer: backdrop, then each region's rows, the badge, and anything drawn last
-function flyerCompose(ctx, W, H, p, f, A, L, arrange, show, moves, boxes){
-  const s = Math.min(W, H*.8)/1000, th = L.theme, regions = flyerRegions(arrange, W, H);
-  if(L.deco) L.deco(ctx, W, H, p, f, A, s);
+function flyerCompose(ctx, W, H, p, f, A, L, arrange, show, moves, boxes, opts){
+  const s = Math.min(W, H*.8)/1000, th = L.theme, regions = flyerRegions(arrange, W, H), o = opts || {};
+  if(L.deco) L.deco(ctx, W, H, p, f, A, s, o);
   regions.forEach((R0, ri)=>{
-    Object.assign(R0, {s, W, H, ri, shape: fshape(R0.w, R0.h)});
+    Object.assign(R0, {s, W, H, ri, o, shape: fshape(R0.w, R0.h)});
     if(arrange === 'card' && th.card){ ctx.fillStyle = th.card; frrect(ctx, R0.x, R0.y, R0.w, R0.h, 28*s); ctx.fill(); }
     if(L.panel) L.panel(ctx, R0, p, f);
     const R = Object.assign({}, R0, L.inset ? L.inset(R0) : {y: R0.y + R0.h*.035, h: R0.h*.93});
@@ -286,10 +288,24 @@ function flyerCompose(ctx, W, H, p, f, A, L, arrange, show, moves, boxes){
   if(show.badge && String(f.badge || '').trim()){   // a sticker at the top right of the first region
     const R = regions[0], br = 80*s, m = flyerMoveOf(moves, 'badge') || [0, 0];
     const x = R.x + R.w - Math.max(br*1.3, Math.min(R.w*.15, 150*s)) + m[0]*W, y = R.y + Math.max(br*1.5, R.h*.22) + m[1]*H;
-    (L.badge || fbadge)(ctx, x, y, br, p, f, th, s);
+    (L.badge || fbadge)(ctx, x, y, br, p, f, th, s, o);
     if(boxes) boxes.push({key: 'badge', x: x - br*1.1, y: y - br*1.1, w: br*2.2, h: br*2.2, dx: m[0], dy: m[1]});
   }
-  if(L.post) L.post(ctx, W, H, p, s);
+  if(L.post) L.post(ctx, W, H, p, s, o);
+}
+/* look options: a look may list settings of its own in L.options, [{key, label, type: 'range' | 'color' | 'check',
+   min, max, step, def}]. A flyer keeps the viewer's values for each look in fl.opts[layout]; flyerOpt checks one
+   value (undefined when it isn't usable) and flyerOpts gives every option of the current look, defaults filling in */
+const FLYER_HEX = /^#[0-9a-f]{6}$/i;
+function flyerOpt(o, v){
+  if(o.type === 'color') return typeof v === 'string' && FLYER_HEX.test(v) ? v.toLowerCase() : undefined;
+  if(o.type === 'check') return typeof v === 'boolean' ? v : undefined;
+  return Number.isFinite(v) ? +fclamp(o.min + Math.round((v - o.min)/o.step)*o.step, o.min, o.max).toFixed(6) : undefined;
+}
+function flyerOpts(fl, L){
+  const out = {}, own = fl && fl.opts && typeof fl.opts === 'object' ? fl.opts[fl.layout] : null, saved = own && typeof own === 'object' ? own : {};
+  for(const o of (L && L.options) || []){ const v = flyerOpt(o, saved[o.key]); out[o.key] = v === undefined ? o.def : v; }
+  return out;
 }
 
 /* ---- 01 Signal corruption: neon on black, names split into RGB and glitch ---- */
@@ -1284,6 +1300,341 @@ const flyerFerro = {
   },
 };
 
+/* ---- 12 Cartoon mayhem: a hand-drawn gig poster come to life. Thick ink outlines and flat cel colour: the
+   headliners on jagged starbursts, the date, presenters and support on retro CRT monitors, the times and venue in a
+   slime puddle, one-eyed monsters clinging to the edges, cables snaking in and lightning striking. Every outline
+   boils a little, redrawn TOON_STEPS times a loop like hand-drawn animation. Its colours, how many monsters, the
+   wobble and the props are look options ---- */
+const TOON = {ink:'#14061f', bezel:'#efe3c8', shade:'#c7b08a', names:['#19d7ff', '#ff3d1f'], cable:['#7a3cff', '#19d7ff', '#ff3d8b', '#d8f22a'],
+  bolt:'#ffe81a', cream:'#fff6d8', tickets:'#d4147a', can:'#b9c2d6'};
+const TOON_STEPS = 32;   // boil steps per loop: 4 a second on an 8 s loop, 4 to a beat
+// this boil step's jitter for point i, from -.5 to .5
+const toonJig = (p, i, salt) => fhash(fseg(p, TOON_STEPS)*37 + i, salt) - .5;
+// a hex colour t of the way from a to b
+function toonMix(a, b, t){
+  const c = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), A = c(a), B = c(b);
+  return '#' + A.map((v, i) => Math.round(v + (B[i] - v)*t).toString(16).padStart(2, '0')).join('');
+}
+function toonInk(ctx, w){ ctx.strokeStyle = TOON.ink; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); }
+// a hand-drawn box: a rounded rectangle whose corners shift by up to amt every boil step
+function toonBox(ctx, x, y, w, h, r, p, salt, wob, amt){
+  const j = i => toonJig(p, i, salt)*wob*amt, c = [[x + j(0), y + j(1)], [x + w + j(2), y + j(3)], [x + w + j(4), y + h + j(5)], [x + j(6), y + h + j(7)]];
+  ctx.beginPath(); ctx.moveTo((c[0][0] + c[1][0])/2, (c[0][1] + c[1][1])/2);
+  for(let q = 1; q <= 4; q++){ const a = c[q % 4], b = c[(q + 1) % 4]; ctx.arcTo(a[0], a[1], (a[0] + b[0])/2, (a[1] + b[1])/2, Math.min(r, w/3, h/3)); }
+  ctx.closePath();
+}
+// a jagged starburst round an ellipse: spikes about sp long, spaced evenly round the edge, each boiling a little
+function toonBurst(ctx, x, y, rx, ry, sp, p, salt, wob){
+  const n = Math.max(9, Math.round(TAU*Math.sqrt((rx*rx + ry*ry)/2)/(sp*1.6)));
+  ctx.beginPath();
+  for(let i = 0; i < n*2; i++){
+    const a = TAU*(i + .3*wob*toonJig(p, i, salt))/(n*2), ex = Math.cos(a)*rx, ey = Math.sin(a)*ry, l = Math.hypot(ex, ey) || 1;
+    const d = i % 2 ? -sp*.12 : sp*(.7 + .5*fhash(i, salt) + .6*wob*toonJig(p, i + 101, salt));
+    ctx.lineTo(x + ex + ex/l*d, y + ey + ey/l*d);
+  }
+  ctx.closePath();
+}
+// hand-lettered type, one letter at a time: each tipped and nudged a little (boiling with the outlines), with an
+// ink drop shadow under a thick ink outline
+function toonWord(ctx, text, cx, y, size, p, salt, color, wob, fam){
+  const ch = [...text]; ctx.font = ffont(fam || 'Bangers', size); ftrack(ctx, size*.03);
+  const ws = ch.map(c => ctx.measureText(c).width), total = ws.reduce((a, b) => a + b, 0);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = size*.13; ctx.strokeStyle = TOON.ink;
+  let x = cx - total/2;
+  ch.forEach((c, i) => {
+    const xc = x + ws[i]/2; x += ws[i];
+    if(!c.trim()) return;
+    const a = (fhash(i, salt*7 + 3) - .5)*.16 + toonJig(p, i, salt + 40)*.1*wob, dy = (fhash(i, salt*7 + 5) - .5)*size*.08 + toonJig(p, i + 60, salt)*size*.05*wob;
+    ctx.save(); ctx.translate(xc, y + dy); ctx.rotate(a);
+    ctx.fillStyle = TOON.ink; ctx.fillText(c, size*.05, size*.06);
+    ctx.strokeText(c, 0, 0); ctx.fillStyle = color; ctx.fillText(c, 0, 0);
+    ctx.restore();
+  });
+}
+// a retro CRT monitor: a cream bezel with a cel-shaded lip and two knobs, rabbit-ear aerials if asked, and a screen
+// in the screen colour. show(screen box) draws what's on it; then scanlines, a scan bar rolling down twice a loop,
+// a flicker on the beat (flash) and a glare go over it
+function toonCRT(ctx, x, y, w, h, s, o, p, salt, flash, ears, show){
+  const wob = o.wobble, b = Math.min(14*s, h*.12), lip = Math.min(22*s, h*.17), scr = {x: x + b, y: y + b, w: w - 2*b, h: h - b - lip};
+  if(ears) for(const side of [-1, 1]){   // aerials, swaying
+    const a = side*(.5 + .1*fwave(p, 2, salt*.1 + (side > 0 ? .5 : 0))), L = 44*s, bx = x + w/2, tx = bx + Math.sin(a)*L, ty = y - Math.cos(a)*L;
+    ctx.beginPath(); ctx.moveTo(bx, y + 2*s); ctx.lineTo(tx, ty); toonInk(ctx, 3.5*s);
+    ctx.beginPath(); ctx.arc(tx, ty, 5.5*s, 0, TAU); ctx.fillStyle = o.monster; ctx.fill(); toonInk(ctx, 3*s);
+  }
+  toonBox(ctx, x, y, w, h, 16*s, p, salt, wob, 9*s); ctx.fillStyle = TOON.bezel; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle = TOON.shade; ctx.fillRect(x - 12*s, y + h - lip*.75, w + 24*s, lip*2); ctx.restore();   // cel shade along the lip
+  toonBox(ctx, x, y, w, h, 16*s, p, salt, wob, 9*s); toonInk(ctx, 4.5*s);
+  for(let q = 0; q < 2; q++){ ctx.beginPath(); ctx.arc(x + w - b - (8 + q*20)*s, y + h - lip*.45, Math.min(6*s, lip*.28), 0, TAU); ctx.fillStyle = q ? o.monster : TOON.ink; ctx.fill(); }
+  toonBox(ctx, scr.x, scr.y, scr.w, scr.h, 12*s, p, salt + 3, wob, 5*s); ctx.fillStyle = o.screen; ctx.fill();
+  ctx.save(); ctx.clip();
+  show(scr);
+  ctx.fillStyle = 'rgba(20,6,31,.1)'; for(let ly = scr.y + 3*s; ly < scr.y + scr.h; ly += 7*s) ctx.fillRect(scr.x, ly, scr.w, 2*s);
+  ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(scr.x, scr.y - 20*s + ffract(2*p + fhash(salt, 5))*(scr.h + 40*s) - 10*s, scr.w, 20*s);
+  ctx.fillStyle = `rgba(255,255,255,${(.28*Math.min(1, flash)).toFixed(3)})`; ctx.fillRect(scr.x, scr.y, scr.w, scr.h);
+  ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.moveTo(scr.x, scr.y); ctx.lineTo(scr.x + scr.w*.42, scr.y); ctx.lineTo(scr.x + scr.w*.2, scr.y + scr.h*.42); ctx.lineTo(scr.x, scr.y + scr.h*.5); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  toonBox(ctx, scr.x, scr.y, scr.w, scr.h, 12*s, p, salt + 3, wob, 5*s); toonInk(ctx, 3.5*s);
+  return scr;
+}
+// a text split into two lines of about the same length, at a space
+function toonSplit(t){
+  const sp = [...t.matchAll(/ /g)].map(m => m.index);
+  if(t.length < 14 || !sp.length) return [t];
+  const at = sp.reduce((a, b) => Math.abs(b - t.length/2) < Math.abs(a - t.length/2) ? b : a);
+  return [t.slice(0, at), t.slice(at + 1)];
+}
+// the slime puddle: a wobbly blob with drips that stretch and let drops fall, bubbles rising in it and a gloss on
+// top; outlined first and filled over, so the drips and the blob share one outline
+function toonSlime(ctx, cx, cy, rx, ry, drip, s, o, p){
+  const wob = o.wobble, n = 44, drips = [-.66, -.34, .02, .36, .7];
+  const blob = () => {
+    ctx.beginPath();
+    for(let q = 0; q < n; q++){
+      const a = TAU*q/n, c = Math.cos(a), sn = Math.sin(a), w = 1 + .035*Math.sin(3*a + TAU*p) + .025*Math.sin(5*a - 2*TAU*p) + .025*wob*toonJig(p, q, 71);
+      const x = cx + rx*w*Math.sign(c)*Math.pow(Math.abs(c), .45), y = cy + ry*w*Math.sign(sn)*Math.pow(Math.abs(sn), .55);
+      if(q) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+  };
+  const drop = (q, u) => {   // drip q: a hanging tongue, and a drop falling from it twice a loop
+    const x = cx + u*rx, top = cy + ry*.7, len = drip*(.35 + .25*(1 + Math.sin(TAU*(p + q*.23)))), dw = 9*s + 4*s*fhash(q, 72);
+    ctx.beginPath(); ctx.moveTo(x - dw, top); ctx.lineTo(x - dw, top + len); ctx.arc(x, top + len, dw, Math.PI, 0, true); ctx.lineTo(x + dw, top); ctx.closePath();
+    const f = ffract(2*p + fhash(q, 73)), dr = dw*.7*(1 - f*.6);
+    ctx.moveTo(x + dr, top + len + dw + f*drip*.9); ctx.arc(x, top + len + dw + f*drip*.9, dr, 0, TAU);
+  };
+  ctx.lineJoin = 'round';
+  blob(); ctx.strokeStyle = TOON.ink; ctx.lineWidth = 9*s; ctx.stroke();
+  drips.forEach((u, q) => { drop(q, u); ctx.stroke(); });
+  ctx.fillStyle = o.slime; blob(); ctx.fill(); drips.forEach((u, q) => { drop(q, u); ctx.fill(); });
+  blob(); ctx.save(); ctx.clip();
+  ctx.fillStyle = toonMix(o.slime, TOON.ink, .3); ctx.beginPath(); ctx.ellipse(cx + rx*.15, cy + ry*1.25, rx*1.25, ry*.75, 0, 0, TAU); ctx.fill();   // cel shade underneath
+  ctx.strokeStyle = toonMix(o.slime, '#ffffff', .5); ctx.lineWidth = 2.5*s;
+  for(let q = 0; q < 5; q++){   // bubbles rising through it
+    const f = ffract(p*(1 + q % 2) + fhash(q, 74)), bx = cx + (fhash(q, 75) - .5)*rx*1.6 + 6*s*Math.sin(TAU*(2*p + q*.3)), by = cy + ry*(.8 - 1.6*f), br = (5 + 6*fhash(q, 76))*s;
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(cx - rx*.55, cy - ry*.62, rx*.16, ry*.09, -.15, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx - rx*.32, cy - ry*.7, rx*.05, ry*.05, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+// slime lettering: drippy letters bobbing one after another, whole bobs a loop, in a light slime with a dark shadow
+function toonSlimeWord(ctx, text, cx, y, size, p, o){
+  const ch = [...text], wob = o.wobble, light = toonMix(o.slime, '#ffffff', .55), dark = toonMix(o.slime, TOON.ink, .6);
+  ctx.font = ffont('Creepster', size); ftrack(ctx, size*.02);
+  const ws = ch.map(c => ctx.measureText(c).width), total = ws.reduce((a, b) => a + b, 0);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = size*.12; ctx.strokeStyle = TOON.ink;
+  let x = cx - total/2;
+  ch.forEach((c, i) => {
+    const xc = x + ws[i]/2; x += ws[i];
+    if(!c.trim()) return;
+    const by = Math.sin(TAU*(2*p + i*.09))*size*(.03 + .06*wob), a = Math.sin(TAU*(p + i*.13))*(.03 + .07*wob);
+    ctx.save(); ctx.translate(xc, y + by); ctx.rotate(a);
+    ctx.fillStyle = dark; ctx.fillText(c, size*.04, size*.06);
+    ctx.strokeText(c, 0, 0); ctx.fillStyle = light; ctx.fillText(c, 0, 0);
+    ctx.restore();
+  });
+}
+// segmented tube cables snaking in from a side and back out: each sways once a loop and a bulge runs along it twice
+function toonCables(ctx, W, H, p, s, o){
+  const D = Math.min(W, H), tw = 20*s, N = 44;
+  for(let c = 0; c < 4; c++){
+    const side = c % 2 ? 1 : -1, ex = side < 0 ? -tw : W + tw, ya = H*[.2, .3, .62, .74][c], yb = H*[.44, .08, .9, .5][c], sway = D*.05*fwave(p, 1, c*.27);
+    const reach = D*[.34, .3, .28, .36][c], pts = [];
+    for(let q = 0; q <= N; q++){
+      const t = q/N, u = 1 - t, bx = u*u*u*ex + 3*u*u*t*(ex - side*reach) + 3*u*t*t*(ex - side*reach) + t*t*t*ex;
+      pts.push([bx, u*u*u*ya + 3*u*u*t*(ya - D*.08 + sway) + 3*u*t*t*(yb + D*.08 - sway) + t*t*t*yb]);
+    }
+    const line = () => { ctx.beginPath(); pts.forEach(([x, y], q) => q ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    line(); ctx.strokeStyle = TOON.ink; ctx.lineWidth = tw + 8*s; ctx.stroke();
+    ctx.strokeStyle = TOON.cable[c]; ctx.lineWidth = tw; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = tw*.22; ctx.save(); ctx.translate(-2*s, -tw*.22); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = TOON.ink; ctx.lineWidth = 2.5*s;
+    for(let q = 1; q < N; q += 2){   // the ribs, swelling as the bulge passes
+      const [x0, y0] = pts[q - 1], [x1, y1] = pts[q + 1], l = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0)/l, ny = (x1 - x0)/l;
+      const r = tw*(.5 + .22*Math.max(0, Math.sin(TAU*(2*p - q/N*2 + c*.3)))), [x, y] = pts[q];
+      ctx.beginPath(); ctx.moveTo(x - nx*r, y - ny*r); ctx.lineTo(x + nx*r, y + ny*r); ctx.stroke();
+    }
+  }
+}
+// zigzag lightning round the edges, each bolt striking on its own beats and fading, and starbursts twinkling
+function toonBolts(ctx, W, H, p, s, o){
+  const bolt = [[0, -1], [.5, -1], [.16, -.2], [.55, -.2], [-.25, 1], [.02, .08], [-.32, .08]];
+  [[.17, .22], [.84, .3], [.13, .64], [.88, .76], [.4, .07], [.62, .93]].forEach(([u, v], i) => {
+    const kk = fkick(p - i/32, 4, 2), sz = (38 + 18*fhash(i, 81))*s*(1 + .25*Math.min(1, kk)), rot = (fhash(i, 82) - .5)*1.2;
+    ctx.save(); ctx.translate(u*W, v*H); ctx.rotate(rot); ctx.globalAlpha = Math.min(1, .3 + .8*kk);
+    ctx.beginPath(); bolt.forEach(([x, y], q) => { const jx = x*sz*.6 + toonJig(p, q, 83 + i)*o.wobble*6*s, jy = y*sz + toonJig(p, q + 9, 83 + i)*o.wobble*6*s; if(q) ctx.lineTo(jx, jy); else ctx.moveTo(jx, jy); });
+    ctx.closePath(); ctx.fillStyle = TOON.bolt; ctx.fill(); toonInk(ctx, 3.5*s);
+    ctx.restore();
+  });
+  ctx.globalAlpha = 1;
+  [[.28, .16], [.75, .12], [.08, .48], [.94, .52], [.25, .84], [.8, .86]].forEach(([u, v], i) => {
+    const k = 1 + .45*fkick(p - .5/8 - i/48, 8, 3), r = (12 + 8*fhash(i, 84))*s*k;
+    fstar(ctx, u*W, v*H, r*.42, r, 5 + (i % 2), TAU*fhash(i, 85) + .3*toonJig(p, i, 86)*o.wobble); ctx.fillStyle = TOON.bolt; ctx.fill(); toonInk(ctx, 3*s);
+  });
+}
+// one-eyed horned monsters clinging round the edges: each hops on the beat (a beat of its own, a little behind the
+// one before), squashes as it lands, waves both arms and blinks now and then, its eye on the middle of the frame
+const TOON_SPOTS = [[.07, .82], [.93, .6], [.91, .17], [.09, .36], [.5, .975], [.08, .1], [.94, .9], [.93, .4], [.06, .58], [.28, .04], [.72, .965], [.73, .035]];
+function toonImp(ctx, x, y, r, p, i, o, s, look){
+  const wob = o.wobble, b = ffract(8*p - i*.29), kk = FLY_E*Math.pow(1 - b, 4), hop = r*.4*FLY_E*Math.sin(Math.PI*b), lw = Math.max(1.5, 3.2*s);
+  const col = o.monster, dark = toonMix(col, TOON.ink, .35), sx = 1 + .14*kk, sy = 1 - .12*kk;
+  ctx.save(); ctx.translate(x, y - hop); ctx.scale(sx, sy); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const limb = (x0, y0, x1, y1, w) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.strokeStyle = TOON.ink; ctx.lineWidth = w + 2*lw; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(); };
+  const blob = (bx, by, rx, ry) => { ctx.beginPath(); ctx.ellipse(bx, by, rx, ry, 0, 0, TAU); ctx.fillStyle = col; ctx.fill(); toonInk(ctx, lw); };
+  for(const sd of [-1, 1]){ limb(sd*r*.35, r*.55, sd*r*.48, r*1.02, r*.26); blob(sd*r*.56, r*1.08, r*.22, r*.11); }
+  for(const sd of [-1, 1]){   // arms, waving twice a loop, the two out of step
+    const a = sd*(1.1 + .55*Math.sin(TAU*(2*p + i*.17 + (sd > 0 ? .5 : 0)))), ax = sd*r*.78, hx = ax + Math.sin(a)*r*.78, hy = -Math.cos(a)*r*.78;
+    limb(ax, r*.05, hx, hy, r*.22); blob(hx, hy, r*.15, r*.15);
+  }
+  const body = () => {
+    ctx.beginPath();
+    for(let q = 0; q < 36; q++){
+      const a = TAU*q/36 - Math.PI/2, dq = Math.min(Math.abs(q - 3), Math.abs(q - 33)), rr = r*(1 + .65*Math.pow(Math.max(0, 1 - dq/2), 1.5) + .04*wob*toonJig(p, q, 50 + i));
+      if(q) ctx.lineTo(Math.cos(a)*rr, Math.sin(a)*rr*.92); else ctx.moveTo(Math.cos(a)*rr, Math.sin(a)*rr*.92);
+    }
+    ctx.closePath();
+  };
+  body(); ctx.fillStyle = col; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(r*.45, r*.55, r, r*.8, 0, 0, TAU); ctx.fill(); ctx.restore();   // cel shade
+  body(); toonInk(ctx, lw*1.2);
+  const ey = -r*.12, er = r*.42, bl = fhash(fseg(p, TOON_STEPS), 60 + i) > .84 ? .12 : 1;   // a blink lasts one boil step
+  ctx.beginPath(); ctx.ellipse(0, ey, er, er*bl, 0, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill(); toonInk(ctx, lw);
+  const px = Math.cos(look)*er*.35, py = ey + Math.sin(look)*er*.35*bl;
+  ctx.beginPath(); ctx.ellipse(px, py, er*.45, er*.45*bl, 0, 0, TAU); ctx.fillStyle = TOON.ink; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(px - er*.15, py - er*.15*bl, er*.13, er*.13*bl, 0, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.beginPath(); ctx.arc(0, r*.3, r*.34, .18*Math.PI, .82*Math.PI); toonInk(ctx, lw);   // the grin, with two fangs
+  if(r > 16){ ctx.fillStyle = '#ffffff'; for(const sd of [-1, 1]){ const fx = sd*r*.17, fy = r*.3 + r*.3; ctx.beginPath(); ctx.moveTo(fx - r*.07, fy - r*.02); ctx.lineTo(fx + r*.07, fy - r*.02); ctx.lineTo(fx, fy + r*.13); ctx.closePath(); ctx.fill(); toonInk(ctx, lw*.6); } }
+  ctx.restore();
+}
+const flyerToon = {
+  theme: {fam:'Bangers', body:'Luckiest Guy', a:'#d8f22a', b:'#ff3d8b', ink:TOON.ink, fg:'#ffffff', card:'rgba(42,11,69,.72)'},
+  extras: {tagline: true},
+  gap: 18,
+  options: [
+    {key:'monsters', label:'Monsters', type:'range', min:0, max:12, step:1, def:8},
+    {key:'monster', label:'Monster colour', type:'color', def:'#ff7a1a'},
+    {key:'burstA', label:'Burst colour 1', type:'color', def:'#d8f22a'},
+    {key:'burstB', label:'Burst colour 2', type:'color', def:'#ffb21a'},
+    {key:'screen', label:'Screen colour', type:'color', def:'#8af5c8'},
+    {key:'slime', label:'Slime colour', type:'color', def:'#46d63a'},
+    {key:'wobble', label:'Hand-drawn wobble', type:'range', min:0, max:1, step:.05, def:.5},
+    {key:'cables', label:'Cables', type:'check', def:true},
+    {key:'bolts', label:'Lightning and stars', type:'check', def:true},
+  ],
+  deco(ctx, W, H, p, f, A, s, o){
+    fshade(ctx, W, H, 0, H*.22, .4, 0, '26,6,40'); fshade(ctx, W, H, H*.78, H, 0, .45, '26,6,40');
+    if(o.cables) toonCables(ctx, W, H, p, s, o);
+    if(o.bolts) toonBolts(ctx, W, H, p, s, o);
+    for(let i = 0; i < Math.round(o.monsters || 0) && i < TOON_SPOTS.length; i++){
+      const [u, v] = TOON_SPOTS[i], x = u*W, y = v*H;
+      toonImp(ctx, x, y, (30 + 16*fhash(i, 13))*s, p, i, o, s, Math.atan2(H/2 - y, W/2 - x));
+    }
+  },
+  rows(ctx, R, p, f, A, k, g){
+    const {s, cx, mw, H, o} = R, kick = fkick(p, 8), rows = [];
+    if(g === 'info'){
+      const sw = mw*.94, sh = 170*s*k, drip = 56*s*k;
+      rows.push({h: sh + drip, draw: y => {   // the times and the venue in the slime puddle
+        const cy = y - drip/2;
+        toonSlime(ctx, cx, cy, sw/2, sh/2, drip, s, o, p);
+        if(String(f.times || '').trim()) ftext(ctx, up(f.times), cx, cy - sh*.25, {fam:'Luckiest Guy', size:26*s*k, color:TOON.ink, maxW:sw*.72, track:.04});
+        const v = up(f.venue); toonSlimeWord(ctx, v, cx, cy + sh*.1, ffit(ctx, v, 'Creepster', 84*s*k, sw*.8, .02), p, o);
+      }});
+      const tw = mw*.84, th = 104*s*k;
+      rows.push({h: th + 16*s*k, draw: y => {   // entry and tickets on a sticker, the tickets punching on the beat
+        ctx.save(); ctx.translate(cx, y); ctx.rotate(-.035 + .012*fwave(p, 2)); ctx.translate(-cx, -y);
+        ctx.fillStyle = TOON.ink; toonBox(ctx, cx - tw/2 + 8*s, y - th/2 + 9*s, tw, th, 22*s, p, 81, o.wobble, 9*s); ctx.fill();
+        ctx.fillStyle = TOON.cream; toonBox(ctx, cx - tw/2, y - th/2, tw, th, 22*s, p, 81, o.wobble, 9*s); ctx.fill(); toonInk(ctx, 4.5*s);
+        ftext(ctx, up(f.details), cx, y - th*.2, {fam:'Luckiest Guy', size:30*s*k, color:TOON.ink, maxW:tw*.88, track:.03});
+        fpunch(ctx, cx, y + th*.22, 1 + .05*kick, () => ftext(ctx, up(f.tickets), cx, y + th*.22, {fam:'Luckiest Guy', size:24*s*k, color:TOON.tickets, maxW:tw*.86, track:.03}));
+        ctx.restore();
+      }});
+      return rows;
+    }
+    const mh = 150*s*k, ear = 46*s, gap = 24*s*k, half = (mw - gap)/2;
+    rows.push({h: mh + ear, draw: y => {   // two monitors: the date and the presenters
+      const top = y - (mh + ear)/2 + ear;
+      [up(f.date), up(f.presenter)].forEach((t, q) => {
+        const x = cx - mw/2 + q*(half + gap), mx = x + half/2, my = top + mh/2;
+        ctx.save(); ctx.translate(mx, my); ctx.rotate((q ? .03 : -.035) + .012*fwave(p, 2, q*.4)); ctx.translate(-mx, -my);
+        toonCRT(ctx, x, top, half, mh, s, o, p, 11 + q*7, fkick(p - q/16, 8), true, scr => {
+          const lines = q ? toonSplit(t) : [t], ls = Math.min(q ? 34 : 50, 120/lines.length)*s*k;
+          lines.forEach((l, j) => ftext(ctx, l, scr.x + scr.w/2, scr.y + scr.h/2 + (j - (lines.length - 1)/2)*ls*1.15, {fam:'Luckiest Guy', size:ls, color:TOON.ink, maxW:scr.w*.86, track:.02}));
+        });
+        ctx.restore();
+      });
+    }});
+    flyerHeads(f).forEach((hd, i) => {   // each headliner on a starburst, punching on its own beat
+      const gh = fhead(A, i, cx, mw, Math.min(170*s, H*.12)*k, 34*s), logo = A.logo(i), photo = A.photo(i), name = up(hd.name);
+      const sp = 24*s*k, pad = 26*s*k, room = (gh.nw - 2*(pad + sp*1.4))/1.2;
+      const size = ffit(ctx, name, 'Bangers', 124*s*k, room, .03), tw = ctx.measureText(name).width;
+      const b = logo ? flogoBox(A, logo, room, Math.min(size*1.15, H*.11)) : null, iw = b ? b.w : tw, ih = b ? b.h : size*.74;
+      const rx = iw/2*1.2 + pad, ry = ih/2*1.75 + pad*.4, bh = 2*(ry + sp*1.3), tagH = hd.tag ? 40*s*k : 0, col = i % 2 ? o.burstB : o.burstA, salt = 21 + i*5;
+      rows.push({h: Math.max(bh + tagH, gh.ph + 40*s) + 6*s*k, draw: y => {
+        const by = y - (bh + tagH)/2 + bh/2, kk = fkick(p - i/16, 8);
+        if(photo){   // the photo on a little monitor of its own
+          const pb = 14*s, plip = 22*s;
+          toonCRT(ctx, gh.px - gh.pw/2 - pb, y - gh.ph/2 - pb, gh.pw + 2*pb, gh.ph + pb + plip, s, o, p, 61 + i*3, kk, false, scr => {
+            const img = fduo(A, photo, [TOON.ink, toonMix(o.screen, TOON.ink, .55), o.screen, '#ffffff'], 220, 220*gh.ph/gh.pw);
+            if(img) ctx.drawImage(img, gh.px - gh.pw/2, y - gh.ph/2, gh.pw, gh.ph); else fcover(ctx, photo, gh.px - gh.pw/2, y - gh.ph/2, gh.pw, gh.ph);
+          });
+        }
+        fpunch(ctx, gh.nx, by, 1 + .07*kk, () => {
+          ctx.fillStyle = TOON.ink; toonBurst(ctx, gh.nx + 7*s, by + 9*s, rx, ry, sp, p, salt, o.wobble); ctx.fill();
+          ctx.fillStyle = col; toonBurst(ctx, gh.nx, by, rx, ry, sp, p, salt, o.wobble); ctx.fill();
+          ctx.save(); ctx.clip(); ctx.fillStyle = toonMix(col, TOON.ink, .2); ctx.beginPath(); ctx.ellipse(gh.nx + rx*.3, by + ry*1.05, rx*1.2, ry*.75, 0, 0, TAU); ctx.fill(); ctx.restore();   // cel shade
+          toonBurst(ctx, gh.nx, by, rx, ry, sp, p, salt, o.wobble); toonInk(ctx, 5*s);
+          if(b) ctx.drawImage(logo, gh.nx - b.w/2, by - b.h/2, b.w, b.h);
+          else toonWord(ctx, name, gh.nx, by, size, p, i, TOON.names[i % 2], o.wobble);
+        });
+        if(hd.tag) ftext(ctx, up(hd.tag), gh.nx, by + bh/2 + tagH/2 - 4*s*k, {fam:'Luckiest Guy', size:26*s*k, color:'#ffffff', maxW:gh.nw*.8, stroke:TOON.ink, strokeW:.3, track:.04});
+      }});
+    });
+    if(String(f.support || '').trim()){
+      const sh = 96*s*k;
+      rows.push({h: sh + 6*s*k, draw: y => {   // the support acts on a wide monitor
+        const w = mw*.94;
+        toonCRT(ctx, cx - w/2, y - sh/2, w, sh, s, o, p, 51, .6*fkick(p - .5/8, 8), false, scr => ftext(ctx, 'PLUS ' + up(f.support), scr.x + scr.w/2, scr.y + scr.h/2, {fam:'Luckiest Guy', size:38*s*k, color:TOON.ink, maxW:scr.w*.9, track:.03}));
+      }});
+    }
+    if(String(f.extra || '').trim()) rows.push({h: 36*s*k, draw: y => ftext(ctx, up(f.extra), cx, y, {fam:'Luckiest Guy', size:23*s*k, color:'#ffffff', maxW:mw, stroke:TOON.ink, strokeW:.3, track:.04})});
+    return rows;
+  },
+  // the tagline on the label of a tipped-over canister, slime oozing from its open end
+  tagline(ctx, R, p, f, k){
+    const {s, cx, mw, o} = R, t = '“' + up(String(f.tagline).trim()) + '”', ch = 76*s*k;
+    return {h: ch + 34*s*k, draw: y => {
+      const w = mw*.86, x0 = cx - w/2, r = ch/2, ex = r*.32, x1 = x0 + w;
+      ctx.save(); ctx.translate(cx, y); ctx.rotate(-.06 + .015*fwave(p, 2, .2)); ctx.translate(-cx, -y);
+      const ooze = 1 + .08*Math.sin(TAU*p);   // the puddle at the open end breathes once a loop
+      ctx.beginPath(); ctx.ellipse(x1 + r*.1, y + r*.8, r*1.3*ooze, r*.38, 0, 0, TAU); ctx.fillStyle = o.slime; ctx.fill(); toonInk(ctx, 4*s);
+      const can = () => { ctx.beginPath(); ctx.moveTo(x0 + ex, y - r); ctx.lineTo(x1 - ex, y - r); ctx.ellipse(x1 - ex, y, ex, r, 0, -Math.PI/2, Math.PI/2); ctx.lineTo(x0 + ex, y + r); ctx.ellipse(x0 + ex, y, ex, r, 0, Math.PI/2, Math.PI*1.5); ctx.closePath(); };
+      can(); ctx.fillStyle = TOON.can; ctx.fill();
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = o.burstB; ctx.fillRect(x0 + w*.1, y - r, w*.8, ch);   // the label
+      ctx.fillStyle = 'rgba(20,6,31,.22)'; ctx.fillRect(x0, y + r*.45, w, r);   // cel shade along the bottom
+      ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(x0, y - r*.72, w, r*.16);
+      ctx.restore();
+      can(); toonInk(ctx, 4.5*s);
+      ctx.beginPath(); ctx.ellipse(x1 - ex, y, ex*.8, r*.86, 0, 0, TAU); ctx.fillStyle = TOON.ink; ctx.fill();   // the open end, slime inside
+      ctx.beginPath(); ctx.ellipse(x1 - ex, y + r*.3, ex*.6, r*.4, 0, 0, TAU); ctx.fillStyle = o.slime; ctx.fill();
+      ftext(ctx, t, cx - w*.02, y, {fam:'Luckiest Guy', size:26*s*k, color:TOON.ink, maxW:w*.72, track:.02});
+      ctx.restore();
+    }};
+  },
+  badge(ctx, x, y, br, p, f, th, s, o){
+    const [big, ...rest] = String(f.badge || '').trim().split(/\s+/), k = 1 + .1*fkick(p, 8);
+    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
+    ctx.fillStyle = TOON.ink; toonBurst(ctx, 6*s, 8*s, br*.74, br*.74, br*.22, p, 91, o.wobble); ctx.fill();
+    ctx.fillStyle = o.burstB; toonBurst(ctx, 0, 0, br*.74, br*.74, br*.22, p, 91, o.wobble); ctx.fill(); toonInk(ctx, 4*s);
+    ctx.rotate(-.18 + .06*fwave(p, 2));
+    ftext(ctx, up(big), 0, -br*.1, {fam:'Bangers', size:br*.62, color:'#ffffff', maxW:br*1.1, stroke:TOON.ink, strokeW:.18});
+    if(rest.length) ftext(ctx, up(rest.join(' ')), 0, br*.34, {fam:'Luckiest Guy', size:br*.22, color:TOON.ink, maxW:br*1.05, track:.05});
+    ctx.restore();
+  },
+};
+
 const FLYER_LAYOUTS = {
   signal:  Object.assign({name:'Signal corruption'}, flyerSignal),
   hypno:   Object.assign({name:'Hypno vortex'}, flyerHypno),
@@ -1296,6 +1647,7 @@ const FLYER_LAYOUTS = {
   laser:   Object.assign({name:'Laser sweep'}, flyerLaser),
   zine:    Object.assign({name:'Cut-and-paste zine'}, flyerZine),
   ferro:   Object.assign({name:'Ferrofluid'}, flyerFerro),
+  toon:    Object.assign({name:'Cartoon mayhem'}, flyerToon),
 };
 // which extras a flyer shows: the viewer's choice where they made one, else the look's own defaults
 function flyerShows(fl, L){
@@ -1309,7 +1661,7 @@ function drawFlyer(ctx, W, H, p, fl, assets, boxes){
   const f = Object.assign({}, FLYER_DEFAULT, fl.fields);
   FLY_E = (FLYER_ENERGY[fl.energy] || FLYER_ENERGY[1])[1];
   const A = assets ? {logo: i => fl.useLogos !== false ? assets.logo(i) : null, photo: i => fl.usePhotos !== false ? assets.photo(i) : null, art: ()=>assets.art ? assets.art() : null, mk: assets.mk, cache: assets.cache, fit: fl.fit === true} : FLYER_NO_ASSETS;
-  ctx.save(); flyerCompose(ctx, W, H, ffract(p), f, A, L, FLYER_ARRANGE[fl.arrange] ? fl.arrange : 'stack', flyerShows(fl, L), (fl.moves || {})[flyerMoveSet(fl.layout, W, H)], boxes); ctx.restore();
+  ctx.save(); flyerCompose(ctx, W, H, ffract(p), f, A, L, FLYER_ARRANGE[fl.arrange] ? fl.arrange : 'stack', flyerShows(fl, L), (fl.moves || {})[flyerMoveSet(fl.layout, W, H)], boxes, flyerOpts(fl, L)); ctx.restore();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0;
 }
 
@@ -1339,6 +1691,10 @@ const FLYER_LOOKS = [
   {name:'Ferrofluid', layout:'ferro', loop:8, layers:[   // the crown's spikes pulse 8 times a loop, with the type's
     {vis:'ferrofluid', preset:0, blend:0, key:0, p:{rings:12, spikeH:.55, sharp:2, spread:.85, hVar:.15, kick:.8, beats:8, kickDecay:7, grow:.2, spin:0,
       tint:.04, reflect:.7, rim:.9, envPos:.1, envBright:1.4, strips:4, envSpin:1}, pal:['#05010a', '#3a0ca3', '#f72585', '#4cc9f0', '#ffffff'], g:{zoom:.85, elev:.15}}]},
+  {name:'Cartoon mayhem', layout:'toon', loop:8, layers:[   // pixel-sorted streaks: tiles in long vertical runs, sliced by a glitch split
+    {vis:'tiles', preset:0, blend:0, key:0, p:{cells:40, empty:.05, glowFrac:.3, flips:96, runLen:8, ringShare:0, glow:.6, haze:.2, rough:.2},
+      pal:['#ff2bd6', '#7a1cff', '#1a0628', '#00e5ff', '#d7ff1f', '#ff5a1f', '#ff2b6a'], g:{stopSoft:.1}},
+    {vis:'fxRgb', preset:2, blend:0, key:0, p:{slices:.5, sliceRows:60}}]},
 ];
 /* images: per headliner slot (logo0, photo0, logo1, ...), as data URLs. A show pack (show-pack.json beside the
    published page) supplies defaults; FLYER.images holds the viewer's own choices, '' meaning "none". */
@@ -1346,7 +1702,7 @@ const FLYER_SLOT = /^((logo|photo)[0-3]|art)$/;   // art: an illustration for th
 const FLYER_PACK = {images: {}};
 // off until a look is picked on the Flyer tab
 let FLYER = {on:false, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false, energy:1,
-  arrange:'stack', show:{}, moves:{}};   // arrange: a FLYER_ARRANGE key; show: the viewer's banner / badge / tagline choices over the look's defaults;
+  arrange:'stack', show:{}, moves:{}, opts:{}};   // opts: per look, the viewer's look options ({toon: {monsters: 4}}); arrange: a FLYER_ARRANGE key; show: the viewer's banner / badge / tagline choices over the look's defaults;
   // moves: per look and frame shape ('signal@tall'), the parts dragged on the preview, as {partKey: [dx, dy]} in fractions of the frame
 function flyerImageUrl(slot){
   const own = FLYER.images[slot];
@@ -1370,6 +1726,11 @@ try{
       const out = {};
       for(const key of Object.keys(src)){ const m = flyerMoveOf(src, key); if(FLYER_PART_KEY.test(key) && m) out[key] = m.map(v => fclamp(v, -1, 1)); }
       if(Object.keys(out).length) FLYER.moves[set] = out;
+    }
+    if(saved.opts && typeof saved.opts === 'object') for(const [lay, L] of Object.entries(FLYER_LAYOUTS)){
+      const src = saved.opts[lay], out = {}; if(!src || typeof src !== 'object') continue;
+      for(const o of L.options || []){ const v = flyerOpt(o, src[o.key]); if(v !== undefined) out[o.key] = v; }
+      if(Object.keys(out).length) FLYER.opts[lay] = out;
     }
   }
 }catch(e){}
