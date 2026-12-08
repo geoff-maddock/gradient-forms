@@ -1356,7 +1356,7 @@ section('julia');
 section('flyers');
 {
   const hexOk = h => /^#[0-9a-f]{6}$/i.test(h);
-  ok(R.FLYER_LOOKS.length === 10 && R.FLYER_LOOKS.map(l => l.layout).join() === Object.keys(R.FLYER_LAYOUTS).join(), 'ten ready-made flyer looks, one per layout');
+  ok(R.FLYER_LOOKS.length === 11 && R.FLYER_LOOKS.map(l => l.layout).join() === Object.keys(R.FLYER_LAYOUTS).join(), 'eleven ready-made flyer looks, one per layout');
   ok(new Set(R.FLYER_LOOKS.map(l => l.layers[0].vis)).size >= 8, 'the looks sit on different visuals');
   for (const look of R.FLYER_LOOKS) {
     ok(!!R.FLYER_LAYOUTS[look.layout], `${look.name}: unknown layout ${look.layout}`);
@@ -1742,6 +1742,48 @@ section('flyers');
     const blurOf = (m, t) => { const i = m.log.findIndex(c => c[0] === 'fillText' && c[1] === t); for (let j = i; j >= 0; j--) if (m.log[j][0] === '=shadowBlur') return m.log[j][1]; return 0; };
     ok(blurOf(ef('laser', 0), 'BXC × LAZERCRUNK PRESENT') > blurOf(ef('laser', .5), 'BXC × LAZERCRUNK PRESENT')*2, 'Laser sweep: the top row glows as the beam passes it at the top');
     ok(blurOf(ef('laser', .5), 'HTTPS://MNMLEVENTS.COM/BASECK') > blurOf(ef('laser', 0), 'HTTPS://MNMLEVENTS.COM/BASECK')*2, 'Laser sweep: the bottom row glows as the beam reaches the bottom');
+    // Ferrofluid: each letter grows a spike on the beat, the beat rippling along the name, in step with the crown
+    { const spikes = m => { const out = []; for (let i = 0; i + 1 < m.log.length; i++) if (m.log[i][0] === 'moveTo' && m.log[i + 1][0] === 'quadraticCurveTo') out.push(m.log[i][2] - m.log[i + 1][4]); return out; };
+      const name = (p, e) => spikes(ef('ferro', p, e)).slice(0, 6);   // BASECK's six letters come first
+      const mean = a => a.reduce((x, y) => x + y, 0)/a.length;
+      ok(name(.04).length === 6 && mean(name(.04)) > 2.5*mean(name(.11)), 'Ferrofluid: the letters\' spikes shoot up on the beat and sink back before the next');
+      ok(name(.11).every(h => h > 4), 'Ferrofluid: between beats each letter keeps a small spike');
+      const stretch = p => Math.max(...ef('ferro', p).log.filter(c => c[0] === 'scale' && c[1] === 1).slice(0, 6).map(c => c[2]));   // BASECK's letters
+      ok(stretch(.04) > 1.05 && stretch(.11) < 1.01, 'Ferrofluid: the letters stretch up as their spikes grow');
+      const arg = a => a.indexOf(Math.max(...a));
+      ok(arg(name(.02)) === 3 && arg(name(.032)) === 5, 'Ferrofluid: each beat ripples along the name, one letter after the next');
+      ok(mean(name(.04, 0)) < mean(name(.04, 1)) && mean(name(.04, 1)) < mean(name(.04, 2)), 'Ferrofluid: Energy sets how tall the spikes grow');
+      const look = R.FLYER_LOOKS.find(l => l.layout === 'ferro'), L0 = look && look.layers[0];
+      ok(L0 && L0.vis === 'ferrofluid' && L0.p.beats === 8 && L0.p.kick > 0 && /fkick\(p - i\*\.006, 8, 4\)/.test(script), "Ferrofluid: built on the ferrofluid crown, whose spikes pulse on the type's eight beats a loop");
+      // the field round the crown flows seamlessly and brightens on the beat
+      const dashOff = p => (ef('ferro', p).log.find(c => c[0] === '=lineDashOffset') || [])[1], dash = 16*1.08;
+      const md = v => ((v % dash) + dash) % dash;
+      ok(Math.abs(md(dashOff(0)) - md(dashOff(.99999))) < .01 && Math.abs(md(dashOff(.03)) - md(dashOff(0))) > .5, 'Ferrofluid: the field lines flow, a whole number of dashes a loop');
+      const fieldAlpha = p => { const lg = ef('ferro', p).log, i = lg.findIndex(c => c[0] === '=lineDashOffset'); return (lg.slice(i).find(c => c[0] === '=globalAlpha') || [])[1]; };
+      ok(fieldAlpha(.002) > 2*fieldAlpha(.1), 'Ferrofluid: the field lines flare on the beat');
+      // in a tall Stack the type keeps to the top and bottom, so the crown shows between
+      const mid = frame('ferro', 1080, 1920, .2).texts.filter(t => t.y > 1920*.4 && t.y < 1920*.58);
+      ok(!mid.length, `Ferrofluid: the middle of a tall frame is left to the crown (${mid.slice(0, 3).map(t => t.t).join(' | ')})`);
+      // photos sit in rings of spikes that pulse too
+      const ring = p => { const m = mockCtx(); R.drawFlyer(m.ctx, 1080, 1350, p, Object.assign({}, fl, {layout: 'ferro'}), {logo: () => null, photo: i => i === 0 ? {width: 640, height: 640} : null, art: () => null, mk: (w, h) => ({width: w, height: h, tag: 'canvas', getContext: () => ({drawImage() {}, fillRect() {}, globalCompositeOperation: '', fillStyle: ''})}), cache: new WeakMap()}); return spikes(m); };
+      const r24 = p => ring(p).slice(0, 24);
+      const rots = (p, img) => { const m = mockCtx(); R.drawFlyer(m.ctx, 1080, 1350, p, Object.assign({}, fl, {layout: 'ferro'}), img); return m.log.filter(c => c[0] === 'rotate').map(c => c[1]).slice(0, 24); };
+      const imgA = () => ({logo: () => null, photo: i => i === 0 ? {width: 640, height: 640} : null, art: () => null, mk: (w, h) => ({width: w, height: h, tag: 'canvas', getContext: () => ({drawImage() {}, fillRect() {}})}), cache: new WeakMap()});
+      const TAU_ = Math.PI*2, srt = a => a.map(x => { const v = ((x % TAU_) + TAU_) % TAU_; return v > TAU_ - 1e-4 ? 0 : v; }).sort((x, y) => x - y);
+      ok(rots(0, imgA()).length === 24 && Math.abs(rots(.3, imgA())[0] - rots(0, imgA())[0]) > .05 && srt(rots(.999999, imgA())).every((v, i) => Math.abs(v - srt(rots(0, imgA()))[i]) < 1e-3), 'Ferrofluid: the ring of spikes turns, one spike a loop, so it closes seamlessly');
+      const blurs = p => ef('ferro', p).log.filter(c => c[0] === '=shadowBlur').map(c => c[1]);
+      ok(Math.max(...blurs(.002)) > 2*Math.max(...blurs(.1)), 'Ferrofluid: the tickets pill glows on the beat');
+      const logoBlur = p => { const m = mockCtx(); R.drawFlyer(m.ctx, 1080, 1350, p, Object.assign({}, fl, {layout: 'ferro'}), {logo: i => i === 0 ? {width: 800, height: 395} : null, photo: () => null, art: () => null, mk: (w, h) => ({width: w, height: h, tag: 'canvas', getContext: () => ({drawImage() {}, fillRect() {}, globalCompositeOperation: '', fillStyle: ''})}), cache: new WeakMap()}); const i = m.log.findIndex(c => c[0] === 'drawImage'); return m.log.slice(0, i).reverse().find(c => c[0] === '=shadowBlur')[1]; };
+      ok(logoBlur(.002) > 2*logoBlur(.1), 'Ferrofluid: a logo glows on the beat');
+      { const m = mockCtx(); R.drawFlyer(m.ctx, 1080, 1350, .2, Object.assign({}, fl, {layout: 'ferro', fields: Object.assign({}, d, {date: 'Saturday the twelfth of December 2026, all night long'})}));
+        ok(m.texts.filter(t => t.t.length === 1 && t.y > 1350*.5).every(t => t.x >= -1 && t.x + t.w <= 1080*1.005), 'Ferrofluid: a long date is fitted to the frame'); }
+      for (const [W, H] of [[1080, 1350], [1920, 1080], [1080, 1920]]) {   // tips at full height stay two presenter sizes clear of the line above
+        const m = mockCtx(); R.drawFlyer(m.ctx, W, H, .04, Object.assign({}, fl, {layout: 'ferro'}));
+        const pres = m.texts.find(t => /LAZERCRUNK/.test(t.t)), tips = [], sc = Math.min(W, H*.8)/1000;
+        for (let i = 0; i + 1 < m.log.length && tips.length < 6; i++) if (m.log[i][0] === 'moveTo' && m.log[i + 1][0] === 'quadraticCurveTo') tips.push(m.log[i + 1][4]);
+        ok(pres && Math.min(...tips) - pres.y > 2*24*sc, `Ferrofluid ${W}×${H}: the names keep room above them for their spikes, clear of the line above`);
+      }
+      ok(ring(.2).length - spikes(ef('ferro', .2)).length === 24 && arg(r24(.01)) === 2 && arg(r24(.06)) === 14 && Math.max(...r24(.06)) > 3*Math.min(...r24(.06)), 'Ferrofluid: a headliner\'s photo sits in a ring of 24 spikes, and each beat runs round it'); }
     ok(Math.max(...scales(ef('hypno', 0))) > 1.06 && Math.max(...scales(ef('hypno', .12))) < 1.04, 'Hypno vortex: the labels pop on the beat as well as wobbling');
     { const st = ef('flap', .552).texts.filter(t => t.stroke).map(t => t.t); ok(st[0] === 'B' && st[5] !== 'K', 'Departure board: the tiles in a row settle one after another'); }
     { const arcs = p => ef('flap', p).log.filter(c => c[0] === 'arc').length; ok(arcs(.03) === arcs(.1) + 1, 'Departure board: the status light blinks'); }

@@ -30,7 +30,7 @@ const FLYER_FIELDS = [
 ];
 // fonts the layouts use: all are in the page's Google Fonts link, with system fallbacks
 const FLYER_FONTS = {'Rubik Mono One':'400', 'Space Grotesk':'700', 'Bungee':'400', 'Archivo Black':'400', 'Anton':'400', 'Press Start 2P':'400',
-  'Bebas Neue':'400', 'Monoton':'400', 'Orbitron':'900', 'Playfair Display':'900'};
+  'Bebas Neue':'400', 'Monoton':'400', 'Orbitron':'900', 'Playfair Display':'900', 'Unbounded':'800'};
 const FLYER_MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace';
 
 const TAU = Math.PI*2;
@@ -1165,6 +1165,125 @@ const flyerZine = {
   },
 };
 
+/* ---- 11 Ferrofluid: black-chrome lettering that grows ferrofluid spikes on the beat, in step with the crown's own
+   spikes; a magnetic field of dashed lines curls round the crown, and headliner photos sit in rings of spikes ---- */
+const FERRO = {mag:'#f72585', cyan:'#4cc9f0', lilac:'#c9b8ff', ink:'#05010a'};
+// the spike kick for letter (or spike) i: each beat ripples along a word, one letter after the next
+const ferroKick = (p, i) => fkick(p - i*.006, 8, 4);
+// black chrome for type of this size centred on y: sky above the horizon, black at it, a magenta floor below
+function ferroFill(ctx, y, size){
+  const g = ctx.createLinearGradient(0, y - size*.6, 0, y + size*.45);
+  [[0, '#ffffff'], [.26, FERRO.cyan], [.47, '#120a24'], [.56, FERRO.ink], [.8, FERRO.mag], [1, '#ffd1e8']].forEach(([o, c])=>g.addColorStop(o, c));
+  return g;
+}
+// one spike rising h from a base of half-width bw centred on (x, y), filleted into the base
+function ferroSpike(ctx, x, y, bw, h){
+  ctx.beginPath(); ctx.moveTo(x - bw, y);
+  ctx.quadraticCurveTo(x - bw*.2, y - h*.25, x, y - h); ctx.quadraticCurveTo(x + bw*.2, y - h*.25, x + bw, y);
+  ctx.closePath();
+}
+// a word in black chrome; each letter grows a spike from its top on the beat and stretches up a touch
+function ferroWord(ctx, text, cx, y, size, p, salt){
+  const ch = [...text]; ctx.font = ffont('Unbounded', size); ftrack(ctx, size*.02);
+  const ws = ch.map(c => ctx.measureText(c).width), total = ws.reduce((a, b)=>a + b, 0), base = y + size*.36, top = y - size*.36;
+  const fill = ferroFill(ctx, y, size), bx = cx - total*.8 + ffract(p + salt*.21)*total*1.6, sh = ctx.createLinearGradient(bx - size, 0, bx + size, 0);
+  sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,255,.6)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, size*.07); ctx.strokeStyle = FERRO.ink;
+  let x = cx - total/2;
+  ch.forEach((c, i)=>{
+    const kk = ferroKick(p, i + salt*3), xc = x + ws[i]/2;
+    ctx.save(); ctx.translate(xc, base); ctx.scale(1, 1 + .1*kk); ctx.translate(-xc, -base);
+    if(c.trim()){ ctx.fillStyle = fill; ferroSpike(ctx, xc, top + size*.04, ws[i]*.2, size*(.05 + .3*kk)); ctx.fill(); }
+    ctx.strokeText(c, x, base); ctx.fillStyle = fill; ctx.fillText(c, x, base); ctx.fillStyle = sh; ctx.fillText(c, x, base);   // the outline goes under the fill, so a variable font's overlapping contours don't show
+    ctx.restore();
+    x += ws[i];
+  });
+}
+// the magnetic field round the crown: dipole field lines (r = L sin²θ, axis upright), dashed like iron filings,
+// flowing from the north pole to the south six dash-lengths a loop and brightening on the beat
+function ferroField(ctx, W, H, p, s){
+  const cx = W/2, cy = H*.47, D = Math.min(W, H), dash = 16*s, kick = fkick(p, 8);
+  ctx.save(); ctx.lineWidth = Math.max(1, 2.2*s); ctx.lineCap = 'round';
+  if(ctx.setLineDash) ctx.setLineDash([3*s, dash - 3*s]);
+  ctx.lineDashOffset = -6*dash*p;
+  for(let j = 0; j < 5; j++){
+    const L = D*(.34 + .2*j);
+    ctx.strokeStyle = j % 2 ? FERRO.mag : FERRO.cyan; ctx.globalAlpha = (.2 + .35*kick)*(1 - .14*j);
+    for(const side of [-1, 1]){
+      ctx.beginPath();
+      for(let q = 0; q <= 48; q++){
+        const th = .32 + (Math.PI - .64)*q/48, r = L*Math.sin(th)*Math.sin(th), x = cx + side*r*Math.sin(th), y = cy - r*Math.cos(th);
+        if(q) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+  if(ctx.setLineDash) ctx.setLineDash([]);
+  ctx.restore();
+}
+const flyerFerro = {
+  theme: {fam:'Unbounded', body:'Space Grotesk', a:FERRO.mag, b:FERRO.cyan, ink:FERRO.ink, fg:'#ffffff', card:'rgba(5,1,10,.6)'},
+  extras: {},
+  maxW: 900,
+  gap: 14,   // tight rows, so the line-up and the details hug the top and bottom and leave the crown the middle
+  deco(ctx, W, H, p, f, A, s){
+    fshade(ctx, W, H, 0, H*.32, .78, 0, '5,1,10'); fshade(ctx, W, H, H*.6, H, 0, .85, '5,1,10');   // dark top and bottom for the type; the crown stays bright between
+    ferroField(ctx, W, H, p, s);
+  },
+  rows(ctx, R, p, f, A, k, g){
+    const {s, cx, mw, H} = R, kick = fkick(p, 8), rows = [];
+    if(g === 'info'){
+      rows.push({h: 100*s*k, draw: y => ferroWord(ctx, up(f.date), cx, y, ffit(ctx, up(f.date), 'Unbounded', 60*s*k, mw*.92, .02), p, 7)});
+      rows.push({h: 52*s*k, draw: y => ftext(ctx, up(f.venue), cx, y, {fam:'Unbounded', size:34*s*k, color:'#ffffff', maxW:mw, track:.04})});
+      rows.push({h: 38*s*k, draw: y => ftext(ctx, up(f.times) + ' · ' + up(f.details), cx, y, {fam:'Space Grotesk', size:22*s*k, color:FERRO.lilac, maxW:mw, track:.08})});
+      rows.push({h: 66*s*k, draw: y => {   // tickets on a magnet-coloured pill that glows on the beat
+        const t = up(f.tickets), ts = ffit(ctx, t, 'Space Grotesk', 26*s*k, mw*.82, .1), tw = ctx.measureText(t).width + 54*s, th = ts*2.1;
+        const gg = ctx.createLinearGradient(cx - tw/2, 0, cx + tw/2, 0); gg.addColorStop(0, FERRO.mag); gg.addColorStop(1, FERRO.cyan);
+        ctx.shadowColor = FERRO.mag; ctx.shadowBlur = (6 + 22*kick)*s; ctx.lineWidth = 3*s; ctx.strokeStyle = gg;
+        frrect(ctx, cx - tw/2, y - th/2, tw, th, th/2); ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, cx, y);
+      }});
+      return rows;
+    }
+    rows.push({h: 44*s*k, draw: y => ftext(ctx, up(f.presenter), cx, y, {fam:'Space Grotesk', size:24*s*k, color:FERRO.lilac, maxW:mw, track:.3})});
+    flyerHeads(f).forEach((hd, i)=>{
+      const gh = fhead(A, i, cx, mw, Math.min(190*s, H*.14)*k, 40*s), logo = A.logo(i), photo = A.photo(i), name = up(hd.name);
+      const size = ffit(ctx, name, 'Unbounded', 104*s*k, gh.nw*.92, .02), b = logo ? flogoBox(A, logo, gh.nw*.9, Math.min(size*1.5, H*.13)) : null;
+      const spikeH = b ? 0 : size*.36, mainH = b ? b.h : size*1.2, tagH = hd.tag ? 40*s*k : 0;
+      rows.push({h: Math.max(spikeH + mainH + tagH, gh.ph + 36*s*k) + 10*s*k, draw: y => {
+        const top = y - (spikeH + mainH + tagH)/2 + spikeH, my = top + mainH/2;
+        if(photo){   // a black-chrome ring of spikes round the photo, rising one after another on the beat and turning one spike a loop
+          const rx = gh.pw/2, ry = gh.ph/2, n = 24, img = fduo(A, photo, [FERRO.ink, '#3a0ca3', FERRO.mag, '#ffd1e8'], 220, 220*ry/rx);
+          ctx.fillStyle = FERRO.ink; ctx.strokeStyle = FERRO.lilac; ctx.lineWidth = Math.max(1, 1.5*s);
+          for(let q = 0; q < n; q++){   // each spike stands on the oval's edge, along its outward normal
+            const a = TAU*(q + p*(i % 2 ? -1 : 1))/n, ex = rx*Math.sin(a), ey = -ry*Math.cos(a);
+            ctx.save(); ctx.translate(gh.px + ex, y + ey); ctx.rotate(Math.atan2(Math.sin(a)/rx, Math.cos(a)/ry));
+            ferroSpike(ctx, 0, 2*s, Math.min(rx, ry)*TAU/n*.45, (6 + 30*ferroKick(p, q*.7))*s); ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+          ctx.save(); ctx.beginPath(); ctx.ellipse(gh.px, y, rx, ry, 0, 0, TAU); ctx.fill(); ctx.clip();
+          if(img) ctx.drawImage(img, gh.px - rx, y - ry, 2*rx, 2*ry); else fcover(ctx, photo, gh.px - rx, y - ry, 2*rx, 2*ry);
+          ctx.restore();
+          ctx.lineWidth = 3*s; ctx.strokeStyle = FERRO.cyan; ctx.beginPath(); ctx.ellipse(gh.px, y, rx, ry, 0, 0, TAU); ctx.stroke();
+        }
+        if(b){   // the logo, glowing magenta and catching a glint on the beat
+          const ly = my - b.h/2, gl = ftint(A, logo, '#ffffff');
+          ctx.shadowColor = FERRO.mag; ctx.shadowBlur = (8 + 26*kick)*s; ctx.drawImage(logo, gh.nx - b.w/2, ly, b.w, b.h); ctx.shadowBlur = 0;
+          if(gl && kick > .02){ ctx.globalAlpha = Math.min(1, .45*kick); ctx.drawImage(gl, gh.nx - b.w/2, ly, b.w, b.h); ctx.globalAlpha = 1; }
+        } else ferroWord(ctx, name, gh.nx, my, size, p, i);
+        if(hd.tag){   // the tag between two short rules
+          const ty = top + mainH + tagH/2, t = up(hd.tag), ts = ffit(ctx, t, 'Space Grotesk', 22*s*k, gh.nw*.7, .24), tw = ctx.measureText(t).width;
+          ctx.fillStyle = FERRO.cyan; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, gh.nx, ty);
+          ctx.fillRect(gh.nx - tw/2 - 46*s, ty - s, 30*s, 2*s); ctx.fillRect(gh.nx + tw/2 + 16*s, ty - s, 30*s, 2*s);
+        }
+      }});
+    });
+    rows.push({h: 50*s*k, draw: y => ftext(ctx, 'WITH ' + up(f.support), cx, y, {fam:'Space Grotesk', size:34*s*k, color:'#ffffff', maxW:mw, track:.1})});
+    rows.push({h: 32*s*k, draw: y => ftext(ctx, up(f.extra), cx, y, {fam:'Space Grotesk', size:20*s*k, color:FERRO.mag, maxW:mw, track:.22})});
+    return rows;
+  },
+};
+
 const FLYER_LAYOUTS = {
   signal:  Object.assign({name:'Signal corruption'}, flyerSignal),
   hypno:   Object.assign({name:'Hypno vortex'}, flyerHypno),
@@ -1176,6 +1295,7 @@ const FLYER_LAYOUTS = {
   chrome:  Object.assign({name:'Liquid chrome'}, flyerChrome),
   laser:   Object.assign({name:'Laser sweep'}, flyerLaser),
   zine:    Object.assign({name:'Cut-and-paste zine'}, flyerZine),
+  ferro:   Object.assign({name:'Ferrofluid'}, flyerFerro),
 };
 // which extras a flyer shows: the viewer's choice where they made one, else the look's own defaults
 function flyerShows(fl, L){
@@ -1216,6 +1336,9 @@ const FLYER_LOOKS = [
     {vis:'lissajous', preset:0, blend:0, key:0, p:{glow:1.2}, pal:['#000000', '#00ff88', '#ff2bd6', '#00e5ff'], g:{stopSoft:.2}}]},
   {name:'Cut-and-paste zine', layout:'zine', loop:8, layers:[
     {vis:'inkPaint', preset:0, blend:0, key:0, p:{boil:1, boilSteps:48}, pal:['#f2ede0', '#111111', '#ff3b30', '#ffd60a', '#ff5fa2'], g:{stopSoft:.1}}]},
+  {name:'Ferrofluid', layout:'ferro', loop:8, layers:[   // the crown's spikes pulse 8 times a loop, with the type's
+    {vis:'ferrofluid', preset:0, blend:0, key:0, p:{rings:12, spikeH:.55, sharp:2, spread:.85, hVar:.15, kick:.8, beats:8, kickDecay:7, grow:.2, spin:0,
+      tint:.04, reflect:.7, rim:.9, envPos:.1, envBright:1.4, strips:4, envSpin:1}, pal:['#05010a', '#3a0ca3', '#f72585', '#4cc9f0', '#ffffff'], g:{zoom:.85, elev:.15}}]},
 ];
 /* images: per headliner slot (logo0, photo0, logo1, ...), as data URLs. A show pack (show-pack.json beside the
    published page) supplies defaults; FLYER.images holds the viewer's own choices, '' meaning "none". */
