@@ -297,6 +297,7 @@ function trackFrame(rawDt, now, drew){
 function statusText(){
   let t = (phase*masterLoop()).toFixed(2) + ' / ' + masterLoop().toFixed(2) + 's';
   if(seqPlay) t = seqStatus() + ' · ' + t;
+  if(tlPlay) t = tlStatus() + ' · ' + t;
   if(SETTINGS.showFps) t += !playing ? ' · paused' : fpsNow ? ` · ${Math.round(fpsNow)} fps` : ' · … fps';   // '…' while the first frames are measured
   if(autoRes()) t += ` · ${AUTO_STEPS[autoIdx]}×`;
   return t;
@@ -305,7 +306,8 @@ function tick(now){
   const rawDt = (now - lastNow)/1000, dt = Math.min(.1, rawDt); lastNow = now;
   let drew = false;
   stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
-  if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
+  if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
+  else if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
   if(!recording && glReady()){
     startsThisFrame = 0; simWork = SIM_FRAME_WORK;   // simulations' shared steps for this frame (09e-sim.js)
     pollPrograms();

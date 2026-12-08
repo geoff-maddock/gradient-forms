@@ -95,6 +95,21 @@
   .stgAct{display:flex;gap:3px}
   .stgAct button{padding:0 6px;line-height:18px;font-size:12px}
   .stgAct button[data-a="upd"]{margin-right:auto}
+  .tlList{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+  .tlClip{display:grid;grid-template-columns:56px minmax(0,1fr);gap:6px;align-items:start;border:1px solid var(--line);border-radius:6px;padding:4px;background:#15171c}
+  .tlClip.on{border-color:#6a7fc0;background:#1d2233}
+  .tlTh{display:block;width:56px;height:32px;border-radius:4px;background:#0b0c0f center/cover no-repeat}
+  .tlBody{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .tlName{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tlBar{position:relative;height:5px;border-radius:3px;background:#0b0c0f}
+  .tlBar i{position:absolute;top:0;bottom:0;min-width:2px;border-radius:3px;background:#6a7fc0}
+  .tlCtl{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--muted)}
+  .tlCtl label{display:flex;gap:3px;align-items:center}
+  .tlCtl input{width:52px;padding:2px 3px;font-size:11px}
+  .tlAct{display:flex;gap:3px;align-items:center}
+  .tlCtl .hint{margin:0 0 0 auto}
+  .tlAct select{padding:2px 3px;font-size:11px;min-width:0;flex:1}
+  .tlAct button{padding:0 6px;line-height:18px;font-size:12px}
   .seqLoops{display:flex;align-items:center;gap:2px;color:var(--muted);font:11px ui-monospace,monospace}
   .seqLoops input{width:100%;min-width:0;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:2px;font:11px ui-monospace,monospace}
   .audioRow{margin:2px 0 6px}

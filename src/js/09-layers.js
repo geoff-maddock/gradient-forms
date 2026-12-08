@@ -559,8 +559,10 @@ function compositeLayer(L, baseTex, first, grain, now){
 }
 // entry point used by the live view, PNG and every exporter; the result goes to OUT_FB (null = the canvas)
 function scenesInUse(){ return layered() ? (soloLayers() || LAYERS.filter(l=>l.on)).map(l=>l.st.scene) : [S.scene]; }
+let TL_BLANK = false;   // a gap in the playing timeline (14d-timeline.js): draw() shows black
 function draw(ph, now){
   if(!scenesReady(scenesInUse().concat(xfScenes()))) return;   // keep the last picture until every shader is compiled
+  if(TL_BLANK){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   if(xfade) drawXfade(ph, now);   // a transition between two looks (09b-crossfade.js)
   else drawStack(ph, now);
   drawFlyerOverlay(ph);   // the show's type on top (12c-flyer-overlay.js)

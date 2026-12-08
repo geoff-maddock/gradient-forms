@@ -693,7 +693,7 @@ section('sequencer');
   const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
   vm.createContext(c);
   vm.runInContext(script.slice(0, cut) + morphKind +
-    `;let histRestoring = false, morph = null, phase = 0, playing = false;
+    `;let histRestoring = false, morph = null, phase = 0, playing = false, tlPlay = null;
     function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
     const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
     script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
@@ -962,7 +962,7 @@ section('panel header');
 /* 54. panel tabs */
 section('panel tabs');
 {
-  const c = {console, SETTINGS: {}, saveSettings(){}, LAYERS: [{}, {}], SEQ: {steps: [1, 2, 3]}, seqPlay: null, liveOn: false, outWin: null, midiState: 'off', STAGE: {slots: []}, stageMode: false};
+  const c = {console, SETTINGS: {}, saveSettings(){}, LAYERS: [{}, {}], SEQ: {steps: [1, 2, 3]}, seqPlay: null, tlPlay: null, liveOn: false, outWin: null, midiState: 'off', STAGE: {slots: []}, stageMode: false};
   vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const PANEL_TABS'), script.indexOf('function setTab')) + fnSource('tabBadge') + ';globalThis.T = {PANEL_TABS, tabOf, curTab, tabBadge};', c);
   const T = c.T;
@@ -981,6 +981,10 @@ section('panel tabs');
   c.SETTINGS.morph = false; ok(T.tabBadge('live') === '4', 'just the count when nothing is on');
   c.stageMode = true; c.STAGE.slots = []; ok(T.tabBadge('live') === '●', 'stage mode lights the dot');
   c.LAYERS = [{}]; c.SEQ.steps = []; ok(T.tabBadge('layers') === '' && T.tabBadge('sequence') === '', 'no badge with one layer or no steps');
+  c.seqPlay = {}; c.SEQ.steps = [1, 2, 3]; ok(T.tabBadge('sequence') === '3 ▶', 'the Sequence tab shows ▶ beside the step count while the sequence plays');
+  c.seqPlay = null; c.tlPlay = {}; ok(T.tabBadge('sequence') === '3 ▶', 'or while the timeline plays');
+  c.SEQ.steps = []; ok(T.tabBadge('sequence') === '▶', 'just ▶ for a playing timeline with no sequence steps'); c.tlPlay = null;
+  ok(T.tabOf('Timeline') === 'sequence', 'the Timeline section is on the Sequence tab');
   const sec = fnSource('section');
   ok(/d\.dataset\.tab = tabOf\(title\); d\.hidden = d\.dataset\.tab !== curTab\(\)/.test(sec), 'each section is tagged with its tab and hidden when another tab is shown');
   ok(/buildTabBar\(\);\n\n  buildFlyerSection\(\);\n  buildLayersSection\(\)/.test(fnSource('buildPanel')), 'the tab bar sits under the header, above the sections');
@@ -5016,7 +5020,7 @@ section('stage');
     const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ store[k] = v; }}, document: {}, window: {}};
     vm.createContext(c);
     vm.runInContext(script.slice(0, cut) + morphKind +
-      `;let histRestoring = false, morph = null, phase = 0, playing = false, recording = false;
+      `;let histRestoring = false, morph = null, phase = 0, playing = false, recording = false, tlPlay = null;
       function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
       function scenesReady(){ return true; } function scenesInUse(){ return []; } function stageShow(){}
       const canvas = {width: 0, height: 0}; function thumbData(){ return ''; }
@@ -5195,6 +5199,136 @@ section('stage');
   ok((bp.match(/d\[0\] === 'loop' \? loopRow\(d\) : sliderRow\(d, S\.g, saveHashSoon\)/g) || []).length === 2, 'visualizer and effect panels both build Loop length with loopRow');
   ok(/\(upperLayer\(\) \? loopNote\(\) \+ ' ' : ''\) \+ 'Every motion/.test(bp) && /\$\{upperLayer\(\) \? loopNote\(\) :/.test(bp), 'and both explain the main loop on an upper layer');
   ok(!/only paces its own motion/.test(bp), 'the effect note no longer claims its own loop paces it');
+}
+
+section('timeline');
+{
+  const mem = {};
+  const mkTl = store => {
+    const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ store[k] = v; }}, document: {}, window: {}, panels: 0};
+    vm.createContext(c);
+    vm.runInContext(script.slice(0, cut) + morphKind +
+      `;let histRestoring = false, morph = null, phase = 0, playing = false, recording = false;
+      function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){ globalThis.panels++; } function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
+      let stills = 0; function stageStill(){ return 'data:image/png;base64,' + (++stills); }
+      const realSetLayers = setLayers; setLayers = function(list, a){ globalThis.histSeen = histRestoring; return realSetLayers(list, a); };
+      const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
+      script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
+      script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* panel section (on the Sequence tab) */')) +
+      `;globalThis.G = {TL, SEQ, sanitizeClip, sanitizeClips, tlAdd, tlUpdate, tlSetTimes, tlDel, tlLength, tlAt, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST,
+        set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
+        get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get hist(){ return histRestoring; }};`, c);
+    return c;
+  };
+  const c = mkTl(mem), G = c.G;
+  const st = (id, i, loop) => { const s = G.stateFromEntry(G.BANKS[id][i], i); s.mo = G.motionFromSet(id, 0, false); s.aspect = .5625; s.res = 1; if(loop) s.g.loop = loop; return s; };
+  const use = (id, i, loop) => G.set(st(id, i, loop));
+  // adding looks
+  use('flower', 0, 6); ok(G.tlAdd() && G.TL.clips.length === 1, 'Add current look makes a clip');
+  const c0 = G.TL.clips[0];
+  ok(c0.start === 0 && c0.end === 12 && c0.trans === 'fade' && c0.track === 0 && /Flower/.test(c0.name) && c0.still.startsWith('data:image/') && c0.look.layers[0].st.scene === 'flower', `the first clip starts at 0 and lasts two of its loops (${c0.start}–${c0.end})`);
+  use('petalVortex', 0, 5); G.tlAdd();
+  const c1 = G.TL.clips[1];
+  ok(c1.start === 10 && c1.end === 20 && c1.look.layers[0].st.scene === 'petalVortex', `the next goes at the end, overlapping the last clip by 2 s so it fades in (${c1.start}–${c1.end})`);
+  use('flower', 1, 1); G.TL.clips.push(G.sanitizeClip({start: 30, end: 31, look: G.lookOfNow()})); use('flower', 2, 4); G.tlAdd();
+  ok(G.TL.clips[3].start === 30.5, `a short last clip is overlapped by half its length at most (${G.TL.clips[3].start})`);
+  G.tlDel(3); G.tlDel(2);
+  G.setLayers2(st('flower', 1), st('petalVortex', 1)); G.tlAdd();
+  ok(G.TL.clips.length === 3 && G.TL.clips[2].look.layers.length === 2 && /2 layers/.test(G.TL.clips[2].name), 'a clip holds every layer of the look');
+  ok(G.tlLength() === G.TL.clips[2].end && G.tlLength() > 20, 'the timeline is as long as its last clip\'s end');
+  // persistence
+  const stored = JSON.parse(mem['gradientForms.timeline.v1'] || '{}');
+  ok(Array.isArray(stored.clips) && stored.clips.length === 3, 'clips are kept in this browser');
+  const G2 = mkTl(Object.assign({}, mem)).G;
+  ok(G2.TL.clips.length === 3 && G2.TL.clips.map(x => x.start + '-' + x.end).join() === G.TL.clips.map(x => x.start + '-' + x.end).join(), 'and come back after a reload');
+  // sanitizing
+  const good = JSON.parse(JSON.stringify(c0)), gone = JSON.parse(JSON.stringify(good)); gone.look.layers[0].st.scene = 'noSuchVisualizer';
+  ok(G.sanitizeClip(gone) === null && G.sanitizeClip(null) === null && G.sanitizeClip({start: 1}) === null && G.sanitizeClip({look: {layers: 'x'}}) === null, 'a clip with no visualizer this version has is skipped, and junk is ignored');
+  const odd = G.sanitizeClip(Object.assign({}, good, {name: ' ', start: -5, end: -9, track: 9, trans: 'explode', still: 'javascript:alert(1)'}));
+  ok(odd.start === 0 && odd.end === G.TL_MIN && odd.track === 2 && odd.trans === 'fade' && odd.still === '' && /Flower/.test(odd.name), 'a negative start, an end before it, a bad track, transition, still and name are made safe');
+  const late = G.sanitizeClip(Object.assign({}, good, {start: 1e9, end: 'x', name: 'y'.repeat(80)}));
+  ok(late.start === G.TL_LONGEST - G.TL_MIN && late.end === G.TL_LONGEST && late.name.length === 60, 'a start past an hour comes back inside it; names stay at most 60 characters');
+  const noEnd = G.sanitizeClip(Object.assign({}, good, {start: 3.333, end: undefined}));
+  ok(noEnd.start === 3.33 && noEnd.end === 15.33, `a clip with no end lasts two of its loops; times keep two decimals (${noEnd.start}–${noEnd.end})`);
+  ok(G.sanitizeClip(Object.assign({}, good, {trans: 'cut'})).trans === 'cut' && G.sanitizeClip(Object.assign({}, good, {trans: 'iris'})).trans === 'iris' && G.sanitizeClip(Object.assign({}, good, {trans: 'morph'})).trans === 'fade', 'clips come in with a cut or a transition (no morph yet)');
+  const many = G.sanitizeClips(Array.from({length: 45}, (_, k) => Object.assign({}, good, {start: 45 - k})));
+  ok(many.length === G.TL_MAX && G.TL_MAX === 40 && many.every((x, k) => !k || many[k - 1].start <= x.start), 'at most 40 clips, kept in start order');
+  // editing times
+  const fc = G.TL.clips[0], at = () => G.TL.clips.indexOf(fc);
+  G.tlSetTimes(0, 1, 11); ok(fc.start === 1 && fc.end === 11 && at() === 0, 'Start and End set a clip\'s times');
+  G.tlSetTimes(0, 11, 11); ok(fc.start === 11 && fc.end === 11.5, 'an end too close to the start is pushed half a second after it');
+  ok(at() === 1 && G.TL.clips[0].look.layers[0].st.scene === 'petalVortex', 'moving a clip later re-sorts the list by start');
+  G.tlSetTimes(at(), 'x', ''); ok(fc.start === 11 && fc.end === 11.5, 'a blank or bad number keeps what was there');
+  G.tlSetTimes(at(), 0, 12);
+  ok(at() === 0 && !G.tlSetTimes(9, 0, 1) && !G.tlDel(9) && !G.tlUpdate(9), 'editing a clip that isn\'t there does nothing');
+  const oldStill = fc.still; use('flower', 2); G.tlUpdate(0);
+  ok(fc.look.layers[0].st.bank === 2 && fc.start === 0 && fc.end === 12 && fc.still !== oldStill && fc.still.startsWith('data:image/'), 'Update replaces a clip\'s look and still, keeping its times');
+  const keepClips = G.TL.clips.slice(); while(G.TL.clips.length < G.TL_MAX) G.TL.clips.push(fc);
+  ok(!G.tlAdd() && G.TL.clips.length === G.TL_MAX, 'Add stops at 40 clips'); G.TL.clips = keepClips;
+
+  // what the timeline shows at a time
+  const clip = (id, i, loop, start, end, trans) => { use(id, i, loop); return G.sanitizeClip({start, end, trans, look: G.lookOfNow()}); };
+  const A = clip('flower', 0, 4, 0, 10), B = clip('petalVortex', 0, 5, 8, 20, 'fade'), C = clip('flower', 1, 2, 12, 14, 'wipe'), D = clip('flower', 2, 3, 19, 30, 'cut'), E = clip('petalVortex', 1, 2, 32, 34, 'iris');
+  G.TL.clips = [A, B, C, D, E];
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  let a = G.tlAt(5); ok(a.inc === A && !a.out && near(a.ph, .25), `one clip plays at its own phase (${a.ph})`);
+  a = G.tlAt(9); ok(a.inc === B && a.out === A && near(a.k, .5) && near(a.ph, .2) && near(a.phOut, .25), `in an overlap the later clip fades in across it, each at its own phase (k ${a.k}, ${a.ph}, ${a.phOut})`);
+  a = G.tlAt(8.5); ok(near(a.k, .15625), `the fade eases in (k ${a.k})`);
+  a = G.tlAt(8); ok(a.inc === B && a.out === A && a.k === 0, 'it starts from all outgoing');
+  a = G.tlAt(10.5); ok(a.inc === B && !a.out && a.k === 1, 'once the earlier clip ends the later one plays alone');
+  a = G.tlAt(12.5); ok(a.inc === C && a.out === B && near(a.k, .5) && a.ph === .25, `a clip inside another comes in over its first half (k ${a.k})`);
+  a = G.tlAt(13); ok(a.inc === C && !a.out, 'is all there at its middle');
+  a = G.tlAt(13.75); ok(a.inc === C && a.out === B && near(a.k, .15625), `and goes back out over its second half (k ${a.k})`);
+  a = G.tlAt(14.2); ok(a.inc === B && !a.out, 'then the clip around it carries on');
+  a = G.tlAt(19.5); ok(a.inc === D && !a.out && a.k === 1, 'a cut clip covers the one below at once');
+  a = G.tlAt(31); ok(a.inc === null && !a.out, 'nothing plays in a gap');
+  a = G.tlAt(34); ok(a.inc === null, 'a clip ends just before its end time');
+  ok(near(G.clipPhase(A, -1), .75) && near(G.clipPhase(B, 18), 0), 'a clip\'s phase counts loops from its own start');
+  ok(G.tlLength() === 34, 'the timeline is 34 s long');
+
+  // live playback
+  use('petalVortex', 2); const before = G.S;
+  c.panels = 0; G.seqPlay = {idx: 0, loopsDone: 0};
+  c.histSeen = undefined;
+  ok(G.tlStart() && G.tlPlay && G.playing && !G.seqPlay && G.LAYERS[0].st.scene === 'flower' && G.LAYERS[0].st.g.loop === 4 && c.histSeen === true && !G.hist, 'Play shows the clip at the start (stopping the sequence) and plays');
+  ok(G.tlPlay.back.layers[0].st.scene === 'petalVortex' && G.tlPlay.back.layers[0].st.bank === 2, 'the look from before is kept');
+  ok(G.tlPlay.cur === A && c.panels >= 1, 'the panel shows the clip on screen');
+  G.tlTick(9);
+  ok(G.LAYERS[0].st.scene === 'petalVortex' && G.tlPlay.cur === B && near(G.phase, .2), `in an overlap the incoming clip is the look, at its phase (${G.phase})`);
+  ok(G.xfade && G.xfade.kind === 'fade' && near(G.xfade.k, .5) && G.xfade.from.layers[0].st.scene === 'flower' && near(G.xfade.from.ph, .25) && G.xfade.t0 === undefined, 'and the outgoing clip is drawn under it by the crossfade, at its own phase, timed by the timeline');
+  const outLook = G.xfade.from; G.tlTick(.5);
+  ok(G.xfade.from === outLook && near(G.xfade.from.ph, .375), 'the outgoing look is built once and its phase follows');
+  const layersB = G.LAYERS; G.tlTick(1);
+  ok(!G.xfade && G.LAYERS === layersB, 'after the overlap the transition ends and the look is left alone');
+  G.tlTick(2); ok(G.tlPlay.cur === C && G.xfade && G.xfade.kind === 'wipe', 'each clip comes in with its own transition');
+  const phBefore = G.phase; G.tlTick(18.5); ok(G.phase === phBefore && G.tlPlay.cur === null && G.blank && !G.xfade && /Timeline 31\.0 \/ 34\.0s · gap/.test(G.tlStatus()), `a gap is black (${G.tlStatus()})`);
+  G.tlTick(1); ok(!G.blank && G.tlPlay.cur === E && /· Petal/.test(G.tlStatus()), 'the next clip after a gap plays');
+  G.tlTick(2.5); ok(near(G.tlPlay.t, .5) && G.tlPlay.cur === A, `the timeline wraps round at its end (${G.tlPlay.t})`);
+  G.tlStop();
+  ok(!G.tlPlay && !G.xfade && !G.blank && G.LAYERS[0].st.scene === 'petalVortex' && G.LAYERS[0].st.bank === 2 && G.S !== before, 'Stop puts back the look from before');
+  G.tlStart(); G.tlTick(31); G.tlStop(true);
+  ok(!G.tlPlay && !G.blank && G.LAYERS[0].st.scene === 'flower', 'stopping for something else keeps what is on screen');
+  G.tlStart(); G.tlDel(0); G.tlTick(.1);
+  ok(G.tlPlay.cur === null && G.blank, 'deleting the clip on screen moves on to whatever is there now');
+  G.tlTick(8); ok(G.tlPlay.cur === B && !G.xfade, 'and a clip whose partner is gone just plays');
+  G.TL.clips = []; G.tlTick(.1); ok(!G.tlPlay, 'an emptied timeline stops');
+  ok(!G.tlStart(), 'an empty timeline doesn\'t start');
+  // one thing plays at a time
+  G.TL.clips = [A, B]; G.tlStart(); use('flower', 0); G.seqAdd(); G.seqStart();
+  ok(!G.tlPlay && G.seqPlay, 'starting the sequence stops the timeline');
+  G.SEQ.steps.length = 0;
+
+  // wiring
+  ok(/if\(playing && !recording && tlPlay\) tlTick\(dt\);/.test(fnSource('tick')) && /else if\(playing && !recording\)\{ const prev = phase;/.test(fnSource('tick')), 'the render loop lets the timeline set the look and phase while it plays');
+  ok(/if\(tlPlay\) t = tlStatus\(\) \+ ' · ' \+ t;/.test(fnSource('statusText')), 'the time readout shows where the timeline is');
+  ok(/if\(TL_BLANK\)\{ gl\.bindFramebuffer\(gl\.FRAMEBUFFER, OUT_FB\);[^\n]*gl\.clearColor\(0, 0, 0, 1\); gl\.clear\(gl\.COLOR_BUFFER_BIT\); return; \}/.test(fnSource('draw')), 'draw() shows black in a gap');
+  ok(/xfDrawLook\(xf\.from, set\[0\]\.fb, xf\.from\.ph \?\? ph, now\)/.test(fnSource('xfLevel')), 'a crossfade draws its outgoing look at that look\'s own phase when it has one');
+  ok(/if\(tlPlay\) tlStop\(\);/.test(fnSource('openExport')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('stageGo')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('seqStart')), 'opening Export stops the timeline; the stage and sequence take over from it');
+  const bp = fnSource('buildPanel'), tb = fnSource('buildTimelineSection');
+  ok(bp.indexOf('buildSequenceSection()') < bp.indexOf('buildTimelineSection()') && bp.indexOf('buildTimelineSection()') < bp.indexOf('buildStageSection()'), 'the Timeline section is built after Sequence');
+  ok(/title="\$\{esc\(c\.name\)\}">\$\{esc\(c\.name\)\}</.test(tb), 'clip names are escaped');
+  ok(/tlSetTimes\(TL\.clips\.indexOf\(c\), st\.value, en\.value\)/.test(tb), 'Start and End edit the clip they belong to, even after a re-sort');
+  ok(/confirmDelete\(clr, \(\)=>\{ tlStop\(\); TL\.clips = \[\]; saveTl\(\); buildPanel\(\); \}\)/.test(tb), 'Clear timeline asks first and stops it playing');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

@@ -96,6 +96,7 @@ function stageFire(i, now){
 function stageGo(i){
   const slot = STAGE.slots[i]; if(!slot) return false;
   const how = stageTransFor(slot, lookOfNow()), ms = slot.dur*1000;
+  if(tlPlay) tlStop(true);   // the stage takes over from a playing timeline
   seqPlay = null; stagePending = -1; stageAt = i;
   if(how === 'morph'){   // from the values on screen (mid-morph too); a transition still running carries on underneath
     const target = layersFromLook(slot.look)[0].st;

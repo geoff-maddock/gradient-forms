@@ -86,7 +86,7 @@ function xfLevel(xf, inLook, out, d, ph, now){
   ensureFBSet(set, 2, w, h);
   if(!set[0] || !set[1]) return false;
   try{
-    if(!xf.from.prev || !xfLevel(xf.from.prev, xf.from, set[0].fb, d + 1, ph, now)) xfDrawLook(xf.from, set[0].fb, ph, now);
+    if(!xf.from.prev || !xfLevel(xf.from.prev, xf.from, set[0].fb, d + 1, ph, now)) xfDrawLook(xf.from, set[0].fb, xf.from.ph ?? ph, now);   // a timeline clip fading out keeps its own loop phase
     xfDrawLook(inLook, set[1].fb, ph, now);
   } finally { OUT_FB = out; }
   if(!xfProg) xfProg = quadProgram(XF_FS, ['uA', 'uB', 'uRes', 'uK', 'uKind']);
