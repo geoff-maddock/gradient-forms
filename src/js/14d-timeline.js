@@ -224,7 +224,7 @@ function tlEdited(){
 }
 
 /* playing */
-// double-click a clip: it goes on screen by itself (even where another lane covers it), paused, with the playhead in it,
+// click a clip: it goes on screen by itself (even where another lane covers it), paused, with the playhead in it,
 // and the Look tab opens to edit it; playing or moving the playhead shows the whole timeline again
 function tlEditClip(c){
   if(!c || !TL.clips.includes(c)) return false;
@@ -281,7 +281,7 @@ function tlStatus(){
 const tlDock = document.getElementById('tlDock'), tlBtn = document.getElementById('tlBtn');
 const TL_LANE_H = 34;
 const tlFmt = s => s >= 60 ? `${Math.floor(s/60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : `${+s.toFixed(1)}s`;
-let tlDrag = null, tlLastDown = {c: null, at: 0};   // a second press on the same clip soon after is a double-click (the editor redraws between the two)
+let tlDrag = null;
 function tlOpen(v){
   SETTINGS.tlOpen = v ? 1 : 0; saveSettings();
   tlDock.hidden = !v; tlBtn.classList.toggle('on', !!v); tlBtn.setAttribute('aria-pressed', v ? 'true' : 'false');
@@ -294,7 +294,7 @@ function tlRender(){
   if(tlHead > len) tlHead = len;   // the timeline got shorter
   const on = !!tlPlay, play = on && playing, canSplit = sel && tlHead - sel.start >= TL_MIN && sel.end - tlHead >= TL_MIN;
   const transOpts = c => `<option value="cut" ${c.trans === 'cut' ? 'selected' : ''}>Cut</option>${XF_KINDS.map(([v, t])=>`<option value="${v}" ${c.trans === v ? 'selected' : ''}>${t}</option>`).join('')}`;
-  const info = sel ? `<b>${esc(sel.name)}</b> · V${sel.track + 1} · ${tlFmt(sel.start)}–${tlFmt(sel.end)}${on && tlPlay.cur === sel ? ' · on screen: changes to the look go into it' : ' · double-click to edit its look'}`
+  const info = sel ? `<b>${esc(sel.name)}</b> · V${sel.track + 1} · ${tlFmt(sel.start)}–${tlFmt(sel.end)}${on && tlPlay.cur === sel ? ' · on screen: changes to the look go into it' : ' · click it to load it and tweak its look'}`
     : on ? (tlPlay.cur ? `On screen: <b>${esc(tlPlay.cur.name)}</b>. Changes to the look go into it.` : 'A gap: black.')
     : n ? 'Showing your own look. Click the ruler or press ▶ to show the timeline.' : 'Set up a look and press <b>+ Add current look</b>. Drag clips to move them, between lanes too; drag their ends to trim. Higher lanes draw on top; where clips overlap they blend. Give a lane a blend mode (left) to lay it over the lanes below instead.';
   tlDock.innerHTML = `
@@ -360,7 +360,7 @@ function tlPlayhead(){
   if(tm) tm.textContent = `${tlFmt(tlHead)} / ${tlFmt(tlLength())}`;
   if(scr && playing && (x < scr.scrollLeft || x > scr.scrollLeft + scr.clientWidth - 20)) scr.scrollLeft = Math.max(0, x - 40);
 }
-// pointer: on the ruler or an empty lane, move the playhead; on a clip, select and move it (between lanes too); on its ends, trim
+// pointer: on the ruler or an empty lane, move the playhead; on a clip, click to load it, drag to move it (between lanes too); drag its ends to trim
 function tlPointerDown(e){
   if(e.button !== 0) return;
   const cv = e.currentTarget, pps = SETTINGS.tlZoom, rect = cv.getBoundingClientRect(), blk = e.target.closest('.tlBlk');
@@ -374,8 +374,6 @@ function tlPointerDown(e){
     return;
   }
   const c = TL.clips[+blk.dataset.i], mode = e.target.classList.contains('tlH') ? (e.target.classList.contains('l') ? 'l' : 'r') : 'move';
-  if(tlLastDown.c === c && e.timeStamp - tlLastDown.at < 400){ tlLastDown = {c: null, at: 0}; tlEditClip(c); return; }
-  tlLastDown = {c, at: e.timeStamp};
   tlSel = c;
   cv.querySelectorAll('.tlBlk.sel').forEach(b => b.classList.remove('sel')); blk.classList.add('sel');
   const o = {start: c.start, end: c.end, track: c.track}, x0 = e.clientX, y0 = e.clientY;
@@ -401,8 +399,8 @@ function tlPointerDown(e){
   cv.onpointerup = cv.onpointercancel = ()=>{
     cv.onpointermove = cv.onpointerup = cv.onpointercancel = null;
     tlDrag = null;
-    if(moved){ saveTl(); if(tlPlay) tlShow(tlHead); }
-    tlRender();
+    if(moved){ saveTl(); if(tlPlay) tlShow(tlHead); tlRender(); }
+    else tlEditClip(c);   // a click, not a drag: load the clip to tweak it
   };
 }
 if(tlDock){

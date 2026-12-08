@@ -5384,12 +5384,12 @@ section('timeline');
   G.tlTick(8); ok(G.tlPlay.cur === B && !G.xfade, 'and a clip whose partner is gone just plays');
   G.TL.clips = []; G.tlTick(.1); ok(!G.tlPlay, 'an emptied timeline stops');
   ok(!G.tlStart() && !G.tlSeek(3), 'an empty timeline doesn\'t start or show');
-  // double-click to edit: the clip goes on screen by itself, even under a higher lane
+  // click to edit: the clip goes on screen by itself, even under a higher lane
   const U = clip('flower', 0, 4, 0, 20, 'fade', 0), O = clip('petalVortex', 0, 5, 5, 30, 'fade', 1);
   G.TL.clips = [U, O]; G.head = 12; G.playing = true; c.tab = '';
   ok(G.tlAt(12).inc === O, 'at 12 s the higher lane is on screen');
-  ok(G.tlEditClip(U) && G.tlPlay.cur === U && G.LAYERS[0].st.scene === 'flower' && !G.xfade && !G.blank && !G.playing && G.head === 12 && G.sel === U && c.tab === 'look' && near(G.phase, G.clipPhase(U, 12)), 'double-clicking the clip under it puts that clip on screen alone, paused, at its phase, and opens the Look tab');
-  use('flower', 2, 4); G.tlEdited(); ok(U.look.layers[0].st.bank === 2 && O.look.layers[0].st.scene === 'petalVortex', 'so edits go into the clip you double-clicked');
+  ok(G.tlEditClip(U) && G.tlPlay.cur === U && G.LAYERS[0].st.scene === 'flower' && !G.xfade && !G.blank && !G.playing && G.head === 12 && G.sel === U && c.tab === 'look' && near(G.phase, G.clipPhase(U, 12)), 'clicking the clip under it puts that clip on screen alone, paused, at its phase, and opens the Look tab');
+  use('flower', 2, 4); G.tlEdited(); ok(U.look.layers[0].st.bank === 2 && O.look.layers[0].st.scene === 'petalVortex', 'so edits go into the clip you clicked');
   G.head = 25; G.tlEditClip(U); ok(G.head === 0, 'the playhead moves into the clip when it was outside it');
   ok(G.tlSeek(12) && G.tlPlay.cur === O, 'moving the playhead shows the whole timeline again');
   ok(!G.tlEditClip(null) && !G.tlEditClip(clip('flower', 0, 4, 0, 5)), 'only a clip on the timeline can be edited');
@@ -5441,10 +5441,10 @@ section('timeline');
   ok(/<b>\$\{esc\(sel\.name\)\}<\/b>/.test(rd) && /<span class="tlBlkN">\$\{esc\(c\.name\)\}<\/span>/.test(rd) && /title="\$\{esc\(c\.name\)\}/.test(rd) && /from \$\{esc\(z\.out\.name\)\} to \$\{esc\(z\.inc\.name\)\}/.test(rd), 'clip names are escaped everywhere they show');
   ok(/const track = TL_TRACKS - 1 - k;/.test(rd) && /const tr = TL_TRACKS - 1 - k; return `<div><b>V\$\{tr \+ 1\}<\/b>/.test(rd), 'the top lane is drawn at the top');
   ok(/tlMove\(c, s, o\.track - Math\.round\(\(ev\.clientY - y0\)\/TL_LANE_H\)\)/.test(pd) && /tlTrim\(c, 'l'/.test(pd) && /tlTrim\(c, 'r', snap \? tlSnap\(t, tg\.concat\(tlLoopMarks\(c,/.test(pd), 'dragging moves a clip in time and between lanes, and its ends trim it (the end snapping to loop ends too)');
-  ok(/const dt = \(ev\.clientX - x0\)\/pps, snap = SETTINGS\.tlSnap && !ev\.altKey/.test(pd) && /if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\); \}/.test(pd), 'snapping can be turned off or skipped with Alt; a drag saves when it ends');
+  ok(/const dt = \(ev\.clientX - x0\)\/pps, snap = SETTINGS\.tlSnap && !ev\.altKey/.test(pd) && /if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\);/.test(pd), 'snapping can be turned off or skipped with Alt; a drag saves when it ends');
   ok(/if\(!blk\)\{\s*tlSeek\(tAt\(e\)\);\s*cv\.onpointermove = ev=>tlSeek\(tAt\(ev\)\);/.test(pd), 'clicking or dragging on the ruler or an empty lane moves the playhead');
   ok(/if\(!v\) tlStop\(\);/.test(fnSource('tlOpen')), 'closing the timeline stops it, putting back your look');
-  ok(/if\(tlLastDown\.c === c && e\.timeStamp - tlLastDown\.at < 400\)\{ tlLastDown = \{c: null, at: 0\}; tlEditClip\(c\); return; \}/.test(pd), 'a second press on the same clip within 0.4 s edits it (a double-click, though the editor redraws between the presses)');
+  ok(/if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\); tlRender\(\); \}\s*else tlEditClip\(c\);/.test(pd) && !/tlLastDown|dblclick/.test(pd), 'clicking a clip (without dragging it) loads it to tweak; a drag doesn\'t');
   ok(/\(e\.key === 'Delete' \|\| e\.key === 'Backspace'\) && tlSel && !e\.target\.matches\('input, select'\)/.test(script), 'Delete removes the selected clip (not while typing)');
 }
 
