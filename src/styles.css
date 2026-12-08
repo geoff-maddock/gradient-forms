@@ -361,5 +361,5 @@ body.live #stage{padding:0;background:#000;cursor:none}
 .lensRow button:disabled{opacity:.25;cursor:default}
 #lensAdd{width:100%;margin-top:4px}
 
-.flyerRange{display:flex;align-items:center;gap:8px}.flyerRange input{flex:1;min-width:0}.flyerRange span{min-width:30px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.flyerOpts .erow{grid-template-columns:120px minmax(0,1fr)}.flyerRange{display:flex;align-items:center;gap:8px;min-width:0}.flyerRange input[type=range]{flex:1 1 0;width:auto;min-width:0}.flyerRange span{min-width:30px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .flyerOpts{margin-top:10px}.flyerOpts input[type=color]{width:56px;height:26px;padding:0;border:0;background:none}

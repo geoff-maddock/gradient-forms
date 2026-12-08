@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -1795,6 +1795,62 @@ section('flyers');
     ok(dist(ef('zine', .3).log, ef('zine', .3 + .2/48).log, 1080) === 0 && dist(ef('zine', .3).log, ef('zine', .3 + 1/48).log, 1080) > 1e-3, 'Cut-and-paste zine: it holds between steps and jumps on each one');
   }
   ok(frame('nope', 1080, 1350, 0).log.length === 0, 'an unknown layout draws nothing');
+  /* look options and Cartoon mayhem (#215) */
+  {
+    const L = R.FLYER_LAYOUTS.toon, opt = k => L.options.find(o => o.key === k);
+    ok(Array.isArray(L.options) && L.options.map(o => o.key).join() === 'monsters,monster,burstA,burstB,screen,slime,wobble,cables,bolts' && L.options.every(o => o.label && ['range', 'color', 'check'].includes(o.type)), 'Cartoon mayhem: nine look options, each labelled');
+    ok(L.options.every(o => R.flyerOpt(o, o.def) === o.def), 'Cartoon mayhem: every default is a valid value of its option');
+    ok(R.flyerOpt(opt('monster'), '#A1B2C3') === '#a1b2c3' && R.flyerOpt(opt('monster'), 'red') === undefined && R.flyerOpt(opt('monster'), '#abc') === undefined && R.flyerOpt(opt('monster'), 5) === undefined, 'a colour option takes only #rrggbb');
+    ok(R.flyerOpt(opt('cables'), false) === false && R.flyerOpt(opt('cables'), 'false') === undefined && R.flyerOpt(opt('cables'), 0) === undefined, 'a switch takes only true or false');
+    ok(R.flyerOpt(opt('monsters'), 3.4) === 3 && R.flyerOpt(opt('monsters'), 99) === 12 && R.flyerOpt(opt('monsters'), -2) === 0 && R.flyerOpt(opt('monsters'), NaN) === undefined && R.flyerOpt(opt('monsters'), '4') === undefined, 'a slider rounds to its step and stays in range');
+    ok(R.flyerOpt(opt('wobble'), .33) === .35 && R.flyerOpt(opt('wobble'), .07) === .05, 'a fractional slider rounds to its step cleanly');
+    const defs = Object.fromEntries(L.options.map(o => [o.key, o.def]));
+    ok(JSON.stringify(R.flyerOpts({layout: 'toon'}, L)) === JSON.stringify(defs), 'with nothing saved a look uses its own defaults');
+    const mine = R.flyerOpts({layout: 'toon', opts: {toon: {monsters: 3, slime: '#00FF00', cables: 'no'}, ferro: {monsters: 1}}}, L);
+    ok(mine.monsters === 3 && mine.slime === '#00ff00' && mine.cables === true && mine.wobble === .5, "the viewer's values win, and a bad one falls back to the default");
+    ok(R.flyerOpts({layout: 'ferro', opts: {ferro: 'x'}}, L).monsters === 8 && R.flyerOpts({layout: 'toon', opts: null}, L).monsters === 8 && R.flyerOpts({layout: 'ferro', opts: {toon: {monsters: 2}}}, L).monsters === 8 && R.flyerOpts({layout: 'toon', opts: {toon: {monsters: 2}}}, L).monsters === 2 && JSON.stringify(R.flyerOpts({layout: 'signal'}, R.FLYER_LAYOUTS.signal)) === '{}', "a look reads only its own options; a look without options has none");
+    const tf = (opts, p, W, H, extra) => { const m = mockCtx(); R.drawFlyer(m.ctx, W || 1080, H || 1350, p == null ? .2 : p, Object.assign({}, fl, {layout: 'toon', opts: {toon: opts || {}}}, extra || {})); return m; };
+    const sets = (m, prop, v) => m.log.filter(c => c[0] === '=' + prop && c[1] === v).length;
+    ok(dist(tf({}).log, tf({monsters: 8}).log, 1080) === 0 && dist(frame('toon', 1080, 1350, .2).log, tf({}).log, 1080) === 0, 'Cartoon mayhem: options left at their defaults draw the shipped look');
+    ok(dist(frame('signal', 1080, 1350, .2).log, (()=>{ const m = mockCtx(); R.drawFlyer(m.ctx, 1080, 1350, .2, Object.assign({}, fl, {layout: 'signal', opts: {signal: {monsters: 2}, toon: {monsters: 2}}})); return m.log; })(), 1080) === 0, "other looks ignore the cartoon look's options");
+    // each monster is drawn in the monster colour: two feet, two hands and a body
+    const mc = n => sets(tf({monsters: n, monster: '#123456'}), 'fillStyle', '#123456');
+    ok(mc(8) - mc(0) === 40 && mc(3) - mc(0) === 15 && mc(12) - mc(0) === 60, 'Cartoon mayhem: the Monsters slider sets how many monsters cling to the edges');
+    { const plain = {show: {tagline: false, badge: false, banner: false}}, bm = tf({burstA: '#111111', burstB: '#222222'}, .2, 1080, 1350, plain);
+      ok(sets(bm, 'fillStyle', '#111111') === 1 && sets(bm, 'fillStyle', '#222222') === 1, 'Cartoon mayhem: the two headliners sit on bursts in the two burst colours'); }
+    ok(sets(tf({screen: '#333333'}), 'fillStyle', '#333333') >= 3, 'Cartoon mayhem: the monitors glow in the screen colour');
+    ok(sets(tf({slime: '#444444'}, .2, 1080, 1350, {show: {tagline: false}}), 'fillStyle', '#444444') >= 1 && sets(tf({slime: '#444444'}, .2, 1080, 1350, {show: {tagline: true}}), 'fillStyle', '#444444') - sets(tf({slime: '#444444'}, .2, 1080, 1350, {show: {tagline: false}}), 'fillStyle', '#444444') === 2, 'Cartoon mayhem: the puddle, and the canister\'s ooze, are in the slime colour');
+    ok(sets(tf({}), 'strokeStyle', '#7a3cff') >= 1 && sets(tf({cables: false}), 'strokeStyle', '#7a3cff') === 0, 'Cartoon mayhem: the cables switch on and off');
+    ok(sets(tf({}), 'fillStyle', '#ffe81a') >= 12 && sets(tf({bolts: false}), 'fillStyle', '#ffe81a') === 0, 'Cartoon mayhem: lightning and stars switch on and off');
+    ok(dist(tf({wobble: 0}).log, tf({wobble: 1}).log, 1080) > 0, 'Cartoon mayhem: the wobble slider changes the drawing');
+    // the boil: outlines hold still within a step and jump on each, TOON_STEPS a loop
+    ok(R.toonJig(.2, 3, 7) === R.toonJig(.2 + .5/32, 3, 7) && R.toonJig(.2, 3, 7) !== R.toonJig(.2 + 1/32, 3, 7) && Math.abs(R.toonJig(.9, 1, 2)) <= .5 && /const TOON_STEPS = 32;/.test(script), 'Cartoon mayhem: outlines boil, holding within each of 32 steps a loop');
+    { const burstPts = m => m.log.filter(c => c[0] === 'lineTo').length;
+      ok(burstPts(tf({wobble: 0})) === burstPts(tf({wobble: 1})), 'Cartoon mayhem: the wobble moves points but never adds or drops any'); }
+    // the bursts punch on their beats, one after the other
+    const scales = m => m.log.filter(c => c[0] === 'scale' && c[1] === c[2]).map(c => c[1]);
+    ok(Math.abs(scales(tf({}, 0))[0] - 1.07) < 1e-9 && scales(tf({}, .12))[0] < 1.001, 'Cartoon mayhem: the first burst punches on the beat and settles before the next');
+    ok(Math.max(...scales(tf({}, 1/16))) > 1.069, 'Cartoon mayhem: the second burst punches half a beat later');
+    // hand lettering and slime lettering
+    { const m = tf({}), fonts = m.log.filter(c => c[0] === '=font').map(c => c[1]).join('|');
+      ok(['Bangers', 'Luckiest Guy', 'Creepster'].every(f => fonts.includes(f)), 'Cartoon mayhem: hand-lettered names, comic type and slime lettering');
+      const oy = p => tf({wobble: 1}, p).texts.filter(t => t.stroke && t.t === 'O').pop().y;   // COLLAPSE's O, the last stroked; .2 and .215 share a boil step
+      ok(Math.abs(oy(.2) - oy(.215)) > .5, 'Cartoon mayhem: the venue\'s slime letters bob between boil steps'); }
+    ok(R.toonSplit('BXC × LAZERCRUNK PRESENT').join('|') === 'BXC × LAZERCRUNK|PRESENT' && R.toonSplit('SHORT ONE').length === 1 && R.toonSplit('ONEVERYLONGWORDHERE').length === 1, 'presenters on two balanced lines when long');
+    ok(R.toonMix('#000000', '#ffffff', .5) === '#808080' && R.toonMix('#ff0000', '#0000ff', 0) === '#ff0000', 'colours mix');
+    { const m = tf({}, .2), date = m.texts.find(t => t.t === 'SAT DEC 12 2026'), pres = m.texts.find(t => t.t === 'BXC × LAZERCRUNK');
+      ok(date && pres && Math.abs(date.y - pres.y) < 1350*.06 && date.x < 540 && pres.x > 540, 'Cartoon mayhem: the date and the presenters on two monitors side by side'); }
+    { const look = R.FLYER_LOOKS.find(l => l.layout === 'toon');
+      ok(look && look.layers[0].vis === 'tiles' && look.layers[0].p.runLen === 8 && look.layers[1].vis === 'fxRgb' && look.layers[1].p.slices > 0, 'Cartoon mayhem: on long vertical tile runs with glitch slices, like pixel-sorted streaks'); }
+    // saving and the Flyer tab
+    ok(JSON.stringify(R.FLYER.opts) === '{}', 'a fresh flyer has no look options');
+    ok(/const v = flyerOpt\(o, src\[o\.key\]\); if\(v !== undefined\) out\[o\.key\] = v;/.test(script) && /for\(const \[lay, L\] of Object\.entries\(FLYER_LAYOUTS\)\)/.test(script), 'saved look options are restored only for real looks, real options and valid values');
+    ok(/flyerOpts\(fl, L\)\); ctx\.restore\(\);/.test(fnSource('drawFlyer')), 'each frame draws with the look\'s options');
+    const oh = fnSource('flyerOptsHtml'), sec = fnSource('buildFlyerSection');
+    ok(/type="color"/.test(oh) && /type="range"/.test(oh) && /type="checkbox" data-opt/.test(oh) && /Reset look options/.test(oh) && /if\(!L \|\| !L\.options\) return '';/.test(oh), 'the Flyer tab shows a look\'s options as sliders, colours and switches, and nothing for a look without them');
+    ok(/flyerOptsHtml\(\)/.test(sec) && /\(FLYER\.opts\[FLYER\.layout\] = FLYER\.opts\[FLYER\.layout\] \|\| \{\}\)\[o\.key\] = v;/.test(sec) && /flyerOpt\(o, o\.type === 'check' \? el\.checked/.test(sec), 'changing an option checks it, keeps it for this look and redraws');
+    ok(/delete FLYER\.opts\[FLYER\.layout\]; flyerChanged\(\); buildPanel\(\);/.test(sec), 'Reset look options puts this look back as it ships');
+  }
   ok(Object.keys(R.FLYER_FONTS).every(f => html.includes('family=' + f.replace(/ /g, '+'))), 'every flyer font is in the page\'s font link');
   // wiring
   ok(/drawFlyerOverlay\(ph\);/.test(fnSource('draw')), 'draw() lays the flyer over every frame (preview, PNG, exports)');
