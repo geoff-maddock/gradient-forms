@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -1356,7 +1356,8 @@ section('julia');
 section('flyers');
 {
   const hexOk = h => /^#[0-9a-f]{6}$/i.test(h);
-  ok(R.FLYER_LOOKS.length === 5 && R.FLYER_LOOKS.map(l => l.layout).join() === Object.keys(R.FLYER_LAYOUTS).join(), 'five ready-made flyer looks, one per layout');
+  ok(R.FLYER_LOOKS.length === 10 && R.FLYER_LOOKS.map(l => l.layout).join() === Object.keys(R.FLYER_LAYOUTS).join(), 'ten ready-made flyer looks, one per layout');
+  ok(new Set(R.FLYER_LOOKS.map(l => l.layers[0].vis)).size >= 8, 'the looks sit on different visuals');
   for (const look of R.FLYER_LOOKS) {
     ok(!!R.FLYER_LAYOUTS[look.layout], `${look.name}: unknown layout ${look.layout}`);
     const loopDef = R.GLOBAL.find(d => d[0] === 'loop');
@@ -1555,6 +1556,55 @@ section('flyers');
     ok(fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8').split('\n').includes('show-pack.json'), "the show pack (artists' photos) stays out of the public repo");
   }
   { const m = frame('terminal', 1080, 1350, 0), all = m.texts.map(t => t.t).join('\n'); ok(all.includes('BASECK') && all.includes('XANOPTICON'), 'Terminal waveform: a still at phase 0 shows the names fully typed'); }
+  /* the beat and Energy (#207) */
+  {
+    const ef = (layout, p, energy) => { const m = mockCtx(); R.drawFlyer(m.ctx, 1080, 1350, p, Object.assign({}, fl, {layout}, energy === undefined ? {} : {energy})); return m; };
+    ok(R.FLYER_ENERGY.map(e => e[0]).join() === 'Calm,Normal,Hype' && R.FLYER_ENERGY[0][1] < 1 && R.FLYER_ENERGY[1][1] === 1 && R.FLYER_ENERGY[2][1] > 1.5, 'Energy is Calm, Normal or Hype');
+    for (const layout of Object.keys(R.FLYER_LAYOUTS)) {
+      ok([.01, .52].some(p => dist(ef(layout, p, 0).log, ef(layout, p, 2).log, 1080) > 0), `${layout}: Energy changes how it moves`);
+      ok(dist(ef(layout, .3).log, ef(layout, .3, 1).log, 1080) === 0, `${layout}: with no Energy saved it moves as Normal`);
+      ok(dist(ef(layout, .3, 7).log, ef(layout, .3, 1).log, 1080) === 0, `${layout}: an unknown Energy falls back to Normal`);
+    }
+    ok(R.FLYER.energy === 1 && /\[0, 1, 2\]\.includes\(saved\.energy\)\) FLYER\.energy = saved\.energy/.test(script), 'Energy starts at Normal and only a valid saved one is restored');
+    const fs0 = fnSource('buildFlyerSection');
+    ok(/id="flEnergy"/.test(fs0) && /FLYER\.energy = \+e\.target\.value; flyerChanged\(\);/.test(fs0), 'the Flyer tab has an Energy menu that saves and redraws');
+    // the improved looks hit on the beat
+    const scales = m => m.log.filter(c => c[0] === 'scale' && c[1] === c[2]).map(c => c[1]);
+    ok(scales(ef('signal', 0)).some(v => Math.abs(v - 1.05) < 1e-9) && !scales(ef('signal', .12)).some(v => v > 1.01), 'Signal corruption: the first headliner punches on the beat and settles before the next');
+    ok(Math.max(...scales(ef('signal', 1/16))) > 1.049, 'Signal corruption: the second headliner punches half a beat later');
+    { const sc = R.FLYER_LOOKS.find(l => l.layout === 'blast'), m = ef('blast', .3); ok(m.log.filter(c => c[0] === 'fillRect' && Math.abs(c[3] - 18*1.08) < 1e-6 && Math.abs(c[4] - 10*1.08) < 1e-6).length === 26, 'Birthday blast: 26 pieces of confetti tumble behind the type'); }
+    { const ill = R.FLYER_LOOKS.find(l => l.layout === 'illustrated').layers[0].p; ok(ill.glow <= 1 && ill.glowFrac <= .2 && ill.empty >= .4, 'Illustrated: a calmer background so the card reads first'); }
+    // Departure board: holds still, then the rows flip one after another and settle before the loop ends
+    const board = p => { const m = ef('flap', p); return m.texts.filter(t => t.stroke).map(t => t.t).join(''); };
+    ok(dist(ef('flap', .1).log, ef('flap', .11).log, 1080) === 0, 'Departure board: the board holds still in the first half');
+    ok(!board(.51).includes('BASECK') && board(.51).includes('TICKETS.MNMLEVENTS.COM'), 'Departure board: the first row flips first while the last still reads');
+    ok(board(.51).includes('XANOPTICON') && !board(.56).includes('XANOPTICON'), 'Departure board: the second headliner flips after the first');
+    ok(board(.76).includes('BASECK') && !board(.76).includes('TICKETS.MNMLEVENTS.COM') && board(.95).includes('TICKETS.MNMLEVENTS.COM'), 'Departure board: the tickets row flips last and settles before the loop ends');
+    // Strobe slam: the headliners, the date and the venue take the beats in turn, inverted
+    const fillOf = (m, t) => { const i = m.log.findIndex(c => c[0] === 'fillText' && c[1] === t); if (i < 0) return null; for (let j = i; j >= 0; j--) if (m.log[j][0] === '=fillStyle') return m.log[j][1]; return null; };
+    const sl = b => ef('slam', b/16 + .001);
+    ok(fillOf(sl(0), 'BASECK') === '#000000' && fillOf(sl(0), 'XANOPTICON') === '#ffffff', 'Strobe slam: the first beat slams the first headliner');
+    ok(fillOf(sl(1), 'XANOPTICON') === '#000000' && fillOf(sl(1), 'BASECK') === '#ffffff', 'Strobe slam: the next beat slams the second');
+    ok(fillOf(sl(2), 'SAT DEC 12 2026') === '#000000' && fillOf(sl(3), 'COLLAPSE · PITTSBURGH') === '#000000' && fillOf(sl(4), 'BASECK') === '#000000', 'Strobe slam: then the date, the venue, and round again');
+    ok(fillOf(sl(1), 'SAT DEC 12 2026') === '#ff1f3d', 'Strobe slam: off its beat the date is red type');
+    // Liquid chrome: the letters ride a travelling wave
+    { const ys = p => ef('chrome', p).texts.filter(t => t.stroke && 'BASECK'.includes(t.t)).slice(0, 6).map(t => t.y);
+      const a = ys(0), b = ys(.125);
+      ok(a.length === 6 && new Set(a.map(v => v.toFixed(3))).size > 3 && a.some((v, i) => Math.abs(v - b[i]) > 1), 'Liquid chrome: the letters ride a wave that travels'); }
+    // Laser sweep: a row glows hardest as the scan beam passes it
+    const blurOf = (m, t) => { const i = m.log.findIndex(c => c[0] === 'fillText' && c[1] === t); for (let j = i; j >= 0; j--) if (m.log[j][0] === '=shadowBlur') return m.log[j][1]; return 0; };
+    ok(blurOf(ef('laser', 0), 'BXC × LAZERCRUNK PRESENT') > blurOf(ef('laser', .5), 'BXC × LAZERCRUNK PRESENT')*2, 'Laser sweep: the top row glows as the beam passes it at the top');
+    ok(blurOf(ef('laser', .5), 'TICKETS.MNMLEVENTS.COM') > blurOf(ef('laser', 0), 'TICKETS.MNMLEVENTS.COM')*2, 'Laser sweep: the bottom row glows as the beam reaches the bottom');
+    ok(Math.max(...scales(ef('hypno', 0))) > 1.06 && Math.max(...scales(ef('hypno', .12))) < 1.04, 'Hypno vortex: the labels pop on the beat as well as wobbling');
+    { const st = ef('flap', .552).texts.filter(t => t.stroke).map(t => t.t); ok(st[0] === 'B' && st[5] !== 'K', 'Departure board: the tiles in a row settle one after another'); }
+    { const arcs = p => ef('flap', p).log.filter(c => c[0] === 'arc').length; ok(arcs(.03) === arcs(.1) + 1, 'Departure board: the status light blinks'); }
+    { const lift = b => ef('slam', b/16 + .001).log.some(c => c[0] === '=fillStyle' && String(c[1]).startsWith('rgba(255,255,255')); ok(lift(0) && lift(4) && !lift(1) && !lift(3), 'Strobe slam: a soft lift on every fourth beat only'); }
+    { const spread = e => { const ys = ef('chrome', .1, e).texts.filter(t => t.stroke && 'BASECK'.includes(t.t)).slice(0, 6).map(t => t.y); return Math.max(...ys) - Math.min(...ys); };
+      ok(spread(2) > spread(0)*1.5, 'Liquid chrome: Hype makes the wave deeper'); }
+    { const beams = p => ef('laser', p).log.filter(c => c[0] === '=globalAlpha' && c[1] > .2 && c[1] < .5).length; ok(beams(0) > 0 && beams(.12) === 0, 'Laser sweep: the beams flare on the beat'); }
+    // Cut-and-paste zine: stop motion, still between steps and jumping on each
+    ok(dist(ef('zine', .3).log, ef('zine', .3 + .2/48).log, 1080) === 0 && dist(ef('zine', .3).log, ef('zine', .3 + 1/48).log, 1080) > 1e-3, 'Cut-and-paste zine: it holds between steps and jumps on each one');
+  }
   ok(frame('nope', 1080, 1350, 0).log.length === 0, 'an unknown layout draws nothing');
   ok(Object.keys(R.FLYER_FONTS).every(f => html.includes('family=' + f.replace(/ /g, '+'))), 'every flyer font is in the page\'s font link');
   // wiring
