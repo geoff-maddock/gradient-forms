@@ -188,6 +188,7 @@ function saveHash(){
   let o = null; try{ o = linkObject(); }catch(e){}
   if(o){ const seq = ++hashSeq; encodeHash(o).then(h=>{ if(seq === hashSeq) try{ history.replaceState(null, '', '#' + h); }catch(e){} }); }
   histRecord();
+  tlEdited();   // while the timeline is on screen, the change goes into the clip on screen (14d-timeline.js)
 }
 // Copy link: make sure the address bar holds the current look before copying it
 async function linkForNow(){ const h = await encodeHash(linkObject()); hashSeq++; try{ history.replaceState(null, '', '#' + h); }catch(e){} return location.href; }

@@ -19,6 +19,7 @@
       <div id="help" hidden role="dialog" aria-modal="true" aria-label="Keyboard shortcuts"><div class="card"><h2>Keyboard shortcuts</h2><div class="hgrid"></div><div class="btns end"><button id="helpClose">Close</button></div></div></div>
       <div id="exp" hidden role="dialog" aria-label="Export"><div class="card"><h2>Export video, GIF or frames</h2><div class="body"></div></div></div>
     </div>
+    <div id="tlDock" hidden tabindex="-1" aria-label="Timeline"></div>
     <div id="transport">
       <button id="play">Pause</button>
       <input id="scrub" type="range" min="0" max="1" step="0.0005" value="0">
@@ -30,6 +31,7 @@
         <option value="0">Auto</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
       </select>
       <button id="ovBtn" title="Every preset, live (O)">Overview</button>
+      <button id="tlBtn" title="Timeline: lay looks out in lanes, like a video editor" aria-pressed="false">Timeline</button>
       <button id="png">PNG</button>
       <button id="liveBtn" title="Clean output: hide the panels and fill the screen (F)">Live</button>
       <button id="expBtn" class="primary" title="Export MP4, WebM or GIF (E)">Export…</button>
