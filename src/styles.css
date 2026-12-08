@@ -336,6 +336,8 @@ body.live #stage{padding:0;background:#000;cursor:none}
 .flyerField label{color:var(--muted);font-size:12px}
 .flyerField input,.flyerField textarea{width:100%;box-sizing:border-box;background:#0f1320;color:inherit;border:1px solid #2a3350;border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px}
 .flyerField textarea{resize:vertical;min-height:52px}
+.flyerField .flyerShow{display:flex;align-items:center;gap:5px;align-self:flex-start;font-size:11.5px;cursor:pointer}
+.flyerField .flyerShow input{width:auto;margin:0;padding:0}
 .flyerHead{border-top:1px solid #222a40;padding:8px 0 4px}
 .flyerHeadName{font-weight:600;font-size:12.5px;margin:0 0 6px}
 .flyerImg{display:flex;align-items:center;gap:8px;margin:0 0 6px}

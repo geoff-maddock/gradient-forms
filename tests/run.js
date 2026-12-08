@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -1556,6 +1556,102 @@ section('flyers');
     ok(fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8').split('\n').includes('show-pack.json'), "the show pack (artists' photos) stays out of the public repo");
   }
   { const m = frame('terminal', 1080, 1350, 0), all = m.texts.map(t => t.t).join('\n'); ok(all.includes('BASECK') && all.includes('XANOPTICON'), 'Terminal waveform: a still at phase 0 shows the names fully typed'); }
+  /* text layouts that adapt to the frame, and banner / badge / tagline in any look (#209) */
+  {
+    const ARR = Object.keys(R.FLYER_ARRANGE), LAY = Object.keys(R.FLYER_LAYOUTS);
+    const af = (layout, W, H, p, extra, assets) => { const m = mockCtx(); R.drawFlyer(m.ctx, W, H, p, Object.assign({}, fl, {layout}, extra || {}), assets); return m; };
+    const words = m => m.texts.map(t => t.t).join('\n').toUpperCase() + '\n' + m.texts.filter(t => t.stroke).map(t => t.t).join('').toUpperCase();
+    ok(ARR.join() === 'stack,lower,split,card' && ARR.every(k => R.FLYER_ARRANGE[k].name && R.FLYER_ARRANGE[k].hint), 'four text layouts, each named and explained');
+    // the regions adapt to the frame's shape
+    const rg = (k, W, H) => R.flyerRegions(k, W, H);
+    for (const k of ARR) for (const [W, H] of sizes) {
+      const rs = rg(k, W, H);
+      ok(rs.length >= 1 && rs.every(r => r.x >= 0 && r.y >= 0 && r.x + r.w <= W + 1e-6 && r.y + r.h <= H + 1e-6 && r.w > W*.3 && r.h > H*.3), `${k} ${W}×${H}: regions sit inside the frame and are big enough to hold type`);
+      ok(rs.flatMap(r => r.groups).sort().join() === 'info,lineup', `${k} ${W}×${H}: the line-up and the details each have exactly one place`);
+    }
+    { const w = rg('split', 1920, 1080), t = rg('split', 1080, 1920);
+      ok(w.length === 2 && w[0].groups.join() === 'lineup' && w[1].x >= 1920/2 - 1e-6 && Math.abs(w[0].y - w[1].y) < 1e-6, 'Split: side by side in a wide frame, line-up on the left');
+      ok(t.length === 2 && t[1].y - (t[0].y + t[0].h) > 1920*.1, 'Split: top and bottom in a tall frame, with the visual showing between'); }
+    ok(rg('lower', 1080, 1920)[0].y >= 1920*.3 && rg('lower', 1920, 1080)[0].x >= 1920*.4, 'Lower: the lower part of a tall frame, a column on the right of a wide one');
+    ok(['tall', 'square', 'wide'].every((sh, i) => { const [W, H] = [[1080, 1920], [1080, 1080], [1920, 1080]][i], r = rg('card', W, H)[0]; return r.x > 0 && r.y > 0 && r.x + r.w < W && r.y + r.h < H; }), 'Card: an inset card in every shape');
+    ok(rg('nope', 1080, 1350).length === 1 && rg('nope', 1080, 1350)[0].w === 1080, 'an unknown text layout is one full column');
+    // every look in every text layout and shape: all the details, type inside the frame, each group in its region
+    const logo = {width: 800, height: 395}, photo = {width: 640, height: 640}, mk = (w, h) => ({width: w, height: h, tag: 'canvas', getContext: () => ({drawImage() {}, fillRect() {}})});
+    const imgs = () => ({logo: i => i === 0 ? logo : null, photo: i => i < 2 ? photo : null, art: () => null, mk, cache: new WeakMap()});
+    for (const layout of LAY) for (const arrange of ARR.slice(1)) for (const [W, H] of sizes) {
+      let m = null;
+      try { m = af(layout, W, H, .2, {arrange}); } catch (e) { ok(false, `${layout} ${arrange} ${W}×${H} threw: ${e.message}`); continue; }
+      const all = words(m);
+      ok(['BASECK', 'XANOPTICON', 'COLLAPSE', 'DEC 12', 'TICKETS.MNMLEVENTS.COM', '$20', '21+'].every(w => all.includes(w)), `${layout} ${arrange} ${W}×${H}: names, venue, date, tickets and entry all appear`);
+      const over = m.texts.filter(t => t.t.length > 1 && !/✦/.test(t.t) && (t.align === 'center' ? t.w > W*.97 || t.x - t.w/2 < -W*.03 || t.x + t.w/2 > W*1.03 : t.align === 'left' ? t.x + t.w > W*1.005 : false));
+      ok(!over.length, `${layout} ${arrange} ${W}×${H}: type runs past the frame: ${over.slice(0, 3).map(t => t.t).join(' | ')}`);
+      const rs = rg(arrange, W, H), info = rs.find(r => r.groups.includes('info')), venue = m.texts.find(t => t.t === 'COLLAPSE · PITTSBURGH');
+      if (venue && layout !== 'illustrated') ok(venue.y >= info.y - 1 && venue.y <= info.y + info.h + 1 && venue.x >= info.x - 1 && venue.x <= info.x + info.w + 1, `${layout} ${arrange} ${W}×${H}: the venue sits in the details' region`);
+      if (arrange !== 'card') {
+        const mi = af(layout, W, H, .2, {arrange}, imgs()), out = mi.imgs.filter(x => x.x < -W*.03 || x.y < -H*.03 || x.x + x.w > W*1.03 || x.y + x.h > H*1.03);
+        ok(!out.length, `${layout} ${arrange} ${W}×${H} with images: an image runs off the frame`);
+        if (arrange === 'split' && W > H && layout !== 'illustrated') ok(mi.imgs.filter(x => x.w > 20).every(x => x.x + x.w <= W/2 + W*.02), `${layout} split ${W}×${H}: the headliners' images stay in the line-up's half`);
+      }
+    }
+    for (const layout of LAY) {   // still seamless when split up
+      const N = 48, frames = []; for (let i = 0; i < N; i++) frames.push(af(layout, 1920, 1080, i/N, {arrange: 'split'}).log);
+      let worst = 0; for (let i = 0; i + 1 < N; i++) worst = Math.max(worst, dist(frames[i], frames[i + 1], 1920));
+      ok(dist(frames[N - 1], frames[0], 1920) <= worst*1.25 + 1e-9, `${layout} split: the loop seam jumps`);
+    }
+    ok(dist(af('signal', 1080, 1350, .2, {arrange: 'nope'}).log, af('signal', 1080, 1350, .2).log, 1080) === 0 && dist(af('signal', 1080, 1350, .2, {arrange: 'stack'}).log, af('signal', 1080, 1350, .2).log, 1080) === 0, 'no text layout, or an unknown one, is Stack');
+    { const lw = af('signal', 1080, 1920, .2, {arrange: 'lower'}).texts, sp = af('signal', 1080, 1920, .2, {arrange: 'split'}).texts;
+      ok(lw.filter(t => t.t.length > 2).every(t => t.y > 1920*.33), 'Lower: every line sits in the lower part of a tall frame');
+      const nm = sp.find(t => t.t === 'BASECK'), dt = sp.find(t => t.t === 'SAT DEC 12 2026');
+      ok(nm && dt && nm.y < 1920*.47 && dt.y > 1920*.6, 'Split: the names at the top and the date at the bottom of a tall frame'); }
+    // rows stack with the spare room in the gaps, then in the spacers; the last row still ends at the bottom
+    { const at = []; const row = (h, n) => ({h, draw: y => at.push([n, y])});
+      R.fstack(() => [row(10, 'a'), {h: 0, flex: true}, row(10, 'b')], 0, 100, 5);
+      ok(at.join() === 'a,5,b,95', 'a spacer takes the spare room: the first row at the top, the last at the bottom');
+      at.length = 0; R.fstack(() => [row(10, 'a'), row(10, 'b')], 0, 100, 5);
+      ok(at.join() === 'a,42.5,b,57.5', 'with no spacer the rows sit together in the middle');
+      at.length = 0; R.fstack(() => [row(10, 'a'), {h: 0, flex: true}, row(10, 'b'), {h: 0, flex: true}, row(10, 'c')], 0, 100, 0);
+      ok(at.join() === 'a,5,b,50,c,95', 'two spacers share the spare room evenly');
+      at.length = 0; R.fstack(k => [row(80*k, 'a'), {h: 0, flex: true}, row(80*k, 'b')], 0, 100, 5);
+      ok(at.join() === 'a,25,b,75', 'rows too tall for the room are built smaller and fill it'); }
+    for (const layout of ['signal', 'slam', 'hypno']) {   // a full-height Stack keeps the line-up up top and the details down below
+      const t = af(layout, 1080, 1920, .2).texts, nm = t.find(x => x.t === 'BASECK'), tk = t.filter(x => /TICKETS\.MNMLEVENTS/.test(x.t)).pop();
+      ok(nm && tk && nm.y < 1920*.4 && tk.y > 1920*.7, `${layout} Stack, tall: the names stay near the top and the tickets near the bottom`);
+    }
+    for (const layout of ['signal', 'slam', 'hypno']) {   // even a short bill keeps them apart instead of bunching in the middle
+      const t = af(layout, 1080, 1920, .2, {fields: Object.assign({}, d, {heads: 'Baseck', support: '', extra: '', presenter: '', times: '', details: ''})}).texts;
+      const nm = t.find(x => x.t === 'BASECK'), tk = t.filter(x => /TICKETS\.MNMLEVENTS/.test(x.t)).pop();
+      ok(nm && tk && nm.y < 1920*.4 && tk.y > 1920*.7, `${layout} Stack, tall, short bill: the name stays near the top and the tickets near the bottom`);
+    }
+    { const c = af('hypno', 1080, 1350, .2, {arrange: 'card'}).log; ok(c.some(x => x[0] === '=fillStyle' && x[1] === R.FLYER_LAYOUTS.hypno.theme.card), 'Card: the look lays its card down behind the type'); }
+    // banner, badge and tagline in any look
+    const BAN = "CUTUPS' 50TH BIRTHDAY BASH", TAG = 'BRAIN-DEFRAG', BADGE = 'YEARS';
+    const defaults = {signal: 'tagline', blast: 'banner,badge', illustrated: 'banner'};
+    for (const layout of LAY) {
+      const L = R.FLYER_LAYOUTS[layout], sh = R.flyerShows({}, L);
+      ok(Object.keys(sh).filter(k => sh[k]).join() === (defaults[layout] || ''), `${layout}: shows ${defaults[layout] || 'no extras'} by default`);
+      ok(L.theme && ['fam', 'body', 'a', 'b', 'ink', 'fg'].every(k => typeof L.theme[k] === 'string'), `${layout}: has a theme for its extras`);
+      for (const [W, H] of [[1080, 1350], [1920, 1080], [1080, 1920]]) for (const arrange of ['stack', 'split']) {
+        const on = af(layout, W, H, .2, {arrange, show: {banner: true, badge: true, tagline: true}}), off = af(layout, W, H, .2, {arrange, show: {banner: false, badge: false, tagline: false}});
+        const a = words(on), b = words(off);
+        ok(a.includes(BAN) && a.includes(TAG) && a.includes(BADGE), `${layout} ${arrange} ${W}×${H}: banner, tagline and badge all show when switched on`);
+        ok(!b.includes(BAN) && !b.includes(TAG) && !b.includes(BADGE), `${layout} ${arrange} ${W}×${H}: none of them show when switched off`);
+        ok(['BASECK', 'COLLAPSE', 'TICKETS.MNMLEVENTS.COM'].every(w => a.includes(w)), `${layout} ${arrange} ${W}×${H}: with every extra on, the details still all appear`);
+        const over = on.texts.filter(t => t.t.length > 1 && !/✦/.test(t.t) && (t.align === 'center' ? t.w > W*.97 || t.x - t.w/2 < -W*.03 || t.x + t.w/2 > W*1.03 : t.align === 'left' ? t.x + t.w > W*1.005 : false));
+        ok(!over.length, `${layout} ${arrange} ${W}×${H}: with every extra on, type runs past the frame: ${over.slice(0, 3).map(t => t.t).join(' | ')}`);
+      }
+      const blank = af(layout, 1080, 1350, .2, {show: {banner: true, badge: true, tagline: true}, fields: Object.assign({}, d, {banner: ' ', badge: '', tagline: ''})}), none = af(layout, 1080, 1350, .2, {show: {banner: false, badge: false, tagline: false}});
+      ok(dist(blank.log, none.log, 1080) === 0, `${layout}: an empty banner, badge or tagline draws nothing`);
+    }
+    ok(R.flyerShows({show: {banner: false, tagline: 'yes'}}, R.FLYER_LAYOUTS.blast).banner === false && R.flyerShows({show: {tagline: 'yes', banner: 1}}, R.FLYER_LAYOUTS.blast).tagline === false && R.flyerShows({show: {banner: 0}}, R.FLYER_LAYOUTS.blast).banner === true && R.flyerShows({show: {tagline: true}}, R.FLYER_LAYOUTS.signal).tagline === true, "the viewer's switch wins over the look's default; anything but true or false is ignored");
+    ok(R.FLYER_EXTRAS.map(e => e[0]).join() === 'banner,badge,tagline' && R.FLYER_FIELDS.filter(([k]) => ['banner', 'badge', 'tagline'].includes(k)).every(([, l]) => !/\(/.test(l) || /big word/.test(l)), 'the banner, badge and tagline fields no longer name one look');
+    // wiring and saving
+    ok(R.FLYER.arrange === 'stack' && JSON.stringify(R.FLYER.show) === '{}', 'a fresh flyer is Stack with each look\'s own extras');
+    ok(/hasOwnProperty\.call\(FLYER_ARRANGE, saved\.arrange\)\) FLYER\.arrange = saved\.arrange/.test(script) && /saved\.show && typeof saved\.show\[k\] === 'boolean'\) FLYER\.show\[k\] = saved\.show\[k\]/.test(script), 'the text layout and the extras switches are restored only when valid');
+    const sec = fnSource('buildFlyerSection');
+    ok(/id="flArrange"/.test(sec) && /FLYER\.arrange = e\.target\.value;[^\n]*flyerChanged\(\);/.test(sec), 'the Flyer tab has a Text layout menu that saves and redraws');
+    ok(/data-show="\$\{k\}"/.test(sec) && /FLYER\.show\[c\.dataset\.show\] = c\.checked; flyerChanged\(\);/.test(sec) && /flyerShows\(FLYER, FLYER_LAYOUTS\[FLYER\.layout\]\)/.test(sec), 'each of banner, badge and tagline has a show switch, ticked as the flyer shows it');
+    ok(/FLYER\.show = \{\};/.test(fnSource('applyFlyerLook')), 'picking a look brings back its own extras');
+  }
   /* the beat and Energy (#207) */
   {
     const ef = (layout, p, energy) => { const m = mockCtx(); R.drawFlyer(m.ctx, 1080, 1350, p, Object.assign({}, fl, {layout}, energy === undefined ? {} : {energy})); return m; };
@@ -1602,7 +1698,7 @@ section('flyers');
     { const spread = e => { const ys = ef('chrome', .1, e).texts.filter(t => t.stroke && 'BASECK'.includes(t.t)).slice(0, 6).map(t => t.y); return Math.max(...ys) - Math.min(...ys); };
       ok(spread(2) > spread(0)*1.5, 'Liquid chrome: Hype makes the wave deeper'); }
     { const beams = p => ef('laser', p).log.filter(c => c[0] === '=globalAlpha' && c[1] > .2 && c[1] < .5).length; ok(beams(0) > 0 && beams(.12) === 0, 'Laser sweep: the beams flare on the beat'); }
-    // Cut-and-paste zine: stop motion, still between steps and jumping on each
+    // Cut-and-paste zine: stop motion, still between steps and jumping on each (see below)
     ok(dist(ef('zine', .3).log, ef('zine', .3 + .2/48).log, 1080) === 0 && dist(ef('zine', .3).log, ef('zine', .3 + 1/48).log, 1080) > 1e-3, 'Cut-and-paste zine: it holds between steps and jumps on each one');
   }
   ok(frame('nope', 1080, 1350, 0).log.length === 0, 'an unknown layout draws nothing');
