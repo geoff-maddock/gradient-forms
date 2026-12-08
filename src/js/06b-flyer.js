@@ -243,8 +243,26 @@ function fbadge(ctx, x, y, br, p, f, th){
   if(rest.length) ftext(ctx, up(rest.join(' ')), 0, br*.36, {fam: th.body, size: br*.24, color: th.ink, maxW: br*1.1, track: .1});
   ctx.restore();
 }
+/* moving parts by hand: each part (a row of the line-up or the details, the banner, tagline or badge) can be
+   shifted by moves[key] = [dx, dy], fractions of the frame's width and height, so a move carries over to other
+   sizes of the same shape. Keys: 'lineup0', 'lineup1', … and 'info0', … in the look's own row order, then 'banner',
+   'tagline', 'badge'. A flyer keeps a set of moves per look and frame shape, as the layouts differ by shape */
+const flyerMoveSet = (layout, W, H) => layout + '@' + fshape(W, H);
+const FLYER_PART_KEY = /^(?:(?:lineup|info)\d{1,2}|banner|tagline|badge)$/;
+function flyerMoveOf(moves, key){
+  const m = moves && moves[key];
+  return Array.isArray(m) && m.length === 2 && m.every(Number.isFinite) ? m : null;
+}
+// a row drawn shifted by its move; its box (in frame pixels, after the move) goes into boxes when asked
+function fpart(ctx, row, key, R, moves, boxes){
+  const m = flyerMoveOf(moves, key), dx = m ? m[0]*R.W : 0, dy = m ? m[1]*R.H : 0;
+  return {h: row.h, draw: y => {
+    if(dx || dy){ ctx.save(); ctx.translate(dx, dy); row.draw(y); ctx.restore(); } else row.draw(y);
+    if(boxes) boxes.push({key, x: R.cx - R.mw/2 + dx, y: y - row.h/2 + dy, w: R.mw, h: row.h, dx: m ? m[0] : 0, dy: m ? m[1] : 0});
+  }};
+}
 // the whole flyer: backdrop, then each region's rows, the badge, and anything drawn last
-function flyerCompose(ctx, W, H, p, f, A, L, arrange, show){
+function flyerCompose(ctx, W, H, p, f, A, L, arrange, show, moves, boxes){
   const s = Math.min(W, H*.8)/1000, th = L.theme, regions = flyerRegions(arrange, W, H);
   if(L.deco) L.deco(ctx, W, H, p, f, A, s);
   regions.forEach((R0, ri)=>{
@@ -257,16 +275,19 @@ function flyerCompose(ctx, W, H, p, f, A, L, arrange, show){
       const rows = [];
       R0.groups.forEach((g, gi)=>{
         if(gi) rows.push({h: 0, flex: true});   // a region holding both groups puts the spare room between them
-        if(g === 'lineup' && show.banner && String(f.banner || '').trim()) rows.push((L.banner || fbannerRow)(ctx, R, p, f, k, th));
-        rows.push(...L.rows(ctx, R, p, f, A, k, g));
-        if(g === 'info' && show.tagline && String(f.tagline || '').trim()) rows.push((L.tagline || ftaglineRow)(ctx, R, p, f, k, th));
+        const part = (row, key) => fpart(ctx, row, key, R, moves, boxes);
+        if(g === 'lineup' && show.banner && String(f.banner || '').trim()) rows.push(part((L.banner || fbannerRow)(ctx, R, p, f, k, th), 'banner'));
+        rows.push(...L.rows(ctx, R, p, f, A, k, g).map((row, i) => part(row, g + i)));
+        if(g === 'info' && show.tagline && String(f.tagline || '').trim()) rows.push(part((L.tagline || ftaglineRow)(ctx, R, p, f, k, th), 'tagline'));
       });
       return rows;
     }, R.y, R.y + R.h, (L.gap || 30)*s);
   });
   if(show.badge && String(f.badge || '').trim()){   // a sticker at the top right of the first region
-    const R = regions[0], br = 80*s;
-    (L.badge || fbadge)(ctx, R.x + R.w - Math.max(br*1.3, Math.min(R.w*.15, 150*s)), R.y + Math.max(br*1.5, R.h*.22), br, p, f, th, s);
+    const R = regions[0], br = 80*s, m = flyerMoveOf(moves, 'badge') || [0, 0];
+    const x = R.x + R.w - Math.max(br*1.3, Math.min(R.w*.15, 150*s)) + m[0]*W, y = R.y + Math.max(br*1.5, R.h*.22) + m[1]*H;
+    (L.badge || fbadge)(ctx, x, y, br, p, f, th, s);
+    if(boxes) boxes.push({key: 'badge', x: x - br*1.1, y: y - br*1.1, w: br*2.2, h: br*2.2, dx: m[0], dy: m[1]});
   }
   if(L.post) L.post(ctx, W, H, p, s);
 }
@@ -1163,12 +1184,12 @@ function flyerShows(fl, L){
   return out;
 }
 // the whole overlay for one frame (p is the loop phase, 0..1)
-function drawFlyer(ctx, W, H, p, fl, assets){
+function drawFlyer(ctx, W, H, p, fl, assets, boxes){
   const L = FLYER_LAYOUTS[fl.layout]; if(!L) return;
   const f = Object.assign({}, FLYER_DEFAULT, fl.fields);
   FLY_E = (FLYER_ENERGY[fl.energy] || FLYER_ENERGY[1])[1];
   const A = assets ? {logo: i => fl.useLogos !== false ? assets.logo(i) : null, photo: i => fl.usePhotos !== false ? assets.photo(i) : null, art: ()=>assets.art ? assets.art() : null, mk: assets.mk, cache: assets.cache, fit: fl.fit === true} : FLYER_NO_ASSETS;
-  ctx.save(); flyerCompose(ctx, W, H, ffract(p), f, A, L, FLYER_ARRANGE[fl.arrange] ? fl.arrange : 'stack', flyerShows(fl, L)); ctx.restore();
+  ctx.save(); flyerCompose(ctx, W, H, ffract(p), f, A, L, FLYER_ARRANGE[fl.arrange] ? fl.arrange : 'stack', flyerShows(fl, L), (fl.moves || {})[flyerMoveSet(fl.layout, W, H)], boxes); ctx.restore();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0;
 }
 
@@ -1202,7 +1223,8 @@ const FLYER_SLOT = /^((logo|photo)[0-3]|art)$/;   // art: an illustration for th
 const FLYER_PACK = {images: {}};
 // off until a look is picked on the Flyer tab
 let FLYER = {on:false, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false, energy:1,
-  arrange:'stack', show:{}};   // arrange: a FLYER_ARRANGE key; show: the viewer's banner / badge / tagline choices over the look's defaults
+  arrange:'stack', show:{}, moves:{}};   // arrange: a FLYER_ARRANGE key; show: the viewer's banner / badge / tagline choices over the look's defaults;
+  // moves: per look and frame shape ('signal@tall'), the parts dragged on the preview, as {partKey: [dx, dy]} in fractions of the frame
 function flyerImageUrl(slot){
   const own = FLYER.images[slot];
   const u = typeof own === 'string' ? own : FLYER_PACK.images[slot];
@@ -1220,6 +1242,12 @@ try{
     if([0, 1, 2].includes(saved.energy)) FLYER.energy = saved.energy;
     if(Object.prototype.hasOwnProperty.call(FLYER_ARRANGE, saved.arrange)) FLYER.arrange = saved.arrange;
     for(const [k] of FLYER_EXTRAS) if(saved.show && typeof saved.show[k] === 'boolean') FLYER.show[k] = saved.show[k];
+    if(saved.moves && typeof saved.moves === 'object') for(const lay of Object.keys(FLYER_LAYOUTS)) for(const shape of ['tall', 'square', 'wide']){
+      const set = lay + '@' + shape, src = saved.moves[set]; if(!src || typeof src !== 'object') continue;
+      const out = {};
+      for(const key of Object.keys(src)){ const m = flyerMoveOf(src, key); if(FLYER_PART_KEY.test(key) && m) out[key] = m.map(v => fclamp(v, -1, 1)); }
+      if(Object.keys(out).length) FLYER.moves[set] = out;
+    }
   }
 }catch(e){}
 function saveFlyer(){ try{ localStorage.setItem(FLYER_KEY, JSON.stringify(FLYER)); return true; }catch(e){ return false; } }

@@ -93,7 +93,9 @@ function drawFlyerOverlay(ph){
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, flyerTex);
   if(key !== flyerKey){
     flyerCtx.setTransform(1, 0, 0, 1, 0, 0); flyerCtx.clearRect(0, 0, w, h);
-    try{ drawFlyer(flyerCtx, w, h, ph, FLYER, flyerAssets); }catch(e){ console.warn('flyer layout failed', e); }
+    const boxes = recording ? null : [];   // where each part landed, for dragging on the preview
+    try{ drawFlyer(flyerCtx, w, h, ph, FLYER, flyerAssets, boxes); }catch(e){ console.warn('flyer layout failed', e); }
+    if(boxes) flyerBoxes = boxes;
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, flyerCv);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -109,6 +111,71 @@ function drawFlyerOverlay(ph){
   gl.disable(gl.BLEND);
   gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
 }
+
+/* moving the type by hand: hover a part of the flyer on the preview to outline it, drag it somewhere else,
+   double-click it to put it back. Moves are kept per look and frame shape in FLYER.moves, as fractions of the
+   frame, so they carry into every export of that shape; the outline is a page element, never in a frame */
+let flyerBoxes = [], flyerDrag = null;
+const flyerHover = document.createElement('div');
+flyerHover.id = 'flyerHover'; flyerHover.hidden = true;
+canvas.parentNode.appendChild(flyerHover);
+const flyerCanDrag = ()=> flyerActive() && !VIEW && !recording && !liveOn;
+// the topmost part under a pointer event (canvas pixels), or null
+function flyerPartAt(e){
+  if(!flyerCanDrag()) return null;
+  const r = canvas.getBoundingClientRect(); if(!r.width || !r.height) return null;
+  const x = (e.clientX - r.left)/r.width*canvas.width, y = (e.clientY - r.top)/r.height*canvas.height;
+  for(let i = flyerBoxes.length - 1; i >= 0; i--){ const b = flyerBoxes[i]; if(x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b; }
+  return null;
+}
+function flyerOutline(b){
+  if(!b){ flyerHover.hidden = true; return; }
+  const r = canvas.getBoundingClientRect(), st = canvas.parentNode.getBoundingClientRect(), sx = r.width/canvas.width, sy = r.height/canvas.height;
+  Object.assign(flyerHover.style, {left: (r.left - st.left + b.x*sx) + 'px', top: (r.top - st.top + b.y*sy) + 'px', width: b.w*sx + 'px', height: b.h*sy + 'px'});
+  flyerHover.hidden = false;
+}
+// set (or, at zero, clear) one part's move in the current look, for the preview's shape
+function setFlyerMove(key, dx, dy){
+  const lay = flyerMoveSet(FLYER.layout, canvas.width, canvas.height), mv = FLYER.moves[lay] || (FLYER.moves[lay] = {});
+  if(Math.abs(dx) < 1e-4 && Math.abs(dy) < 1e-4) delete mv[key];
+  else mv[key] = [Math.round(fclamp(dx, -1, 1)*1e4)/1e4, Math.round(fclamp(dy, -1, 1)*1e4)/1e4];
+  if(!Object.keys(mv).length) delete FLYER.moves[lay];
+  flyerGen++; requestDraw();
+}
+const flyerLookSets = ()=> Object.keys(FLYER.moves).filter(k => k.startsWith(FLYER.layout + '@'));   // the current look's moves, every shape
+const flyerHasMoves = ()=> flyerLookSets().length > 0;
+function flyerMovesChanged(){ saveFlyer(); const b = document.getElementById('flMoves'); if(b) b.disabled = !flyerHasMoves(); }
+canvas.addEventListener('pointermove', e=>{
+  if(flyerDrag) return;
+  const b = flyerPartAt(e);
+  canvas.style.cursor = b ? 'grab' : ''; flyerOutline(b);
+});
+canvas.addEventListener('pointerleave', ()=>{ if(!flyerDrag){ canvas.style.cursor = ''; flyerOutline(null); } });
+canvas.addEventListener('pointerdown', e=>{
+  if(e.button !== 0) return;
+  const b = flyerPartAt(e); if(!b) return;
+  e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+  const r = canvas.getBoundingClientRect(), cx = (b.x + b.w/2)/canvas.width, cy = (b.y + b.h/2)/canvas.height;
+  flyerDrag = {b, moved: false};
+  canvas.style.cursor = 'grabbing'; flyerOutline(b);
+  const move = ev=>{
+    if(!flyerDrag.moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return;   // a click, not a drag
+    flyerDrag.moved = true;
+    const nx = fclamp(cx + (ev.clientX - e.clientX)/r.width, 0, 1) - cx, ny = fclamp(cy + (ev.clientY - e.clientY)/r.height, 0, 1) - cy;   // the part's centre stays on the frame
+    setFlyerMove(b.key, b.dx + nx, b.dy + ny);
+    flyerOutline({x: b.x + nx*canvas.width, y: b.y + ny*canvas.height, w: b.w, h: b.h});
+  };
+  const end = ()=>{
+    canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', end); canvas.removeEventListener('pointercancel', end);
+    if(flyerDrag.moved) flyerMovesChanged();
+    flyerDrag = null; canvas.style.cursor = 'grab';
+  };
+  canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+});
+canvas.addEventListener('dblclick', e=>{
+  const b = flyerPartAt(e); if(!b || (!b.dx && !b.dy)) return;
+  setFlyerMove(b.key, 0, 0); flyerMovesChanged(); flyerOutline(null);
+});
 
 /* a ready-made look: its visual (layers with their own gradient stops and globals) and its layout */
 function flyerLayer(d){
@@ -137,12 +204,15 @@ function buildFlyerSection(){
     <div class="erow"><label for="flArrange">Text layout</label><select id="flArrange" title="Where the type sits; each adapts to tall, square and wide frames">${Object.entries(FLYER_ARRANGE).map(([k, a])=>`<option value="${k}" ${k === FLYER.arrange ? 'selected' : ''} title="${esc(a.hint)}">${esc(a.name)}</option>`).join('')}</select></div>
     <div class="hint" id="flArrangeHint">${esc((FLYER_ARRANGE[FLYER.arrange] || FLYER_ARRANGE.stack).hint)}</div>
     <div class="erow"><label for="flEnergy">Energy</label><select id="flEnergy" title="How hard the type hits the beat, in every look">${FLYER_ENERGY.map(([n], i)=>`<option value="${i}" ${i === FLYER.energy ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-    <label class="flyerOn"><input type="checkbox" id="flOn" ${FLYER.on ? 'checked' : ''}> Show the flyer text</label>`;
+    <label class="flyerOn"><input type="checkbox" id="flOn" ${FLYER.on ? 'checked' : ''}> Show the flyer text</label>
+    <div class="hint">Drag any line of type on the preview to move it; double-click it to put it back. Moves are kept for each look and frame shape (tall, square, wide).</div>
+    <div class="btns"><button id="flMoves" ${flyerHasMoves() ? '' : 'disabled'} title="Put every line of this look's type back where the layout sets it">Reset positions</button></div>`;
   sec.querySelectorAll('[data-look]').forEach(b => b.onclick = ()=>applyFlyerLook(+b.dataset.look));
-  sec.querySelector('#flLayout').onchange = e=>{ FLYER.layout = e.target.value; FLYER.on = true; flyerChanged(); buildPanel(); };
+  sec.querySelector('#flLayout').onchange = e=>{ FLYER.layout = e.target.value; FLYER.on = true; flyerChanged(); buildPanel(); };   // rebuilds Reset positions for the new look
   sec.querySelector('#flOn').onchange = e=>{ FLYER.on = e.target.checked; flyerChanged(); };
   sec.querySelector('#flArrange').onchange = e=>{ FLYER.arrange = e.target.value; sec.querySelector('#flArrangeHint').textContent = FLYER_ARRANGE[FLYER.arrange].hint; flyerChanged(); };
   sec.querySelector('#flEnergy').onchange = e=>{ FLYER.energy = +e.target.value; flyerChanged(); };
+  sec.querySelector('#flMoves').onclick = ()=>{ for(const k of flyerLookSets()) delete FLYER.moves[k]; flyerChanged(); flyerMovesChanged(); };
   const det = section('Show details', true);
   const shows = flyerShows(FLYER, FLYER_LAYOUTS[FLYER.layout]), extra = new Set(FLYER_EXTRAS.map(e => e[0]));
   det.innerHTML = FLYER_FIELDS.map(([k, label, kind])=>`<div class="flyerField"><label for="fl_${k}">${esc(label)}</label>${extra.has(k)

@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -1548,7 +1548,7 @@ section('flyers');
     delete R.FLYER_PACK.images.logo0; delete R.FLYER_PACK.images.photo3; R.FLYER.images = imgs0;
     ok(R.FLYER_SLOT.test('logo0') && R.FLYER_SLOT.test('photo3') && !R.FLYER_SLOT.test('photo4') && !R.FLYER_SLOT.test('logo') && !R.FLYER_SLOT.test('__proto__'), 'image slots are logo0-3 and photo0-3');
     // wiring
-    ok(/drawFlyer\(flyerCtx, w, h, ph, FLYER, flyerAssets\)/.test(fnSource('drawFlyerOverlay')), 'the overlay hands the layouts their images');
+    ok(/drawFlyer\(flyerCtx, w, h, ph, FLYER, flyerAssets, boxes\)/.test(fnSource('drawFlyerOverlay')), 'the overlay hands the layouts their images');
     ok(/await flyerImagesOrTimeout\(/.test(fnSource('startExport')), 'exports wait (briefly) for the logos and photos to decode');
     const sp = fnSource('loadShowPack');
     ok(/fetch\('show-pack\.json'/.test(sp) && /FLYER_SLOT\.test\(k\)/.test(sp) && /SAFE_IMAGE\.test\(v\)/.test(sp), 'the show pack is fetched beside the page and only valid image slots are taken from it');
@@ -1651,6 +1651,57 @@ section('flyers');
     ok(/id="flArrange"/.test(sec) && /FLYER\.arrange = e\.target\.value;[^\n]*flyerChanged\(\);/.test(sec), 'the Flyer tab has a Text layout menu that saves and redraws');
     ok(/data-show="\$\{k\}"/.test(sec) && /FLYER\.show\[c\.dataset\.show\] = c\.checked; flyerChanged\(\);/.test(sec) && /flyerShows\(FLYER, FLYER_LAYOUTS\[FLYER\.layout\]\)/.test(sec), 'each of banner, badge and tagline has a show switch, ticked as the flyer shows it');
     ok(/FLYER\.show = \{\};/.test(fnSource('applyFlyerLook')), 'picking a look brings back its own extras');
+  }
+  /* dragging the type by hand: each part moves by a fraction of the frame, per look (#211) */
+  {
+    const mf = (layout, W, H, extra, boxes) => { const m = mockCtx(); R.drawFlyer(m.ctx, W, H, .2, Object.assign({}, fl, {layout}, extra || {}), null, boxes); return m; };
+    const at = (m, t) => m.texts.find(x => x.t === t);
+    const base = mf('signal', 1080, 1350), moved = mf('signal', 1080, 1350, {moves: {'signal@tall': {info1: [.1, .05]}}});
+    const v0 = at(base, 'COLLAPSE · PITTSBURGH'), v1 = at(moved, 'COLLAPSE · PITTSBURGH'), d0 = at(base, 'SAT DEC 12 2026'), d1 = at(moved, 'SAT DEC 12 2026');
+    ok(v0 && v1 && Math.abs(v1.x - v0.x - 108) < 1e-6 && Math.abs(v1.y - v0.y - 67.5) < 1e-6, 'a moved part shifts by its fraction of the frame');
+    ok(d0 && d1 && d0.x === d1.x && d0.y === d1.y && at(moved, 'BASECK').y === at(base, 'BASECK').y, 'only the moved part shifts; the rest stay where the layout put them');
+    { const w0 = at(mf('signal', 1920, 1080), 'COLLAPSE · PITTSBURGH'), w1 = at(mf('signal', 1920, 1080, {moves: {'signal@wide': {info1: [.1, .05]}}}), 'COLLAPSE · PITTSBURGH');
+      ok(Math.abs(w1.x - w0.x - 192) < 1e-6 && Math.abs(w1.y - w0.y - 54) < 1e-6, 'a move scales with the frame');
+      const t0 = at(mf('signal', 1080, 1920), 'COLLAPSE · PITTSBURGH'), t1 = at(mf('signal', 1440, 2560, {moves: {'signal@tall': {info1: [.1, .05]}}}), 'COLLAPSE · PITTSBURGH'), t2 = at(mf('signal', 1440, 2560), 'COLLAPSE · PITTSBURGH');
+      ok(t0 && Math.abs(t1.x - t2.x - 144) < 1e-6 && Math.abs(t1.y - t2.y - 128) < 1e-6, 'a move carries to a bigger frame of the same shape, as an export at full size');
+      ok(dist(mf('signal', 1920, 1080, {moves: {'signal@square': {info1: [.1, .05]}, 'signal@tall': {info1: [.1, .05]}}}).log, mf('signal', 1920, 1080).log, 1920) === 0, "moves made in tall or square frames leave a wide frame as the layout sets it"); }
+    { const q0 = at(mf('signal', 1080, 1080), 'COLLAPSE · PITTSBURGH'), qs = at(mf('signal', 1080, 1080, {moves: {'signal@square': {info1: [0, .1]}}}), 'COLLAPSE · PITTSBURGH'), qt = at(mf('signal', 1080, 1080, {moves: {'signal@tall': {info1: [0, .1]}}}), 'COLLAPSE · PITTSBURGH');
+      ok(Math.abs(qs.y - q0.y - 108) < 1e-6 && qt.y === q0.y, 'a square frame keeps its own moves'); }
+    ok(dist(mf('signal', 1080, 1350, {moves: {'slam@tall': {info1: [.1, .05]}}}).log, base.log, 1080) === 0, "one look's moves leave the other looks alone");
+    ok(dist(mf('signal', 1080, 1350, {moves: {'signal@tall': {info1: 'x', info0: [NaN, 1], info2: [.1], lineup0: null}}}).log, base.log, 1080) === 0, 'a malformed move is ignored');
+    const all = {show: {banner: true, badge: true, tagline: true}};
+    for (const layout of Object.keys(R.FLYER_LAYOUTS)) for (const arrange of ['stack', 'split']) {
+      const boxes = []; mf(layout, 1080, 1350, Object.assign({arrange}, all), boxes);
+      const keys = boxes.map(b => b.key);
+      ok(['banner', 'tagline', 'badge', 'lineup0', 'info0'].every(k => keys.includes(k)) && new Set(keys).size === keys.length && keys.every(k => R.FLYER_PART_KEY.test(k)), `${layout} ${arrange}: every part reports one box, under a key a save can hold`);
+      ok(boxes.every(b => b.w > 0 && b.h > 0 && b.x > -1080*.05 && b.y > -1350*.05 && b.x + b.w < 1080*1.05 && b.y + b.h < 1350*1.05), `${layout} ${arrange}: each part's box sits on the frame`);
+      const keyed = (key, d) => { const bx = []; mf(layout, 1080, 1350, Object.assign({arrange, moves: {[layout + '@tall']: {[key]: d}}}, all), bx); return bx.find(b => b.key === key); };
+      for (const key of ['banner', 'badge', 'info0']) {
+        const b0 = boxes.find(b => b.key === key), b1 = keyed(key, [-.05, .1]);
+        ok(b1 && Math.abs(b1.x - b0.x + 54) < 1e-6 && Math.abs(b1.y - b0.y - 135) < 1e-6 && b1.dx === -.05 && b1.dy === .1, `${layout} ${arrange}: the ${key}'s box follows its move and carries it`);
+      }
+    }
+    { // the box holds what it draws: the venue in Signal, the badge's words, the banner's text
+      const boxes = []; const m = mf('signal', 1080, 1350, all, boxes);
+      const inBox = (t, key) => { const b = boxes.find(x => x.key === key), tx = m.texts.find(x => x.t.toUpperCase().includes(t)); return b && tx && tx.y >= b.y && tx.y <= b.y + b.h && tx.x >= b.x - 1 && tx.x <= b.x + b.w + 1; };
+      ok(inBox('COLLAPSE', 'info1') && inBox("50TH BIRTHDAY", 'banner') && inBox('BRAIN-DEFRAG', 'tagline'), 'each box holds its own line of type');
+      const bm = mf('signal', 1080, 1350, Object.assign({moves: {'signal@tall': {badge: [-.2, .3]}}}, all)), y0 = m.texts.find(x => x.t === 'YEARS'), y1 = bm.texts.find(x => x.t === 'YEARS');
+      ok(y0 && y1 && Math.abs(y1.x - y0.x + 216) < 1e-6 && Math.abs(y1.y - y0.y - 405) < 1e-6, 'the badge moves with its move'); }
+    ok(JSON.stringify(R.FLYER.moves) === '{}', 'a fresh flyer has no moves');
+    ok(['lineup0', 'info12', 'banner', 'tagline', 'badge'].every(k => R.FLYER_PART_KEY.test(k)) && !['lineup', 'info123', 'toString', '__proto__', 'banner2'].some(k => R.FLYER_PART_KEY.test(k)), 'part keys are checked on load');
+    ok(/set = lay \+ '@' \+ shape, src = saved\.moves\[set\]/.test(script) && /for\(const shape of \['tall', 'square', 'wide'\]\)/.test(script) && /FLYER_PART_KEY\.test\(key\) && m\) out\[key\] = m\.map\(v => fclamp\(v, -1, 1\)\)/.test(script) && /for\(const lay of Object\.keys\(FLYER_LAYOUTS\)\)/.test(script), 'saved moves are restored only for real looks, real parts and numbers in range');
+    // the preview: hover outlines, drag moves, double-click puts back; never while exporting, in Live or in Overview
+    ok(/flyerActive\(\) && !VIEW && !recording && !liveOn/.test(script), 'the type can only be dragged on the live preview, not while exporting, in Live or in Overview');
+    ok(/const boxes = recording \? null : \[\];/.test(fnSource('drawFlyerOverlay')), 'an export frame never replaces the preview\'s part boxes');
+    ok(/canvas\.addEventListener\('pointerdown'/.test(script) && /canvas\.setPointerCapture\(e\.pointerId\)/.test(script) && /setFlyerMove\(b\.key, b\.dx \+ nx, b\.dy \+ ny\)/.test(script), 'pressing a part and dragging moves it from where it already was');
+    ok(/fclamp\(cx \+ \(ev\.clientX - e\.clientX\)\/r\.width, 0, 1\) - cx/.test(script) && /fclamp\(cy \+ \(ev\.clientY - e\.clientY\)\/r\.height, 0, 1\) - cy/.test(script), 'a dragged part\'s centre stays on the frame');
+    ok(/if\(flyerDrag\.moved\) flyerMovesChanged\(\);/.test(script) && /function flyerMovesChanged\(\)\{ saveFlyer\(\);/.test(script), 'a drag is saved when it ends');
+    ok(/canvas\.addEventListener\('dblclick'[\s\S]{0,120}setFlyerMove\(b\.key, 0, 0\); flyerMovesChanged\(\);/.test(script), 'double-clicking a moved part puts it back');
+    ok(/const lay = flyerMoveSet\(FLYER\.layout, canvas\.width, canvas\.height\)/.test(fnSource('setFlyerMove')), 'a drag is kept for the look and the shape on screen');
+    ok(/Math\.abs\(dx\) < 1e-4 && Math\.abs\(dy\) < 1e-4\) delete mv\[key\]/.test(fnSource('setFlyerMove')) && /delete FLYER\.moves\[lay\]/.test(fnSource('setFlyerMove')), 'a part dragged back home holds no move');
+    const sec = fnSource('buildFlyerSection');
+    ok(/id="flMoves" \$\{flyerHasMoves\(\) \? '' : 'disabled'\}/.test(sec) && /#flMoves'\)\.onclick = \(\)=>\{ for\(const k of flyerLookSets\(\)\) delete FLYER\.moves\[k\]; flyerChanged\(\); flyerMovesChanged\(\); \}/.test(sec) && /k\.startsWith\(FLYER\.layout \+ '@'\)/.test(script), "Reset positions clears this look's moves, and is off when there are none");
+    ok(/flyerHover\.id = 'flyerHover'/.test(script) && /#flyerHover\{position:absolute;pointer-events:none/.test(html), 'the outline is a page element that lets the pointer through, never part of a frame');
   }
   /* the beat and Energy (#207) */
   {
