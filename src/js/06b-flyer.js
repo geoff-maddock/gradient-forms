@@ -16,7 +16,7 @@ const FLYER_DEFAULT = {
   venue:'Collapse · Pittsburgh',
   times:'Doors 9:30 · Music 10PM–3AM',
   details:'21+ · BYOB · $20 · Free water!',
-  tickets:'tickets.mnmlevents.com',
+  tickets:'https://mnmlevents.com/baseck',
   tagline:'a brain-defrag hyper-on-experience lazer rave',
   banner:"Cutups' 50th Birthday Bash",
   badge:'50 years',

@@ -1375,7 +1375,7 @@ section('flyers');
   }
   ok(R.FLYER_FIELDS.every(([k]) => typeof R.FLYER_DEFAULT[k] === 'string') && Object.keys(R.FLYER_DEFAULT).length === R.FLYER_FIELDS.length, 'every show detail has a field and a default');
   const d = R.FLYER_DEFAULT;
-  ok(/Baseck/.test(d.heads) && /Xanopticon/.test(d.heads) && /Collapse/.test(d.venue) && /Dec 12 2026/.test(d.date) && d.tickets === 'tickets.mnmlevents.com', 'the shipped details are the Dec 12 Baseck × Xanopticon show at Collapse');
+  ok(/Baseck/.test(d.heads) && /Xanopticon/.test(d.heads) && /Collapse/.test(d.venue) && /Dec 12 2026/.test(d.date) && d.tickets === 'https://mnmlevents.com/baseck', 'the shipped details are the Dec 12 Baseck × Xanopticon show at Collapse');
   ok(/Live \+ DJ sets all night/.test(d.extra) && /Free water!/.test(d.details) && /Cutups' 50th/.test(d.banner), 'the extra details from the event notes ship too (all-night sets, free water, Cutups\' 50th)');
   ok(/FLYER_OLD_DEFAULTS\[k\] \|\| \[\]\)\.includes\(v\)/.test(script), 'a saved flyer still on an old default picks up the new one');
   ok(R.flyerHeads({heads: 'A | x\n\n  B  \nC|y|z'}).map(h => h.name + '/' + h.tag).join() === 'A/x,B/,C/y', 'headliner lines parse as "Name | tag", skipping blanks');
@@ -1425,7 +1425,7 @@ section('flyers');
       let m = null;
       try { m = frame(layout, W, H, .2); } catch (e) { ok(false, `${layout} ${W}×${H} threw: ${e.message}`); continue; }
       const all = m.texts.map(t => t.t.toUpperCase()).join('\n') + '\n' + m.texts.filter(t => t.stroke).map(t => t.t.toUpperCase()).join('');   // letter-by-letter type (bouncing names) is stroked once per letter
-      ok(['BASECK', 'XANOPTICON', 'COLLAPSE', 'DEC 12', 'TICKETS.MNMLEVENTS.COM', '$20', '21+'].every(w => all.includes(w)), `${layout} ${W}×${H}: names, venue, date, tickets and entry all appear`);
+      ok(['BASECK', 'XANOPTICON', 'COLLAPSE', 'DEC 12', 'MNMLEVENTS.COM/BASECK', '$20', '21+'].every(w => all.includes(w)), `${layout} ${W}×${H}: names, venue, date, tickets and entry all appear`);
       // centred and left-set type fits the frame (tickers and falling glyphs run off it on purpose; the glitch slices are briefly offset)
       const over = m.texts.filter(t => t.t.length > 1 && !/✦/.test(t.t) && (t.align === 'center' ? t.w > W*.97 : t.align === 'left' ? t.x + t.w > W*1.005 : false));
       ok(!over.length, `${layout} ${W}×${H}: type runs past the frame: ${over.slice(0, 3).map(t => t.t).join(' | ')}`);
@@ -1452,7 +1452,7 @@ section('flyers');
         let m = null;
         try { m = iframe(layout, W, H, .2); } catch (e) { ok(false, `${layout} ${W}×${H} with images threw: ${e.message}`); continue; }
         const tx = m.texts.filter(t => !/✦/.test(t.t)), all = tx.map(t => t.t).join('\n') + '\n' + tx.filter(t => t.stroke).map(t => t.t).join('');   // tickers list every name on purpose
-        ok(!all.includes('BASECK') && all.includes('XANOPTICON') && all.includes('LOS ANGELES'), `${layout} ${W}×${H}: Baseck's logo stands in for the name; the tag and Xanopticon's name stay type`);
+        ok(!all.replace(/MNMLEVENTS\.COM\/BASECK/g, '').includes('BASECK') && all.includes('XANOPTICON') && all.includes('LOS ANGELES'), `${layout} ${W}×${H}: Baseck's logo stands in for the name; the tag and Xanopticon's name stay type`);
         const d = draws(m);
         ok(d.some(x => x.src === logo || x.src.tag === 'canvas') && d.filter(x => x.w > 20).length >= 3, `${layout} ${W}×${H}: the logo and both photos are drawn`);
         const out = d.filter(x => x.x < -W*.03 || x.y < -H*.03 || x.x + x.w > W*1.03 || x.y + x.h > H*1.03);
@@ -1516,8 +1516,8 @@ section('flyers');
         const m = af(W, H, .2, art), all = m.texts.map(t => t.t).join('\n'), a = m.imgs.filter(x => x.src === art);
         ok(a.length >= 1 && a[0].w > W*.5, `Illustrated ${W}×${H}: the illustration is drawn large`);
         ok(a.every(x => x.x > -W*.03 && x.y > -H*.03 && x.x + x.w < W*1.03 && x.y + x.h < H*1.03), `Illustrated ${W}×${H}: the illustration stays inside the frame`);
-        ok(['TICKETS.MNMLEVENTS.COM', '$20', '21+', 'DOORS 9:30', 'FREE WATER!', 'LIVE + DJ SETS ALL NIGHT', "CUTUPS' 50TH"].every(w => all.includes(w)), `Illustrated ${W}×${H}: doors, entry, tickets, the extras and the banner are set around the art`);
-        ok(!all.includes('BASECK'), `Illustrated ${W}×${H}: the names are left to the art`);
+        ok(['MNMLEVENTS.COM/BASECK', '$20', '21+', 'DOORS 9:30', 'FREE WATER!', 'LIVE + DJ SETS ALL NIGHT', "CUTUPS' 50TH"].every(w => all.includes(w)), `Illustrated ${W}×${H}: doors, entry, tickets, the extras and the banner are set around the art`);
+        ok(!all.replace(/MNMLEVENTS\.COM\/BASECK/g, '').includes('BASECK'), `Illustrated ${W}×${H}: the names are left to the art`);   // the ticket link names the show
         const over = m.texts.filter(t => t.t.length > 1 && t.align === 'center' && t.w > W*.97);
         ok(!over.length, `Illustrated ${W}×${H}: type runs past the frame: ${over.map(t => t.t).join(' | ')}`);
       }
@@ -1582,7 +1582,7 @@ section('flyers');
       let m = null;
       try { m = af(layout, W, H, .2, {arrange}); } catch (e) { ok(false, `${layout} ${arrange} ${W}×${H} threw: ${e.message}`); continue; }
       const all = words(m);
-      ok(['BASECK', 'XANOPTICON', 'COLLAPSE', 'DEC 12', 'TICKETS.MNMLEVENTS.COM', '$20', '21+'].every(w => all.includes(w)), `${layout} ${arrange} ${W}×${H}: names, venue, date, tickets and entry all appear`);
+      ok(['BASECK', 'XANOPTICON', 'COLLAPSE', 'DEC 12', 'MNMLEVENTS.COM/BASECK', '$20', '21+'].every(w => all.includes(w)), `${layout} ${arrange} ${W}×${H}: names, venue, date, tickets and entry all appear`);
       const over = m.texts.filter(t => t.t.length > 1 && !/✦/.test(t.t) && (t.align === 'center' ? t.w > W*.97 || t.x - t.w/2 < -W*.03 || t.x + t.w/2 > W*1.03 : t.align === 'left' ? t.x + t.w > W*1.005 : false));
       ok(!over.length, `${layout} ${arrange} ${W}×${H}: type runs past the frame: ${over.slice(0, 3).map(t => t.t).join(' | ')}`);
       const rs = rg(arrange, W, H), info = rs.find(r => r.groups.includes('info')), venue = m.texts.find(t => t.t === 'COLLAPSE · PITTSBURGH');
@@ -1614,12 +1614,12 @@ section('flyers');
       at.length = 0; R.fstack(k => [row(80*k, 'a'), {h: 0, flex: true}, row(80*k, 'b')], 0, 100, 5);
       ok(at.join() === 'a,25,b,75', 'rows too tall for the room are built smaller and fill it'); }
     for (const layout of ['signal', 'slam', 'hypno']) {   // a full-height Stack keeps the line-up up top and the details down below
-      const t = af(layout, 1080, 1920, .2).texts, nm = t.find(x => x.t === 'BASECK'), tk = t.filter(x => /TICKETS\.MNMLEVENTS/.test(x.t)).pop();
+      const t = af(layout, 1080, 1920, .2).texts, nm = t.find(x => x.t === 'BASECK'), tk = t.filter(x => /MNMLEVENTS\.COM\/BASECK/.test(x.t)).pop();
       ok(nm && tk && nm.y < 1920*.4 && tk.y > 1920*.7, `${layout} Stack, tall: the names stay near the top and the tickets near the bottom`);
     }
     for (const layout of ['signal', 'slam', 'hypno']) {   // even a short bill keeps them apart instead of bunching in the middle
       const t = af(layout, 1080, 1920, .2, {fields: Object.assign({}, d, {heads: 'Baseck', support: '', extra: '', presenter: '', times: '', details: ''})}).texts;
-      const nm = t.find(x => x.t === 'BASECK'), tk = t.filter(x => /TICKETS\.MNMLEVENTS/.test(x.t)).pop();
+      const nm = t.find(x => x.t === 'BASECK'), tk = t.filter(x => /MNMLEVENTS\.COM\/BASECK/.test(x.t)).pop();
       ok(nm && tk && nm.y < 1920*.4 && tk.y > 1920*.7, `${layout} Stack, tall, short bill: the name stays near the top and the tickets near the bottom`);
     }
     { const c = af('hypno', 1080, 1350, .2, {arrange: 'card'}).log; ok(c.some(x => x[0] === '=fillStyle' && x[1] === R.FLYER_LAYOUTS.hypno.theme.card), 'Card: the look lays its card down behind the type'); }
@@ -1635,7 +1635,7 @@ section('flyers');
         const a = words(on), b = words(off);
         ok(a.includes(BAN) && a.includes(TAG) && a.includes(BADGE), `${layout} ${arrange} ${W}×${H}: banner, tagline and badge all show when switched on`);
         ok(!b.includes(BAN) && !b.includes(TAG) && !b.includes(BADGE), `${layout} ${arrange} ${W}×${H}: none of them show when switched off`);
-        ok(['BASECK', 'COLLAPSE', 'TICKETS.MNMLEVENTS.COM'].every(w => a.includes(w)), `${layout} ${arrange} ${W}×${H}: with every extra on, the details still all appear`);
+        ok(['BASECK', 'COLLAPSE', 'MNMLEVENTS.COM/BASECK'].every(w => a.includes(w)), `${layout} ${arrange} ${W}×${H}: with every extra on, the details still all appear`);
         const over = on.texts.filter(t => t.t.length > 1 && !/✦/.test(t.t) && (t.align === 'center' ? t.w > W*.97 || t.x - t.w/2 < -W*.03 || t.x + t.w/2 > W*1.03 : t.align === 'left' ? t.x + t.w > W*1.005 : false));
         ok(!over.length, `${layout} ${arrange} ${W}×${H}: with every extra on, type runs past the frame: ${over.slice(0, 3).map(t => t.t).join(' | ')}`);
       }
@@ -1724,9 +1724,9 @@ section('flyers');
     // Departure board: holds still, then the rows flip one after another and settle before the loop ends
     const board = p => { const m = ef('flap', p); return m.texts.filter(t => t.stroke).map(t => t.t).join(''); };
     ok(dist(ef('flap', .1).log, ef('flap', .11).log, 1080) === 0, 'Departure board: the board holds still in the first half');
-    ok(!board(.51).includes('BASECK') && board(.51).includes('TICKETS.MNMLEVENTS.COM'), 'Departure board: the first row flips first while the last still reads');
+    ok(!board(.51).replace(/MNMLEVENTS\.COM\/BASECK/g, '').includes('BASECK') && board(.51).includes('MNMLEVENTS.COM/BASECK'), 'Departure board: the first row flips first while the last still reads');
     ok(board(.51).includes('XANOPTICON') && !board(.56).includes('XANOPTICON'), 'Departure board: the second headliner flips after the first');
-    ok(board(.76).includes('BASECK') && !board(.76).includes('TICKETS.MNMLEVENTS.COM') && board(.95).includes('TICKETS.MNMLEVENTS.COM'), 'Departure board: the tickets row flips last and settles before the loop ends');
+    ok(board(.76).includes('BASECK') && !board(.76).includes('MNMLEVENTS.COM/BASECK') && board(.95).includes('MNMLEVENTS.COM/BASECK'), 'Departure board: the tickets row flips last and settles before the loop ends');
     // Strobe slam: the headliners, the date and the venue take the beats in turn, inverted
     const fillOf = (m, t) => { const i = m.log.findIndex(c => c[0] === 'fillText' && c[1] === t); if (i < 0) return null; for (let j = i; j >= 0; j--) if (m.log[j][0] === '=fillStyle') return m.log[j][1]; return null; };
     const sl = b => ef('slam', b/16 + .001);
@@ -1741,7 +1741,7 @@ section('flyers');
     // Laser sweep: a row glows hardest as the scan beam passes it
     const blurOf = (m, t) => { const i = m.log.findIndex(c => c[0] === 'fillText' && c[1] === t); for (let j = i; j >= 0; j--) if (m.log[j][0] === '=shadowBlur') return m.log[j][1]; return 0; };
     ok(blurOf(ef('laser', 0), 'BXC × LAZERCRUNK PRESENT') > blurOf(ef('laser', .5), 'BXC × LAZERCRUNK PRESENT')*2, 'Laser sweep: the top row glows as the beam passes it at the top');
-    ok(blurOf(ef('laser', .5), 'TICKETS.MNMLEVENTS.COM') > blurOf(ef('laser', 0), 'TICKETS.MNMLEVENTS.COM')*2, 'Laser sweep: the bottom row glows as the beam reaches the bottom');
+    ok(blurOf(ef('laser', .5), 'HTTPS://MNMLEVENTS.COM/BASECK') > blurOf(ef('laser', 0), 'HTTPS://MNMLEVENTS.COM/BASECK')*2, 'Laser sweep: the bottom row glows as the beam reaches the bottom');
     ok(Math.max(...scales(ef('hypno', 0))) > 1.06 && Math.max(...scales(ef('hypno', .12))) < 1.04, 'Hypno vortex: the labels pop on the beat as well as wobbling');
     { const st = ef('flap', .552).texts.filter(t => t.stroke).map(t => t.t); ok(st[0] === 'B' && st[5] !== 'K', 'Departure board: the tiles in a row settle one after another'); }
     { const arcs = p => ef('flap', p).log.filter(c => c[0] === 'arc').length; ok(arcs(.03) === arcs(.1) + 1, 'Departure board: the status light blinks'); }
