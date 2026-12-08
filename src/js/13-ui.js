@@ -90,7 +90,7 @@ function loopNote(){
 }
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
 const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live'], ['flyer', 'Flyer']];
-const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Timeline': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live'};
+const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live'};
 const tabOf = title => TAB_OF[title] || 'look';
 const curTab = () => SETTINGS.tab === 'stage' ? 'live' : PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';   // Stage had a tab of its own before it joined Live
 function setTab(t){
@@ -102,7 +102,7 @@ function setTab(t){
 // a small count or dot on a tab, so what's going on in the others stays visible
 function tabBadge(t){
   if(t === 'layers') return LAYERS.length > 1 ? String(LAYERS.length) : '';
-  if(t === 'sequence'){ const n = SEQ.steps.length, on = seqPlay || tlPlay; return (n ? String(n) : '') + (n && on ? ' ' : '') + (on ? '▶' : ''); }
+  if(t === 'sequence') return SEQ.steps.length ? String(SEQ.steps.length) + (seqPlay ? ' ▶' : '') : '';
   if(t === 'live'){   // the stage's slot count, and a dot while something here is on
     const n = STAGE.slots.length, on = liveOn || (outWin && !outWin.closed) || midiState === 'on' || SETTINGS.morph || stageMode;
     return (n ? String(n) : '') + (n && on ? ' ' : '') + (on ? '●' : '');
@@ -290,7 +290,6 @@ function buildPanel(){
   buildFlyerSection();
   buildLayersSection();
   buildSequenceSection();
-  buildTimelineSection();
   buildStageSection();
   buildBankSection();
   buildMotionSection();

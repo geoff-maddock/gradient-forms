@@ -962,7 +962,7 @@ section('panel header');
 /* 54. panel tabs */
 section('panel tabs');
 {
-  const c = {console, SETTINGS: {}, saveSettings(){}, LAYERS: [{}, {}], SEQ: {steps: [1, 2, 3]}, seqPlay: null, tlPlay: null, liveOn: false, outWin: null, midiState: 'off', STAGE: {slots: []}, stageMode: false};
+  const c = {console, SETTINGS: {}, saveSettings(){}, LAYERS: [{}, {}], SEQ: {steps: [1, 2, 3]}, seqPlay: null, liveOn: false, outWin: null, midiState: 'off', STAGE: {slots: []}, stageMode: false};
   vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const PANEL_TABS'), script.indexOf('function setTab')) + fnSource('tabBadge') + ';globalThis.T = {PANEL_TABS, tabOf, curTab, tabBadge};', c);
   const T = c.T;
@@ -981,10 +981,6 @@ section('panel tabs');
   c.SETTINGS.morph = false; ok(T.tabBadge('live') === '4', 'just the count when nothing is on');
   c.stageMode = true; c.STAGE.slots = []; ok(T.tabBadge('live') === '●', 'stage mode lights the dot');
   c.LAYERS = [{}]; c.SEQ.steps = []; ok(T.tabBadge('layers') === '' && T.tabBadge('sequence') === '', 'no badge with one layer or no steps');
-  c.seqPlay = {}; c.SEQ.steps = [1, 2, 3]; ok(T.tabBadge('sequence') === '3 ▶', 'the Sequence tab shows ▶ beside the step count while the sequence plays');
-  c.seqPlay = null; c.tlPlay = {}; ok(T.tabBadge('sequence') === '3 ▶', 'or while the timeline plays');
-  c.SEQ.steps = []; ok(T.tabBadge('sequence') === '▶', 'just ▶ for a playing timeline with no sequence steps'); c.tlPlay = null;
-  ok(T.tabOf('Timeline') === 'sequence', 'the Timeline section is on the Sequence tab');
   const sec = fnSource('section');
   ok(/d\.dataset\.tab = tabOf\(title\); d\.hidden = d\.dataset\.tab !== curTab\(\)/.test(sec), 'each section is tagged with its tab and hidden when another tab is shown');
   ok(/buildTabBar\(\);\n\n  buildFlyerSection\(\);\n  buildLayersSection\(\)/.test(fnSource('buildPanel')), 'the tab bar sits under the header, above the sections');
@@ -1063,7 +1059,7 @@ section('live');
   M.onMidi([0xb0, 64, 127]); M.onMidi([0xb0, 64, 127]); M.onMidi([0xb0, 64, 0]); M.onMidi([0xb0, 64, 127]);
   ok(calls.filter(x => x === 'vis:flower').length === 2, 'a CC button fires once per press, not on every repeat');
   // wiring
-  ok(/body\.live #left, body\.live #panel, body\.live #transport\{display:none\}/.test(html), 'clean output hides the panels and transport');
+  ok(/body\.live #left, body\.live #panel, body\.live #transport, body\.live #tlDock\{display:none\}/.test(html), 'clean output hides the panels, transport and timeline');
   ok(/setLive\(!liveOn\)/.test(script) && /e\.key === 'Escape' && liveOn/.test(script), 'F toggles clean output and Esc leaves it');
   ok(/requestFullscreen\(\)\.catch/.test(fnSource('setLive')), 'clean output asks for fullscreen and copes when an embedded page may not');
   ok(/outScale\(w, h, base\)/.test(fnSource('resize')) && /liveOn \? 0 : 32/.test(fnSource('resize')), 'the canvas renders at the output window\'s size, and fills the screen in clean output');
@@ -5205,115 +5201,199 @@ section('timeline');
 {
   const mem = {};
   const mkTl = store => {
-    const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ store[k] = v; }}, document: {}, window: {}, panels: 0};
+    const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ store[k] = v; }}, document: {}, window: {}, panels: 0, renders: 0};
     vm.createContext(c);
     vm.runInContext(script.slice(0, cut) + morphKind +
       `;let histRestoring = false, morph = null, phase = 0, playing = false, recording = false;
       function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){ globalThis.panels++; } function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
+      function tlRender(){ globalThis.renders++; } function tlPlayhead(){} function setTab(t){ globalThis.tab = t; }
       let stills = 0; function stageStill(){ return 'data:image/png;base64,' + (++stills); }
       const realSetLayers = setLayers; setLayers = function(list, a){ globalThis.histSeen = histRestoring; return realSetLayers(list, a); };
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
       script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
-      script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* panel section (on the Sequence tab) */')) +
-      `;globalThis.G = {TL, SEQ, sanitizeClip, sanitizeClips, tlAdd, tlUpdate, tlSetTimes, tlDel, tlLength, tlAt, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST,
+      script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* the docked editor')) +
+      `;globalThis.G = {TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
-        get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get hist(){ return histRestoring; }};`, c);
+        get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; },
+        get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, set hist(v){ histRestoring = v; }};`, c);
     return c;
   };
   const c = mkTl(mem), G = c.G;
   const st = (id, i, loop) => { const s = G.stateFromEntry(G.BANKS[id][i], i); s.mo = G.motionFromSet(id, 0, false); s.aspect = .5625; s.res = 1; if(loop) s.g.loop = loop; return s; };
   const use = (id, i, loop) => G.set(st(id, i, loop));
-  // adding looks
-  use('flower', 0, 6); ok(G.tlAdd() && G.TL.clips.length === 1, 'Add current look makes a clip');
-  const c0 = G.TL.clips[0];
-  ok(c0.start === 0 && c0.end === 12 && c0.trans === 'fade' && c0.track === 0 && /Flower/.test(c0.name) && c0.still.startsWith('data:image/') && c0.look.layers[0].st.scene === 'flower', `the first clip starts at 0 and lasts two of its loops (${c0.start}–${c0.end})`);
-  use('petalVortex', 0, 5); G.tlAdd();
-  const c1 = G.TL.clips[1];
-  ok(c1.start === 10 && c1.end === 20 && c1.look.layers[0].st.scene === 'petalVortex', `the next goes at the end, overlapping the last clip by 2 s so it fades in (${c1.start}–${c1.end})`);
-  use('flower', 1, 1); G.TL.clips.push(G.sanitizeClip({start: 30, end: 31, look: G.lookOfNow()})); use('flower', 2, 4); G.tlAdd();
-  ok(G.TL.clips[3].start === 30.5, `a short last clip is overlapped by half its length at most (${G.TL.clips[3].start})`);
-  G.tlDel(3); G.tlDel(2);
-  G.setLayers2(st('flower', 1), st('petalVortex', 1)); G.tlAdd();
-  ok(G.TL.clips.length === 3 && G.TL.clips[2].look.layers.length === 2 && /2 layers/.test(G.TL.clips[2].name), 'a clip holds every layer of the look');
-  ok(G.tlLength() === G.TL.clips[2].end && G.tlLength() > 20, 'the timeline is as long as its last clip\'s end');
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  ok(G.TL_TRACKS === 4 && G.TL_MAX === 60, 'four lanes (V1–V4), up to 60 clips');
+
+  // adding: at the playhead, in the lowest lane with room; the playhead moves to its end
+  use('flower', 0, 6); const c0 = G.tlAdd();
+  ok(c0 && G.TL.clips.length === 1 && c0.start === 0 && c0.end === 12 && c0.track === 0 && c0.off === 0 && c0.trans === 'fade' && /Flower/.test(c0.name) && c0.still.startsWith('data:image/') && c0.look.layers[0].st.scene === 'flower', `Add puts the look at the playhead, two of its loops long, on V1 (${c0.start}–${c0.end})`);
+  ok(G.head === 12 && G.sel === c0, 'the new clip is selected and the playhead moves to its end');
+  use('petalVortex', 0, 5); const c1 = G.tlAdd();
+  ok(c1.start === 12 && c1.end === 22 && c1.track === 0, 'so pressing Add again lays looks end to end');
+  G.head = 15; use('flower', 1, 4);
+  const c2 = G.tlAdd(); G.head = 15; const c3 = G.tlAdd(); G.head = 15; const c4 = G.tlAdd(); G.head = 15; const c5 = G.tlAdd();
+  ok(c2.track === 1 && c3.track === 2 && c4.track === 3, 'at a playhead over other clips it goes in the lowest lane with room');
+  ok(c5.track === 3, 'and on the top lane when every lane is taken');
+  G.head = G.TL_LONGEST; ok(G.tlAdd().start === G.TL_LONGEST - 8, 'a clip added at the very end still fits within the hour');
+  while(G.TL.clips.length > 2) G.tlDel(G.TL.clips.length - 1);
+  G.setLayers2(st('flower', 1), st('petalVortex', 1)); G.head = 22; const two = G.tlAdd();
+  ok(two.look.layers.length === 2 && /2 layers/.test(two.name), 'a clip holds every layer of the look');
+  ok(G.tlLength() === two.end, 'the timeline is as long as its last clip\'s end');
   // persistence
   const stored = JSON.parse(mem['gradientForms.timeline.v1'] || '{}');
   ok(Array.isArray(stored.clips) && stored.clips.length === 3, 'clips are kept in this browser');
   const G2 = mkTl(Object.assign({}, mem)).G;
-  ok(G2.TL.clips.length === 3 && G2.TL.clips.map(x => x.start + '-' + x.end).join() === G.TL.clips.map(x => x.start + '-' + x.end).join(), 'and come back after a reload');
+  ok(G2.TL.clips.length === 3 && G2.TL.clips.map(x => x.start + '-' + x.end + '-' + x.track).join() === G.TL.clips.map(x => x.start + '-' + x.end + '-' + x.track).join(), 'and come back after a reload, lanes and all');
+  const setG = o => mkTl({'gradientForms.settings.v1': JSON.stringify(o)}).G.SETTINGS;
+  ok(setG({tlZoom: 500, tlSnap: 0}).tlZoom === 16 && setG({tlZoom: 500, tlSnap: 0}).tlSnap === 0 && setG({tlZoom: 30, tlSnap: 'x'}).tlZoom === 30 && setG({tlZoom: 30, tlSnap: 'x'}).tlSnap === 1 && setG({}).tlZoom === 16, 'the editor\'s zoom and snap settings are kept, and bad ones reset');
+  const keep = G.TL.clips.slice(); while(G.TL.clips.length < G.TL_MAX) G.TL.clips.push(c0);
+  ok(G.tlAdd() === null && G.tlSplit(c0, 6) === null && G.tlDup(c0) === null && G.TL.clips.length === G.TL_MAX, 'Add, Split and Duplicate stop at 60 clips'); G.TL.clips = keep;
+
   // sanitizing
   const good = JSON.parse(JSON.stringify(c0)), gone = JSON.parse(JSON.stringify(good)); gone.look.layers[0].st.scene = 'noSuchVisualizer';
   ok(G.sanitizeClip(gone) === null && G.sanitizeClip(null) === null && G.sanitizeClip({start: 1}) === null && G.sanitizeClip({look: {layers: 'x'}}) === null, 'a clip with no visualizer this version has is skipped, and junk is ignored');
-  const odd = G.sanitizeClip(Object.assign({}, good, {name: ' ', start: -5, end: -9, track: 9, trans: 'explode', still: 'javascript:alert(1)'}));
-  ok(odd.start === 0 && odd.end === G.TL_MIN && odd.track === 2 && odd.trans === 'fade' && odd.still === '' && /Flower/.test(odd.name), 'a negative start, an end before it, a bad track, transition, still and name are made safe');
+  const odd = G.sanitizeClip(Object.assign({}, good, {name: ' ', start: -5, end: -9, off: -3, track: 9, trans: 'explode', still: 'javascript:alert(1)'}));
+  ok(odd.start === 0 && odd.end === G.TL_MIN && odd.off === 0 && odd.track === 3 && odd.trans === 'fade' && odd.still === '' && /Flower/.test(odd.name), 'a negative start or offset, an end before the start, a bad lane, transition, still and name are made safe');
+  ok(G.sanitizeClip(Object.assign({}, good, {track: -2, off: 'x'})).track === 0 && G.sanitizeClip(Object.assign({}, good, {off: 'x'})).off === 0 && G.sanitizeClip(Object.assign({}, good, {off: 2.5})).off === 2.5, 'lanes start at V1; a clip keeps a real offset into its loop');
   const late = G.sanitizeClip(Object.assign({}, good, {start: 1e9, end: 'x', name: 'y'.repeat(80)}));
   ok(late.start === G.TL_LONGEST - G.TL_MIN && late.end === G.TL_LONGEST && late.name.length === 60, 'a start past an hour comes back inside it; names stay at most 60 characters');
   const noEnd = G.sanitizeClip(Object.assign({}, good, {start: 3.333, end: undefined}));
   ok(noEnd.start === 3.33 && noEnd.end === 15.33, `a clip with no end lasts two of its loops; times keep two decimals (${noEnd.start}–${noEnd.end})`);
-  ok(G.sanitizeClip(Object.assign({}, good, {trans: 'cut'})).trans === 'cut' && G.sanitizeClip(Object.assign({}, good, {trans: 'iris'})).trans === 'iris' && G.sanitizeClip(Object.assign({}, good, {trans: 'morph'})).trans === 'fade', 'clips come in with a cut or a transition (no morph yet)');
-  const many = G.sanitizeClips(Array.from({length: 45}, (_, k) => Object.assign({}, good, {start: 45 - k})));
-  ok(many.length === G.TL_MAX && G.TL_MAX === 40 && many.every((x, k) => !k || many[k - 1].start <= x.start), 'at most 40 clips, kept in start order');
-  // editing times
-  const fc = G.TL.clips[0], at = () => G.TL.clips.indexOf(fc);
-  G.tlSetTimes(0, 1, 11); ok(fc.start === 1 && fc.end === 11 && at() === 0, 'Start and End set a clip\'s times');
-  G.tlSetTimes(0, 11, 11); ok(fc.start === 11 && fc.end === 11.5, 'an end too close to the start is pushed half a second after it');
-  ok(at() === 1 && G.TL.clips[0].look.layers[0].st.scene === 'petalVortex', 'moving a clip later re-sorts the list by start');
-  G.tlSetTimes(at(), 'x', ''); ok(fc.start === 11 && fc.end === 11.5, 'a blank or bad number keeps what was there');
-  G.tlSetTimes(at(), 0, 12);
-  ok(at() === 0 && !G.tlSetTimes(9, 0, 1) && !G.tlDel(9) && !G.tlUpdate(9), 'editing a clip that isn\'t there does nothing');
-  const oldStill = fc.still; use('flower', 2); G.tlUpdate(0);
-  ok(fc.look.layers[0].st.bank === 2 && fc.start === 0 && fc.end === 12 && fc.still !== oldStill && fc.still.startsWith('data:image/'), 'Update replaces a clip\'s look and still, keeping its times');
-  const keepClips = G.TL.clips.slice(); while(G.TL.clips.length < G.TL_MAX) G.TL.clips.push(fc);
-  ok(!G.tlAdd() && G.TL.clips.length === G.TL_MAX, 'Add stops at 40 clips'); G.TL.clips = keepClips;
+  ok(G.sanitizeClip(Object.assign({}, good, {trans: 'cut'})).trans === 'cut' && G.sanitizeClip(Object.assign({}, good, {trans: 'iris'})).trans === 'iris' && G.sanitizeClip(Object.assign({}, good, {trans: 'morph'})).trans === 'fade', 'clips come in with a cut or a transition (no morph)');
+  const many = G.sanitizeClips(Array.from({length: 65}, (_, k) => Object.assign({}, good, {start: 65 - k})));
+  ok(many.length === G.TL_MAX && many.every((x, k) => !k || many[k - 1].start <= x.start), 'at most 60 clips, kept in start order');
 
-  // what the timeline shows at a time
-  const clip = (id, i, loop, start, end, trans) => { use(id, i, loop); return G.sanitizeClip({start, end, trans, look: G.lookOfNow()}); };
+  // editing
+  const fc = G.TL.clips[0], at = () => G.TL.clips.indexOf(fc);
+  G.tlMove(fc, 0, fc.track); G.tlTrim(fc, 'r', 12);
+  ok(!G.tlDel(9), 'deleting a clip that isn\'t there does nothing');
+  use('flower', 2);
+  const saved = mem['gradientForms.timeline.v1'];
+  G.tlMove(fc, 30, 2); ok(fc.start === 30 && fc.end === 42 && fc.track === 2 && G.TL.clips[G.TL.clips.length - 1] === fc, 'moving keeps a clip\'s length, changes its lane and re-sorts');
+  ok(mem['gradientForms.timeline.v1'] === saved, 'moving doesn\'t save on every step of a drag (the editor saves when it ends)');
+  G.tlMove(fc, -5, 9); ok(fc.start === 0 && fc.end === 12 && fc.track === 3, 'a clip can\'t move before 0 or off the lanes');
+  G.tlMove(fc, 1e9, -1); ok(fc.end === G.TL_LONGEST && fc.track === 0, 'or past the hour, or below V1');
+  G.tlMove(fc, 0, 0);
+  const ph7 = G.clipPhase(fc, 7);
+  G.tlTrim(fc, 'l', 4); ok(fc.start === 4 && fc.off === 4 && near(G.clipPhase(fc, 7), ph7), 'trimming the start keeps the picture where it was');
+  G.tlTrim(fc, 'l', 1); ok(fc.start === 1 && fc.off === 1 && near(G.clipPhase(fc, 7), ph7), 'and so does pulling it back out');
+  G.tlTrim(fc, 'l', 20); ok(fc.start === 11.5 && fc.end === 12, 'the start stops half a second before the end');
+  G.tlTrim(fc, 'l', 0); G.tlTrim(fc, 'r', 0); ok(fc.end === G.TL_MIN, 'and the end half a second after the start');
+  G.tlTrim(fc, 'r', 9); ok(fc.end === 9 && fc.start === 0, 'trimming the end changes only the end');
+  G.tlTrim(fc, 'r', 12);
+  const ph9 = G.clipPhase(fc, 9), half = G.tlSplit(fc, 8);
+  ok(half && fc.end === 8 && half.start === 8 && half.end === 12 && half.trans === 'cut' && half.track === fc.track && half.look !== fc.look && G.sel === half, 'Split cuts a clip in two at the playhead; the second half comes in with a cut');
+  ok(near(G.clipPhase(half, 9), ph9) && half.off === 8, 'and carries on seamlessly');
+  ok(G.tlSplit(half, 8.2) === null && G.tlSplit(half, 11.8) === null && G.tlSplit(null, 9) === null, 'not within half a second of an end');
+  G.tlDel(G.TL.clips.indexOf(half)); fc.end = 12;
+  ok(G.sel === null, 'deleting the selected clip clears the selection');
+  const so = G.sanitizeClip(Object.assign({}, good, {start: 2, end: 12, off: 3})); G.TL.clips = [so];
+  const phSo = G.clipPhase(so, 8), so2 = G.tlSplit(so, 7);
+  ok(so2.off === 8 && near(G.clipPhase(so2, 8), phSo), 'splitting a clip that starts partway into its loop carries on seamlessly too');
+  G.TL.clips = [fc]; const d1 = G.tlDup(fc);
+  ok(d1.start === 12 && d1.end === 24 && d1.track === 0 && d1.off === fc.off && d1.look !== fc.look && G.sel === d1, 'Duplicate puts a copy right after, in the same lane');
+  G.tlMove(d1, 13, 0); const d2 = G.tlDup(fc);
+  ok(d2.start === 12 && d2.track === 1, 'or the next lane up with room');
+  G.TL.clips = [fc]; fc.track = 3; G.TL.clips.push(G.sanitizeClip(Object.assign({}, good, {start: 12, end: 20, track: 3})));
+  ok(G.tlDup(fc).track === 3, 'or its own lane when there\'s no room anywhere above');
+  ok(G.tlLaneFree(3, 5, 12, fc), 'a clip starting just as the stretch ends leaves room');
+  const low = G.sanitizeClip(Object.assign({}, good, {start: 0, end: 12, track: 0}));
+  G.TL.clips = [low].concat([0, 1, 2, 3].map(k => G.sanitizeClip(Object.assign({}, good, {start: 12, end: 20, track: k}))));
+  ok(G.tlDup(low).track === 0, 'a copy with no room in any lane stays in its own lane');
+  G.TL.clips = [fc]; fc.track = 3; G.TL.clips.push(G.sanitizeClip(Object.assign({}, good, {start: 12, end: 20, track: 3})));
+  ok(G.tlLaneFree(0, 0, 100) && !G.tlLaneFree(3, 5, 13) && G.tlLaneFree(3, 5, 13, fc) === false && G.tlLaneFree(3, 24, 30), 'a lane has room where no clip on it overlaps');
+  // snapping
+  ok(G.tlSnap(10.1, [10, 12], .2) === 10 && G.tlSnap(10.5, [10], .2) === 10.5 && G.tlSnap(11.1, [10, 11, 12], .2) === 11 && G.tlSnap(5, [5.1, 5.3], .5) === 5.1, 'snapping goes to the nearest target within reach');
+  G.TL.clips = [fc, d1]; G.head = 7;
+  ok(G.tlTargets(fc).join() === [0, 7, d1.start, d1.end].join(), 'a dragged clip snaps to 0, the playhead and the other clips\' edges');
+  const lm = G.sanitizeClip(Object.assign({}, good, {start: 2, end: 12, off: 1})); lm.look.layers[0].st.g.loop = 4;
+  ok(G.tlLoopMarks(lm, 0, 12).join() === '1,5,9' && G.tlLoopMarks(lm, 0, 12).every(t => near(G.clipPhase(lm, t), 0)), 'a clip\'s end also snaps to where its loop comes round');
+  ok(G.tlLoopMarks(lm, 6, 8).length === 0 && G.tlLoopMarks(lm, 9, 9).join() === '9', 'only the loop ends in the stretch asked for');
+
+  // what shows at a time: one lane
+  const clip = (id, i, loop, start, end, trans, track) => { use(id, i, loop); return G.sanitizeClip({start, end, trans, track, look: G.lookOfNow()}); };
   const A = clip('flower', 0, 4, 0, 10), B = clip('petalVortex', 0, 5, 8, 20, 'fade'), C = clip('flower', 1, 2, 12, 14, 'wipe'), D = clip('flower', 2, 3, 19, 30, 'cut'), E = clip('petalVortex', 1, 2, 32, 34, 'iris');
   G.TL.clips = [A, B, C, D, E];
-  const near = (a, b) => Math.abs(a - b) < 1e-9;
   let a = G.tlAt(5); ok(a.inc === A && !a.out && near(a.ph, .25), `one clip plays at its own phase (${a.ph})`);
-  a = G.tlAt(9); ok(a.inc === B && a.out === A && near(a.k, .5) && near(a.ph, .2) && near(a.phOut, .25), `in an overlap the later clip fades in across it, each at its own phase (k ${a.k}, ${a.ph}, ${a.phOut})`);
+  a = G.tlAt(9); ok(a.inc === B && a.out === A && near(a.k, .5) && near(a.ph, .2) && near(a.phOut, .25), `on one lane the later clip fades in across the overlap, each at its own phase (k ${a.k})`);
   a = G.tlAt(8.5); ok(near(a.k, .15625), `the fade eases in (k ${a.k})`);
-  a = G.tlAt(8); ok(a.inc === B && a.out === A && a.k === 0, 'it starts from all outgoing');
   a = G.tlAt(10.5); ok(a.inc === B && !a.out && a.k === 1, 'once the earlier clip ends the later one plays alone');
-  a = G.tlAt(12.5); ok(a.inc === C && a.out === B && near(a.k, .5) && a.ph === .25, `a clip inside another comes in over its first half (k ${a.k})`);
+  a = G.tlAt(12.5); ok(a.inc === C && a.out === B && near(a.k, .5), 'a clip inside another comes in over its first half');
   a = G.tlAt(13); ok(a.inc === C && !a.out, 'is all there at its middle');
-  a = G.tlAt(13.75); ok(a.inc === C && a.out === B && near(a.k, .15625), `and goes back out over its second half (k ${a.k})`);
-  a = G.tlAt(14.2); ok(a.inc === B && !a.out, 'then the clip around it carries on');
-  a = G.tlAt(19.5); ok(a.inc === D && !a.out && a.k === 1, 'a cut clip covers the one below at once');
+  a = G.tlAt(13.75); ok(a.inc === C && a.out === B && near(a.k, .15625), 'and goes back out over its second half');
+  a = G.tlAt(19.5); ok(a.inc === D && !a.out, 'a cut covers at once');
   a = G.tlAt(31); ok(a.inc === null && !a.out, 'nothing plays in a gap');
   a = G.tlAt(34); ok(a.inc === null, 'a clip ends just before its end time');
-  ok(near(G.clipPhase(A, -1), .75) && near(G.clipPhase(B, 18), 0), 'a clip\'s phase counts loops from its own start');
-  ok(G.tlLength() === 34, 'the timeline is 34 s long');
+  A.off = 1; ok(near(G.clipPhase(A, 5), .5) && near(G.clipPhase(A, -1), 0), 'a clip\'s phase counts from its own start plus its offset'); A.off = 0;
+  // lanes: the higher lane draws on top
+  const X = clip('flower', 0, 4, 0, 10, 'fade', 1), Y = clip('petalVortex', 0, 5, 5, 20, 'luma', 0);
+  G.TL.clips = [X, Y];
+  a = G.tlAt(3); ok(a.inc === X && !a.out, 'a clip on a higher lane plays');
+  a = G.tlAt(7.5); ok(a.inc === Y && a.out === X && near(a.k, .5), `as it ends over a later clip on a lower lane, it hands over to it across the overlap (k ${a.k})`);
+  a = G.tlAt(12); ok(a.inc === Y && !a.out, 'then the lower clip plays');
+  Y.trans = 'cut'; a = G.tlAt(7.5); ok(a.inc === X && !a.out, 'with a cut, the higher lane stays on top until it ends');
+  ok(G.tlZones().length === 0, 'and there is no blend to mark'); Y.trans = 'luma';
+  ok(G.tlZones().length === 1 && G.tlZones()[0].inc === Y && G.tlZones()[0].out === X && G.tlZones()[0].s === 5 && G.tlZones()[0].e === 10, 'the blend is marked on the clip coming in, over the overlap');
+  const P = clip('flower', 1, 4, 6, 25, 'fade', 2); G.TL.clips = [Y, P];
+  a = G.tlAt(8); ok(a.inc === P && a.out === Y && near(a.k, 1/7*1/7*(3 - 2/7)), 'a higher clip starting later fades in over the lower one');
+  const W = clip('flower', 1, 4, 0, 30, 'fade', 2), V = clip('petalVortex', 1, 4, 5, 10, 'fade', 0); G.TL.clips = [V, W];
+  a = G.tlAt(7); ok(a.inc === W && !a.out && G.tlZones().length === 0, 'a lower clip wholly under a higher one is hidden');
+  const Cc = clip('flower', 0, 4, 0, 20, 'fade', 0), Bb = clip('petalVortex', 0, 5, 5, 10, 'fade', 1), Aa = clip('flower', 1, 4, 4, 12, 'fade', 2); G.TL.clips = [Cc, Bb, Aa];
+  a = G.tlAt(6); ok(a.inc === Aa && a.out === Cc && near(a.k, .5), 'a hidden clip is passed over: the top clip blends with the next one down that shows');
+  const Z = clip('flower', 2, 4, 5, 8, 'dip', 3); G.TL.clips = [V, W, Z];
+  a = G.tlAt(5.75); ok(a.inc === Z && a.out === W && near(a.k, .5), 'a short clip on a higher lane comes in and goes back out over the one under it');
+  G.TL.clips = [V, Z]; Z.start = 0; Z.end = 30; V.track = 3; Z.track = 3;
+  a = G.tlAt(7); ok(a.inc === V && a.out === Z, 'on one lane, the later start is on top');
+  G.TL.clips = [Y, Z]; Z.track = 1; Z.start = 2; Z.end = 6;
+  ok(G.tlAt(5.5).inc === Y && G.tlAt(5.5).out === Z, 'the same hand-over happens whichever lane the later clip is on');
 
-  // live playback
+  // playing and the playhead
+  G.TL.clips = [A, B, C, D, E]; G.head = 0;
   use('petalVortex', 2); const before = G.S;
-  c.panels = 0; G.seqPlay = {idx: 0, loopsDone: 0};
-  c.histSeen = undefined;
-  ok(G.tlStart() && G.tlPlay && G.playing && !G.seqPlay && G.LAYERS[0].st.scene === 'flower' && G.LAYERS[0].st.g.loop === 4 && c.histSeen === true && !G.hist, 'Play shows the clip at the start (stopping the sequence) and plays');
-  ok(G.tlPlay.back.layers[0].st.scene === 'petalVortex' && G.tlPlay.back.layers[0].st.bank === 2, 'the look from before is kept');
-  ok(G.tlPlay.cur === A && c.panels >= 1, 'the panel shows the clip on screen');
+  c.panels = 0; G.seqPlay = {idx: 0, loopsDone: 0}; c.histSeen = undefined;
+  ok(G.tlStart() && G.tlPlay && G.playing && !G.seqPlay && G.LAYERS[0].st.scene === 'flower' && G.LAYERS[0].st.g.loop === 4 && c.histSeen === true, 'Play shows the clip at the playhead (stopping the sequence), with no undo step');
+  ok(G.tlPlay.back.layers[0].st.scene === 'petalVortex' && G.tlPlay.back.layers[0].st.bank === 2 && G.tlPlay.cur === A, 'your look from before is kept');
   G.tlTick(9);
-  ok(G.LAYERS[0].st.scene === 'petalVortex' && G.tlPlay.cur === B && near(G.phase, .2), `in an overlap the incoming clip is the look, at its phase (${G.phase})`);
-  ok(G.xfade && G.xfade.kind === 'fade' && near(G.xfade.k, .5) && G.xfade.from.layers[0].st.scene === 'flower' && near(G.xfade.from.ph, .25) && G.xfade.t0 === undefined, 'and the outgoing clip is drawn under it by the crossfade, at its own phase, timed by the timeline');
+  ok(G.LAYERS[0].st.scene === 'petalVortex' && G.tlPlay.cur === B && near(G.phase, .2) && near(G.head, 9), `in an overlap the clip coming in is the look, at its phase (${G.phase})`);
+  ok(G.xfade && G.xfade.kind === 'fade' && near(G.xfade.k, .5) && G.xfade.from.layers[0].st.scene === 'flower' && near(G.xfade.from.ph, .25) && G.xfade.t0 === undefined, 'and the one going is drawn under it by the crossfade, at its own phase, timed by the timeline');
   const outLook = G.xfade.from; G.tlTick(.5);
   ok(G.xfade.from === outLook && near(G.xfade.from.ph, .375), 'the outgoing look is built once and its phase follows');
   const layersB = G.LAYERS; G.tlTick(1);
-  ok(!G.xfade && G.LAYERS === layersB, 'after the overlap the transition ends and the look is left alone');
+  ok(!G.xfade && G.LAYERS === layersB, 'after the overlap the blend ends and the look is left alone');
   G.tlTick(2); ok(G.tlPlay.cur === C && G.xfade && G.xfade.kind === 'wipe', 'each clip comes in with its own transition');
   const phBefore = G.phase; G.tlTick(18.5); ok(G.phase === phBefore && G.tlPlay.cur === null && G.blank && !G.xfade && /Timeline 31\.0 \/ 34\.0s · gap/.test(G.tlStatus()), `a gap is black (${G.tlStatus()})`);
   G.tlTick(1); ok(!G.blank && G.tlPlay.cur === E && /· Petal/.test(G.tlStatus()), 'the next clip after a gap plays');
-  G.tlTick(2.5); ok(near(G.tlPlay.t, .5) && G.tlPlay.cur === A, `the timeline wraps round at its end (${G.tlPlay.t})`);
+  G.tlTick(2.5); ok(near(G.head, .5) && G.tlPlay.cur === A, `the timeline wraps round at its end (${G.head})`);
   G.tlStop();
-  ok(!G.tlPlay && !G.xfade && !G.blank && G.LAYERS[0].st.scene === 'petalVortex' && G.LAYERS[0].st.bank === 2 && G.S !== before, 'Stop puts back the look from before');
-  G.tlStart(); G.tlTick(31); G.tlStop(true);
+  ok(!G.tlPlay && !G.xfade && !G.blank && G.LAYERS[0].st.scene === 'petalVortex' && G.LAYERS[0].st.bank === 2 && G.S !== before, 'Stop puts back your look');
+  G.playing = false; ok(G.tlSeek(9) && G.tlPlay && !G.playing && G.head === 9 && G.tlPlay.cur === B && G.xfade, 'moving the playhead shows the timeline there, paused');
+  G.tlSeek(-4); ok(G.head === 0 && G.tlPlay.cur === A, 'the playhead stays on the timeline');
+  G.tlSeek(99); ok(G.head === 34 && G.tlPlay.cur === null, 'up to its end');
+  G.tlStart(); ok(G.head === 0 && G.playing, 'Play from the end starts again from 0');
+  G.tlStop(); G.tlStart(); G.tlTick(31); G.tlStop(true);
   ok(!G.tlPlay && !G.blank && G.LAYERS[0].st.scene === 'flower', 'stopping for something else keeps what is on screen');
-  G.tlStart(); G.tlDel(0); G.tlTick(.1);
+  // edits go into the clip on screen
+  G.head = 0; G.tlSeek(5); use('flower', 3, 4); G.tlEdited();
+  ok(A.look.layers[0].st.bank === 3 && A.still.startsWith('data:image/') && JSON.parse(mem['gradientForms.timeline.v1']).clips[0].look.layers[0].st.bank === 3, 'while the timeline is on screen, a change to the look goes into the clip on screen and is saved');
+  G.hist = true; use('flower', 4, 4); G.tlEdited(); G.hist = false;
+  ok(A.look.layers[0].st.bank === 3, 'but not when the timeline itself is putting a look on screen');
+  G.tlSeek(31); use('flower', 4, 4); G.tlEdited(); ok(A.look.layers[0].st.bank === 3, 'nor in a gap');
+  G.tlStop(); use('flower', 4, 4); G.tlEdited(); ok(A.look.layers[0].st.bank === 3, 'nor once the timeline is stopped');
+  G.head = 0; G.tlStart(); G.tlDel(0); G.tlTick(.1);
   ok(G.tlPlay.cur === null && G.blank, 'deleting the clip on screen moves on to whatever is there now');
   G.tlTick(8); ok(G.tlPlay.cur === B && !G.xfade, 'and a clip whose partner is gone just plays');
   G.TL.clips = []; G.tlTick(.1); ok(!G.tlPlay, 'an emptied timeline stops');
-  ok(!G.tlStart(), 'an empty timeline doesn\'t start');
-  // one thing plays at a time
+  ok(!G.tlStart() && !G.tlSeek(3), 'an empty timeline doesn\'t start or show');
+  // double-click to edit: the clip goes on screen by itself, even under a higher lane
+  const U = clip('flower', 0, 4, 0, 20, 'fade', 0), O = clip('petalVortex', 0, 5, 5, 30, 'fade', 1);
+  G.TL.clips = [U, O]; G.head = 12; G.playing = true; c.tab = '';
+  ok(G.tlAt(12).inc === O, 'at 12 s the higher lane is on screen');
+  ok(G.tlEditClip(U) && G.tlPlay.cur === U && G.LAYERS[0].st.scene === 'flower' && !G.xfade && !G.blank && !G.playing && G.head === 12 && G.sel === U && c.tab === 'look' && near(G.phase, G.clipPhase(U, 12)), 'double-clicking the clip under it puts that clip on screen alone, paused, at its phase, and opens the Look tab');
+  use('flower', 2, 4); G.tlEdited(); ok(U.look.layers[0].st.bank === 2 && O.look.layers[0].st.scene === 'petalVortex', 'so edits go into the clip you double-clicked');
+  G.head = 25; G.tlEditClip(U); ok(G.head === 0, 'the playhead moves into the clip when it was outside it');
+  ok(G.tlSeek(12) && G.tlPlay.cur === O, 'moving the playhead shows the whole timeline again');
+  ok(!G.tlEditClip(null) && !G.tlEditClip(clip('flower', 0, 4, 0, 5)), 'only a clip on the timeline can be edited');
+  G.tlStop();
   G.TL.clips = [A, B]; G.tlStart(); use('flower', 0); G.seqAdd(); G.seqStart();
   ok(!G.tlPlay && G.seqPlay, 'starting the sequence stops the timeline');
   G.SEQ.steps.length = 0;
@@ -5324,11 +5404,17 @@ section('timeline');
   ok(/if\(TL_BLANK\)\{ gl\.bindFramebuffer\(gl\.FRAMEBUFFER, OUT_FB\);[^\n]*gl\.clearColor\(0, 0, 0, 1\); gl\.clear\(gl\.COLOR_BUFFER_BIT\); return; \}/.test(fnSource('draw')), 'draw() shows black in a gap');
   ok(/xfDrawLook\(xf\.from, set\[0\]\.fb, xf\.from\.ph \?\? ph, now\)/.test(fnSource('xfLevel')), 'a crossfade draws its outgoing look at that look\'s own phase when it has one');
   ok(/if\(tlPlay\) tlStop\(\);/.test(fnSource('openExport')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('stageGo')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('seqStart')), 'opening Export stops the timeline; the stage and sequence take over from it');
-  const bp = fnSource('buildPanel'), tb = fnSource('buildTimelineSection');
-  ok(bp.indexOf('buildSequenceSection()') < bp.indexOf('buildTimelineSection()') && bp.indexOf('buildTimelineSection()') < bp.indexOf('buildStageSection()'), 'the Timeline section is built after Sequence');
-  ok(/title="\$\{esc\(c\.name\)\}">\$\{esc\(c\.name\)\}</.test(tb), 'clip names are escaped');
-  ok(/tlSetTimes\(TL\.clips\.indexOf\(c\), st\.value, en\.value\)/.test(tb), 'Start and End edit the clip they belong to, even after a re-sort');
-  ok(/confirmDelete\(clr, \(\)=>\{ tlStop\(\); TL\.clips = \[\]; saveTl\(\); buildPanel\(\); \}\)/.test(tb), 'Clear timeline asks first and stops it playing');
+  ok(/histRecord\(\);\s*tlEdited\(\);/.test(fnSource('saveHash')), 'every saved change to the look reaches the timeline');
+  ok(/<div id="stage">[\s\S]*<\/div>\s*<div id="tlDock" hidden tabindex="-1" aria-label="Timeline"><\/div>\s*<div id="transport">/.test(html) && /<button id="tlBtn"[^>]*>Timeline<\/button>/.test(html), 'the timeline docks under the picture, above the transport, opened from its button');
+  const rd = fnSource('tlRender'), pd = fnSource('tlPointerDown');
+  ok(/<b>\$\{esc\(sel\.name\)\}<\/b>/.test(rd) && /<span class="tlBlkN">\$\{esc\(c\.name\)\}<\/span>/.test(rd) && /title="\$\{esc\(c\.name\)\}/.test(rd) && /from \$\{esc\(z\.out\.name\)\} to \$\{esc\(z\.inc\.name\)\}/.test(rd), 'clip names are escaped everywhere they show');
+  ok(/const track = TL_TRACKS - 1 - k;/.test(rd) && /<div>V\$\{TL_TRACKS - k\}<\/div>/.test(rd), 'the top lane is drawn at the top');
+  ok(/tlMove\(c, s, o\.track - Math\.round\(\(ev\.clientY - y0\)\/TL_LANE_H\)\)/.test(pd) && /tlTrim\(c, 'l'/.test(pd) && /tlTrim\(c, 'r', snap \? tlSnap\(t, tg\.concat\(tlLoopMarks\(c,/.test(pd), 'dragging moves a clip in time and between lanes, and its ends trim it (the end snapping to loop ends too)');
+  ok(/const dt = \(ev\.clientX - x0\)\/pps, snap = SETTINGS\.tlSnap && !ev\.altKey/.test(pd) && /if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\); \}/.test(pd), 'snapping can be turned off or skipped with Alt; a drag saves when it ends');
+  ok(/if\(!blk\)\{\s*tlSeek\(tAt\(e\)\);\s*cv\.onpointermove = ev=>tlSeek\(tAt\(ev\)\);/.test(pd), 'clicking or dragging on the ruler or an empty lane moves the playhead');
+  ok(/if\(!v\) tlStop\(\);/.test(fnSource('tlOpen')), 'closing the timeline stops it, putting back your look');
+  ok(/if\(tlLastDown\.c === c && e\.timeStamp - tlLastDown\.at < 400\)\{ tlLastDown = \{c: null, at: 0\}; tlEditClip\(c\); return; \}/.test(pd), 'a second press on the same clip within 0.4 s edits it (a double-click, though the editor redraws between the presses)');
+  ok(/\(e\.key === 'Delete' \|\| e\.key === 'Backspace'\) && tlSel && !e\.target\.matches\('input, select'\)/.test(script), 'Delete removes the selected clip (not while typing)');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
