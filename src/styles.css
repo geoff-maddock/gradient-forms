@@ -197,8 +197,10 @@
   .tlInfo b{color:var(--text);font-weight:600}
   .tlSnapL{display:flex;gap:4px;align-items:center;color:var(--muted);white-space:nowrap}
   .tlBd{flex:1;display:flex;min-height:0}
-  .tlGut{flex:none;width:34px;border-right:1px solid var(--line);background:#121419}
-  .tlGut div{height:34px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;border-bottom:1px solid #1d2026;box-sizing:border-box}
+  .tlGut{flex:none;width:96px;border-right:1px solid var(--line);background:#121419}
+  .tlGut div{height:34px;display:flex;align-items:center;gap:4px;padding:0 4px;color:var(--muted);font-size:11px;border-bottom:1px solid #1d2026;box-sizing:border-box}
+  .tlGut b{flex:none;width:20px;text-align:center;font-weight:600}
+  .tlGut select{min-width:0;flex:1;font-size:10px;padding:1px 2px;height:20px}
   .tlGut .tlRp{height:20px}
   .tlScr{flex:1;min-width:0;overflow:auto;position:relative}
   .tlCv{position:relative;min-height:100%;user-select:none;touch-action:none}
@@ -206,6 +208,7 @@
   .tlRuler span{position:absolute;top:0;bottom:0;padding-left:3px;border-left:1px solid #333a45;color:var(--muted);font-size:10px;line-height:20px;white-space:nowrap}
   .tlLane{position:relative;height:34px;border-bottom:1px solid #1d2026;box-sizing:border-box}
   .tlLane:nth-child(odd){background:rgba(255,255,255,.018)}
+  .tlLane.bl{background:rgba(120,140,255,.05)}
   .tlBlk{position:absolute;top:3px;bottom:3px;display:flex;align-items:center;gap:5px;padding-right:8px;box-sizing:border-box;overflow:hidden;border:1px solid #4a5a8c;border-radius:4px;background:#28304a;cursor:grab}
   .tlBlk.on{background:#34406a}
   .tlBlk.sel{border-color:#d4dcff;box-shadow:0 0 0 1px #d4dcff}
