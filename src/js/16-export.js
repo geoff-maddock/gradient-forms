@@ -109,7 +109,7 @@ function buildExportDialog(){
   q('#eCancel').onclick = ()=>{ if(exportJob){ exportJob.cancel = true; } else expEl.hidden = true; };
 }
 function buildExportEstimate(){ /* status text survives; estimate recomputed on next rebuild */ }
-function openExport(){ if(overviewOn) setOverview(false); buildExportDialog(); expEl.hidden = false; }
+function openExport(){ if(overviewOn) setOverview(false); if(tlPlay) tlStop(); buildExportDialog(); expEl.hidden = false; }
 
 let exportJob = null;
 // " · about 2 min left", once a few frames give a stable rate

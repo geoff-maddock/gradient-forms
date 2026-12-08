@@ -122,6 +122,7 @@ function morphBlendInto(from, to, k){
 /* live playback */
 function seqStart(){
   if(!SEQ.steps.length) return;
+  if(tlPlay) tlStop(true);   // one plays at a time
   seqPlay = {idx: 0, loopsDone: 0};
   seqApply(0); phase = 0; setPlaying(true);
 }
