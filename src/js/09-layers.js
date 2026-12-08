@@ -560,21 +560,56 @@ function compositeLayer(L, baseTex, first, grain, now){
 // entry point used by the live view, PNG and every exporter; the result goes to OUT_FB (null = the canvas)
 function scenesInUse(){ return layered() ? (soloLayers() || LAYERS.filter(l=>l.on)).map(l=>l.st.scene) : [S.scene]; }
 let TL_BLANK = false;   // a gap in the playing timeline (14d-timeline.js): draw() shows black
+let TL_OVER = [];       // clips on the timeline's blended lanes, bottom to top: {look: {layers, active, s}, ph, blend, op}
+const tlOverScenes = () => [].concat(...TL_OVER.map(o => o.look.layers.filter(l => l.on).map(l => l.st.scene)));
 function draw(ph, now){
-  if(!scenesReady(scenesInUse().concat(xfScenes()))) return;   // keep the last picture until every shader is compiled
+  if(!scenesReady(scenesInUse().concat(xfScenes(), tlOverScenes()))) return;   // keep the last picture until every shader is compiled
+  if(TL_OVER.length && drawTlOver(ph, now)){ drawFlyerOverlay(ph); return; }
   if(TL_BLANK){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   if(xfade) drawXfade(ph, now);   // a transition between two looks (09b-crossfade.js)
   else drawStack(ph, now);
   drawFlyerOverlay(ph);   // the show's type on top (12c-flyer-overlay.js)
 }
-// the current look (one visualizer or the layer stack) into OUT_FB
-function drawStack(ph, now){
-  if(!layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+// the timeline's blended lanes: the picture under them goes into a buffer, then each lane's clip is laid over it
+// with the lane's blend mode, its bottom layer taking the blend and every layer the clip's opacity
+const tlFBs = [];
+function drawTlOver(ph, now){
+  const w = canvas.width, h = canvas.height, out = OUT_FB;
+  ensureFBSet(tlFBs, 2, w, h);
+  if(!tlFBs[0] || !tlFBs[1]) return false;
+  try{
+    OUT_FB = tlFBs[0].fb;
+    if(TL_BLANK){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+    else if(xfade) drawXfade(ph, now);
+    else drawStack(ph, now);
+    let base = tlFBs[0];
+    TL_OVER.forEach((o, i)=>{
+      const dst = i === TL_OVER.length - 1 ? null : tlFBs[(i + 1) % 2];
+      OUT_FB = dst ? dst.fb : out;
+      const keep = {L: LAYERS, A: ACTIVE, S};
+      LAYERS = o.look.layers; ACTIVE = o.look.active; S = o.look.s;
+      try{ drawStack(o.ph, now, {fb: base.fb, tex: base.tex, blend: o.blend, op: o.op}); }
+      finally{ LAYERS = keep.L; ACTIVE = keep.A; S = keep.S; }
+      base = dst;
+    });
+  } finally { OUT_FB = out; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+  return true;
+}
+// the current look (one visualizer or the layer stack) into OUT_FB; over: lay it over a picture already drawn
+// ({fb, tex, blend, op}: its bottom layer blends with the lane's mode, at the clip's opacity)
+function drawStack(ph, now, over){
+  if(!over && !layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   const w = canvas.width, h = canvas.height;
   ensureLayerFBs(w, h);
-  const vis = soloLayers() || LAYERS.filter(l => l.on);   // Solo previews one layer (never in exports)
+  const vis = (!over && soloLayers()) || LAYERS.filter(l => l.on);   // Solo previews one layer (never in exports)
+  if(!vis.length && over){   // nothing to lay over: the picture under it shows as it is
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, over.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, OUT_FB);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    return;
+  }
   if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
-  let base = null;
+  let base = over ? over.tex : null;
   // grain once for the whole stack: the strongest Grain among the visible layers (GIF exports turn it off)
   const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +l.st.g.grain || 0));
   grainOverride = 0;
@@ -591,7 +626,8 @@ function drawStack(ph, now){
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
-      compositeLayer(L, base, k === 0, k === vis.length - 1 ? stackGrain : 0, now);
+      const CL = over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
+      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now);   // the picture under a lane has its grain already
       base = dst ? dst.tex : null;
     });
   } finally { grainOverride = keepGrain; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }

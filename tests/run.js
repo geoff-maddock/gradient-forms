@@ -316,7 +316,7 @@ section('layers: precision and grain');
   ok(/RGBA16F/.test(fbs) && /RGBA8/.test(fbs), 'layer/matte buffers are half-float with an 8-bit fallback');
   ok(/checkFramebufferStatus/.test(fbs), 'an incomplete half-float framebuffer falls back to 8-bit');
   ok(/grainOverride = 0/.test(dr) && /grainOverride = keepGrain/.test(dr), 'layers render without grain, and the setting is restored');
-  ok(/vis\.length - 1 \? stackGrain : 0/.test(dr), 'grain is added once, on the last composite');
+  ok(/vis\.length - 1 && !over \? stackGrain : 0/.test(dr), 'grain is added once, on the last composite');
   ok(/uGrain/.test(script.slice(script.indexOf('const COMP_FS'), script.indexOf('let compProg'))), 'the compositor adds the grain');
   ok(/fbFloat = null/.test(fnSource('forgetGLResources')), 'a restored context re-checks half-float support');
 }
@@ -929,7 +929,7 @@ section('layer list');
   ok(/data-a="up"/.test(bl) && /data-a="dn"/.test(bl), '↑ ↓ stay for keyboards');
   ok(/data-a="solo"/.test(bl) && /aria-pressed/.test(bl) && /performance\.now\(\) - h\.t > 350/.test(bl) && /e\.detail === 0/.test(bl), 'Solo toggles on a click, peeks while held, and works from the keyboard');
   ok(/class="lop"/.test(bl) && /LAYERS\[i\]\.opacity = \+op\.value; refreshSliders\(\)/.test(bl) && /sliderReg\.push\(\{obj: LAYERS\[i\], id: 'opacity'/.test(bl), 'opacity sits in the row and stays in step with the settings slider');
-  ok(/soloLayers\(\) \|\| LAYERS\.filter/.test(fnSource('drawStack')) && /soloLayers\(\) \|\|/.test(fnSource('scenesInUse')), 'Solo changes what the stack draws');
+  ok(/\(!over && soloLayers\(\)\) \|\| LAYERS\.filter/.test(fnSource('drawStack')) && /soloLayers\(\) \|\|/.test(fnSource('scenesInUse')), 'Solo changes what the stack draws');
   const sl = fnSource('soloLayers');
   ok(/recording\) return null/.test(sl), 'exports always render the whole stack, soloed or not');
   ok(/isFx\(SOLO\.st\.scene\) \? LAYERS\.slice\(0, i \+ 1\)/.test(sl), 'a soloed effect shows over the layers below it');
@@ -5201,20 +5201,20 @@ section('timeline');
 {
   const mem = {};
   const mkTl = store => {
-    const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ store[k] = v; }}, document: {}, window: {}, panels: 0, renders: 0};
+    const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ store[k] = v; }}, document: {}, window: {}, panels: 0, renders: 0, draws: 0};
     vm.createContext(c);
     vm.runInContext(script.slice(0, cut) + morphKind +
       `;let histRestoring = false, morph = null, phase = 0, playing = false, recording = false;
       function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){ globalThis.panels++; } function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
-      function tlRender(){ globalThis.renders++; } function tlPlayhead(){} function setTab(t){ globalThis.tab = t; }
+      function tlRender(){ globalThis.renders++; } function tlPlayhead(){} function requestDraw(){ globalThis.draws++; } function setTab(t){ globalThis.tab = t; }
       let stills = 0; function stageStill(){ return 'data:image/png;base64,' + (++stills); }
       const realSetLayers = setLayers; setLayers = function(list, a){ globalThis.histSeen = histRestoring; return realSetLayers(list, a); };
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
       script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
       script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* the docked editor')) +
-      `;globalThis.G = {TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
+      `;globalThis.G = {TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
-        get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; },
+        get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; },
         get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, set hist(v){ histRestoring = v; }};`, c);
     return c;
   };
@@ -5398,17 +5398,48 @@ section('timeline');
   ok(!G.tlPlay && G.seqPlay, 'starting the sequence stops the timeline');
   G.SEQ.steps.length = 0;
 
+  // blend modes on lanes
+  ok(G.TL.lanes.join() === '0,0,0,0', 'every lane starts Normal');
+  ok(G.sanitizeLanes([5, 2, 99, -3]).join() === '0,2,12,0' && G.sanitizeLanes('x').join() === '0,0,0,0' && G.sanitizeLanes([0, 1.7]).join() === '0,1,0,0', 'stored blend modes are made safe; V1 is always Normal');
+  ok(!G.tlSetLane(0, 2) && !G.tlSetLane(4, 2) && G.TL.lanes.join() === '0,0,0,0', 'V1 can\'t blend, and there is no V5');
+  ok(G.tlSetLane(2, 50) && G.TL.lanes[2] === 12 && G.tlSetLane(2, 2) && G.TL.lanes[2] === 2, 'a lane takes any of the layer blends');
+  ok(JSON.parse(mem['gradientForms.timeline.v1']).lanes.join() === '0,0,2,0' && mkTl(Object.assign({}, mem)).G.TL.lanes.join() === '0,0,2,0', 'and keeps it after a reload');
+  const Bs = clip('flower', 0, 4, 0, 20, 'fade', 0), Ov = clip('petalVortex', 0, 5, 5, 15, 'fade', 2), Ov2 = clip('petalVortex', 1, 2, 13, 25, 'wipe', 2), Top = clip('flower', 1, 4, 10, 12, 'cut', 3);
+  G.TL.clips = [Bs, Ov, Ov2, Top];
+  a = G.tlAt(7); ok(a.inc === Bs && !a.out, 'a clip on a blended lane doesn\'t cover the lanes below');
+  let ov = G.tlOver(7, 0); ok(ov.length === 1 && ov[0].clip === Ov && ov[0].op === 1 && near(ov[0].ph, G.clipPhase(Ov, 7)), 'it is laid over them, at its own phase');
+  a = G.tlAt(11); ok(a.inc === Top && G.tlOver(11, a.inc.track).length === 0, 'a Normal clip on a higher lane covers it');
+  ov = G.tlOver(14, 0); ok(ov.length === 2 && ov[0].clip === Ov && ov[1].clip === Ov2 && near(ov[0].op, .5) && near(ov[1].op, .5) && near(ov[0].ph, G.clipPhase(Ov, 14)) && near(ov[1].ph, G.clipPhase(Ov2, 14)), 'clips overlapping on a blended lane fade from one to the other, each at its own phase');
+  Ov2.trans = 'cut'; ov = G.tlOver(14, 0); ok(ov.length === 1 && ov[0].clip === Ov2 && ov[0].op === 1, 'or cut'); Ov2.trans = 'wipe';
+  ov = G.tlOver(22, -1); ok(G.tlAt(22).inc === null && ov.length === 1 && ov[0].clip === Ov2, 'over a gap it is laid over black');
+  const zs = G.tlZones();
+  ok(zs.some(z => z.inc === Ov2 && z.out === Ov && z.s === 13 && z.e === 15) && !zs.some(z => z.inc === Ov || z.out === Bs && z.inc !== Top), 'blends are marked within a blended lane, not between it and the lanes below');
+  G.head = 0; G.tlSeek(7);
+  ok(G.tlPlay.cur === Bs && G.over.length === 1 && G.over[0].blend === 2 && G.over[0].op === 1 && G.over[0].look.layers[0].st.scene === 'petalVortex' && near(G.over[0].ph, G.clipPhase(Ov, 7)), 'on screen, the lane\'s clip is drawn over the look with the lane\'s blend');
+  const ovLook = G.over[0].look; G.tlSeek(7.5); ok(G.over[0].look === ovLook && near(G.over[0].ph, G.clipPhase(Ov, 7.5)), 'built once, its phase following the playhead');
+  G.tlSeek(11); ok(G.over.length === 0, 'and not where a Normal clip above covers it');
+  c.draws = 0; G.tlSeek(7); ok(c.draws === 1, 'moving the playhead redraws a paused frame (a gap or a blend isn\'t part of the look)');
+  c.draws = 0; G.tlEditClip(Bs); ok(G.over.length === 0 && c.draws === 1, 'editing a clip shows it alone');
+  G.tlSeek(7); c.draws = 0; G.tlStop(); ok(G.over.length === 0 && c.draws === 1, 'and Stop clears it');
+  G.tlSetLane(2, 0); ok(G.tlAt(7).inc === Ov && G.tlOver(7, -1).length === 0, 'set back to Normal, the lane covers the lanes below again');
+  G.TL.clips = [];
+
   // wiring
   ok(/if\(playing && !recording && tlPlay\) tlTick\(dt\);/.test(fnSource('tick')) && /else if\(playing && !recording\)\{ const prev = phase;/.test(fnSource('tick')), 'the render loop lets the timeline set the look and phase while it plays');
   ok(/if\(tlPlay\) t = tlStatus\(\) \+ ' · ' \+ t;/.test(fnSource('statusText')), 'the time readout shows where the timeline is');
   ok(/if\(TL_BLANK\)\{ gl\.bindFramebuffer\(gl\.FRAMEBUFFER, OUT_FB\);[^\n]*gl\.clearColor\(0, 0, 0, 1\); gl\.clear\(gl\.COLOR_BUFFER_BIT\); return; \}/.test(fnSource('draw')), 'draw() shows black in a gap');
   ok(/xfDrawLook\(xf\.from, set\[0\]\.fb, xf\.from\.ph \?\? ph, now\)/.test(fnSource('xfLevel')), 'a crossfade draws its outgoing look at that look\'s own phase when it has one');
   ok(/if\(tlPlay\) tlStop\(\);/.test(fnSource('openExport')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('stageGo')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('seqStart')), 'opening Export stops the timeline; the stage and sequence take over from it');
+  ok(/if\(TL_OVER\.length && drawTlOver\(ph, now\)\)\{ drawFlyerOverlay\(ph\); return; \}/.test(fnSource('draw')) && /tlOverScenes\(\)\)\)\) return;/.test(fnSource('draw')), 'draw() lays the blended lanes over the picture, once their shaders are ready');
+  const tov = fnSource('drawTlOver'), dst = fnSource('drawStack');
+  ok(/if\(TL_BLANK\)\{[^\n]*\}\s*else if\(xfade\) drawXfade\(ph, now\);\s*else drawStack\(ph, now\);/.test(tov) && /drawStack\(o\.ph, now, \{fb: base\.fb, tex: base\.tex, blend: o\.blend, op: o\.op\}\)/.test(tov) && /tlFBs\[\(i \+ 1\) % 2\]/.test(tov), 'the picture under the lanes (black in a gap) is drawn first, then each lane over it, in turn');
+  ok(/let base = over \? over\.tex : null;/.test(dst) && /Object\.assign\(\{\}, L, \{opacity: \(\+L\.opacity\)\*over\.op\}, k === 0 \? \{blend: over\.blend\} : null\)/.test(dst) && /compositeLayer\(CL, base, k === 0 && !over,/.test(dst) && /if\(!over && !layered\(\)\)/.test(dst), 'a lane\'s clip blends its bottom layer with the lane\'s mode, every layer at the clip\'s opacity');
+  ok(/tlSetLane\(\+el\.dataset\.track, \+el\.value\); if\(tlPlay\) tlShow\(tlHead\);/.test(fnSource('tlRender')) && /\$\{tr \? `<select data-track/.test(fnSource('tlRender')), 'each lane above V1 has its blend mode beside it');
   ok(/histRecord\(\);\s*tlEdited\(\);/.test(fnSource('saveHash')), 'every saved change to the look reaches the timeline');
   ok(/<div id="stage">[\s\S]*<\/div>\s*<div id="tlDock" hidden tabindex="-1" aria-label="Timeline"><\/div>\s*<div id="transport">/.test(html) && /<button id="tlBtn"[^>]*>Timeline<\/button>/.test(html), 'the timeline docks under the picture, above the transport, opened from its button');
   const rd = fnSource('tlRender'), pd = fnSource('tlPointerDown');
   ok(/<b>\$\{esc\(sel\.name\)\}<\/b>/.test(rd) && /<span class="tlBlkN">\$\{esc\(c\.name\)\}<\/span>/.test(rd) && /title="\$\{esc\(c\.name\)\}/.test(rd) && /from \$\{esc\(z\.out\.name\)\} to \$\{esc\(z\.inc\.name\)\}/.test(rd), 'clip names are escaped everywhere they show');
-  ok(/const track = TL_TRACKS - 1 - k;/.test(rd) && /<div>V\$\{TL_TRACKS - k\}<\/div>/.test(rd), 'the top lane is drawn at the top');
+  ok(/const track = TL_TRACKS - 1 - k;/.test(rd) && /const tr = TL_TRACKS - 1 - k; return `<div><b>V\$\{tr \+ 1\}<\/b>/.test(rd), 'the top lane is drawn at the top');
   ok(/tlMove\(c, s, o\.track - Math\.round\(\(ev\.clientY - y0\)\/TL_LANE_H\)\)/.test(pd) && /tlTrim\(c, 'l'/.test(pd) && /tlTrim\(c, 'r', snap \? tlSnap\(t, tg\.concat\(tlLoopMarks\(c,/.test(pd), 'dragging moves a clip in time and between lanes, and its ends trim it (the end snapping to loop ends too)');
   ok(/const dt = \(ev\.clientX - x0\)\/pps, snap = SETTINGS\.tlSnap && !ev\.altKey/.test(pd) && /if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\); \}/.test(pd), 'snapping can be turned off or skipped with Alt; a drag saves when it ends');
   ok(/if\(!blk\)\{\s*tlSeek\(tAt\(e\)\);\s*cv\.onpointermove = ev=>tlSeek\(tAt\(ev\)\);/.test(pd), 'clicking or dragging on the ruler or an empty lane moves the playhead');
