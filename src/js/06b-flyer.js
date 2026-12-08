@@ -1692,7 +1692,7 @@ const FLYER_LOOKS = [
     {vis:'ferrofluid', preset:0, blend:0, key:0, p:{rings:12, spikeH:.55, sharp:2, spread:.85, hVar:.15, kick:.8, beats:8, kickDecay:7, grow:.2, spin:0,
       tint:.04, reflect:.7, rim:.9, envPos:.1, envBright:1.4, strips:4, envSpin:1}, pal:['#05010a', '#3a0ca3', '#f72585', '#4cc9f0', '#ffffff'], g:{zoom:.85, elev:.15}}]},
   {name:'Cartoon mayhem', layout:'toon', loop:8, layers:[   // pixel-sorted streaks: tiles in long vertical runs, sliced by a glitch split
-    {vis:'tiles', preset:0, blend:0, key:0, p:{cells:40, empty:.05, glowFrac:.3, flips:96, runLen:8, ringShare:0, glow:.6, haze:.2, rough:.2},
+    {vis:'tiles', preset:0, blend:0, key:0, p:{cells:40, empty:.05, glowFrac:.2, flips:96, runLen:8, ringShare:0, outer:.5, inner:.05, dot:0, glow:.3, haze:.2, rough:.2},
       pal:['#ff2bd6', '#7a1cff', '#1a0628', '#00e5ff', '#d7ff1f', '#ff5a1f', '#ff2b6a'], g:{stopSoft:.1}},
     {vis:'fxRgb', preset:2, blend:0, key:0, p:{slices:.5, sliceRows:60}}]},
 ];
