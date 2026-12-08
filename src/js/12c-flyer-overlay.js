@@ -121,7 +121,7 @@ function applyFlyerLook(i){
   const look = FLYER_LOOKS[i]; if(!look) return;
   const list = look.layers.map(flyerLayer);
   list[0].st.g.loop = look.loop;
-  FLYER.look = i; FLYER.layout = look.layout; FLYER.on = true;
+  FLYER.look = i; FLYER.layout = look.layout; FLYER.on = true; FLYER.show = {};   // a look brings its own banner / badge / tagline defaults
   CUR_SCENE = -1;
   setLayers(list, 0);
   flyerChanged();
@@ -134,18 +134,24 @@ function buildFlyerSection(){
     <div class="hint">Animated show flyers: your line-up set as moving type over a looping visual. Pick a look to load its visual and type together, or change only the type below. Set the poster shape with the aspect menu (4:5 feed post, 9:16 story, 1:1), then <b>Export…</b> for MP4 or GIF, or <b>PNG</b> for a still.</div>
     <div class="flyerLooks">${FLYER_LOOKS.map((l, i)=>`<button data-look="${i}" class="${i === FLYER.look && FLYER.layout === l.layout ? 'on' : ''}">${String(i + 1).padStart(2, '0')} ${esc(l.name)}</button>`).join('')}</div>
     <div class="erow"><label for="flLayout">Type</label><select id="flLayout">${Object.entries(FLYER_LAYOUTS).map(([k, L])=>`<option value="${k}" ${k === FLYER.layout ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}</select></div>
+    <div class="erow"><label for="flArrange">Text layout</label><select id="flArrange" title="Where the type sits; each adapts to tall, square and wide frames">${Object.entries(FLYER_ARRANGE).map(([k, a])=>`<option value="${k}" ${k === FLYER.arrange ? 'selected' : ''} title="${esc(a.hint)}">${esc(a.name)}</option>`).join('')}</select></div>
+    <div class="hint" id="flArrangeHint">${esc((FLYER_ARRANGE[FLYER.arrange] || FLYER_ARRANGE.stack).hint)}</div>
     <div class="erow"><label for="flEnergy">Energy</label><select id="flEnergy" title="How hard the type hits the beat, in every look">${FLYER_ENERGY.map(([n], i)=>`<option value="${i}" ${i === FLYER.energy ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     <label class="flyerOn"><input type="checkbox" id="flOn" ${FLYER.on ? 'checked' : ''}> Show the flyer text</label>`;
   sec.querySelectorAll('[data-look]').forEach(b => b.onclick = ()=>applyFlyerLook(+b.dataset.look));
   sec.querySelector('#flLayout').onchange = e=>{ FLYER.layout = e.target.value; FLYER.on = true; flyerChanged(); buildPanel(); };
   sec.querySelector('#flOn').onchange = e=>{ FLYER.on = e.target.checked; flyerChanged(); };
+  sec.querySelector('#flArrange').onchange = e=>{ FLYER.arrange = e.target.value; sec.querySelector('#flArrangeHint').textContent = FLYER_ARRANGE[FLYER.arrange].hint; flyerChanged(); };
   sec.querySelector('#flEnergy').onchange = e=>{ FLYER.energy = +e.target.value; flyerChanged(); };
   const det = section('Show details', true);
-  det.innerHTML = FLYER_FIELDS.map(([k, label, kind])=>`<div class="flyerField"><label for="fl_${k}">${esc(label)}</label>${kind === 'area'
+  const shows = flyerShows(FLYER, FLYER_LAYOUTS[FLYER.layout]), extra = new Set(FLYER_EXTRAS.map(e => e[0]));
+  det.innerHTML = FLYER_FIELDS.map(([k, label, kind])=>`<div class="flyerField"><label for="fl_${k}">${esc(label)}</label>${extra.has(k)
+    ? `<label class="flyerShow" title="Show the ${esc(label.toLowerCase())} on this flyer"><input type="checkbox" data-show="${k}" ${shows[k] ? 'checked' : ''}> show</label>` : ''}${kind === 'area'
     ? `<textarea id="fl_${k}" rows="3" spellcheck="false">${esc(FLYER.fields[k] || '')}</textarea>`
     : `<input type="text" id="fl_${k}" value="${esc(FLYER.fields[k] || '')}" spellcheck="false">`}</div>`).join('') +
     `<div class="btns"><button id="flReset" title="Back to the details this flyer shipped with">Reset details</button></div>`;
   for(const [k] of FLYER_FIELDS){ const el = det.querySelector('#fl_' + k); el.oninput = ()=>{ FLYER.fields[k] = el.value; flyerChanged(); }; }
+  det.querySelectorAll('[data-show]').forEach(c => c.onchange = ()=>{ FLYER.show[c.dataset.show] = c.checked; flyerChanged(); });
   det.querySelector('#flReset').onclick = b => confirmDelete(b.currentTarget, ()=>{ FLYER.fields = Object.assign({}, FLYER_DEFAULT); flyerChanged(); buildPanel(); });
   buildFlyerImages();
 }
