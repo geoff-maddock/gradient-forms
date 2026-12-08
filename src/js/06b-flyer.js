@@ -29,7 +29,8 @@ const FLYER_FIELDS = [
   ['tagline','Tagline (Signal corruption)'], ['banner','Banner (Birthday blast)'], ['badge','Badge (Birthday blast)'],
 ];
 // fonts the layouts use: all are in the page's Google Fonts link, with system fallbacks
-const FLYER_FONTS = {'Rubik Mono One':'400', 'Space Grotesk':'700', 'Bungee':'400', 'Archivo Black':'400', 'Anton':'400', 'Press Start 2P':'400'};
+const FLYER_FONTS = {'Rubik Mono One':'400', 'Space Grotesk':'700', 'Bungee':'400', 'Archivo Black':'400', 'Anton':'400', 'Press Start 2P':'400',
+  'Bebas Neue':'400', 'Monoton':'400', 'Orbitron':'900', 'Playfair Display':'900'};
 const FLYER_MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace';
 
 const TAU = Math.PI*2;
@@ -82,6 +83,23 @@ function fscan(ctx, W, H, s, p, alpha){
   const g = ctx.createLinearGradient(0, by - 60*s, 0, by + 60*s);
   g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, 'rgba(255,255,255,.06)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, by - 60*s, W, 120*s);
+}
+/* the beat: every look hits on whole beats per loop. Energy (the Flyer tab's Calm / Normal / Hype) scales how hard */
+const FLYER_ENERGY = [['Calm', .45], ['Normal', 1], ['Hype', 1.8]];
+let FLY_E = 1;   // set by drawFlyer for each frame
+// 1 on each of n beats per loop, falling away before the next (times the energy)
+const fkick = (p, n, pow) => FLY_E*Math.pow(1 - ffract(n*p), pow || 3);
+// draw something scaled by k about (x, y)
+function fpunch(ctx, x, y, k, draw){ ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y); draw(); ctx.restore(); }
+/* rows stacked top to bottom between y0 and y1: build(k) returns rows [{h, draw(yCentre)}] at size k (1 = full size);
+   if they don't fit, they're built again smaller, and spare room goes between them (up to gapMax) */
+function fstack(build, y0, y1, gapMax){
+  let rows = build(1);
+  const room = y1 - y0, sum = rs => rs.reduce((t, r)=>t + r.h, 0);
+  if(sum(rows) > room) rows = build(room/sum(rows));
+  const tot = sum(rows), gap = rows.length > 1 ? fclamp((room - tot)/(rows.length - 1), 0, gapMax) : 0;
+  let y = (y0 + y1)/2 - (tot + gap*(rows.length - 1))/2;
+  for(const r of rows){ r.draw(y + r.h/2); y += r.h + gap; }
 }
 function fshade(ctx, W, H, y0, y1, a0, a1, rgb){
   const g = ctx.createLinearGradient(0, y0, 0, y1);
@@ -178,7 +196,7 @@ function flyerSignal(ctx, W, H, p, f, A){
     ctx.fillStyle = col; ctx.globalAlpha = .85; ctx.fillRect(x, H*fy, bw, h*s); ctx.globalAlpha = 1;
   });
   ftext(ctx, up(f.presenter), cx, H*.06, {fam:'Space Grotesk', size:34*s, color:'#00ffe0', maxW:mw, track:.28});
-  ftext(ctx, up(f.date), cx, H*.135, {fam:'Rubik Mono One', size:58*s, color:'#ff2d95', maxW:mw, track:.04});
+  fpunch(ctx, cx, H*.135, 1 + .06*fkick(p, 8), ()=>ftext(ctx, up(f.date), cx, H*.135, {fam:'Rubik Mono One', size:58*s, color:'#ff2d95', maxW:mw, track:.04}));
   // headliners: three offset colour passes, sliced sideways during glitch bursts
   const heads = flyerHeads(f), seg = fseg(p, 32);
   const geo = heads.map((hd, i)=>{
@@ -189,7 +207,8 @@ function flyerSignal(ctx, W, H, p, f, A){
   heads.forEach((hd, i)=>{
     const y = ys[i], name = up(hd.name), logo = A.logo(i), photo = A.photo(i), g = geo[i].g;
     const size = ffit(ctx, name, 'Rubik Mono One', 150*s, g.nw*.92);
-    const burst = fhash(seg, 3 + i) > .72, jit = (3 + 3*fwave(p, 6, i*.37))*s, dx = jit + (burst ? 16*s*fhash(seg, 9 + i) : 0);
+    const hit = fkick(p - i/16, 8), burst = fhash(seg, 3 + i) > .72, jit = (3 + 3*fwave(p, 6, i*.37) + 9*hit)*s, dx = jit + (burst ? 16*s*fhash(seg, 9 + i) : 0);   // headliners take alternate half-beats
+    ctx.save(); ctx.translate(g.nx, y); ctx.scale(1 + .05*hit, 1 + .05*hit); ctx.translate(-g.nx, -y);
     const sliced = (draw, top, hgt)=>{
       if(!burst){ draw(0); return; }
       const n = 5, hh = hgt/n;
@@ -222,6 +241,7 @@ function flyerSignal(ctx, W, H, p, f, A){
       ctx.fillStyle = 'rgba(0,0,0,.75)'; ctx.fillRect(g.nx - tw/2 - 14*s, ty - ts*.75, tw + 28*s, ts*1.5);
       ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(hd.tag), g.nx, ty);
     }
+    ctx.restore();
   });
   ftext(ctx, 'W/ ' + up(f.support), cx, H*.635, {fam:'Space Grotesk', size:40*s, color:'#ffffff', maxW:mw, track:.12});
   ftext(ctx, up(f.extra), cx, H*.675, {fam:'Space Grotesk', size:26*s, color:'#00ffe0', maxW:mw, track:.3});
@@ -256,7 +276,7 @@ function flyerHypno(ctx, W, H, p, f, A){
   heads.forEach((hd, i)=>{
     const y = ys[i], name = up(hd.name), logo = A.logo(i), photo = A.photo(i), g = geo[i].g;
     const size = ffit(ctx, name, 'Bungee', 120*s, g.nw*.78), w = ctx.measureText(name).width;
-    const ang = .045*fwave(p, 2, i*.25), sc = 1 + .035*fwave(p, 4, i*.5);
+    const ang = .045*fwave(p, 2, i*.25), sc = 1 + .035*fwave(p, 4, i*.5) + .07*fkick(p - i/16, 8);   // wobble, and pop on alternate half-beats
     const b = geo[i].b, lw = (b ? b.w : w) + 70*s, lh = geo[i].lh;
     ctx.save(); ctx.translate(g.nx, y); ctx.rotate(ang); ctx.scale(sc, sc);
     ctx.fillStyle = i % 2 ? '#5fffc8' : '#ff4fa3'; frrect(ctx, -lw/2 + 14*s, -lh/2 + 14*s, lw, lh, 18*s); ctx.fill();
@@ -282,7 +302,7 @@ function flyerHypno(ctx, W, H, p, f, A){
     }
   });
   // support on a mint label, tilted the other way
-  ctx.save(); ctx.translate(cx, H*.635); ctx.rotate(-.03*fwave(p, 2, .5));
+  ctx.save(); ctx.translate(cx, H*.635); ctx.rotate(-.03*fwave(p, 2, .5)); { const k = 1 + .05*fkick(p - .25/8, 8); ctx.scale(k, k); }
   const ss = ffit(ctx, '+ ' + up(f.support), 'Archivo Black', 40*s, mw*.86, .04), sw = ctx.measureText('+ ' + up(f.support)).width;
   ctx.fillStyle = '#5fffc8'; frrect(ctx, -sw/2 - 24*s, -ss*.85, sw + 48*s, ss*1.7, 10*s); ctx.fill(); ctx.lineWidth = 4*s; ctx.strokeStyle = '#0a0a0a'; ctx.stroke();
   ctx.fillStyle = '#0a0a0a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+ ' + up(f.support), 0, 0);
@@ -323,6 +343,13 @@ function fbounce(ctx, text, cx, y, size, p, depth, k){
 function flyerBlast(ctx, W, H, p, f, A){
   A = A || FLYER_NO_ASSETS;
   const s = Math.min(W, H*.8)/1000, cx = W/2, mw = Math.min(W*.9, 940*s), heads = flyerHeads(f);
+  // confetti tumbling down: each piece falls one or two screens per loop
+  for(let i = 0; i < 26; i++){
+    const k = 1 + (i % 2), t = ffract(k*p + fhash(i, 21)), x = fhash(i, 22)*W + 24*s*fwave(p, 2*k, fhash(i, 23)), y = -40*s + t*(H + 80*s);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(TAU*(2*k*p + fhash(i, 24))); ctx.scale(1, fwave(p, 3*k, fhash(i, 25)));
+    ctx.fillStyle = ['#ff2e63', '#fff3a0', '#ffffff', '#00c2ff', '#3b0d00'][i % 5]; ctx.fillRect(-9*s, -5*s, 18*s, 10*s);
+    ctx.restore();
+  }
   // sparkles
   for(let i = 0; i < 16; i++){
     const x = fhash(i, 1)*W, y = H*(.04 + .9*fhash(i, 2)), tw = Math.pow(Math.max(0, fwave(p, 1 + (i % 3), fhash(i, 3))), 2);
@@ -344,7 +371,7 @@ function flyerBlast(ctx, W, H, p, f, A){
   ctx.fillStyle = '#fff3a0'; frrect(ctx, cx - pw/2 - 20*s, H*.165 - ps*.8, pw + 40*s, ps*1.6, ps*.8); ctx.fill();
   ctx.fillStyle = '#3b0d00'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(f.presenter), cx, H*.165);
   // spinning badge
-  const [big, ...rest] = String(f.badge || '').trim().split(/\s+/), bx = W - Math.min(W*.15, 150*s), byy = H*.22, br = 80*s;
+  const [big, ...rest] = String(f.badge || '').trim().split(/\s+/), bx = W - Math.min(W*.15, 150*s), byy = H*.22, br = 80*s*(1 + .08*fkick(p, 8));
   if(big){
     ctx.save(); ctx.translate(bx, byy);
     ctx.fillStyle = '#ff2e63'; fstar(ctx, 0, 0, br*.78, br, 18, TAU*p); ctx.fill();
@@ -467,7 +494,7 @@ function flyerTerminal(ctx, W, H, p, f, A){
   // EQ bars: sums of whole-cycle waves
   const n = 32, bx = x0, bw = mw/n, base = H - m - 40*s, eh = Math.min(H*.12, (base - ty - 40*s));
   for(let i = 0; i < n; i++){
-    const v = fclamp(.45 + .28*fwave(p, 4, i*.13) + .2*fwave(p, 7, i*.37) + .12*fwave(p, 11, i*.71), .05, 1), h = v*eh;
+    const v = fclamp(.4 + .28*fwave(p, 4, i*.13) + .2*fwave(p, 7, i*.37) + .12*fwave(p, 11, i*.71) + .2*fkick(p, 8)*(1 - Math.abs(i/(n - 1) - .5)), .05, 1), h = v*eh;   // the middle jumps highest on the beat
     const g = ctx.createLinearGradient(0, base, 0, base - eh); g.addColorStop(0, green); g.addColorStop(.7, '#c6ff00'); g.addColorStop(1, amber);
     ctx.fillStyle = g;
     for(let y = 0; y < h; y += 10*s) ctx.fillRect(bx + i*bw + bw*.12, base - y - 7*s, bw*.76, 7*s);
@@ -491,7 +518,7 @@ function flyerIllustrated(ctx, W, H, p, f, A){
   if(stack() > H*.95){ ah = Math.max(ah*.6, ah - (stack() - H*.95)); aw = ah*ar; }   // short frames give up some art
   gap += fclamp((H*.86 - stack())/((bh ? 1 : 0) + 2.1), 0, 70*s);   // tall frames breathe
   let y = (H - stack())/2;
-  const kick = Math.pow(1 - ffract(8*p), 3), seg = fseg(p, 32), burst = fhash(seg, 41) > .76;
+  const kick = fkick(p, 8), seg = fseg(p, 32), burst = fhash(seg, 41) > .76;
   // banner ribbon
   if(banner){
     const bs = ffit(ctx, banner, 'Bungee', 46*s, mw*.8, .02), bw = ctx.measureText(banner).width + 70*s;
@@ -544,17 +571,403 @@ function flyerIllustrated(ctx, W, H, p, f, A){
   ctx.restore();
 }
 
+/* ---- 06 Departure board: a split-flap board. It holds for the first half of the loop (a still at phase 0 is
+   complete), then row after row clatters through the alphabet and settles again ---- */
+const FLAP_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+// one row of flap tiles, tw wide each; the row flips from phase t0, each tile settling a little after the last
+function flapRow(ctx, t, cx, y, tw, p, t0, color, salt){
+  const ch = [...t], th = tw*1.45, gap = Math.max(1, tw*.08);
+  let x = cx - ch.length*tw/2;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = ffont('Bebas Neue', th*.8); ftrack(ctx, 0);
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, th*.03); ctx.strokeStyle = '#000000';
+  ch.forEach((c, i)=>{
+    const q = (p - t0)*200, flip = p >= t0 && p < t0 + .05 + i*.004 && c !== ' ';
+    const shown = flip ? FLAP_CHARS[Math.floor(fhash(Math.floor(q)*17 + i, salt + 5)*FLAP_CHARS.length)] : c;
+    const yy = y + (flip ? (fhash(Math.floor(q)*7 + i, salt + 9) - .5)*th*.06*FLY_E : 0);   // a flipping tile rattles (harder with more energy)
+    ctx.fillStyle = '#1b1b1b'; frrect(ctx, x + gap/2, yy - th/2, tw - gap, th, tw*.1); ctx.fill();
+    ctx.fillStyle = '#242424'; ctx.fillRect(x + gap/2 + tw*.06, yy - th/2 + tw*.06, tw - gap - tw*.12, th/2 - tw*.06);
+    ctx.strokeText(shown, x + tw/2, yy + th*.04);   // letter by letter: the outline also lets the checks read the row
+    ctx.fillStyle = color; ctx.fillText(shown, x + tw/2, yy + th*.04);
+    ctx.fillStyle = '#000000'; ctx.fillRect(x + gap/2, yy - Math.max(.5, th*.012), tw - gap, Math.max(1, th*.024));   // the split
+    if(flip){ const k = ffract(q); ctx.fillStyle = `rgba(0,0,0,${(.6*(1 - k)).toFixed(3)})`; ctx.fillRect(x + gap/2, yy - th/2, tw - gap, th/2*(1 - k)); }   // the falling flap
+    x += tw;
+  });
+}
+function flyerFlap(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
+  const s = Math.min(W, H*.8)/1000, cx = W/2, m = Math.max(18*s, Math.min(W, H)*.035), mw = Math.min(W - 2*m - 48*s, 980*s), heads = flyerHeads(f);
+  const amber = '#ffb000', cream = '#fff4dc';
+  ctx.fillStyle = 'rgba(10,10,10,.86)'; frrect(ctx, m, m, W - 2*m, H - 2*m, 22*s); ctx.fill();
+  ctx.lineWidth = 3*s; ctx.strokeStyle = '#333333'; ctx.stroke();
+  ctx.fillStyle = '#3a3a3a';
+  for(const [bx, by] of [[m + 18*s, m + 18*s], [W - m - 18*s, m + 18*s], [m + 18*s, H - m - 18*s], [W - m - 18*s, H - m - 18*s]]){ ctx.beginPath(); ctx.arc(bx, by, 6*s, 0, TAU); ctx.fill(); }
+  fstack(k => {
+    const rows = []; let r = 0;
+    const flap = (text, size, color, maxW, x) => { const rr = r++, t = up(text), tw = Math.min(size*k, (maxW || mw)/Math.max(1, [...t].length));
+      return {h: tw*1.45, draw: y => flapRow(ctx, t, x || cx, y, tw, p, .5 + rr*.025, color, rr)}; };
+    const label = t => ({h: 30*s*k, draw: y => ftext(ctx, t, cx - mw/2, y, {fam:'Space Grotesk', size:17*s*k, color:amber, align:'left', track:.3, maxW:mw})});
+    rows.push({h: 46*s*k, draw: y => {
+      ftext(ctx, up(f.presenter), cx, y, {fam:'Space Grotesk', size:26*s*k, color:amber, maxW:mw*.86, track:.25});
+      if(fseg(p, 16) % 2 === 0){ ctx.fillStyle = amber; ctx.beginPath(); ctx.arc(cx + mw/2 - 8*s, y, 7*s*k, 0, TAU); ctx.fill(); }   // the status light blinks
+    }});
+    rows.push(label('NOW BOARDING'));
+    heads.forEach((hd, i)=>{
+      const g = fhead(A, i, cx, mw, Math.min(160*s, H*.12)*k, 24*s, 'right'), logo = A.logo(i), photo = A.photo(i), t0 = .5 + r*.025;   // the name row's flip
+      const name = flap(hd.name, 96*s, cream, g.nw, g.nx), tag = hd.tag ? flap(hd.tag, 30*s, amber, g.nw*.9, g.nx) : null;
+      const b = logo ? flogoBox(A, logo, g.nw*.92, Math.min(name.h*1.4, H*.13)) : null, mainH = b ? b.h : name.h, block = mainH + (tag ? tag.h + 10*s*k : 0);
+      rows.push({h: Math.max(block, g.ph) + 12*s*k, draw: y => {
+        const top = y - block/2;
+        if(b){   // the logo flips over with its row
+          const q = (p - t0)/.08, sy = q >= 0 && q < 1 ? Math.max(.06, Math.abs(Math.cos(TAU*q))) : 1, ly = top + b.h/2;
+          ctx.save(); ctx.translate(g.nx, ly); ctx.scale(1, sy);
+          ctx.fillStyle = '#1b1b1b'; frrect(ctx, -b.w/2 - 14*s, -b.h/2 - 8*s, b.w + 28*s, b.h + 16*s, 10*s); ctx.fill();
+          ctx.drawImage(logo, -b.w/2, -b.h/2, b.w, b.h); ctx.restore();
+        } else name.draw(top + name.h/2);
+        if(tag) tag.draw(top + mainH + 10*s*k + tag.h/2);
+        if(photo){
+          const pw = g.pw, ph = g.ph, x0 = g.px - pw/2, y0 = y - ph/2, img = fduo(A, photo, ['#0d0d0d', '#5a3a00', '#ffb000', '#fff4dc'], 160, 160*ph/pw);
+          ctx.fillStyle = '#1b1b1b'; ctx.fillRect(x0 - 6*s, y0 - 6*s, pw + 12*s, ph + 12*s);
+          if(img) ctx.drawImage(img, x0, y0, pw, ph); else fcover(ctx, photo, x0, y0, pw, ph);
+          ctx.fillStyle = '#000000'; ctx.fillRect(x0, y0 + ph/2 - s, pw, 2*s);
+        }
+      }});
+    });
+    rows.push(label('WITH'), flap(f.support, 38*s, cream));
+    rows.push({h: 34*s*k, draw: y => ftext(ctx, up(f.extra), cx, y, {fam:'Space Grotesk', size:20*s*k, color:cream, maxW:mw, track:.12})});
+    rows.push(label('WHEN · WHERE'), flap(f.date, 62*s, amber), flap(f.venue, 42*s, cream), flap(f.times, 30*s, cream), flap(f.details, 30*s, cream));
+    rows.push(label('TICKETS'), flap(f.tickets, 34*s, amber));
+    return rows;
+  }, m + 26*s, H - m - 26*s, 26*s);
+}
+
+/* ---- 07 Strobe slam: black-and-white type filling the width; on every beat one line (each headliner, the date,
+   the venue in turn) slams in inverted, with a shake. Flashes stay small and soft ---- */
+function flyerSlam(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
+  const s = Math.min(W, H*.8)/1000, cx = W/2, mw = Math.min(W*.9, 1000*s), heads = flyerHeads(f), red = '#ff1f3d';
+  const B = 16, beat = fseg(p, B), k = fkick(p, B, 4), targets = heads.map((h, i)=>'h' + i).concat(['date', 'venue']), hit = targets[beat % targets.length];
+  const shake = (fhash(beat, 61) - .5)*18*s*k;
+  ctx.fillStyle = 'rgba(0,0,0,.56)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = red; ctx.globalAlpha = .9; ctx.fillRect(0, H*(.08 + .84*fhash(beat, 63)), W, (4 + 10*k)*s); ctx.globalAlpha = 1;   // a cut bar that jumps each beat
+  if(beat % 4 === 0){ ctx.fillStyle = `rgba(255,255,255,${(.1*Math.min(1, k)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }   // a soft lift on the bar's downbeat
+  const fillSize = (t, fam, w, max) => { ctx.font = ffont(fam, 100); ftrack(ctx, 0); return Math.min(max, 100*w/Math.max(1, ctx.measureText(t).width)); };
+  // a line of type at size; when it's the hit, it scales up, shakes and turns black on a solid block
+  const line = (t, x, y, size, fam, color, on) => {
+    const sc = on ? 1 + .12*k : 1;
+    ctx.save(); ctx.translate(x + (on ? shake : 0), y); ctx.scale(sc, sc);
+    ctx.font = ffont(fam, size); ftrack(ctx, 0); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if(on){ const w = ctx.measureText(t).width; ctx.fillStyle = color; ctx.fillRect(-w/2 - 14*s, -size*.52, w + 28*s, size*1.04); }
+    ctx.fillStyle = on ? '#000000' : color; ctx.fillText(t, 0, size*.05);
+    ctx.restore();
+  };
+  fstack(kk => {
+    const rows = [];
+    rows.push({h: 50*s*kk, draw: y => { ftext(ctx, up(f.presenter), cx, y - 6*s, {fam:'Space Grotesk', size:26*s*kk, color:'#ffffff', maxW:mw, track:.3}); ctx.fillStyle = red; ctx.fillRect(cx - 60*s, y + 16*s*kk, 120*s, 5*s); }});
+    heads.forEach((hd, i)=>{
+      const g = fhead(A, i, cx, mw, Math.min(220*s, H*.17)*kk, 28*s), logo = A.logo(i), photo = A.photo(i), name = up(hd.name), on = hit === 'h' + i;
+      const size = fillSize(name, 'Anton', g.nw*.94, H*.15*kk), b = logo ? flogoBox(A, logo, g.nw*.94, Math.min(size*1.2, H*.15)*kk) : null, mainH = b ? b.h : size*1.1, tagH = hd.tag ? 40*s*kk : 0;
+      rows.push({h: Math.max(mainH + tagH, g.ph) + 10*s*kk, draw: y => {
+        const top = y - (mainH + tagH)/2, my = top + mainH/2;
+        if(photo){
+          const pw = g.pw, ph = g.ph, sx = shake*(on ? 1 : .3), x0 = g.px - pw/2 + sx, y0 = y - ph/2, img = fduo(A, photo, ['#000000', '#000000', '#ffffff'], 200, 200*ph/pw);
+          if(img) ctx.drawImage(img, x0, y0, pw, ph); else fcover(ctx, photo, x0, y0, pw, ph);
+          ctx.lineWidth = 5*s; ctx.strokeStyle = on ? '#ffffff' : red; ctx.strokeRect(x0, y0, pw, ph);
+        }
+        if(b){
+          const sc = on ? 1 + .12*k : 1;
+          ctx.save(); ctx.translate(g.nx + (on ? shake : 0), my); ctx.scale(sc, sc);
+          if(on){ ctx.fillStyle = '#ffffff'; ctx.fillRect(-b.w/2 - 14*s, -b.h/2 - 8*s, b.w + 28*s, b.h + 16*s); }
+          const t = on ? ftint(A, logo, '#000000') : null; ctx.drawImage(t || logo, -b.w/2, -b.h/2, b.w, b.h);
+          ctx.restore();
+        } else line(name, g.nx, my, size, 'Anton', '#ffffff', on);
+        if(hd.tag){
+          const ty = top + mainH + tagH/2, ts = ffit(ctx, up(hd.tag), 'Space Grotesk', 24*s*kk, g.nw*.8, .25), tw = ctx.measureText(up(hd.tag)).width;
+          ctx.fillStyle = red; ctx.fillRect(g.nx - tw/2 - 12*s, ty - ts*.75, tw + 24*s, ts*1.5);
+          ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(hd.tag), g.nx, ty);
+        }
+      }});
+    });
+    const sup = '+ ' + up(f.support), ss = fillSize(sup, 'Anton', mw*.8, 60*s*kk);
+    rows.push({h: ss*1.15, draw: y => line(sup, cx, y, ss, 'Anton', '#ffffff', false)});
+    rows.push({h: 32*s*kk, draw: y => ftext(ctx, up(f.extra), cx, y, {fam:'Space Grotesk', size:22*s*kk, color:'#ffffff', maxW:mw, track:.2})});
+    const ds = fillSize(up(f.date), 'Bebas Neue', mw, 170*s*kk), vs = fillSize(up(f.venue), 'Anton', mw*.86, 72*s*kk);
+    rows.push({h: ds*1.02, draw: y => line(up(f.date), cx, y, ds, 'Bebas Neue', red, hit === 'date')});
+    rows.push({h: vs*1.15, draw: y => line(up(f.venue), cx, y, vs, 'Anton', '#ffffff', hit === 'venue')});
+    rows.push({h: 36*s*kk, draw: y => ftext(ctx, up(f.times) + '  /  ' + up(f.details), cx, y, {fam:'Space Grotesk', size:24*s*kk, color:'#ffffff', maxW:mw, track:.1})});
+    rows.push({h: 64*s*kk, draw: y => {
+      const ts = ffit(ctx, up(f.tickets), 'Archivo Black', 30*s*kk, mw*.8, .08), tw = ctx.measureText(up(f.tickets)).width + 48*s;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(cx - tw/2, y - ts*1.05, tw, ts*2.1);
+      ctx.fillStyle = '#000000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(f.tickets), cx, y + ts*.05);
+    }});
+    return rows;
+  }, H*.04, H*.96, 30*s);
+}
+
+/* ---- 08 Liquid chrome: Y2K chrome lettering rippling letter by letter under a sweep of light, with rising bubbles
+   and twinkling sparkles ---- */
+// letters on a travelling wave (whole cycles per loop), chrome-filled with a light band crossing them
+function fchrome(ctx, text, cx, y, size, p, fam, amp, salt){
+  const ch = [...text]; ctx.font = ffont(fam, size); ftrack(ctx, size*.02);
+  const ws = ch.map(c => ctx.measureText(c).width), total = ws.reduce((a, b)=>a + b, 0), x0 = cx - total/2;
+  const g = ctx.createLinearGradient(0, y - size*.6, 0, y + size*.6);
+  [[0, '#ffffff'], [.32, '#b8ccff'], [.48, '#26336b'], [.53, '#eef3ff'], [.78, '#8ea4dc'], [1, '#ffffff']].forEach(([o, c])=>g.addColorStop(o, c));
+  const bx = x0 - total*.3 + ffract(2*p + salt*.17)*total*1.6, sh = ctx.createLinearGradient(bx - size, 0, bx + size, 0);
+  sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(.5, 'rgba(255,255,255,.85)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = size*.1; ctx.strokeStyle = '#0b1030';
+  let x = x0;
+  ch.forEach((c, i)=>{
+    const yy = y + amp*size*fwave(p, 2, -i*.07 + salt*.31);
+    ctx.strokeText(c, x, yy); ctx.fillStyle = g; ctx.fillText(c, x, yy); ctx.fillStyle = sh; ctx.fillText(c, x, yy);
+    x += ws[i];
+  });
+}
+function flyerChrome(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
+  const s = Math.min(W, H*.8)/1000, cx = W/2, mw = Math.min(W*.9, 960*s), heads = flyerHeads(f), pink = '#ff6ad5', amp = .06*(.5 + .5*FLY_E);
+  fshade(ctx, W, H, 0, H, .25, .45, '8,10,40');
+  for(let i = 0; i < 14; i++){   // bubbles rising one or two screens per loop
+    const k = 1 + (i % 2), t = ffract(k*p + fhash(i, 71)), r = (14 + 30*fhash(i, 72))*s, x = fhash(i, 73)*W + 18*s*fwave(p, 2, fhash(i, 74)), y = H + r - t*(H + 2*r);
+    ctx.lineWidth = 2*s; ctx.strokeStyle = 'rgba(220,235,255,.35)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(x - r*.35, y - r*.35, r*.18, 0, TAU); ctx.fill();
+  }
+  for(let i = 0; i < 12; i++){   // sparkles twinkling on and off
+    const tw = Math.pow(Math.max(0, fwave(p, 1 + (i % 3), fhash(i, 75))), 3); if(tw < .02) continue;
+    ctx.fillStyle = i % 2 ? '#ffffff' : '#cfe0ff'; ctx.globalAlpha = tw; fstar(ctx, fhash(i, 76)*W, H*(.03 + .94*fhash(i, 77)), 3*s*tw, 30*s*tw, 4, TAU*p*(i % 2 ? 1 : -1)); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const kick = fkick(p, 8);
+  fstack(k => {
+    const rows = [];
+    rows.push({h: 48*s*k, draw: y => { ctx.shadowColor = 'rgba(120,160,255,.9)'; ctx.shadowBlur = 14*s; ftext(ctx, up(f.presenter), cx, y, {fam:'Space Grotesk', size:26*s*k, color:'#ffffff', maxW:mw, track:.28}); ctx.shadowBlur = 0; }});
+    heads.forEach((hd, i)=>{
+      const g = fhead(A, i, cx, mw, Math.min(200*s, H*.15)*k, 30*s), logo = A.logo(i), photo = A.photo(i), name = up(hd.name);
+      const size = ffit(ctx, name, 'Orbitron', 118*s*k, g.nw*.9, .02), b = logo ? flogoBox(A, logo, g.nw*.9, Math.min(size*1.5, H*.14)) : null;
+      const mainH = b ? b.h : size*(1.2 + 2*amp), tagH = hd.tag ? 46*s*k : 0;
+      rows.push({h: Math.max(mainH + tagH, g.ph) + 14*s*k, draw: y => {
+        const top = y - (mainH + tagH)/2, my = top + mainH/2;
+        if(photo){   // a chrome-rimmed bubble, bobbing
+          const rx = g.pw/2, ry = g.ph/2, py = y + 10*s*fwave(p, 2, i*.5), img = fduo(A, photo, ['#0b1030', '#3d5bd6', '#b8ccff', '#ffffff'], 220, 220*ry/rx);
+          const rim = ctx.createLinearGradient(0, py - ry, 0, py + ry); rim.addColorStop(0, '#ffffff'); rim.addColorStop(.5, '#26336b'); rim.addColorStop(1, '#eef3ff');
+          ctx.save(); ctx.fillStyle = rim; ctx.beginPath(); ctx.ellipse(g.px, py, rx + 8*s, ry + 8*s, 0, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(g.px, py, rx, ry, 0, 0, TAU); ctx.clip();
+          if(img) ctx.drawImage(img, g.px - rx, py - ry, 2*rx, 2*ry); else fcover(ctx, photo, g.px - rx, py - ry, 2*rx, 2*ry);
+          ctx.restore();
+        }
+        if(b){   // the logo rides the wave, with a glint passing over it on the beat
+          const ly = my + amp*b.h*fwave(p, 2, i*.31) - b.h/2, gl = ftint(A, logo, '#ffffff');
+          ctx.shadowColor = 'rgba(11,16,48,.8)'; ctx.shadowBlur = 16*s; ctx.drawImage(logo, g.nx - b.w/2, ly, b.w, b.h); ctx.shadowBlur = 0;
+          if(gl && kick > .02){ ctx.globalAlpha = Math.min(1, .5*kick); ctx.drawImage(gl, g.nx - b.w/2, ly, b.w, b.h); ctx.globalAlpha = 1; }
+        } else fchrome(ctx, name, g.nx, my, size, p, 'Orbitron', amp, i);
+        if(hd.tag){
+          const ty = top + mainH + tagH/2, ts = ffit(ctx, up(hd.tag), 'Space Grotesk', 24*s*k, g.nw*.8, .2), tw = ctx.measureText(up(hd.tag)).width;
+          ctx.fillStyle = 'rgba(120,150,255,.28)'; frrect(ctx, g.nx - tw/2 - 18*s, ty - ts*.85, tw + 36*s, ts*1.7, ts*.85); ctx.fill();
+          ctx.lineWidth = 2*s; ctx.strokeStyle = 'rgba(230,240,255,.8)'; ctx.stroke();
+          ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(hd.tag), g.nx, ty);
+        }
+      }});
+    });
+    rows.push({h: 52*s*k, draw: y => ftext(ctx, 'WITH ' + up(f.support), cx, y, {fam:'Space Grotesk', size:36*s*k, color:'#ffffff', maxW:mw, track:.1})});
+    rows.push({h: 34*s*k, draw: y => ftext(ctx, up(f.extra), cx, y, {fam:'Space Grotesk', size:22*s*k, color:pink, maxW:mw, track:.2})});
+    rows.push({h: 110*s*k, draw: y => {   // the date on a glossy pill that swells on the beat
+      const ds = ffit(ctx, up(f.date), 'Orbitron', 52*s*k, mw*.8, .04), dw = ctx.measureText(up(f.date)).width + 70*s, dh = ds*2;
+      fpunch(ctx, cx, y, 1 + .04*kick, ()=>{
+        const gg = ctx.createLinearGradient(0, y - dh/2, 0, y + dh/2); gg.addColorStop(0, '#ff9be6'); gg.addColorStop(.5, '#b14cff'); gg.addColorStop(1, '#5b2bff');
+        ctx.fillStyle = gg; frrect(ctx, cx - dw/2, y - dh/2, dw, dh, dh/2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.35)'; frrect(ctx, cx - dw/2 + dh*.3, y - dh/2 + dh*.1, dw - dh*.6, dh*.32, dh*.16); ctx.fill();
+        ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(f.date), cx, y + ds*.05);
+      });
+    }});
+    rows.push({h: 56*s*k, draw: y => ftext(ctx, up(f.venue), cx, y, {fam:'Orbitron', size:38*s*k, color:'#ffffff', maxW:mw, track:.06})});
+    rows.push({h: 40*s*k, draw: y => ftext(ctx, up(f.times) + ' · ' + up(f.details), cx, y, {fam:'Space Grotesk', size:24*s*k, color:'#dfe8ff', maxW:mw, track:.06})});
+    rows.push({h: 62*s*k, draw: y => {
+      const ts = ffit(ctx, up(f.tickets), 'Space Grotesk', 28*s*k, mw*.8, .12), tw = ctx.measureText(up(f.tickets)).width + 50*s;
+      ctx.lineWidth = 3*s; ctx.strokeStyle = '#ffffff'; frrect(ctx, cx - tw/2, y - ts, tw, ts*2, ts); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(up(f.tickets), cx, y);
+    }});
+    return rows;
+  }, H*.04, H*.96, 34*s);
+}
+
+/* ---- 09 Laser sweep: neon outline type under laser fans swinging from the bottom corners; a scan beam travels
+   down and back up, lighting each row as it passes ---- */
+function flyerLaser(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
+  const s = Math.min(W, H*.8)/1000, cx = W/2, mw = Math.min(W*.9, 960*s), heads = flyerHeads(f);
+  const green = '#00ff88', pink = '#ff2bd6', cyan = '#00e5ff', kick = fkick(p, 8);
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  for(const side of [-1, 1]) for(let j = 0; j < 6; j++){   // two fans of beams, swinging twice per loop
+    const a = -Math.PI/2 - side*(.12 + j*.11 + .32*(.5 + .5*fwave(p, 2, j*.04 + (side > 0 ? .5 : 0)))), ox = side < 0 ? 0 : W, len = H*1.8;
+    const col = j % 2 ? pink : green;
+    ctx.strokeStyle = col; ctx.lineCap = 'round';
+    ctx.globalAlpha = .1 + .12*kick; ctx.lineWidth = 14*s; ctx.beginPath(); ctx.moveTo(ox, H); ctx.lineTo(ox + Math.cos(a)*len, H + Math.sin(a)*len); ctx.stroke();
+    ctx.globalAlpha = .7; ctx.lineWidth = 2.5*s; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const sy = H*(.5 - .46*Math.cos(TAU*p));   // the scan beam: down, then back up
+  const sg = ctx.createLinearGradient(0, sy - 40*s, 0, sy + 40*s); sg.addColorStop(0, 'rgba(0,229,255,0)'); sg.addColorStop(.5, 'rgba(0,229,255,.35)'); sg.addColorStop(1, 'rgba(0,229,255,0)');
+  ctx.fillStyle = sg; ctx.fillRect(0, sy - 40*s, W, 80*s); ctx.fillStyle = 'rgba(200,255,255,.85)'; ctx.fillRect(0, sy - s, W, 2*s);
+  ctx.globalCompositeOperation = 'source-over';
+  fshade(ctx, W, H, H*.82, H, 0, .45, '0,40,30');   // haze on the floor
+  const lit = y => Math.exp(-Math.pow((y - sy)/(90*s), 2));
+  const ws = 'wordSpacing' in ctx;   // Monoton's own space is a sliver: open the words up
+  const neon = (t, y, o) => {
+    const L = lit(y); ctx.shadowColor = o.color; ctx.shadowBlur = (10 + 34*L)*s;
+    if(ws && o.fam === 'Monoton') ctx.wordSpacing = (o.size*.35).toFixed(1) + 'px';
+    ftext(ctx, t, o.x || cx, y, Object.assign({}, o, {alpha: .72 + .28*L}));
+    ctx.shadowBlur = 0; if(ws) ctx.wordSpacing = '0px';
+  };
+  fstack(k => {
+    const rows = [];
+    rows.push({h: 46*s*k, draw: y => neon(up(f.presenter), y, {fam:'Space Grotesk', size:26*s*k, color:cyan, maxW:mw, track:.3})});
+    heads.forEach((hd, i)=>{
+      const g = fhead(A, i, cx, mw, Math.min(200*s, H*.15)*k, 30*s), logo = A.logo(i), photo = A.photo(i), name = up(hd.name), col = i % 2 ? pink : green;
+      const size = ffit(ctx, name, 'Monoton', 130*s*k, g.nw*.92, .02), b = logo ? flogoBox(A, logo, g.nw*.9, Math.min(size*1.5, H*.14)) : null;
+      const mainH = b ? b.h : size*1.15, tagH = hd.tag ? 40*s*k : 0;
+      rows.push({h: Math.max(mainH + tagH, g.ph) + 14*s*k, draw: y => {
+        const top = y - (mainH + tagH)/2, my = top + mainH/2, L = lit(my);
+        if(photo){   // phosphor-green pixels in a frame traced with corner brackets
+          const pw = g.pw, ph = g.ph, x0 = g.px - pw/2, y0 = y - ph/2, img = fduo(A, photo, ['#000000', '#003a1f', '#00ff88', '#e0fff0'], 120, 120*ph/pw), c = Math.min(pw, ph)*.22;
+          ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = .75 + .25*lit(y); if(img) ctx.drawImage(img, x0, y0, pw, ph); else fcover(ctx, photo, x0, y0, pw, ph); ctx.restore();
+          ctx.strokeStyle = col; ctx.lineWidth = 4*s; ctx.shadowColor = col; ctx.shadowBlur = (8 + 24*lit(y))*s;
+          for(const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]]){ const ex = x0 + qx*pw, ey = y0 + qy*ph, dx = qx ? -c : c, dy = qy ? -c : c; ctx.beginPath(); ctx.moveTo(ex + dx, ey); ctx.lineTo(ex, ey); ctx.lineTo(ex, ey + dy); ctx.stroke(); }
+          ctx.shadowBlur = 0;
+        }
+        if(b){   // the logo as a neon silhouette under the real thing, flaring as the beam passes
+          const t = ftint(A, logo, col), lx = g.nx - b.w/2, ly = my - b.h/2;
+          if(t){ ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = col; ctx.shadowBlur = (12 + 36*L)*s; ctx.globalAlpha = .5 + .5*L; ctx.drawImage(t, lx, ly, b.w, b.h); ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.globalCompositeOperation = 'source-over'; }
+          ctx.drawImage(logo, lx, ly, b.w, b.h);
+        } else neon(name, my, {fam:'Monoton', size, color:col, maxW:g.nw*.92, x:g.nx, track:.02});
+        if(hd.tag) neon(up(hd.tag), top + mainH + tagH/2, {fam:'Space Grotesk', size:24*s*k, color:'#ffffff', maxW:g.nw*.86, x:g.nx, track:.25});
+      }});
+    });
+    rows.push({h: 52*s*k, draw: y => neon('W/ ' + up(f.support), y, {fam:'Space Grotesk', size:36*s*k, color:'#ffffff', maxW:mw, track:.12})});
+    rows.push({h: 32*s*k, draw: y => neon(up(f.extra), y, {fam:'Space Grotesk', size:21*s*k, color:cyan, maxW:mw, track:.25})});
+    rows.push({h: 96*s*k, draw: y => fpunch(ctx, cx, y, 1 + .05*kick, ()=>neon(up(f.date), y, {fam:'Monoton', size:72*s*k, color:pink, maxW:mw*.95}))});
+    rows.push({h: 54*s*k, draw: y => neon(up(f.venue), y, {fam:'Orbitron', size:36*s*k, color:'#ffffff', maxW:mw, track:.08})});
+    rows.push({h: 40*s*k, draw: y => neon(up(f.times) + ' · ' + up(f.details), y, {fam:'Space Grotesk', size:24*s*k, color:green, maxW:mw, track:.06})});
+    rows.push({h: 64*s*k, draw: y => {
+      const ts = ffit(ctx, up(f.tickets), 'Space Grotesk', 28*s*k, mw*.8, .14), tw = ctx.measureText(up(f.tickets)).width + 50*s, L = lit(y);
+      ctx.shadowColor = green; ctx.shadowBlur = (10 + 30*L)*s; ctx.lineWidth = 3*s; ctx.strokeStyle = green; ctx.strokeRect(cx - tw/2, y - ts, tw, ts*2); ctx.shadowBlur = 0;
+      neon(up(f.tickets), y, {fam:'Space Grotesk', size:28*s*k, color:green, maxW:mw*.8, track:.14});
+    }});
+    return rows;
+  }, H*.04, H*.94, 34*s);
+}
+
+/* ---- 10 Cut-and-paste zine: ransom-note letters on paper scraps, torn strips with tape and a marker ring round
+   the date, all boiling stop-motion style: still between steps, jumping on each one ---- */
+const ZINE_FONTS = ['Anton', 'Bungee', 'Playfair Display', 'Archivo Black', 'Rubik Mono One', 'Bebas Neue'];
+const ZINE_PAPER = [['#ffffff', '#111111'], ['#ffd60a', '#111111'], ['#111111', '#ffffff'], ['#ff5fa2', '#111111'], ['#ff3b30', '#ffffff'], ['#f2ede0', '#c8102e']];
+const ZINE_STEPS = 48;   // boil steps per loop (6 a second on an 8 s loop)
+// letters cut from different papers and faces; returns the width used. Each letter keeps its face and paper; only the jitter boils
+function fransom(ctx, text, cx, y, size, p, salt, maxW){
+  const ch = [...text], st = fseg(p, ZINE_STEPS);
+  const widths = sz => ch.map((c, i)=>{ if(c === ' ') return sz*.35; ctx.font = ffont(ZINE_FONTS[Math.floor(fhash(i, salt)*ZINE_FONTS.length)], sz); ftrack(ctx, 0); return ctx.measureText(c).width + sz*.3; });
+  let ws = widths(size), total = ws.reduce((a, b)=>a + b, 0);
+  if(maxW && total > maxW){ size *= maxW/total; ws = widths(size); total = ws.reduce((a, b)=>a + b, 0); }
+  let x = cx - total/2;
+  ch.forEach((c, i)=>{
+    const w = ws[i];
+    ctx.save(); ctx.translate(x + w/2 + (fhash(st*17 + i, salt + 5) - .5)*size*.05*FLY_E, y + (fhash(st*23 + i, salt + 6) - .5)*size*.05*FLY_E);
+    ctx.rotate((fhash(i, salt + 3) - .5)*.26 + (fhash(st*31 + i, salt + 4) - .5)*.07*FLY_E);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if(c === ' '){ ctx.strokeText(' ', 0, 0); ctx.restore(); x += w; return; }
+    const [bg, fg] = ZINE_PAPER[Math.floor(fhash(i, salt + 1)*ZINE_PAPER.length)], sz = size*(.82 + .3*fhash(i, salt + 2));
+    ctx.font = ffont(ZINE_FONTS[Math.floor(fhash(i, salt)*ZINE_FONTS.length)], sz); ftrack(ctx, 0);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-w/2 + size*.07, -sz*.55 + size*.05, w - size*.06, sz*1.1);
+    ctx.fillStyle = bg; ctx.fillRect(-w/2 + size*.03, -sz*.58, w - size*.06, sz*1.12);
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, sz*.015); ctx.strokeStyle = fg; ctx.strokeText(c, 0, sz*.04);   // letter by letter: the outline also lets the checks read it
+    ctx.fillStyle = fg; ctx.fillText(c, 0, sz*.04);
+    ctx.restore(); x += w;
+  });
+  return total;
+}
+// a torn paper strip with a strip of tape on it, w × h centred on (x, y)
+function fstrip(ctx, x, y, w, h, color, rot, salt){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(-w/2 + 6, -h/2 + 6, w, h);
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(-w/2, -h/2);
+  const n = 14;
+  for(let i = 1; i <= n; i++) ctx.lineTo(-w/2 + w*i/n, -h/2 + (fhash(i, salt)*.12 - .04)*h);
+  for(let i = n; i >= 0; i--) ctx.lineTo(-w/2 + w*i/n, h/2 - (fhash(i, salt + 9)*.12 - .04)*h);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,250,215,.55)'; ctx.save(); ctx.translate(-w/2 + h*.3, -h/2); ctx.rotate(-.5); ctx.fillRect(-h*.45, -h*.14, h*.9, h*.28); ctx.restore();
+  ctx.restore();
+}
+function flyerZine(ctx, W, H, p, f, A){
+  A = A || FLYER_NO_ASSETS;
+  const s = Math.min(W, H*.8)/1000, cx = W/2, mw = Math.min(W*.9, 960*s), heads = flyerHeads(f), st = fseg(p, ZINE_STEPS);
+  const jig = (i, amt) => (fhash(st*13 + i, 91) - .5)*amt*FLY_E;   // this step's wobble for strip i
+  ctx.fillStyle = 'rgba(0,0,0,.18)';   // a corner of halftone dots
+  for(let r = 0; r < 9; r++) for(let c = 0; c < 9; c++){ const rad = (1 - (r + c)/16)*9*s; if(rad > .5){ ctx.beginPath(); ctx.arc(W - 24*s - c*24*s, 24*s + r*24*s, rad, 0, TAU); ctx.fill(); } }
+  // one strip of text: paper, colour, type face and size
+  const strip = (t, y, o, i) => {
+    const sz = ffit(ctx, t, o.fam, o.size, o.maxW || mw*.86, o.track || 0), w = ctx.measureText(t).width + sz*1.4, rot = (o.rot || 0) + jig(i, .02);
+    fstrip(ctx, cx + jig(i + 50, 6*s), y, w, sz*1.7, o.bg, rot, i + 3);
+    ctx.save(); ctx.translate(cx + jig(i + 50, 6*s), y); ctx.rotate(rot); ftext(ctx, t, 0, 0, {fam:o.fam, size:o.size, color:o.color, maxW:o.maxW || mw*.86, track:o.track}); ctx.restore();
+  };
+  fstack(k => {
+    const rows = [];
+    rows.push({h: 58*s*k, draw: y => strip(up(f.presenter), y, {fam:'mono', size:24*s*k, bg:'#ffffff', color:'#111111', rot:-.02, track:.08}, 0)});
+    heads.forEach((hd, i)=>{
+      const g = fhead(A, i, cx, mw, Math.min(210*s, H*.16)*k, 34*s), logo = A.logo(i), photo = A.photo(i), size = Math.min(112*s*k, H*.1);
+      const b = logo ? flogoBox(A, logo, g.nw*.86, Math.min(size*1.4, H*.13)) : null, mainH = b ? b.h + 24*s*k : size*1.3, tagH = hd.tag ? 46*s*k : 0;
+      rows.push({h: Math.max(mainH + tagH, g.ph + 20*s*k) + 10*s*k, draw: y => {
+        const top = y - (mainH + tagH)/2, my = top + mainH/2;
+        if(photo){   // a xeroxed print, taped down at a tilt
+          const pw = g.pw, ph = g.ph, img = fduo(A, photo, ['#111111', '#111111', '#8a8578', '#f2ede0'], 200, 200*ph/pw);
+          ctx.save(); ctx.translate(g.px, y); ctx.rotate((i % 2 ? .06 : -.06) + jig(i + 20, .05));
+          ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(-pw/2 + 8*s, -ph/2 + 8*s, pw, ph);
+          if(img) ctx.drawImage(img, -pw/2, -ph/2, pw, ph); else fcover(ctx, photo, -pw/2, -ph/2, pw, ph);
+          ctx.fillStyle = 'rgba(255,250,215,.6)'; ctx.fillRect(-pw*.2, -ph/2 - 10*s, pw*.4, 22*s);
+          ctx.restore();
+        }
+        if(b){   // the logo on a white scrap, taped
+          ctx.save(); ctx.translate(g.nx, my); ctx.rotate((i % 2 ? -.03 : .03) + jig(i + 30, .04));
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(-b.w/2 - 14*s, -b.h/2 - 12*s, b.w + 28*s, b.h + 24*s);
+          ctx.drawImage(logo, -b.w/2, -b.h/2, b.w, b.h);
+          ctx.fillStyle = 'rgba(255,250,215,.6)'; ctx.fillRect(b.w/2 - 30*s, -b.h/2 - 22*s, 60*s, 20*s);
+          ctx.restore();
+        } else fransom(ctx, up(hd.name), g.nx, my, size, p, 11 + i*7, g.nw*.94);
+        if(hd.tag){
+          const ty = top + mainH + tagH/2, t = up(hd.tag), ts = ffit(ctx, t, 'mono', 22*s*k, g.nw*.8, .06), tw = ctx.measureText(t).width + 30*s;
+          ctx.save(); ctx.translate(g.nx, ty); ctx.rotate(jig(i + 40, .03)); ctx.fillStyle = '#111111'; ctx.fillRect(-tw/2, -ts*.8, tw, ts*1.6);
+          ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, 0, 0); ctx.restore();
+        }
+      }});
+    });
+    rows.push({h: 80*s*k, draw: y => strip('+ ' + up(f.support), y, {fam:'Anton', size:44*s*k, bg:'#ffd60a', color:'#111111', rot:-.025, track:.03}, 5)});
+    rows.push({h: 48*s*k, draw: y => strip(up(f.extra), y, {fam:'mono', size:20*s*k, bg:'#ff5fa2', color:'#111111', rot:.015}, 6)});
+    rows.push({h: 120*s*k, draw: y => {   // the date in cut-out letters, ringed in red marker
+      const w = fransom(ctx, up(f.date), cx, y, 70*s*k, p, 41, mw*.86);
+      ctx.strokeStyle = '#e8112d'; ctx.lineCap = 'round'; ctx.lineWidth = 6*s;
+      for(let j = 0; j < 2; j++){ ctx.beginPath(); ctx.ellipse(cx + jig(60 + j, 8*s), y + jig(62 + j, 6*s), w/2 + 30*s, 62*s*k, jig(64 + j, .06) - .03, .2 + j*.3, .2 + j*.3 + TAU*.94); ctx.stroke(); }
+    }});
+    rows.push({h: 74*s*k, draw: y => strip(up(f.venue), y, {fam:'Archivo Black', size:38*s*k, bg:'#ff3b30', color:'#ffffff', rot:.02, track:.04}, 7)});
+    rows.push({h: 54*s*k, draw: y => strip(up(f.times) + ' · ' + up(f.details), y, {fam:'mono', size:22*s*k, bg:'#ffffff', color:'#111111', rot:-.01}, 8)});
+    rows.push({h: 66*s*k, draw: y => strip(up(f.tickets), y, {fam:'Archivo Black', size:30*s*k, bg:'#111111', color:'#ffd60a', rot:.02, track:.06}, 9)});
+    return rows;
+  }, H*.04, H*.96, 28*s);
+}
+
 const FLYER_LAYOUTS = {
   signal:  {name:'Signal corruption', draw: flyerSignal},
   hypno:   {name:'Hypno vortex',      draw: flyerHypno},
   blast:   {name:'Birthday blast',    draw: flyerBlast},
   terminal:{name:'Terminal waveform', draw: flyerTerminal},
   illustrated:{name:'Illustrated',   draw: flyerIllustrated},
+  flap:    {name:'Departure board',   draw: flyerFlap},
+  slam:    {name:'Strobe slam',       draw: flyerSlam},
+  chrome:  {name:'Liquid chrome',     draw: flyerChrome},
+  laser:   {name:'Laser sweep',       draw: flyerLaser},
+  zine:    {name:'Cut-and-paste zine', draw: flyerZine},
 };
 // the whole overlay for one frame (p is the loop phase, 0..1)
 function drawFlyer(ctx, W, H, p, fl, assets){
   const L = FLYER_LAYOUTS[fl.layout]; if(!L) return;
   const f = Object.assign({}, FLYER_DEFAULT, fl.fields);
+  FLY_E = (FLYER_ENERGY[fl.energy] || FLYER_ENERGY[1])[1];
   const A = assets ? {logo: i => fl.useLogos !== false ? assets.logo(i) : null, photo: i => fl.usePhotos !== false ? assets.photo(i) : null, art: ()=>assets.art ? assets.art() : null, mk: assets.mk, cache: assets.cache, fit: fl.fit === true} : FLYER_NO_ASSETS;
   ctx.save(); L.draw(ctx, W, H, ffract(p), f, A); ctx.restore();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = 0;
@@ -572,14 +985,24 @@ const FLYER_LOOKS = [
   {name:'Terminal waveform', layout:'terminal', loop:8, layers:[
     {vis:'tiles', preset:1, blend:0, key:0, p:{cells:24, empty:.7, glowFrac:.25, haze:.15}, pal:['#0b3d0b', '#39ff14', '#ffb000'], g:{stopSoft:.3}}]},
   {name:'Illustrated', layout:'illustrated', loop:8, layers:[
-    {vis:'tiles', preset:0, blend:0, key:0, p:{cells:30, empty:.12, glowFrac:.3, flips:96, runLen:3, ringShare:.25, glow:1.4, haze:.2}, pal:['#1a0628', '#ff2bd6', '#00e5ff', '#d7ff1f', '#ff5a1f', '#7a1cff'], g:{stopSoft:.1}}]},
+    {vis:'tiles', preset:0, blend:0, key:0, p:{cells:30, empty:.5, glowFrac:.15, flips:96, runLen:3, ringShare:.25, glow:.8, haze:.1}, pal:['#1a0628', '#ff2bd6', '#00e5ff', '#d7ff1f', '#ff5a1f', '#7a1cff'], g:{stopSoft:.1}}]},
+  {name:'Departure board', layout:'flap', loop:8, layers:[
+    {vis:'truchet', preset:0, blend:0, key:0, p:{flips:8, onBeat:1, beats:16, glow:.4}, pal:['#0d0d0d', '#262626', '#ffb000', '#1a1a1a'], g:{stopSoft:.2}}]},
+  {name:'Strobe slam', layout:'slam', loop:8, layers:[
+    {vis:'cutup', preset:0, blend:0, key:0, p:{cuts:16, punch:.3, flash:.3}, pal:['#000000', '#ffffff', '#ff1f3d', '#000000'], g:{stopSoft:0}}]},
+  {name:'Liquid chrome', layout:'chrome', loop:8, layers:[
+    {vis:'liquidChrome', preset:0, blend:0, key:0, pal:['#0b1030', '#7fa7ff', '#e8f0ff', '#ff6ad5', '#ffffff'], g:{stopSoft:.3}}]},
+  {name:'Laser sweep', layout:'laser', loop:8, layers:[
+    {vis:'lissajous', preset:0, blend:0, key:0, p:{glow:1.2}, pal:['#000000', '#00ff88', '#ff2bd6', '#00e5ff'], g:{stopSoft:.2}}]},
+  {name:'Cut-and-paste zine', layout:'zine', loop:8, layers:[
+    {vis:'inkPaint', preset:0, blend:0, key:0, p:{boil:1, boilSteps:48}, pal:['#f2ede0', '#111111', '#ff3b30', '#ffd60a', '#ff5fa2'], g:{stopSoft:.1}}]},
 ];
 /* images: per headliner slot (logo0, photo0, logo1, ...), as data URLs. A show pack (show-pack.json beside the
    published page) supplies defaults; FLYER.images holds the viewer's own choices, '' meaning "none". */
 const FLYER_SLOT = /^((logo|photo)[0-3]|art)$/;   // art: an illustration for the Illustrated look
 const FLYER_PACK = {images: {}};
 // off until a look is picked on the Flyer tab
-let FLYER = {on:false, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false};
+let FLYER = {on:false, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false, energy:1};
 function flyerImageUrl(slot){
   const own = FLYER.images[slot];
   const u = typeof own === 'string' ? own : FLYER_PACK.images[slot];
@@ -594,6 +1017,7 @@ try{
     for(const [k] of FLYER_FIELDS){ const v = (saved.fields || {})[k]; if(typeof v === 'string' && !(FLYER_OLD_DEFAULTS[k] || []).includes(v)) FLYER.fields[k] = v; }
     for(const [k, v] of Object.entries(saved.images || {})) if(FLYER_SLOT.test(k) && typeof v === 'string' && (v === '' || SAFE_IMAGE.test(v))) FLYER.images[k] = v;
     FLYER.useLogos = saved.useLogos !== false; FLYER.usePhotos = saved.usePhotos !== false; FLYER.fit = saved.fit === true;
+    if([0, 1, 2].includes(saved.energy)) FLYER.energy = saved.energy;
   }
 }catch(e){}
 function saveFlyer(){ try{ localStorage.setItem(FLYER_KEY, JSON.stringify(FLYER)); return true; }catch(e){ return false; } }

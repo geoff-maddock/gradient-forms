@@ -134,10 +134,12 @@ function buildFlyerSection(){
     <div class="hint">Animated show flyers: your line-up set as moving type over a looping visual. Pick a look to load its visual and type together, or change only the type below. Set the poster shape with the aspect menu (4:5 feed post, 9:16 story, 1:1), then <b>Export…</b> for MP4 or GIF, or <b>PNG</b> for a still.</div>
     <div class="flyerLooks">${FLYER_LOOKS.map((l, i)=>`<button data-look="${i}" class="${i === FLYER.look && FLYER.layout === l.layout ? 'on' : ''}">${String(i + 1).padStart(2, '0')} ${esc(l.name)}</button>`).join('')}</div>
     <div class="erow"><label for="flLayout">Type</label><select id="flLayout">${Object.entries(FLYER_LAYOUTS).map(([k, L])=>`<option value="${k}" ${k === FLYER.layout ? 'selected' : ''}>${esc(L.name)}</option>`).join('')}</select></div>
+    <div class="erow"><label for="flEnergy">Energy</label><select id="flEnergy" title="How hard the type hits the beat, in every look">${FLYER_ENERGY.map(([n], i)=>`<option value="${i}" ${i === FLYER.energy ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
     <label class="flyerOn"><input type="checkbox" id="flOn" ${FLYER.on ? 'checked' : ''}> Show the flyer text</label>`;
   sec.querySelectorAll('[data-look]').forEach(b => b.onclick = ()=>applyFlyerLook(+b.dataset.look));
   sec.querySelector('#flLayout').onchange = e=>{ FLYER.layout = e.target.value; FLYER.on = true; flyerChanged(); buildPanel(); };
   sec.querySelector('#flOn').onchange = e=>{ FLYER.on = e.target.checked; flyerChanged(); };
+  sec.querySelector('#flEnergy').onchange = e=>{ FLYER.energy = +e.target.value; flyerChanged(); };
   const det = section('Show details', true);
   det.innerHTML = FLYER_FIELDS.map(([k, label, kind])=>`<div class="flyerField"><label for="fl_${k}">${esc(label)}</label>${kind === 'area'
     ? `<textarea id="fl_${k}" rows="3" spellcheck="false">${esc(FLYER.fields[k] || '')}</textarea>`
