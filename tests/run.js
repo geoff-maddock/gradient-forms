@@ -3128,11 +3128,18 @@ section('portal');
   ok(okShape, 'each arch has its jambs at ±w and its apex where the geometry puts it (round, pointed, horseshoe)');
   ok(seam, 'inside the arch the distance stays well below zero across the spring line, so no outline is drawn where the jambs meet the top');
   // nesting: each arch is the first scaled toward the vanishing point; when that point is inside the
-  // opening, every smaller arch lies wholly inside the one before (outlines never cross)
-  let nest = true, tries = 0;
+  // opening and the arch is star-shaped from it, every smaller arch lies wholly inside the one before
+  // (outlines never cross). A horseshoe's bulge overhangs its jambs, so from a vanishing point more than
+  // w²/h below the spring line (h = the circle centre's height above it) the next arch pokes out slightly
+  // near the spring; the shader stops at each arch's outline, so that overhang is never drawn.
+  // Seeded so the sample is the same every run.
+  let nest = true, tries = 0, seed = 0x9e3779b9;
+  const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   for (let i = 0; i < 300; i++) {
-    const sh = i % 3, k = Math.random(), w = .2 + Math.random() * .3, yb = -1.05, ys = -.3 + Math.random() * .5, s = .6 + Math.random() * .33, vy = -.5 + Math.random() * .7;
-    if (arch(sh, k, 0, vy, w, yb, ys) > -.02) continue; tries++;
+    const sh = i % 3, k = rnd(), w = .2 + rnd() * .3, yb = -1.05, ys = -.3 + rnd() * .5, s = .6 + rnd() * .33, vy = -.5 + rnd() * .7;
+    if (arch(sh, k, 0, vy, w, yb, ys) > -.02) continue;
+    if (sh === 2) { const R = w * (1.05 + .35 * k); if (ys - vy > w * w / Math.sqrt(R * R - w * w)) continue; }
+    tries++;
     for (let t = 0; t < 60; t++) {   // points on arch 1's outline must be inside arch 0
       const ang = t / 60 * Math.PI, R0 = 2;
       let lo = 0, hi = R0; for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2, qx = Math.abs(Math.cos(ang - Math.PI / 2 + Math.PI / 2) * m), qy = vy + Math.sin(ang) * m * (t % 2 ? 1 : -1);
@@ -3141,7 +3148,7 @@ section('portal');
       if (arch(sh, k, qx, qy, w, yb, ys) > 1e-6) { nest = false; break; }
     }
   }
-  ok(nest && tries > 100, `every smaller arch lies inside the one before when the vanishing point is in the doorway (${tries} random arches, all three shapes)`);
+  ok(nest && tries > 100, `every smaller arch lies inside the one before when the vanishing point is in the doorway and sees the whole outline (${tries} seeded arches, all three shapes)`);
   ok(/float dj = j == 0 \? d0 : ptArchD\(V \+ \(q - V\)\/sj, W, yb, ys\)\*sj;/.test(g), 'arch j is the first scaled by depth^j about the vanishing point (distances scaled back)');
   ok(/if\(fj > NA - 1\.5\) col = mix\(col, bg, cov\);/.test(g), 'the innermost opening is the background, so it is transparent on a clear ground');
   ok(/if\(dj > u_lineW \+ px\) break;/.test(g) && g.indexOf('if(dj > u_lineW + px) break;') > g.indexOf('if(u_column > 0.){'), 'a pixel outside an arch stops after that arch\'s columns (nothing deeper reaches it)');
