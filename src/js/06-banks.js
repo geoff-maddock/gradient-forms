@@ -53,6 +53,7 @@ const BGS = {
   sky:{mode:0,c0:'#cfe8ff',c1:'#8fb8e8'}, warm:{mode:0,c0:'#ffe2c4',c1:'#f2b48c'},
   deep:{mode:0,c0:'#1a0630',c1:'#04010a'}, fromPal:{mode:1,c0:'#000000',c1:'#000000',shift:.4,cycles:1},
   cobalt:{mode:0,c0:'#1766f2',c1:'#0b44c8'},
+  paper:{mode:0,c0:'#e9e7e1',c1:'#dcd9d1'},   // pale grey print paper (Specimen sheet)
   clear:{mode:2,c0:'#000000',c1:'#000000'},   // transparent
 };
 const VARIANTS = {
@@ -350,6 +351,13 @@ const VARIANTS = {
     {n:'Bottom smears', p:{amount:.004, smear:.6, smearEdge:0, smearLen:.35}},
     {n:'Camera shake', p:{amount:.002, rotate:.015, scale:.02, steps:24}},
   ],
+  fxRecut:[
+    {n:'Corridor', p:{tone:2, thresh:.48, contrast:1.8, soft:.01, steps:16, cutShare:.6, zoomMax:3, blocks:.25, dashes:.4}},
+    {n:'Block glitch', p:{blocks:.6, blockPx:24, edge:.3, steps:24, cutShare:.4, blackout:0}},
+    {n:'Dash storm', p:{dashes:1, tone:1, thresh:.55, contrast:1.5, steps:12, blocks:.1}},
+    {n:'Blackout drops', p:{blackout:.3, steps:16, cutShare:.9, zoomMax:2.8, tone:1, thresh:.45}},
+    {n:'Gentle', p:{steps:4, cutShare:.5, zoomMax:1.4, pan:.4, blocks:0, dashes:0, blackout:0}},
+  ],
   fxSlit:[
     {n:'Lenticular print', p:{mode:2, count:36, open:1, gap:0, lens:.85, ridge:.5, amount:.15, axis:1, waves:1, cycles:1}},
     {n:'Shutter blinds', p:{angle:1.571, mode:1, count:30, open:.55, amount:.03, waves:1, ridge:.4, gap:3, gapPos:0}, pal:['#1b1b2f','#e43f5a','#f9d342']},
@@ -604,6 +612,16 @@ const VARIANTS = {
     {n:'Hooks & loops', p:{swashes:2, strands:6, segs:4, segLen:.16, curl:.8, loops:.55, hooks:1, branch:.2, inkW:.004, arrange:7, inkPos:.6667, inkCols:2}, bg:'clear'},
     {n:'Drawn on', p:{draws:1, boil:.1, swashes:4, strands:5, arrange:3}, bg:'clear'},
     {n:'Boiling marks', p:{boil:.9, boilSteps:24, swashes:7, strands:6, rough:.8, branch:.5, inkPos:.8333, inkCols:1, arrange:11}, pal:['#ff3d7f','#ffd23f','#111111','#3bf7ff','#7b2cff','#ffffff'], bg:'black'},
+  ],
+  specimen:[
+    {n:'Specimen print', p:{inkPos:0, steps:8, change:.2, hold:.4, margin:.04, noiseShare:0, layout:11, grey:1}, pal:['#141414','#a4583e','#c98a8f'], bg:'white'},
+    {n:'Altar', p:{symmetric:1, layout:7, levels:5, colBias:.6, minSlot:.08, arrayShare:.3, steps:12, change:.35}},
+    {n:'Frieze collage', p:{mode:1, mirror:2, bandH:.11, wires:14, streaks:.4, patches:2, layout:5, steps:8, change:.25, hold:.3, line:1.2},
+      pal:['#151515','#a4583e','#c98a8f'], bg:'paper'},
+    {n:'Rust frieze', p:{mode:1, mirror:1, bandH:.15, wires:9, streaks:.3, patches:4, shards:.35, shardMix:.55, accentPos:.5, layout:9, steps:6, line:1.4},
+      pal:['#1a1716','#a4583e','#c98a8f'], bg:'paper'},
+    {n:'Shard kaleido', p:{mode:1, mirror:2, bandH:.08, wires:18, wireInk:1, bandInk:.9, streaks:.2, patches:0, shards:.75, shardMix:1, accentPos:.6, layout:21, steps:16, change:.4},
+      pal:['#120a10','#d7263d','#1f9e9a','#ff7eb6','#f2d16b'], bg:'paper'},
   ],
   carvedRelief:[
     {n:'Flame frame', p:{outline:3, features:9, featLen:.6, featW:.16, window:2, inset:.48, windowY:-.05, grooves:2, surface:3, surfAmt:.6, gems:0, wall:0, halo:0, shadow:.4},

@@ -243,3 +243,137 @@ void main(){
 }
 `;
 
+
+/* The glyph kit (#225): mirrored mechanical glyphs built from a kit of parts, for any 2D scene to include
+   (glsl: GLYPH_LIB + `...`). Set gkPx (a pixel in scene units) and gkLw (half a line's width) first; lines
+   are measured in pixels, so glyphs stay crisp at any size. Each part draws in a box (u from its centre,
+   b its half size) and returns ink: 1 for lines and fills, about .45 for grey panels, 0 for nothing.
+   glyph(u, b, seed) stacks two to five parts down its height and mirrors them left to right. */
+const GLYPH_LIB = `
+float gkPx = .002, gkLw = .001;
+float gkStroke(float d, float w){ return 1. - smoothstep(w - gkPx, w + gkPx, abs(d)); }
+float gkFill(float d){ return 1. - smoothstep(-gkPx, gkPx, d); }
+float gkBox(vec2 u, vec2 b, float r){ vec2 q = abs(u) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+float gkH(float s, float k){ return hash11(s*.1317 + k*7.31); }
+// a rounded frame round a grey panel, sometimes with a mark in it
+float gpFrame(vec2 u, vec2 b, float s){
+  float r = min(b.x, b.y)*(.08 + .3*gkH(s, 1.));
+  float ink = gkStroke(gkBox(u, b - gkLw, r), gkLw);
+  vec2 ib = b*vec2(.5 + .3*gkH(s, 2.), .4 + .35*gkH(s, 3.));
+  ink = max(ink, .45*gkFill(gkBox(u, ib, 0.)));
+  if(gkH(s, 4.) > .35) ink = max(ink, gkFill(gkBox(u, ib*vec2(.3, .55), ib.y*.25)));
+  return ink;
+}
+// two rails with rungs between them
+float gpRails(vec2 u, vec2 b, float s){
+  float x0 = b.x*(.45 + .45*gkH(s, 1.)), n = 3. + floor(gkH(s, 2.)*8.), cell = 2.*b.y/n;
+  float rail = gkStroke(abs(u.x) - x0, gkLw*1.3);
+  float rung = gkStroke(mod(u.y + b.y, cell) - cell*.5, gkLw)*step(abs(u.x), x0);
+  return max(rail, rung)*step(abs(u.y), b.y);
+}
+// concentric rings, every other one dashed, round a hub
+float gpRings(vec2 u, vec2 b, float s){
+  float R = min(b.x, b.y) - gkLw*2., r = length(u), a = atan(u.y, u.x);
+  float n = 2. + floor(gkH(s, 1.)*3.), dash = 8. + 4.*floor(gkH(s, 2.)*6.), ink = 0.;
+  for(int k = 0; k < 4; k++){
+    if(float(k) >= n) break;
+    float rr = R*(1. - float(k)*.75/n), dsh = mod(float(k), 2.) > .5 ? step(.45, fract(a/TAU*dash)) : 1.;
+    ink = max(ink, gkStroke(r - rr, gkLw*(k == 0 ? 1.6 : 1.))*dsh);
+  }
+  return max(ink, gkFill(r - R*.14));
+}
+// a grille of bars between two caps
+float gpGrille(vec2 u, vec2 b, float s){
+  float n = 3. + floor(gkH(s, 1.)*6.), cw = 2.*b.x/n, x = mod(u.x + b.x, cw) - cw*.5;
+  float bar = gkFill(abs(x) - cw*(.12 + .22*gkH(s, 2.)))*step(abs(u.y), b.y*.84)*step(abs(u.x), b.x);
+  float caps = gkFill(abs(abs(u.y) - b.y*.92) - b.y*.06)*step(abs(u.x), b.x);
+  return max(bar, caps);
+}
+// beads or rings along the box's long side
+float gpChain(vec2 u, vec2 b, float s){
+  vec2 v = b.y >= b.x ? u : u.yx, bb = b.y >= b.x ? b : b.yx;
+  float n = max(1., floor(bb.y/max(bb.x, 1e-4) + .5)), cell = 2.*bb.y/n, y = mod(v.y + bb.y, cell) - cell*.5;
+  float rr = min(bb.x, cell*.5)*.8, d = length(vec2(v.x, y));
+  float ink = gkH(s, 1.) < .5 ? gkFill(d - rr*.55) : gkStroke(d - rr*.7, gkLw*1.4);
+  return ink*step(abs(v.y), bb.y);
+}
+// an X of struts in a box, sometimes crossed by a bar
+float gpStruts(vec2 u, vec2 b, float s){
+  vec2 q = abs(u)/b;
+  float ink = gkStroke((q.x - q.y)*min(b.x, b.y)*.7, gkLw*1.3)*step(q.x, 1.)*step(q.y, 1.);
+  ink = max(ink, gkStroke(gkBox(u, b - gkLw, 0.), gkLw));
+  if(gkH(s, 1.) > .5) ink = max(ink, gkStroke(u.y, gkLw)*step(abs(u.x), b.x));
+  return ink;
+}
+// a drum: a rounded outline with ribs across it and a grey core
+float gpBarrel(vec2 u, vec2 b, float s){
+  float d = gkBox(u, b - gkLw, min(b.x, b.y)*.6), n = 5. + floor(gkH(s, 1.)*7.), cell = 2.*b.y/n;
+  float ink = max(gkStroke(d, gkLw*1.5), gkStroke(mod(u.y + b.y, cell) - cell*.5, gkLw)*step(d, 0.)*step(abs(u.x), b.x*.8));
+  return max(ink, .45*gkFill(gkBox(u, b*vec2(.3, .18), b.y*.05)));
+}
+// stacked chevrons
+float gpChevrons(vec2 u, vec2 b, float s){
+  float n = 3. + floor(gkH(s, 1.)*5.), k = .3 + gkH(s, 2.), cell = 2.*b.y/n;
+  float y = mod(u.y + abs(u.x)*k + b.y, cell) - cell*.5;
+  return gkFill(abs(y) - cell*.18)*step(abs(u.x), b.x)*step(abs(u.y), b.y);
+}
+// a crest: tapering horns curving out from a body (the biomechanical look)
+float gpHorn(vec2 u, vec2 b, float s){
+  float x = abs(u.x)/b.x;
+  if(x > 1.) return 0.;
+  float ink = gkFill(gkBox(u, vec2(b.x*.16, b.y*.8), b.x*.08));
+  for(int k = 0; k < 3; k++){
+    float fk = float(k), y0 = (gkH(s, 3. + fk)*2. - 1.)*b.y*.55, bend = (gkH(s, 7. + fk)*2. - 1.)*b.y*.9;
+    float w = b.y*(.16 - .04*fk)*(1. - x) + gkLw;
+    ink = max(ink, gkFill(abs(u.y - y0 - bend*x*x) - w));
+  }
+  return ink;
+}
+// barcode ticks of mixed heights
+float gpTicks(vec2 u, vec2 b, float s){
+  float n = 6. + floor(gkH(s, 1.)*12.), x = abs(u.x)/b.x*n, i = floor(x);
+  float on = step(.4, gkH(s, 9. + i)), tall = mix(.35, 1., gkH(s, 31. + i));
+  return on*step(abs(fract(x) - .5), .28)*step(abs(u.y), b.y*tall)*step(abs(u.x), b.x);
+}
+// a capsule, sometimes with a grey core
+float gpPill(vec2 u, vec2 b, float s){
+  float r = min(b.x, b.y), ink = gkStroke(gkBox(u, b - gkLw, r), gkLw*1.3);
+  if(gkH(s, 1.) > .5) ink = max(ink, .45*gkFill(gkBox(u, b - r*.5, r*.5)));
+  return ink;
+}
+float gkPart(float t, vec2 u, vec2 b, float s){
+  if(t < 1.) return gpFrame(u, b, s);
+  if(t < 2.) return gpRails(u, b, s);
+  if(t < 3.) return gpRings(u, b, s);
+  if(t < 4.) return gpGrille(u, b, s);
+  if(t < 5.) return gpChain(u, b, s);
+  if(t < 6.) return gpStruts(u, b, s);
+  if(t < 7.) return gpBarrel(u, b, s);
+  if(t < 8.) return gpChevrons(u, b, s);
+  if(t < 9.) return gpHorn(u, b, s);
+  if(t < 10.) return gpTicks(u, b, s);
+  return gpPill(u, b, s);
+}
+const float GK_PARTS = 11.;
+// a glyph: parts stacked down its height (each its own width), mirrored left to right, sometimes on a spine
+float glyph(vec2 u, vec2 b, float s){
+  u.x = abs(u.x);
+  if(u.y < -b.y || u.y > b.y || u.x > b.x) return 0.;
+  float n = 2. + floor(gkH(s, 0.)*4.), tot = 0.;
+  for(int k = 0; k < 5; k++){ if(float(k) >= n) break; tot += .4 + gkH(s, 20. + float(k)); }
+  float y = (u.y + b.y)/(2.*b.y)*tot, acc = 0., ink = 0.;
+  for(int k = 0; k < 5; k++){
+    if(float(k) >= n) break;
+    float wk = .4 + gkH(s, 20. + float(k));
+    if(y < acc + wk || float(k) >= n - 1.){
+      float y0 = (acc/tot*2. - 1.)*b.y, y1 = ((acc + wk)/tot*2. - 1.)*b.y, ps = s*1.37 + float(k)*3.1;
+      vec2 pb = vec2(b.x*(.3 + .7*gkH(ps, 41.)), (y1 - y0)*.5*.88);
+      ink = gkPart(floor(gkH(ps, 42.)*GK_PARTS), vec2(u.x, u.y - (y0 + y1)*.5), pb, ps);
+      break;
+    }
+    acc += wk;
+  }
+  if(gkH(s, 50.) < .55) ink = max(ink, gkStroke(u.x, gkLw));   // a spine through it
+  return ink;
+}
+`;

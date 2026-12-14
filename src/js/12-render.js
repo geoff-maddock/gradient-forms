@@ -138,6 +138,8 @@ function strobeKick(ep){
   }
   return {on: 1, age: (performance.now() - KICK.pass)/1000};
 }
+// how many beats live audio has hit so far, for scenes that cut on kicks (-1: no audio, or exporting, so loops stay seamless)
+function kickCount(){ return audioActive() && !recording ? AUDIO.hits : -1; }
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 // st: the state to draw (a layer, an Overview tile or the current look); nothing here reads the global S
 function drawSceneRaw(st, ph, now, matte, single){
@@ -179,6 +181,7 @@ function drawSceneRaw(st, ph, now, matte, single){
   const fx = sc.kind === 'fx' && loc.uSrc;   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
   if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC); gl.uniform1i(loc.uSrc, 4); gl.activeTexture(gl.TEXTURE0); }
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
+  if(sc.kicks) f('uKickN', kickCount());
   const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
   if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); }
   if(sim){   // its state on units 6 and 7, and how much of the closing run shows

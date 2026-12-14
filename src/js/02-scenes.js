@@ -7691,4 +7691,169 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+// Specimen sheet (#225): sheets of mirrored mechanical glyphs (01-glsl.js: GLYPH_LIB) in a slot layout, a
+// guillotine split of the frame into columns and panels, each slot holding a glyph, a row or column of
+// identical glyphs, a chain or grille, an inverted bar or a strip of pixel noise. The layout stays put; each
+// slot hard-cuts to a new glyph on its own steps (whole steps per loop, or live audio kicks). Mode 2 is a
+// frieze collage: bands of repeated ornaments and grilles under a tangle of wires, mirrored, with streaks,
+// offset patches and tinted shards.
+specimen: {
+  name:'Specimen sheet', kind:'2d', bg:true, kicks:true,
+  params:[
+    ['mode','Mode: specimen sheet · frieze collage',0,1,1,0,I],
+    ['layout','Layout (which split)',0,64,1,3,I], ['levels','Split levels',2,7,1,6,I], ['colBias','Columns first',0,1,.01,.75],
+    ['minSlot','Smallest slot',.02,.4,.005,.06], ['gutter','Gutter',0,.03,.0005,.008], ['symmetric','Symmetric layout (altar)',0,1,1,0,I],
+    ['margin','Margin',0,.2,.002,.05], ['frame','Outline frame',0,1,1,1,I], ['noiseBlock','Noise block (pixels at 1080p)',1,12,.5,3],
+    ['emptyShare','Empty slots',0,.6,.01,.06], ['invShare','Inverted bars',0,.4,.01,.07], ['noiseShare','Noise strips',0,.3,.01,.04],
+    ['chainShare','Chains & grilles',0,.6,.01,.18], ['arrayShare','Rows & columns of copies',0,1,.01,.45],
+    ['line','Line width (pixels)',.5,6,.05,1.6], ['grey','Grey panels',0,1,.01,1],
+    ['steps','Steps / loop',1,96,1,16,I], ['change','Share recut each step',0,1,.01,.3], ['hold','Slots that never change',0,1,.01,.25],
+    ['sync','Recut on: steps · audio kicks',0,1,1,0,I], ['noiseSteps','Noise flicker steps / loop',1,192,1,48,I],
+    ['mirror','Mirror (frieze): none · left/right · four-way',0,2,1,2,I], ['bandH','Band height (frieze)',.04,.5,.005,.12],
+    ['wires','Wires (frieze)',0,24,1,12,I], ['wireDrift','Wire drift cycles / loop',0,4,1,1,I], ['wireInk','Wire darkness',0,1,.01,.85],
+    ['bandInk','Band darkness',0,1,.01,.7], ['streaks','Streaks',0,1,.01,.35], ['patches','Offset patches',0,6,1,2,I],
+    ['shards','Tinted shards',0,1,.01,0], ['shardMix','Shard tint',0,1,.01,.6],
+    ['inkPos','Ink colour (palette pos)',0,1,.005,0], ['accent','Accent share',0,1,.01,0], ['accentPos','Accent colour (palette pos)',0,1,.005,.5],
+  ],
+  groups:{mode:'Shape', layout:'Layout', levels:'Layout', colBias:'Layout', minSlot:'Layout', gutter:'Layout', symmetric:'Layout', margin:'Layout', frame:'Layout', noiseBlock:'Details',
+    emptyShare:'Details', invShare:'Details', noiseShare:'Details', chainShare:'Details', arrayShare:'Details', line:'Shape', grey:'Colour & shading',
+    steps:'Animation', change:'Animation', hold:'Animation', sync:'Beat', noiseSteps:'Animation',
+    mirror:'Shape', bandH:'Shape', wires:'Details', wireDrift:'Animation', wireInk:'Colour & shading', bandInk:'Colour & shading', streaks:'Details', patches:'Details',
+    shards:'Glow & effects', shardMix:'Glow & effects', inkPos:'Colour & shading', accent:'Colour & shading', accentPos:'Colour & shading'},
+  glsl: GLYPH_LIB + `
+uniform float uKickN;   // live audio kicks so far (-1: none, or exporting)
+// the step a slot shows: the latest at or before now that recut it (steps wrap, so the loop is seamless)
+float spNow(){ float S = max(1., floor(u_steps + .5)); return u_sync > .5 && uKickN >= 0. ? mod(uKickN, S) : floor(fract(uPhase)*S); }
+float spStep(float id){
+  float S = max(1., floor(u_steps + .5)), now = spNow();
+  if(hash11(id*.731 + 5.3) < u_hold) return 0.;
+  for(int k = 0; k < 24; k++){
+    float st = mod(now - float(k), S);
+    if(hash11(id*1.917 + st*.6131 + 2.7) < u_change) return st + 1.;
+  }
+  return 0.;
+}
+// the slot p falls in: split the box in two at a hashed ratio (columns first), level by level, until too small
+vec4 spSlot(vec2 p, vec2 lo, vec2 hi, out float id){
+  id = 1.;
+  float L = floor(u_levels + .5), lay = floor(u_layout + .5);
+  for(int k = 0; k < 7; k++){
+    if(float(k) >= L) break;
+    vec2 sz = hi - lo;
+    float h1 = hash11(id*.913 + lay*17.3 + 1.1), r = .3 + .4*hash11(id*1.371 + lay*9.7 + 4.3);
+    bool vert = sz.x > sz.y*2.5 || (sz.y < sz.x*2.5 && h1 < u_colBias*(k < 2 ? 1.25 : .55));
+    if((vert ? sz.x : sz.y)*min(r, 1. - r) < u_minSlot) break;
+    if(vert){ float m = lo.x + sz.x*r; if(p.x < m){ hi.x = m; id = id*2.; } else { lo.x = m; id = id*2. + 1.; } }
+    else { float m = lo.y + sz.y*r; if(p.y < m){ hi.y = m; id = id*2.; } else { lo.y = m; id = id*2. + 1.; } }
+  }
+  return vec4((lo + hi)*.5, (hi - lo)*.5);
+}
+float spNoise(float salt){
+  float S = max(1., floor(u_noiseSteps + .5)), blk = max(1., u_noiseBlock*uRes.y/1080.);
+  return step(.5, hash12(floor(gl_FragCoord.xy/blk) + floor(fract(uPhase)*S)*7.31 + salt));
+}
+// what a slot draws at u (from its centre, b its half size); acc: whether it takes the accent colour
+float spInk(vec2 u, vec2 b, float id, out float acc){
+  acc = 0.;
+  vec2 bi = b - u_gutter;
+  if(bi.x <= gkPx || bi.y <= gkPx || abs(u.x) > bi.x || abs(u.y) > bi.y) return 0.;
+  float st = spStep(id), s = floor(hash11(id*.37 + st*1.731 + 9.1)*977.) + st*13.;
+  float t = hash11(id*2.113 + floor(u_layout + .5)*3.3 + 7.7);
+  acc = step(1. - u_accent, hash11(id*3.1 + st*.37 + 1.9));
+  if(t < u_emptyShare) return 0.;
+  t = (t - u_emptyShare)/max(1. - u_emptyShare, 1e-4);
+  if(t < u_invShare){   // a white slab, a dark glyph cut into it, shading across
+    float g = glyph(u, bi*vec2(.9, .72), s);
+    return (1. - g)*mix(.72, 1., smoothstep(0., bi.x, abs(u.x)));
+  }
+  t -= u_invShare;
+  if(t < u_noiseShare) return spNoise(id);
+  t -= u_noiseShare;
+  if(t < u_chainShare) return gkH(s, 61.) < .5 ? gpChain(u, bi, s) : gpGrille(u, bi, s);
+  t -= u_chainShare;
+  if(t < u_arrayShare*(1. - u_invShare - u_noiseShare - u_chainShare)){   // two to four identical glyphs along its long side
+    float n = 2. + floor(gkH(s, 62.)*3.);
+    bool along = bi.x > bi.y;
+    float len = along ? bi.x : bi.y, cell = 2.*len/n, w = (along ? u.x : u.y) + len;
+    float c = mod(w, cell) - cell*.5;
+    vec2 cu = along ? vec2(c, u.y) : vec2(u.x, c), cb = along ? vec2(cell*.5, bi.y) : vec2(bi.x, cell*.5);
+    return glyph(cu, cb*.9, s);
+  }
+  return glyph(u, bi, s);
+}
+// the frieze collage: bands of ornaments, grilles and beads under wires, streaks, patches and shards
+float frInk(vec2 p, out float acc){
+  acc = 0.;
+  float A = uRes.x/uRes.y, lay = floor(u_layout + .5), m = floor(u_mirror + .5), now = spNow();
+  vec2 q = p;
+  bool patched = false;
+  for(int k = 0; k < 6; k++){
+    if(float(k) >= floor(u_patches + .5)) break;
+    float fk = float(k) + lay*7.;
+    vec2 c = (vec2(hash11(fk*3.1 + 1.), hash11(fk*5.7 + 2.)) - .5)*vec2(A, 1.)*1.6, b = vec2(.12 + .3*hash11(fk*1.9 + 3.), .08 + .22*hash11(fk*2.3 + 4.));
+    if(abs(p.x - c.x) < b.x && abs(p.y - c.y) < b.y){ q = p + (vec2(hash11(fk*.7 + 5.), hash11(fk*.9 + 6.)) - .5)*1.4; patched = true; }
+  }
+  if(!patched){ if(m > .5) q.x = abs(q.x); if(m > 1.5) q.y = abs(q.y); }
+  float bh = u_bandH, bi = floor(q.y/bh), by = (fract(q.y/bh) - .5)*bh;
+  float bs = spStep(bi + 101.), seed = floor(hash11(bi*.71 + bs*1.3 + 3.3)*977.) + bs*13.;
+  float kind = hash11(bi*1.913 + lay*2.1 + .5), ink = 0.;
+  if(kind < .45){   // a frieze: one ornament along the row
+    float cw = bh*(.7 + .9*hash11(bi*.37 + 1.)), cx = mod(q.x + cw*.5*step(.5, hash11(bi*.53)), cw) - cw*.5;
+    ink = glyph(vec2(cx, by), vec2(cw, bh)*.46, seed);
+  } else if(kind < .75){   // windows or keys: bars with dark panes
+    float cw = bh*(.22 + .35*hash11(bi*.29 + 4.)), x = mod(q.x, cw) - cw*.5;
+    float pane = .85*gkFill(gkBox(vec2(x, by), vec2(cw*.3, bh*.32), 0.))*step(.3, hash11(floor(q.x/cw)*.37 + bi*1.3 + bs));
+    ink = max(max(gkStroke(x, gkLw*1.5)*step(abs(by), bh*.45), pane), gkStroke(abs(by) - bh*.46, gkLw));
+  } else if(kind < .9){   // a bead strip
+    float cw = bh*.5;
+    ink = gkStroke(length(vec2(mod(q.x, cw) - cw*.5, by)) - bh*.16, gkLw*1.4);
+  }
+  ink *= u_bandInk;
+  float dr = floor(u_wireDrift + .5);
+  for(int k = 0; k < 24; k++){
+    if(float(k) >= floor(u_wires + .5)) break;
+    float fk = float(k) + lay*31., h1 = hash11(fk*1.31 + 11.), h2 = hash11(fk*2.17 + 13.), h3 = hash11(fk*.913 + 17.), d;
+    if(h3 < .55){   // an elliptical arc
+      vec2 c = vec2((h1 - .5)*A*1.6, (h2 - .5)*1.6) + .06*vec2(sin(T*dr + fk), cos(T*dr + fk*1.3)), r = vec2(.3 + h2*1.2, .15 + h1*.6);
+      d = (length((q - c)/r) - 1.)*min(r.x, r.y);
+    } else d = q.y - ((h1 - .5)*1.6 + (.1 + .25*h2)*sin(q.x*(1.5 + 4.*h3) + h1*TAU + T*dr));   // a strand
+    ink = max(ink, gkStroke(d, gkLw*(.5 + h2))*u_wireInk);
+  }
+  float row = floor(p.y/(gkPx*2.5)), hs = hash11(row*.0137 + now*.731 + 3.);   // hairline streaks across part of the width
+  if(hs < u_streaks*.025){ float x0 = (hash11(row*.29 + now) - .5)*A*2., w = .2 + A*hash11(row*.53 + 1.); ink = max(ink, .75*step(abs(p.x - x0), w)); }
+  vec2 cell = floor(p*1.6 + lay), f = fract(p*1.6 + lay);
+  float hsh = hash12(cell + 7.);
+  if(hsh < u_shards){ float a = hash12(cell + 3.); acc = step(f.x*(.5 + a) + f.y*(1.5 - a), 1.); }
+  return ink;
+}
+vec3 image(vec2 p){
+  gkPx = 2./(uRes.y*max(uZoom, .01)); gkLw = gkPx*u_line*.5;
+  vec3 bg = background(gl_FragCoord.xy/uRes), inkC = pal(u_inkPos), accC = pal(u_accentPos);
+  float A = uRes.x/uRes.y, ink = 0., acc = 0.;
+  if(u_mode < .5){
+    vec2 hi = vec2(A, 1.) - u_margin, lo = -hi;
+    if(u_frame > .5) ink = gkStroke(gkBox(p, hi + gkLw*2., 0.), gkLw);
+    if(u_margin > .005 && abs(p.y) < hi.y && abs(abs(p.x) - (hi.x + u_margin*.5)) < u_margin*.32) ink = max(ink, spNoise(step(0., p.x)*5.));
+    if(abs(p.x) < hi.x && abs(p.y) < hi.y){
+      vec2 q = p;
+      bool sym = u_symmetric > .5;
+      if(sym){ q.x = abs(q.x); lo.x = 0.; }
+      float id;
+      vec4 sl = spSlot(q, lo, hi, id);
+      if(sym && sl.x - sl.z < 1e-4){ sl.z += sl.x; sl.x = 0.; }   // a slot on the axis spans it
+      float a;
+      ink = max(ink, spInk(q - sl.xy, sl.zw, id, a));
+      acc = a;
+    }
+  } else {
+    float a;
+    ink = frInk(p, a);
+    acc = a*u_shardMix;
+  }
+  if(ink > .3 && ink < .6) ink *= u_grey;   // the grey panels (lines and fills are 1)
+  vec3 col = mix(bg, mix(inkC, accC, u_mode < .5 ? acc : 0.), clamp(ink, 0., 1.));
+  if(u_mode > .5) col = mix(col, accC*(1. - .7*clamp(ink, 0., 1.)), acc);
+  return col;
+}`
+},
 };
