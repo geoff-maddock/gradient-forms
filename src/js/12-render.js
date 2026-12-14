@@ -44,7 +44,14 @@ function startProgram(id){
   if(progCache[id] || progPending[id] || progFailed[id] || startsThisFrame >= startsPerFrame()) return;
   startsThisFrame++;
   const src = buildSource(id), {pr, vs, fs} = beginProgram(VS, src);
-  progPending[id] = {pr, vs, fs, src, polls: 0, sim: SCENES[id].sim && !simProgs[id] ? simStart(id) : null};   // a simulation's passes compile alongside (09e-sim.js)
+  progPending[id] = {pr, vs, fs, src, polls: 0, sim: SCENES[id].sim && !simProgs[id] ? simStart(id) : null,   // a simulation's passes compile alongside (09e-sim.js)
+    pts: SCENES[id].points ? pointsStart(id) : null};                                                            // and a point visualizer's points pass (09f-points.js)
+}
+// a linked program's uniform locations, by name (arrays by their base name)
+function activeLocs(pr){
+  const loc = {}, n = gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS);
+  for(let i = 0; i < n; i++){ const info = gl.getActiveUniform(pr, i); loc[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(pr, info.name); }
+  return loc;
 }
 // collect a pending program (waits for the driver if it isn't done yet)
 function finishProgram(id){
@@ -56,18 +63,18 @@ function finishProgram(id){
     progFailed[id] = err.message;
     return;
   }
-  const loc = {};
-  const n = gl.getProgramParameter(P.pr, gl.ACTIVE_UNIFORMS);
-  for(let i=0;i<n;i++){ const info = gl.getActiveUniform(P.pr, i); const name = info.name.replace(/\[0\]$/,''); loc[name] = gl.getUniformLocation(P.pr, info.name); }
+  const loc = activeLocs(P.pr);
   gl.detachShader(P.pr, P.vs); gl.detachShader(P.pr, P.fs); gl.deleteShader(P.vs); gl.deleteShader(P.fs);
   const simErr = P.sim ? simFinish(id, P.sim) : '';
-  if(simErr){ progFailed[id] = simErr; gl.deleteProgram(P.pr); return; }
-  progCache[id] = {pr: P.pr, loc};
+  const pts = P.pts && !simErr ? pointsFinish(P.pts) : null;
+  const err = simErr || (pts && pts.err) || '';
+  if(err){ progFailed[id] = err; gl.deleteProgram(P.pr); return; }
+  progCache[id] = {pr: P.pr, loc, pts};
 }
 function pollPrograms(){
   for(const id of Object.keys(progPending)){
     const P = progPending[id]; P.polls++;
-    if(pscExt ? gl.getProgramParameter(P.pr, pscExt.COMPLETION_STATUS_KHR) && (!P.sim || simCompiled(P.sim, pscExt)) : P.polls > 1) finishProgram(id);
+    if(pscExt ? gl.getProgramParameter(P.pr, pscExt.COMPLETION_STATUS_KHR) && (!P.sim || simCompiled(P.sim, pscExt)) && (!P.pts || gl.getProgramParameter(P.pts.pr, pscExt.COMPLETION_STATUS_KHR)) : P.polls > 1) finishProgram(id);
   }
 }
 // 'ready' | 'pending' | 'failed', starting a compile when there is none yet
@@ -150,9 +157,32 @@ function drawSceneRaw(st, ph, now, matte, single){
   errBox.style.display='none';
   const sim = SCENES[st.scene].sim ? simPrepare(st, ph) : null;   // a simulation runs its own passes first (09e-sim.js)
   const {pr, loc} = P, sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(st.g, GLOBAL, M.g, true), ep = motionApply(st.p, sc.params, M.p);
+  const fx = sc.kind === 'fx';   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
+  if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC); gl.activeTexture(gl.TEXTURE0); }
+  const set = l => sceneUniforms(l, st, sc, ph, now, g, ep, M, matte, single);
+  const pts = sc.points && P.pts ? pointsPass(P.pts, st, sc, set) : null;   // a point visualizer draws its points first (09f-points.js)
   gl.viewport(0, 0, viewW(), viewH());
   gl.useProgram(pr);
   bindQuad();
+  set(loc);
+  const f = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1f(loc[n], v); };
+  const i1 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1i(loc[n], v); };
+  const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
+  if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); }
+  if(sim){   // its state on units 6 and 7, and how much of the closing run shows
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, sim.a); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, sim.b); gl.activeTexture(gl.TEXTURE0);
+    i1('uSimA', 6); i1('uSimB', 7); f('uSimMix', sim.mix); if(loc.uSimSize) gl.uniform2f(loc.uSimSize, sim.w, sim.h);
+  }
+  if(pts){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, pts); gl.activeTexture(gl.TEXTURE0); i1('uPts', 7); }   // the points, drawn
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if(sim || pts){ for(const u of [gl.TEXTURE6, gl.TEXTURE7]){ gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); }
+  if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }   // unbound before that buffer is drawn into again
+  if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
+}
+// everything a scene's program reads that isn't its own state: the frame, palette, globals, its controls (with motion), the
+// motion layer, transparency, its text or picture, the stack below (an effect), audio and beats; set on the scene's program and
+// on its points pass alike (09f-points.js)
+function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   const f = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1f(loc[n], v); };
   const v3 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform3fv(loc[n], v); };
   const i1 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1i(loc[n], v); };
@@ -178,20 +208,9 @@ function drawSceneRaw(st, ph, now, matte, single){
   if(sc.text) bindText(st, loc);
   if(sc.image) bindCutout(st, loc);
   if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', audioActive() && !recording ? 1 : 0); }   // Spectrum: live audio, or its own loop in exports
-  const fx = sc.kind === 'fx' && loc.uSrc;   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
-  if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC); gl.uniform1i(loc.uSrc, 4); gl.activeTexture(gl.TEXTURE0); }
+  if(sc.kind === 'fx') i1('uSrc', 4);
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
   if(sc.kicks) f('uKickN', kickCount());
-  const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
-  if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); }
-  if(sim){   // its state on units 6 and 7, and how much of the closing run shows
-    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, sim.a); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, sim.b); gl.activeTexture(gl.TEXTURE0);
-    i1('uSimA', 6); i1('uSimB', 7); f('uSimMix', sim.mix); if(loc.uSimSize) gl.uniform2f(loc.uSimSize, sim.w, sim.h);
-  }
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if(sim){ for(const u of [gl.TEXTURE6, gl.TEXTURE7]){ gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); }
-  if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }   // unbound before that buffer is drawn into again
-  if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
 }
 
 /* transparent background: render over black and over white, alpha = 1 - (white - black). Most 3D

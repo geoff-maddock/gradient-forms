@@ -65,6 +65,15 @@ const SCENE_DEFS = [
   {name:'Sigil on gradient', layers:[
     {vis:'gradField', preset:4, ...BOTTOM},
     {vis:'sigil', preset:0, blend:0, key:0, bg:{mode:2}}]},
+  {name:'Sand bloom', layers:[
+    {vis:'flower', preset:0, ...BOTTOM},
+    {vis:'fxDust', preset:0, blend:0, key:0}]},
+  {name:'Dust globe', layers:[
+    {vis:'gradField', preset:4, ...BOTTOM},
+    {vis:'pictureDust', preset:0, blend:2, key:0}]},
+  {name:'Butterfly nebula', layers:[
+    {vis:'eclipse', preset:1, ...BOTTOM},
+    {vis:'attractors', preset:0, blend:2, key:0}]},
   {name:'Kaleido bloom flowers', layers:[
     {vis:'flower', preset:0, ...BOTTOM},
     {vis:'fxKaleido', preset:1, blend:0, key:0}]},
@@ -285,9 +294,9 @@ const STARTER_GROUPS = [
   ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
     'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],
   ['Kaleido & mandalas', ['Kaleido lattice', 'Kaleido bloom flowers', 'Feeding ground', 'Julia mandala', 'Ferro bloom', 'Whirlpool sigil']],
-  ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Collage window', 'Sheet over collage', 'Op pulse', 'Collage wall', 'Bead serpents']],
-  ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
-  ['Effects & finishes', ['Mirror corridor', 'Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
+  ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Collage window', 'Sheet over collage', 'Dust globe', 'Op pulse', 'Collage wall', 'Bead serpents']],
+  ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave', 'Butterfly nebula']],
+  ['Effects & finishes', ['Mirror corridor', 'Light painting', 'Sand bloom', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
 ];

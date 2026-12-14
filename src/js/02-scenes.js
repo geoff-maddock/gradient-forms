@@ -4622,6 +4622,63 @@ vec3 image(vec2 p){
   return acc + col*(1. - a);
 }`
 },
+pictureDust: {
+  name:'Picture dust', kind:'2d', group:'graphic', bg:true, image:true,
+  params: dustParams(false), groups: dustGroups(false),
+  points: {keys: ['count'], cpu: ['count'], count: p => [+p.count*1000, 1]},   // 09f-points.js; cpu: read by the page, not the shader
+  glsl: dustGlsl(false)
+},
+attractors: {
+  name:'Strange attractors', kind:'2d', bg:true,
+  params:[
+    ['attractor','Attractor: Lorenz · Aizawa · Thomas · Halvorsen · Rössler · Chen · Dadras',0,6,1,0,I],
+    ['shape','Shape (bends its key constant)',-1,1,.01,0],
+    ['particles','Particles (thousands)',4,400,1,60,I], ['trail','Trail points per particle',1,24,1,6,I],
+    ['gap','Trail spacing (steps along the path)',.25,30,.05,2.5],
+    ['speed','Travel per loop (share of the path)',.0005,.05,.0005,.004],
+    ['scale','Size',.2,2,.01,.85],
+    ['turns','Turns / loop',-3,3,1,1,I], ['yaw','Turn angle',-3.14,3.14,.01,0], ['tilt','Tilt',-1.57,1.57,.01,.25], ['persp','Perspective',0,1,.01,.3],
+    ['dot','Point size (pixels at 1080p)',.5,6,.05,1.3], ['bright','Brightness',.02,4,.01,.6],
+    ['colour','Colour: speed · along the path · depth',0,2,1,0,I],
+    ['colSpan','Colour span (palette)',0,3,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-6,6,1,0,I],
+  ],
+  groups:{attractor:'Shape', shape:'Shape', particles:'Shape', trail:'Shape', gap:'Shape', speed:'Animation', scale:'Layout', turns:'Animation', yaw:'Layout', tilt:'Layout', persp:'Layout',
+    dot:'Details', bright:'Glow & effects', colour:'Colour & shading', colSpan:'Colour & shading', offset:'Colour & shading', flow:'Colour & shading'},
+  // the path is integrated once per setting (09f-points.js attractorPath); the particles only ride along it
+  points: {keys: ['attractor', 'shape', 'particles', 'trail', 'speed'], cpu: ['attractor', 'shape', 'particles', 'trail'], count: p => [+p.particles*1000, +p.trail],
+    data: p => attractorPath(p.attractor, p.shape), dataKey: p => 'attractor:' + Math.round(+p.attractor) + ':' + (+p.shape).toFixed(3)},
+  glsl: `
+// Strange attractors: particles ride a precomputed path of the attractor (a float texture, 09f-points.js).
+// Particle i sits s*(i + phase*m) steps along it (s: the spacing, m whole): at the loop's end every
+// particle stands where the one m ahead started, so the set of points is the same and the loop seamless.
+// Each trails a few points behind; points fade where the path wraps round from its end to its start.
+vec4 atPath(float x){   // the path at a (fractional) step
+  float L = uPtsDataSize.x*uPtsDataSize.y; x = mod(x, L);
+  float i0 = floor(x), i1 = mod(i0 + 1., L); int W = int(uPtsDataSize.x);
+  vec4 a = texelFetch(uPtsData, ivec2(int(i0) % W, int(i0) / W), 0), b = texelFetch(uPtsData, ivec2(int(i1) % W, int(i1) / W), 0);
+  return mix(a, b, x - i0);
+}
+bool pointAt(int id, out vec2 q, out float size, out vec4 col){
+  float per = uPtsPer, N = uPtsN, fi = floor(float(id)/per), j = float(id) - fi*per;
+  float L = uPtsDataSize.x*uPtsDataSize.y, s = L/N, mv = max(1., floor(u_speed*N + .5));
+  float x = s*mod(fi + uPhase*mv, N) - j*u_gap, w = mod(x, L), edge = L*.02;
+  float a = smoothstep(0., edge, w)*smoothstep(L, L - edge, w)*pow(1. - j/per, 1.5);
+  if(a < .002) return false;
+  vec4 P = atPath(x);
+  vec3 X = P.xyz*u_scale;
+  X.xz = rot(u_yaw + T*floor(u_turns + .5))*X.xz; X.yz = rot(u_tilt)*X.yz;
+  float k = 1./max(.25, 1. - X.z*u_persp*.5);
+  q = X.xy*k;
+  size = u_dot*k*(1. - .5*j/per);
+  float cm = floor(u_colour + .5), t = cm < .5 ? P.w : cm < 1.5 ? w/L : X.z*.5 + .5;
+  col = vec4(pal(u_offset + t*u_colSpan + uPhase*floor(u_flow + .5)), a);
+  return true;
+}
+#ifndef POINTS_VS
+vec3 image(vec2 p){ vec4 a = ptsAt(p); return background(gl_FragCoord.xy/uRes) + 1. - exp(-a.rgb*u_bright); }
+#endif
+`
+},
 opArt: {
   name:'Op-art', kind:'2d', bg:true,
   params:[
@@ -7858,3 +7915,101 @@ vec3 image(vec2 p){
 }`
 },
 };
+
+/* Picture dust (#224): a picture, or the layers below (the Dust effect, 05b-effects.js), as hundreds of
+   thousands of points (09f-points.js) that drift, blow away as smoke, burst, gather, melt or breathe,
+   every one on its own clock within the loop. */
+function dustParams(fx){
+  return [
+    ['count','Points (thousands)',16,1024,1,256,I],
+    ...(fx ? [] : [['size','Picture size (share of the frame height)',.2,1.5,.01,.85]]),
+    ['thresh','Leave out pixels darker than',0,.6,.005,.04],
+    ['dot','Point size (pixels at 1080p)',.5,6,.05,1.8], ['sizeLum','Size follows brightness',0,1,.01,.5],
+    ['motion','Motion: drift · smoke · burst · gather · melt · breathe',0,5,1,1,I],
+    ['amount','Reach',0,3,.01,.9], ['cycles','Cycles / loop',1,8,1,1,I], ['stagger','Stagger (each point on its own clock)',0,1,.01,.8],
+    ['hold','Rest before leaving (smoke, melt)',0,.9,.01,.35], ['wind','Wind direction (radians)',-3.14,3.14,.01,.5], ['spread','Spread',0,2,.01,.5],
+    ['turb','Turbulence',0,1.5,.01,.35], ['turbScale','Turbulence scale',.5,12,.1,3], ['pile','Pile height (melt)',0,1,.01,.4],
+    ['wander','Wander',0,3,.01,.6], ['wanderSpeed','Wander cycles / loop',0,8,1,2,I],
+    ['depth','Depth from brightness',0,1.5,.01,0], ['invDepth','Bright parts: near · far',0,1,1,0,I],
+    ['turns','Turns / loop',-3,3,1,0,I], ['yaw','Turn angle',-3.14,3.14,.01,0], ['sway','Sway',0,1.5,.01,0], ['swayCycles','Sway cycles / loop',1,6,1,1,I],
+    ['tilt','Tilt',-1.2,1.2,.01,0], ['persp','Perspective',0,1,.01,.35],
+    ['look','Look: dust · glow',0,1,1,0,I], ['colour','Colour: picture · palette · mono',0,2,1,0,I],
+    ['density','Density',.05,8,.01,3], ['bright','Brightness',.2,3,.01,1.1],
+    ...(fx ? [['under','Original underneath',0,1,.01,0]] : []),
+    ['colSpan','Colour span (palette)',0,3,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-6,6,1,0,I],
+  ];
+}
+function dustGroups(fx){
+  const g = {};
+  for(const k of ['count', 'size', 'thresh', 'dot', 'sizeLum']) g[k] = 'Shape';
+  for(const k of ['motion', 'amount', 'cycles', 'stagger', 'hold', 'wind', 'spread', 'turb', 'turbScale', 'pile', 'wander', 'wanderSpeed']) g[k] = 'Animation';
+  for(const k of ['depth', 'invDepth', 'turns', 'yaw', 'sway', 'swayCycles', 'tilt', 'persp']) g[k] = 'Layout';
+  for(const k of ['look', 'colour', 'density', 'bright', 'under', 'colSpan', 'offset', 'flow']) g[k] = 'Colour & shading';
+  delete g[fx ? 'size' : 'under'];   // only the picture has a size; only the effect has the original underneath
+  return g;
+}
+function dustGlsl(fx){
+  return `
+// Picture dust: point i has a home on a jittered grid over the picture (an effect: the whole frame), takes
+// its colour there, and leaves pixels darker than the threshold out. Its own clock u = fract(phase*cycles +
+// stagger*hash) runs whole cycles per loop; the motion's envelope e(u) is 0 at home: drift and breathe go
+// out and back, burst flies out between the ends, gather is out at the ends, smoke and melt rest, then go
+// (fading out before their clock wraps back to home). Brightness can push it toward or away from the
+// camera, and the cloud turns whole turns per loop.
+float pdLum(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
+float pdAspect(){ return ${fx ? 'uRes.x/uRes.y' : 'uImgOn > .5 ? uImgSize.x/max(uImgSize.y, 1.) : 1.'}; }
+vec4 pdPic(vec2 uv){
+${fx ? '  return vec4(textureLod(uSrc, uv, 0.).rgb, 1.);' : `  if(uImgOn > .5) return textureLod(uImg, uv, 0.);
+  if(uImgOn < -.5) return vec4(0.);                      // still decoding
+  vec2 q = uv*2. - 1.; float r2 = dot(q, q);           // no picture: a lit globe in the palette
+  if(r2 > 1.) return vec4(0.);
+  vec3 n = vec3(q, sqrt(1. - r2));
+  float lit = clamp(dot(n, normalize(vec3(-.55, .6, .6))), 0., 1.), tx = vnoise3(n*4. + 3.)*.65 + vnoise3(n*11.)*.35;
+  return vec4(pal(u_offset + .1 + tx*.55)*(.12 + lit)*(.7 + .6*tx), smoothstep(1., .94, r2));`}
+}
+bool pointAt(int id, out vec2 q, out float size, out vec4 col){
+  float N = uPtsN, fi = float(id), A = pdAspect(), cols = ceil(sqrt(N*A)), rows = ceil(N/cols);
+  float h1 = ptHash(id, 1), h2 = ptHash(id, 2), h3 = ptHash(id, 3), h4 = ptHash(id, 4);
+  vec2 uv = (vec2(mod(fi, cols), floor(fi/cols)) + vec2(h1, h2))/vec2(cols, rows);
+  vec4 pc = pdPic(uv);
+  float L = pdLum(pc.rgb), a = pc.a*smoothstep(u_thresh - .05, u_thresh, L);
+  if(a < .004) return false;
+  vec2 home = (uv - .5)*2.*vec2(A, 1.)${fx ? '' : '*u_size*min(1., uRes.x/uRes.y/A)'};   // a picture fits inside the frame
+  float cyc = floor(u_cycles + .5), u = fract(uPhase*cyc + u_stagger*h3), m = floor(u_motion + .5), e;
+  if(m < .5 || m > 4.5) e = .5 - .5*cos(TAU*u);                          // drift, breathe: out and back
+  else if(m < 1.5 || m > 3.5) e = smoothstep(u_hold, 1., u);            // smoke, melt: rest, then go
+  else if(m < 2.5) e = pow(sin(PI*u), 2.);                               // burst: home at the ends
+  else e = pow(cos(PI*u), 2.);                                           // gather: home in the middle
+  float reach = u_amount*(.35 + .65*h2), ts = u_turbScale;
+  vec2 tb = vec2(sin(home.y*ts + e*5. + h1*TAU) + .5*sin(home.x*ts*1.9 - e*3.), cos(home.x*ts + e*4. + h3*TAU) + .5*cos(home.y*ts*2.3 + e*6.))*u_turb*e;
+  vec2 dir = vec2(cos(h4*TAU), sin(h4*TAU)), d;
+  if(m < .5) d = tb*.6;
+  else if(m < 1.5) d = normalize(vec2(cos(u_wind), sin(u_wind)) + dir*u_spread + 1e-4)*reach*e*e*2. + tb;   // smoke: carried off by the wind
+  else if(m < 3.5) d = normalize(mix(dir, normalize(home + 1e-4), clamp(u_spread*.5, 0., 1.)) + 1e-4)*reach*e + tb;
+  else if(m < 4.5) d = vec2((h1 - .5)*.25*e + tb.x*.3, -reach*e*e*2.5);   // melt: falls faster and faster
+  else d = home*reach*e*.35 + tb*.4;
+  float ws = floor(u_wanderSpeed + .5);
+  d += u_wander*.015*vec2(sin(T*ws + h1*TAU + home.y*6.), cos(T*ws + h2*TAU + home.x*6.));
+  vec2 p = home + d;
+  if(m > 3.5 && m < 4.5) p.y = max(p.y, -1. + h3*u_pile*.25);           // and piles on the floor
+  float fade = m > .5 && m < 1.5 ? 1. - smoothstep(.5, 1., e) : m > 3.5 && m < 4.5 ? 1. - smoothstep(.93, 1., e) : 1.;
+  vec3 P = vec3(p, (u_invDepth > .5 ? .5 - L : L - .5)*u_depth + (m > 1.5 && m < 3.5 ? (h3 - .5)*reach*e : 0.));
+  P.xz = rot(u_yaw + T*floor(u_turns + .5) + u_sway*sin(T*floor(u_swayCycles + .5)))*P.xz; P.yz = rot(u_tilt)*P.yz;
+  float k = 1./max(.25, 1. - P.z*u_persp*.5);
+  q = P.xy*k;
+  size = u_dot*mix(1., .35 + 1.3*L, u_sizeLum)*k;
+  float cm = floor(u_colour + .5);
+  col = vec4(cm < .5 ? pc.rgb : cm < 1.5 ? pal(u_offset + L*u_colSpan + uPhase*floor(u_flow + .5)) : vec3(.35 + .65*L), a*fade);
+  return true;
+}
+#ifndef POINTS_VS
+// dust: the points' own colour, as thick as they lie; glow: their light adds up
+vec3 image(vec2 p){
+  vec4 a = ptsAt(p);
+  vec3 bg = ${fx ? 'src(p)*u_under' : 'background(gl_FragCoord.xy/uRes)'};
+  if(floor(u_look + .5) < .5) return mix(bg, a.rgb/max(a.a, 1e-5)*u_bright, 1. - exp(-a.a*u_density));
+  return bg + 1. - exp(-a.rgb*u_density*u_bright);
+}
+#endif
+`;
+}

@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {GLYPH_LIB, I, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {GLYPH_LIB, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -43,7 +43,7 @@ for (const id of R.VIS_ORDER) {
     const [pid, , min, max, step, def] = p;
     ok(min < max && step > 0, `${id}.${pid}: bad range`);
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
-    ok(sc.glsl.includes('u_' + pid) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts are read by the page
+    ok(sc.glsl.includes('u_' + pid) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
   ok(R.BANKS[id] && R.BANKS[id].length === 6, `${id}: expected 6 presets`);
   for (const e of R.BANKS[id] || []) {
@@ -994,7 +994,7 @@ section('panel tabs');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter', `fourteen effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust', `fifteen effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -1235,7 +1235,7 @@ section('spectrum');
   ok(['bars', 'gap', 'smooth', 'caps', 'height', 'colourBy'].every(id => sc.params.some(d => d[0] === id)) && opts(sc.params.find(d => d[0] === 'colourBy')).join() === 'frequency,height', 'bar count, gap, smoothing / fall-off, peak caps, height scale, colour by frequency or height');
   // live audio comes in through a texture; exports and silence use the synthetic loop
   ok(/uniform sampler2D uAudio;/.test(g) && /if\(uAudioOn > \.5\)/.test(g), 'reads live audio from the uAudio texture when it is on');
-  ok(/bindSpectrum\(loc\); f\('uAudioOn', audioActive\(\) && !recording \? 1 : 0\)/.test(fnSource('drawSceneRaw')), 'live audio is off while recording, so exports use the seamless synthetic spectrum');
+  ok(/bindSpectrum\(loc\); f\('uAudioOn', audioActive\(\) && !recording \? 1 : 0\)/.test(fnSource('sceneUniforms')), 'live audio is off while recording, so exports use the seamless synthetic spectrum');
   const syn = g.slice(g.indexOf('float spSynth'), g.indexOf('vec2 spLevel'));
   ok(/cos\(t\*ev\)/.test(syn) && /sin\(t\*ev\)/.test(syn) && /fract\(ph\*bt\)/.test(syn) && /fract\(ph\*bt\*2\. \+ \.5\)/.test(syn), 'the synthetic spectrum loops: noise on a closed path, kicks and hats on whole beats');
   ok(/floor\(u_evolve \+ \.5\)/.test(syn) && /floor\(u_beats \+ \.5\)/.test(syn), 'evolve and beats are rounded');
@@ -2701,7 +2701,7 @@ section('strobe');
   }
   ok(worst <= 1 + 1e-9 && wholeLoop, 'for any loop length, flash count and cap, the capped rate never exceeds the cap and stays a whole number per loop');
   ok(/uniform float uLoopSec, uKickAge, uKickOn;/.test(g), 'the shader is told the loop\'s real length and the gated kick');
-  const raw = fnSource('drawSceneRaw');
+  const raw = fnSource('drawSceneRaw') + fnSource('sceneUniforms');
   ok(/if\(sc\.strobe\)\{ f\('uLoopSec', loopSecondsNow\(\)\); const k = strobeKick\(ep\); f\('uKickOn', k\.on\); f\('uKickAge', k\.age\); \}/.test(raw), 'each draw passes the real loop length and the gated kick');
   ok(/LAYER_LOOP = masterLoop\(\)\/r;/.test(fnSource('drawStack')), 'a layer\'s own loop length counts its loops per main loop');
   // real seconds per loop: exports at a faster speed shorten it (so the cap tightens)
@@ -5874,6 +5874,100 @@ section('timeline');
   ok(/if\(!v\) tlStop\(\);/.test(fnSource('tlOpen')), 'closing the timeline stops it, putting back your look');
   ok(/if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\); tlRender\(\); \}\s*else tlEditClip\(c\);/.test(pd) && !/tlLastDown|dblclick/.test(pd), 'clicking a clip (without dragging it) loads it to tweak; a drag doesn\'t');
   ok(/\(e\.key === 'Delete' \|\| e\.key === 'Backspace'\) && tlSel && !e\.target\.matches\('input, select'\)/.test(script), 'Delete removes the selected clip (not while typing)');
+}
+
+/* point visualizers (#224): Picture dust, Strange attractors and the Dust effect draw hundreds of thousands
+   of points, each a closed-form function of its index and the loop's phase (09f-points.js) */
+section('points');
+{
+  const S = R.SCENES, PTS = ['pictureDust', 'attractors', 'fxDust'];
+  // the integrator: RK4 on a system with a known answer (a circle), through the run-in and the path
+  R.ATTRACTORS.push({name: 'circle', dt: .01, x0: [1, 0, 0], axes: [0, 1, 2], f: (s, x, y, z, o) => { o[0] = -y; o[1] = x; o[2] = 0; }});
+  const circ = R.attractorRaw(R.ATTRACTORS.length - 1, 0, 2000); R.ATTRACTORS.pop();
+  let cerr = 0;
+  for (let i = 0; i < 2000; i += 37) { const tt = (R.ATTR_RUNIN + i + 1)*.01; cerr = Math.max(cerr, Math.abs(circ[i*4] - Math.cos(tt)), Math.abs(circ[i*4 + 1] - Math.sin(tt)), Math.abs(circ[i*4 + 3] - 1)); }
+  ok(cerr < 1e-5, `the path is RK4: a circle stays on the circle within 1e-5 after 8000 steps (${cerr.toExponential(2)})`);
+  // ... and each step of the Lorenz path agrees with the same system integrated 20 times finer from the step before
+  // (over a short stretch: a chaotic system multiplies any difference over the run-in's 30 time units)
+  {
+    const raw = R.attractorRaw(0, 0, 40), A = R.ATTRACTORS[0], o = [0, 0, 0];
+    const inv = [0, 0, 0]; A.axes.forEach((a, c) => inv[a] = c);
+    let [x, y, z] = inv.map(c => raw[c]); const h = A.dt/20;
+    const step = () => { const k = [[], [], [], []], at = (s, d) => [x + s*d[0], y + s*d[1], z + s*d[2]];
+      A.f(0, x, y, z, k[0] = [0, 0, 0]); A.f(0, ...at(h/2, k[0]), k[1] = [0, 0, 0]); A.f(0, ...at(h/2, k[1]), k[2] = [0, 0, 0]); A.f(0, ...at(h, k[2]), k[3] = [0, 0, 0]);
+      for (let c = 0; c < 3; c++) o[c] = (k[0][c] + 2*k[1][c] + 2*k[2][c] + k[3][c])/6; x += h*o[0]; y += h*o[1]; z += h*o[2]; };
+    let lerr = 0;
+    for (let i = 1; i < 40; i++) { for (let q = 0; q < 20; q++) step(); const v = [x, y, z]; for (let c = 0; c < 3; c++) lerr = Math.max(lerr, Math.abs(raw[i*4 + c] - v[A.axes[c]])/(1 + Math.abs(v[A.axes[c]]))); }
+    ok(raw && lerr < 1e-4, `the Lorenz path matches a 20× finer integration (rel. error ${lerr.toExponential(2)})`);
+  }
+  // every attractor at every shape: a finite path (never the fallback), normalised to [-1, 1] with its widest axis
+  // filling it, speeds 0 … 1, and a real orbit (not a point it settled on)
+  ok(S.attractors.params.find(p => p[0] === 'attractor')[3] === R.ATTRACTORS.length - 1 && R.ATTRACTORS.length === 7, 'the attractor list and its control match (7)');
+  for (let k = 0; k < R.ATTRACTORS.length; k++) for (const s of [-1, -.5, 0, .5, 1]) {
+    const nm = `${R.ATTRACTORS[k].name} at shape ${s}`, L = 8192;
+    ok(R.attractorRaw(k, s, L) !== null, `${nm}: the path stays finite`);
+    const P = R.attractorPath(k, s, L).f32;
+    let fin = true, lo = 1, hi = -1, sp = 0, wid = 0;
+    const mn = [1, 1, 1], mx = [-1, -1, -1];
+    for (let i = 0; i < L; i++) for (let c = 0; c < 4; c++) { const v = P[i*4 + c]; if (!Number.isFinite(v)) fin = false; if (c < 3) { lo = Math.min(lo, v); hi = Math.max(hi, v); mn[c] = Math.min(mn[c], v); mx[c] = Math.max(mx[c], v); } else sp = Math.max(sp, v); }
+    for (let c = 0; c < 3; c++) wid = Math.max(wid, mx[c] - mn[c]);
+    const tail = P.slice((L - 2000)*4), tl = [0, 1, 2].map(c => { let a = Infinity, b = -Infinity; for (let i = 0; i < 2000; i++) { a = Math.min(a, tail[i*4 + c]); b = Math.max(b, tail[i*4 + c]); } return b - a; });
+    ok(fin && lo >= -1 - 1e-6 && hi <= 1 + 1e-6 && Math.abs(wid - 2) < 1e-5 && Math.abs(sp - 1) < 1e-6, `${nm}: normalised (range ${lo.toFixed(3)} … ${hi.toFixed(3)}, widest ${wid.toFixed(3)}, top speed ${sp})`);
+    ok(Math.max(...tl) > .2, `${nm}: still moving at the end (not settled on a point)`);
+  }
+  const bad = R.attractorPath(99, 7, 1024), good = R.attractorPath(6, 1, 1024);
+  ok(bad.f32.length === 4096 && bad.h === 2 && good.f32.every(Number.isFinite), 'an out-of-range attractor or shape is clamped');
+  // the seamless loop: particle i at s*(i + phase*m) mod L, m whole: at phase 1 the set of points is phase 0's
+  for (const [N, sp] of [[80000, .004], [4000, .05], [400000, .0005], [999, .0123]]) {
+    const L = 512*512, s = L/N, m = Math.max(1, Math.floor(sp*N + .5)), at = (i, ph) => s*(((i + ph*m) % N + N) % N);
+    const a = Float64Array.from({length: N}, (_, i) => at(i, 0)).sort(), b = Float64Array.from({length: N}, (_, i) => at(i, 1)).sort();
+    let d = 0; for (let i = 0; i < N; i++) d = Math.max(d, Math.abs(a[i] - b[i]));
+    ok(Number.isInteger(m) && d < 1e-6*L, `the attractor's loop closes: ${N} particles at speed ${sp} end on the same set of points (${d})`);
+  }
+  const ag = S.attractors.glsl;
+  ok(/float L = uPtsDataSize\.x\*uPtsDataSize\.y, s = L\/N, mv = max\(1\., floor\(u_speed\*N \+ \.5\)\);/.test(ag) && /float x = s\*mod\(fi \+ uPhase\*mv, N\) - j\*u_gap/.test(ag), 'the shader moves each particle a whole number of places per loop');
+  ok(/smoothstep\(0\., edge, w\)\*smoothstep\(L, L - edge, w\)/.test(ag), 'points fade where the path wraps round from its end to its start');
+  ok(/T\*floor\(u_turns \+ \.5\)/.test(ag) && /uPhase\*floor\(u_flow \+ \.5\)/.test(ag), 'the attractor turns and its colours flow whole cycles per loop');
+  const dg = S.pictureDust.glsl;
+  for (const [re, what] of [[/u = fract\(uPhase\*cyc \+ u_stagger\*h3\)/, "each point's clock"], [/cyc = floor\(u_cycles \+ \.5\)/, 'cycles'], [/ws = floor\(u_wanderSpeed \+ \.5\)/, 'wander'],
+      [/T\*floor\(u_turns \+ \.5\) \+ u_sway\*sin\(T\*floor\(u_swayCycles \+ \.5\)\)/, 'turns and sway'], [/uPhase\*floor\(u_flow \+ \.5\)/, 'colour flow']])
+    ok(re.test(dg) && re.test(S.fxDust.glsl), `Picture dust and Dust: ${what} run whole cycles per loop`);
+  ok(/fade = m > \.5 && m < 1\.5 \? 1\. - smoothstep\(\.5, 1\., e\)/.test(dg), 'smoke has faded out before its clock wraps it back home');
+  // counts: whole numbers, clamped to the budget, a thinned overview keeps the brightness
+  for (const id of PTS) for (const prm of [{count: 16}, {count: 1024}, {count: 256.6}, {particles: 400, trail: 24}, {particles: 4.4, trail: 1.6}, {particles: 80, trail: 6}]) {
+    const p = Object.assign(Object.fromEntries(S[id].params.map(d => [d[0], d[5]])), prm), c = R.pointsCount(S[id], p), th = R.pointsCount(S[id], p, true);
+    ok(Number.isInteger(c.n) && Number.isInteger(c.per) && c.per >= 1 && c.per <= 64 && c.n >= 1 && c.n*c.per <= R.POINTS_MAX && c.gain === 1, `${id} ${JSON.stringify(prm)}: ${c.n}×${c.per} points, whole and within the budget`);
+    const n0 = Math.round(1000*(id === 'attractors' ? +p.particles : +p.count)), per0 = id === 'attractors' ? Math.round(+p.trail) : 1;
+    ok(c.per === Math.max(1, per0) && c.n === Math.min(Math.floor(R.POINTS_MAX/c.per), Math.max(1, n0)), `${id} ${JSON.stringify(prm)}: as many points as the controls ask (${c.n}×${c.per})`);
+    ok(Number.isInteger(th.n) && Math.abs(th.n*th.gain - c.n) < 1e-6 && th.n <= Math.ceil(c.n/4), `${id} ${JSON.stringify(prm)}: the overview draws a quarter as bright ×${th.gain.toFixed(2)}`);
+  }
+  ok(R.pointsCount({points: {count: () => [1e9, 1e3]}}, {}).per === 64 && R.pointsCount({points: {count: () => [1e9, 1e3]}}, {}).n*64 <= R.POINTS_MAX && R.pointsCount({points: {count: () => [0, 0]}}, {}).n === 1 && R.pointsCount({points: {count: () => [NaN, NaN]}}, {}).per === 1, 'huge, zero or broken counts are clamped');
+  // the vertex shader: no fragment-only words reach it
+  const pre = R.pointsPrelude();
+  ok(!/gl_FragCoord|out vec4 fragColor/.test(pre) && /^#version 300 es/.test(pre), "the points' vertex-shader prelude has no gl_FragCoord or fragColor");
+  vm.runInContext(script.match(/const IMAGE_LIB = [^\n]*\n/)[0], ctx);
+  for (const id of PTS) {
+    const sc = S[id], [vs, fs] = R.pointsSources(id), body = vs.slice(vs.indexOf('#define POINTS_VS'));
+    const vsOnly = body.replace(/#ifndef POINTS_VS[\s\S]*?#endif/g, '');
+    ok(/#ifndef POINTS_VS\s*\n[\s\S]*vec3 image\(vec2 p\)[\s\S]*#endif/.test(sc.glsl) && !/vec3 image\(/.test(vsOnly), `${id}: image() is left out of the vertex shader`);
+    ok(!/gl_FragCoord|fwidth|dFd[xy]|\btexture\(|background\(|fragColor/.test(vsOnly), `${id}: the vertex shader uses no fragment-only functions (textureLod / texelFetch only)`);
+    ok(/bool pointAt\(int id, out vec2 q, out float size, out vec4 col\)/.test(sc.glsl) && vs.includes(R.POINTS_VS_MAIN) && vs.includes(R.POINTS_LIB) && /precision/.test(fs), `${id}: pointAt and the points' main are put together`);
+    ok(sc.points.keys.every(k => sc.params.some(p => p[0] === k)) && sc.points.cpu.every(k => sc.points.keys.includes(k)), `${id}: its point settings are its own controls`);
+    for (const k of sc.points.keys) ok(R.tgtInfo(id, 'p.' + k) === null, `${id}.${k} is not a motion target (it rebuilds the points)`);
+    ok(R.BANKS[id] && R.BANKS[id].length === 6 && R.MOTION_BANKS[id] && R.MOTION_BANKS[id].length === 6, `${id}: six presets and six motion sets`);
+  }
+  ok(/uint x = uint\(i\)\*0x9E3779B9u/.test(R.POINTS_LIB) && /float\(x >> 8\)\/16777216\./.test(R.POINTS_LIB), "points' hashes are integer hashes (a float hash repeats long before a million points)");
+  ok(S.pictureDust.image && !S.attractors.image && S.fxDust.kind === 'fx' && /src\(p\)\*u_under/.test(S.fxDust.glsl) && /textureLod\(uSrc, uv, 0\.\)/.test(S.fxDust.glsl), 'Picture dust reads the picture, Dust the layers below');
+  ok(S.attractors.points.dataKey({attractor: 2.2, shape: .1234}) === 'attractor:2:0.123' && S.attractors.points.data({attractor: 1, shape: 0}).f32.length === 512*512*4, 'the attractor path is built per attractor and shape (and cached by both)');
+  for (const n of ['Sand bloom', 'Dust globe', 'Butterfly nebula'])
+    ok(R.SCENE_DEFS.some(s => s.name === n) && R.STARTER_GROUPS.some(g => g[1].includes(n)), `the starter scene ${n} exists and is grouped`);
+  // engine wiring (12-render.js, 10-webgl.js, 12b-context.js)
+  const draw = fnSource('drawSceneRaw');
+  ok(/sc\.points \? POINTS_LIB : ''/.test(fnSource('buildSource')), "a points scene's own program reads the points");
+  ok(draw.indexOf('pointsPass(P.pts, st, sc, set)') > 0 && draw.indexOf('pointsPass(P.pts') < draw.indexOf('gl.useProgram(pr)') && draw.indexOf("gl.bindTexture(gl.TEXTURE_2D, FX_SRC)") < draw.indexOf('pointsPass('), 'the points are drawn first, with the stack below already bound');
+  ok(/if\(pts\)\{ gl\.activeTexture\(gl\.TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, pts\);[^\n]*i1\('uPts', 7\);/.test(draw) && /if\(sim \|\| pts\)\{ for\(const u of \[gl\.TEXTURE6, gl\.TEXTURE7\]\)/.test(draw), 'the points are read on unit 7 and unbound after');
+  ok(/PTS_FB\.length = 0; PTS_DATA\.clear\(\); ptsVAO = null;/.test(fnSource('forgetGLResources')), 'a restored context rebuilds the points buffers');
+  ok(/pts: SCENES\[id\]\.points \? pointsStart\(id\) : null/.test(fnSource('startProgram')) && /pointsFinish\(P\.pts\)/.test(fnSource('finishProgram')), 'the points program compiles with the scene and fails with it');
 }
 
 section('specimen sheet and beat recut (#225)');

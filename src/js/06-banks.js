@@ -57,6 +57,27 @@ const BGS = {
   clear:{mode:2,c0:'#000000',c1:'#000000'},   // transparent
 };
 const VARIANTS = {
+  pictureDust:[
+    {n:'Burst and return', p:{motion:2, amount:1.2, stagger:.25, turb:.4, cycles:2, look:1, density:1.2}, pal:'neon', bg:'ink'},
+    {n:'Gathering', p:{motion:3, amount:1.6, stagger:.6, turb:.6, colour:1, colSpan:1.2, look:1, density:1.5}, pal:'vapor', bg:'deep'},
+    {n:'Depth turn', p:{motion:0, depth:1, turns:1, persp:.5, sizeLum:.8, tilt:.25, wander:1, colour:2, count:384}, pal:'mono', bg:'black'},
+    {n:'Melt', p:{motion:4, amount:.8, hold:.4, pile:.6, stagger:.9, colour:1, colSpan:.8}, pal:'gold', bg:'black'},
+    {n:'Ink breath', p:{motion:5, amount:.6, stagger:.4, turb:.25, colour:1, colSpan:.6, density:3, bright:1}, pal:['#141414','#3c3c3c','#7a6f63'], bg:'white'},
+  ],
+  attractors:[
+    {n:'Aizawa sphere', p:{attractor:1, scale:.8, tilt:.55, colour:1, colSpan:1.5}, pal:'vapor', bg:'deep'},
+    {n:'Thomas lattice', p:{attractor:2, particles:100, trail:4, gap:4, colour:1, colSpan:2, bright:.45}, pal:'neon', bg:'black'},
+    {n:'Halvorsen', p:{attractor:3, tilt:.9, colour:2, colSpan:1.2, turns:-1}, pal:'ice', bg:'ink'},
+    {n:'Rössler band', p:{attractor:4, tilt:1.1, trail:10, gap:3, speed:.006}, pal:'ember', bg:'black'},
+    {n:'Gold dust', p:{attractor:6, particles:200, trail:2, gap:6, dot:1, bright:.35, colour:1, colSpan:.6}, pal:'gold', bg:'clear'},
+  ],
+  fxDust:[
+    {n:'Blown away', p:{motion:1, amount:1.6, hold:.3, turb:.7, wind:2.6, spread:.5, under:0}},
+    {n:'Shatter', p:{motion:2, amount:1.3, stagger:.15, turb:.3, under:0, look:1, density:1.3}},
+    {n:'Assemble', p:{motion:3, amount:1.5, stagger:.5, turb:.5, under:.1}},
+    {n:'Dust glow', p:{motion:0, wander:1.5, wanderSpeed:3, turb:.5, look:1, density:1.2, count:384}},
+    {n:'Melt down', p:{motion:4, amount:.9, hold:.45, pile:.7, stagger:.9, under:.15}},
+  ],
   flower:[
     {n:'Daisy field', p:{petals:32,petalLen:.7,petalWid:.07,petalThk:.05,cup:.1,inner:0,sepals:0,center:.9,spinCycles:2,stemWave:.1,thorns:0}, g:{palCycles:2}, pal:'pastel', bg:'sky'},
     {n:'Cupped tulip', p:{petals:7,petalLen:.8,petalWid:.32,petalThk:.2,cup:1.2,inner:0,sepals:0,center:0,headTilt:.3,nod:.5,nodCycles:2,thorns:0}, g:{palCycles:3}, pal:'blood', bg:'warm'},
