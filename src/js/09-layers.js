@@ -392,9 +392,9 @@ function setActiveLayer(i){
   moFade = null; moGain = S.mo && S.mo.on ? 1 : 0;
   buildPresetList(); buildPanel(); resize(); saveHashSoon();
 }
-function addLayer(vis){
-  const L = LAYERS.length ? LAYERS : [newLayer(S, BOTTOM)];
-  const st = stateFromEntry(bankList(vis)[0], 0);
+function addLayer(vis, preset){
+  const L = LAYERS.length ? LAYERS : [newLayer(S, BOTTOM)], list = bankList(vis), p = preset > 0 && preset < list.length ? preset | 0 : 0;
+  const st = stateFromEntry(list[p], p);
   st.mo = motionFromSet(vis, 0, false);
   L.push(newLayer(st, isFx(vis) ? {blend:0, key:0} : undefined));   // an effect replaces what's below (Normal), with nothing keyed out
   setLayers(L, L.length - 1);
@@ -669,6 +669,50 @@ function layerCostText(){
   const vis = LAYERS.filter(l=>l.on), passes = vis.reduce((n, l)=>n + (isTransparent(l.st) ? 2 : 1), 0), tr = vis.filter(l=>isTransparent(l.st)).length;
   return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (transparent layers count twice)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try Resolution: Auto' : ''}.`;
 }
+// the Add-a-layer search: every visualizer and effect the query matches (the sidebar search's rules: by
+// visualizer or preset name), in list order (forms, then text, then effects), each with the preset to start
+// on: the first preset the query named, else the visualizer's first
+const LAYER_ADD_GROUPS = [['forms', 'Forms'], ['text', 'Text'], ['fx', 'Effects (change the layers below)']];
+function layerAddMatches(q){
+  const out = [];
+  for(const [g] of LAYER_ADD_GROUPS) for(const v of VIS_ORDER){
+    if((SCENES[v].section || 'forms') !== g) continue;
+    const list = bankList(v), m = visMatch(q, SCENES[v].name, list.map(e => e.name));
+    if(m) out.push({vis: v, group: g, preset: Math.max(m.preset, 0), presetName: m.preset >= 0 ? list[m.preset].name : ''});
+  }
+  return out;
+}
+// the search box: focus it to list everything, type to filter, ↑/↓ to move, Enter or a click adds the
+// highlighted match as a new layer on top, Esc clears (then leaves)
+function layerAddSearch(box, ul){
+  let hits = [], hi = 0;
+  const show = on => { ul.hidden = !on; box.setAttribute('aria-expanded', on ? 'true' : 'false'); if(!on) box.removeAttribute('aria-activedescendant'); };
+  const mark = () => ul.querySelectorAll('li[data-k]').forEach(li => { const on = +li.dataset.k === hi; li.classList.toggle('hi', on); li.setAttribute('aria-selected', on ? 'true' : 'false');
+    if(on){ box.setAttribute('aria-activedescendant', li.id); li.scrollIntoView({block: 'nearest'}); } });
+  const render = () => {
+    hits = layerAddMatches(box.value); hi = 0; ul.innerHTML = '';
+    let g = null;
+    hits.forEach((h, k) => {
+      if(h.group !== g){ g = h.group; const li = document.createElement('li'); li.className = 'grp'; li.setAttribute('role', 'presentation'); li.textContent = LAYER_ADD_GROUPS.find(x => x[0] === g)[1]; ul.appendChild(li); }
+      const li = document.createElement('li');
+      li.id = 'lyAddO' + k; li.dataset.k = k; li.setAttribute('role', 'option');
+      li.innerHTML = `<span>${esc(SCENES[h.vis].name)}</span>${h.presetName ? `<small>${esc(h.presetName)}</small>` : ''}`;
+      li.onpointerdown = e => e.preventDefault();   // keep the focus in the box
+      li.onclick = () => addLayer(h.vis, h.preset);
+      ul.appendChild(li);
+    });
+    if(!hits.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No visualizer or preset matches.'; ul.appendChild(li); }
+    show(true); mark();
+  };
+  box.onfocus = render;
+  box.oninput = render;
+  box.onblur = () => show(false);
+  box.onkeydown = e => {
+    if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); if(ul.hidden) render(); else if(hits.length){ hi = (hi + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; mark(); } }
+    else if(e.key === 'Enter'){ e.preventDefault(); const h = hits[hi]; if(!ul.hidden && h) addLayer(h.vis, h.preset); }
+    else if(e.key === 'Escape'){ e.preventDefault(); if(box.value){ box.value = ''; render(); } else { show(false); box.blur(); } }
+  };
+}
 /* panel section */
 const lockTitle = l => l.lock ? 'Locked: Randomise leaves this layer alone (click to unlock)' : 'Lock: keep this layer when randomising';
 function buildLayersSection(){
@@ -691,10 +735,9 @@ function buildLayersSection(){
       <input type="range" class="lop" min="0" max="1" step="0.01" value="${+l.opacity}" title="Opacity (double-click: 100%)" aria-label="Layer ${i + 1} opacity">
     </div>`);
   }
-  const visOpts = ['forms','text','fx'].map(g=>`<optgroup label="${g === 'text' ? 'Text' : g === 'fx' ? 'Effects (change the layers below)' : 'Forms'}">${VIS_ORDER.filter(v=>(SCENES[v].section || 'forms') === g).map(v=>`<option value="${v}">${esc(SCENES[v].name)}</option>`).join('')}</optgroup>`).join('');
   sec.innerHTML = `
     <div class="layers">${rows.join('')}</div>
-    <select id="lyAdd" aria-label="Add a layer"><option value="">+ Add a layer on top…</option>${visOpts}</select>
+    <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
     <div id="lyProps"></div>
     <div class="hint" style="margin-top:8px">Scenes</div>
     <input type="search" class="pfilter" id="scFilter" placeholder="Filter scenes…" aria-label="Filter scenes" value="${esc(SC_FILTER)}">
@@ -735,7 +778,7 @@ function buildLayersSection(){
     // drag the thumbnail to reorder (pointer events, so it works with touch too)
     row.querySelector('.lthumb').onpointerdown = e=>layerDragStart(e, i, sec.querySelector('.layers'));
   });
-  sec.querySelector('#lyAdd').onchange = e=>{ if(SCENES[e.target.value]) addLayer(e.target.value); };
+  layerAddSearch(sec.querySelector('#lyAdd'), sec.querySelector('#lyAddList'));
   if(N > 1){
     const L = LAYERS[ACTIVE], box = sec.querySelector('#lyProps');
     const head = document.createElement('div'); head.className = 'erow';

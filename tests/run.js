@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -1008,7 +1008,29 @@ section('effect layers');
   ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
   ok(/PICK_ORDER\(\)\.forEach/.test(fnSource('buildPresetList')) && /PICK_ORDER\(\)\.map/.test(script.slice(script.indexOf('/* ===') , script.length)) && /const L = PICK_ORDER\(\)/.test(script), 'effects stay out of the visualizer list, Overview and the arrow keys');
-  ok(/Effects \(change the layers below\)/.test(fnSource('buildLayersSection')), 'the add-a-layer menu has an Effects group');
+  ok(R.LAYER_ADD_GROUPS.map(g => g[1]).join('|') === 'Forms|Text|Effects (change the layers below)', 'the add-a-layer list has Forms, Text and Effects groups');
+  {
+    // the add-a-layer search
+    const all = R.layerAddMatches(''), gi = h => R.LAYER_ADD_GROUPS.findIndex(g => g[0] === h.group);
+    ok(all.length === R.VIS_ORDER.length && new Set(all.map(h => h.vis)).size === all.length, 'with nothing typed, the add-a-layer list offers every visualizer and effect once');
+    ok(all.every((h, k) => k === 0 || gi(all[k - 1]) <= gi(h)) && all.some(h => h.group === 'fx' && R.isFx(h.vis)) && all.every(h => (h.group === 'fx') === R.isFx(h.vis)), 'grouped in order: forms, text, then effects');
+    ok(all.every(h => h.preset === 0 && h.presetName === ''), 'a visualizer starts on its first preset unless the search named one');
+    const ec = R.layerAddMatches('ECLIPSE');
+    ok(ec.length >= 1 && ec[0].vis === 'eclipse' && ec[0].preset === 0, 'searching a visualizer\'s name finds it, ignoring case');
+    const neg = R.layerAddMatches('eclipse negative'), ni = R.BANKS.eclipse.findIndex(p => p.name === 'Negative');
+    ok(ni > 0 && neg.length === 1 && neg[0].vis === 'eclipse' && neg[0].preset === ni && neg[0].presetName === 'Negative', 'naming a preset starts the new layer on that preset');
+    ok(R.layerAddMatches('qqzzxx').length === 0, 'nothing matches gibberish');
+    const fx = all.find(h => h.group === 'fx');
+    ok(R.layerAddMatches(R.SCENES[fx.vis].name).some(h => h.vis === fx.vis && h.group === 'fx'), 'effects can be searched too');
+    const la = fnSource('addLayer');
+    ok(/p = preset > 0 && preset < list\.length \? preset \| 0 : 0;/.test(la) && /stateFromEntry\(list\[p\], p\)/.test(la), 'addLayer starts on the chosen preset, falling back to the first');
+    const ls = fnSource('layerAddSearch');
+    ok(/layerAddSearch\(sec\.querySelector\('#lyAdd'\), sec\.querySelector\('#lyAddList'\)\)/.test(fnSource('buildLayersSection')) && /role="combobox"/.test(fnSource('buildLayersSection')), 'the Layers tab\'s add control is a search box with a list');
+    ok((ls.match(/addLayer\(h\.vis, h\.preset\)/g) || []).length === 2 && /li\.onpointerdown = e => e\.preventDefault\(\);/.test(ls), 'a click or Enter adds the match (the click keeps the focus in the box, so the list stays open until it lands)');
+    ok(/hi = \(hi \+ \(e\.key === 'ArrowDown' \? 1 : hits\.length - 1\)\) % hits\.length;/.test(ls) && /if\(box\.value\)\{ box\.value = ''; render\(\); \} else \{ show\(false\); box\.blur\(\); \}/.test(ls), '↑/↓ wrap through the matches; Esc clears, then leaves');
+    ok(/hits = layerAddMatches\(box\.value\); hi = 0;/.test(ls) && /box\.onfocus = render;/.test(ls) && /box\.onblur = \(\) => show\(false\);/.test(ls), 'the list opens on focus, refilters as you type (highlighting the first match) and closes on blur');
+    ok(/esc\(SCENES\[h\.vis\]\.name\)/.test(ls) && /esc\(h\.presetName\)/.test(ls), 'names are escaped in the list');
+  }
   ok(/sc\.kind === 'fx'/.test(fnSource('buildPanel')), 'an effect layer\'s panel skips palette, view and background');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fxKaleido')) && R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'fxPixel')), 'starter scenes show effects off');
   // wireframe warp: a continuous shape morph (a slider, not mode buttons), lines from none to thick, every motion whole-cycle
