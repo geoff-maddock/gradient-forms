@@ -4406,6 +4406,96 @@ vec3 image(vec2 p){
   return mix(col, bg, smoothstep(-pq, pq, edge));
 }`
 },
+eclipse: {
+  name:'Eclipse', kind:'2d', bg:true,
+  params:[
+    ['path','Path: fly through · slide across',0,1,1,0,I],
+    ['discs','Discs',1,8,1,3,I], ['passes','Passes / loop (− reverses)',-6,6,1,1,I],
+    ['size','Disc size',.1,1.5,.005,.62], ['grow','Growth over a pass (fly through)',1,40,.1,12], ['mid','Normal size at (share of a pass)',0,1,.01,.35],
+    ['spread','Slide out as it grows (fly through)',0,2,.005,1.1],
+    ['rowLen','Row length (slide across)',.2,3,.01,1.6], ['swell','Swell at the centre (slide across)',0,3,.01,1],
+    ['dir','Direction',-3.14,3.14,.01,3.14], ['dirStep','Turn per disc',-3.14,3.14,.01,0],
+    ['fade','Fade at the ends of a pass',.01,.5,.005,.12],
+    ['rimPos','Rim colour (palette pos)',.05,.95,.005,.7], ['coreW','Rim to core width',.02,1,.005,.35], ['halo','Halo width',.005,.5,.005,.09],
+    ['soft','Soft focus',0,1,.01,0], ['glow','Rim glow',0,2,.01,.4],
+    ['combine','Overlap: screen · add · field wrap',0,2,1,0,I],
+    ['fringe','Colour fringe',0,.08,.001,.012],
+    ['streaks','Radial streaks',0,1,.01,.35], ['spokes','Streak count',16,240,1,120,I], ['grainCore','Core grain',0,.5,.005,.12],
+    ['shadow','Shadow ring',0,1,.01,0],
+    ['wedge','Wedge split (half-angle)',0,1.57,.01,0], ['wedgeShift','Wedge colour shift (palette)',0,1,.005,.35],
+    ['wedgeAngle','Wedge angle',-3.14,3.14,.01,0], ['wedgeSpin','Wedge turns / loop',-4,4,1,0,I],
+    ['discShift','Colour step per disc (palette)',0,1,.005,0],
+    ['colSpan','Colour span (palette)',.2,2,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{path:'Animation', discs:'Animation', passes:'Animation', grow:'Animation', mid:'Animation', spread:'Animation', rowLen:'Layout', swell:'Layout',
+    dir:'Layout', dirStep:'Layout', fade:'Animation', size:'Layout', rimPos:'Shape', coreW:'Shape', halo:'Shape', soft:'Shape',
+    glow:'Glow & effects', fringe:'Glow & effects', streaks:'Glow & effects', spokes:'Glow & effects', grainCore:'Glow & effects', shadow:'Glow & effects',
+    wedge:'Details', wedgeShift:'Details', wedgeAngle:'Details', wedgeSpin:'Details', discShift:'Colour & shading'},
+  glsl: `
+// Eclipse: glowing discs that fly past the viewer and overlap like lenses. Each disc is a palette
+// position u by distance from its centre: 0 far out, rising through a soft halo (a fixed width in the
+// frame, so a near disc doesn't flood it) to the rim colour
+// (u_rimPos) at the rim, then on to 1 (the core) over the rim-to-core width; the palette's stops run
+// outer halo → rim → core. Discs fly through (each grows by u_grow over a pass and slides out along
+// its direction as it grows) or slide across in a row (largest at the centre). Overlaps combine by
+// screen, add, or field (u summed first, then coloured, so overlaps wrap round the palette).
+// Radial streaks (angular value noise, whole spokes round so no seam) light and darken the inside of a
+// disc as it grows; grain on the core; a colour fringe draws red and blue from slightly scaled copies; a
+// shadow ring sits outside the halo; a wedge from the centre shifts the colours inside it.
+// Seamless: disc k is at fract(uPhase·passes + k/N) of its pass, fading out at both ends of the
+// pass; wedge turns, colour flow and grain are whole cycles per loop.
+float ecSpokes(vec2 q, float k, float M){
+  float a = (atan(q.y, q.x)/TAU + .5)*M, i = floor(a), f = fract(a);
+  return mix(hash12(vec2(mod(i, M), k*17.3)), hash12(vec2(mod(i + 1., M), k*17.3)), f*f*(3. - 2.*f));
+}
+vec3 ecImage(vec2 p, vec3 bg, float px){
+  float N = floor(u_discs + .5), P = floor(u_passes + .5), M = floor(u_spokes + .5), cm = floor(u_combine + .5);
+  float ramp = uPalMode == 1 ? (float(uNStops) - 1.)/float(uNStops) : 1.;   // u = 1 lands on the last stop, not back on the first
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  float halo = u_halo*(1. + 4.*u_soft), coreW = min(u_coreW*(1. + 2.*u_soft), 1.);
+  if(u_wedge > .001){
+    float wa = u_wedgeAngle + T*floor(u_wedgeSpin + .5);
+    float ang = abs(atan(dot(p, vec2(-sin(wa), cos(wa))), dot(p, vec2(cos(wa), sin(wa)))));
+    off += u_wedgeShift*smoothstep(-px, px, (u_wedge - ang)*length(p));
+  }
+  float gr = hash12(gl_FragCoord.xy + vec2(fract(uPhase*60.)*731., 0.)) - .5;
+  vec3 acc = vec3(0.);
+  float cover = 0., shade = 0., U = 0.;
+  for(int i = 0; i < 8; i++){
+    float k = float(i);
+    if(k >= N) break;
+    float s = fract(uPhase*P + k/N);
+    float o = smoothstep(0., u_fade, s)*smoothstep(1., 1. - u_fade, s);
+    float a = u_dir + k*u_dirStep;
+    vec2 dv = vec2(cos(a), sin(a)), c;
+    float R;
+    if(u_path < .5){ float sc = pow(u_grow, s - u_mid); R = u_size*sc; c = dv*u_spread*u_size*(sc - 1.); }
+    else { float x = (s*2. - 1.)*u_rowLen; R = u_size*(1. + u_swell*(1. - x*x/(u_rowLen*u_rowLen)))/(1. + u_swell); c = dv*x; }
+    vec2 q = p - c;
+    float r = length(q), d = r/max(R, 1e-4), e = r - R;   // e: distance outside the rim, in frame units (the halo's width doesn't grow with the disc)
+    float u = e > 0. ? u_rimPos*exp(-e/halo) : u_rimPos + (1. - u_rimPos)*smoothstep(1., 1. - coreW, d);
+    float inner = smoothstep(u_rimPos, 1., u);
+    float w = smoothstep(0., .08, u)*o;
+    vec3 cc = pal(off + k*u_discShift + u*ramp*u_colSpan)*(1. + u_glow*.5*exp(-abs(e)/halo));
+    cc *= 1. + (u_streaks*1.6*smoothstep(.1, .9, s)*(ecSpokes(q, k, M) - .5) + u_grainCore*2.*gr)*inner;   // rays and grain light and darken the core
+    cc = clamp(cc, 0., 1.);
+    if(cm < .5) acc = 1. - (1. - acc)*(1. - cc*w);
+    else acc += cc*w;
+    U += u*o;
+    cover = 1. - (1. - cover)*(1. - w);
+    shade = max(shade, u_shadow*o*exp(-pow((e - 2.5*halo)/(halo + .05), 2.)));
+  }
+  if(cm > 1.5) acc = pal(off + U*ramp*u_colSpan)*cover;
+  vec3 col = mix(bg, acc/max(cover, 1e-3), cover);   // acc is over black; un-premultiply, then lay over the ground
+  return col*(1. - min(shade, .9));
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  vec3 bg = background(gl_FragCoord.xy/uRes);
+  if(u_fringe < .0005) return ecImage(p, bg, px);
+  return vec3(ecImage(p*(1. + u_fringe), bg, px).r, ecImage(p, bg, px).g, ecImage(p*(1. - u_fringe), bg, px).b);
+}`
+},
 opArt: {
   name:'Op-art', kind:'2d', bg:true,
   params:[
