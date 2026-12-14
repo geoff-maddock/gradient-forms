@@ -466,6 +466,59 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+fxRecut: {
+  name:'Beat recut', kind:'fx', section:'fx', kicks:true,
+  params:[
+    ['steps','Steps / loop',1,96,1,8,I], ['sync','Cut on: steps · audio kicks',0,1,1,0,I], ['cutShare','Share of steps that cut',0,1,.01,.75],
+    ['zoomMin','Crop zoom: least',1,4,.01,1], ['zoomMax','Crop zoom: most',1,6,.01,2.2], ['pan','Crop wander',0,1,.01,.7],
+    ['tone','Tone: as is · 1-bit · 1-bit with grey',0,2,1,0,I], ['thresh','Threshold',0,1,.005,.5], ['contrast','Contrast',.2,4,.01,1.3],
+    ['soft','Threshold softness',0,.2,.002,.02], ['tint','Keep colour',0,1,.01,0],
+    ['blocks','Block glitch',0,1,.01,.2], ['blockPx','Block size (pixels at 1080p)',4,64,1,16,I], ['edge','Glitch gathers at the edges',0,1,.01,.7],
+    ['dashes','White dashes',0,1,.01,.25], ['blackout','Blackout steps',0,.6,.01,.08],
+  ],
+  glsl: `
+// Beat recut: hard cuts to a new crop of the layers below on each step (whole steps per loop, so the loop is
+// seamless) or on each live audio kick, held until the next cut. The crop is near 1-bit if asked (with a
+// grey band), blocks near the edges slip like broken compression, white dashes scatter across rows, and
+// a share of steps black out. Stack it under a four-way Kaleidoscope for a mirrored corridor.
+uniform float uKickN;   // live audio kicks so far (-1: none, or exporting)
+float rcNow(){ float N = max(1., floor(u_steps + .5)); return u_sync > .5 && uKickN >= 0. ? mod(uKickN, N) : floor(fract(uPhase)*N); }
+// the latest step at or before now that cut (wrapping, so the loop's end leads into its start)
+float rcCut(float now){
+  float N = max(1., floor(u_steps + .5));
+  for(int k = 0; k < 32; k++){
+    float st = mod(now - float(k), N);
+    if(hash11(st*.6131 + 2.7) < u_cutShare || float(k) >= N - 1.) return st;
+  }
+  return now;
+}
+vec3 image(vec2 p){
+  float now = rcNow(), cut = rcCut(now);
+  vec3 h = hash33(vec3(cut, 3.1, 9.7));
+  float z = mix(u_zoomMin, max(u_zoomMin, u_zoomMax), h.x);
+  vec2 A = vec2(uRes.x/uRes.y, 1.), q = p/z + (h.yz - .5)*2.*A*u_pan*(1. - 1./z);
+  float px = 2./uRes.y, bs = floor(u_blockPx + .5)*2./1080.;
+  if(u_blocks > 0.){   // blocks slipping like broken compression, thicker toward the edges
+    vec2 b = floor(p/bs);
+    float e = mix(1., smoothstep(.35, 1., max(abs(p.x)/A.x, abs(p.y))), u_edge);
+    vec3 hb = hash33(vec3(b, now + 17.));
+    if(hb.x < u_blocks*e) q += (hb.yz - .5)*bs*6./z;
+  }
+  vec3 col = src(q);
+  float tn = floor(u_tone + .5);
+  if(tn > .5){
+    float l = (dot(col, vec3(.299, .587, .114)) - .5)*u_contrast + .5, w = max(u_soft, 1e-3), t = u_thresh;
+    float v = tn < 1.5 ? smoothstep(t - w, t + w, l) : .5*smoothstep(t - .12 - w, t - .12 + w, l) + .5*smoothstep(t + .12 - w, t + .12 + w, l);
+    col = mix(vec3(v), col*v*1.4, u_tint);
+  }
+  if(u_dashes > 0.){   // short white dashes scattered along rows of pixels
+    float row = floor(p.y/(px*3.)), cell = floor(p.x/.05);
+    if(hash13(vec3(cell, row, now + 3.)) < u_dashes*.012 && fract(p.x/.05) < .7) col = vec3(1.);
+  }
+  if(hash11(now*1.37 + 5.3) < u_blackout) col = vec3(0.);
+  return col;
+}`
+},
 fxSlit: {
   name:'Slit screen', kind:'fx', section:'fx',
   params:[
@@ -638,6 +691,7 @@ vec3 image(vec2 p){
     Object.assign(FX('Outline', 'fxEdge', {mode:0, width:1.2, threshold:.12, softness:.15, glow:0, keep:.15, colPos:0, flow:0}),
       {pal:{mode:1, stops:['#0d0d0d','#ff2a6d','#05d9e8']}}),
     FX('Stop-motion boil', 'fxBoil', {mode:1, amount:.006, blockSize:.15, steps:24, hold:1, rotate:0, scale:0, mosaic:0, mosaicSize:.03, stale:.5, smear:0, smearEdge:0, smearLen:.25, smearRow:.012}),
+    FX('Hard cuts', 'fxRecut', {steps:8, sync:0, cutShare:.75, zoomMin:1, zoomMax:2.2, pan:.7, tone:0, thresh:.5, contrast:1.3, soft:.02, tint:0, blocks:.2, blockPx:16, edge:.7, dashes:.25, blackout:.08}),
     FX('Slit screen', 'fxSlit', {count:48, open:.7, soft:.1, angle:0, widthVar:0, mode:1, amount:.05, axis:0, waves:1.5, cycles:1, steps:12, lens:0, ridge:0, gap:1, gapPos:0, mask:0, maskSize:.7, maskSoft:.15, maskX:0, maskY:0}),
     Object.assign(FX('Fine glitter', 'fxGlitter', {sparkle:0, amount:.85, density:160, fill:.55, fleckSize:.7, layout:0, stoneSize:.035, spacing:1.6, star:1.5, glintCycles:2, sharp:12,
       where:1, threshold:.45, soft:.15, colour:0, colPos:0, colSpread:.5, rescatter:0, flow:0}),

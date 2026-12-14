@@ -429,6 +429,14 @@ const MOTION_DEFS = {
     'Smear swell | p.smear sin 1 .3',
     'Shake pulse | p.rotate swell 4 .02',
   ],
+  fxRecut:[
+    'Kick | m.zoom kick 8 .05; m.bright kick 8 .08',
+    'Threshold sweep | p.thresh sin 2 .12',
+    'Glitch swell | p.blocks sin 1 .2',
+    'Dash flicker | p.dashes sin 8 .2',
+    'Contrast pump | p.contrast sin 4 .4',
+    'Tint breathe | p.tint sin 1 .3',
+  ],
   fxSlit:[
     'Turn | m.roll ramp 1 6.2832',
     'Kick | m.zoom kick 4 .04',
@@ -708,6 +716,14 @@ const MOTION_DEFS = {
     'Curl sway | p.curl sin 1 .3',
     'Paint breathe | p.swashW sin 2 .02',
     'Wander focus | p.focusX sin 1 .1; p.focusY sin 2 .08',
+  ],
+  specimen:[
+    'Recut faster | p.change sin 2 .15',
+    'Kick | m.zoom kick 4 .03; m.bright kick 4 .05',
+    'Wire fade | p.wireInk sin 2 .15',
+    'Breathing margin | p.margin sin 1 .015',
+    'Line pulse | p.line sin 4 .4',
+    'Streak storm | p.streaks sin 4 .3',
   ],
   carvedRelief:[
     'Melt drift | p.melt sin 1 .1',

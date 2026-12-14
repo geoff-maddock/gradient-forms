@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {GLYPH_LIB, I, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
@@ -994,7 +994,7 @@ section('panel tabs');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxSlit,fxGlitter', `thirteen effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter', `fourteen effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -5874,6 +5874,121 @@ section('timeline');
   ok(/if\(!v\) tlStop\(\);/.test(fnSource('tlOpen')), 'closing the timeline stops it, putting back your look');
   ok(/if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\); tlRender\(\); \}\s*else tlEditClip\(c\);/.test(pd) && !/tlLastDown|dblclick/.test(pd), 'clicking a clip (without dragging it) loads it to tweak; a drag doesn\'t');
   ok(/\(e\.key === 'Delete' \|\| e\.key === 'Backspace'\) && tlSel && !e\.target\.matches\('input, select'\)/.test(script), 'Delete removes the selected clip (not while typing)');
+}
+
+section('specimen sheet and beat recut (#225)');
+{
+  const sc = R.SCENES.specimen, g = sc.glsl, fx = R.SCENES.fxRecut, fg = fx.glsl;
+  const strip = s => s.replace(/\/\/.*$/gm, '');
+  const gc = strip(g), fc = strip(fg), P = (s, id) => s.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '2d' && sc.kicks === true && R.VIS_ORDER.includes('specimen'), 'Specimen sheet is a 2D visualizer that hears live kicks');
+  ok(fx && fx.kind === 'fx' && fx.kicks === true && R.isFx('fxRecut'), 'Beat recut is an effect layer that hears live kicks');
+  // the glyph kit: shared, mirrored, lines in pixels
+  ok(g.startsWith(R.GLYPH_LIB) && /const GLYPH_LIB = `/.test(script), 'the glyph kit is a shared library the scene includes');
+  ok(/float glyph\(vec2 u, vec2 b, float s\)\{\s*u\.x = abs\(u\.x\);/.test(gc), 'glyphs are mirrored left to right before anything is drawn');
+  const parts = ['gpFrame', 'gpRails', 'gpRings', 'gpGrille', 'gpChain', 'gpStruts', 'gpBarrel', 'gpChevrons', 'gpHorn', 'gpTicks', 'gpPill'];
+  ok(parts.every(n => new RegExp(`float ${n}\\(vec2 u, vec2 b, float s\\)`).test(gc)) && /const float GK_PARTS = 11\.;/.test(gc), 'eleven parts in the kit');
+  ok(parts.every((n, i) => gc.includes(i < 10 ? `if(t < ${i + 1}.) return ${n}(u, b, s);` : `return ${n}(u, b, s);`)), 'each part has its own number in gkPart');
+  ok(/gkPx = 2\.\/\(uRes\.y\*max\(uZoom, \.01\)\); gkLw = gkPx\*u_line\*\.5;/.test(gc), 'lines are measured in pixels, so they stay crisp at any size and zoom');
+  // whole-number params are rounded (or only compared with a half) in the shader
+  for (const [s, src] of [[sc, gc], [fx, fc]]) for (const d of s.params.filter(d => d[6] === R.I)) {
+    const id = d[0], rx = new RegExp(`floor\\(u_${id} \\+ \\.5\\)|u_${id} [<>] [0-9]*\\.5\\b`);
+    ok(rx.test(src), `${s.name}: ${id} is a whole number in the shader`);
+  }
+  // CPU ports of the slot layout and the recut clock (uSeed 0)
+  const fr = x => x - Math.floor(x);
+  const hash11 = p => { p = fr(p*.1031); p *= p + 33.33; p *= p + p; return fr(p); };
+  const slot = (p, lo, hi, o) => {
+    let id = 1; lo = lo.slice(); hi = hi.slice();
+    for (let k = 0; k < Math.min(7, Math.floor(o.levels + .5)); k++) {
+      const sz = [hi[0] - lo[0], hi[1] - lo[1]];
+      const h1 = hash11(id*.913 + o.layout*17.3 + 1.1), r = .3 + .4*hash11(id*1.371 + o.layout*9.7 + 4.3);
+      const vert = sz[0] > sz[1]*2.5 || (sz[1] < sz[0]*2.5 && h1 < o.colBias*(k < 2 ? 1.25 : .55));
+      if ((vert ? sz[0] : sz[1])*Math.min(r, 1 - r) < o.minSlot) break;
+      const a = vert ? 0 : 1, m = lo[a] + sz[a]*r;
+      if (p[a] < m) { hi[a] = m; id = id*2; } else { lo[a] = m; id = id*2 + 1; }
+    }
+    return {id, lo, hi};
+  };
+  ok(gc.includes('float h1 = hash11(id*.913 + lay*17.3 + 1.1), r = .3 + .4*hash11(id*1.371 + lay*9.7 + 4.3);')
+    && gc.includes('bool vert = sz.x > sz.y*2.5 || (sz.y < sz.x*2.5 && h1 < u_colBias*(k < 2 ? 1.25 : .55));')
+    && gc.includes('if((vert ? sz.x : sz.y)*min(r, 1. - r) < u_minSlot) break;')
+    && /if\(p\.x < m\)\{ hi\.x = m; id = id\*2\.; \} else \{ lo\.x = m; id = id\*2\. \+ 1\.; \}/.test(gc)
+    && /if\(p\.y < m\)\{ hi\.y = m; id = id\*2\.; \} else \{ lo\.y = m; id = id\*2\. \+ 1\.; \}/.test(gc), 'the shader splits slots as the port does');
+  let tiled = true, minOk = true, many = true;
+  for (const layout of [0, 3, 7, 11, 21, 40]) for (const [levels, minSlot] of [[6, .06], [4, .02], [7, .1]]) {
+    const o = {layout, levels, colBias: .75, minSlot}, A = 9/16, lo = [-A + .05, -.95], hi = [A - .05, .95], rects = new Map();
+    for (let j = 0; j < 90; j++) for (let i = 0; i < 60; i++) {
+      const p = [lo[0] + (i + .5)/60*(hi[0] - lo[0]), lo[1] + (j + .5)/90*(hi[1] - lo[1])], s = slot(p, lo, hi, o);
+      if (!(p[0] >= s.lo[0] && p[0] <= s.hi[0] && p[1] >= s.lo[1] && p[1] <= s.hi[1])) tiled = false;
+      const key = s.lo.concat(s.hi).join();
+      if (rects.has(s.id) && rects.get(s.id) !== key) tiled = false;
+      rects.set(s.id, key);
+    }
+    const rs = [...rects.values()].map(k => k.split(',').map(Number));
+    const area = rs.reduce((a, r) => a + (r[2] - r[0])*(r[3] - r[1]), 0);
+    if (Math.abs(area - (hi[0] - lo[0])*(hi[1] - lo[1])) > 1e-9) tiled = false;   // no overlaps, no holes
+    for (let a = 0; a < rs.length; a++) for (let b = a + 1; b < rs.length; b++) {
+      const x = Math.min(rs[a][2], rs[b][2]) - Math.max(rs[a][0], rs[b][0]), y = Math.min(rs[a][3], rs[b][3]) - Math.max(rs[a][1], rs[b][1]);
+      if (x > 1e-9 && y > 1e-9) tiled = false;
+    }
+    if (rs.some(r => Math.min(r[2] - r[0], r[3] - r[1]) < minSlot - 1e-9)) minOk = false;
+    if (levels >= 6 && rs.length < 8) many = false;
+  }
+  ok(tiled, 'the slots tile the sheet: every point in exactly one slot, with no gaps or overlaps');
+  ok(minOk, 'no slot is thinner than the smallest slot setting');
+  ok(many, 'six levels of splits give a sheet of many slots');
+  // the recut clock: the latest step at or before now that recut this slot (steps wrap, so the loop is seamless)
+  const step = (id, now, S, change, hold) => {
+    if (hash11(id*.731 + 5.3) < hold) return 0;
+    for (let k = 0; k < 24; k++) { const st = ((now - k) % S + S) % S; if (hash11(id*1.917 + st*.6131 + 2.7) < change) return st + 1; }
+    return 0;
+  };
+  ok(gc.includes('if(hash11(id*.731 + 5.3) < u_hold) return 0.;') && gc.includes('float st = mod(now - float(k), S);')
+    && gc.includes('if(hash11(id*1.917 + st*.6131 + 2.7) < u_change) return st + 1.;'), 'the shader recuts slots as the port does');
+  ok(/return u_sync > \.5 && uKickN >= 0\. \? mod\(uKickN, S\) : floor\(fract\(uPhase\)\*S\);/.test(gc), 'steps come from the loop, or from live kicks when asked');
+  let cuts = 0, tot = 0, held = true, still = true, every = true;
+  for (let id = 1; id < 400; id++) for (let now = 0; now < 16; now++) {
+    const a = step(id, now, 16, .3, .25), b = step(id, (now + 15) % 16, 16, .3, .25);
+    if (hash11(id*.731 + 5.3) < .25) { if (a !== 0) held = false; } else { tot++; if (a !== b) cuts++; }
+    if (step(id, now, 16, 0, 0) !== 0) still = false;
+    if (step(id, now, 16, 1, 0) !== now + 1) every = false;
+  }
+  ok(Math.abs(cuts/tot - .3) < .05, `about the change share of slots recut each step (${(cuts/tot).toFixed(3)})`);
+  ok(held && still && every, 'held slots never change, no change keeps every slot, and full change recuts every slot each step');
+  ok(step(5, 0, 16, .3, 0) === step(5, 16 % 16, 16, .3, 0) && [3, 9, 77].every(id => step(id, 0, 16, .3, 0) === step(id, ((0 - 16) % 16 + 16) % 16, 16, .3, 0)), 'the first step of the loop sees the cuts made at its end');
+  ok(/spNoise\(float salt\)\{\s*float S = max\(1\., floor\(u_noiseSteps \+ \.5\)\), blk = max\(1\., u_noiseBlock\*uRes\.y\/1080\.\);/.test(gc) && gc.includes('floor(fract(uPhase)*S)*7.31'), 'the margin noise is blocks of pixels that flicker on whole steps');
+  // frieze mode
+  ok(/if\(!patched\)\{ if\(m > \.5\) q\.x = abs\(q\.x\); if\(m > 1\.5\) q\.y = abs\(q\.y\); \}/.test(gc), 'the frieze mirrors left to right, then top to bottom, except inside patches');
+  ok(/T\*dr/.test(gc) && /float dr = floor\(u_wireDrift \+ \.5\);/.test(gc), 'wires drift whole cycles per loop');
+  ok(/vec3 image\(vec2 p\)\{[\s\S]*if\(u_mode < \.5\)\{[\s\S]*\} else \{\s*float a;\s*ink = frInk\(p, a\);/.test(gc), 'mode 2 draws the frieze collage');
+  ok(/if\(ink > \.3 && ink < \.6\) ink \*= u_grey;/.test(gc), 'grey panels fade with the grey setting');
+  // Beat recut
+  ok(/float rcNow\(\)\{ float N = max\(1\., floor\(u_steps \+ \.5\)\); return u_sync > \.5 && uKickN >= 0\. \? mod\(uKickN, N\) : floor\(fract\(uPhase\)\*N\); \}/.test(fc), 'cuts fall on whole steps per loop, or on live kicks');
+  ok(/if\(hash11\(st\*\.6131 \+ 2\.7\) < u_cutShare \|\| float\(k\) >= N - 1\.\) return st;/.test(fc) && fc.includes('float st = mod(now - float(k), N);'), 'a crop holds until the next cut, across the loop seam');
+  ok(/q = p\/z \+ \(h\.yz - \.5\)\*2\.\*A\*u_pan\*\(1\. - 1\.\/z\);/.test(fc), 'crops wander but stay inside the frame');
+  ok(/vec3 h = hash33\(vec3\(cut, 3\.1, 9\.7\)\);/.test(fc), 'each cut picks its own crop');
+  ok(/if\(hash11\(now\*1\.37 \+ 5\.3\) < u_blackout\) col = vec3\(0\.\);/.test(fc), 'a share of steps black out');
+  ok(/smoothstep\(t - \.12 - w, t - \.12 \+ w, l\) \+ \.5\*smoothstep\(t \+ \.12 - w, t \+ \.12 \+ w, l\)/.test(fc), '1-bit with grey has three levels');
+  // kicks reach the shader live, never in exports
+  ok(/function kickCount\(\)\{ return audioActive\(\) && !recording \? AUDIO\.hits : -1; \}/.test(script) && /if\(sc\.kicks\) f\('uKickN', kickCount\(\)\);/.test(script), 'kick scenes get the live kick count, and none while exporting');
+  ok(/AUDIO\.lastHit = now; AUDIO\.hits\+\+; \}/.test(script), 'each detected beat counts one kick');
+  // presets, motion sets and starters
+  for (const id of ['specimen', 'fxRecut']) {
+    const B = R.BANKS[id], ids = R.SCENES[id].params.map(d => d[0]);
+    ok(B.length === 6 && R.MOTION_DEFS[id].length === 6, `${id}: six presets and six motion sets`);
+    ok(B.every(p => Object.keys(p.p).every(k => ids.includes(k))), `${id}: presets only set its own params`);
+    ok(R.MOTION_DEFS[id].every(m => m.split('|')[1].split(';').every(t => { const [ns, k] = t.trim().split(' ')[0].split('.'); return ns === 'm' || ids.includes(k); })), `${id}: every motion set moves its own params`);
+  }
+  const B = R.BANKS.specimen;
+  ok(B.every(p => p.g.invert === 0), 'Specimen sheet presets set invert off');
+  ok(B[0].name === 'Calculate' && B[0].p.mode === 0 && B[3].name === 'Frieze collage' && B[3].p.mode === 1 && B[2].p.symmetric === 1, 'presets: Calculate, an altar sheet and frieze collages');
+  ok(R.SCENES.specimen.params.every(d => d[0] in B[0].p), 'the base preset sets every param');
+  const S1 = R.SCENE_DEFS.find(s => s.name === 'Mirror corridor'), S2 = R.SCENE_DEFS.find(s => s.name === 'Sheet over collage');
+  ok(S1 && S1.layers.map(l => l.vis).join() === 'specimen,fxRecut,fxKaleido' && S1.layers[2].preset === 4, 'Mirror corridor: a sheet, recut, then a four-way kaleidoscope');
+  ok(S2 && S2.layers.map(l => l.vis).join() === 'specimen,specimen' && S2.layers[1].blend === 3, 'Sheet over collage: a printed sheet multiplied over a frieze');
+  const grp = n => R.STARTER_GROUPS.find(gr => gr[1].includes(n));
+  ok(grp('Mirror corridor') && grp('Sheet over collage'), 'both starters are listed');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
