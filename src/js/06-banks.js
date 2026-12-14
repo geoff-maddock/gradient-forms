@@ -618,9 +618,9 @@ const VARIANTS = {
     {n:'Altar', p:{symmetric:1, layout:7, levels:5, colBias:.6, minSlot:.08, arrayShare:.3, steps:12, change:.35}},
     {n:'Frieze collage', p:{mode:1, mirror:2, bandH:.11, wires:14, streaks:.4, patches:2, layout:5, steps:8, change:.25, hold:.3, line:1.2},
       pal:['#151515','#a4583e','#c98a8f'], bg:'paper'},
-    {n:'Rust frieze', p:{mode:1, mirror:1, bandH:.15, wires:9, streaks:.3, patches:4, shards:.35, shardMix:.55, accentPos:.5, layout:9, steps:6, line:1.4},
+    {n:'Rust frieze', p:{mode:1, mirror:1, bandH:.15, wires:9, streaks:.3, patches:4, shards:.35, shardMix:.55, accentPos:.33, shardSpread:.33, layout:9, steps:6, line:1.4},
       pal:['#1a1716','#a4583e','#c98a8f'], bg:'paper'},
-    {n:'Shard kaleido', p:{mode:1, mirror:2, bandH:.08, wires:18, wireInk:1, bandInk:.9, streaks:.2, patches:0, shards:.75, shardMix:1, accentPos:.6, layout:21, steps:16, change:.4},
+    {n:'Shard kaleido', p:{mode:1, mirror:2, bandH:.08, wires:18, wireInk:1, bandInk:.9, streaks:.2, patches:0, shards:.75, shardMix:1, accentPos:.2, shardSpread:.6, layout:21, steps:16, change:.4},
       pal:['#120a10','#d7263d','#1f9e9a','#ff7eb6','#f2d16b'], bg:'paper'},
   ],
   carvedRelief:[

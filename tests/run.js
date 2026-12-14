@@ -5963,7 +5963,7 @@ section('specimen sheet and beat recut (#225)');
   ok(/T\*dr/.test(gc) && /float dr = floor\(u_wireDrift \+ \.5\);/.test(gc), 'wires drift whole cycles per loop');
   ok(/vec3 image\(vec2 p\)\{[\s\S]*if\(u_mode < \.5\)\{[\s\S]*\} else \{\s*float a;\s*ink = frInk\(p, a\);/.test(gc), 'mode 2 draws the frieze collage');
   ok(/if\(ink > \.3 && ink < \.6\) ink \*= u_grey;/.test(gc), 'grey panels fade with the grey setting');
-  ok(/vec2 cell = floor\(q\*1\.6 \+ lay\), f = fract\(q\*1\.6 \+ lay\);/.test(gc) && /pal\(u_accentPos \+ frShard\*\.6\)/.test(gc) && /frShard = hash12\(cell \+ 11\.\);/.test(gc), 'shards are mirrored with the bands, each with its own tint');
+  ok(/vec2 cell = floor\(q\*1\.6 \+ lay\), f = fract\(q\*1\.6 \+ lay\);/.test(gc) && /pal\(u_accentPos \+ frShard\*u_shardSpread\)/.test(gc) && /frShard = hash12\(cell \+ 11\.\);/.test(gc), 'shards are mirrored with the bands, each with its own tint');
   // Beat recut
   ok(/float rcNow\(\)\{ float N = max\(1\., floor\(u_steps \+ \.5\)\); return u_sync > \.5 && uKickN >= 0\. \? mod\(uKickN, N\) : floor\(fract\(uPhase\)\*N\); \}/.test(fc), 'cuts fall on whole steps per loop, or on live kicks');
   ok(/if\(hash11\(st\*\.6131 \+ 2\.7\) < u_cutShare \|\| float\(k\) >= N - 1\.\) return st;/.test(fc) && fc.includes('float st = mod(now - float(k), N);'), 'a crop holds until the next cut, across the loop seam');
@@ -5985,6 +5985,7 @@ section('specimen sheet and beat recut (#225)');
   ok(B.every(p => p.g.invert === 0), 'Specimen sheet presets set invert off');
   ok(B[0].name === 'Calculate' && B[0].p.mode === 0 && B[3].name === 'Frieze collage' && B[3].p.mode === 1 && B[2].p.symmetric === 1, 'presets: Calculate, an altar sheet and frieze collages');
   ok(R.SCENES.specimen.params.every(d => d[0] in B[0].p), 'the base preset sets every param');
+  ok(B.filter(p => p.p.shards > 0).every(p => p.p.accentPos >= .05 && p.p.accentPos + p.p.shardSpread <= .95), 'shard tints stay off the ink colour at the ends of the palette');
   const S1 = R.SCENE_DEFS.find(s => s.name === 'Mirror corridor'), S2 = R.SCENE_DEFS.find(s => s.name === 'Sheet over collage');
   ok(S1 && S1.layers.map(l => l.vis).join() === 'specimen,fxRecut,fxKaleido' && S1.layers[2].preset === 4, 'Mirror corridor: a sheet, recut, then a four-way kaleidoscope');
   ok(S2 && S2.layers.map(l => l.vis).join() === 'specimen,specimen' && S2.layers[1].blend === 3, 'Sheet over collage: a printed sheet multiplied over a frieze');

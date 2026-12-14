@@ -472,7 +472,7 @@ const PRESETS = [
   p:{mode:0,layout:3,levels:6,colBias:.75,minSlot:.06,gutter:.008,symmetric:0,margin:.05,frame:1,noiseBlock:3,
      emptyShare:.06,invShare:.07,noiseShare:.04,chainShare:.18,arrayShare:.45,line:1.6,grey:1,
      steps:16,change:.3,hold:.25,sync:0,noiseSteps:48,mirror:2,bandH:.12,wires:12,wireDrift:1,wireInk:.85,bandInk:.7,streaks:.35,patches:2,
-     shards:0,shardMix:.6,inkPos:0,accent:0,accentPos:.5},
+     shards:0,shardMix:.6,shardSpread:.3,inkPos:0,accent:0,accentPos:.5},
   g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1,invert:0},
   pal:{mode:1,stops:['#f4f3ef','#c2563c','#d18c93']},
   bg:{mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:0}},
