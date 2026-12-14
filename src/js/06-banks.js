@@ -449,6 +449,15 @@ const VARIANTS = {
     {n:'Field rainbow', p:{discs:4,dirStep:2.09,combine:2,grow:8,spread:1.3,colSpan:.8,streaks:.5,fringe:.02}, pal:'neon', bg:'black'},
     {n:'Split cone', p:{discs:2,passes:1,wedge:.5,wedgeShift:.45,wedgeSpin:1,soft:.3,streaks:.45,spokes:90,grainCore:.05,fringe:.015}, pal:['#120a3a','#5b2bd6','#ff3d9a','#ffb03a','#2c2a36'], bg:'clear'},
   ],
+  gradBrush:[
+    {n:'Checker cut', p:{brush:3,strokes:4,stamps:22,size:.12,taper:.15,wander:.7,len:.5,symmetry:1,rim:.55,gloss:0,eye:0,pattern:2,patMix:.3,checks:6}, bg:'lilac'},
+    {n:'Acid tiles', p:{brush:0,shuffle:3,strokes:3,stamps:14,size:.2,taper:0,wander:.6,len:.6,rings:1.2,speed:1,rim:.25,gloss:.1,eye:1.1,eyeCol:.45,pattern:0},
+      pal:['#ff3d00','#ff8a00','#c8ff2a','#2fd12f','#ff5a1f'], bg:'black'},
+    {n:'Zebra kaleido', p:{brush:5,draw:1,stagger:.3,strokes:4,stamps:64,size:.12,checks:5,speed:1,rim:.3,gloss:0,eye:0,pattern:0}, bg:'clear'},
+    {n:'Pink sunburst', p:{brush:4,shuffle:4,strokes:3,stamps:12,size:.22,taper:0,rings:2,speed:1,rim:.2,gloss:.15,eye:.9,eyeCol:.7,pattern:0,wander:.6,len:.6},
+      pal:['#ff2a6a','#ff9ad0','#2ef2ff','#b04dff','#ff5a1f'], bg:'black'},
+    {n:'Clear strokes', p:{brush:2,symmetry:0,pattern:0,strokes:2,draw:1,stagger:.5,spread:.5,eye:1.4,angle:.8,rings:1.2}, bg:'clear'},
+  ],
   opArt:[
     {n:'Vega sphere', p:{mode:1,freq:18,amp:0,bulge:.75,bulgeR:.8,shade:.35,tint:.15,colourMode:0,colours:2,colSpan:.5}, pal:['#1d3557','#e63946','#f1faee','#457b9d']},
     {n:'Shifting squares', p:{mode:2,ringShape:0,freq:46,widthWave:.75,waveK:2,waveCycles:1,scroll:1}},

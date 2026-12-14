@@ -541,6 +541,14 @@ const MOTION_DEFS = {
     'Fringe pulse | p.fringe sin 4 .01',
     'Streak swell | p.streaks sin 1 .3',
   ],
+  gradBrush:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Reach breathe | p.wander sin 1 .15',
+    'Size pulse | p.size sin 4 .02',
+    'Rings swell | p.rings sin 2 .8',
+  ],
   opArt:[
     'Turn | m.roll ramp 1 6.2832',
     'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',

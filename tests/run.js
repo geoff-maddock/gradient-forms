@@ -2212,6 +2212,58 @@ section('eclipse');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'eclipse')), 'a starter scene uses Eclipse');
 }
 
+section('gradBrush');
+{
+  const sc = R.SCENES.gradBrush, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(P('brush')).join() === 'square gradient,ring disc,linear,checker,sunburst,zebra' && opts(P('symmetry')).join() === 'off,left/right,top/bottom,both', 'six brushes; mirror off, left/right, top/bottom or both');
+  ok(opts(P('draw')).join() === 'painted,draw on and wipe' && opts(P('pattern')).join() === 'plain,dots,squares' && sc.bg === true && R.groupOf('gradBrush') === 'graphic', 'painted or drawn on and wiped; a plain, dotted or squared ground; listed under Graphic & glyph');
+  for (const id of ['brush', 'shuffle', 'strokes', 'stamps', 'curl', 'drift', 'draw', 'drawCycles', 'symmetry', 'speed', 'checks', 'pattern', 'waveSpeed', 'flow']) {
+    ok(P(id)[4] === 1 && P(id)[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g) || (id === 'draw' && /u_draw > \.5/.test(g)), `${id} is rounded in the shader`);
+  }
+  ok(P('strokes')[3] <= 4 && /for\(int jj = 3; jj >= 0; jj--\)/.test(g) && P('stamps')[3] <= 80 && /for\(int ii = 79; ii >= 0; ii--\)/.test(g), 'the loops cover every stroke and stamp the sliders allow');
+  // stamps are composited front to back: the last stroke's last stamp on top, stopping once covered
+  ok(/float w = \(1\. - a\)\*cv;/.test(g) && /a \+= w;/.test(g) && /if\(a > \.995\) break;/.test(g) && /return acc \+ col\*\(1\. - a\);/.test(g), 'stamps are laid front to back (later stamps on top), antialiased, over the ground');
+  const comp = covers => { let a = 0, out = []; for (const c of covers) { const w = (1 - a) * c; out.push(w); a += w; } return {a, out}; };
+  const c1 = comp([1, 1]), c2 = comp([.5, .5]);
+  ok(c1.out[0] === 1 && c1.out[1] === 0 && Math.abs(c2.a - .75) < 1e-12 && Math.abs(c2.out[0] - .5) < 1e-12, 'a full stamp hides everything under it; half-covered edges stack like paint');
+  // paths: whole waves along a stroke, so drift returns them to the start
+  ok(/fa = 1\. \+ floor\(h1\*cu\), fb = 1\. \+ floor\(h2\*cu\);/.test(g) && /float dr = T\*floor\(u_drift \+ \.5\);/.test(g), 'each stroke follows its own Lissajous curve with whole frequencies, drifting whole cycles per loop');
+  ok(/vec2 c = sym > \.5 \? vec2\(h3, h4\)\*u_spread : \(vec2\(h3, h4\)\*2\. - 1\.\)\*u_spread;/.test(g), 'mirrored strokes sit in the quadrant the mirror shows; unmirrored ones anywhere');
+  ok(/if\(sym == 1\. \|\| sym == 3\.\) m\.x = abs\(m\.x\);/.test(g) && /if\(sym == 2\. \|\| sym == 3\.\) m\.y = abs\(m\.y\);/.test(g), 'mirrors fold the strokes\' coordinates');
+  // draw on and wipe: empty at both ends of a cycle
+  const span = f => [Math.max(0, 2 * f - 1), Math.min(1, 2 * f)];
+  ok(/t1 = min\(1\., 2\.\*f\); t0 = max\(0\., 2\.\*f - 1\.\);/.test(g) && span(0)[1] === 0 && span(1)[0] === 1 && span(.5)[0] === 0 && span(.5)[1] === 1, 'draw on over the first half, wipe from the start over the second: empty at the seam, whole at the middle');
+  ok(/fract\(uPhase\*floor\(u_drawCycles \+ \.5\) \+ j\*u_stagger\)/.test(g), 'strokes draw in whole cycles, staggered');
+  // gradients
+  ok(/float br = floor\(u_brush \+ \.5\), ph = uPhase\*floor\(u_speed \+ \.5\) - i\*u_travel\/max\(floor\(u_stamps \+ \.5\), 1\.\) - j\*u_strokeShift;/.test(g), 'gradients flow whole cycles per loop and shift along the stroke and from stroke to stroke');
+  ok(/col = vec3\(mod\(g\.x \+ g\.y, 2\.\)\);/.test(g) && /float l = dot\(q\/r, vec2\(cos\(u_angle\), sin\(u_angle\)\)\)\*\.5 \+ \.5;/.test(g) && /else col = pal\(off \+ k\*u_rings - ph\);/.test(g), 'checker, linear and circular gradients');
+  ok(/sqB = br < \.5 \|\| \(br > 2\.5 && br < 4\.5\) \? 1\. : 0\./.test(g) && /d = sq > \.5 \? max\(abs\(q\.x\), abs\(q\.y\)\) : length\(q\);/.test(g), 'square-gradient, checker and sunburst stamps are square tiles; ring discs, linear and zebra stamps are round');
+  ok(/col = pal\(off \+ \(atan\(q\.y, q\.x\)\/TAU \+ \.5\)\*max\(1\., floor\(u_rings \+ \.5\)\) - ph\);/.test(g), 'sunburst: an angular gradient with whole repeats round the tile, so no seam where the angle wraps');
+  // zebra: stripes measured across the stroke's direction, so neighbouring stamps line up into ribbons
+  ok(/float v = dot\(q\/r, vec2\(-tg\.y, tg\.x\)\)\*\.5\*floor\(u_checks \+ \.5\) - ph;/.test(g) && /normalize\(gbPath\(j, min\(t \+ \.01, 1\.\), sym\) - gbPath\(j, max\(t - \.01, 0\.\), sym\) \+ 1e-5\)/.test(g), 'zebra stripes run along the stroke (measured across its direction)');
+  const zebra = (px, py, cx, cy, tx, ty, r, n) => ((px - cx) / r * -ty + (py - cy) / r * tx) * .5 * n;
+  ok(Math.abs(zebra(.3, .4, .1, .2, 1, 0, .1, 6) - zebra(.3, .4, .25, .2, 1, 0, .1, 6) * 1) < 1e-12, 'two stamps along a straight stroke give the same stripe at a pixel, so the ribbon is seamless');
+  // compositions: a new seed for each, back to the first at the loop's end
+  const compIdx = (ph, n) => ((Math.floor(ph * n) % n) + n) % n;
+  ok(/float sh = floor\(u_shuffle \+ \.5\), ci = mod\(floor\(uPhase\*sh\), sh\)\*31\.7;/.test(g) && /hash11\(j\*7\.13 \+ 1\. \+ ci\)/.test(g) && compIdx(1, 3) === compIdx(0, 3) && compIdx(.5, 3) === 1 && compIdx(.99, 4) === 3, 'compositions cut to a new set of strokes and come back to the first at the loop\'s end');
+  ok(/bool isEye = u_eye > \.001 && ii == int\(S\) - 1;/.test(g) && /\(isEye \? u_eye : 1\.\)/.test(g) && /1\. - smoothstep\(\.28, \.34, k\)/.test(g), 'an eye (rings round a dark pupil) ends each stroke when switched on');
+  const taper = (t, tp) => 1 - tp * Math.pow(Math.abs(2 * t - 1), 2);
+  ok(/u_size\*\(1\. - u_taper\*pow\(abs\(2\.\*t - 1\.\), 2\.\)\)/.test(g) && taper(.5, .3) === 1 && Math.abs(taper(0, .3) - .7) < 1e-12 && taper(1, .3) === taper(0, .3), 'strokes taper evenly toward both ends');
+  ok(/sin\(dot\(id\*u_patSize, vec2\(1\., \.6\)\)\*u_waveK - T\*floor\(u_waveSpeed \+ \.5\)\)/.test(g), 'the ground\'s pattern moves in waves, whole cycles per loop');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  const B = R.BANKS.gradBrush;
+  ok(B.length === 6 && R.MOTION_DEFS.gradBrush.length === 6, 'six presets and six motion sets');
+  ok(new Set(B.map(p => p.p.brush)).size === 6 && new Set(B.map(p => p.p.symmetry)).size >= 3 && new Set(B.map(p => p.p.pattern)).size === 3 && new Set(B.map(p => p.p.draw)).size === 2, 'the presets cover all six brushes, three mirrors, all three grounds and both draw modes');
+  ok(B.some(p => p.bg.mode === 2) && B.some(p => p.p.eye > 0) && B.some(p => p.p.eye === 0), 'a preset shows the transparent background; some end in eyes, some don\'t');
+  ok(B.every(p => p.g.invert === 0), 'presets set invert off');
+  ok(B.some(p => p.p.shuffle > 1), 'a preset cuts between compositions');
+  const win = R.SCENE_DEFS.find(s => s.name === 'Collage window');
+  ok(win && win.layers.length === 2 && B[win.layers[0].preset].p.brush === 4 && B[win.layers[1].preset].p.brush === 5 && B[win.layers[1].preset].bg.mode === 2, 'the Collage window scene lays transparent zebra ribbons over a sunburst');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'gradBrush')), 'a starter scene uses the Gradient brush');
+}
+
 section('opArt');
 {
   const sc = R.SCENES.opArt, g = sc.glsl;

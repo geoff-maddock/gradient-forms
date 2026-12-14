@@ -4496,6 +4496,132 @@ vec3 image(vec2 p){
   return vec3(ecImage(p*(1. + u_fringe), bg, px).r, ecImage(p, bg, px).g, ecImage(p*(1. - u_fringe), bg, px).b);
 }`
 },
+gradBrush: {
+  name:'Gradient brush', kind:'2d', group:'graphic', bg:true,
+  params:[
+    ['brush','Brush: square gradient · ring disc · linear · checker · sunburst · zebra',0,5,1,1,I],
+    ['shuffle','Compositions / loop (new strokes each)',1,8,1,1,I],
+    ['strokes','Strokes',1,4,1,3,I], ['stamps','Stamps per stroke',4,80,1,48,I],
+    ['size','Brush size',.02,.5,.005,.14], ['taper','Taper at the ends',0,1,.01,.3],
+    ['len','Stroke length (share of a curve)',.05,1,.01,.45], ['wander','Stroke reach',0,1.5,.01,.55],
+    ['curl','Curl (most waves along a stroke)',1,6,1,2,I], ['spread','Spread of the strokes',0,1.2,.01,.35],
+    ['drift','Path drift cycles / loop',0,4,1,0,I],
+    ['draw','Draw: painted · draw on and wipe',0,1,1,0,I], ['drawCycles','Draw cycles / loop',1,4,1,1,I], ['stagger','Stagger between strokes',0,1,.01,.25],
+    ['symmetry','Mirror: off · left/right · top/bottom · both',0,3,1,3,I],
+    ['rings','Gradient repeats across a stamp',.2,8,.05,2.5], ['speed','Gradient flow cycles / loop',-8,8,1,2,I],
+    ['travel','Gradient shift along the stroke',-1,1,.005,.15], ['strokeShift','Colour step per stroke (palette)',0,1,.005,.2],
+    ['rim','Dark rim',0,1,.01,.6], ['gloss','Gloss',0,1,.01,.25],
+    ['checks','Checks or stripes across a stamp',2,16,1,6,I], ['angle','Gradient angle (linear)',-3.14,3.14,.01,0],
+    ['eye','Eye at the stroke end (size; 0 off)',0,3,.01,1.6], ['eyeCol','Eye colour (palette pos)',0,1,.005,.55],
+    ['pattern','Background: plain · dots · squares',0,2,1,1,I], ['patSize','Pattern cell',.01,.2,.001,.035],
+    ['dot','Dot size (share of the cell)',0,1,.01,.45], ['patMix','Pattern strength',0,1,.01,.5], ['patCol','Pattern colour (palette pos)',0,1,.005,.85],
+    ['wave','Wave intensity',0,1,.01,.4], ['waveSpeed','Wave cycles / loop',0,8,1,1,I], ['waveK','Wave length',.5,20,.1,6],
+    ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
+  ],
+  groups:{brush:'Shape', shuffle:'Animation', strokes:'Layout', stamps:'Shape', size:'Shape', taper:'Shape', len:'Layout', wander:'Layout', curl:'Layout', spread:'Layout',
+    drift:'Animation', draw:'Animation', drawCycles:'Animation', stagger:'Animation', symmetry:'Layout', rings:'Colour & shading', speed:'Animation',
+    travel:'Colour & shading', rim:'Colour & shading', gloss:'Colour & shading', checks:'Shape', angle:'Shape', eye:'Details', eyeCol:'Details',
+    pattern:'Details', patSize:'Details', dot:'Details', patMix:'Details', patCol:'Details', wave:'Details', waveSpeed:'Details', waveK:'Details'},
+  glsl: `
+// Gradient brush: painted strokes made of stamped gradient brushes. A stroke is a row of stamps laid
+// along a curve (each stroke a stretch of its own Lissajous figure, whole waves along it), later stamps
+// covering earlier ones, so ring discs read as coiled tubes. Brushes: a square tile with a circular
+// gradient, a disc of concentric rings, a linear gradient, a checkerboard, a sunburst (an angular
+// gradient, whole repeats round a square tile) and zebra (black and white stripes running along the
+// stroke, so overlapping stamps join into ribbons). Gradients flow and can shift along the stroke; an
+// eye can end each stroke; strokes are mirrored left/right, top/bottom or both. Several compositions
+// per loop cut from one set of strokes to the next (each its own seed).
+// Stamps are composited front to back with antialiased edges (topmost first, stopping once a pixel is
+// covered). The ground is plain or a dot or square pattern whose size moves in waves.
+// Seamless: gradient flow, path drift, draw-on cycles, waves and colour flow are whole cycles per loop;
+// draw on and wipe runs from an empty stroke back to an empty one.
+vec2 gbPath(float j, float t, float sym){
+  float sh = floor(u_shuffle + .5), ci = mod(floor(uPhase*sh), sh)*31.7;   // which composition: back to the first at the loop's end
+  float h1 = hash11(j*7.13 + 1. + ci), h2 = hash11(j*3.71 + 2. + ci), h3 = hash11(j*5.17 + 3. + ci), h4 = hash11(j*9.31 + 4. + ci);
+  float cu = floor(u_curl + .5), fa = 1. + floor(h1*cu), fb = 1. + floor(h2*cu);   // whole frequencies, 1 to curl
+  float dr = T*floor(u_drift + .5);
+  vec2 c = sym > .5 ? vec2(h3, h4)*u_spread : (vec2(h3, h4)*2. - 1.)*u_spread;   // mirrored: in the quadrant that shows
+  float s = TAU*t*u_len;
+  return c + u_wander*vec2(sin(fa*s + h3*TAU + dr), sin(fb*s + h4*TAU + dr + 1.3));
+}
+vec3 gbStamp(vec2 q, float r, float k, float sq, float i, float j, float eye, float off, vec2 tg){
+  float br = floor(u_brush + .5), ph = uPhase*floor(u_speed + .5) - i*u_travel/max(floor(u_stamps + .5), 1.) - j*u_strokeShift;
+  vec3 col;
+  if(eye > .5){                                            // the eye: rings round a dark pupil, a highlight
+    col = pal(off + u_eyeCol + k*1.5 - ph);
+    col = mix(col, vec3(.02, .02, .05), 1. - smoothstep(.28, .34, k));
+    col += .9*exp(-dot(q/r - vec2(-.12, .14), q/r - vec2(-.12, .14))*180.);
+    return col*(1. - .7*smoothstep(.86, 1., k));
+  }
+  if(br > 4.5){                                            // zebra: stripes along the stroke
+    float v = dot(q/r, vec2(-tg.y, tg.x))*.5*floor(u_checks + .5) - ph;
+    col = vec3(step(.5, fract(v)));
+  } else if(br > 3.5){                                     // sunburst: whole repeats round the tile
+    col = pal(off + (atan(q.y, q.x)/TAU + .5)*max(1., floor(u_rings + .5)) - ph);
+  } else if(br > 2.5){                                     // checker
+    float n = floor(u_checks + .5);
+    vec2 g = floor((q/r*.5 + .5)*n);
+    col = vec3(mod(g.x + g.y, 2.));
+  } else if(br > 1.5){                                     // linear
+    float l = dot(q/r, vec2(cos(u_angle), sin(u_angle)))*.5 + .5;
+    col = pal(off + l*u_rings - ph);
+  } else col = pal(off + k*u_rings - ph);                  // square tile or ring disc: a circular gradient
+  col *= 1. - u_rim*smoothstep(.72, 1., sq > .5 ? max(abs(q.x), abs(q.y))/r : k);
+  col += u_gloss*exp(-dot(q/r - vec2(-.35, .35), q/r - vec2(-.35, .35))*7.);
+  return col;
+}
+vec3 image(vec2 p){
+  float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
+  float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  // the ground: plain, or a pattern whose size moves in waves
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float pt = floor(u_pattern + .5);
+  if(pt > .5){
+    vec2 g = p/u_patSize, id = floor(g), f = fract(g) - .5;
+    float wv = sin(dot(id*u_patSize, vec2(1., .6))*u_waveK - T*floor(u_waveSpeed + .5));
+    float sz = clamp(u_dot*(1. + u_wave*wv), 0., 1.)*.5, pc = px/u_patSize;
+    float dd = (pt < 1.5 ? length(f) : max(abs(f.x), abs(f.y))) - sz;
+    col = mix(col, pal(off + u_patCol), u_patMix*(1. - smoothstep(-pc, pc, dd)));
+  }
+  // mirror
+  float sym = floor(u_symmetry + .5);
+  vec2 m = p;
+  if(sym == 1. || sym == 3.) m.x = abs(m.x);
+  if(sym == 2. || sym == 3.) m.y = abs(m.y);
+  // strokes, front to back: the last stroke's last stamp is on top
+  float NS = floor(u_strokes + .5), S = floor(u_stamps + .5), br = floor(u_brush + .5), sqB = br < .5 || (br > 2.5 && br < 4.5) ? 1. : 0.;
+  vec3 acc = vec3(0.);
+  float a = 0.;
+  for(int jj = 3; jj >= 0; jj--){
+    float j = float(jj);
+    if(j >= NS) continue;
+    float t0 = 0., t1 = 1.;
+    if(u_draw > .5){                                       // draw on over the first half, wipe from the start over the second
+      float f = fract(uPhase*floor(u_drawCycles + .5) + j*u_stagger);
+      t1 = min(1., 2.*f); t0 = max(0., 2.*f - 1.);
+    }
+    for(int ii = 79; ii >= 0; ii--){
+      float i = float(ii);
+      if(i >= S) continue;
+      float t = S > 1.5 ? i/(S - 1.) : 0.;
+      if(t > t1 || t < t0) continue;
+      bool isEye = u_eye > .001 && ii == int(S) - 1;
+      float r = u_size*(1. - u_taper*pow(abs(2.*t - 1.), 2.))*(isEye ? u_eye : 1.);
+      vec2 q = m - gbPath(j, t, sym);
+      float sq = isEye ? 0. : sqB, d = sq > .5 ? max(abs(q.x), abs(q.y)) : length(q);
+      float cv = 1. - smoothstep(r - px, r + px, d);
+      if(cv <= 0.) continue;
+      float w = (1. - a)*cv;
+      vec2 tg = br > 4.5 ? normalize(gbPath(j, min(t + .01, 1.), sym) - gbPath(j, max(t - .01, 0.), sym) + 1e-5) : vec2(1., 0.);   // the stroke's direction, for zebra
+      acc += w*gbStamp(q, r, length(q)/r, sq, i, j, isEye ? 1. : 0., off, tg);
+      a += w;
+      if(a > .995) break;
+    }
+    if(a > .995) break;
+  }
+  return acc + col*(1. - a);
+}`
+},
 opArt: {
   name:'Op-art', kind:'2d', bg:true,
   params:[
