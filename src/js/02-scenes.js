@@ -7712,14 +7712,14 @@ specimen: {
     ['mirror','Mirror (frieze): none · left/right · four-way',0,2,1,2,I], ['bandH','Band height (frieze)',.04,.5,.005,.12],
     ['wires','Wires (frieze)',0,24,1,12,I], ['wireDrift','Wire drift cycles / loop',0,4,1,1,I], ['wireInk','Wire darkness',0,1,.01,.85],
     ['bandInk','Band darkness',0,1,.01,.7], ['streaks','Streaks',0,1,.01,.35], ['patches','Offset patches',0,6,1,2,I],
-    ['shards','Tinted shards',0,1,.01,0], ['shardMix','Shard tint',0,1,.01,.6],
+    ['shards','Tinted shards',0,1,.01,0], ['shardMix','Shard tint',0,1,.01,.6], ['shardSpread','Shard colour spread (palette)',0,1,.01,.3],
     ['inkPos','Ink colour (palette pos)',0,1,.005,0], ['accent','Accent share',0,1,.01,0], ['accentPos','Accent colour (palette pos)',0,1,.005,.5],
   ],
   groups:{mode:'Shape', layout:'Layout', levels:'Layout', colBias:'Layout', minSlot:'Layout', gutter:'Layout', symmetric:'Layout', margin:'Layout', frame:'Layout', noiseBlock:'Details',
     emptyShare:'Details', invShare:'Details', noiseShare:'Details', chainShare:'Details', arrayShare:'Details', line:'Shape', grey:'Colour & shading',
     steps:'Animation', change:'Animation', hold:'Animation', sync:'Beat', noiseSteps:'Animation',
     mirror:'Shape', bandH:'Shape', wires:'Details', wireDrift:'Animation', wireInk:'Colour & shading', bandInk:'Colour & shading', streaks:'Details', patches:'Details',
-    shards:'Glow & effects', shardMix:'Glow & effects', inkPos:'Colour & shading', accent:'Colour & shading', accentPos:'Colour & shading'},
+    shards:'Glow & effects', shardMix:'Glow & effects', shardSpread:'Colour & shading', inkPos:'Colour & shading', accent:'Colour & shading', accentPos:'Colour & shading'},
   glsl: GLYPH_LIB + `
 uniform float uKickN;   // live audio kicks so far (-1: none, or exporting)
 // the step a slot shows: the latest at or before now that recut it (steps wrap, so the loop is seamless)
@@ -7853,7 +7853,7 @@ vec3 image(vec2 p){
   }
   if(ink > .3 && ink < .6) ink *= u_grey;   // the grey panels (lines and fills are 1)
   vec3 col = mix(bg, mix(inkC, accC, u_mode < .5 ? acc : 0.), clamp(ink, 0., 1.));
-  if(u_mode > .5) col = mix(col, pal(u_accentPos + frShard*.6)*(1. - .7*clamp(ink, 0., 1.)), acc);   // each shard its own tint
+  if(u_mode > .5) col = mix(col, pal(u_accentPos + frShard*u_shardSpread)*(1. - .7*clamp(ink, 0., 1.)), acc);   // each shard its own tint
   return col;
 }`
 },
