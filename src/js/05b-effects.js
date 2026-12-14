@@ -18,6 +18,12 @@ float fxRamp(float t){ return uPalMode == 0 ? t : t*(float(uNStops) - 1.)/float(
 const isFx = id => !!SCENES[id] && SCENES[id].kind === 'fx';
 
 Object.assign(SCENES, {
+fxDust: {
+  name:'Dust', kind:'fx', section:'fx',
+  params: dustParams(true), groups: dustGroups(true),
+  points: {keys: ['count'], cpu: ['count'], count: p => [+p.count*1000, 1]},   // the layers below as points (09f-points.js; 02-scenes.js dustGlsl)
+  glsl: dustGlsl(true)
+},
 fxKaleido: {
   name:'Kaleidoscope', kind:'fx', section:'fx',
   params:[
@@ -696,5 +702,7 @@ vec3 image(vec2 p){
     Object.assign(FX('Fine glitter', 'fxGlitter', {sparkle:0, amount:.85, density:160, fill:.55, fleckSize:.7, layout:0, stoneSize:.035, spacing:1.6, star:1.5, glintCycles:2, sharp:12,
       where:1, threshold:.45, soft:.15, colour:0, colPos:0, colSpread:.5, rescatter:0, flow:0}),
       {pal:{mode:1, stops:['#ff4fd8','#4fd8ff','#ffe14f','#9b5cff','#4fff9b','#ffffff']}}),
+    Object.assign(FX('Dust drift', 'fxDust', Object.assign(Object.fromEntries(SCENES.fxDust.params.map(d => [d[0], d[5]])), {motion:1, amount:.7, hold:.5, stagger:1, under:.2})),
+      {pal:{mode:1, stops:['#0d0000','#7a0b00','#ff4500','#ffb347','#fff1c1']}}),   // its palette colours the palette and mono looks
   );
 }

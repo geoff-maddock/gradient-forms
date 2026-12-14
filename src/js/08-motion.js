@@ -65,6 +65,7 @@ function tgtInfo(scene, tgt){
     const d = sc.params.find(d => d[0] === id); if(!d) return null;
     const k = morphKind(d); if(k === 'switch' || (d[6] === I && k === 'lerp')) return null;
     if(sc.sim && sc.sim.keys.includes(id)) return null;   // a simulation reads its controls as set: moving them would do nothing
+    if(sc.points && sc.points.keys.includes(id)) return null;   // nor do a point visualizer's counts and paths (09f-points.js)
     return {tgt, label:d[1], group:'This visualizer', amin:-1, amax:1, astep:.005, def:['sin',1,.15], d};
   }
   if(ns === 'g.'){
@@ -732,6 +733,30 @@ const MOTION_DEFS = {
     'Kick | m.zoom kick 4 .03',
     'Colour drift | p.offset ramp 1 1',
     'Halo pulse | p.halo sin 2 .2',
+  ],
+  pictureDust:[
+    'Reach pulse | p.amount sin 2 .4',
+    'Turbulence swell | p.turb sin 1 .3',
+    'Wind swing | p.wind sin 1 .6',
+    'Depth breathe | p.depth sin 1 .5',
+    'Zoom drift | m.zoom sin 1 .08',
+    'Beat kick | m.zoom kick 4 .05',
+  ],
+  attractors:[
+    'Tilt sway | p.tilt sin 1 .4',
+    'Size breathe | p.scale sin 2 .12',
+    'Trail stretch | p.gap sin 1 1.5',
+    'Brightness pulse | p.bright sin 4 .25',
+    'Colour drift | p.offset ramp 1 1',
+    'Beat kick | m.zoom kick 4 .05',
+  ],
+  fxDust:[
+    'Reach pulse | p.amount sin 2 .4',
+    'Original fade | p.under sin 1 .3',
+    'Turbulence swell | p.turb sin 1 .3',
+    'Wind swing | p.wind sin 1 .6',
+    'Spin | m.roll ramp 1 6.2832',
+    'Beat kick | m.zoom kick 4 .05',
   ],
   fxKaleido:[
     'Turn | m.roll ramp 1 6.2832',
