@@ -7782,6 +7782,7 @@ float spInk(vec2 u, vec2 b, float id, out float acc){
   return glyph(u, bi, s);
 }
 // the frieze collage: bands of ornaments, grilles and beads under wires, streaks, patches and shards
+float frShard = 0.;   // the palette offset of the shard a pixel falls in
 float frInk(vec2 p, out float acc){
   acc = 0.;
   float A = uRes.x/uRes.y, lay = floor(u_layout + .5), m = floor(u_mirror + .5), now = spNow();
@@ -7821,9 +7822,9 @@ float frInk(vec2 p, out float acc){
   }
   float row = floor(p.y/(gkPx*2.5)), hs = hash11(row*.0137 + now*.731 + 3.);   // hairline streaks across part of the width
   if(hs < u_streaks*.025){ float x0 = (hash11(row*.29 + now) - .5)*A*2., w = .2 + A*hash11(row*.53 + 1.); ink = max(ink, .75*step(abs(p.x - x0), w)); }
-  vec2 cell = floor(p*1.6 + lay), f = fract(p*1.6 + lay);
+  vec2 cell = floor(q*1.6 + lay), f = fract(q*1.6 + lay);   // shards are mirrored with the bands
   float hsh = hash12(cell + 7.);
-  if(hsh < u_shards){ float a = hash12(cell + 3.); acc = step(f.x*(.5 + a) + f.y*(1.5 - a), 1.); }
+  if(hsh < u_shards){ float a = hash12(cell + 3.); acc = step(f.x*(.5 + a) + f.y*(1.5 - a), 1.); frShard = hash12(cell + 11.); }
   return ink;
 }
 vec3 image(vec2 p){
@@ -7852,7 +7853,7 @@ vec3 image(vec2 p){
   }
   if(ink > .3 && ink < .6) ink *= u_grey;   // the grey panels (lines and fills are 1)
   vec3 col = mix(bg, mix(inkC, accC, u_mode < .5 ? acc : 0.), clamp(ink, 0., 1.));
-  if(u_mode > .5) col = mix(col, accC*(1. - .7*clamp(ink, 0., 1.)), acc);
+  if(u_mode > .5) col = mix(col, pal(u_accentPos + frShard*.6)*(1. - .7*clamp(ink, 0., 1.)), acc);   // each shard its own tint
   return col;
 }`
 },

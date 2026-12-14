@@ -5963,6 +5963,7 @@ section('specimen sheet and beat recut (#225)');
   ok(/T\*dr/.test(gc) && /float dr = floor\(u_wireDrift \+ \.5\);/.test(gc), 'wires drift whole cycles per loop');
   ok(/vec3 image\(vec2 p\)\{[\s\S]*if\(u_mode < \.5\)\{[\s\S]*\} else \{\s*float a;\s*ink = frInk\(p, a\);/.test(gc), 'mode 2 draws the frieze collage');
   ok(/if\(ink > \.3 && ink < \.6\) ink \*= u_grey;/.test(gc), 'grey panels fade with the grey setting');
+  ok(/vec2 cell = floor\(q\*1\.6 \+ lay\), f = fract\(q\*1\.6 \+ lay\);/.test(gc) && /pal\(u_accentPos \+ frShard\*\.6\)/.test(gc) && /frShard = hash12\(cell \+ 11\.\);/.test(gc), 'shards are mirrored with the bands, each with its own tint');
   // Beat recut
   ok(/float rcNow\(\)\{ float N = max\(1\., floor\(u_steps \+ \.5\)\); return u_sync > \.5 && uKickN >= 0\. \? mod\(uKickN, N\) : floor\(fract\(uPhase\)\*N\); \}/.test(fc), 'cuts fall on whole steps per loop, or on live kicks');
   ok(/if\(hash11\(st\*\.6131 \+ 2\.7\) < u_cutShare \|\| float\(k\) >= N - 1\.\) return st;/.test(fc) && fc.includes('float st = mod(now - float(k), N);'), 'a crop holds until the next cut, across the loop seam');
