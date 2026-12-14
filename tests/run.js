@@ -2160,6 +2160,58 @@ section('cymatics');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'cymatics')), 'a starter scene uses the Cymatics plate');
 }
 
+section('eclipse');
+{
+  const sc = R.SCENES.eclipse, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
+  ok(opts(P('path')).join() === 'fly through,slide across' && opts(P('combine')).join() === 'screen,add,field wrap' && sc.bg === true, 'discs fly through or slide across; overlaps by screen, add or field; an optional (transparent) background');
+  for (const id of ['path', 'discs', 'passes', 'combine', 'spokes', 'wedgeSpin', 'flow']) {
+    ok(P(id)[4] === 1 && P(id)[6] === 'int', `${id} is a whole number`);
+    ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g) || (id === 'path' && /u_path < \.5/.test(g)), `${id} is rounded in the shader`);
+  }
+  // the model: a disc's palette position u by distance (frame units outside the rim, share of the radius inside)
+  const sm = (a, b, x) => { const v = Math.min(1, Math.max(0, (x - a) / (b - a))); return v * v * (3 - 2 * v); };
+  const prof = (r, R, rimPos, coreW, halo) => { const d = r / R, e = r - R; return e > 0 ? rimPos * Math.exp(-e / halo) : rimPos + (1 - rimPos) * sm(1, 1 - coreW, d); };
+  ok(/float u = e > 0\. \? u_rimPos\*exp\(-e\/halo\) : u_rimPos \+ \(1\. - u_rimPos\)\*smoothstep\(1\., 1\. - coreW, d\);/.test(g), 'the shader builds a disc as the model does: halo outside, rim to core inside');
+  let cont = true, core = true, far = true;
+  for (const [R, rp, cw, h] of [[.3, .7, .35, .09], [1.8, .45, .6, .2], [.62, .25, 1, .06]]) {
+    if (Math.abs(prof(R * (1 - 1e-7), R, rp, cw, h) - prof(R * (1 + 1e-7), R, rp, cw, h)) > 1e-5 || Math.abs(prof(R, R, rp, cw, h) - rp) > 1e-9) cont = false;
+    if (Math.abs(prof(R * (1 - cw) * .99, R, rp, cw, h) - 1) > 1e-9) core = false;
+    if (prof(R + 3 * h, R, rp, cw, h) > .08 * 1.0001 && prof(R + 3 * h, R, rp, cw, h) > rp * Math.exp(-3) + 1e-9) far = false;
+  }
+  ok(cont && core && far, 'u runs smoothly through the rim (the rim colour there), reaches the core at the rim-to-core width and fades out beyond the halo');
+  ok(Math.abs(prof(5 + .09, 5, .7, .35, .09) - prof(.3 + .09, .3, .7, .35, .09)) < 1e-12 && /e = r - R;/.test(g), 'the halo is a fixed width in the frame, so a near (huge) disc does not flood it');
+  ok(/float ramp = uPalMode == 1 \? \(float\(uNStops\) - 1\.\)\/float\(uNStops\) : 1\.;/.test(g) && /pal\(off \+ k\*u_discShift \+ u\*ramp\*u_colSpan\)/.test(g), 'u = 1 lands on the palette\'s last stop (the core), not back round on the first');
+  // seamless: each disc is at fract(phase·passes + k/N) of a pass and invisible at both ends of it
+  ok(/float s = fract\(uPhase\*P \+ k\/N\);/.test(g) && /float o = smoothstep\(0\., u_fade, s\)\*smoothstep\(1\., 1\. - u_fade, s\);/.test(g), 'discs run whole passes per loop, staggered evenly, fading at both ends of a pass');
+  const life = (ph, P, k, N) => ph * P + k / N - Math.floor(ph * P + k / N), op = (s, f) => sm(0, f, s) * sm(1, 1 - f, s);
+  let seam = true;
+  for (const P of [-3, -1, 1, 2, 6]) for (const N of [1, 3, 8]) for (let k = 0; k < N; k++) if (Math.abs(op(life(0, P, k, N), .12) - op(life(1, P, k, N), .12)) > 1e-9 || Math.abs(life(0, P, k, N) - life(1, P, k, N)) > 1e-9) seam = false;
+  ok(seam && op(0, .12) === 0 && op(1, .12) === 0, 'the last frame matches the first, and a disc jumping back to the start of its pass is invisible');
+  // paths
+  ok(/float sc = pow\(u_grow, s - u_mid\); R = u_size\*sc; c = dv\*u_spread\*u_size\*\(sc - 1\.\);/.test(g), 'fly through: grows by u_grow over a pass, at its normal size and centred at u_mid, sliding out as it grows');
+  const slideR = (s, size, swell, L) => { const x = (s * 2 - 1) * L; return size * (1 + swell * (1 - x * x / (L * L))) / (1 + swell); };
+  ok(/R = u_size\*\(1\. \+ u_swell\*\(1\. - x\*x\/\(u_rowLen\*u_rowLen\)\)\)\/\(1\. \+ u_swell\); c = dv\*x;/.test(g) && Math.abs(slideR(.5, .4, 1.4, 1.8) - .4) < 1e-12 && Math.abs(slideR(0, .4, 1.4, 1.8) - .4 / 2.4) < 1e-12, 'slide across: full size at the centre of the row, smaller toward the ends');
+  // radial streaks: angular value noise with whole spokes round, so no seam where the angle wraps
+  ok(/hash12\(vec2\(mod\(i, M\), k\*17\.3\)\)/.test(g) && /hash12\(vec2\(mod\(i \+ 1\., M\), k\*17\.3\)\)/.test(g), 'streak spokes wrap round the disc (spoke M is spoke 0)');
+  const h = (x, y) => Math.sin(x * 12.9898 + y * 78.233) * 43758.5453 % 1;
+  const spk = (ang, M) => { const a = (ang / (2 * Math.PI) + .5) * M, i = Math.floor(a), f = a - i, s = f * f * (3 - 2 * f); return h(i % M, 0) * (1 - s) + h((i + 1) % M, 0) * s; };
+  ok([16, 90, 240].every(M => Math.abs(spk(Math.PI - 1e-9, M) - spk(-Math.PI + 1e-9, M)) < 1e-6), 'the streak noise is continuous across the angle\'s wrap');
+  ok(/u_streaks\*1\.6\*smoothstep\(\.1, \.9, s\)/.test(g) && /\*inner;/.test(g), 'streaks build as a disc goes through its pass, inside the rim only');
+  ok(/fract\(uPhase\*60\.\)/.test(g) && /T\*floor\(u_wedgeSpin \+ \.5\)/.test(g) && /uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\)/.test(g), 'grain, wedge turns and colour flow are whole cycles per loop');
+  ok(/if\(cm < \.5\) acc = 1\. - \(1\. - acc\)\*\(1\. - cc\*w\);/.test(g) && /else acc \+= cc\*w;/.test(g) && /if\(cm > 1\.5\) acc = pal\(off \+ U\*ramp\*u_colSpan\)\*cover;/.test(g), 'screen, add, or the summed field coloured once (so overlaps wrap round the palette)');
+  ok(/ecImage\(p\*\(1\. \+ u_fringe\), bg, px\)\.r, ecImage\(p, bg, px\)\.g, ecImage\(p\*\(1\. - u_fringe\), bg, px\)\.b/.test(g) && /if\(u_fringe < \.0005\) return ecImage\(p, bg, px\);/.test(g), 'the colour fringe takes red and blue from slightly scaled copies, and costs nothing when off');
+  ok(/off \+= u_wedgeShift\*smoothstep\(-px, px, \(u_wedge - ang\)\*length\(p\)\);/.test(g), 'the wedge shifts the colours inside it, with an antialiased edge');
+  ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
+  // presets
+  const B = R.BANKS.eclipse;
+  ok(B.length === 6 && R.MOTION_DEFS.eclipse.length === 6, 'six presets and six motion sets');
+  ok(new Set(B.map(p => p.p.path)).size === 2 && new Set(B.map(p => p.p.combine)).size === 3, 'the presets cover both paths and all three overlap modes');
+  ok(B.some(p => p.bg.mode === 2) && B.some(p => p.g.invert === 1) && B.some(p => p.p.wedge > 0) && B.some(p => p.p.shadow > 0) && B.some(p => p.p.passes < 0), 'presets show the transparent background, the negative, the wedge, the shadow ring and a reversed pass');
+  ok(B.filter(p => p.g.invert !== 1).every(p => p.g.invert === 0), 'the other presets set invert off, so the negative does not stick when you move on');
+  ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'eclipse')), 'a starter scene uses Eclipse');
+}
+
 section('opArt');
 {
   const sc = R.SCENES.opArt, g = sc.glsl;

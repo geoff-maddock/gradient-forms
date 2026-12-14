@@ -52,6 +52,7 @@ const BGS = {
   white:{mode:0,c0:'#f4f2ee',c1:'#e6e2da'}, lilac:{mode:0,c0:'#e6dcff',c1:'#cfc0f5'},
   sky:{mode:0,c0:'#cfe8ff',c1:'#8fb8e8'}, warm:{mode:0,c0:'#ffe2c4',c1:'#f2b48c'},
   deep:{mode:0,c0:'#1a0630',c1:'#04010a'}, fromPal:{mode:1,c0:'#000000',c1:'#000000',shift:.4,cycles:1},
+  cobalt:{mode:0,c0:'#1766f2',c1:'#0b44c8'},
   clear:{mode:2,c0:'#000000',c1:'#000000'},   // transparent
 };
 const VARIANTS = {
@@ -439,6 +440,14 @@ const VARIANTS = {
     {n:'Vibrating membrane', p:{style:2,shape:1,m1:3,n1:2,m2:5,n2:2,vib:4,bump:1.4,glow:.6,colSpan:.8}, pal:'vapor', bg:'deep'},
     {n:'Ring walk', p:{style:1,shape:1,morph:1,steps:5,stepM:1,stepN:0,m1:0,n1:3,glow:1,width:.01,colSpan:1}, pal:'retro', bg:'clear'},
     {n:'Fine sand', p:{m1:7,n1:9,m2:8,n2:11,grain:.005,width:.012,grainSize:.6,scatter:.06,sign:-1}, pal:['#fefae0','#e9c46a','#f4a261','#e76f51']},
+  ],
+  eclipse:[
+    {n:'Violet corona', p:{rimPos:.62,coreW:.4,halo:.11,dirStep:3.14,combine:1,glow:.2}, pal:['#0c3a10','#3fae1c','#e8d21c','#e8361c','#ff42b8','#3b3bff','#36323a']},
+    {n:'Negative', p:{passes:-1,glow:.2}, g:{invert:1}},
+    {n:'Lens chain', p:{path:1,discs:4,passes:1,size:.3,swell:1.4,rowLen:1.8,dir:0,soft:.4,rimPos:.3,coreW:1,halo:.06,combine:0,fringe:.02,streaks:0,grainCore:.02,shadow:.6,discShift:.25,colSpan:.3,glow:.1},
+      pal:['#ff4fd8','#ffe4f6','#2ef2ff','#40f080','#ff6a1a','#ffc23a','#b04dff','#5a3cff'], bg:'cobalt'},
+    {n:'Field rainbow', p:{discs:4,dirStep:2.09,combine:2,grow:8,spread:1.3,colSpan:.8,streaks:.5,fringe:.02}, pal:'neon', bg:'black'},
+    {n:'Split cone', p:{discs:2,passes:1,wedge:.5,wedgeShift:.45,wedgeSpin:1,soft:.3,streaks:.45,spokes:90,grainCore:.05,fringe:.015}, pal:['#120a3a','#5b2bd6','#ff3d9a','#ffb03a','#2c2a36'], bg:'clear'},
   ],
   opArt:[
     {n:'Vega sphere', p:{mode:1,freq:18,amp:0,bulge:.75,bulgeR:.8,shade:.35,tint:.15,colourMode:0,colours:2,colSpan:.5}, pal:['#1d3557','#e63946','#f1faee','#457b9d']},

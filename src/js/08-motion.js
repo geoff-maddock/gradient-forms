@@ -533,6 +533,14 @@ const MOTION_DEFS = {
     'Width pulse | p.width sin 4 .006',
     'Hop swell | p.hop sin 2 .3',
   ],
+  eclipse:[
+    'Drift | m.roll sin 1 .25',
+    'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',
+    'Colour drift | p.offset ramp 1 1',
+    'Halo breathe | p.halo sin 2 .04',
+    'Fringe pulse | p.fringe sin 4 .01',
+    'Streak swell | p.streaks sin 1 .3',
+  ],
   opArt:[
     'Turn | m.roll ramp 1 6.2832',
     'Kick | m.zoom kick 4 .04; m.bright kick 4 .06',

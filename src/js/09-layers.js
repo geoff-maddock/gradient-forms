@@ -129,6 +129,9 @@ const SCENE_DEFS = [
   {name:'Singing soap', layers:[
     {vis:'iridescent', preset:0, ...BOTTOM},
     {vis:'cymatics', preset:4, blend:2, key:0}]},
+  {name:'Eclipse over film', layers:[
+    {vis:'iridescent', preset:0, ...BOTTOM},
+    {vis:'eclipse', preset:5, blend:2, key:0}]},
   {name:'Op pulse', layers:[
     {vis:'opArt', preset:2, ...BOTTOM},
     {vis:'opArt', preset:5, blend:2, key:0}]},
@@ -273,7 +276,7 @@ const STARTER_GROUPS = [
     'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],
   ['Kaleido & mandalas', ['Kaleido lattice', 'Kaleido bloom flowers', 'Feeding ground', 'Julia mandala', 'Ferro bloom', 'Whirlpool sigil']],
   ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Op pulse', 'Collage wall', 'Bead serpents']],
-  ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
+  ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
