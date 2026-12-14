@@ -132,6 +132,9 @@ const SCENE_DEFS = [
   {name:'Eclipse over film', layers:[
     {vis:'iridescent', preset:0, ...BOTTOM},
     {vis:'eclipse', preset:5, blend:2, key:0}]},
+  {name:'Collage window', layers:[
+    {vis:'gradBrush', preset:4, ...BOTTOM},
+    {vis:'gradBrush', preset:3, blend:0, key:0}]},
   {name:'Op pulse', layers:[
     {vis:'opArt', preset:2, ...BOTTOM},
     {vis:'opArt', preset:5, blend:2, key:0}]},
@@ -275,7 +278,7 @@ const STARTER_GROUPS = [
   ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
     'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],
   ['Kaleido & mandalas', ['Kaleido lattice', 'Kaleido bloom flowers', 'Feeding ground', 'Julia mandala', 'Ferro bloom', 'Whirlpool sigil']],
-  ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Op pulse', 'Collage wall', 'Bead serpents']],
+  ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Collage window', 'Op pulse', 'Collage wall', 'Bead serpents']],
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave']],
   ['Effects & finishes', ['Light painting', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole']],
