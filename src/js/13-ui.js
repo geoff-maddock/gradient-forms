@@ -414,10 +414,10 @@ function buildLibrarySection(){
   const nP = Object.values(USER).reduce((a, l)=>a + (l ? l.length : 0), 0), nM = Object.values(USER_MO).reduce((a, l)=>a + (l ? l.length : 0), 0);
   sec.innerHTML = `<div class="btns"><button id="libSave">Save library file</button><button id="libLoad">Load file…</button><button id="libPasteTog">Paste…</button><input type="file" id="libFile" accept=".json,application/json" hidden></div>
     <div id="libPaste" hidden><textarea id="libText" rows="4" spellcheck="false" placeholder="Paste a library file's contents, or a look from Copy JSON" aria-label="Library or look JSON"></textarea><div class="btns"><button id="libOpen" class="primary">Open pasted JSON</button></div></div>
-    <div class="hint" id="libMsg">You have ${nP} saved preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'} and ${USER_SCN.length} scene${USER_SCN.length === 1 ? '' : 's'}, kept only in this browser. Save them to a file to back them up or move them. <b>Load file…</b> (or drop a .json file anywhere on the page) adds a library to yours, skipping exact duplicates, or opens a look saved with <b>Copy JSON</b>. <b>Paste…</b> does the same with pasted text.</div>`;
+    <div class="hint" id="libMsg">You have ${nP} saved preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${USER_SCN.length} scene${USER_SCN.length === 1 ? '' : 's'} and ${SEQ_LIB.length} sequence${SEQ_LIB.length === 1 ? '' : 's'}, kept only in this browser. Save them to a file to back them up or move them. <b>Load file…</b> (or drop a .json file anywhere on the page) adds a library to yours, skipping exact duplicates, or opens a look saved with <b>Copy JSON</b> or adds a sequence file. <b>Paste…</b> does the same with pasted text.</div>`;
   const msg = t=>{ const m = sec.querySelector('#libMsg'); if(m) m.textContent = t; };
   sec.querySelector('#libSave').onclick = async ()=>{
-    const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN};
+    const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN, sequences:SEQ_LIB};
     const res = await saveFile('gradient-forms-library.json', new Blob([JSON.stringify(lib, null, 1)], {type:'application/json'}));
     msg(res === 'saved' ? 'Saved gradient-forms-library.json.' : res === 'declined' ? 'Save cancelled.' : 'The library file could not be saved.');
   };
@@ -458,10 +458,12 @@ function openLibraryText(text){
     for(const [scn, list] of Object.entries(o.presets || {})) if(SCENES[scn]) nP += addAll(USER[scn] || (USER[scn] = []), list, e=>isEntry(e) && e.p && typeof e.p === 'object');
     for(const [scn, list] of Object.entries(o.motions || {})) if(SCENES[scn]) nM += addAll(USER_MO[scn] || (USER_MO[scn] = []), list, e=>isEntry(e) && Array.isArray(e.mods));
     nS = addAll(USER_SCN, o.scenes, e=>isEntry(e) && Array.isArray(e.layers) && e.layers.some(l=>l && l.st && SCENES[l.st.scene]));
-    const stored = saveUser() & saveUserMo() & saveUserScn();
+    const nQ = seqLibMerge(o.sequences).added;
+    const stored = saveUser() & saveUserMo() & saveUserScn() & saveSeqLib();
     buildPresetList(); buildPanel();
-    return `Added ${nP} preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'} and ${nS} scene${nS === 1 ? '' : 's'}.` + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
+    return `Added ${nP} preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${nS} scene${nS === 1 ? '' : 's'} and ${nQ} sequence${nQ === 1 ? '' : 's'}.` + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
   }
+  if(o.kind === 'sequence'){ const t = seqImport(o); buildPanel(); return t; }
   if(o.v === 2 && Array.isArray(o.layers)){
     const list = o.layers.map(l=>{ const st = l && sanitizeState(l.st); return st ? newLayer(st, layerProps(l)) : null; }).filter(Boolean);
     if(!list.length) return 'That file has no layers this version can open.';

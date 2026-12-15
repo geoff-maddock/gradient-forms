@@ -227,7 +227,7 @@ function buildStageSection(){
     const t = stageImport(o); buildPanel(); showStageMsg(t);
   };
   const toSeq = sec.querySelector('#stgToSeq');
-  if(toSeq) toSeq.onclick = ()=>{ const go = ()=>{ SEQ.steps = stageToSteps(STAGE.slots); seqPlay = null; saveSeq(); buildPanel(); showStageMsg(`The sequence now has these ${SEQ.steps.length} looks.`); }; if(SEQ.steps.length) confirmDelete(toSeq, go, 'Replace sequence?'); else go(); };
+  if(toSeq) toSeq.onclick = ()=>{ const go = ()=>{ SEQ.steps = stageToSteps(STAGE.slots); SEQ.name = ''; seqPlay = null; saveSeq(); buildPanel(); showStageMsg(`The sequence now has these ${SEQ.steps.length} looks.`); }; if(SEQ.steps.length) confirmDelete(toSeq, go, 'Replace sequence?'); else go(); };
   const fromSeq = sec.querySelector('#stgFromSeq');
   if(fromSeq) fromSeq.onclick = ()=>{ const go = ()=>{ STAGE.slots = stepsToSlots(SEQ.steps); stageAt = -1; stagePending = -1; saveStage(); buildPanel(); showStageMsg(`The stage now has the sequence's ${STAGE.slots.length} looks.`); }; if(n) confirmDelete(fromSeq, go, 'Replace stage?'); else go(); };
   const clr = sec.querySelector('#stgClear');

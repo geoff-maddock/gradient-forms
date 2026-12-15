@@ -8,9 +8,29 @@
    by frame, so every join is clean.
    ========================================================================== */
 const SEQ_KEY = 'gradientForms.sequence.v1';
-let SEQ = {steps: []};   // step: {name, loops, trans: 'cut' | 'morph' | a crossfade kind (XF_IDS), look: {active, layers: [{...layer props, st}]}}
-try{ const o = JSON.parse(localStorage.getItem(SEQ_KEY) || 'null'); if(o && Array.isArray(o.steps)) SEQ.steps = o.steps.filter(s => s && s.look && Array.isArray(s.look.layers)); }catch(e){}
-function saveSeq(){ try{ localStorage.setItem(SEQ_KEY, JSON.stringify({steps: SEQ.steps})); return true; }catch(e){ return false; } }
+let SEQ = {steps: [], name: ''};   // step: {name, loops, trans: 'cut' | 'morph' | a crossfade kind (XF_IDS), look: {active, layers: [{...layer props, st}]}}; name: the saved sequence it came from ('' for none)
+const SEQ_TRANS = ['cut', 'morph'].concat(XF_IDS);
+// a stored or imported step made safe: layers whose visualizer is gone are dropped, a step with none left is skipped
+function sanitizeStep(o){
+  if(!o || typeof o !== 'object' || !o.look || typeof o.look !== 'object' || !Array.isArray(o.look.layers)) return null;
+  const layers = o.look.layers.filter(l => l && typeof l === 'object' && l.st && typeof l.st === 'object' && sanitizeState(clone(l.st)));
+  if(!layers.length) return null;
+  const look = {active: Math.max(0, Math.min(layers.length - 1, o.look.active|0)), layers};
+  return {
+    name: (typeof o.name === 'string' && o.name.trim() ? o.name.trim() : describeLook(look)).slice(0, 60),
+    loops: Math.max(1, Math.min(64, Math.round(+o.loops) || 1)),
+    trans: SEQ_TRANS.includes(o.trans) ? o.trans : 'cut',
+    look,
+  };
+}
+// a whole list: the first step cuts in, and a morph between different visualizers becomes a cut
+function sanitizeSteps(list){
+  const steps = (Array.isArray(list) ? list : []).map(sanitizeStep).filter(Boolean);
+  steps.forEach((s, k)=>{ if(k === 0 || (s.trans === 'morph' && !canMorph(steps[k - 1], s))) s.trans = 'cut'; });
+  return steps;
+}
+const seqName = n => typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+function saveSeq(){ try{ localStorage.setItem(SEQ_KEY, JSON.stringify({steps: SEQ.steps, name: SEQ.name})); return true; }catch(e){ return false; } }
 let seqPlay = null;   // {idx, loopsDone} while the sequence plays live
 
 function lookOfNow(){
@@ -27,7 +47,8 @@ const stepLoopSec = step => Math.max(.5, +(step.look.layers[0] && step.look.laye
 const stepLoops = step => Math.max(1, Math.min(64, step.loops|0 || 1));
 // a morph needs both looks to be the same single visualizer (the morph engine blends one state's sliders)
 const canMorph = (a, b) => !!a && !!b && a.look.layers.length === 1 && b.look.layers.length === 1 && a.look.layers[0].st.scene === b.look.layers[0].st.scene;
-const seqSeconds = () => SEQ.steps.reduce((t, s) => t + stepLoopSec(s)*stepLoops(s), 0);
+const seqSeconds = (steps = SEQ.steps) => steps.reduce((t, s) => t + stepLoopSec(s)*stepLoops(s), 0);
+try{ const o = JSON.parse(localStorage.getItem(SEQ_KEY) || 'null'); if(o){ SEQ.steps = sanitizeSteps(o.steps); SEQ.name = seqName(o.name); } }catch(e){}
 
 function seqAdd(){
   const look = lookOfNow();
@@ -180,6 +201,75 @@ function seqExportPlan(fps, speed){
   return plan;
 }
 
+/* saved sequences (#228): named copies of the working sequence, kept in this browser, in sequence files and in the library file */
+const SEQ_LIB_KEY = 'gradientForms.savedSequences.v1', SEQ_LIB_MAX = 40;
+let SEQ_LIB = [];   // [{name, saved: ISO time, steps}]
+function sanitizeSavedSeq(o){
+  if(!o || typeof o !== 'object') return null;
+  const name = seqName(o.name), steps = sanitizeSteps(o.steps);
+  return name && steps.length ? {name, saved: typeof o.saved === 'string' ? o.saved.slice(0, 40) : '', steps} : null;
+}
+try{ const o = JSON.parse(localStorage.getItem(SEQ_LIB_KEY) || 'null'); if(o && Array.isArray(o.list)) SEQ_LIB = o.list.map(sanitizeSavedSeq).filter(Boolean).slice(0, SEQ_LIB_MAX); }catch(e){}
+function saveSeqLib(){ try{ localStorage.setItem(SEQ_LIB_KEY, JSON.stringify({list: SEQ_LIB})); return true; }catch(e){ return false; } }
+const seqLibFind = name => SEQ_LIB.findIndex(e => e.name.toLowerCase() === seqName(name).toLowerCase());
+// the working sequence differs from the saved one it came from (or has steps and was never saved)
+function seqDirty(){
+  if(!SEQ.steps.length) return false;
+  const k = SEQ.name ? seqLibFind(SEQ.name) : -1;
+  return k < 0 || JSON.stringify(SEQ_LIB[k].steps) !== JSON.stringify(SEQ.steps);
+}
+// save the working sequence under a name: 'saved', 'empty' (no steps), 'noname' or 'full'; the same name (any case) is replaced in place
+function seqLibSave(name){
+  const n = seqName(name);
+  if(!SEQ.steps.length) return 'empty';
+  if(!n) return 'noname';
+  const k = seqLibFind(n), entry = {name: n, saved: new Date().toISOString(), steps: clone(SEQ.steps)};
+  if(k < 0 && SEQ_LIB.length >= SEQ_LIB_MAX) return 'full';
+  if(k >= 0) SEQ_LIB[k] = entry; else SEQ_LIB.push(entry);
+  SEQ.name = n; saveSeq();
+  return 'saved';
+}
+// open saved sequence i as the working sequence (playback stops)
+function seqLibLoad(i){
+  const e = SEQ_LIB[i]; if(!e) return false;
+  SEQ.steps = clone(e.steps); SEQ.name = e.name;
+  if(seqPlay){ seqPlay = null; cancelMorph(); cancelXfade(); }
+  saveSeq();
+  return true;
+}
+function seqLibDelete(i){
+  if(!SEQ_LIB[i]) return false;
+  SEQ_LIB.splice(i, 1);
+  return true;
+}
+// add sequences from a file: exact duplicates are skipped, a name already used by different steps gets " (2)", " (3)"…
+function seqLibMerge(list){
+  let added = 0, dup = 0, full = 0;
+  for(const raw of (Array.isArray(list) ? list : [])){
+    const e = sanitizeSavedSeq(raw); if(!e) continue;
+    const same = SEQ_LIB.find(x => x.name.toLowerCase() === e.name.toLowerCase());
+    if(same && JSON.stringify(same.steps) === JSON.stringify(e.steps)){ dup++; continue; }
+    if(SEQ_LIB.length >= SEQ_LIB_MAX){ full++; continue; }
+    if(same){ const base = e.name.replace(/ \(\d+\)$/, '').slice(0, 54); let k = 2; while(seqLibFind(`${base} (${k})`) >= 0) k++; e.name = `${base} (${k})`; }
+    SEQ_LIB.push(e); added++;
+  }
+  return {added, dup, full};
+}
+function seqFileText(){ return JSON.stringify({app: 'gradient-forms', kind: 'sequence', v: 1, saved: new Date().toISOString(), name: SEQ.name || 'Sequence', steps: SEQ.steps}, null, 1); }
+const seqFileName = () => `${(SEQ.name || 'sequence').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'sequence'}.gfseq.json`;
+// a sequence file: added to the saved sequences, and opened too when the working sequence is empty; the message says what happened
+function seqImport(o){
+  const name = seqName(o && o.name) || 'Imported sequence';
+  const r = seqLibMerge([{name, saved: o && o.saved, steps: o && o.steps}]);
+  if(!r.added && !r.dup) return r.full ? `There is no room for another saved sequence (${SEQ_LIB_MAX} at most).` : 'That sequence file has no steps this version can open.';
+  const stored = saveSeqLib();
+  const e = r.added ? SEQ_LIB[SEQ_LIB.length - 1] : SEQ_LIB[seqLibFind(name)];
+  let t = r.added ? `Added "${e.name}" (${e.steps.length} step${e.steps.length === 1 ? '' : 's'}) to your saved sequences.` : `You already have "${e.name}" saved.`;
+  if(!SEQ.steps.length){ seqLibLoad(SEQ_LIB.indexOf(e)); t += ' It is open now.'; }
+  else if(SEQ.name !== e.name) t += ' Load it from Saved sequences.';
+  return t + (stored ? '' : ' This browser is blocking storage, so it lasts for this session only.');
+}
+
 /* panel section */
 function buildSequenceSection(){
   const sec = section('Sequence', true), n = SEQ.steps.length;   // it has its own tab
@@ -195,10 +285,11 @@ function buildSequenceSection(){
         <div class="seqMeta"><label class="seqSec" title="How long one loop of this step lasts (the look's Loop length)">Loop <input type="number" min="${LOOP_DEF[2]}" max="${LOOP_DEF[3]}" step="${LOOP_DEF[4]}" value="${stepLoopSec(s)}" data-a="sec" aria-label="Loop length in seconds for step ${i + 1}"> s</label><span>× ${stepLoops(s)} = ${fmtDur(stepLoopSec(s)*stepLoops(s))} · ${stepHow(i)}</span><button data-a="upd" title="Replace this step with the look as it is now, including its loop length. Keeps the loops and transition." aria-label="Update step ${i + 1} to the current look">Update</button></div>
       </div>`; }).join('')}</div>
     <div class="btns"><button id="seqAdd" title="Saves the look as it is now, including its Loop length (Timing &amp; output)">+ Add current look</button>${n ? `<button id="seqPlay" class="${seqPlay ? 'on' : ''}">${seqPlay ? '■ Stop sequence' : '▶ Play sequence'}</button><button id="seqClear">Clear</button>` : ''}</div>
-    <div class="hint">${n ? `<b>${n} step${n === 1 ? '' : 's'} · ${fmtDur(seqSeconds())}.</b> A step lasts its loop length × its loops. Set a step's <b>Loop</b> seconds on its row, or every step's at once with <b>Every step</b>; it starts as the look's <b>Loop length</b> (Timing &amp; output) when you add the step. A morph or a transition (crossfade, wipe, luma fade, iris, dip to black) fills the step's first loop; a morph only works between two looks of the same visualizer, transitions work between any. Export the whole thing from <b>Export…</b> → Whole sequence.` : 'Chain looks into a longer piece: set up a look, press <b>+ Add current look</b>, change it, add again. Each step plays its look\'s <b>Loop length</b> (Timing &amp; output) a whole number of times, so set that first.'}</div>`;
+    <div class="hint">${n ? `<b>${n} step${n === 1 ? '' : 's'} · ${fmtDur(seqSeconds())}.</b> A step lasts its loop length × its loops. Set a step's <b>Loop</b> seconds on its row, or every step's at once with <b>Every step</b>; it starts as the look's <b>Loop length</b> (Timing &amp; output) when you add the step. A morph or a transition (crossfade, wipe, luma fade, iris, dip to black) fills the step's first loop; a morph only works between two looks of the same visualizer, transitions work between any. Export the whole thing from <b>Export…</b> → Whole sequence.` : 'Chain looks into a longer piece: set up a look, press <b>+ Add current look</b>, change it, add again. Each step plays its look\'s <b>Loop length</b> (Timing &amp; output) a whole number of times, so set that first.'}</div>
+    ${seqSavedHtml(n)}`;
   sec.querySelector('#seqAdd').onclick = ()=>{ seqAdd(); buildPanel(); };
   const play = sec.querySelector('#seqPlay'); if(play) play.onclick = ()=>{ if(seqPlay) seqStop(); else seqStart(); };
-  const clr = sec.querySelector('#seqClear'); if(clr) clr.onclick = ()=>confirmDelete(clr, ()=>{ SEQ.steps = []; seqPlay = null; saveSeq(); buildPanel(); });
+  const clr = sec.querySelector('#seqClear'); if(clr) clr.onclick = ()=>confirmDelete(clr, ()=>{ SEQ.steps = []; SEQ.name = ''; seqPlay = null; saveSeq(); buildPanel(); });
   const allSet = sec.querySelector('#seqAllSet');
   if(allSet) allSet.onclick = ()=>{
     const v = id => { const t = sec.querySelector(id).value.trim(); return t === '' ? null : +t; };
@@ -221,4 +312,53 @@ function buildSequenceSection(){
       saveSeq(); buildPanel();
     });
   });
+  wireSeqSaved(sec);
+}
+// the Saved sequences part of the Sequence tab: a name and Save, the saved list, and sequence files
+function seqSavedHtml(n){
+  const dirty = seqDirty();
+  return `<div class="seqSaved">
+    <div class="seqH">Saved sequences</div>
+    <div class="seqSaveRow"><input type="text" id="seqNameIn" maxlength="60" spellcheck="false" value="${esc(SEQ.name)}" placeholder="Name this sequence" aria-label="Name to save the sequence under"><button id="seqSave" ${n ? '' : 'disabled title="Add a step first"'}>Save</button></div>
+    ${SEQ_LIB.length ? `<div class="seqLib">${SEQ_LIB.map((e, i)=>{ const open = e.name === SEQ.name;
+      return `<div class="seqLibRow${open ? ' on' : ''}" data-i="${i}"><button data-a="load" title="Open this sequence in place of the current one">${esc(e.name)}</button><span>${e.steps.length} step${e.steps.length === 1 ? '' : 's'} · ${fmtDur(seqSeconds(e.steps))}${open ? (dirty ? ' · open, changed' : ' · open') : ''}</span><button data-a="del" title="Delete this saved sequence" aria-label="Delete saved sequence ${esc(e.name)}">×</button></div>`; }).join('')}</div>` : ''}
+    <div class="btns">${n ? '<button id="seqFileSave">Save sequence file</button>' : ''}<button id="seqFileLoad">Load sequence file…</button><input type="file" id="seqFile" accept=".json,application/json" hidden></div>
+    <div class="hint" id="seqMsg">${SEQ_LIB.length ? `${SEQ_LIB.length} saved, kept in this browser.` : 'Nothing saved yet.'} <b>Save</b> keeps the steps above under a name; saving under the same name updates it. A sequence file holds one sequence for another browser or a backup, and <b>Save library file</b> (Look tab) takes them all.</div>
+  </div>`;
+}
+// the panel is rebuilt after most actions, so find the message line again
+function showSeqMsg(t){ const m = document.getElementById('seqMsg'); if(m){ m.textContent = t; m.scrollIntoView({block: 'nearest'}); } }
+const STORE_NOTE = ' This browser is blocking storage, so it lasts for this session only.';
+function wireSeqSaved(sec){
+  const nameIn = sec.querySelector('#seqNameIn'), save = sec.querySelector('#seqSave');
+  save.onclick = ()=>{
+    const name = seqName(nameIn.value), k = seqLibFind(name);
+    const go = ()=>{
+      const r = seqLibSave(name);
+      if(r !== 'saved'){ showSeqMsg(r === 'noname' ? 'Type a name to save the sequence under.' : r === 'full' ? `You have ${SEQ_LIB_MAX} saved sequences, the most there can be. Delete one first.` : 'Add a step first.'); return; }
+      const stored = saveSeqLib(); buildPanel(); showSeqMsg(`Saved "${SEQ.name}".` + (stored ? '' : STORE_NOTE));
+    };
+    if(k >= 0 && SEQ_LIB[k].name.toLowerCase() !== SEQ.name.toLowerCase()) confirmDelete(save, go, 'Overwrite?');   // another saved sequence has that name
+    else go();
+  };
+  saveOnEnter(nameIn, save);
+  sec.querySelectorAll('.seqLibRow').forEach(row=>{
+    const i = +row.dataset.i, load = row.querySelector('[data-a="load"]'), del = row.querySelector('[data-a="del"]');
+    load.onclick = ()=>{
+      const go = ()=>{ const name = SEQ_LIB[i].name; if(seqLibLoad(i)){ buildPanel(); showSeqMsg(`Opened "${name}".`); } };
+      if(seqDirty()) confirmDelete(load, go, 'Replace unsaved?');   // the steps above have changes that are not saved anywhere
+      else go();
+    };
+    del.onclick = ()=>confirmDelete(del, ()=>{ const name = SEQ_LIB[i].name; seqLibDelete(i); const stored = saveSeqLib(); buildPanel(); showSeqMsg(`Deleted "${name}".` + (stored ? '' : STORE_NOTE)); }, 'Delete?');
+  });
+  const fsave = sec.querySelector('#seqFileSave');
+  if(fsave) fsave.onclick = async ()=>{ const fn = seqFileName(), r = await saveFile(fn, new Blob([seqFileText()], {type: 'application/json'})); showSeqMsg(r === 'saved' ? `Saved ${fn}.` : r === 'declined' ? 'Save cancelled.' : 'The sequence file could not be saved.'); };
+  const file = sec.querySelector('#seqFile');
+  sec.querySelector('#seqFileLoad').onclick = ()=>file.click();
+  file.onchange = async ()=>{
+    const f = file.files && file.files[0]; file.value = ''; if(!f) return;
+    let o = null; try{ o = JSON.parse(await f.text()); }catch(e){}
+    if(!o || o.kind !== 'sequence'){ showSeqMsg('That is not a sequence file.'); return; }
+    const t = seqImport(o); buildPanel(); showSeqMsg(t);
+  };
 }

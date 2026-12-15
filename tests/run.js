@@ -108,16 +108,20 @@ section('library');
   const c2 = {console, performance, localStorage: {getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; }}, document: {}, window: {}};
   vm.createContext(c2);
   vm.runInContext(script.slice(0, cut) + '\n' + morphKind + grab('function openLibraryText', 'function syncTextUI') +
+    `\n;let histRestoring = false, morph = null, tlPlay = null; function cancelMorph(){}\n` + grab('const SEQ_KEY', '/* panel section */\nfunction buildSequenceSection') +
     `\n;let calls = []; function buildPresetList(){} function buildPanel(){} setLayers = function(list, a){ calls.push({n:list.length, active:a, scenes:list.map(l=>l.st.scene)}); };
-    globalThis.T = {openLibraryText, get USER(){ return USER; }, get USER_MO(){ return USER_MO; }, get USER_SCN(){ return USER_SCN; }, calls, stateFromEntry, BANKS};`, c2);
+    globalThis.T = {openLibraryText, get SEQ_LIB(){ return SEQ_LIB; }, SEQ, get USER(){ return USER; }, get USER_MO(){ return USER_MO; }, get USER_SCN(){ return USER_SCN; }, calls, stateFromEntry, BANKS};`, c2);
   const T = c2.T, st = (v, i) => T.stateFromEntry(T.BANKS[v][i], i);
   const lib = {kind: 'library', v: 1, presets: {flower: [{name: 'Mine', p: {petals: 20}}], nope: [{name: 'x', p: {}}]},
     motions: {flower: [{name: 'Sway', mods: [{tgt: 'p.petals', wave: 'sin', cyc: 1, amt: .1, ph: 0, on: true}]}]},
-    scenes: [{name: 'S1', layers: [{blend: 0, st: st('flower', 0)}]}, {name: 'empty', layers: []}]};
-  ok(/^Added 1 preset, 1 motion set and 1 scene/.test(T.openLibraryText(JSON.stringify(lib))), 'library merge adds valid entries');
-  ok(/^Added 0 presets, 0 motion sets and 0 scenes/.test(T.openLibraryText(JSON.stringify(lib))), 'library merge skips exact duplicates');
-  ok(!('nope' in T.USER) && T.USER_SCN.length === 1, 'library merge drops unknown visualizers and empty scenes');
-  ok(Object.keys(store).length === 3, 'library merge saves presets, motion sets and scenes');
+    scenes: [{name: 'S1', layers: [{blend: 0, st: st('flower', 0)}]}, {name: 'empty', layers: []}],
+    sequences: [{name: 'Set A', steps: [{name: 'one', loops: 2, trans: 'cut', look: {active: 0, layers: [{st: st('flower', 0)}]}}]}, {name: 'Gone', steps: [{look: {layers: [{st: {scene: 'nothing'}}]}}]}, 'junk']};
+  ok(/^Added 1 preset, 1 motion set, 1 scene and 1 sequence\./.test(T.openLibraryText(JSON.stringify(lib))), 'library merge adds valid entries, sequences too');
+  ok(/^Added 0 presets, 0 motion sets, 0 scenes and 0 sequences/.test(T.openLibraryText(JSON.stringify(lib))), 'library merge skips exact duplicates');
+  ok(!('nope' in T.USER) && T.USER_SCN.length === 1 && T.SEQ_LIB.length === 1 && T.SEQ_LIB[0].name === 'Set A', 'library merge drops unknown visualizers, empty scenes and sequences with nothing left');
+  ok(Object.keys(store).length === 4 && JSON.parse(store['gradientForms.savedSequences.v1']).list.length === 1, 'library merge saves presets, motion sets, scenes and sequences');
+  const seqFile = {app: 'gradient-forms', kind: 'sequence', v: 1, name: 'From a file', steps: [{name: 'two', loops: 3, trans: 'cut', look: {active: 0, layers: [{st: st('flower', 1)}]}}]};
+  ok(/^Added "From a file" \(1 step\) to your saved sequences\. It is open now\./.test(T.openLibraryText(JSON.stringify(seqFile))) && T.SEQ.name === 'From a file' && T.SEQ.steps.length === 1, 'a sequence file opened from the library is added, and opened when the sequence is empty');
   ok(/not valid JSON/.test(T.openLibraryText('{bad')), 'invalid JSON is reported');
   T.openLibraryText(JSON.stringify(st('shell', 1)));
   ok(T.calls.at(-1).scenes.join() === 'shell', 'a single look opens');
@@ -784,6 +788,105 @@ section('sequencer');
   const bs = fnSource('buildSequenceSection');
   ok(/value="\$\{stepLoopSec\(s\)\}" data-a="sec"/.test(bs) && /seqSetLoop\(i, e\.target\.value\)/.test(bs) && /seqSetAll\(v\('#seqAllSec'\), v\('#seqAllLoops'\)\)/.test(bs) && /saveOnEnter\(inp, allSet\)/.test(bs), 'each row has a Loop seconds field, and Every step sets them all (Enter works)');
   ok(/t === '' \? null : \+t/.test(bs), 'a blank Every step field keeps that part as it is');
+}
+
+/* 25b. saved sequences (#228) */
+section('saved sequences (#228)');
+{
+  const mk = store => {
+    const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ if(store.blocked) throw new Error('quota'); store[k] = v; }}, document: {}, window: {}};
+    vm.createContext(c);
+    vm.runInContext(script.slice(0, cut) + morphKind +
+      `;let histRestoring = false, morph = null, phase = 0, playing = false, tlPlay = null;
+      function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
+      const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
+      script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
+      ';globalThis.Q = {SEQ, get SEQ_LIB(){ return SEQ_LIB; }, SEQ_LIB_MAX, sanitizeStep, sanitizeSteps, seqName, saveSeq, saveSeqLib, seqLibFind, seqDirty, seqLibSave, seqLibLoad, seqLibDelete, seqLibMerge, seqFileText, seqFileName, seqImport, seqAdd, seqStart, seqSeconds, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get seqPlay(){ return seqPlay; }};', c);
+    return c.Q;
+  };
+  const store = {}, Q = mk(store);
+  const st = (id, i) => { const s = Q.stateFromEntry(Q.BANKS[id][i], i); s.mo = Q.motionFromSet(id, 0, false); s.aspect = .5625; s.res = 1; return s; };
+  const lk = (id, i) => ({active: 0, layers: [{st: st(id, i)}]});
+  // cleaning steps
+  ok(Q.sanitizeStep(null) === null && Q.sanitizeStep('x') === null && Q.sanitizeStep({name: 'x'}) === null && Q.sanitizeStep({look: {layers: 'x'}}) === null && Q.sanitizeStep({look: {layers: [{st: {scene: 'nothing'}}]}}) === null && Q.sanitizeStep({name: 'x', look: {layers: [{st: {scene: 'nothing'}}]}}) === null, 'junk steps and steps with no visualizer this version has are skipped');
+  const mixed = Q.sanitizeStep({name: '  ' + 'n'.repeat(80) + ' ', loops: 99, trans: 'warp', look: {active: 7, layers: [{st: {scene: 'nothing'}}, {st: st('flower', 0)}, null]}});
+  ok(mixed.look.layers.length === 1 && mixed.look.active === 0 && mixed.name.length === 60 && mixed.name[0] === 'n' && mixed.loops === 64 && mixed.trans === 'cut', 'a step keeps the layers it can, and its name, loops and transition are kept in range');
+  ok(Q.sanitizeStep({loops: 0, look: lk('flower', 0)}).loops === 1 && Q.sanitizeStep({loops: 2.6, look: lk('flower', 0)}).loops === 3 && Q.sanitizeStep({loops: 'x', look: lk('flower', 0)}).loops === 1, 'loops are whole numbers from 1');
+  ok(/Flower/.test(Q.sanitizeStep({name: '  ', look: lk('flower', 0)}).name), 'a step with no name is named after its look');
+  const fixed = Q.sanitizeSteps([{trans: 'fade', look: lk('flower', 0)}, {trans: 'morph', look: lk('petalVortex', 0)}, {trans: 'morph', look: lk('petalVortex', 1)}, {trans: 'wipe', look: lk('flower', 2)}, 7]);
+  ok(fixed.map(s => s.trans).join() === 'cut,cut,morph,wipe', 'the first step cuts in, a morph between different visualizers becomes a cut, others are kept');
+  ok(Q.seqName('  a \n  b  ') === 'a b' && Q.seqName(5) === '' && Q.seqName('x'.repeat(90)).length === 60, 'names are tidied and kept short');
+  // saving
+  ok(Q.seqLibSave('Mine') === 'empty' && !Q.SEQ_LIB.length, 'an empty sequence is not saved');
+  Q.set(st('flower', 0)); Q.seqAdd(); Q.set(st('petalVortex', 0)); Q.seqAdd();
+  ok(Q.seqDirty(), 'a sequence never saved counts as changed');
+  ok(Q.seqLibSave('   ') === 'noname' && !Q.SEQ_LIB.length, 'a blank name is not saved');
+  ok(Q.seqLibSave(' Opening  set ') === 'saved' && Q.SEQ_LIB.length === 1 && Q.SEQ_LIB[0].name === 'Opening set' && Q.SEQ.name === 'Opening set' && Q.SEQ_LIB[0].steps.length === 2 && !Q.seqDirty(), 'Save keeps the steps under the name, and the sequence knows it is saved');
+  Q.SEQ.steps[0].loops = 5;
+  ok(Q.SEQ_LIB[0].steps[0].loops === 2 && Q.seqDirty(), 'the saved copy is separate: changing a step marks the sequence changed');
+  ok(Q.seqLibSave('OPENING SET') === 'saved' && Q.SEQ_LIB.length === 1 && Q.SEQ_LIB[0].name === 'OPENING SET' && Q.SEQ_LIB[0].steps[0].loops === 5 && !Q.seqDirty(), 'saving under the same name (any case) updates it in place');
+  Q.saveSeq(); Q.saveSeqLib();
+  Q.set(st('flower', 2)); Q.seqAdd();
+  ok(Q.seqLibSave('Closer') === 'saved' && Q.SEQ_LIB.map(e => e.name).join() === 'OPENING SET,Closer' && Q.SEQ_LIB[1].steps.length === 3, 'another name adds another saved sequence');
+  // loading
+  Q.seqStart(); ok(Q.seqPlay, 'playing');
+  ok(Q.seqLibLoad(0) && Q.SEQ.name === 'OPENING SET' && Q.SEQ.steps.length === 2 && Q.SEQ.steps[0].loops === 5 && Q.seqPlay === null && !Q.seqDirty(), 'Load opens a saved sequence in place of the current one and stops playback');
+  Q.SEQ.steps.pop(); ok(Q.SEQ_LIB[0].steps.length === 2, 'the loaded steps are a copy');
+  ok(!Q.seqLibLoad(9) && Q.SEQ.steps.length === 1, 'loading a missing entry changes nothing');
+  ok(Math.abs(Q.seqSeconds(Q.SEQ_LIB[1].steps) - Q.SEQ_LIB[1].steps.reduce((t, s) => t + s.look.layers[0].st.g.loop * s.loops, 0)) < 1e-9, 'a saved sequence\'s total time is worked out from its own steps');
+  // stored and read back
+  Q.saveSeq(); Q.saveSeqLib();
+  const saved = JSON.parse(store['gradientForms.sequence.v1']);
+  ok(saved.name === 'OPENING SET' && saved.steps.length === 1, 'the working sequence is stored with its name');
+  const lib = JSON.parse(store['gradientForms.savedSequences.v1']);
+  lib.list.push({name: 'Broken', steps: [{look: {layers: [{st: {scene: 'nothing'}}]}}]}, {name: '', steps: Q.SEQ_LIB[0].steps}, null);
+  store['gradientForms.savedSequences.v1'] = JSON.stringify(lib);
+  saved.steps.push({look: {layers: [{st: {scene: 'nothing'}}]}}, {trans: 'morph', loops: 3, look: lk('petalVortex', 2)});
+  store['gradientForms.sequence.v1'] = JSON.stringify(saved);
+  const R = mk(store);
+  ok(R.SEQ.name === 'OPENING SET' && R.SEQ.steps.length === 2 && R.SEQ.steps[1].trans === 'cut' && R.SEQ.steps[1].loops === 3, 'on load the working sequence comes back with its name, cleaned (bad steps dropped, an impossible morph cut)');
+  ok(R.SEQ_LIB.map(e => e.name).join() === 'OPENING SET,Closer', 'saved sequences come back, skipping ones with no steps or no name');
+  ok(mk({'gradientForms.sequence.v1': '{bad', 'gradientForms.savedSequences.v1': '[1,2'}).SEQ.steps.length === 0, 'broken storage starts empty');
+  // deleting
+  ok(R.seqLibDelete(1) && R.SEQ_LIB.length === 1 && !R.seqLibDelete(5), 'Delete removes one saved sequence');
+  ok(R.SEQ.name === 'OPENING SET' && R.SEQ_LIB[0].name === 'OPENING SET' && R.seqDirty(), 'deleting another leaves the open one (still changed: it gained a step in storage)');
+  R.SEQ.steps.pop(); ok(R.seqLibSave('opening set') === 'saved' && !R.seqDirty(), 'saved again, it is no longer changed');
+  ok(R.seqLibDelete(0) && R.SEQ.steps.length === 1 && R.seqDirty(), 'deleting the open one leaves its steps, now unsaved');
+  // merging and files
+  const steps = Q.SEQ_LIB[1].steps;
+  let m = R.seqLibMerge([{name: 'Closer', steps}, {name: 'closer', steps}, {name: 'Nope', steps: []}, 'x', null]);
+  ok(m.added === 1 && m.dup === 1 && R.SEQ_LIB.length === 1, 'merging skips an exact duplicate (any case) and junk');
+  m = R.seqLibMerge([{name: 'Closer', steps: steps.slice(0, 1)}, {name: 'Closer', steps: steps.slice(0, 2)}, {name: 'Closer (2)', steps: steps.slice(1)}]);
+  ok(m.added === 3 && R.SEQ_LIB.map(e => e.name).join() === 'Closer,Closer (2),Closer (3),Closer (4)', 'a name already used by different steps gets the next free number');
+  const text = Q.seqFileText(), o = JSON.parse(text);
+  ok(o.app === 'gradient-forms' && o.kind === 'sequence' && o.v === 1 && o.name === 'OPENING SET' && o.steps.length === 1, 'a sequence file holds the name and steps');
+  ok(Q.seqFileName() === 'opening-set.gfseq.json', 'its file name comes from the sequence name');
+  Q.SEQ.name = '¡Late set!'; ok(Q.seqFileName() === 'late-set.gfseq.json', 'without stray dashes'); Q.SEQ.name = 'OPENING SET';
+  const E = mk({});
+  E.SEQ.name = 'Ghost'; ok(!E.seqDirty(), 'an empty sequence has nothing unsaved'); E.SEQ.name = '';
+  ok(/^Added "OPENING SET" \(1 step\) to your saved sequences\. It is open now\.$/.test(E.seqImport(o)) && E.SEQ.name === 'OPENING SET' && E.SEQ.steps.length === 1 && !E.seqDirty(), 'loading a sequence file with nothing open adds it and opens it');
+  E.SEQ.steps.push(E.SEQ.steps[0]); E.SEQ.name = '';
+  ok(/^You already have "OPENING SET" saved\. Load it from Saved sequences\.$/.test(E.seqImport(o)) && E.SEQ_LIB.length === 1 && E.SEQ.steps.length === 2, 'loading it again adds nothing and leaves your sequence alone');
+  ok(/^Added "Show" \(1 step\) to your saved sequences\. Load it from Saved sequences\.$/.test(E.seqImport(Object.assign({}, o, {name: 'Show'}))) && E.SEQ.steps.length === 2, 'with a sequence open, a file is only added');
+  ok(/no steps/.test(E.seqImport({kind: 'sequence', name: 'x', steps: [{look: {layers: [{st: {scene: 'nothing'}}]}}]})) && /no steps/.test(E.seqImport(null)) && E.SEQ_LIB.length === 2, 'a file with nothing usable says so');
+  ok(/^Added "Imported sequence"/.test(E.seqImport({steps: o.steps.map(s => Object.assign({}, s, {loops: 7}))})), 'a file with no name gets one');
+  // limits
+  const F = mk({});
+  for(let k = 0; k < F.SEQ_LIB_MAX; k++) F.seqLibMerge([{name: 'S' + k, steps: o.steps}]);
+  F.set(st('flower', 0)); F.seqAdd();
+  ok(F.SEQ_LIB.length === F.SEQ_LIB_MAX && F.seqLibSave('One more') === 'full' && F.seqLibSave('S3') === 'saved' && F.SEQ_LIB.length === F.SEQ_LIB_MAX, 'at the limit a new name is turned down, but an existing one can still be updated');
+  ok(F.seqLibDelete(0) && F.SEQ_LIB[0].name === 'S1' && F.SEQ_LIB.length === F.SEQ_LIB_MAX - 1 && F.seqLibMerge([{name: 'S0', steps: o.steps}]).added === 1, 'Delete removes the one asked for, making room');
+  ok(/no room/.test(F.seqImport(Object.assign({}, o, {name: 'Extra'}))) && F.seqLibMerge([{name: 'Extra', steps: o.steps}]).full === 1, 'and files that do not fit say so');
+  const B = mk({blocked: true});
+  ok(/blocking storage/.test(B.seqImport(o)) && B.SEQ_LIB.length === 1, 'blocked storage still works for the session, and says so');
+  // the panel
+  const bs = fnSource('buildSequenceSection') + fnSource('wireSeqSaved') + fnSource('seqSavedHtml');
+  ok(/confirmDelete\(save, go, 'Overwrite\?'\)/.test(bs) && /SEQ_LIB\[k\]\.name\.toLowerCase\(\) !== SEQ\.name\.toLowerCase\(\)/.test(bs), 'saving over another saved sequence asks first');
+  ok(/if\(seqDirty\(\)\) confirmDelete\(load, go, 'Replace unsaved\?'\)/.test(bs), 'loading over unsaved changes asks first');
+  ok(/confirmDelete\(del, /.test(bs) && /saveOnEnter\(nameIn, save\)/.test(bs) && /o\.kind !== 'sequence'/.test(bs), 'delete asks first, Enter saves, and only sequence files load');
+  ok(/open, changed/.test(bs) && /value="\$\{esc\(SEQ\.name\)\}"/.test(bs) && /\$\{esc\(e\.name\)\}/.test(bs), 'the open sequence is marked (and whether it has changed), and names are escaped');
+  ok(/SEQ\.steps = \[\]; SEQ\.name = ''/.test(bs) && /SEQ\.steps = stageToSteps\(STAGE\.slots\); SEQ\.name = ''/.test(script), 'Clear and Stage → Send to sequence start an unnamed sequence');
+  ok(/sequences:SEQ_LIB\}/.test(fnSource('buildLibrarySection')), 'the library file carries the saved sequences');
 }
 
 /* 18. short share links (async, so run after the synchronous checks) */
