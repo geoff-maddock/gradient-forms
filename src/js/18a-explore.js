@@ -232,6 +232,8 @@ function exShuffle(rnd = Math.random){
   const g = exCur(), a = Math.max(0, Math.min(1, +EX.amt || 0)); if(!g || !a) return null;
   return exPush(g.tiles.map(t => exRandomise(t, a, rnd)), a === 1 ? 'New set' : `Randomised ${Math.round(a*100)}%`);
 }
+// Start over: drop the whole chain and begin again from a new set of combinations
+function exRestart(rnd = Math.random){ EX.idx = -1; return exStart(rnd); }   // (the new set, pushed before generation 1, drops the rest)
 function exBack(){ if(EX.idx <= 0) return false; EX.idx--; return true; }
 function exJump(k){ if(!(k >= 0 && k < EX.gens.length) || k === EX.idx) return false; EX.idx = k; return true; }
 
@@ -294,9 +296,11 @@ function exCrumbs(){
   }).join('<span class="exSep">›</span>');
   box.querySelectorAll('[data-g]').forEach(b => b.onclick = ()=>{ if(exJump(+b.dataset.g)) exRefresh(); });
   exBar.querySelector('#exBack').disabled = EX.idx <= 0;
+  const rs = exBar.querySelector('#exRestart'); if(rs){ rs.dataset.armed = ''; rs.classList.remove('danger'); rs.textContent = 'Start over'; }
 }
 function buildExBar(){
   exBar.innerHTML = `<button id="exBack" title="The previous generation">← Back</button>
+    <button id="exRestart" title="Drop this chain and start again from a new set of combinations">Start over</button>
     <span id="exCrumbs" class="exCrumbs"></span>
     <label class="exDir">Click a tile to vary its <select id="exDir" aria-label="What varies when you explore from a tile">${EX_DIRS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
     <select id="exGroup" aria-label="Which sliders vary" hidden><option value="">All sliders</option>${PARAM_GROUPS.map(g => `<option>${esc(g)}</option>`).join('')}</select>
@@ -309,6 +313,9 @@ function buildExBar(){
   grp.onchange = ()=>{ EX.group = grp.value; };
   amt.oninput = ()=>{ EX.amt = +amt.value; };
   exBar.querySelector('#exBack').onclick = ()=>{ if(exBack()) exRefresh(); };
+  // with a chain to lose, it asks first (a second click); on the first generation it just deals a new set
+  const rs = exBar.querySelector('#exRestart');
+  rs.onclick = ()=>{ const go = ()=>{ exRestart(); exRefresh(); exMsg('Started over with a new set.'); }; if(EX.gens.length > 1) confirmDelete(rs, go, 'Start over?'); else go(); };
   exBar.querySelector('#exRnd').onclick = ()=>{ if(exShuffle()) exRefresh(); else exMsg('Amount is 0: nothing to change.'); };
   exCrumbs();
 }
