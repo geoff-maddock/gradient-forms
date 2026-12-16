@@ -6190,6 +6190,179 @@ section('specimen sheet and beat recut (#225)');
   ok(grp('Mirror corridor') && grp('Sheet over collage'), 'both starters are listed');
 }
 
+/* 80. explore combinations (#229) */
+section('explore combinations (#229)');
+{
+  const store = {};
+  const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ if(store.blocked) throw new Error('quota'); store[k] = v; }}, document: {}, window: {}};
+  vm.createContext(c);
+  vm.runInContext(script.slice(0, cut) + morphKind +
+    `;let histRestoring = false, morph = null, phase = 0, playing = false, tlPlay = null;
+    function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
+    const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
+    script.slice(script.indexOf('const PARAM_GROUPS'), script.indexOf("// with the scene's values p, a lens scene")) +
+    script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
+    script.slice(script.indexOf("const STAGE_KEY"), script.indexOf('// the picture on screen now')) +
+    script.slice(script.indexOf('const EX_N'), script.indexOf('/* drawing: each tile')) +
+    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exBack, exJump, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
+  const X = c.X, J = JSON.stringify;
+  const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
+  const r = rng(229);
+  // the pools
+  ok(X.exForms().length > 30 && X.exFxList().length > 5 && X.exTexts().length > 3, 'combinations draw on the visualizers, effects and text visualizers');
+  ok(['reactDiff', 'slimeMould', 'pictureDust', 'cutout', 'strobe'].every(id => !X.exOk(id)) && X.exOk('flower'), 'no simulations, pictures or strobing');
+  ok(X.exForms().every(id => !X.isFx(id) && X.groupOf(id) !== 'text') && X.exFxList().every(X.isFx), 'forms and effects are kept apart');
+  // combination rules
+  const combos = Array.from({length: 400}, () => X.exRandomCombo(r));
+  ok(combos.every(X.exValid), 'every new combination keeps the rules');
+  const lens = new Set(combos.map(k => k.layers.length));
+  ok(lens.has(2) && lens.has(3) && lens.has(4) && lens.size === 3, 'combinations have 2, 3 or 4 layers');
+  const fxN = combos.map(k => k.layers.filter(l => X.isFx(l.st.scene)).length);
+  ok(fxN.every(n => n <= 1) && fxN.some(n => n === 1) && fxN.some(n => n === 0), 'at most one effect, and only some combinations have one');
+  ok(combos.every(k => k.layers.findIndex(l => X.isFx(l.st.scene)) < 0 || X.isFx(k.layers[k.layers.length - 1].st.scene)), 'an effect is always last');
+  ok(combos.every(k => k.layers[0].blend === 0 && !k.layers[0].key && k.layers[0].opacity === 1 && !X.isFx(k.layers[0].st.scene)), 'the base is a visualizer drawn as it is');
+  const blendsUsed = new Set([].concat(...combos.map(k => k.layers.slice(1).filter(l => !X.isFx(l.st.scene)).map(l => l.blend))));
+  ok([...blendsUsed].every(b => X.EX_BLENDS.some(e => e[0] === b)) && blendsUsed.has(2) && blendsUsed.has(0) && blendsUsed.size >= 6, 'layers over the base use the chosen blends, Screen most');
+  ok(combos.every(k => k.active === k.layers.length - 1), 'the top layer is the one selected');
+  ok(combos.some(k => k.layers.some(l => X.groupOf(l.st.scene) === 'text')), 'sometimes words on top');
+  ok(combos.every(k => k.layers.every(l => !('aspect' in l.st) && !('res' in l.st) && l.st.mo && !l.st.mo.on)), 'layers carry no frame shape, and their motion is off');
+  ok(combos.every(k => k.layers.every((l, i) => i === 0 || l.blend !== 0 || l.key > 0 || l.st.bg.mode === 2 || X.isFx(l.st.scene))), 'a Normal layer over others keys out its darks or drops its background');
+  ok(X.exName(combos[0]) === combos[0].layers.map(l => X.SCENES[l.st.scene].name).join(' + '), 'a combination is named after its layers');
+  // what exValid refuses
+  const base = clone => JSON.parse(J(clone));
+  const two = combos.find(k => k.layers.length === 3 && !X.isFx(k.layers[2].st.scene));
+  const withFx = combos.find(k => k.layers.length === 3 && X.isFx(k.layers[2].st.scene));
+  const bad = f => { const k = base(f === 1 ? withFx : two); return k; };
+  let k;
+  k = bad(1); k.layers.reverse(); k.layers[0].blend = 0; ok(!X.exValid(k), 'refused: an effect at the bottom');
+  k = bad(1); k.layers.splice(1, 0, base(k.layers[2])); k.layers[1].st.bank = (k.layers[2].st.bank + 1) % 6; ok(!X.exValid(k), 'refused: two effects');
+  k = bad(1); k.layers.push(base(two.layers[1])); k.layers[3].st.bank = (k.layers[3].st.bank + 3) % 6; if(k.layers.some((l, i) => i !== 3 && l.st.scene === k.layers[3].st.scene)) k.layers[3].st.scene = 'flower'; ok(!X.exValid(k), 'refused: an effect that is not last');
+  k = bad(1); k.layers.splice(1, 1); k.active = 1; ok(!X.exValid(k), 'refused: one visualizer and an effect');
+  k = bad(0); k.layers[1] = base(k.layers[0]); k.layers[1].blend = 2; ok(!X.exValid(k), 'refused: the same visualizer and preset twice');
+  k = bad(0); k.layers[1].blend = 99; ok(!X.exValid(k), 'refused: an unknown blend');
+  k = bad(0); k.layers[0].blend = 2; ok(!X.exValid(k), 'refused: a blended base');
+  k = bad(0); k.layers[1].st.scene = 'nothing'; ok(!X.exValid(k), 'refused: a visualizer this version lacks');
+  ok(!X.exValid(null) && !X.exValid({layers: []}) && X.exValid(two) && X.exValid(withFx), 'refused: junk; kept: real combinations');
+  // each direction changes only what it says
+  const parents = combos.slice(0, 150);
+  const stOnly = l => J(Object.assign({}, l, {st: null}));
+  const noP = st => J(Object.assign({}, st, {p: null}));
+  const noPal = st => J(Object.assign({}, st, {pal: null}));
+  const props = l => J(X.layerProps(l));
+  let res = {layers: 1, presets: 1, blends: 1, params: 1, effects: 1, palette: 1, changed: {}};
+  for(const d of X.EX_DIRS.map(x => x[0])) res.changed[d] = 0;
+  for(const p of parents){
+    const before = J(p);
+    const L = X.exVary(p, 'layers', r), Pr = X.exVary(p, 'presets', r), Bl = X.exVary(p, 'blends', r), Pa = X.exVary(p, 'params', r), Ef = X.exVary(p, 'effects', r), Pl = X.exVary(p, 'palette', r);
+    if(J(p) !== before) res.mutates = 1;
+    for(const [d, v] of Object.entries({layers: L, presets: Pr, blends: Bl, params: Pa, effects: Ef, palette: Pl})){ if(!X.exValid(v)) res[d] = 0; if(J(v) !== before) res.changed[d]++; }
+    // layers: one visualizer swapped, every layer's settings kept
+    const sw = L.layers.filter((l, i) => l.st.scene !== p.layers[i].st.scene);
+    if(L.layers.length !== p.layers.length || sw.length > 1 || L.layers.some((l, i) => props(l) !== props(p.layers[i]) && !(l.st.scene !== p.layers[i].st.scene)) || L.layers.some((l, i) => l.st.scene === p.layers[i].st.scene && J(l.st) !== J(p.layers[i].st))) res.layers = 0;
+    if(L.layers.some((l, i) => l.st.scene !== p.layers[i].st.scene && (X.isFx(l.st.scene) || X.isFx(p.layers[i].st.scene)))) res.layers = 0;
+    // presets: the same visualizers and layer settings, other presets
+    if(Pr.layers.length !== p.layers.length || Pr.layers.some((l, i) => l.st.scene !== p.layers[i].st.scene || props(l) !== props(p.layers[i]))) res.presets = 0;
+    if(J(Pr) !== before && !Pr.layers.some((l, i) => l.st.bank !== p.layers[i].st.bank)) res.presets = 0;
+    // blends: only blend, opacity and keying of layers over the base; the pictures untouched
+    if(Bl.layers.some((l, i) => J(l.st) !== J(p.layers[i].st)) || props(Bl.layers[0]) !== props(p.layers[0])) res.blends = 0;
+    if(Bl.layers.some((l, i) => Object.keys(X.layerProps(l)).some(key => !['blend', 'opacity', 'key', 'soft'].includes(key) && J(l[key]) !== J(p.layers[i][key])))) res.blends = 0;
+    if(Bl.layers.some((l, i) => X.isFx(l.st.scene) && props(l) !== props(p.layers[i]))) res.blends = 0;
+    // parameters: only sliders
+    if(Pa.layers.some((l, i) => stOnly(l) !== stOnly(p.layers[i]) || noP(l.st) !== noP(p.layers[i].st))) res.params = 0;
+    // effects: the visualizers below untouched
+    const nf = q => J(q.layers.filter(l => !X.isFx(l.st.scene)));
+    if(nf(Ef) !== nf(p)) res.effects = 0;
+    // palette: the base's palette and the others' links, nothing else
+    if(Pl.layers.some((l, i) => noPal(l.st) !== noPal(p.layers[i].st)) || Pl.layers.slice(1).some((l, i) => J(l.st.pal) !== J(p.layers[i + 1].st.pal))) res.palette = 0;
+    if(Pl.layers.some((l, i) => Object.keys(X.layerProps(l)).some(key => !['palLink', 'palTurn'].includes(key) && J(l[key]) !== J(p.layers[i][key])))) res.palette = 0;
+    if(Pl.layers.some((l, i) => i > 0 && !X.isFx(l.st.scene) && !(l.palLink >= 1))) res.palette = 0;
+  }
+  ok(!res.mutates, 'varying a combination leaves it as it was');
+  ok(res.layers, 'Layers swaps one visualizer for another, keeping every layer setting');
+  ok(res.presets, 'Presets keeps the visualizers and layer settings and changes presets');
+  ok(res.blends, 'Blends changes only blend modes, opacity and keying over the base');
+  ok(res.params, 'Parameters changes only sliders');
+  ok(res.effects, 'Effects leaves the visualizers below as they were');
+  ok(res.palette, 'Palette gives the base a new palette and links the layers over it');
+  ok(X.EX_DIRS.every(([d]) => res.changed[d] >= parents.length*.9), 'every direction nearly always gives something new: ' + J(res.changed));
+  ok(parents.filter(p => X.exVary(p, 'effects', r).layers.some(l => X.isFx(l.st.scene)) !== p.layers.some(l => X.isFx(l.st.scene))).length > 20, 'Effects adds and removes the effect as well as changing it');
+  // parameters within one group
+  let grpOk = 1, grpMoved = 0;
+  for(const p of parents.slice(0, 60)){
+    const g = X.exGroups(p).find(x => x !== 'Shape') || 'Shape';
+    const v = X.exVary(p, 'params', r, {group: g});
+    v.layers.forEach((l, i) => { for(const key of Object.keys(l.st.p)) if(l.st.p[key] !== p.layers[i].st.p[key]){ grpMoved++; if(X.paramGroup(l.st.scene, X.SCENES[l.st.scene].params.find(d => d[0] === key)) !== g) grpOk = 0; } });
+  }
+  ok(grpOk && grpMoved > 60, 'Parameters with a group moves only that group\'s sliders');
+  { const st = JSON.parse(J(two.layers[1].st)), s0 = J(st);
+    ok(!X.exNudge(st, r, 'No such group', .3) && J(st) === s0 && !X.exNudge(st, r, '', 0) && J(st) === s0 && X.exNudge(st, r, '', .3) && J(st) !== s0, 'a nudge says whether any slider moved');
+    const mid = () => .5; X.exNudge(st, mid, '', .3); const s1 = J(st);
+    ok(!X.exNudge(st, mid, '', .3) && J(st) === s1, 'a nudge that lands every slider where it was is no move');
+    const d = X.SCENES[st.scene].params.find(q => q[6] === undefined && st.p[q[0]] + q[4] < q[3]); st.p[d[0]] += d[4]*1e-9; const s2 = J(st);
+    ok(!X.exNudge(st, mid, '', .3) && J(st) === s2, 'a slider a hair off its step is not moved by rounding'); }
+  ok(X.exGroups(two).every(g => X.PARAM_GROUPS.includes(g)) && X.exGroups(two).length >= 1, 'the groups offered are the combination\'s own');
+  ok(parents.every(p => { const v = X.exVary(p, 'params', r); return v.layers.every((l, i) => Object.entries(l.st.p).every(([key, val]) => { const d = X.SCENES[l.st.scene].params.find(q => q[0] === key); return !d || val === p.layers[i].st.p[key] || (val >= d[2] - 1e-9 && val <= d[3] + 1e-9); })); }), 'nudged sliders stay in range');
+  // generations
+  const ch = X.exChildren(two, 'blends', r);
+  ok(ch.length === X.EX_N && J(ch[0]) === J(two) && ch[0] !== two && new Set(ch.map(J)).size === X.EX_N, 'a generation: the parent first, then different variations');
+  ok(X.exStart(r) && X.exCur().tiles.length === X.EX_N && X.EX.gens.length === 1 && X.exCur().label === 'Start' && X.exCur().from === -1, 'Explore opens on a generation of new combinations');
+  ok(X.exStart(r) === X.EX.gens[0] && X.EX.gens.length === 1, 'opening it again keeps the chain');
+  const g1 = X.exCur(), g1s = J(g1);
+  X.EX.dir = 'presets';
+  const g2 = X.exExplore(3, r);
+  ok(g2 && X.EX.gens.length === 2 && X.EX.idx === 1 && J(g2.tiles[0]) === J(g1.tiles[3]) && g2.from === 3 && g2.label === 'Presets', 'clicking a tile grows a generation from it, labelled with the direction');
+  ok(g2.tiles.every(t => t.layers.map(l => l.st.scene).join() === g1.tiles[3].layers.map(l => l.st.scene).join()), 'the generation varies the way the direction says');
+  X.EX.dir = 'params'; X.EX.group = 'Colour & shading';
+  const g3 = X.exExplore(2, r);
+  ok(g3.label === 'Parameters: Colour & shading', 'a group shows in the breadcrumb');
+  X.EX.group = '';
+  const g3s = J(g3);
+  ok(X.exBack() && X.exCur() === g2 && X.exBack() && X.exCur() === g1 && J(X.exCur()) === g1s && !X.exBack(), 'Back returns to the exact earlier generations, and stops at the first');
+  ok(X.exJump(2) && X.exCur() === g3 && J(g3) === g3s && !X.exJump(2) && !X.exJump(9) && !X.exJump(-1), 'the breadcrumb jumps to any generation in the chain');
+  X.exJump(0); X.EX.dir = 'layers'; X.exExplore(0, r);
+  ok(X.EX.gens.length === 2 && X.EX.gens[0] === g1 && X.EX.idx === 1 && X.exCur().label === 'Layers', 'exploring from an earlier generation drops the ones after it');
+  ok(X.exExplore(42, r) === null && X.EX.gens.length === 2, 'no tile there, no new generation');
+  for(let i = 0; i < X.EX_GENS_MAX + 5; i++) X.exPush([two], 'x');
+  ok(X.EX.gens.length === X.EX_GENS_MAX && X.EX.idx === X.EX_GENS_MAX - 1, 'the chain keeps the latest generations');
+  // Randomise
+  ok(parents.every(p => { const v = X.exRandomise(p, 0, r); return v !== p && J(v) === J(p); }), 'Randomise at amount 0 changes nothing');
+  ok(parents.every(p => { const v = X.exRandomise(p, 1, r); return X.exValid(v) && J(v) !== J(p); }), 'at amount 1 every tile becomes a new combination');
+  ok(parents.filter(p => { const v = X.exRandomise(p, 1, r); return v.layers[0].st.scene === p.layers[0].st.scene; }).length < 10, 'at amount 1 even the bases change');
+  const sameScenes = (a, b) => a.layers.map(l => l.st.scene).join() === b.layers.map(l => l.st.scene).join();
+  const lo = parents.map(p => X.exRandomise(p, .1, r)), hi = parents.map(p => X.exRandomise(p, .9, r));
+  ok(lo.every(X.exValid) && hi.every(X.exValid), 'any amount keeps the rules');
+  ok(lo.filter((v, i) => sameScenes(v, parents[i])).length > hi.filter((v, i) => sameScenes(v, parents[i])).length + 30, 'a small amount mostly nudges, a large one swaps visualizers');
+  ok(lo.filter((v, i) => J(v) !== J(parents[i])).length >= parents.length*.95, 'even a small amount changes the tiles');
+  X.EX.gens = []; X.EX.idx = -1; X.exStart(r);
+  const before = X.exCur();
+  X.EX.amt = 0; ok(X.exShuffle(r) === null && X.exCur() === before && X.EX.gens.length === 1, 'Randomise at 0 adds no generation');
+  X.EX.amt = 1; const sh = X.exShuffle(r);
+  ok(sh && sh.label === 'New set' && X.EX.gens.length === 2 && sh.tiles.every((t, i) => J(t) !== J(before.tiles[i])) && sh.tiles.every(X.exValid), 'Randomise at 1 is a whole new set, as a generation of its own');
+  X.EX.amt = .35; ok(X.exShuffle(r).label === 'Randomised 35%' && X.exBack() && X.exBack() && X.exCur() === before, 'Back undoes a randomise');
+  // saving as a scene
+  const n0 = X.USER_SCN.length, sv = X.exSave(two, '  My   combo ');
+  const e = X.USER_SCN[n0];
+  ok(sv.ok && sv.name === 'My combo' && e.name === 'My combo' && e.group === X.MY_GROUP && X.USER_SCN.length === n0 + 1, 'Save adds it to My scenes under the name given');
+  ok(J(e.layers) === J(two.layers) && e.layers !== two.layers && JSON.parse(store[X.USCN_KEY]).length === n0 + 1, 'the scene keeps every layer, as a copy, and is stored');
+  const back = e.layers.map(l => { const st = X.sanitizeState(X.clone(l.st)); return st ? X.newLayer(st, X.layerProps(l)) : null; }).filter(Boolean);
+  ok(back.length === two.layers.length && back.every((l, i) => J(X.layerProps(l)) === J(X.layerProps(two.layers[i])) && J(l.st) === J(two.layers[i].st)), 'a saved combination opens again as the same layers (it round-trips as a scene)');
+  ok(X.exSave(two, '   ').name === X.exName(two).slice(0, 60) && X.exSave(two, 'n'.repeat(90)).name.length === 60, 'with no name it is named after its layers; names are kept short');
+  store.blocked = true; ok(!X.exSave(two).ok, 'blocked storage is reported'); store.blocked = false;
+  // sequence and stage
+  const s0 = X.SEQ.steps.length; X.exToSeq(withFx);
+  ok(X.SEQ.steps.length === s0 + 1 && J(X.SEQ.steps[s0].look) === J(withFx) && X.SEQ.steps[s0].look !== withFx && X.SEQ.steps[s0].loops === 2 && /3 layers/.test(X.SEQ.steps[s0].name), '+ Sequence adds it as a step');
+  X.STAGE.slots = [];
+  ok(X.exToStage(two, 'data:image/jpeg;base64,AA') && X.STAGE.slots.length === 1 && J(X.STAGE.slots[0].look) === J(two) && X.STAGE.slots[0].still.startsWith('data:image/') && X.STAGE.slots[0].trans === 'fade', '+ Stage adds it with its still');
+  while(X.STAGE.slots.length < X.STAGE_MAX) X.exToStage(two);
+  ok(!X.exToStage(two) && X.STAGE.slots.length === X.STAGE_MAX, 'a full stage takes no more');
+  // drawing and the page
+  ok(/const w = viewW\(\), h = viewH\(\)/.test(fnSource('drawStack')) && /viewW\(\), h = viewH\(\)/.test(fnSource('compositeLayer')) && /gl\.uniform2f\(loc\.uRes, w, h\)/.test(fnSource('compositeLayer')), 'a layer stack can draw into an Overview tile\'s corner');
+  ok(/LAYERS = keep\.L; ACTIVE = keep\.A; S = keep\.S; OUT_FB = keep\.out/.test(fnSource('exDrawTile')) && /finally/.test(fnSource('exDrawTile')), 'drawing a tile puts the real layers back afterwards');
+  ok(/programState/.test(fnSource('exDrawTile')) && /drawPending = true/.test(fnSource('exDrawTile')), 'a tile waits for its shaders');
+  ok(/\['presets', 'explore'\]\.includes\(SETTINGS\.ovMode\)/.test(script) && /data-m="explore"/.test(html) && /id="exBar"/.test(html) && /id="exTiles"/.test(html), 'Overview has the Explore combinations mode, remembered like the others');
+  ok(/if\(ovMode === 'explore'\) return;/.test(script), 'clicking between tiles in Explore does nothing');
+}
+
 section('text forms (#232)');
 {
   const NEW = ['textMarquee', 'textTopo', 'textReveal', 'textDrip'], S = R.SCENES;

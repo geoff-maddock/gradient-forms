@@ -558,14 +558,14 @@ function ensureFBSet(arr, n, w, h){
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 function compositeLayer(L, baseTex, first, grain, now){
-  const {pr, loc} = getCompositor();
+  const {pr, loc} = getCompositor(), w = viewW(), h = viewH();   // the whole frame, or an Overview tile's corner (VIEW)
   gl.useProgram(pr);
-  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.viewport(0, 0, w, h);
   bindQuad();
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, layerFBs[0].tex);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, baseTex || layerFBs[0].tex);
   gl.uniform1i(loc.uLayer, 1); gl.uniform1i(loc.uBase, 2);
-  gl.uniform2f(loc.uRes, canvas.width, canvas.height);
+  gl.uniform2f(loc.uRes, w, h);
   gl.uniform2f(loc.uOff, +L.x || 0, +L.y || 0);
   gl.uniform1i(loc.uBlend, L.blend|0); gl.uniform1i(loc.uFirst, first ? 1 : 0);
   gl.uniform1f(loc.uOpacity, +L.opacity); gl.uniform1f(loc.uKey, +L.key); gl.uniform1f(loc.uSoft, +L.soft);
@@ -621,7 +621,7 @@ function drawTlOver(ph, now){
 // ({fb, tex, blend, op}: its bottom layer blends with the lane's mode, at the clip's opacity)
 function drawStack(ph, now, over){
   if(!over && !layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
-  const w = canvas.width, h = canvas.height;
+  const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
   const vis = (!over && soloLayers()) || LAYERS.filter(l => l.on);   // Solo previews one layer (never in exports)
   if(!vis.length && over){   // nothing to lay over: the picture under it shows as it is
