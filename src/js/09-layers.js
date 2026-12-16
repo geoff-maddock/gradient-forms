@@ -757,6 +757,7 @@ function buildLayersSection(){
   sec.innerHTML = `
     <div class="layers">${rows.join('')}</div>
     <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
+    <div class="btns"><button id="lyExplore" title="Open Overview's Explore combinations on this look: variations of these layers, or new combinations built on this visualizer as it is">Explore combinations from this</button></div>
     <div id="lyProps"></div>
     <div class="hint" style="margin-top:8px">Scenes</div>
     <input type="search" class="pfilter" id="scFilter" placeholder="Filter scenes…" aria-label="Filter scenes" value="${esc(SC_FILTER)}">
@@ -798,6 +799,7 @@ function buildLayersSection(){
     row.querySelector('.lthumb').onpointerdown = e=>layerDragStart(e, i, sec.querySelector('.layers'));
   });
   layerAddSearch(sec.querySelector('#lyAdd'), sec.querySelector('#lyAddList'));
+  sec.querySelector('#lyExplore').onclick = ()=>{ if(!exFromNow()) flash('#lyExplore', 'Not with a simulation or Strobe'); };
   if(N > 1){
     const L = LAYERS[ACTIVE], box = sec.querySelector('#lyProps');
     const head = document.createElement('div'); head.className = 'erow';

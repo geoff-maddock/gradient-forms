@@ -64,15 +64,22 @@ function exFresh(pool, used, rnd, not){
   }
   return null;
 }
-// a basis: a visualizer and one of its presets ({scene, bank}) that combinations are built on
-const exBaseOk = b => !!b && exOk(b.scene) && !isFx(b.scene) && Number.isInteger(b.bank) && b.bank >= 0 && b.bank < bankList(b.scene).length;
-const exBaseName = b => { const e = bankList(b.scene)[b.bank]; return `${SCENES[b.scene].name} · ${e ? e.name : 'preset ' + (b.bank + 1)}`; };
+// a basis: a visualizer and one of its presets ({scene, bank}) that combinations are built on, or a look of your
+// own ({scene, bank, st}: that state as it is, from Explore combinations in the Layers tab)
+const exBaseOk = b => !!b && exOk(b.scene) && !isFx(b.scene) && Number.isInteger(b.bank) && b.bank >= 0 && b.bank < bankList(b.scene).length
+  && (!b.st || (typeof b.st === 'object' && b.st.scene === b.scene));
+const exBaseName = b => { const e = bankList(b.scene)[b.bank]; return `${SCENES[b.scene].name} · ${b.st ? 'your look' : e ? e.name : 'preset ' + (b.bank + 1)}`; };
+function exBaseLayer(b){
+  if(!b.st) return exLayer(b.scene, b.bank, BOTTOM);
+  const st = clone(b.st); delete st.aspect; delete st.res;
+  return Object.assign(layerProps(newLayer(st, BOTTOM)), {st});
+}
 // a new combination: a base (the basis, if given), one or two layers over it (sometimes words on top), and sometimes an effect last
 function exRandomCombo(rnd = Math.random, base){
   const forms = exForms(), texts = exTexts(), fxs = exFxList(), used = new Set(), layers = [];
   const add = l => { used.add(exKey(l)); layers.push(l); };
-  const [b, bp] = exBaseOk(base) ? [base.scene, base.bank] : exFresh(forms, used, rnd);
-  add(exLayer(b, bp, BOTTOM));
+  if(exBaseOk(base)) add(exBaseLayer(base));
+  else { const [b, bp] = exFresh(forms, used, rnd); add(exLayer(b, bp, BOTTOM)); }
   const over = 1 + (rnd() < .45 ? 1 : 0);
   for(let k = 0; k < over; k++){
     const words = k === over - 1 && texts.length && rnd() < .15;
@@ -222,12 +229,14 @@ function exRandomise(c, amt, rnd = Math.random, base){
 }
 
 /* the chain of generations: {tiles, label, from (the tile of the previous generation it grew from, or -1),
-   base (the basis its combinations are built on, or null; generations grown from it keep it)} */
+   base (the basis its combinations are built on, or null; generations grown from it keep it), parent (its first
+   tile is what it grew from)} */
 const EX = {gens: [], idx: -1, dir: 'layers', group: '', amt: .5};
 const exCur = () => EX.gens[EX.idx] || null;
-function exPush(tiles, label, from, base){
+function exPush(tiles, label, from, base, parentFirst){
   EX.gens = EX.gens.slice(0, EX.idx + 1);   // exploring from an earlier generation drops the ones after it
-  EX.gens.push({tiles, label, from: from === undefined ? -1 : from, base: exBaseOk(base) ? {scene: base.scene, bank: base.bank} : null});
+  const b = exBaseOk(base) ? Object.assign({scene: base.scene, bank: base.bank}, base.st ? {st: clone(base.st)} : null) : null;
+  EX.gens.push({tiles, label, from: from === undefined ? -1 : from, base: b, parent: from >= 0 || !!parentFirst});
   if(EX.gens.length > EX_GENS_MAX) EX.gens.splice(0, EX.gens.length - EX_GENS_MAX);
   EX.idx = EX.gens.length - 1;
   return exCur();
@@ -240,7 +249,23 @@ function exStart(rnd = Math.random, base){
 // a new generation built on a basis (from a visualizer or preset tile), or with none (any visualizer); Back returns
 function exBased(base, rnd = Math.random){
   if(base && !exBaseOk(base)) return null;
-  return exPush(exSet(rnd, base), base ? 'On ' + (bankList(base.scene)[base.bank] || {}).name : 'Any base', -1, base);
+  return exPush(exSet(rnd, base), base ? 'On ' + (base.st ? 'your look' : (bankList(base.scene)[base.bank] || {}).name) : 'Any base', -1, base);
+}
+// what Explore can start from on the main view: no simulations (tiles share a few) and no strobing
+const exLookOk = look => !!look && Array.isArray(look.layers) && look.layers.length > 0
+  && look.layers.every(l => l && l.st && SCENES[l.st.scene] && !SCENES[l.st.scene].sim && !SCENES[l.st.scene].strobe);
+// Explore from a look of yours: layers grow a generation of variations on it (itself first, in the direction chosen);
+// a single visualizer, as it is now, becomes the basis that new combinations are built on
+function exFromLook(look, rnd = Math.random){
+  if(!exLookOk(look)) return null;
+  const c = clone(look);
+  if(c.layers.length === 1){
+    const st = c.layers[0].st;
+    return exBased({scene: st.scene, bank: Math.max(0, Math.min(bankList(st.scene).length - 1, st.bank|0)), st}, rnd);
+  }
+  c.active = Math.max(0, Math.min(c.layers.length - 1, c.active|0));
+  const opt = EX.dir === 'params' && EX.group ? {group: EX.group} : {};
+  return exPush(exChildren(c, EX.dir, rnd, opt), 'Your look: ' + exDirLabel(EX.dir), -1, null, true);
 }
 const exDirLabel = d => (EX_DIRS.find(x => x[0] === d) || ['', d])[1];
 function exExplore(i, rnd = Math.random){
@@ -286,7 +311,7 @@ function exLayersOf(c){
 }
 function exEntries(){
   const g = exStart();
-  return g.tiles.map((c, i) => ({look: c, label: exName(c), current: g.from >= 0 && i === 0}));
+  return g.tiles.map((c, i) => ({look: c, label: exName(c), current: g.parent && i === 0}));
 }
 // one tile's stack into the bottom-left VIEW corner of the canvas; false while a shader compiles
 function exDrawTile(c, ph, now){
@@ -364,8 +389,8 @@ function exSyncTiles(rects){
     const c = g.tiles[i], nm = esc(exName(c));
     const acts = exSaving === i
       ? `<form class="exSave"><input value="${nm}" maxlength="60" aria-label="Scene name"><button>Save</button><button type="button" data-a="cancel" aria-label="Cancel">×</button></form>`
-      : `<div class="exActs"><button data-a="open" title="Open it in the main view">Open</button><button data-a="save" title="Save it as one of your scenes">Save</button><button data-a="seq" title="Add it to the end of the sequence">+ Sequence</button><button data-a="stage" title="Add it to the stage">+ Stage</button></div>`;
-    return `<div class="exTile${g.from >= 0 && i === 0 ? ' parent' : ''}${exSaving === i ? ' saving' : ''}" data-i="${i}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px">
+      : `<div class="exActs"><button data-a="go" title="Explore combinations from this one (vary its ${esc(exDirLabel(EX.dir).toLowerCase())})">Explore from this</button><button data-a="open" title="Open it in the main view">Open</button><button data-a="save" title="Save it as one of your scenes">Save</button><button data-a="seq" title="Add it to the end of the sequence">+ Sequence</button><button data-a="stage" title="Add it to the stage">+ Stage</button></div>`;
+    return `<div class="exTile${g.parent && i === 0 ? ' parent' : ''}${exSaving === i ? ' saving' : ''}" data-i="${i}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px">
       <button class="exGo" data-a="go" aria-label="Explore from here: ${nm}" title="Explore from here (vary its ${esc(exDirLabel(EX.dir).toLowerCase())})"></button>${acts}</div>`;
   }).join('');
   exTilesEl.querySelectorAll('.exTile').forEach(el => {
@@ -404,8 +429,21 @@ function exSyncBases(rects){
 // switch Overview to Explore, on a new generation built on this visualizer and preset
 function exFromBase(base){
   if(!exBased(base)) return false;
+  exShow(`Exploring combinations built on ${exBaseName(base)}.`);
+  return true;
+}
+// Overview, open on Explore, showing the generation just made
+function exShow(msg){
   ovMode = 'explore'; SETTINGS.ovMode = ovMode; saveSettings();
-  syncOverviewBar(); exRefresh(); exMsg(`Exploring combinations built on ${exBaseName(base)}.`);
+  if(overviewOn) syncOverviewBar(); else setOverview(true);
+  exRefresh(); exMsg(msg);
+}
+// the Layers tab's Explore combinations: from the look on the main view
+function exFromNow(){
+  const look = layered() ? lookOfNow() : {active: 0, layers: [{st: JSON.parse(JSON.stringify(S, (k, v)=> k === 'aspect' || k === 'res' ? undefined : v))}]};
+  const g = exFromLook(look);
+  if(!g) return false;
+  exShow(g.base ? `Exploring combinations built on ${SCENES[g.base.scene].name} as it is now.` : `Exploring from your look: the first tile is it as it is, the rest vary its ${exDirLabel(EX.dir).toLowerCase()}.`);
   return true;
 }
 function syncExplore(){
