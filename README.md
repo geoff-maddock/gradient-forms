@@ -2,6 +2,10 @@
 
 Seamlessly looping WebGL2 visualizers coloured by cyclic gradients: 35 visualizers (raymarched forms, 2D patterns and text), 6 presets and 6 motion sets each, layering with crossfades, a sequencer, live mode (clean output, a projector window, MIDI learn), and frame-exact MP4 / WebM / GIF / PNG-sequence export. The output is a single self-contained HTML file.
 
+**Try it:** https://geoff-maddock.github.io/gradient-forms/
+
+The live site is GitHub Pages, deployed by `.github/workflows/pages.yml`. Every push to `main` runs `npm test` and, if it passes, publishes the fresh `dist/index.html`. Pull requests run the same build and tests but don't deploy. The site has no show pack (`show-pack.json` stays out of the repo), so flyers there start without default pictures.
+
 ## Flyers
 
 The **Flyer** tab turns a visual into an animated show flyer. Your line-up is set as moving type over the looping visual, and the type goes into every PNG, MP4, WebM and GIF export. It's off until you pick one of the five ready-made looks (Signal corruption, Hypno vortex, Birthday blast, Terminal waveform, Illustrated). Each look loads a visual and a type layout together, or you can change only the type. The show details are saved in this browser. Set the poster shape with the aspect menu: 4:5 for a feed post, 9:16 for a story, 1:1 or 16:9. Export at 1350 px for 1080 × 1350.
