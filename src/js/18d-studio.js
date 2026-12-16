@@ -1,6 +1,8 @@
 /* Studio controls. Projects contain resolved looks, never device permissions. */
 const studioEl = id=>document.getElementById(id);
 const DISCOVERY = {
+  guilloche:'guilloche line engraving rosette print', ribbonLoom:'woven fabric textile satin print',
+  signalOrchard:'organic contour ink metaballs print',
   marbling:'quiet portrait ink organic', gradField:'quiet portrait soft ambient',
   reactDiff:'organic science cells', slimeMould:'organic science trails',
   liquidChrome:'metal chrome portrait', sigil:'graphic logo emblem',

@@ -1,6 +1,14 @@
 # Gradient Forms
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 80 visualizers, 13 layer effects and 61 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 86 visualizers, 15 layer effects and 66 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+
+## Animated print studies
+
+Search **print** in Browse. Each of these visualizers has six presets, six motion sets and a transparent background option.
+
+- **Guilloché engine** draws fine rosettes. Adjust Phase spread to open the weave or tighten it into a single band.
+- **Ribbon loom** alternates over and under at each crossing. Adjust Wave depth for movement and Satin sheen for highlights.
+- **Signal orchard** draws contour bands around moving clusters. Increase Ink spread to join neighbouring shapes or raise Paper gaps to separate the rings.
 
 ## Studio workflow
 
