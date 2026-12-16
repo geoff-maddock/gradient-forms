@@ -22,6 +22,21 @@ setImmediate(async()=>{
     const g=w.studio, by=id=>w.document.getElementById(id);
     assert.equal(typeof w.nextFrame,'function');
     w.nextFrame(50);
+    // CSS must respect hidden even when the menu has a flex layout.
+    function checkMenu(open){
+      assert.equal(by('more').getAttribute('aria-expanded'),String(open));
+      assert.equal(by('moreMenu').hidden,!open);
+      assert.equal(w.getComputedStyle(by('moreMenu')).display,open?'flex':'none');
+    }
+    checkMenu(false);
+    by('more').click(); checkMenu(true);
+    by('more').click(); checkMenu(false);
+    by('more').click(); by('stage').click(); checkMenu(false);
+    by('more').click();
+    w.document.activeElement.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    checkMenu(false);
+    assert.equal(w.document.activeElement,by('more'));
+    by('more').click(); by('reset').click(); checkMenu(false);
     for(const mode of ['compose','perform','explore']) g.workspace(mode);
     for(const id of g.PICK_ORDER()){
       g.selectVisualizer(id,0);
