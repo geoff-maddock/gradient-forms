@@ -1,6 +1,23 @@
 # Gradient Forms
 
-Seamlessly looping WebGL2 visualizers coloured by cyclic gradients: 35 visualizers (raymarched forms, 2D patterns and text), 6 presets and 6 motion sets each, layering with crossfades, a sequencer, live mode (clean output, a projector window, MIDI learn), and frame-exact MP4 / WebM / GIF / PNG-sequence export. The output is a single self-contained HTML file.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 80 visualizers, 13 layer effects and 61 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+
+## Studio workflow
+
+1. **Explore** opens the Look inspector. Browse toggles the catalog. Try a search like “quiet portrait”. Pin captures a still of the current canvas. Hold Compare to see it again.
+2. **Compose** opens Layers. Set Tempo in 4/4 bars and BPM. Four bars at 120 BPM sets an eight-second loop. Guides show thirds and 5% margins. In Gradient stops, open Stop positions and drag adjacent positions together for a hard edge. The first stop stays at zero.
+3. **Studio tools** offers black point, highlight compression and output dithering below the flyer. Each is off by default. Enter a seed and try A through D for reproducible variations of the active layer. Reopen the tools to use a new starting point. Preview four formats renders stills at one phase and flags flyer boxes near the edges. It restarts feedback trails. Click a proof to change aspect.
+4. **Sequence** chains complete loops. **Timeline** places clips at specific times. Select a clip and open **Timing & keys** to edit start, duration, source offset and active-layer opacity, scale or palette phase. Each key controls interpolation toward the next. Splits and trims retain source timing. Scrub to see the full composite.
+5. **Export** offers Current look, Sequence and Timeline when available. Play or seek the timeline first to select it automatically. Exporting a timeline covers its entire duration, including black gaps. Sequence and Timeline ignore loop repeats. MP4 and WebM use WebCodecs where available. The WebM recorder fallback runs in real time. GIF and zipped PNG frames omit grain.
+6. **Perform** opens Live. Prepare named Stage slots, enable Wait for the loop and watch the queued shader status. Lock slots disables slot editing while leaving triggers available. Enable MIDI pickup to wait for mapped knobs to cross the current value. In Stage or clean output use B to fade the monitor and projector to black or restore them. Blackout does not affect exported files.
+
+## Keeping work
+
+Save project downloads a versioned JSON file with the current look, resolved layer states, sequence, timeline, stage, flyer, inline pictures, finish and export settings. Open project validates and asks before replacing the current edit. Keep separate copies for different shows. Copy look link and preset library files cover narrower selections. Studio tools → Autosave keeps one optional local recovery copy. Large embedded images can exceed browser storage. If a warning appears, download a project before leaving.
+
+Audio files, MIDI mappings, hardware permissions and font files stay outside the project. Add the audio file again on another machine. Bake file motion samples bass, mid, treble, level and onset from the beginning of the looping file using 10 ms analysis windows. It drives existing Audio motion modules. This does not embed a soundtrack or reproduce the live spectrum texture, microphone or kick trigger. Live analysis and offline envelopes can differ.
+
+Reduce flashes mutes the Strobe scene and brightness modulation in preview only. Other visuals may flash. The preview starts paused when the system requests reduced motion.
 
 **Try it:** https://geoff-maddock.github.io/gradient-forms/
 
@@ -8,11 +25,11 @@ The live site is GitHub Pages, deployed by `.github/workflows/pages.yml`. Every 
 
 ## Flyers
 
-The **Flyer** tab turns a visual into an animated show flyer. Your line-up is set as moving type over the looping visual, and the type goes into every PNG, MP4, WebM and GIF export. It's off until you pick one of the five ready-made looks (Signal corruption, Hypno vortex, Birthday blast, Terminal waveform, Illustrated). Each look loads a visual and a type layout together, or you can change only the type. The show details are saved in this browser. Set the poster shape with the aspect menu: 4:5 for a feed post, 9:16 for a story, 1:1 or 16:9. Export at 1350 px for 1080 × 1350.
+The **Flyer** tab turns a visual into an animated show flyer. Your line-up is set as moving type over the looping visual, and the type goes into every PNG, MP4, WebM and GIF export. It's off until you pick one of the twelve ready-made looks. Each look loads a visual and a type layout together, or you can change only the type. The show details are saved in this browser. Set the poster shape with the aspect menu: 4:5 for a feed post, 9:16 for a story, 1:1 or 16:9. Export at 1350 px for 1080 × 1350.
 
 - **Images.** Each headliner can have a logo, which replaces the name, and a photo, which sits beside it. Each look treats them its own way (a glitch duotone, a round sticker, a polaroid, green pixels). **Illustrated** makes your own illustrated flyer the hero: the art sits in a frame that punches on the beat and glitches in bursts, and the details it doesn't carry are set around it. **Fit layout to images** gives each photo frame its photo's shape, sizes logos by area, and spaces the headliner rows by their real heights.
 - **Show pack.** A `show-pack.json` published beside the page supplies default pictures: `{"images": {"logo0": "data:image/png;base64,...", "photo0": ..., "art": ...}}`. The slots are `logo0`–`logo3` and `photo0`–`photo3` in headliner order, plus `art`. A show pack holds artists' pictures, so it's gitignored and never committed to this public repo.
-- `src/js/06b-flyer.js`: the details, the five type layouts (each a pure function of a 2D context, the frame size, the loop phase and the images), and the looks.
+- `src/js/06b-flyer.js`: the details, the type layouts (each a pure function of a 2D context, the frame size, the loop phase and the images), and the looks.
 - `src/js/12c-flyer-overlay.js`: draws the layout into a canvas and lays it over each frame in `draw()`; loads the images and the show pack; and builds the Flyer tab.
 
 ## Working on it
@@ -25,7 +42,9 @@ npm run watch    # rebuild on every change in src/
 npm test         # build, then check data, motion sets, scenes and the GIF encoder
 ```
 
-Open `dist/index.html` straight in a browser (no server needed).
+Open `dist/index.html` straight in a browser (no server needed). Web fonts may fall back offline.
+
+The optional integration test `node tests/studio.cjs` runs after the build with jsdom installed. It simulates the DOM and graphics calls, exercises project import, timeline export and cancellation, and does not validate actual pixels or codec output. The regular test suite has no external dependencies. See [the review](docs/visualizer-review.md) for the original roadmap and hardware verification scenarios.
 
 ## Layout
 

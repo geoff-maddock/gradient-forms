@@ -30,7 +30,7 @@ function sanitizeSteps(list){
   return steps;
 }
 const seqName = n => typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
-function saveSeq(){ try{ localStorage.setItem(SEQ_KEY, JSON.stringify({steps: SEQ.steps, name: SEQ.name})); return true; }catch(e){ return false; } }
+function saveSeq(){ if(SETTINGS.autoProject) scheduleProject(); try{ localStorage.setItem(SEQ_KEY, JSON.stringify({steps: SEQ.steps, name: SEQ.name})); return true; }catch(e){ storageWarning(); return false; } }
 let seqPlay = null;   // {idx, loopsDone} while the sequence plays live
 
 function lookOfNow(){

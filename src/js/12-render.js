@@ -93,8 +93,11 @@ function getProgram(id){
 // exports and PNGs: compile right now, waiting if needed
 function finishProgramsNow(ids){ for(const id of ids){ if(!progCache[id] && !progFailed[id]){ startsThisFrame = 0; startProgram(id); finishProgram(id); } } }
 async function waitForPrograms(ids){
+  const deadline=performance.now()+60000;
   for(;;){
+    if(performance.now()>deadline) throw new Error('Shader compilation timed out. Try fewer layers.');
     startsThisFrame = 0;
+    if(exportJob?.cancel || !glReady()) return;
     ids.forEach(programState); pollPrograms();
     if(ids.every(id => progCache[id] || progFailed[id])) return;
     await new Promise(r=>setTimeout(r, 30));
@@ -110,11 +113,16 @@ function scenesReady(ids){
 }
 
 function resize(){
+  if(recording) return;
   const stage = document.getElementById('stage');
   const pad = liveOn ? 0 : 32, W = stage.clientWidth - pad, H = stage.clientHeight - pad;   // clean output has no margin
   const ar = S.aspect;
   let w = W, h = W/ar; if(h > H){ h = H; w = H*ar; }
   w = Math.max(50, Math.floor(w)); h = Math.max(50, Math.floor(h));
+  for(const id of ['guides','reference']){
+    const el=document.getElementById(id);
+    el.style.width=w+'px'; el.style.height=h+'px';
+  }
   canvas.style.width = w+'px'; canvas.style.height = h+'px';
   const base = Math.min(window.devicePixelRatio||1, 2), dpr = base * renderScale() * outScale(w, h, base);   // an open output window renders at its own size
   canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
@@ -152,7 +160,7 @@ let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 function drawSceneRaw(st, ph, now, matte, single){
   let P;
   try { P = getProgram(st.scene); }
-  catch(e){ errBox.style.display='block'; errBox.textContent = e.message; return; }
+  catch(e){ if(recording) throw e; errBox.style.display='block'; errBox.textContent = e.message; return; }
   if(!P){ drawPending = true; return; }
   errBox.style.display='none';
   const sim = SCENES[st.scene].sim ? simPrepare(st, ph) : null;   // a simulation runs its own passes first (09e-sim.js)
@@ -193,6 +201,9 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   const stops = st.pal.stops.slice(0,8); const flat = new Float32Array(24);
   const lab = st.pal.space === 1;
   stops.forEach((h,i)=>flat.set(lab ? rgbToOklab(hex2rgb(h)) : hex2rgb(h), i*3));
+  const custom = st.pal.positions?.length === stops.length;
+  i1('uCustomStops', custom ? 1 : 0);
+  if(custom && loc.uPositions) gl.uniform1fv(loc.uPositions, st.pal.positions);
   if(loc.uStops) gl.uniform3fv(loc.uStops, flat);
   i1('uNStops', stops.length); f('uStopSoft', g.stopSoft); f('uPalSpace', lab ? 1 : 0);
   f('uPalCycles', g.palCycles); f('uPalScale', g.palScale); f('uFres', g.fres); f('uCoord', g.coord); f('uIdMix', g.idMix);
@@ -201,6 +212,12 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(sc.cam){ f('uCamDist', sc.cam.dist); f('uFov', sc.cam.fov); v3('uTarget', sc.cam.target); }
   i1('uBgMode', st.bg.mode); v3('uBg0', hex2rgb(st.bg.c0)); v3('uBg1', hex2rgb(st.bg.c1)); f('uBgShift', st.bg.shift); f('uBgCycles', st.bg.cycles);
   for(const p of sc.params) f('u_'+p[0], +ep[p[0]]);
+  const keys = clipValues.get(st);
+  if(SETTINGS.reduceFlash && !recording){
+    if(sc.strobe) f('u_intensity',0);
+    M.m.bright=0;
+  }
+  if(keys?.hue != null) M.m.hue = (M.m.hue || 0) + keys.hue;
   setMotionUniforms(loc, M.m);
   if(loc.uJitter) gl.uniform2f(loc.uJitter, JITTER[0], JITTER[1]);
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
@@ -327,6 +344,7 @@ function statusText(){
 function tick(now){
   const rawDt = (now - lastNow)/1000, dt = Math.min(.1, rawDt); lastNow = now;
   let drew = false;
+  if(recording){ requestAnimationFrame(tick); return; }
   stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
   else if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
@@ -348,10 +366,18 @@ function tick(now){
     showCompiling(drawPending, now);
     prewarmStep(now);
   } else showCompiling(false, now);   // exports wait for their own shaders; a lost context has its own notice
+  scrub.setAttribute('aria-valuetext',(phase*masterLoop()).toFixed(2)+' seconds');
   scrub.value = phase; updateMotionMeters(phase);
   canvas.classList.toggle('transp', !layered() && isTransparent(S));
   trackFrame(rawDt, now, drew);
   tc.textContent = statusText();
+  if(stagePending>=0 && stageMode){
+    const badge=document.getElementById('queueStatus'), slot=STAGE.slots[stagePending];
+    if(badge && slot){
+      const ids=slot.look.layers.map(l=>l.st.scene);
+      badge.textContent=(ids.some(id=>progFailed[id])?'Shader error':ids.every(id=>progCache[id])?'Ready':'Loading')+' · '+((1-phase)*masterLoop()).toFixed(1)+'s';
+    }
+  }
   requestAnimationFrame(tick);
 }
 

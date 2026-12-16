@@ -104,6 +104,7 @@ function audioStep(now){
 }
 // value of an "Audio: …" wave; silence while exporting, so exported loops stay seamless
 function audioWave(kind){
+  if(recording?.bands) return recording.bands[kind] || 0;
   if(!AUDIO.analyser || recording) return 0;
   return kind === 'aBass' ? AUDIO.bass : kind === 'aMid' ? AUDIO.mid : kind === 'aTreble' ? AUDIO.treble : kind === 'aLevel' ? AUDIO.level : kind === 'aOnset' ? AUDIO.onset : 0;
 }
@@ -116,6 +117,7 @@ async function audioConnect(src, kind){
   Object.assign(AUDIO, {analyser: an, src, kind, data: new Uint8Array(an.frequencyBinCount), peaks: {bass:.05, mid:.05, treble:.05, level:.05}, prevBass: 0});
 }
 function audioStop(){
+  AUDIO.file = null;
   try{ if(AUDIO.src) AUDIO.src.disconnect(); }catch(e){}
   if(AUDIO.stream) AUDIO.stream.getTracks().forEach(t=>t.stop());
   if(AUDIO.el){ AUDIO.el.pause(); AUDIO.el.removeAttribute('src'); }
@@ -136,7 +138,7 @@ async function audioStartFile(file){
   audioStop();
   const el = new Audio(), url = URL.createObjectURL(file);
   el.src = url; el.loop = true; el.crossOrigin = 'anonymous';
-  AUDIO.el = el; AUDIO.url = url;
+  AUDIO.el = el; AUDIO.url = url; AUDIO.file = file;
   const ctx = AUDIO.ctx || (AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)());
   await audioConnect(ctx.createMediaElementSource(el), 'file');
   await el.play();

@@ -36,7 +36,7 @@ function openOutput(){
     const st = d.createElement('style');
     st.textContent = 'html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}canvas{width:100vw;height:100vh;object-fit:contain;display:block}';
     d.head.appendChild(st);
-    const cv = d.createElement('canvas'); d.body.appendChild(cv);
+    const cv = d.createElement('canvas'); cv.style.transition='opacity .5s'; d.body.appendChild(cv);
     // double-click (or F) in the output window: fullscreen there, on the projector
     const fsToggle = ()=>{ if(d.fullscreenElement) d.exitFullscreen().catch(()=>{}); else d.documentElement.requestFullscreen().catch(()=>{}); };
     cv.addEventListener('dblclick', fsToggle);
@@ -55,6 +55,7 @@ function mirrorOut(){
   if(outWin.closed){ outWin = null; outCtx = null; resize(); if(panel.querySelector('#outBtn')) buildPanel(); return; }
   if(!outCtx) return;
   const cv = outCtx.canvas;
+  if(cv.style.opacity !== canvas.style.opacity) cv.style.opacity = canvas.style.opacity;
   if(cv.width !== canvas.width || cv.height !== canvas.height){ cv.width = canvas.width; cv.height = canvas.height; }
   try{ outCtx.drawImage(canvas, 0, 0); }catch(e){}
 }
@@ -119,7 +120,22 @@ function applySlider(tg, v){
   obj[tg.id] = +x.toFixed(6);
   return true;
 }
+const pickupState = new Map();
 function runTarget(tg, m){
+  if(tg.t==='slider' && SETTINGS.pickup && m.key.startsWith('cc')){
+    const obj=targetObj(tg.scope);
+    if(!obj || !(tg.max>tg.min)) return;
+    const def=tg.scope==='p' ? SCENES[S.scene].params.find(d=>d[0]===tg.id) : null;
+    const min=def?def[2]:tg.min, max=def?def[3]:tg.max;
+    const target=(obj[tg.id]-min)/(max-min);
+    const old=pickupState.get(m.key), diff=m.v-target;
+    const acquired=Math.abs(diff)<.015 || (old && old.obj===obj && old.value===obj[tg.id] && (old.acquired || diff*old.diff<=0));
+    const state={obj,value:obj[tg.id],diff,acquired};
+    pickupState.set(m.key,state);
+    if(!acquired) return;
+    if(applySlider(tg,m.v)){ state.value=obj[tg.id]; cancelMorph(); refreshSliders(); requestDraw(); saveHashSoon(); }
+    return;
+  }
   if(tg.t === 'slider'){ if(applySlider(tg, m.v)){ cancelMorph(); refreshSliders(); requestDraw(); saveHashSoon(); } return; }
   if(!m.press && !(m.key.startsWith('cc') && m.on)) return;   // buttons fire on a pad hit (or a CC pressed past half)
   if(tg.t === 'preset') loadBank(tg.i);
@@ -129,6 +145,7 @@ function runTarget(tg, m){
 }
 const ccWasOn = {};
 function onMidi(data){
+  if(!expEl.hidden || document.activeElement?.closest?.('dialog[open]')) return;
   const m = parseMidi(data); if(!m) return;
   if(m.key.startsWith('cc')){ const was = ccWasOn[m.key]; ccWasOn[m.key] = m.on; if(was && m.on) m.on = 'held'; }   // a CC button fires once per press
   midiLast = midiName(m.key);
@@ -273,12 +290,15 @@ function buildLiveSection(){
   const stateText = {off: 'Not connected.', on: midiInputs().length ? 'Inputs: ' + midiInputs().join(', ') : 'Connected, but no MIDI inputs found. Plug one in.', unsupported: 'This browser has no Web MIDI (Chrome and Edge have it).', denied: 'MIDI was blocked. An embedded page may not be allowed to use it: open the HTML file on its own.'}[midiState];
   sec.innerHTML = `
     <div class="btns"><button id="liveGo" class="${liveOn ? 'on' : ''}" title="Hide the panels and fill the screen (F)">Clean output <kbd>F</kbd></button><button id="outBtn" class="${outOpen ? 'on' : ''}">${outOpen ? 'Close output window' : 'Open output window'}</button></div>
+    <div class="btns"><button id="blackout" aria-pressed="${canvas.style.opacity==='0'}">Fade to black / restore</button><label><input id="pickup" type="checkbox" ${SETTINGS.pickup?'checked':''}> MIDI pickup</label></div>
     <div class="hint" id="outMsg">${outOpen ? 'The output window mirrors the canvas at its own size. Drag it to the projector and double-click it (or press F there) for fullscreen.' : 'An output window mirrors the canvas for a projector or second screen while the controls stay here.'}</div>
     <div class="hint" style="margin-top:8px"><b>MIDI</b> · <span id="midiState">${esc(stateText)}</span> <span id="midiLast">${midiLast ? 'Last: ' + esc(midiLast) : ''}</span></div>
     <div class="btns">${midiState === 'on' ? '' : '<button id="midiConnect">Connect MIDI</button>'}<button id="midiLearn" class="${midiLearn ? 'on' : ''}" ${midiState === 'on' ? '' : 'disabled'}>${midiLearn ? 'Done learning' : 'MIDI learn'}</button></div>
     <div class="hint" id="midiLearnMsg">${midiLearn ? (midiLearn.target ? `Now move a knob or hit a pad for: ${esc(midiLearn.target.label)}` : 'Click a slider, a preset, a visualizer or a button, then move a knob or hit a pad.') : 'Learn: click a control, then move a knob (sliders) or hit a pad (presets, visualizers, buttons such as Pause or Randomise).'}</div>
     ${SETTINGS.midi.length ? `<div class="midiMap">${SETTINGS.midi.map((x, i)=>`<div class="midiRow"><span>${esc(midiName(x.key))}</span><span>→ ${esc(x.target.label || x.target.id || '')}</span><button id="midiX${i}" data-i="${i}" title="Remove this mapping" aria-label="Remove mapping ${i + 1}">×</button></div>`).join('')}</div>
     <div class="btns"><button id="midiClear">Clear mappings</button></div>` : ''}`;
+  sec.querySelector('#pickup').onchange=e=>{ SETTINGS.pickup=e.target.checked; pickupState.clear(); saveSettings(); };
+  sec.querySelector('#blackout').onclick=toggleBlackout;
   sec.querySelector('#liveGo').onclick = ()=>setLive(!liveOn);
   sec.querySelector('#outBtn').onclick = ()=>{
     if(outOpen){ closeOutput(); buildPanel(); return; }

@@ -280,6 +280,25 @@ const SCENE_DEFS = [
     {vis:'voronoi', preset:1, blend:0, key:0, mask:3, mPos:.2, mSize:.5, mSoft:.02, p:{scale:11}},
     {vis:'flora', preset:4, blend:0, key:0},
     {vis:'molten', preset:0, blend:0, key:0, bg:{mode:2}}]},
+  {name:'Mercury seal', aspect:1, layers:[
+    {vis:'liquidChrome', ...BOTTOM, mo:0, pal:['#08080b','#535867','#f6f7ff','#202432']},
+    {vis:'fxPoster', blend:0, key:0, p:{levels:5}, pal:['#09090d','#34353b','#f6f5eb','#fb3c20']},
+    {vis:'sigil', blend:2, key:.18, scale:.72, x:-.12, pal:['#ff321a','#ffe2cb']}]},
+  {name:'Offset press', aspect:.8, layers:[
+    {vis:'cutup', ...BOTTOM, pal:['#17100c','#ff591d','#f6edcc']},
+    {vis:'fxBoil', blend:0, key:0, opacity:.48},
+    {vis:'textHalftone', blend:6, key:0, bg:{mode:2}, txt:{str:'OFFSET'}}]},
+  {name:'Ink tide', aspect:.5625, layers:[
+    {vis:'marbling', ...BOTTOM, pal:['#080b28','#223773','#f1ebd9','#fe695d','#111535']},
+    {vis:'gradField', blend:5, key:0, rate:2, opacity:.65, mask:2, mPos:.32, mSoft:.4, pal:['#0d1443','#eee7cd','#292259']}]},
+  {name:'Afterimage', aspect:1.7778, layers:[
+    {vis:'lissajous', ...BOTTOM, mo:0, pal:['#0b382b','#86ffc3','#14ea81']},
+    {vis:'fxTrails', blend:0, key:0},
+    {vis:'fxEdge', blend:2, key:0, opacity:.32, pal:['#19ea75','#ccffe8']}]},
+  {name:'Spore atlas', aspect:1, layers:[
+    {vis:'reactDiff', ...BOTTOM, pal:['#102527','#d6ef9c','#13272d']},
+    {vis:'gradLens', blend:5, key:0, scale:.62, x:.14, mask:4, mSize:.56},
+    {vis:'textRing', blend:2, key:0, bg:{mode:2}, txt:{str:'SPORE ATLAS · '}}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -298,6 +317,7 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave', 'Butterfly nebula']],
   ['Effects & finishes', ['Mirror corridor', 'Light painting', 'Sand bloom', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole']],
+  ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
@@ -376,6 +396,8 @@ function sanitizeState(o){
   if(SCENES[o.scene].image){ if(typeof o.img !== 'string' || (o.img && !SAFE_IMAGE.test(o.img))) o.img = ''; } else delete o.img;
   o.bank = Math.max(0, Math.min(o.bank, bankList(o.scene).length - 1));
   o.pal = Object.assign({mode:0, a:[.5,.5,.5], b:[.5,.5,.5], c:[1,1,1], d:[0,.33,.67], stops:['#ff0000','#00ff00','#0000ff']}, o.pal || {});
+  const pos = o.pal.positions;
+  if(!Array.isArray(pos) || pos.length !== o.pal.stops.length || pos[0] !== 0 || !pos.every((x,i)=>Number.isFinite(x) && x < 1 && (!i || x >= pos[i-1]))) delete o.pal.positions;
   o.bg = Object.assign({mode:0, c0:'#000000', c1:'#000000', shift:0, cycles:1}, o.bg || {});
   delete o.preset;
   o.mo = sanitizeMotion(o.scene, o.mo);
@@ -586,10 +608,22 @@ let TL_OVER = [];       // clips on the timeline's blended lanes, bottom to top:
 const tlOverScenes = () => [].concat(...TL_OVER.map(o => o.look.layers.filter(l => l.on).map(l => l.st.scene)));
 function draw(ph, now){
   if(!scenesReady(scenesInUse().concat(xfScenes(), tlOverScenes()))) return;   // keep the last picture until every shader is compiled
-  if(TL_OVER.length && drawTlOver(ph, now)){ drawFlyerOverlay(ph); return; }
-  if(TL_BLANK){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
-  if(xfade) drawXfade(ph, now);   // a transition between two looks (09b-crossfade.js)
-  else drawStack(ph, now);
+  const finish = (!TL_BLANK || TL_OVER.length) && !VIEW && (GRADE.black || GRADE.shoulder || GRADE.dither);
+  const target = OUT_FB;
+  if(finish){
+    ensureFBSet(gradeBuffers,1,canvas.width,canvas.height);
+    OUT_FB = gradeBuffers[0].fb;
+  }
+  try{
+    if(!TL_OVER.length || !drawTlOver(ph, now)){
+      if(TL_BLANK){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
+      if(xfade) drawXfade(ph, now);   // a transition between two looks
+      else drawStack(ph, now);
+    }
+  }finally{
+    if(finish){ OUT_FB = target; gl.bindFramebuffer(gl.FRAMEBUFFER,target); }
+  }
+  if(finish) drawGrade();
   drawFlyerOverlay(ph);   // the show's type on top (12c-flyer-overlay.js)
 }
 // the timeline's blended lanes: the picture under them goes into a buffer, then each lane's clip is laid over it
@@ -617,10 +651,15 @@ function drawTlOver(ph, now){
   } finally { OUT_FB = out; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
   return true;
 }
+// Animation is transient. Never save a sampled value back into a clip's base look.
+const clipValues = new WeakMap();
 // the current look (one visualizer or the layer stack) into OUT_FB; over: lay it over a picture already drawn
 // ({fb, tex, blend, op}: its bottom layer blends with the lane's mode, at the clip's opacity)
 function drawStack(ph, now, over){
-  if(!over && !layered()){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+  if(!over && !layered()){
+    const keys = clipValues.get(S);
+    if(keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+  }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
   const vis = (!over && soloLayers()) || LAYERS.filter(l => l.on);   // Solo previews one layer (never in exports)
@@ -648,7 +687,8 @@ function drawStack(ph, now, over){
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
-      const CL = over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
+      const keys = clipValues.get(L.st);
+      const CL = keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
       compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now);   // the picture under a lane has its grain already
       base = dst ? dst.tex : null;
     });
@@ -660,11 +700,13 @@ function drawStack(ph, now, over){
    when 'now' moves on, so anti-aliasing sub-frames all read the same history. dt is the time since
    the last frame, so trails behave the same at any frame rate; a jump back or a long gap (a seek, an
    export starting) clears them. Exports call resetFeedback() and render a few seconds first. */
-let FB_GEN = 0;
+
+let FB_GEN = 0; let feedbackEpoch = 0;
 function resetFeedback(){ FB_GEN++; }
 function fbClear(f){ gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb); gl.viewport(0, 0, f.w, f.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
 function feedbackBegin(L, w, h, now){
-  const F = L._fb || (L._fb = {set: [], now: null, dt: 0, gen: -1});
+  if(L._fb && L._fb.epoch !== feedbackEpoch) delete L._fb;
+  const F = L._fb || (L._fb = {epoch: feedbackEpoch, set: [], now: null, dt: 0, gen: -1});
   const sized = F.set.length === 2 && F.set[0].w === w && F.set[0].h === h && F.set[0].float === fbHalfFloat();
   ensureFBSet(F.set, 2, w, h);
   if(!sized || F.gen !== FB_GEN){ F.set.forEach(fbClear); F.now = null; F.gen = FB_GEN; }
@@ -677,6 +719,7 @@ function feedbackBegin(L, w, h, now){
   FX_PREV = F.set[0].tex; FX_DT = F.dt;
 }
 function feedbackEnd(L, w, h){
+  if(L._fb && L._fb.epoch !== feedbackEpoch) delete L._fb;
   const F = L._fb;
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, layerFBs[0].fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.set[1].fb);
   gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);

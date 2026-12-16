@@ -11,6 +11,10 @@ function forgetGLResources(){
   compProg = null; layerFBs.length = 0; fbFloat = null;
   matteProg = null; matteFBs.length = 0;
   forgetXfade();
+  tlFBs.length = gradeBuffers.length = 0; gradeProgram = null;
+  flyerTex = flyerProg = specTex = null;
+  flyerKey = '';
+  feedbackEpoch++;
   textCache.clear();
   accState = null; accProg = null; resolveProg = null;
   PTS_FB.length = 0; PTS_DATA.clear(); ptsVAO = null;   // point visualizers' buffer and data (09f-points.js)

@@ -9,20 +9,30 @@
 <div id="app">
   <aside id="left">
     <h1>Gradient Forms</h1>
-    <div class="sub">Raymarched loops coloured by a cyclic gradient indexed on facing&nbsp;ratio, position and time.</div>
+    <div class="sub">Browse looks and layered scenes</div>
     <div class="visSearch"><input id="visSearch" type="search" placeholder="Search" aria-label="Search visualizers, presets and scenes (/)" title="Search visualizers, presets and scenes (/)" autocomplete="off" spellcheck="false"><kbd>/</kbd></div>
     <ul id="presets"></ul>
     <div class="sub"><button id="helpBtn" class="linkish" title="Keyboard shortcuts (?)">Keyboard shortcuts <kbd>?</kbd></button></div>
   </aside>
   <main>
-    <div id="stage"><canvas id="c" role="img" aria-label="Animation preview"></canvas><canvas id="ov" hidden aria-label="Overview of every visualizer: click a tile to open it, Escape to close"></canvas><div id="exTiles" hidden></div><div id="ovBar" hidden><div class="seg"><button data-m="all">All visualizers</button><button data-m="presets">Presets of this visualizer</button><button data-m="explore">Explore combinations</button></div><div id="exBar" hidden aria-label="Explore combinations"></div></div><div id="err"></div><div id="busy" hidden>Compiling shaders…</div>
+    <div id="studioBar">
+      <button id="browse" aria-controls="left" aria-expanded="true">Browse</button>
+      <select id="workspace" aria-label="Workspace"><option value="explore">Explore</option><option value="compose">Compose</option><option value="perform">Perform</option></select>
+      <button id="openProject">Open project</button><input type="file" id="projectFile" accept=".json" hidden>
+      <button id="saveProject" title="Download project with images, without audio or hardware settings">Save project</button>
+      <button id="studioTools">Studio tools</button>
+      <button id="guideToggle" aria-pressed="false" title="Show 5% margins and thirds">Guides</button>
+      <button id="pinFrame" title="Capture the current preview as a reference">Pin</button><button id="compareFrame" disabled title="Hold to see the pinned frame">Compare</button>
+      <span id="projectStatus" role="status"></span><span id="storageWarning" hidden role="alert"></span>
+    </div>
+    <div id="stage"><canvas id="c" role="img" aria-label="Animation preview"></canvas><canvas id="reference" hidden aria-label="Pinned reference"></canvas><div id="guides" hidden aria-hidden="true"></div><canvas id="ov" hidden aria-label="Overview of every visualizer: click a tile to open it, Escape to close"></canvas><div id="exTiles" hidden></div><div id="ovBar" hidden><div class="seg"><button data-m="all">All visualizers</button><button data-m="presets">Presets of this visualizer</button><button data-m="explore">Explore combinations</button></div><div id="exBar" hidden aria-label="Explore combinations"></div></div><div id="err"></div><div id="busy" hidden>Compiling shaders…</div>
       <div id="help" hidden role="dialog" aria-modal="true" aria-label="Keyboard shortcuts"><div class="card"><h2>Keyboard shortcuts</h2><div class="hgrid"></div><div class="btns end"><button id="helpClose">Close</button></div></div></div>
-      <div id="exp" hidden role="dialog" aria-label="Export"><div class="card"><h2>Export video, GIF or frames</h2><div class="body"></div></div></div>
+      <div id="exp" aria-modal="true" hidden role="dialog" aria-label="Export"><div class="card"><h2>Export video, GIF or frames</h2><div class="body"></div></div></div>
     </div>
     <div id="tlDock" hidden tabindex="-1" aria-label="Timeline"></div>
     <div id="transport">
       <button id="play">Pause</button>
-      <input id="scrub" type="range" min="0" max="1" step="0.0005" value="0">
+      <input id="scrub" aria-label="Loop position" type="range" min="0" max="1" step="0.0005" value="0">
       <span id="tc">0.00 / 0.00s</span>
       <select id="aspect" title="Aspect">
         <option value="0.5625">9:16</option><option value="0.8">4:5</option><option value="1">1:1</option><option value="1.7778">16:9</option>
@@ -30,6 +40,7 @@
       <select id="res" title="Render resolution (Auto lowers it when a scene can't keep up)">
         <option value="0">Auto</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
       </select>
+      <details id="tempo"><summary>Tempo</summary><label>BPM <input id="bpm" type="number" min="30" max="300" value="120"></label><label>Bars (4/4) <input id="bars" type="number" min="1" value="4"></label><button id="barsApply">Set loop</button></details>
       <button id="ovBtn" title="Every preset, live (O)">Overview</button>
       <button id="tlBtn" title="Timeline: lay looks out in lanes, like a video editor" aria-pressed="false">Timeline</button>
       <button id="png">PNG</button>

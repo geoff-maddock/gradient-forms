@@ -794,7 +794,7 @@ section('sequencer');
 section('saved sequences (#228)');
 {
   const mk = store => {
-    const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ if(store.blocked) throw new Error('quota'); store[k] = v; }}, document: {}, window: {}};
+    const c = {console, performance, storageWarning(){ store.warned = true; }, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ if(store.blocked) throw new Error('quota'); store[k] = v; }}, document: {}, window: {}};
     vm.createContext(c);
     vm.runInContext(script.slice(0, cut) + morphKind +
       `;let histRestoring = false, morph = null, phase = 0, playing = false, tlPlay = null;
@@ -877,8 +877,9 @@ section('saved sequences (#228)');
   ok(F.SEQ_LIB.length === F.SEQ_LIB_MAX && F.seqLibSave('One more') === 'full' && F.seqLibSave('S3') === 'saved' && F.SEQ_LIB.length === F.SEQ_LIB_MAX, 'at the limit a new name is turned down, but an existing one can still be updated');
   ok(F.seqLibDelete(0) && F.SEQ_LIB[0].name === 'S1' && F.SEQ_LIB.length === F.SEQ_LIB_MAX - 1 && F.seqLibMerge([{name: 'S0', steps: o.steps}]).added === 1, 'Delete removes the one asked for, making room');
   ok(/no room/.test(F.seqImport(Object.assign({}, o, {name: 'Extra'}))) && F.seqLibMerge([{name: 'Extra', steps: o.steps}]).full === 1, 'and files that do not fit say so');
-  const B = mk({blocked: true});
+  const blocked = {blocked: true}, B = mk(blocked);
   ok(/blocking storage/.test(B.seqImport(o)) && B.SEQ_LIB.length === 1, 'blocked storage still works for the session, and says so');
+  ok(blocked.warned, 'failed working sequence saves warn the user');
   // the panel
   const bs = fnSource('buildSequenceSection') + fnSource('wireSeqSaved') + fnSource('seqSavedHtml');
   ok(/confirmDelete\(save, go, 'Overwrite\?'\)/.test(bs) && /SEQ_LIB\[k\]\.name\.toLowerCase\(\) !== SEQ\.name\.toLowerCase\(\)/.test(bs), 'saving over another saved sequence asks first');
@@ -1153,7 +1154,7 @@ section('live');
 {
   const live = script.slice(script.indexOf('/* MIDI: messages are keyed'), script.indexOf('function clearLearnMark'));
   const calls = [];
-  const c = {console, SETTINGS: {midi: []}, saveSettings(){}, document: {getElementById: () => null, querySelector: () => null}, navigator: {},
+  const c = {console, expEl:{hidden:true}, SETTINGS: {midi: []}, saveSettings(){}, document: {getElementById: () => null, querySelector: () => null}, navigator: {},
     VIS_ORDER: ['a'], SCENES: {flower: {params: [['petals', 'Petals', 3, 24, 1, 8, 'int'], ['size', 'Size', 0, 2, .01, 1]]}},
     GLOBAL: [['loop', 'Loop length (s)', 2, 60, .5, 12]], LAYERS: [], ACTIVE: 0,
     cancelMorph(){ calls.push('cancel'); }, refreshSliders(){ calls.push('refresh'); }, requestDraw(){}, saveHashSoon(){ calls.push('save'); },
@@ -2733,7 +2734,7 @@ section('more effect layers');
   // the history: swapped once per output frame, cleared on jumps, warmed up by exports
   const fb = fnSource('feedbackBegin') + fnSource('feedbackEnd') + fnSource('resetFeedback');
   const sim = {}; vm.createContext(sim);
-  vm.runInContext(`let FB_GEN = 0, FX_PREV = null, FX_DT = 0, cleared = 0, layerFBs = [{fb:'L'}];
+  vm.runInContext(`let feedbackEpoch = 0, FB_GEN = 0, FX_PREV = null, FX_DT = 0, cleared = 0, layerFBs = [{fb:'L'}];
     const gl = {bindFramebuffer(){}, viewport(){}, clearColor(){}, clear(){ cleared++; }, blitFramebuffer(){}, FRAMEBUFFER:1, READ_FRAMEBUFFER:2, DRAW_FRAMEBUFFER:3, COLOR_BUFFER_BIT:4, NEAREST:5};
     const fbHalfFloat = () => true;
     function ensureFBSet(arr, n, w, h){ if(arr.length === n && arr[0].w === w) return; arr.length = 0; for(let i = 0; i < n; i++) arr.push({fb:'f'+i, tex:'t'+i, w, h, float:true}); }
@@ -5319,6 +5320,7 @@ section('control menu and MIDI badges');
   ok(C.presetValueFor(tgA, ps) === 13 && C.presetValueFor({t: 'slider', scope: 'g', id: 'loop'}, ps) === 20 && C.presetValueFor({t: 'slider', scope: 'text', id: 'size'}, ps) === .5, 'Reset to preset uses the value in the preset as saved (form, global, text)');
   ok(C.presetValueFor({t: 'slider', scope: 'layer', id: 'opacity'}, ps) === 1 && C.presetValueFor(tgB, ps) === undefined && C.presetValueFor({t: 'click', sel: '#rnd'}, ps) === undefined && C.presetValueFor(null, ps) === undefined, 'layer settings go back to their defaults; buttons and presets have nothing to reset');
   // learning from the menu: one mapping, then back to normal (the Live section's learn mode stays on for the next)
+  c.expEl = {hidden:true};
   C.setLearn({target: tgA, once: true}); C.onMidi([0xb0, 7, 64]);
   ok(C.learn === null && c.SETTINGS.midi.length === 1 && c.SETTINGS.midi[0].key === 'cc:0:7' && C.sameTarget(c.SETTINGS.midi[0].target, tgA), 'Learn MIDI from the menu maps the next knob or pad and ends learning');
   ok(c.hints.some(h => /^Learnt: cc:0:7 → Petals$/.test(h || '')), 'and says what it learnt');
@@ -5743,7 +5745,7 @@ section('timeline');
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
       script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
       script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* the docked editor')) +
-      `;globalThis.G = {TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
+      `;globalThis.G = {timelinePlan, cleanKeys, clipKeys, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; },
         get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, set hist(v){ histRestoring = v; }};`, c);
@@ -5755,6 +5757,31 @@ section('timeline');
   const near = (a, b) => Math.abs(a - b) < 1e-9;
   ok(G.TL_TRACKS === 4 && G.TL_MAX === 60, 'four lanes (V1–V4), up to 60 clips');
 
+  // Eight-second export fixture. Walk every frame including an empty interval and a trimmed clip.
+  {
+    const f=mkTl({}), t=f.G;
+    t.set(st('flower',0,4));
+    for(const [start,end,track,off,id] of [[0,4,0,0,'flower'],[3,6,0,0,'shell'],[2,5,1,0,'sigil'],[7,8,0,1,'marbling']]){
+      t.set(st(id,0,4));
+      const clip=t.tlAdd();
+      Object.assign(clip,{start,end,track,off,trans:'fade'});
+    }
+    t.TL.lanes[1]=2; t.tlSeek(3.5);
+    const renders=f.renders, p=t.timelinePlan(30,1);
+    ok(p.total===240 && t.timelinePlan(30,2).total===120 && p.scenes.length===4,'timeline plan covers all lanes at target speed');
+    for(let i=0;i<240;i++){
+      const ph=p.phaseAt(i);
+      ok(t.blank===(i>=180 && i<210) && t.over.length===(i>=60 && i<150?1:0),'timeline blank and overlay at frame '+i);
+      if(i===105) ok(near(t.xfade.k,.5),'halfway through the dissolve');
+      if(i===210) ok(near(ph,.25) && near(p.sampleAt(-.25),.25),'shutter respects a hard cut to a trimmed clip');
+    }
+    ok(t.head===3.5 && f.renders===renders,'offline sampling leaves the UI and playhead untouched');
+    for(const [ease,expected] of [['linear',.25],['smooth',.15625],['hold',0]]){
+      const keys=t.cleanKeys([{key:'opacity',t:2,v:1},{key:'opacity',t:0,v:0,ease}]);
+      ok(near(t.clipKeys(keys,.5).opacity,expected),'clip interpolation '+ease);
+    }
+    ok(t.cleanKeys([{key:'unknown',v:1,t:0},{key:'scale',v:NaN,t:0}]).length===0,'discard invalid keys');
+  }
   // adding: at the playhead, in the lowest lane with room; the playhead moves to its end
   use('flower', 0, 6); const c0 = G.tlAdd();
   ok(c0 && G.TL.clips.length === 1 && c0.start === 0 && c0.end === 12 && c0.track === 0 && c0.off === 0 && c0.trans === 'fade' && /Flower/.test(c0.name) && c0.still.startsWith('data:image/') && c0.look.layers[0].st.scene === 'flower', `Add puts the look at the playhead, two of its loops long, on V1 (${c0.start}–${c0.end})`);
@@ -5960,8 +5987,8 @@ section('timeline');
   ok(/if\(tlPlay\) t = tlStatus\(\) \+ ' · ' \+ t;/.test(fnSource('statusText')), 'the time readout shows where the timeline is');
   ok(/if\(TL_BLANK\)\{ gl\.bindFramebuffer\(gl\.FRAMEBUFFER, OUT_FB\);[^\n]*gl\.clearColor\(0, 0, 0, 1\); gl\.clear\(gl\.COLOR_BUFFER_BIT\); return; \}/.test(fnSource('draw')), 'draw() shows black in a gap');
   ok(/xfDrawLook\(xf\.from, set\[0\]\.fb, xf\.from\.ph \?\? ph, now\)/.test(fnSource('xfLevel')), 'a crossfade draws its outgoing look at that look\'s own phase when it has one');
-  ok(/if\(tlPlay\) tlStop\(\);/.test(fnSource('openExport')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('stageGo')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('seqStart')), 'opening Export stops the timeline; the stage and sequence take over from it');
-  ok(/if\(TL_OVER\.length && drawTlOver\(ph, now\)\)\{ drawFlyerOverlay\(ph\); return; \}/.test(fnSource('draw')) && /tlOverScenes\(\)\)\)\) return;/.test(fnSource('draw')), 'draw() lays the blended lanes over the picture, once their shaders are ready');
+  ok(/EXP.timeline = !!tlPlay/.test(fnSource('openExport')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('stageGo')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('seqStart')), 'opening Export preserves the timeline; the stage and sequence take over from it');
+  ok(/if\(!TL_OVER\.length \|\| !drawTlOver\(ph, now\)\)[\s\S]*drawGrade\(\);\s*drawFlyerOverlay\(ph\);/.test(fnSource('draw')) && /tlOverScenes\(\)\)\)\) return;/.test(fnSource('draw')), 'draw() lays the blended lanes over the picture, once their shaders are ready');
   const tov = fnSource('drawTlOver'), dst = fnSource('drawStack');
   ok(/if\(TL_BLANK\)\{[^\n]*\}\s*else if\(xfade\) drawXfade\(ph, now\);\s*else drawStack\(ph, now\);/.test(tov) && /drawStack\(o\.ph, now, \{fb: base\.fb, tex: base\.tex, blend: o\.blend, op: o\.op\}\)/.test(tov) && /tlFBs\[\(i \+ 1\) % 2\]/.test(tov), 'the picture under the lanes (black in a gap) is drawn first, then each lane over it, in turn');
   ok(/let base = over \? over\.tex : null;/.test(dst) && /Object\.assign\(\{\}, L, \{opacity: \(\+L\.opacity\)\*over\.op\}, k === 0 \? \{blend: over\.blend\} : null\)/.test(dst) && /compositeLayer\(CL, base, k === 0 && !over,/.test(dst) && /if\(!over && !layered\(\)\)/.test(dst), 'a lane\'s clip blends its bottom layer with the lane\'s mode, every layer at the clip\'s opacity');

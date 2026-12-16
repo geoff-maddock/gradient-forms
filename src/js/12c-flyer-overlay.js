@@ -94,7 +94,7 @@ function drawFlyerOverlay(ph){
   if(key !== flyerKey){
     flyerCtx.setTransform(1, 0, 0, 1, 0, 0); flyerCtx.clearRect(0, 0, w, h);
     const boxes = recording ? null : [];   // where each part landed, for dragging on the preview
-    try{ drawFlyer(flyerCtx, w, h, ph, FLYER, flyerAssets, boxes); }catch(e){ console.warn('flyer layout failed', e); }
+    try{ drawFlyer(flyerCtx, w, h, ph, FLYER, flyerAssets, boxes); }catch(e){ if(recording) throw e; console.warn('flyer layout failed', e); }
     if(boxes) flyerBoxes = boxes;
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, flyerCv);
