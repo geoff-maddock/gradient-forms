@@ -6204,7 +6204,7 @@ section('explore combinations (#229)');
     script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
     script.slice(script.indexOf("const STAGE_KEY"), script.indexOf('// the picture on screen now')) +
     script.slice(script.indexOf('const EX_N'), script.indexOf('/* drawing: each tile')) +
-    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exBack, exJump, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
+    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
   const X = c.X, J = JSON.stringify;
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
   const r = rng(229);
@@ -6339,6 +6339,13 @@ section('explore combinations (#229)');
   X.EX.amt = 1; const sh = X.exShuffle(r);
   ok(sh && sh.label === 'New set' && X.EX.gens.length === 2 && sh.tiles.every((t, i) => J(t) !== J(before.tiles[i])) && sh.tiles.every(X.exValid), 'Randomise at 1 is a whole new set, as a generation of its own');
   X.EX.amt = .35; ok(X.exShuffle(r).label === 'Randomised 35%' && X.exBack() && X.exBack() && X.exCur() === before, 'Back undoes a randomise');
+  // starting over
+  { const old = X.exCur(), oldS = J(old.tiles);
+    const g = X.exRestart(r);
+    ok(g && X.EX.gens.length === 1 && X.EX.idx === 0 && X.exCur() === g && g.label === 'Start' && g.from === -1 && g.tiles.length === X.EX_N && g.tiles.every(X.exValid), 'Start over drops the chain and begins again from a new set');
+    ok(g.tiles.every(t => !oldS.includes(J(t))) && !X.exBack(), 'the new set is new, with nothing to go back to');
+    ok(X.EX.dir === 'layers' && Math.abs(X.EX.amt - .35) < 1e-9, 'Start over keeps the direction and amount you chose');
+    ok(X.exRestart(r) !== g && X.EX.gens.length === 1, 'starting over again deals another set'); }
   // saving as a scene
   const n0 = X.USER_SCN.length, sv = X.exSave(two, '  My   combo ');
   const e = X.USER_SCN[n0];
@@ -6361,6 +6368,7 @@ section('explore combinations (#229)');
   ok(/programState/.test(fnSource('exDrawTile')) && /drawPending = true/.test(fnSource('exDrawTile')), 'a tile waits for its shaders');
   ok(/\['presets', 'explore'\]\.includes\(SETTINGS\.ovMode\)/.test(script) && /data-m="explore"/.test(html) && /id="exBar"/.test(html) && /id="exTiles"/.test(html), 'Overview has the Explore combinations mode, remembered like the others');
   ok(/if\(ovMode === 'explore'\) return;/.test(script), 'clicking between tiles in Explore does nothing');
+  ok(/id="exRestart"/.test(fnSource('buildExBar')) && /if\(EX\.gens\.length > 1\) confirmDelete\(rs, go, 'Start over\?'\); else go\(\);/.test(fnSource('buildExBar')), 'Start over asks first when there is a chain to lose');
 }
 
 section('text forms (#232)');
