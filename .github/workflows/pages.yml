@@ -31,6 +31,8 @@ jobs:
           node-version: 22
       # npm test builds dist/index.html and then runs tests/run.js; a failure stops the deploy.
       - run: npm test
+      # site/ holds files served beside the page: the link-preview image and the README gallery.
+      - run: cp -r site/. dist/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

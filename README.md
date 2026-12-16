@@ -1,6 +1,21 @@
 # Gradient Forms
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 86 visualizers, 15 layer effects and 66 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+**Try it:** https://geoff-maddock.github.io/gradient-forms/ (free, in your browser, no account)
+
+[![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
+
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 90 visualizers, 15 layer effects and 66 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+
+**Made for:**
+- **DJs and VJs.** Every loop is seamless. Layer looks with blend modes, drive them from a mic or a track, and play them full screen or on a projector with MIDI control.
+- **Promoters.** The Flyer tab sets your line-up as moving type over a visual and exports it as an MP4 or GIF for a feed post or a story.
+- **Anyone who wants a moving background.** Pick a look, recolour it, and export frame-exact MP4, WebM, GIF or PNG frames.
+
+### Every visualizer
+
+[![The Overview grid: every visualizer and layer effect](site/visualizers.jpg)](https://geoff-maddock.github.io/gradient-forms/)
+
+Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes.
 
 ## Animated print studies
 
@@ -27,9 +42,9 @@ Audio files, MIDI mappings, hardware permissions and font files stay outside the
 
 Reduce flashes mutes the Strobe scene and brightness modulation in preview only. Other visuals may flash. The preview starts paused when the system requests reduced motion.
 
-**Try it:** https://geoff-maddock.github.io/gradient-forms/
+## The live site
 
-The live site is GitHub Pages, deployed by `.github/workflows/pages.yml`. Every push to `main` runs `npm test` and, if it passes, publishes the fresh `dist/index.html`. Pull requests run the same build and tests but don't deploy. The site has no show pack (`show-pack.json` stays out of the repo), so flyers there start without default pictures.
+The live site is GitHub Pages, deployed by `.github/workflows/pages.yml`. Every push to `main` runs `npm test` and, if it passes, publishes the fresh `dist/index.html`. Pull requests run the same build and tests but don't deploy. The site has no show pack (`show-pack.json` stays out of the repo), so flyers there start without default pictures. Files in `site/` (the link-preview image and the README pictures) are copied beside the page when it deploys.
 
 ## Flyers
 
