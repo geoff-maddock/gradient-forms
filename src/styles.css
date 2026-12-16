@@ -413,3 +413,60 @@ body.live #stage{padding:0;background:#000;cursor:none}
 
 .flyerOpts .erow{grid-template-columns:120px minmax(0,1fr)}.flyerRange{display:flex;align-items:center;gap:8px;min-width:0}.flyerRange input[type=range]{flex:1 1 0;width:auto;min-width:0}.flyerRange span{min-width:30px;text-align:right;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .flyerOpts{margin-top:10px}.flyerOpts input[type=color]{width:56px;height:26px;padding:0;border:0;background:none}
+
+/* Studio shell */
+#studioBar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+#studioBar button,#studioBar select,#transport button{font-size:12px;min-height:30px}
+#studioBar [aria-pressed=true],#studioBar [aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
+#workspace{font-weight:650}
+#projectStatus,#tempo,.positions{font-size:12px;color:#adb4c4}
+#storageWarning{color:#ffc479}
+#tempo summary,.positions summary{cursor:pointer;padding:6px}
+#tempo input{width:62px;margin-right:5px}
+.positions label{display:grid;grid-template-columns:22px 1fr 50px;gap:6px;align-items:center;margin:5px 0}
+.positions output{text-align:right;font-variant-numeric:tabular-nums}
+#guides,#reference{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:2}
+#reference{object-fit:contain;background:black}
+#guides{z-index:3;background:linear-gradient(to right,#fff6 1px,transparent 1px),linear-gradient(to bottom,#fff6 1px,transparent 1px);background-size:33.33333% 33.33333%}
+#guides:after{content:"";position:absolute;inset:5%;border:1px dashed #fffd;box-shadow:0 0 0 1px #0006}
+body.live #studioBar,body.live #guides,body.live #reference,body.hideBrowser #left{display:none}
+body.hideBrowser:not(.live) #app{grid-template-columns:minmax(0,1fr) 330px}
+#exp,#help{position:fixed;z-index:50}
+#exp .card{max-height:95dvh;overflow:auto}
+#tc{font-variant-numeric:tabular-nums}
+.row label{font-size:12.5px}
+@media(min-width:981px){
+  body[data-workspace=perform]:not(.live) #app{grid-template-columns:minmax(0,1fr) 380px}
+  body[data-workspace=perform]:not(.hideBrowser):not(.live) #app{grid-template-columns:216px minmax(0,1fr) 380px}
+}
+@media(max-width:980px){
+  body:not(.live) #app,body.hideBrowser:not(.live) #app{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+  body:not(.live) main{order:-1;height:62dvh;flex:none}
+  body:not(.live) #left,body:not(.live) #panel{flex:1;min-height:0;overflow:auto}
+  body:not(.hideBrowser):not(.live) #panel{display:none}
+  #studioBar,#transport{flex-wrap:nowrap;overflow-x:auto;padding:6px}
+  #studioBar>*,#transport>*{flex-shrink:0;white-space:nowrap}
+  #studioBar button,#transport button{min-height:36px}
+  #tlDock{max-height:25dvh;overflow:auto}
+}
+#c{transition:opacity .5s}
+body.blackout #stage{background:#000}
+body.blackout #guides,body.blackout #reference,body.blackout #ov{visibility:hidden}
+#blackout[aria-pressed=true]{background:#ffa96b;color:#15171c}
+.tlHd{overflow-x:auto;white-space:nowrap}
+.tlHd>*{flex-shrink:0}
+.timingDialog{width:min(490px,96vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--text)}
+.timingDialog::backdrop{background:#060810bb}
+.timingFields,.keyRows>div{display:grid;gap:6px;grid-template-columns:repeat(3,1fr);margin:8px 0}
+.keyRows>div{grid-template-columns:1.5fr 1fr 1fr 1.2fr auto}
+.timingDialog input,.timingDialog select{min-width:0;width:100%}
+.timingDialog p{color:#adb4c4}
+#studioDrawer{position:fixed;z-index:9;right:0;top:0;width:min(330px,95vw);max-height:100dvh;overflow:auto;background:var(--panel);border:1px solid var(--line);box-shadow:-10px 0 32px #0006;padding:18px}
+#studioDrawer h2{margin:18px 0 6px;font-size:15px}
+#studioDrawer p{font-size:12px;color:#adb4c4}
+#studioDrawer label{display:grid;grid-template-columns:90px 1fr;align-items:center;padding:6px 0}
+#studioDrawer .closeTools{float:right}
+.proofs{display:grid;gap:6px;grid-template-columns:1fr 1fr}
+.proofs canvas{display:block;max-width:100%;max-height:20vh;margin:0 auto 6px}
+body.live #studioDrawer{display:none}
+.proofs .nearEdge{color:#ffbf79}

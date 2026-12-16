@@ -8,7 +8,13 @@ const clone = o => JSON.parse(JSON.stringify(o));
 function palSample(P, soft, t){
   if(P.mode===0) return [0,1,2].map(i=>Math.max(0,Math.min(1, P.a[i] + P.b[i]*Math.cos(2*Math.PI*(P.c[i]*t + P.d[i])))));
   const lab = P.space === 1, st = P.stops.map(h => lab ? rgbToOklab(hex2rgb(h)) : hex2rgb(h)), n = st.length;
-  let x = ((t%1)+1)%1*n, i = Math.floor(x), f = x - i; const sm = f*f*(3-2*f); f = f + (sm-f)*soft;
+  let x = ((t%1)+1)%1*n, i = Math.floor(x), f = x - i; if(P.positions?.length === n){
+    const u = x/n;
+    i = 0;
+    while(i+1 < n && u >= P.positions[i+1]) i++;
+    f = (u - P.positions[i])/Math.max(.000001, (P.positions[i+1] ?? 1)-P.positions[i]);
+  }
+  const sm = f*f*(3-2*f); f = f + (sm-f)*soft;
   const a = st[i%n], b = st[(i+1)%n], c = a.map((v,k)=>v+(b[k]-v)*f);
   return lab ? oklabToRgb(c) : c;
 }

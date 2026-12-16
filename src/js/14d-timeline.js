@@ -29,6 +29,29 @@ SETTINGS.tlSnap = SETTINGS.tlSnap === 0 ? 0 : 1;
 const tlTime = v => Math.round(v*100)/100;   // times are kept to a hundredth of a second
 const tlClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // a stored clip made safe: layers whose visualizer is gone are dropped, a clip with none left is skipped
+const keyLimits = {opacity:[0,1],scale:[.1,3],hue:[-1,1]};
+function cleanKeys(list){
+  if(!Array.isArray(list)) return [];
+  return list.filter(k=>k && Object.hasOwn(keyLimits,k.key) && Number.isFinite(k.t) && Number.isFinite(k.v))
+    .map(k=>({key:k.key,t:tlTime(tlClamp(k.t,0,TL_LONGEST*2)),v:tlClamp(k.v,...keyLimits[k.key]),
+      ease:['hold','linear','smooth'].includes(k.ease)?k.ease:'linear'})).sort((a,b)=>a.t-b.t);
+}
+function clipKeys(keys,t){
+  const values={};
+  for(const key of Object.keys(keyLimits)){
+    const points=keys.filter(k=>k.key===key);
+    if(!points.length) continue;
+    const i=points.findIndex(p=>p.t>t);
+    if(i<=0){ values[key]=points[i===0?0:points.length-1].v; continue; }
+    const a=points[i-1], b=points[i], k=(t-a.t)/(b.t-a.t);
+    values[key]=a.v+(b.v-a.v)*(a.ease==='hold'?0:a.ease==='smooth'?k*k*(3-2*k):k);
+  }
+  return values;
+}
+function animateClip(c,st,t){
+  if(!c?.keys?.length){ clipValues.delete(st); return; }
+  clipValues.set(st,clipKeys(c.keys,t-c.start+c.off));
+}
 function sanitizeClip(o){
   if(!o || typeof o !== 'object' || !o.look || !Array.isArray(o.look.layers)) return null;
   const layers = o.look.layers.filter(l => l && typeof l === 'object' && l.st && typeof l.st === 'object' && sanitizeState(clone(l.st)));
@@ -39,7 +62,7 @@ function sanitizeClip(o){
   const f = +o.off;
   return {
     name: (typeof o.name === 'string' && o.name.trim() ? o.name.trim() : describeLook(look)).slice(0, 60),
-    start, end,
+    start, end, keys:cleanKeys(o.keys),
     off: isFinite(f) ? tlTime(tlClamp(f, 0, TL_LONGEST)) : 0,
     track: tlClamp(o.track|0, 0, TL_TRACKS - 1),
     trans: TL_TRANS.includes(o.trans) ? o.trans : 'fade',
@@ -51,7 +74,7 @@ const tlSort = () => TL.clips.sort((a, b) => a.start - b.start);   // stable: cl
 const sanitizeLanes = a => Array.from({length: TL_TRACKS}, (_, k) => k && Array.isArray(a) ? tlClamp(a[k]|0, 0, BLENDS.length - 1) : 0);
 const sanitizeClips = list => (Array.isArray(list) ? list : []).map(sanitizeClip).filter(Boolean).slice(0, TL_MAX).sort((a, b) => a.start - b.start);
 try{ const o = JSON.parse(localStorage.getItem(TL_KEY) || 'null'); if(o){ TL.clips = sanitizeClips(o.clips); TL.lanes = sanitizeLanes(o.lanes); } }catch(e){}
-function saveTl(){ try{ localStorage.setItem(TL_KEY, JSON.stringify({clips: TL.clips, lanes: TL.lanes})); return true; }catch(e){ return false; } }
+function saveTl(){ if(SETTINGS.autoProject) scheduleProject(); try{ localStorage.setItem(TL_KEY, JSON.stringify({clips: TL.clips, lanes: TL.lanes})); return true; }catch(e){ storageWarning(); return false; } }
 const tlBlended = c => TL.lanes[c.track] > 0;   // on a lane that blends over the ones below
 function tlSetLane(track, blend){
   if(!(track >= 1 && track < TL_TRACKS)) return false;
@@ -203,7 +226,7 @@ function tlApply(look, quiet){
 // show time t: the clip that is the look goes on screen (only when it changes), the one blending with it is drawn by the crossfade at its own phase
 function tlShow(t, quiet){
   const a = tlAt(t);
-  if(a.inc !== tlPlay.cur){ tlPlay.cur = a.inc; if(a.inc) tlApply(a.inc.look, quiet); tlRender(); }
+  if(a.inc !== tlPlay.cur){ tlPlay.cur = a.inc; if(a.inc) tlApply(a.inc.look, quiet); if(!quiet) tlRender(); }
   TL_BLANK = !a.inc;
   if(a.inc) phase = a.ph;
   if(a.out){
@@ -211,15 +234,43 @@ function tlShow(t, quiet){
     tlPlay.out.look.ph = a.phOut;
     xfade = {from: tlPlay.out.look, kind: a.inc.trans, k: a.k};
   } else { tlPlay.out = null; xfade = null; }
-  TL_OVER = tlOver(t, a.inc ? a.inc.track : -1).map(o => ({look: tlDrawable(o.clip.look), ph: o.ph, blend: TL.lanes[o.clip.track], op: o.op}));
+  TL_OVER = tlOver(t, a.inc ? a.inc.track : -1).map(o => {
+    const look = tlDrawable(o.clip.look);
+    animateClip(o.clip,look.s,t);
+    return {look, ph:o.ph, blend:TL.lanes[o.clip.track], op:o.op};
+  });
+  animateClip(a.inc,S,t);
+  if(a.out) animateClip(a.out,tlPlay.out.look.s,t);
   a.over = TL_OVER;
   requestDraw();   // a paused frame redraws only when asked: a gap or a lane's blend isn't part of the look
   return a;
+}
+// Sample the same lanes and transitions used by the editor, without moving its playhead.
+function timelinePlan(fps, speed){
+  const total = Math.max(1, Math.round(tlLength()*fps/speed));
+  const scenes = [...new Set(TL.clips.flatMap(c=>c.look.layers.filter(l=>l.on !== false).map(l=>l.st.scene)))];
+  function sample(index){
+    const t = tlClamp(index, 0, total - .00001)*speed/fps;
+    const a = tlShow(t, true);
+    moGain = S.mo && S.mo.on ? 1 : 0;
+    return a.ph;
+  }
+  return {timeline:true, total, seconds:total/fps, scenes, phaseAt(i){ this.index = i; return sample(i); },
+    sampleAt(offset){
+      const i = this.index, t = (i + offset)*speed/fps;
+      // Keep hard cuts sharp even with a wide shutter.
+      const a = tlAt(t), b = tlAt(i*speed/fps);
+      return sample(a.inc === b.inc ? i + offset : i);
+    }};
 }
 // a change to the look while the timeline is on screen goes into the clip on screen (called whenever the look is saved)
 function tlEdited(){
   if(!tlPlay || !tlPlay.cur || histRestoring) return;
   tlPlay.cur.look = lookOfNow(); tlPlay.cur.still = stageStill();
+  if(tlPlay.cur.keys?.length){
+    for(const l of LAYERS) clipValues.delete(l.st);
+    animateClip(tlPlay.cur,S,tlHead);
+  }
   saveTl(); tlRender();
 }
 
@@ -232,7 +283,7 @@ function tlEditClip(c){
   if(!tlPlay) tlEngage();
   if(!(tlHead >= c.start && tlHead < c.end)) tlHead = c.start;
   tlPlay.cur = c; tlPlay.out = null; xfade = null; TL_BLANK = false; TL_OVER = [];
-  tlApply(c.look); phase = clipPhase(c, tlHead); requestDraw();
+  tlApply(c.look); animateClip(c,S,tlHead); phase = clipPhase(c, tlHead); requestDraw();
   tlPlayhead(); setTab('look'); tlRender();
   return true;
 }
@@ -258,6 +309,7 @@ function tlStart(){
 // stop showing the timeline; your look from before comes back unless keep (something else is taking over the screen)
 function tlStop(keep){
   if(!tlPlay) return;
+  for(const l of LAYERS) clipValues.delete(l.st);
   const back = tlPlay.back;
   tlPlay = null; xfade = null; TL_BLANK = false; TL_OVER = [];
   if(!keep && back) tlApply(back);
@@ -304,6 +356,7 @@ function tlRender(){
       <button id="tlAddB" ${n >= TL_MAX ? `disabled title="${TL_MAX} clips at most"` : 'title="Adds the look as it is now at the playhead, in the lowest lane with room"'}>+ Add current look</button>
       <button id="tlSplitB" ${canSplit ? '' : 'disabled'} title="Cut the selected clip in two at the playhead">Split</button><button id="tlDupB" ${sel ? '' : 'disabled'} title="Copy the selected clip after itself">Duplicate</button><button id="tlDelB" ${sel ? '' : 'disabled'} title="Remove the selected clip (Delete)">Delete</button>
       ${sel ? `<select id="tlTransB" title="How the selected clip comes in where it overlaps the clip under it" aria-label="How the selected clip comes in">${transOpts(sel)}</select>` : ''}
+      ${sel ? '<button id="clipEdit">Timing & keys</button>' : ''}
       <span class="tlInfo">${info}</span>
       <label class="tlSnapL" title="Snap to clip edges, the playhead and loop ends (hold Alt while dragging to place freely)"><input type="checkbox" id="tlSnapB" ${SETTINGS.tlSnap ? 'checked' : ''}> Snap</label>
       <button id="tlZoomOut" title="Zoom out" aria-label="Zoom out">−</button><button id="tlZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
@@ -340,6 +393,7 @@ function tlRender(){
   q('#tlSplitB').onclick = ()=>{ tlSplit(tlSel, tlHead); tlRender(); };
   q('#tlDupB').onclick = ()=>{ tlDup(tlSel); tlRender(); };
   q('#tlDelB').onclick = ()=>tlDelSel();
+  if(sel) q('#clipEdit').onclick = ()=>editClipTiming(sel);
   const tr = q('#tlTransB'); if(tr) tr.onchange = ()=>{ if(tlSel){ tlSel.trans = tr.value; saveTl(); tlRender(); } };
   tlDock.querySelectorAll('.tlGut select').forEach(el => el.onchange = ()=>{ tlSetLane(+el.dataset.track, +el.value); if(tlPlay) tlShow(tlHead); tlRender(); });
   q('#tlSnapB').onchange = e=>{ SETTINGS.tlSnap = e.target.checked ? 1 : 0; saveSettings(); };

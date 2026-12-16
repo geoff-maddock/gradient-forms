@@ -11,7 +11,8 @@ uniform int uPalMode, uNStops;
 uniform float uPalSpace;   // 1: uStops hold OKLab and are blended perceptually
 uniform vec3 uPa, uPb, uPc, uPd;
 uniform vec3 uStops[8];
-uniform float uStopSoft;
+uniform float uStopSoft, uPositions[8];
+uniform bool uCustomStops;
 uniform float uPalCycles, uPalScale, uFres, uCoord, uIdMix, uLight, uAO, uSpec, uGlow, uGrain;
 uniform float uZoom, uElev, uAzim, uOrbit, uCamDist, uFov;
 uniform vec3 uTarget;
@@ -45,6 +46,15 @@ vec3 pal(float t){
   if(uPalMode==0) return clamp(uPa + uPb*cos(TAU*(uPc*t + uPd)), 0., 1.);
   float n = float(uNStops);
   float x = fract(t)*n; float i = floor(x); float f = x - i;
+  if(uCustomStops){
+    float u = fract(t), lo = 0., hi = 1.;
+    for(int j=1; j<8; j++){
+      if(j>=uNStops) break;
+      if(u<uPositions[j]){ hi=uPositions[j]; break; }
+      lo=uPositions[j]; i=float(j);
+    }
+    f=(u-lo)/max(.000001,hi-lo);
+  }
   f = mix(f, smoothstep(0.,1.,f), uStopSoft);
   int i0 = int(i) % uNStops; int i1 = (i0+1) % uNStops;
   vec3 c = mix(uStops[i0], uStops[i1], f);

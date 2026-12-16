@@ -10,6 +10,7 @@
 const STAGE_KEY = 'gradientForms.stage.v1', STAGE_MAX = 20;
 const STAGE_TRANS = ['cut', 'morph'].concat(XF_IDS);
 let STAGE = {slots: []};   // slot: {name, trans: 'cut' | 'morph' | a crossfade kind, dur: seconds, look: {active, layers}, still: data URL or ''}
+let stageLocked = false;
 let stageMode = false;     // G: the number keys and [ ] fire slots instead of presets
 let stageAt = -1;          // the slot last fired (highlighted, and where [ ] step from)
 let stagePending = -1;     // a slot waiting for the loop to end (Wait for the loop)
@@ -31,7 +32,7 @@ function sanitizeSlot(o){
 }
 const sanitizeSlots = list => (Array.isArray(list) ? list : []).map(sanitizeSlot).filter(Boolean).slice(0, STAGE_MAX);
 try{ const o = JSON.parse(localStorage.getItem(STAGE_KEY) || 'null'); if(o) STAGE.slots = sanitizeSlots(o.slots); }catch(e){}
-function saveStage(){ try{ localStorage.setItem(STAGE_KEY, JSON.stringify({slots: STAGE.slots})); return true; }catch(e){ return false; } }
+function saveStage(){ if(SETTINGS.autoProject) scheduleProject(); try{ localStorage.setItem(STAGE_KEY, JSON.stringify({slots: STAGE.slots})); return true; }catch(e){ storageWarning(); return false; } }
 
 // the picture on screen now, as a small still (the canvas keeps its last frame)
 function stageStill(){ try{ return canvas.width && canvas.height ? thumbData(canvas, 0, 0, canvas.width, canvas.height) || '' : ''; }catch(e){ return ''; } }
@@ -146,7 +147,8 @@ document.getElementById('stage').appendChild(stageHint);
 function stageShow(){
   const n = STAGE.slots.length, cur = STAGE.slots[stageAt], wait = STAGE.slots[stagePending];
   stageHint.hidden = !stageMode;
-  if(stageMode) stageHint.innerHTML = `<b>Stage</b> ${n ? (cur ? `${stageAt + 1}/${n} · ${esc(cur.name)}` : `${n} slot${n === 1 ? '' : 's'}`) : 'no slots yet'}${wait ? ` · next: ${stagePending + 1} at the loop` : ''}<span>${K('1')}–${K('0')}${n > 10 ? ` ${K('⇧1')}–${K('⇧0')}` : ''} fire · ${K('[', ']')} step · ${K('G')} exit</span>`;
+  if(wait && typeof prewarmQueue !== 'undefined') prewarmQueue.unshift(...wait.look.layers.map(l=>l.st.scene));
+  if(stageMode) stageHint.innerHTML = `<b>Stage</b> ${n ? (cur ? `${stageAt + 1}/${n} · ${esc(cur.name)}` : `${n} slot${n === 1 ? '' : 's'}`) : 'no slots yet'}${wait ? ` · next: ${stagePending + 1} · ${esc(wait.name)} · ${esc(wait.trans)} <b id="queueStatus"></b>` : ''}<span>${K('1')}–${K('0')}${n > 10 ? ` ${K('⇧1')}–${K('⇧0')}` : ''} fire · ${K('[', ']')} step · ${K('G')} exit</span>`;
   panel.querySelectorAll('.stgSlot').forEach(r => { const i = +r.dataset.i; r.classList.toggle('on', i === stageAt); r.classList.toggle('wait', i === stagePending); });
 }
 
@@ -200,7 +202,7 @@ function buildStageSection(){
   const sec = section('Stage', true), n = STAGE.slots.length;
   const transOpts = s => `<option value="cut" ${s.trans === 'cut' ? 'selected' : ''}>Cut</option><option value="morph" ${s.trans === 'morph' ? 'selected' : ''} title="Between looks of the same single visualizer; otherwise it crossfades">Morph</option>${XF_KINDS.map(([v, t])=>`<option value="${v}" ${s.trans === v ? 'selected' : ''}>${t}</option>`).join('')}`;
   sec.innerHTML = `
-    <div class="btns stgTop"><button id="stgMode" class="${stageMode ? 'on' : ''}" aria-pressed="${stageMode}" title="${stageMode ? 'On: ' : ''}In stage mode the number keys fire slots (Shift for 11–20) and [ ] step through them (G)">Stage mode <kbd>G</kbd></button><button id="stgAdd" ${n >= STAGE_MAX ? `disabled title="${STAGE_MAX} slots at most"` : 'title="Saves the look as it is now, every layer"'}>+ Add current look</button></div>
+    <div class="btns stgTop"><button id="stgMode" class="${stageMode ? 'on' : ''}" aria-pressed="${stageMode}" title="${stageMode ? 'On: ' : ''}In stage mode the number keys fire slots (Shift for 11–20) and [ ] step through them (G)">Stage mode <kbd>G</kbd></button><button id="stgLock" aria-pressed="${stageLocked}">${stageLocked?'Unlock slots':'Lock slots'}</button><button id="stgAdd" ${n >= STAGE_MAX ? `disabled title="${STAGE_MAX} slots at most"` : 'title="Saves the look as it is now, every layer"'}>+ Add current look</button></div>
     <div class="stgList">${STAGE.slots.map((s, i)=>`<div class="stgSlot${i === stageAt ? ' on' : ''}${i === stagePending ? ' wait' : ''}" data-i="${i}">
         <button class="stgFire" draggable="true" title="Fire this slot${stageKeyName(i) ? ` (${stageKeyName(i)} in stage mode)` : ''}. Drag to reorder." aria-label="Fire slot ${i + 1}: ${esc(s.name)}"><span class="stgTh"${s.still ? ` style="background-image:url(${s.still})"` : ''}></span><span class="stgNo">${stageKeyName(i)}</span></button>
         <div class="stgBody">
@@ -214,6 +216,12 @@ function buildStageSection(){
     <div class="hint" id="stgMsg" hidden></div>`;
   sec.insertBefore(sliderRow(['stageQuant', 'Wait for the loop', 0, 1, 1, 0, B], SETTINGS, saveSettings), sec.querySelector('.stgList'));
   const msg = t=>{ const m = sec.querySelector('#stgMsg'); if(m){ m.hidden = !t; m.textContent = t || ''; } };
+  sec.querySelector('#stgLock').onclick=()=>{ stageLocked=!stageLocked; buildPanel(); };
+  if(stageLocked){
+    sec.querySelectorAll('#stgAdd, .stgBody input, .stgBody select, .stgBody button, .stgFiles button:not(#stgSave)').forEach(el=>el.disabled=true);
+    sec.querySelectorAll('.stgFire').forEach(el=>el.draggable=false);
+    sec.addEventListener('drop', e=>{e.stopPropagation(); e.preventDefault();},true);
+  }
   sec.querySelector('#stgMode').onclick = ()=>setStageMode(!stageMode);
   sec.querySelector('#stgAdd').onclick = ()=>{ stageAdd(); buildPanel(); };
   const save = sec.querySelector('#stgSave');

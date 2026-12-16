@@ -88,10 +88,15 @@ function fullscreenPass(P, w, h){
    ph: loop phase; now: seconds (grain only); o.samples: sub-frames; o.shutter: fraction of a frame (0 = no blur);
    o.frame: one frame's length in loop phase (needed for blur). */
 function renderFrame(ph, now, o){
+  if(recording && o.envelopes){
+    const frames=o.envelopes;
+    recording.bands=frames[((Math.floor(now*100+1e-6)%frames.length)+frames.length)%frames.length];
+  }
+  if(recording && o.w && (canvas.width !== o.w || canvas.height !== o.h)) throw new Error('Output size changed during export');
   const n = samplesFor(o && o.samples, o && o.shutter), shutter = (o && o.shutter) || 0;
   if(n <= 1){ JITTER = [0, 0]; OUT_FB = null; draw(ph, now); return; }
   const w = canvas.width, h = canvas.height, A = ensureAcc(w, h);
-  if(!A.sample || !A.acc[0]){ JITTER = [0, 0]; OUT_FB = null; draw(ph, now); return; }   // no offscreen targets: plain frame
+  if(!A.sample || !A.acc[0]){ if(recording) throw new Error("Insufficient GPU memory for sampling. Lower size or disable AA and blur."); JITTER = [0, 0]; OUT_FB = null; draw(ph, now); return; }   // no offscreen targets: plain frame
   if(!accProg) accProg = quadProgram(ACC_FS, ['uPrev', 'uSample', 'uRes', 'uW', 'uLin']);
   if(!resolveProg) resolveProg = quadProgram(RESOLVE_FS, ['uAcc', 'uRes', 'uLin']);
   const pat = samplePattern(n), frame = (o && o.frame) || 0, lin = A.float ? 1 : 0;
@@ -101,7 +106,7 @@ function renderFrame(ph, now, o){
       JITTER = pat[k];
       OUT_FB = A.sample.fb;
       const p = ph + shutterOffset(k, n, shutter)*frame;
-      draw(((p % 1) + 1) % 1, now);
+      draw(o.timeline ? o.sampleAt(shutterOffset(k, n, shutter)) : ((p % 1) + 1) % 1, now);
       const dst = A.acc[1 - cur], prev = A.acc[cur];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb);
       gl.useProgram(accProg.pr);

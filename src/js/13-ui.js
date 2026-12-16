@@ -158,7 +158,7 @@ const gradCss = stops => `linear-gradient(90deg, ${stops.concat(stops[0]).join('
 const ownStops = () => S.pal.mode === 1 ? S.pal.stops.slice() : [0, 1, 2, 3, 4, 5].map(i => rgb2hex(palSample(S.pal, S.g.stopSoft, i/6)));
 function applyGradient(stops){
   cancelMorph();
-  S.pal.mode = 1; S.pal.stops = stops.slice();
+  delete S.pal.positions; S.pal.mode = 1; S.pal.stops = stops.slice();
   buildPanel(); saveHashSoon();
 }
 function saveGradient(){
@@ -254,7 +254,7 @@ function buildPanel(){
       <button id="more" class="icon" aria-haspopup="menu" aria-controls="moreMenu" aria-label="More: reset, copy link, copy JSON, collapse all" title="Reset, copy link, copy JSON, collapse all">⋯</button>
     </div>
     <div id="rndPop" class="pop" role="dialog" aria-label="Randomise options" hidden></div>
-    <div id="moreMenu" class="pop menu" role="menu" hidden><button role="menuitem" id="reset" title="Back to the preset as saved">Reset to preset</button><button role="menuitem" id="share">Copy link</button><button role="menuitem" id="json">Copy JSON</button><button role="menuitem" id="collapse" title="Collapse or expand every section on this tab">Collapse all</button></div>`;
+    <div id="moreMenu" class="pop menu" role="menu" hidden><button role="menuitem" id="reset" title="Back to the preset as saved">Reset to preset</button><button role="menuitem" id="share">Copy look link</button><button role="menuitem" id="json">Copy JSON</button><button role="menuitem" id="collapse" title="Collapse or expand every section on this tab">Collapse all</button></div>`;
   panel.appendChild(head);
   head.querySelector('#rnd').onclick = randomise;
   // the Randomise pop-up: what Randomise keeps (toggles remembered across visits), how far it moves the form, a random palette
@@ -336,10 +336,11 @@ function buildPanel(){
     const wrap = document.createElement('div'); wrap.className='stops';
     S.pal.stops.forEach((h,i)=>{ const inp=document.createElement('input'); inp.type='color'; inp.value=h; inp.oninput=()=>{ S.pal.stops[i]=inp.value; drawStrip(); saveHashSoon(); }; wrap.appendChild(inp); });
     body.appendChild(wrap);
+    stopEditor(body);
     const bt = document.createElement('div'); bt.className='btns';
     bt.innerHTML = `<button id="addS">+ stop</button><button id="remS">− stop</button><button id="revS">Reverse</button><button id="rotS">Rotate</button>`;
-    bt.querySelector('#addS').onclick=()=>{ if(S.pal.stops.length<8){ S.pal.stops.push(rgb2hex(palJS(Math.random()))); buildPanel(); saveHashSoon(); } };
-    bt.querySelector('#remS').onclick=()=>{ if(S.pal.stops.length>2){ S.pal.stops.pop(); buildPanel(); saveHashSoon(); } };
+    bt.querySelector('#addS').onclick=()=>{ if(S.pal.stops.length<8){ delete S.pal.positions; S.pal.stops.push(rgb2hex(palJS(Math.random()))); buildPanel(); saveHashSoon(); } };
+    bt.querySelector('#remS').onclick=()=>{ if(S.pal.stops.length>2){ delete S.pal.positions; S.pal.stops.pop(); buildPanel(); saveHashSoon(); } };
     bt.querySelector('#revS').onclick=()=>{ S.pal.stops.reverse(); buildPanel(); saveHashSoon(); };
     bt.querySelector('#rotS').onclick=()=>{ S.pal.stops.push(S.pal.stops.shift()); buildPanel(); saveHashSoon(); };
     body.appendChild(bt);
@@ -441,6 +442,7 @@ async function openLibraryFile(f){
 // drop a library or look .json anywhere on the page
 window.addEventListener('dragover', e=>{ if(e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
 window.addEventListener('drop', e=>{
+  if(!expEl.hidden){ e.preventDefault(); return; }
   const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if(!f) return;
   e.preventDefault();
@@ -451,6 +453,7 @@ window.addEventListener('drop', e=>{
 function openLibraryText(text){
   let o; try{ o = JSON.parse(text); }catch(e){ return 'That file is not valid JSON.'; }
   if(!o || typeof o !== 'object') return 'That is not a Gradient Forms file.';
+  if(o.kind === 'project') return openProject(o);
   if(o.kind === 'library'){
     const isEntry = e => e && typeof e === 'object' && typeof e.name === 'string';
     const addAll = (dst, src, ok)=>{ let n = 0; const seen = new Set(dst.map(e=>JSON.stringify(e))); for(const e of (Array.isArray(src) ? src : [])){ if(!ok(e)) continue; const k = JSON.stringify(e); if(seen.has(k)) continue; seen.add(k); dst.push(e); n++; } return n; };
@@ -678,7 +681,7 @@ function buildPresetList(){
     ul.appendChild(li); shown++;
   }
   PICK_ORDER().forEach(sc=>{
-    const names = bankList(sc).map(e => e.name), m = visMatch(visQuery, SCENES[sc].name, names);
+    const names = bankList(sc).map(e => e.name), m = visMatch(visQuery, SCENES[sc].name + ' ' + (DISCOVERY[sc] || ''), names);
     if(!m) return;
     const grp = groupOf(sc);
     if(grp !== lastGrp){ const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = groupLabel(grp); ul.appendChild(h); lastGrp = grp; }

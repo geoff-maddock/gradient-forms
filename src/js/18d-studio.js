@@ -1,0 +1,346 @@
+/* Studio controls. Projects contain resolved looks, never device permissions. */
+const studioEl = id=>document.getElementById(id);
+const DISCOVERY = {
+  marbling:'quiet portrait ink organic', gradField:'quiet portrait soft ambient',
+  reactDiff:'organic science cells', slimeMould:'organic science trails',
+  liquidChrome:'metal chrome portrait', sigil:'graphic logo emblem',
+  cutup:'paper collage print', textHalftone:'paper print type',
+  lissajous:'line quiet scope', ferrofluid:'metal organic', spectrum:'audio music',
+  textRing:'type circular', textNeon:'type glow', strobe:'high energy flash'
+};
+function stopEditor(body){
+  const group = document.createElement('details');
+  group.className = 'positions';
+  group.innerHTML = '<summary>Stop positions</summary><p>Drag stops together for a hard edge. The first stays at 0%.</p>';
+  const p = S.pal, pos = p.positions?.slice() || p.stops.map((_,i)=>i/p.stops.length);
+  pos.forEach((v,i)=>{
+    if(!i) return;
+    const row = document.createElement('label');
+    row.innerHTML = '<span></span><input type="range" min="0" max="999"><output></output>';
+    const input = row.querySelector('input'), label = row.querySelector('output');
+    row.firstChild.textContent = i+1;
+    input.setAttribute('aria-label','Position of stop '+(i+1));
+    const refresh = ()=>{ input.value = Math.round(pos[i]*1000); label.value = (pos[i]*100).toFixed(1)+'%'; };
+    refresh();
+    input.oninput = ()=>{
+      cancelMorph();
+      pos[i] = tlClamp(+input.value/1000,pos[i-1],pos[i+1] ?? .999);
+      p.positions = pos.slice(); refresh(); drawStrip(); requestDraw(); saveHashSoon();
+    };
+    group.appendChild(row);
+  });
+  const reset = document.createElement('button');
+  reset.textContent = 'Space evenly';
+  reset.onclick = ()=>{ delete p.positions; buildPanel(); requestDraw(); saveHashSoon(); };
+  group.appendChild(reset); body.appendChild(group);
+}
+function storageWarning(){
+  const msg = studioEl('storageWarning');
+  msg.hidden = false;
+  msg.textContent = 'Local save failed. Download a project to keep your work.';
+}
+function projectData(flush=true){
+  if(flush) flushPendingSave();
+  const flyer = clone(FLYER);
+  for(const k of Object.keys(FLYER_PACK.images)) flyer.images[k] = flyerImageUrl(k) || '';
+  return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), aspect:S.aspect, res:S.res,
+    sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, stage:STAGE.slots, flyer, output:EXP};
+}
+function parseProject(o){
+  const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
+  check(o?.app === 'gradient-forms' && o.kind === 'project' && o.v === 1);
+  check([.5625,.8,1,1.7778].includes(o.aspect) && [0,.5,.75,1,1.5,2].includes(o.res));
+  check(Array.isArray(o.sequence) && Array.isArray(o.timeline?.clips) && Array.isArray(o.stage) && o.flyer);
+  const look = input=>{
+    check(Array.isArray(input?.layers) && input.layers.length);
+    for(const l of input.layers){
+      check(Object.hasOwn(SCENES,l?.st?.scene));
+      const p = l.st.pal;
+      check(Array.isArray(p?.stops) && p.stops.length >= 2 && p.stops.length <= 8 && p.stops.every(h=>typeof h==='string' && /^#[a-f0-9]{3}([a-f0-9]{3})?$/i.test(h)));
+      check(['a','b','c','d'].every(k=>Array.isArray(p[k]) && p[k].length===3 && p[k].every(Number.isFinite)));
+      check(Number.isFinite(l.st.g?.loop) && l.st.g.loop > 0);
+      if(l.st.text) check(typeof l.st.text.str === 'string');
+      check(['c0','c1'].every(k=>typeof l.st.bg?.[k]==='string'));
+      check(!l.st.mo || Array.isArray(l.st.mo.mods));
+    }
+    const layers = layersFromLook(input).map(l=>({...layerProps(l), st:l.st}));
+    return {layers, active:tlClamp(input.active|0,0,layers.length-1)};
+  };
+  const current = look(o.look);
+  const steps = o.sequence.map(s=>({look:look(s.look), name:String(s.name || 'Step'), loops:stepLoops(s), trans:STAGE_TRANS.includes(s.trans)?s.trans:'cut'}));
+  const slots = sanitizeSlots(o.stage), clips = sanitizeClips(o.timeline.clips);
+  check(slots.length === o.stage.length && clips.length === o.timeline.clips.length);
+  for(const item of [...o.stage,...o.timeline.clips]) check(item?.look?.layers?.every(l=>Object.hasOwn(SCENES,l?.st?.scene)));
+  for(const item of [...slots,...clips]) item.look = look(item.look);
+  const output = {};
+  const options = {format:['mp4','webm','gif','png'], fps:[24,25,30,50,60], gifFps:[10,12,15,20,25,30],
+    speed:[.5,.75,1,1.5,2,3,4,6], gifSpeed:[.5,.75,1,1.5,2,3,4,6], repeats:[1,2,3,4,6,8],
+    mbps:[4,8,16,24,40,60], dither:['ordered','diffuse','none'], palette:['global','local'],
+    aa:AA_CHOICES.map(a=>a[0]), blur:BLUR_CHOICES.map(a=>a[0])};
+  for(const [k,values] of Object.entries(options)) if(values.includes(o.output?.[k])) output[k]=o.output[k];
+  for(const k of ['long','gifLong']) if(Number.isInteger(o.output?.[k]) && o.output[k]>=240 && o.output[k]<=3840) output[k]=o.output[k];
+  return {current, steps, slots, clips, lanes:sanitizeLanes(o.timeline.lanes), flyer:parseFlyer(o.flyer), output};
+}
+function openProject(o){
+  if(stageLocked) return 'Unlock Stage slots before replacing the project.';
+  if(!expEl.hidden) return 'Close export to open a project.';
+  let p;
+  try{ p=parseProject(o); }catch(e){ return 'Cannot open project. Check its version, scenes and data.'; }
+  if(!confirm('Replace the current look, timeline, sequence, stage and flyer? Incoming project has '+p.clips.length+' clips, '+p.steps.length+' steps and '+p.slots.length+' slots.')) return 'Open cancelled.';
+  if(overviewOn) setOverview(false);
+  flushPendingSave(); setPlaying(false); cancelXfade(); cancelMorph();
+  tlStop(true); seqPlay=null; stageAt=stagePending=-1; tlSel=null;
+  TL={clips:p.clips, lanes:p.lanes}; tlHead=tlClamp(+o.head||0,0,tlLength());
+  SEQ.steps=p.steps; SEQ.name=seqName(o.sequenceName); STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
+  Object.assign(EXP,p.output);
+  for(const k of Object.keys(GRADE)) GRADE[k]=tlClamp(+o.grade?.[k]||0,0,1);
+  S.aspect=o.aspect; S.res=o.res; aspectSel.value=o.aspect; resSel.value=o.res;
+  CUR_SCENE=-1; phase=0; hist=[]; histIdx=-1;
+  setLayers(layersFromLook(p.current),p.current.active);
+  studioEl('storageWarning').hidden=true;
+  saveStage(); saveTl(); saveSeq(); saveFlyer(); stageShow(); tlRender(); requestDraw();
+  return 'Project opened.';
+}
+studioEl('saveProject').onclick = async ()=>{
+  const data = JSON.stringify(projectData(),(k,v)=>k==='still'?'':v);
+  const res = await saveFile('gradient-forms-project.json',new Blob([data],{type:'application/json'}));
+  studioEl('projectStatus').textContent = res==='saved' ? 'Project downloaded' : 'Project not saved';
+};
+studioEl('openProject').onclick = ()=>studioEl('projectFile').click();
+studioEl('projectFile').onchange = async e=>{
+  const f=e.target.files[0]; e.target.value='';
+  if(!f) return;
+  try{ studioEl('projectStatus').textContent=openProject(JSON.parse(await f.text())); }
+  catch(err){ studioEl('projectStatus').textContent='Could not open file.'; }
+};
+
+function workspace(mode){
+  document.body.dataset.workspace=mode;
+  studioEl('workspace').value=mode;
+  if(mode==='perform') setTab('live');
+  if(mode==='compose') setTab('layers');
+  if(mode==='explore') setTab('look');
+  studioEl('browse').setAttribute('aria-expanded',String(mode==='explore'));
+  document.body.classList.toggle('hideBrowser',mode!=='explore');
+  resize();
+}
+studioEl('workspace').onchange=e=>workspace(e.target.value);
+studioEl('browse').onclick=()=>{
+  const closed=document.body.classList.toggle('hideBrowser');
+  studioEl('browse').setAttribute('aria-expanded',String(!closed)); resize();
+};
+studioEl('guideToggle').onclick=e=>{
+  const on=studioEl('guides').hidden;
+  studioEl('guides').hidden=!on;
+  e.currentTarget.setAttribute('aria-pressed',String(on));
+};
+studioEl('pinFrame').onclick=()=>{
+  const ref=studioEl('reference');
+  ref.width=canvas.width; ref.height=canvas.height;
+  ref.getContext('2d').drawImage(canvas,0,0);
+  studioEl('compareFrame').disabled=false;
+};
+const compareFrame=studioEl('compareFrame');
+compareFrame.onpointerdown=e=>{ compareFrame.setPointerCapture(e.pointerId); studioEl('reference').hidden=false; };
+compareFrame.onkeydown=e=>{ if(e.key===' ' || e.key==='Enter') studioEl('reference').hidden=false; };
+compareFrame.onlostpointercapture=compareFrame.onkeyup=compareFrame.onblur=()=>studioEl('reference').hidden=true;
+studioEl('barsApply').onclick=()=>{
+  const bpm=+studioEl('bpm').value, bars=+studioEl('bars').value, seconds=240*bars/bpm;
+  const [, ,lo,hi]=GLOBAL.find(d=>d[0]==='loop');
+  if(!(bpm>=30 && bpm<=300 && bars>0 && seconds>=lo && seconds<=hi)){
+    alertBox('Choose 30–300 BPM and a loop between '+lo+' and '+hi+' seconds.'); return;
+  }
+  cancelMorph(); LAYERS[0].st.g.loop=seconds; buildPanel(); saveHash(); requestDraw();
+};
+
+function toggleBlackout(){
+  const dark=canvas.style.opacity!=='0';
+  canvas.style.opacity=dark?'0':'1';
+  if(outCtx) outCtx.canvas.style.opacity=canvas.style.opacity;
+  studioEl('blackout')?.setAttribute('aria-pressed',String(dark));
+  document.body.classList.toggle('blackout',dark);
+  requestDraw();
+}
+
+function editClipTiming(c){
+  setPlaying(false);
+  const d=document.createElement('dialog');
+  d.className='timingDialog';
+  d.innerHTML=`<form><h2>Clip timing</h2>
+    <div class="timingFields"><label>Start (s)<input type="number" min="0" step=".01" required value="${c.start}"></label>
+    <label>Duration (s)<input type="number" min=".5" step=".01" required value="${tlTime(c.end-c.start)}"></label>
+    <label>Offset (s)<input type="number" min="0" max="3600" step=".01" required value="${c.off}"></label></div>
+    <h3>Active layer keyframes</h3><p>Time in seconds from the clip start. Each curve leads to the next key. Values hold outside the keys.</p>
+    <div class="keyRows"></div><button type="button" class="addPoint">+ Key at playhead</button>
+    <div class="btns end"><button type="button" class="cancelEdit">Cancel</button><button class="primary">Apply</button></div></form>`;
+  const form=d.querySelector('form'), rows=d.querySelector('.keyRows');
+  function add(k){
+    const row=document.createElement('div');
+    row.innerHTML=`<select aria-label="Property"><option value="opacity">Opacity</option><option value="scale">Scale</option><option value="hue">Palette phase</option></select>
+      <input aria-label="Time" type="number" required step=".01" value="${tlTime(k.t-c.off)}">
+      <input aria-label="Value" type="number" required step=".01" value="${k.v}">
+      <select aria-label="Curve"><option value="linear">Linear</option><option value="smooth">Smooth</option><option value="hold">Hold</option></select>
+      <button type="button" aria-label="Remove key">×</button>`;
+    const [prop,time,value,ease,remove]=row.children;
+    prop.value=k.key; ease.value=k.ease;
+    prop.onchange=()=>{ [value.min,value.max]=keyLimits[prop.value]; };
+    prop.onchange(); remove.onclick=()=>row.remove(); rows.appendChild(row);
+  }
+  for(const k of c.keys||[]) add(k);
+  d.querySelector('.addPoint').onclick=()=>add({t:tlClamp(tlHead,c.start,c.end)-c.start+c.off,key:'opacity',v:1,ease:'smooth'});
+  d.querySelector('.cancelEdit').onclick=()=>d.close();
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const [start,len,off]=[...form.querySelectorAll('.timingFields input')].map(el=>+el.value);
+    if(start+len>TL_LONGEST){ alert('Clip must end within one hour.'); return; }
+    c.start=start; c.end=tlTime(start+len); c.off=off;
+    c.keys=cleanKeys([...rows.children].map(row=>{
+      const [key,time,value,ease]=row.children;
+      return {key:key.value,t:+time.value+off,v:+value.value,ease:ease.value};
+    }));
+    tlSort(); saveTl(); tlSeek(tlClamp(tlHead,c.start,c.end-.01)); tlRender(); d.close();
+  };
+  d.onclose=()=>d.remove(); document.body.appendChild(d); d.showModal();
+}
+
+// Fixed 10 ms windows keep modulation independent of the encoder frame rate.
+async function bakeBands(buffer){
+  const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+  const rate=buffer.sampleRate, pole=f=>1-Math.exp(-2*Math.PI*f/rate);
+  const low=pole(150), mid=pole(2000), high=pole(9000), dc=pole(20);
+  let a=0,b=0,c=0,d=0,last=0,beat=0,hit=-20;
+  const frames=[], peaks=[.025,.025,.025,.025], env=[0,0,0,0];
+  for(let i=0;i<Math.ceil(buffer.length*100/rate);i++){
+    const start=Math.floor(i*rate/100), end=Math.min(buffer.length,Math.floor((i+1)*rate/100));
+    const sum=[0,0,0,0];
+    for(let j=start;j<end;j++){
+      let x=0;
+      for(const channel of channels) x+=channel[j]/channels.length;
+      a+=dc*(x-a); b+=low*(x-b); c+=mid*(x-c); d+=high*(x-d);
+      sum[0]+=(b-a)**2; sum[1]+=(c-b)**2; sum[2]+=(d-c)**2; sum[3]+=x*x;
+    }
+    for(let k=0;k<4;k++){
+      const rms=Math.sqrt(sum[k]/(end-start));
+      peaks[k]=Math.max(.025,rms,peaks[k]*.9975);
+      const target=rms/peaks[k];
+      env[k]+=(target-env[k])*(target>env[k] ? .33 : .058);
+    }
+    beat*=.932;
+    if(env[0]-last>.1 && i-hit>=12){ hit=i; beat=1; }
+    last=env[0];
+    frames.push({aBass:env[0],aMid:env[1],aTreble:env[2],aLevel:env[3],aOnset:beat});
+    if(i%500===0){ await yieldUI(); if(exportJob.cancel) break; }
+  }
+  return frames;
+}
+
+function variationRng(seed){
+  let state=seed>>>0;
+  return ()=>{ state=(Math.imul(1664525,state)+1013904223)>>>0; return state/4294967296; };
+}
+function proofFrames(container){
+  if(!glReady() || recording || overviewOn){ alertBox('Open a single WebGL preview before proofing.'); return; }
+  const w=canvas.width,h=canvas.height,box=flyerBoxes, saved=LAYERS.map(l=>l.st.aspect);
+  container.replaceChildren();
+  try{
+    const ids=scenesInUse().concat(xfScenes(),tlOverScenes());
+    finishProgramsNow(ids);
+    if(ids.some(id=>!progCache[id])) throw new Error('Required shader unavailable');
+    for(const option of aspectSel.options){
+      const ar=+option.value;
+      for(const layer of LAYERS) layer.st.aspect=ar;
+      canvas.width=Math.round(420*Math.min(1,ar)); canvas.height=Math.round(420/Math.max(1,ar));
+      draw(phase,performance.now()/1000);
+      const still=document.createElement('canvas');
+      still.width=canvas.width; still.height=canvas.height;
+      still.getContext('2d').drawImage(canvas,0,0);
+      const item=document.createElement('button');
+      const nearEdge=flyerActive() && flyerBoxes.some(b=>b.x<.05*canvas.width || b.y<.05*canvas.height || b.x+b.w>.95*canvas.width || b.y+b.h>.95*canvas.height);
+      item.append(still,option.textContent+(nearEdge?' · check margins':''));
+      if(nearEdge) item.className='nearEdge';
+      item.onclick=()=>{ aspectSel.value=option.value; aspectSel.onchange(); };
+      container.appendChild(item);
+    }
+  }finally{
+    LAYERS.forEach((l,i)=>l.st.aspect=saved[i]);
+    canvas.width=w; canvas.height=h; flyerBoxes=box; flyerKey=''; requestDraw();
+  }
+}
+studioEl('studioTools').onclick=()=>{
+  const old=studioEl('studioDrawer');
+  if(old){ old.remove(); return; }
+  const drawer=document.createElement('section');
+  drawer.id='studioDrawer';
+  drawer.innerHTML=`<button class="closeTools" aria-label="Close studio tools">×</button>
+    <h2>Output finish</h2><p>Applied below flyer type. Saved in the project.</p>
+    <div class="gradeRows"></div><button class="clearGrade">Reset finish</button>
+    <h2>Preview</h2>
+    <label>Reduce flashes<input class="reduceFlash" type="checkbox" ${SETTINGS.reduceFlash?'checked':''}></label>
+    <p>Mutes Strobe intensity and brightness modulation in preview only. Other scenes may still flash.</p>
+    <h2>Project recovery</h2>
+    <label>Autosave<input class="autosave" type="checkbox" ${SETTINGS.autoProject?'checked':''}></label>
+    <p>Keep one local backup including images. A new save replaces the previous project.</p>
+    <button class="recover">Recover backup</button>
+    <h2>Variations</h2><p>Four takes on the current layer using the same locks.</p>
+    <label>Seed <input type="number" step="1" value="412" class="seed"></label>
+    <div class="btns takes"></div>
+    <h2>Frame proofs</h2><button class="proof">Preview four formats</button>
+    <p>Click a proof to apply its format. Rendering proofs restarts trails.</p><div class="proofs"></div>`;
+  document.body.appendChild(drawer);
+  const q=s=>drawer.querySelector(s);
+  q('.closeTools').onclick=()=>drawer.remove();
+  q('.reduceFlash').onchange=e=>{ SETTINGS.reduceFlash=e.target.checked; saveSettings(); requestDraw(); };
+  q('.autosave').onchange=e=>{ SETTINGS.autoProject=e.target.checked; saveSettings(); scheduleProject(); };
+  q('.recover').onclick=()=>{
+    try{
+      const backup=localStorage.getItem(RECOVERY_KEY);
+      studioEl('projectStatus').textContent=backup ? openProject(JSON.parse(backup)) : 'No local backup yet.';
+    }catch(e){ storageWarning(); }
+  };
+  for(const [key,name] of [['black','Black point'],['shoulder','Highlights'],['dither','Dither']]){
+    const label=document.createElement('label');
+    label.innerHTML=name+' <input type="range" min="0" max="1" step=".01" value="'+GRADE[key]+'">';
+    const input=label.querySelector('input');
+    input.oninput=()=>{ GRADE[key]=+input.value; requestDraw(); };
+    q('.gradeRows').appendChild(label);
+  }
+  q('.clearGrade').onclick=()=>q('.gradeRows').querySelectorAll('input').forEach(i=>{i.value=0;i.oninput();});
+  let source=null, layer=null;
+  for(let i=0;i<4;i++){
+    const button=document.createElement('button');
+    button.textContent='ABCD'[i];
+    button.onclick=()=>{
+      if(recording || LAYERS[ACTIVE].lock) return;
+      flushPendingSave(); cancelMorph();
+      if(layer!==LAYERS[ACTIVE]){ layer=LAYERS[ACTIVE]; source=clone(S); }
+      const st=clone(source);
+      st.aspect=S.aspect; st.res=S.res;
+      randomiseState(st,layer,variationRng(+q('.seed').value+i));
+      clipValues.delete(S); S=layer.st=st; finishMotionFade(); buildPanel(); saveHash(); requestDraw();
+    };
+    q('.takes').appendChild(button);
+  }
+  q('.proof').onclick=()=>proofFrames(q('.proofs'));
+};
+
+// One opt-in local checkpoint. Keep the last good copy if storage is full.
+const RECOVERY_KEY='gradientForms.project.v1';
+let recoveryTimer;
+function scheduleProject(){
+  clearTimeout(recoveryTimer);
+  if(!SETTINGS.autoProject) return;
+  recoveryTimer=setTimeout(()=>{
+    if(recording){ scheduleProject(); return; }
+    try{
+      localStorage.setItem(RECOVERY_KEY,JSON.stringify(projectData(false),(k,v)=>k==='still'?'':v));
+      studioEl('projectStatus').textContent='Backup saved locally';
+    }catch(e){ storageWarning(); }
+  },1200);
+}
+document.addEventListener('input',e=>{
+  if(e.target.closest('#studioDrawer .gradeRows')) scheduleProject();
+});
+document.addEventListener('click',e=>{
+  if(e.target.closest('.clearGrade')) scheduleProject();
+  if(window.innerWidth<=980 && e.target.closest('#presets li[role=button]') && !document.body.classList.contains('hideBrowser')) studioEl('browse').click();
+});

@@ -10,5 +10,8 @@ finishMotionFade();
 aspectSel.value = String(S.aspect); resSel.value = String(S.res);
 buildPresetList(); buildPanel(); resize();
 histRecord();
+if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) setPlaying(false);
+if(window.innerWidth <= 1100) studioEl('browse').click();
+new ResizeObserver(()=>{ if(!recording) resize(); }).observe(studioEl('stage'));
 requestAnimationFrame(tick);
 })();

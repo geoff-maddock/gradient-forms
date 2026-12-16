@@ -43,22 +43,23 @@ function highlightBank(){
 }
 
 /* randomisation within slider ranges */
-const rr = (a,b)=>a+Math.random()*(b-a);
-function randomPalette(st = S){
+const rr = (a,b,rng=Math.random)=>a+rng()*(b-a);
+function randomPalette(st = S, rng = Math.random){
   const P = st.pal;
   if(P.mode===1){
-    const n = 4 + Math.floor(Math.random()*4), base = Math.random();
+    const n = 4 + Math.floor(rng()*4), base = rng();
+    delete P.positions;
     P.stops = Array.from({length:n}, (_,i)=>{
-      const kind = Math.random();
-      if(kind<.15) return rgb2hex([rr(.0,.08),rr(.0,.08),rr(.02,.12)]);
-      if(kind<.27) return rgb2hex([rr(.9,1),rr(.88,1),rr(.9,1)]);
-      const h = (base + i/n + rr(-.08,.08))%1, s = rr(.6,1), l = rr(.45,.62);
+      const kind = rng();
+      if(kind<.15) return rgb2hex([rr(.0,.08,rng),rr(.0,.08,rng),rr(.02,.12,rng)]);
+      if(kind<.27) return rgb2hex([rr(.9,1,rng),rr(.88,1,rng),rr(.9,1,rng)]);
+      const h = (base + i/n + rr(-.08,.08,rng))%1, s = rr(.6,1,rng), l = rr(.45,.62,rng);
       const k = x=>(x + h*12)%12, a = s*Math.min(l,1-l), fn = x=>l - a*Math.max(-1, Math.min(k(x)-3, 9-k(x), 1));
       return rgb2hex([fn(0), fn(8), fn(4)]);
     });
   } else {
-    P.a = [rr(.35,.65),rr(.35,.65),rr(.35,.65)]; P.b = [rr(.3,.55),rr(.3,.55),rr(.3,.55)];
-    P.c = [1,1,1].map(()=>[.5,1,1,1,2][Math.floor(Math.random()*5)]); P.d = [rr(0,1),rr(0,1),rr(0,1)];
+    P.a = [rr(.35,.65,rng),rr(.35,.65,rng),rr(.35,.65,rng)]; P.b = [rr(.3,.55,rng),rr(.3,.55,rng),rr(.3,.55,rng)];
+    P.c = [1,1,1].map(()=>[.5,1,1,1,2][Math.floor(rng()*5)]); P.d = [rr(0,1,rng),rr(0,1,rng),rr(0,1,rng)];
   }
 }
 // What Randomise would change on a state (its layer L, if any): every group that isn't kept (SETTINGS.keep).
@@ -70,29 +71,29 @@ function randomGroups(st, L){
 function anyGroup(d){ return d.form || d.colour || d.motion || d.text; }
 // Randomise one state in place: form (parameters and seed), colour (palette), motion (a different motion set,
 // switched on) and text (font and spacing). Variation scales how far form parameters move from the preset.
-function randomiseState(st, L){
+function randomiseState(st, L, rng = Math.random){
   const d = randomGroups(st, L), sc = SCENES[st.scene];
   if(d.form){
     const bl = bankList(st.scene), ce = bl[Math.max(0, Math.min(bl.length - 1, st.bank|0))];
     const base = ce ? Object.assign(defaultsFor(st.scene), ce.p) : defaultsFor(st.scene), v = Math.max(0, Math.min(1, +SETTINGS.variation));
     for(const [id,,min,max,step,,type] of sc.params){
-      if(type===B){ if(Math.random() < .6*v) st.p[id] = Math.random()<.5?0:1; continue; }
+      if(type===B){ if(rng() < .6*v) st.p[id] = rng()<.5?0:1; continue; }
       // stay near the preset so the result keeps the look, with occasional big jumps
-      const span = (max-min)*(Math.random()<.2 ? v : .36*v);
-      let x = base[id] + rr(-span, span);
+      const span = (max-min)*(rng()<.2 ? v : .36*v);
+      let x = base[id] + rr(-span, span,rng);
       st.p[id] = Math.max(min, Math.min(max, Math.round(x/step)*step));
     }
-    st.g.seed = Math.floor(Math.random()*100);
+    st.g.seed = Math.floor(rng()*100);
   }
-  if(d.colour) randomPalette(st);
+  if(d.colour) randomPalette(st,rng);
   if(d.motion){
     const n = motionList(st.scene).length, cur = st.mo ? st.mo.set|0 : -1;
-    let i = Math.floor(Math.random()*(n - 1)); if(i >= cur) i++;   // a different set
+    let i = Math.floor(rng()*(n - 1)); if(i >= cur) i++;   // a different set
     st.mo = motionFromSet(st.scene, i, true); if(st === S) moFade = null;
   }
   if(d.text){
-    st.text.font = TEXT_FONTS[Math.floor(Math.random()*TEXT_FONTS.length)];
-    st.text.track = Math.round(rr(-.03, .18)*200)/200;
+    st.text.font = TEXT_FONTS[Math.floor(rng()*TEXT_FONTS.length)];
+    st.text.track = Math.round(rr(-.03, .18,rng)*200)/200;
   }
   return anyGroup(d);
 }
@@ -187,6 +188,7 @@ async function decodeHash(h){
 function saveHash(){
   let o = null; try{ o = linkObject(); }catch(e){}
   if(o){ const seq = ++hashSeq; encodeHash(o).then(h=>{ if(seq === hashSeq) try{ history.replaceState(null, '', '#' + h); }catch(e){} }); }
+  if(SETTINGS.autoProject && !histRestoring) scheduleProject();
   histRecord();
   tlEdited();   // while the timeline is on screen, the change goes into the clip on screen (14d-timeline.js)
 }

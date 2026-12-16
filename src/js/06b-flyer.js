@@ -1701,21 +1701,22 @@ const FLYER_LOOKS = [
 const FLYER_SLOT = /^((logo|photo)[0-3]|art)$/;   // art: an illustration for the Illustrated look
 const FLYER_PACK = {images: {}};
 // off until a look is picked on the Flyer tab
-let FLYER = {on:false, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false, energy:1,
-  arrange:'stack', show:{}, moves:{}, opts:{}};   // opts: per look, the viewer's look options ({toon: {monsters: 4}}); arrange: a FLYER_ARRANGE key; show: the viewer's banner / badge / tagline choices over the look's defaults;
+const emptyFlyer = ()=>({on:false, look:0, layout:'signal', fields:Object.assign({}, FLYER_DEFAULT), images:{}, useLogos:true, usePhotos:true, fit:false, energy:1,
+  arrange:'stack', show:{}, moves:{}, opts:{}});
+let FLYER = emptyFlyer();   // opts: per look, the viewer's look options ({toon: {monsters: 4}}); arrange: a FLYER_ARRANGE key; show: the viewer's banner / badge / tagline choices over the look's defaults;
   // moves: per look and frame shape ('signal@tall'), the parts dragged on the preview, as {partKey: [dx, dy]} in fractions of the frame
 function flyerImageUrl(slot){
   const own = FLYER.images[slot];
   const u = typeof own === 'string' ? own : FLYER_PACK.images[slot];
   return u && SAFE_IMAGE.test(u) ? u : null;
 }
-try{
-  const saved = JSON.parse(localStorage.getItem(FLYER_KEY) || 'null');
+function parseFlyer(saved, legacy = false){
+  const FLYER = emptyFlyer();
   if(saved && typeof saved === 'object'){
     FLYER.on = saved.on !== false;
-    if(FLYER_LAYOUTS[saved.layout]) FLYER.layout = saved.layout;
+    if(Object.hasOwn(FLYER_LAYOUTS, saved.layout)) FLYER.layout = saved.layout;
     if(saved.look >= 0 && saved.look < FLYER_LOOKS.length) FLYER.look = saved.look|0;
-    for(const [k] of FLYER_FIELDS){ const v = (saved.fields || {})[k]; if(typeof v === 'string' && !(FLYER_OLD_DEFAULTS[k] || []).includes(v)) FLYER.fields[k] = v; }
+    for(const [k] of FLYER_FIELDS){ const v = (saved.fields || {})[k]; if(typeof v === 'string' && (!legacy || !(FLYER_OLD_DEFAULTS[k] || []).includes(v))) FLYER.fields[k] = v; }
     for(const [k, v] of Object.entries(saved.images || {})) if(FLYER_SLOT.test(k) && typeof v === 'string' && (v === '' || SAFE_IMAGE.test(v))) FLYER.images[k] = v;
     FLYER.useLogos = saved.useLogos !== false; FLYER.usePhotos = saved.usePhotos !== false; FLYER.fit = saved.fit === true;
     if([0, 1, 2].includes(saved.energy)) FLYER.energy = saved.energy;
@@ -1733,5 +1734,7 @@ try{
       if(Object.keys(out).length) FLYER.opts[lay] = out;
     }
   }
-}catch(e){}
-function saveFlyer(){ try{ localStorage.setItem(FLYER_KEY, JSON.stringify(FLYER)); return true; }catch(e){ return false; } }
+  return FLYER;
+}
+try{ FLYER = parseFlyer(JSON.parse(localStorage.getItem(FLYER_KEY) || 'null'), true);}catch(e){}
+function saveFlyer(){ if(SETTINGS.autoProject) scheduleProject(); try{ localStorage.setItem(FLYER_KEY, JSON.stringify(FLYER)); return true; }catch(e){ storageWarning(); return false; } }

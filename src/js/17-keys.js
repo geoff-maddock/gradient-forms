@@ -5,7 +5,7 @@ const SHORTCUTS = [
   ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('/'), 'Search visualizers and presets'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")'], [K('⇧R'), 'Randomise every unlocked layer (lock layers with 🔓)']]],
   ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧6'), 'Motion set 1–6'], [K('{', '}'), 'Previous / next motion set']]],
   ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer']]],
-  ['Stage', [[K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
+  ['Stage', [[K('B'),'Fade to black or restore in Stage / Live'], [K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
   ['Edit', [[K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
   ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video, GIF or PNG frames']]],
   ['Help', [[K('?'), 'Show / hide this list']]],
@@ -14,10 +14,12 @@ const helpEl = document.getElementById('help');
 function buildHelp(){
   helpEl.querySelector('.hgrid').innerHTML = SHORTCUTS.map(([g, items])=>`<section><h3>${esc(g)}</h3>${items.map(([k, d])=>`<div class="hk"><span>${k}</span><span>${esc(d)}</span></div>`).join('')}</section>`).join('');
 }
+let helpReturn;
 function setHelp(v){
-  helpEl.hidden = !v;
+  if(v) helpReturn = document.activeElement;
+  helpEl.hidden = !v; modalFocus(helpEl, v);
   if(v){ buildHelp(); document.getElementById('helpClose').focus(); }
-  else { const b = document.getElementById('helpBtn'); if(b) b.focus(); }
+  else { const b=helpReturn?.isConnected ? helpReturn : document.getElementById('helpBtn'); b?.focus(); }
 }
 document.getElementById('helpBtn').onclick = ()=>setHelp(true);
 document.getElementById('helpClose').onclick = ()=>setHelp(false);
@@ -25,8 +27,9 @@ helpEl.addEventListener('click', e=>{ if(e.target === helpEl) setHelp(false); })
 function alertBox(msg){ errBox.style.display='block'; errBox.textContent=msg; setTimeout(()=>errBox.style.display='none', 4000); }
 
 window.addEventListener('keydown', e=>{
+  if(document.querySelector('dialog[open]')) return;
   if(!helpEl.hidden){ if(e.key === 'Escape' || e.key === '?'){ e.preventDefault(); setHelp(false); } return; }
-  if(!expEl.hidden){ if(e.key==='Escape' && !exportJob) expEl.hidden = true; return; }
+  if(!expEl.hidden){ if(e.key==='Escape' && !exportJob) closeExport(); return; }
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type!=='range' && document.activeElement.type!=='checkbox') return;
   // Space and Enter belong to the focused control (buttons, checkboxes, list items, section headers)
   const ae = document.activeElement;
@@ -42,7 +45,8 @@ window.addEventListener('keydown', e=>{
   }
   if(e.altKey) return;
   if(e.key === '?'){ e.preventDefault(); setHelp(true); return; }
-  if(e.key === '/'){ e.preventDefault(); const b = document.getElementById('visSearch'); if(b && b.offsetParent){ b.focus(); b.select(); } return; }
+  if(e.key === '/'){ e.preventDefault(); const b = document.getElementById('visSearch'); if(b && !b.offsetParent && !liveOn) studioEl('browse').click(); if(b && b.offsetParent){ b.focus(); b.select(); } return; }
+  if(e.key.toLowerCase()==='b' && (stageMode || liveOn) && !e.repeat){ toggleBlackout(); return; }
   if(e.key === 'g' || e.key === 'G'){ setStageMode(!stageMode); return; }
   if(stageMode && !(e.key.startsWith('Arrow') && document.activeElement.type === 'range')){   // a focused slider keeps its arrow keys
     const a = stageKey(e);
