@@ -24,17 +24,17 @@ function labelParts(inside, W, H){
   const N = W*H, lab = new Int32Array(N).fill(-1), parts = [], stack = [], minArea = Math.max(12, N*.0004);
   for(let i = 0; i < N; i++){
     if(!inside[i] || lab[i] >= 0) continue;
-    const id = parts.length; let n = 0, x0 = W, x1 = 0; stack.push(i); lab[i] = id;
+    const id = parts.length; let n = 0, x0 = W, x1 = 0, y0 = H, y1 = 0; stack.push(i); lab[i] = id;
     while(stack.length){
-      const j = stack.pop(), x = j % W; n++; if(x < x0) x0 = x; if(x > x1) x1 = x;
+      const j = stack.pop(), x = j % W, y = (j - x)/W; n++; if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y;
       for(const k of [j - 1, j + 1, j - W, j + W]){ if(k < 0 || k >= N || (k === j - 1 && x === 0) || (k === j + 1 && x === W - 1)) continue; if(inside[k] && lab[k] < 0){ lab[k] = id; stack.push(k); } }
     }
-    parts.push({n, x0, x1});
+    parts.push({n, x0, x1, y0, y1});
   }
   const big = parts.filter(p => p.n >= minArea).sort((a, b)=>(a.x0 + a.x1) - (b.x0 + b.x1));
   const col = new Float32Array(W);
   for(let x = 0; x < W; x++){ let best = 0, bd = 1e9; big.forEach((p, i)=>{ const d = x < p.x0 ? p.x0 - x : x > p.x1 ? x - p.x1 : 0; if(d < bd){ bd = d; best = i; } }); col[x] = best; }
-  return {count: Math.max(1, big.length), col};
+  return {count: Math.max(1, big.length), col, big};
 }
 // a logo or picture as a distance field: the image height is one em (unless very wide); inside is
 // opaque pixels for images with transparency, else bright pixels (dark-on-light is detected from
@@ -59,8 +59,12 @@ function buildImageField(t, img){
   }
   const parts = labelParts(inside, W, H);
   const tex = sdfTexture(inside, x => parts.col[x], W, H, F);
-  return {tex, box:[W/F, H/F], size:[W, H], ink:[dw/F, dh/F], chars: parts.count};
+  const pos = charBuf(); parts.big.forEach((p, i)=>setChar(pos, i, ((p.x0 + p.x1 + 1)/2 - W/2)/F, (H/2 - (p.y0 + p.y1 + 1)/2)/F, (p.x1 - p.x0 + 1)/F, (p.y1 - p.y0 + 1)/F));
+  return {tex, box:[W/F, H/F], size:[W, H], ink:[dw/F, dh/F], chars: parts.count, pos};
 }
+// each letter's (or shape's) centre, width and height in em from the field's centre, for uChars
+const charBuf = () => new Float32Array(TEXT_CHARS*4);
+function setChar(buf, i, x, y, w, h){ if(i < 0 || i >= TEXT_CHARS) return; buf.set([x, y, w, h], i*4); }
 function edt2d(grid, W, H){
   const n = Math.max(W, H), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
   const pass = (len)=>{
@@ -127,10 +131,10 @@ function buildTextField(t, F){
   if(W > 2048 && F > 40) return buildTextField(t, Math.floor(F*2000/W));
   cv.width = W; cv.height = H;
   cx.font = font; cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H); cx.fillStyle = '#fff'; cx.textBaseline = 'middle';
-  const idRow = [];
+  const idRow = [], pos = charBuf();
   layout.forEach((l, li)=>{
     const y = pad + (li + .5)*lineH, x0 = pad + (inkW - l.w)/2;
-    for(const p of l.pos) if(p.id >= 0) cx.fillText(p.ch, x0 + p.x, y);
+    for(const p of l.pos) if(p.id >= 0){ cx.fillText(p.ch, x0 + p.x, y); setChar(pos, p.id, (x0 + p.x + p.w/2 - W/2)/F, (H/2 - y)/F, p.w/F, lineH/F); }
     const row = new Float32Array(W), vis = l.pos.filter(p => p.id >= 0);
     for(let x = 0; x < W; x++){
       let best = 0, bd = 1e9;
@@ -142,7 +146,7 @@ function buildTextField(t, F){
   const px = cx.getImageData(0, 0, W, H).data, N = W*H, inside = new Uint8Array(N);
   for(let i = 0; i < N; i++) inside[i] = px[i*4] > 127 ? 1 : 0;
   const tex = sdfTexture(inside, (x, y)=>idRow[Math.max(0, Math.min(lines.length - 1, Math.floor((y - pad)/lineH)))][x], W, H, F);
-  return {tex, box:[W/F, H/F], size:[W, H], ink:[inkW/F, inkH/F], chars:id};
+  return {tex, box:[W/F, H/F], size:[W, H], ink:[inkW/F, inkH/F], chars:id, pos};
 }
 function getTextField(t){
   const key = textKey(t);
@@ -162,6 +166,7 @@ function bindText(st, loc){
   if(loc.uTextTexSize) gl.uniform2f(loc.uTextTexSize, T.size[0], T.size[1]);
   if(loc.uTextInk) gl.uniform2f(loc.uTextInk, T.ink[0], T.ink[1]);
   if(loc.uCharCount) gl.uniform1f(loc.uCharCount, T.chars);
+  if(loc.uChars) gl.uniform4fv(loc.uChars, T.pos);
   const tx = st.text || TEXT_DEFAULT;
   if(loc.uTextOff) gl.uniform2f(loc.uTextOff, +tx.x || 0, +tx.y || 0);
   const ar = viewW()/viewH();

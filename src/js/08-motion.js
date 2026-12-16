@@ -870,6 +870,38 @@ const MOTION_DEFS = {
     'Strobe flicker | p.flicker swell 1 .6; m.bright kick 16 .2',
     'Kaleido tunnel | m.kal hold 1 6; m.roll ramp 1 6.2832',
   ],
+  textMarquee:[
+    'Pulse rows | p.tsize kick 4 .08; m.bright kick 4 .12',
+    'Tilt sway | p.angle sin 1 .12',
+    'Lean | p.skew sin 2 .3',
+    'Wave in | p.wave swell 1 .5',
+    'Drum roll | p.curve sin 1 .4; m.zoom sin 1 .06',
+    'Colour run | p.rowHue sin 1 .2; m.hue ramp 1 1',
+  ],
+  textTopo:[
+    'Breathing lines | p.spacing sin 2 .15',
+    'Ink swell | p.lineW sin 1 .3',
+    'Tremor | p.warp swell 1 .4; p.warpScale sin 1 .1',
+    'Beat rings | p.glow kick 4 .3; p.lineW kick 4 .2; m.bright kick 4 .1',
+    'Map drift | m.panX sin 1 .05; m.panY sin 1 .04 .25; m.roll sin 1 .05',
+    'Colour tide | p.colorPer sin 1 .15; m.hue ramp 1 1',
+  ],
+  textReveal:[
+    'Soft focus | p.glow sin 2 .3',
+    'Bouncy | p.bounce swell 1 .5',
+    'Travel more | p.dist sin 1 .3',
+    'Beat punch | m.zoom kick 4 .06; m.bright kick 4 .12',
+    'Hand-held | m.panX noise 4 .01; m.panY noise 4 .01; m.roll noise 4 .02',
+    'Colour steps | p.colorStep sin 1 .2; m.hue step 4 .25',
+  ],
+  textDrip:[
+    'Ooze | p.goo sin 2 .3; p.width sin 2 .15',
+    'Long drips | p.len swell 1 .4',
+    'Melt | p.wobble swell 1 .5',
+    'Shine | p.gloss sin 2 .3; p.bevel sin 1 .2',
+    'Heat haze | m.ripple sin 4 .01; m.bulge sin 1 .15',
+    'Heartbeat | m.bright kick 4 .12; m.zoom kick 4 .04',
+  ],
 };
 function parseMotion(str){
   const bar = str.indexOf('|');

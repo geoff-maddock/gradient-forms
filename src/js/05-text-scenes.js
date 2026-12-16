@@ -2,8 +2,10 @@
    Text visualizers. The string is rendered once into a signed distance field
    (R = distance in em, G = letter index) that every text shader samples.
    ========================================================================== */
+const TEXT_CHARS = 48;   // letters whose centres the shaders get (uChars); later letters share the last one's
 const TEXT_LIB = `
 uniform sampler2D uText;
+uniform vec4 uChars[${TEXT_CHARS}];   // each letter's centre (xy, in em, before uTextOff) and its width and line height (zw)
 uniform vec2 uTextBox, uTextTexSize, uTextInk;
 uniform float uTextFit, uCharCount;
 uniform vec2 uTextOff;   // where the writing sits, in letter heights
@@ -406,8 +408,8 @@ PRESETS.push(
 );
 
 /* fonts available to text visualizers (loaded from Google Fonts) */
-const TEXT_FONTS = ['Anton','Archivo Black','Bebas Neue','Bungee','Monoton','Orbitron','Pacifico','Playfair Display','Press Start 2P','Rubik Mono One','Space Grotesk','Major Mono Display','Arial Black'];
-const FONT_WEIGHT = {'Orbitron':'900','Space Grotesk':'700','Playfair Display':'900'};
+const TEXT_FONTS = ['Anton','Archivo Black','Bangers','Bebas Neue','Bungee','Creepster','Luckiest Guy','Monoton','Orbitron','Pacifico','Playfair Display','Press Start 2P','Rubik Mono One','Space Grotesk','Major Mono Display','Unbounded','Arial Black'];
+const FONT_WEIGHT = {'Orbitron':'900','Space Grotesk':'700','Playfair Display':'900','Unbounded':'800'};
 const SAFE_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
 const TEXT_DEFAULT = {str:'TEXT', font:'Anton', track:.02, lineH:1, x:0, y:0, useImage:0, image:'', imgThresh:.5, imgInvert:0};   // image: a downscaled PNG data URL
 
@@ -584,3 +586,264 @@ PRESETS.push(
   TP('Gold coins','wordWarp',{str:'GOLD',font:'Playfair Display'},{depth:.15,maxSpin:1,twist:0,radius:.8,beats:0,accentFrac:.3,fog:.1,streaks:30,breathe:.05},['#1a1206','#5c4314','#d4a017','#fff3b0','#8a6d1e'],{c0:'#0d0a04',c1:'#000000'},{loop:16}),
 );
 
+
+/* Text forms (#232): Type marquee, Topo type, Letter reveal and Drip type. */
+Object.assign(SCENES, {
+textMarquee: {
+  name:'Type marquee', kind:'2d', bg:true, text:true, section:'text',
+  params:[
+    ['tsize','Row height',.05,1,.005,.3], ['rowGap','Row gap',0,1.5,.01,.18], ['wordGap','Gap between words',0,3,.01,.5],
+    ['scroll','Scroll (words / loop)',0,8,1,1,I], ['speedStep','Speed variety (words / loop)',0,4,1,0,I], ['alt','Alternate row directions',0,1,1,1,B],
+    ['fill','Fill: solid · outline · rows · words',0,3,1,2,I], ['lineW','Outline width',.005,.12,.001,.03],
+    ['angle','Angle',-1.6,1.6,.01,0], ['skew','Slant',-1,1,.01,0],
+    ['wave','Wave',0,1,.01,0], ['waveFreq','Wave frequency',.1,4,.01,1], ['waveCycles','Wave cycles / loop',-6,6,1,1,I],
+    ['curve','Cylinder curve',0,1,.01,0],
+    ['rowHue','Colour step per row',0,1,.005,.17], ['wordHue','Colour step per word',0,1,.005,0], ['colorShift','Colour (palette pos)',0,1,.005,0],
+    ['shadow','Drop shadow',0,1,.01,0], ['glow','Glow',0,2,.01,0],
+  ],
+  glsl: `
+// the nearest copy of the text in a row of copies per em apart (and which copy it is)
+float mqSD(vec2 q, float per, out float k){
+  k = floor(q.x/per + .5);
+  float x = q.x - k*per;
+  return min(textSD(vec2(x, q.y)), min(textSD(vec2(x - per, q.y)), textSD(vec2(x + per, q.y))));
+}
+vec3 image(vec2 uv){
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float ar = uRes.x/uRes.y;
+  vec2 p = rot(u_angle)*uv;
+  // wrapped round a drum: squeezed towards the sides, smaller and darker there
+  float u = clamp(p.x/(ar*1.05), -.999, .999), z = sqrt(1. - u*u), persp = mix(1., .55 + .45*z, u_curve);
+  p = vec2(mix(p.x, asin(u)*ar*1.05*.75, u_curve), p.y/persp);
+  float lh = max(uTextInk.y, .1), s = u_tsize/lh;   // one line of the text fills a row
+  vec2 q = p/s;
+  float pitch = lh*(1. + u_rowGap), row = floor(q.y/pitch + .5);
+  q.y -= row*pitch;
+  q.y += sin(p.x*u_waveFreq*3.1416 - T*u_waveCycles + row*1.3)*u_wave*lh*.5;
+  q.x += q.y*u_skew;
+  float per = uTextInk.x + u_wordGap*lh;
+  float dir = u_alt > .5 && mod(row, 2.) > .5 ? -1. : 1.;
+  q.x += (uPhase*(u_scroll + u_speedStep*mod(abs(row), 3.))*dir + hash11(row*.37 + 5.))*per;
+  float k, d = mqSD(q, per, k);
+  float aa = 2./(uRes.y*uZoom*s*persp)*1.2;
+  float outl = u_fill < .5 ? 0. : u_fill < 1.5 ? 1. : u_fill < 2.5 ? mod(row, 2.) : mod(k, 2.);
+  vec3 c = pal(u_colorShift + row*u_rowHue + k*u_wordHue + uPhase*uPalCycles)*mix(1., .3 + .7*z, u_curve);
+  if(u_shadow > 0.){ float ks, ds = mqSD(q + vec2(-.07, .07), per, ks); col = mix(col, col*.12, smoothstep(.05, -.05, ds)*u_shadow*(1. - outl*.6)); }
+  col += c*exp(-max(d, 0.)/.06)*u_glow*.25;
+  float fillM = smoothstep(aa, -aa, d), lineM = 1. - smoothstep(u_lineW*.5 - aa, u_lineW*.5 + aa, abs(d));
+  return mix(col, c, mix(fillM, lineM, outl));
+}`
+},
+textTopo: {
+  name:'Topo type', kind:'2d', bg:true, text:true, section:'text',
+  params:[
+    ['tsize','Text size',.2,2,.01,.7],
+    ['spacing','Line spacing',.01,.3,.001,.05], ['lineW','Line thickness',.03,.9,.01,.22],
+    ['flow','Flow (steps / loop)',-6,6,1,1,I], ['index','Bold line every',0,10,1,5,I],
+    ['reach','Reach',.1,4,.01,1.6], ['fade','Fade with distance',0,1,.01,.7],
+    ['warp','Noise warp',0,.6,.005,.08], ['warpScale','Warp scale',.2,6,.05,1.4], ['warpCycles','Warp drift / loop',0,4,1,1,I],
+    ['style','Style: lines · bands',0,1,1,0,I], ['inside','Letters: solid · lines · empty',0,2,1,0,I], ['edge','Letter outline',0,.1,.001,.012],
+    ['colorPer','Colour step per line',0,.5,.002,.06], ['colorShift','Line colour (palette pos)',0,1,.005,.2], ['fillShift','Letter colour (palette pos)',0,1,.005,0],
+    ['glow','Glow',0,2,.01,.3],
+  ],
+  glsl: `
+vec3 image(vec2 uv){
+  vec3 bgc = background(gl_FragCoord.xy/uRes), col = bgc;
+  float s = uTextFit*u_tsize, aa = pxEm(u_tsize)*1.2;
+  vec2 q = uv/s;
+  float d0 = textSD(q);
+  // the lines wander with looping noise, more the further they are from the letters
+  vec3 cc = vec3(cos(T*u_warpCycles), sin(T*u_warpCycles), 0.)*.8;
+  vec2 w = vec2(vnoise3(vec3(q*u_warpScale, 0.) + cc), vnoise3(vec3(q*u_warpScale, 5.2) + cc)) - .5;
+  float d = textSD(q + w*2.*u_warp*smoothstep(0., .4, d0));
+  if(d0 < 0.) d = d0;
+  // lines move out by whole index groups each loop, so the bold lines and colours meet at the seam
+  float grp = max(u_index, 1.), S = u_flow*grp;
+  float v = d/u_spacing - uPhase*S, n = floor(v + .5), f = fract(v);
+  float bold = u_index > .5 && abs(mod(n, grp)) < .5 ? 2.2 : 1.;
+  float vis = 1. - u_fade*smoothstep(0., u_reach, d);
+  if(d0 < 0. && u_inside > 1.5) vis = 0.;
+  if(u_style < .5){
+    float lw = clamp(u_lineW*bold, 0., 1.)*.5, ld = abs(v - n), fw = max(fwidth(v), 1e-4)*.75;
+    vec3 c = pal(u_colorShift + (n + uPhase*S)*u_colorPer + uPhase*uPalCycles);
+    col = mix(col, c, (1. - smoothstep(lw - fw, lw + fw, ld))*vis);
+  } else {
+    float b = floor(v);
+    vec3 c = pal(u_colorShift + (b + .5 + uPhase*S)*u_colorPer + uPhase*uPalCycles)*(.8 + .25*f);
+    if(u_index > .5 && abs(mod(b, grp)) < .5) c *= .82;
+    col = mix(col, c, vis);
+  }
+  vec3 fc = pal(u_fillShift + uPhase*uPalCycles);
+  if(u_inside < .5) col = mix(col, fc, smoothstep(aa, -aa, d0));
+  col = mix(col, fc, (1. - smoothstep(u_edge*.5 - aa, u_edge*.5 + aa, abs(d0)))*step(.0001, u_edge));
+  col += fc*exp(-abs(d0)/.06)*u_glow*.25;
+  return col;
+}`
+},
+textReveal: {
+  name:'Letter reveal', kind:'2d', bg:true, text:true, section:'text',
+  params:[
+    ['tsize','Text size',.2,2,.01,.8],
+    ['mode','Entrance: rise · drop · pop · spin · slide · type',0,5,1,0,I], ['exit','Exit: reverse · onward',0,1,1,1,I],
+    ['order','Order: left to right · right to left · centre out · random',0,3,1,0,I],
+    ['reveals','Reveals / loop',1,4,1,1,I], ['hold','Hold',0,.9,.01,.4], ['stagger','Stagger',0,.95,.01,.6],
+    ['dist','Travel',0,2,.01,.7], ['bounce','Bounce',0,1,.01,.4],
+    ['fill','Fill: solid · outline',0,1,1,0,I], ['lineW','Outline width',.005,.1,.001,.03], ['cursor','Cursor',0,1,1,0,B],
+    ['colorStep','Colour step per letter',0,1,.005,.08], ['colorShift','Colour (palette pos)',0,1,.005,0], ['glow','Glow',0,2,.01,.3],
+  ],
+  glsl: `
+// when each letter goes: 0 first, 1 last
+float rvRank(float k){
+  float n = max(uCharCount - 1., 1.);
+  if(u_order < .5) return k/n;
+  if(u_order < 1.5) return 1. - k/n;
+  if(u_order < 2.5) return abs(k - n*.5)/max(n*.5, .5);
+  return hash11(k*7.31 + 2.);
+}
+// a letter's progress: -1 waiting to come in, 0 in place, then out to 1 (onward) or back to -1 (reverse)
+float rvState(float k){
+  float t = fract(uPhase*u_reveals), L = max((1. - u_hold)*.5, .02), st = u_stagger, r = rvRank(k), span = max(1. - st, .05);
+  float pin = clamp((t/L - r*st)/span, 0., 1.), pout = clamp(((t - 1. + L)/L - r*st)/span, 0., 1.);
+  return pout > 0. ? (u_exit > .5 ? pout : -pout) : pin - 1.;
+}
+float rvEase(float u){ float c = u_bounce*2.6, v = u - 1.; return 1. + (c + 1.)*v*v*v + c*v*v; }   // ease out, overshooting with Bounce
+vec4 rvChar(float k){ return uChars[int(clamp(k, 0., ${TEXT_CHARS - 1}.))]; }
+void rvLetter(vec2 q, float k, float aa, inout vec3 col){
+  if(k < 0. || k > uCharCount - .5) return;
+  float g = rvState(k), u = 1. - abs(g);
+  if(u <= 0.) return;
+  float sg = g < 0. ? -1. : 1., ue = rvEase(u), m = 1. - ue, a = smoothstep(0., .3, u), sc = 1., ang = 0., sh = 0.;
+  vec4 ch = rvChar(k);
+  vec2 c = ch.xy + uTextOff, off = vec2(0.);
+  if(u_mode < .5) off.y = sg*u_dist*m*ch.w;                       // rise: up from below
+  else if(u_mode < 1.5) off.y = -sg*u_dist*m*ch.w;                // drop: down from above
+  else if(u_mode < 2.5) sc = sg < 0. ? ue : 1. + m*u_dist*1.5;    // pop: grow from nothing (onward: swell away)
+  else if(u_mode < 3.5){ ang = sg*m*3.1416*max(u_dist, .25); sc = ue; }   // spin in
+  else if(u_mode < 4.5){ off.x = -sg*u_dist*m; sh = -sg*m*.6; }   // slide in from the right, leaning into the move
+  else { a = step(.5, u); }                                       // type: each letter appears at once
+  sc = max(sc, .02);
+  vec2 p = q - off - c;
+  p.x -= p.y*sh;
+  vec2 qk = c + rot(-ang)*p/sc;
+  if(abs(textId(qk) - k) > .5) return;
+  float d = textSD(qk)*sc;
+  vec3 lc = pal(u_colorShift + k*u_colorStep + uPhase*uPalCycles);
+  float fillM = smoothstep(aa, -aa, d), lineM = 1. - smoothstep(u_lineW*.5 - aa, u_lineW*.5 + aa, abs(d));
+  col += lc*exp(-max(d, 0.)/.05)*u_glow*.2*a;
+  col = mix(col, lc, (u_fill < .5 ? fillM : lineM)*a);
+}
+vec3 image(vec2 uv){
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float s = uTextFit*u_tsize, aa = pxEm(u_tsize)*1.2;
+  vec2 q = uv/s;
+  float idc = textId(q);
+  for(int j=-2; j<=2; j++) rvLetter(q, idc + float(j), aa, col);
+  if(u_cursor > .5){
+    // the cursor sits after the last letter showing: steady while letters move, blinking when they're still
+    float kc = -1., busy = 0.;
+    for(int i=0; i<${TEXT_CHARS}; i++){
+      float fi = float(i);
+      if(fi > uCharCount - .5) break;
+      float g = abs(rvState(fi));
+      if(g < .5) kc = fi;
+      if(g > .001 && g < .999) busy = 1.;
+    }
+    vec4 ch = rvChar(max(kc, 0.));
+    vec2 cp = vec2(kc < 0. ? ch.x - ch.z*.5 : ch.x + ch.z*.5 + .07, ch.y) + uTextOff;
+    float on = busy > .5 ? 1. : step(.5, fract(fract(uPhase*u_reveals)*6.));
+    vec2 bd = abs(q - cp - vec2(.04, 0.)) - vec2(.04, ch.w*.36);
+    float cd = length(max(bd, 0.)) + min(max(bd.x, bd.y), 0.);
+    col = mix(col, pal(u_colorShift + uPhase*uPalCycles), smoothstep(aa, -aa, cd)*on);
+  }
+  return col;
+}`
+},
+textDrip: {
+  name:'Drip type', kind:'2d', bg:true, text:true, section:'text',
+  params:[
+    ['tsize','Text size',.2,2,.01,.75],
+    ['drips','Drip density',1,14,.1,5], ['chance','Drip chance',0,1,.01,.6], ['len','Drip length',.1,2.5,.01,1], ['width','Drip width',.02,.25,.002,.07],
+    ['cycles','Drip cycles / loop',1,4,1,1,I], ['goo','Gooeyness',0,.25,.002,.07], ['drops','Falling drops',0,1.5,.01,1],
+    ['wobble','Wobble',0,.15,.001,.015], ['wobCycles','Wobble cycles / loop',0,4,1,1,I],
+    ['bevel','Bevel width',.01,.25,.002,.07], ['gloss','Gloss',0,1.5,.01,.8],
+    ['colorY','Colour down the drips',0,2,.01,.6], ['colorShift','Colour (palette pos)',0,1,.005,0],
+  ],
+  glsl: `
+vec3 image(vec2 uv){
+  vec3 col = background(gl_FragCoord.xy/uRes);
+  float s = uTextFit*u_tsize, px = pxEm(u_tsize), aa = px*1.2;
+  vec2 q = uv/s;
+  q.x += sin(q.y*4. + T*u_wobCycles)*u_wobble*.5;
+  q.y += sin(q.x*3. - T*u_wobCycles)*u_wobble;
+  float d = textSD(q), cw = 1./u_drips, ci = floor(q.x/cw);
+  for(int j=-1; j<=1; j++){
+    float id = ci + float(j);
+    if(hash11(id*3.17 + 1.3) > u_chance) continue;
+    float x = (id + .2 + .6*hash11(id*5.1 + 7.))*cw;
+    float ph = fract(uPhase*u_cycles + hash11(id*1.7 + 4.)), len = u_len*(.35 + .65*hash11(id*2.9 + 8.));
+    // grow, let a drop go, pull back up (nothing left at the seam)
+    float L = len*smoothstep(0., .72, ph)*(1. - smoothstep(.74, 1., ph));
+    float w = u_width*(.6 + .8*hash11(id*9.7 + 2.))*smoothstep(0., .15, L/max(len, 1e-3));
+    float fall = ph > .72 ? pow((ph - .72)/.28, 2.)*(1.2 + len) : -1.;
+    // where it hangs: the underside of the lowest ink in its column, marched up from the bottom of the
+    // text's box (the same for every pixel, so drips are never cut off and leave no seams)
+    float top = uTextOff.y + uTextBox.y*.5, yA = uTextOff.y - uTextBox.y*.5;
+    bool found = false;
+    for(int i=0; i<32; i++){
+      float e = textSD(vec2(x, yA));
+      if(e < .003){ found = true; break; }
+      yA += max(e, .008);
+      if(yA > top) break;
+    }
+    if(!found) continue;
+    if(w > 1e-4){
+      vec2 a = vec2(x, yA + w), b = vec2(x, yA - L), pa = q - a, ba = b - a;
+      float h = clamp(dot(pa, ba)/max(dot(ba, ba), 1e-6), 0., 1.);
+      float stem = length(pa - ba*h) - w*mix(.55, .9, h), bead = length(q - b) - w;
+      d = smin(d, min(stem, bead), u_goo + 1e-4);
+    }
+    if(fall >= 0. && u_drops > 0.){
+      float r = u_width*(.6 + .8*hash11(id*9.7 + 2.))*u_drops*(1. - smoothstep(.8, 1., ph));
+      vec2 dq = q - vec2(x, yA - len - fall); dq.y *= .8;
+      d = min(d, length(dq) - r);
+    }
+  }
+  // a glossy bevel from the shape's own slope
+  float fill = smoothstep(aa, -aa, d), hgt = smoothstep(0., -u_bevel, d);
+  vec2 gr = vec2(dFdx(hgt), dFdy(hgt))*u_bevel/max(px, 1e-5);
+  vec3 n = normalize(vec3(-gr*1.5, 1.)), ld = normalize(vec3(-.5, .6, .8));
+  float diff = max(dot(n, ld), 0.), spec = pow(max(dot(reflect(-ld, n), vec3(0., 0., 1.)), 0.), 24.)*u_gloss;
+  vec3 c = pal(u_colorShift + (uTextInk.y*.5 - q.y)/max(uTextInk.y, .1)*u_colorY*.5 + uPhase*uPalCycles);
+  return mix(col, c*(.5 + .55*diff) + vec3(spec), fill);
+}`
+},
+});
+PRESETS.push(
+  TP('Type marquee','textMarquee',{str:'LOOP',font:'Anton'},{},['#f5ff3d','#ff3d6e','#28e0ff','#ffffff'],BG_BLACK),
+  TP('Ticker tape','textMarquee',{str:'BREAKING NEWS',font:'Bebas Neue'},{tsize:.16,rowGap:.5,fill:0,scroll:2,rowHue:.5},['#ff2a2a','#ffffff'],{c0:'#0a0a0a',c1:'#000000'},{stopSoft:0}),
+  TP('Tilted wall','textMarquee',{str:'RAVE',font:'Rubik Mono One'},{tsize:.22,rowGap:.1,angle:-.35,fill:3,rowHue:.12},['#ff2bd6','#ffb347','#2bd2ff','#7a2bff'],BG_BLACK),
+  TP('Drum','textMarquee',{str:'SPIN',font:'Archivo Black'},{tsize:.2,curve:.85,scroll:2,alt:0,rowHue:.25,wordGap:.3},['#c8c0ff','#7a5cff','#ff6a2a'],BG_BLACK),
+  TP('Wave rows','textMarquee',{str:'flow',font:'Pacifico'},{tsize:.25,wave:.35,waveFreq:1.2,fill:0,rowHue:.2,shadow:.6,rowGap:.05},['#ff71ce','#01cdfe','#05ffa1','#b967ff','#fffb96'],{c0:'#fff4e8',c1:'#f6e7ff'}),
+  TP('Speed lines','textMarquee',{str:'FAST',font:'Unbounded'},{tsize:.12,rowGap:.25,skew:-.45,speedStep:2,alt:0,fill:1,lineW:.04,glow:.6},['#39ff14','#0aff9d','#b6ff9a'],{c0:'#02100a',c1:'#000000'}),
+
+  TP('Topo type','textTopo',{str:'TOPO',font:'Archivo Black'},{},['#f4f4f4','#5bc0be','#3a506b','#9bb1ff'],{c0:'#0b132b',c1:'#050814'}),
+  TP('Survey map','textTopo',{str:'MAP',font:'Space Grotesk'},{spacing:.04,warp:.15,warpScale:1,colorPer:0,inside:2,edge:.02,fade:.3,colorShift:0,glow:0},['#6a4a2a','#a0522d','#3a2a1a'],{c0:'#f1e6cf',c1:'#e6d6b5'}),
+  TP('Terraces','textTopo',{str:'ISLE',font:'Rubik Mono One'},{style:1,spacing:.07,colorPer:.08,reach:2.5,fade:.5,warp:.12,fillShift:.95,colorShift:0},['#0a2463','#3e92cc','#a7d7c5','#f4e285','#c96f3b','#ffffff'],{c0:'#06102a',c1:'#000000'}),
+  TP('Sonar','textTopo',{str:'PING',font:'Orbitron'},{spacing:.12,lineW:.12,flow:2,index:0,warp:0,fade:.9,reach:1.2,glow:1,inside:1,colorPer:0},['#39ff14','#0a3d00'],BG_BLACK),
+  TP('Psychedelic','textTopo',{str:'TRIP',font:'Bungee'},{spacing:.035,lineW:.5,colorPer:.06,flow:2,index:0,warp:.25,warpScale:2.2,fade:0,inside:1,edge:0},['#ff2d95','#ffb000','#20e3b2','#2f6bff','#b84dff'],BG_BLACK),
+  TP('Fingerprint','textTopo',{str:'ID',font:'Anton'},{spacing:.025,lineW:.45,index:0,warp:.06,warpScale:4,colorPer:0,fade:.4,reach:2,inside:1,edge:.03,glow:0},['#1a1a1a','#3a3a3a'],{c0:'#f2efe9',c1:'#e8e3da'}),
+
+  TP('Letter reveal','textReveal',{str:'HELLO',font:'Archivo Black'},{},['#ff4f7a','#ffd166','#06d6a0','#118ab2'],{c0:'#0b1020',c1:'#000000'}),
+  TP('Typewriter','textReveal',{str:'hello world',font:'Major Mono Display'},{mode:5,stagger:.9,hold:.35,cursor:1,colorStep:0,glow:.1,exit:0},['#e8e8e8','#39ff14'],{c0:'#101010',c1:'#000000'}),
+  TP('Drop in','textReveal',{str:'BOOM',font:'Bangers'},{mode:1,bounce:.8,dist:1.2,stagger:.5,colorStep:.15,glow:0},['#ffd23a','#ff2a2a','#ff8a1a','#3a5cff'],{c0:'#fff4d6',c1:'#ffe2a8'}),
+  TP('Pop up','textReveal',{str:'POP!',font:'Luckiest Guy'},{mode:2,bounce:.9,order:2,stagger:.55,exit:0,colorStep:.2},['#ff5fa2','#7afcff','#feff9c','#ff9cee'],{c0:'#2a0a40',c1:'#12002a'}),
+  TP('Spin cycle','textReveal',{str:'SPIN',font:'Unbounded'},{mode:3,dist:1,order:3,stagger:.7,bounce:.3,fill:1,lineW:.035,glow:.8},['#29e7ff','#ff3df2'],BG_BLACK),
+  TP('Slide show','textReveal',{str:'NEXT\nUP',font:'Bebas Neue'},{mode:4,dist:1.2,stagger:.4,bounce:.2,colorStep:.05,glow:0},['#f4f4f4','#ff3d6e'],{c0:'#141414',c1:'#000000'}),
+
+  TP('Drip type','textDrip',{str:'DRIP',font:'Anton'},{},['#ff2a6d','#d1f7ff','#05d9e8','#ff2a6d'],{c0:'#1a0a14',c1:'#000000'}),
+  TP('Horror','textDrip',{str:'FEAR',font:'Creepster'},{len:1.4,width:.06,chance:.75,colorY:.2,gloss:1.1},['#b3001b','#5a000c','#ff2a2a'],{c0:'#0a0000',c1:'#000000'}),
+  TP('Slime','textDrip',{str:'GOO',font:'Luckiest Guy'},{width:.11,goo:.14,len:.8,drips:3.5,wobble:.04,gloss:1.2,colorY:.8},['#9dff3a','#2bd94a','#d8ffb0','#1f7a12'],{c0:'#14001a',c1:'#05000a'}),
+  TP('Wet paint','textDrip',{str:'FRESH',font:'Archivo Black'},{width:.05,len:.6,drips:7,chance:.5,goo:.04,gloss:.6,bevel:.04,colorY:.3},['#ff4f00','#ffd000','#00a2ff'],{c0:'#f4efe6',c1:'#e8e0d2'}),
+  TP('Honey','textDrip',{str:'sweet',font:'Pacifico'},{width:.09,goo:.12,len:1.2,drops:1.2,wobble:.02,gloss:1.4,colorY:.5},['#ffb000','#ff7a00','#ffe08a'],{c0:'#2a1400',c1:'#0a0500'}),
+  TP('Melting chrome','textDrip',{str:'MELT',font:'Unbounded'},{width:.07,len:1.6,drips:4,wobble:.06,wobCycles:2,gloss:1.5,bevel:.12,colorY:1.4,cycles:2},['#f4f4f4','#5a6bff','#0a0a0a','#c8c0ff'],BG_BLACK),
+);
