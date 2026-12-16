@@ -8,6 +8,9 @@
    for the session, never saved). Randomise re-rolls every tile by an amount,
    from small nudges to all-new combinations. A tile can be opened, saved as one
    of your scenes, or added to the sequence or the stage.
+   A basis (#229): Overview's other modes offer "Explore combinations from this" on
+   a visualizer or preset; every combination grown from it keeps that preset as its
+   base, untouched, and only the layers over it vary.
    A combination has the sequencer's look shape: {active, layers: [{...layer props, st}]}.
    Everything that rolls dice takes rnd (Math.random by default), so tests can repeat it.
    ========================================================================== */
@@ -61,11 +64,14 @@ function exFresh(pool, used, rnd, not){
   }
   return null;
 }
-// a new combination: a base, one or two layers over it (sometimes words on top), and sometimes an effect last
-function exRandomCombo(rnd = Math.random){
+// a basis: a visualizer and one of its presets ({scene, bank}) that combinations are built on
+const exBaseOk = b => !!b && exOk(b.scene) && !isFx(b.scene) && Number.isInteger(b.bank) && b.bank >= 0 && b.bank < bankList(b.scene).length;
+const exBaseName = b => { const e = bankList(b.scene)[b.bank]; return `${SCENES[b.scene].name} · ${e ? e.name : 'preset ' + (b.bank + 1)}`; };
+// a new combination: a base (the basis, if given), one or two layers over it (sometimes words on top), and sometimes an effect last
+function exRandomCombo(rnd = Math.random, base){
   const forms = exForms(), texts = exTexts(), fxs = exFxList(), used = new Set(), layers = [];
   const add = l => { used.add(exKey(l)); layers.push(l); };
-  const [b, bp] = exFresh(forms, used, rnd);
+  const [b, bp] = exBaseOk(base) ? [base.scene, base.bank] : exFresh(forms, used, rnd);
   add(exLayer(b, bp, BOTTOM));
   const over = 1 + (rnd() < .45 ? 1 : 0);
   for(let k = 0; k < over; k++){
@@ -125,13 +131,15 @@ const exGroups = c => PARAM_GROUPS.filter(g => c.layers.some(l => SCENES[l.st.sc
 /* One variation of c in direction dir; only what the direction names changes:
    layers: one visualizer swapped for another (its layer settings kept); presets: other presets of the same
    visualizers; blends: blend modes and opacities; params: the sliders (optionally one group's); effects: the
-   effect on top added, changed or removed; palette: a new palette on the base, linked across the layers. */
+   effect on top added, changed or removed; palette: a new palette on the base, linked across the layers.
+   opt.keepBase (a generation with a basis): the base layer is never touched, whatever the direction; the palette
+   direction then links the layers over it to the base's own colours in new ways. */
 function exVary(c, dir, rnd = Math.random, opt = {}){
-  const out = clone(c), L = out.layers, used = new Set(L.map(exKey));
-  const nonFx = L.map((l, i) => i).filter(i => !isFx(L[i].st.scene));
+  const out = clone(c), L = out.layers, used = new Set(L.map(exKey)), kb = !!opt.keepBase;
+  const nonFx = L.map((l, i) => i).filter(i => !isFx(L[i].st.scene)), free = nonFx.filter(i => !kb || i > 0);
   const some = (idx, max) => { const a = idx.slice(), n = Math.min(a.length, 1 + Math.floor(rnd()*max)), r = []; while(r.length < n){ r.push(a.splice(Math.floor(rnd()*a.length), 1)[0]); } return r; };
   if(dir === 'layers'){
-    const i = exPick(nonFx, rnd), old = L[i], text = groupOf(old.st.scene) === 'text';
+    const i = exPick(free, rnd), old = L[i], text = groupOf(old.st.scene) === 'text';
     used.delete(exKey(old));
     const f = exFresh(text ? exTexts() : exForms(), used, rnd, old.st.scene);
     if(f){
@@ -140,7 +148,7 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
       L[i] = n;
     }
   } else if(dir === 'presets'){
-    for(const i of some(L.map((l, k) => k), 2)){
+    for(const i of some(L.map((l, k) => k).filter(k => !kb || k > 0), 2)){
       const l = L[i], n = bankList(l.st.scene).length; if(n < 2) continue;
       used.delete(exKey(l));
       let p = l.st.bank|0;
@@ -160,7 +168,7 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
     }
   } else if(dir === 'params'){
     const span = opt.span === undefined ? .3 : +opt.span;
-    const todo = nonFx.concat(L.map((l, i) => i).filter(i => !nonFx.includes(i)));
+    const todo = free.concat(L.map((l, i) => i).filter(i => !nonFx.includes(i)));
     for(let t = 0; t < 4; t++){
       let moved = false;
       for(const i of some(todo, todo.length)) if(exNudge(L[i].st, rnd, opt.group, span)) moved = true;
@@ -176,8 +184,12 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
     }
     out.active = L.length - 1;
   } else if(dir === 'palette'){
-    L[0].st.pal = exPalette(rnd);
-    for(const i of nonFx) if(i > 0){ L[i].palLink = 1 + Math.floor(rnd()*(PAL_LINKS.length - 1)); L[i].palTurn = 0; }
+    if(!kb) L[0].st.pal = exPalette(rnd);
+    for(const i of nonFx) if(i > 0){
+      let k = 1 + Math.floor(rnd()*(PAL_LINKS.length - 1));
+      if(kb && k === L[i].palLink) k = k % (PAL_LINKS.length - 1) + 1;   // the base's colours stay, so the link itself must change
+      L[i].palLink = k; L[i].palTurn = 0;
+    }
   }
   out.active = Math.max(0, Math.min(L.length - 1, out.active));
   return out;
@@ -194,46 +206,55 @@ function exChildren(parent, dir, rnd = Math.random, opt = {}){
 }
 // Randomise by amount: 0 leaves the tile as it is, 1 makes a new combination, in between nudges the sliders by
 // the amount and, the higher it is, the likelier a swapped layer, preset, blend, palette or effect
-function exRandomise(c, amt, rnd = Math.random){
+function exRandomise(c, amt, rnd = Math.random, base){
   const a = Math.max(0, Math.min(1, +amt || 0));
   if(a === 0) return clone(c);
   if(a === 1){
     const s = JSON.stringify(c);
-    let n = exRandomCombo(rnd);
-    for(let t = 0; t < 4 && JSON.stringify(n) === s; t++) n = exRandomCombo(rnd);
+    let n = exRandomCombo(rnd, base);
+    for(let t = 0; t < 4 && JSON.stringify(n) === s; t++) n = exRandomCombo(rnd, base);
     return n;
   }
-  let out = exVary(c, 'params', rnd, {span: .35*a});
-  for(const d of ['presets', 'blends', 'palette', 'layers', 'effects']) if(rnd() < a*.8) out = exVary(out, d, rnd);
+  const keepBase = exBaseOk(base);
+  let out = exVary(c, 'params', rnd, {span: .35*a, keepBase});
+  for(const d of ['presets', 'blends', 'palette', 'layers', 'effects']) if(rnd() < a*.8) out = exVary(out, d, rnd, {keepBase});
   return out;
 }
 
-/* the chain of generations: {tiles, label, from (the tile of the previous generation it grew from, or -1)} */
+/* the chain of generations: {tiles, label, from (the tile of the previous generation it grew from, or -1),
+   base (the basis its combinations are built on, or null; generations grown from it keep it)} */
 const EX = {gens: [], idx: -1, dir: 'layers', group: '', amt: .5};
 const exCur = () => EX.gens[EX.idx] || null;
-function exPush(tiles, label, from){
+function exPush(tiles, label, from, base){
   EX.gens = EX.gens.slice(0, EX.idx + 1);   // exploring from an earlier generation drops the ones after it
-  EX.gens.push({tiles, label, from: from === undefined ? -1 : from});
+  EX.gens.push({tiles, label, from: from === undefined ? -1 : from, base: exBaseOk(base) ? {scene: base.scene, bank: base.bank} : null});
   if(EX.gens.length > EX_GENS_MAX) EX.gens.splice(0, EX.gens.length - EX_GENS_MAX);
   EX.idx = EX.gens.length - 1;
   return exCur();
 }
-function exStart(rnd = Math.random){
-  if(!exCur()) exPush(Array.from({length: EX_N}, () => exRandomCombo(rnd)), 'Start');
+const exSet = (rnd, base) => Array.from({length: EX_N}, () => exRandomCombo(rnd, base));
+function exStart(rnd = Math.random, base){
+  if(!exCur()) exPush(exSet(rnd, base), 'Start', -1, base);
   return exCur();
+}
+// a new generation built on a basis (from a visualizer or preset tile), or with none (any visualizer); Back returns
+function exBased(base, rnd = Math.random){
+  if(base && !exBaseOk(base)) return null;
+  return exPush(exSet(rnd, base), base ? 'On ' + (bankList(base.scene)[base.bank] || {}).name : 'Any base', -1, base);
 }
 const exDirLabel = d => (EX_DIRS.find(x => x[0] === d) || ['', d])[1];
 function exExplore(i, rnd = Math.random){
   const g = exCur(), c = g && g.tiles[i]; if(!c) return null;
   const opt = EX.dir === 'params' && EX.group ? {group: EX.group} : {};
-  return exPush(exChildren(c, EX.dir, rnd, opt), exDirLabel(EX.dir) + (opt.group ? ': ' + opt.group : ''), i);
+  if(g.base) opt.keepBase = true;
+  return exPush(exChildren(c, EX.dir, rnd, opt), exDirLabel(EX.dir) + (opt.group ? ': ' + opt.group : ''), i, g.base);
 }
 function exShuffle(rnd = Math.random){
   const g = exCur(), a = Math.max(0, Math.min(1, +EX.amt || 0)); if(!g || !a) return null;
-  return exPush(g.tiles.map(t => exRandomise(t, a, rnd)), a === 1 ? 'New set' : `Randomised ${Math.round(a*100)}%`);
+  return exPush(g.tiles.map(t => exRandomise(t, a, rnd, g.base)), a === 1 ? 'New set' : `Randomised ${Math.round(a*100)}%`, -1, g.base);
 }
-// Start over: drop the whole chain and begin again from a new set of combinations
-function exRestart(rnd = Math.random){ EX.idx = -1; return exStart(rnd); }   // (the new set, pushed before generation 1, drops the rest)
+// Start over: drop the whole chain and begin again from a new set of combinations (on the same basis, if there is one)
+function exRestart(rnd = Math.random){ const g = exCur(), b = g && g.base; EX.idx = -1; return exStart(rnd, b); }   // (the new set, pushed before generation 1, drops the rest)
 function exBack(){ if(EX.idx <= 0) return false; EX.idx--; return true; }
 function exJump(k){ if(!(k >= 0 && k < EX.gens.length) || k === EX.idx) return false; EX.idx = k; return true; }
 
@@ -297,11 +318,19 @@ function exCrumbs(){
   box.querySelectorAll('[data-g]').forEach(b => b.onclick = ()=>{ if(exJump(+b.dataset.g)) exRefresh(); });
   exBar.querySelector('#exBack').disabled = EX.idx <= 0;
   const rs = exBar.querySelector('#exRestart'); if(rs){ rs.dataset.armed = ''; rs.classList.remove('danger'); rs.textContent = 'Start over'; }
+  // the basis this generation is built on, with × to go back to any base (a new generation, so Back returns)
+  const bs = exBar.querySelector('#exBase'), g = exCur(), b = g && g.base;
+  if(bs){
+    bs.hidden = !b;
+    bs.innerHTML = b ? `Based on <b>${esc(exBaseName(b))}</b> <button data-a="any" title="Explore with any visualizer as the base" aria-label="Stop basing combinations on ${esc(exBaseName(b))}">×</button>` : '';
+    if(b) bs.querySelector('button').onclick = ()=>{ if(exBased(null)){ exRefresh(); exMsg('Combinations on any base again.'); } };
+  }
 }
 function buildExBar(){
   exBar.innerHTML = `<button id="exBack" title="The previous generation">← Back</button>
     <button id="exRestart" title="Drop this chain and start again from a new set of combinations">Start over</button>
     <span id="exCrumbs" class="exCrumbs"></span>
+    <span id="exBase" class="exBase" hidden></span>
     <label class="exDir">Click a tile to vary its <select id="exDir" aria-label="What varies when you explore from a tile">${EX_DIRS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
     <select id="exGroup" aria-label="Which sliders vary" hidden><option value="">All sliders</option>${PARAM_GROUPS.map(g => `<option>${esc(g)}</option>`).join('')}</select>
     <button id="exRnd" title="Re-roll every tile by the amount">Randomise</button>
@@ -359,9 +388,29 @@ function exSyncTiles(rects){
     }
   });
 }
+// Overview's other modes: a visualizer or preset tile offers "Explore combinations" built on it; the rest of the
+// tile opens it, as before (these boxes sit over the tiles, so they pass that click on)
+function exSyncBases(rects){
+  const key = 'base|' + ovMode + '|' + rects.map(t => [t.x, t.y, t.w, t.h].map(Math.round).join(',') + (t.base ? ':' + t.base.scene + '.' + t.base.bank : '')).join(';');
+  if(key === exLayoutKey) return;
+  exLayoutKey = key;
+  exTilesEl.innerHTML = rects.map((t, i) => `<div class="exTile pick" data-i="${i}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px">${exBaseOk(t.base)
+    ? `<div class="exActs"><button data-a="from" title="Explore combinations built on ${esc(exBaseName(t.base))}">Explore combinations</button></div>` : ''}</div>`).join('');
+  exTilesEl.querySelectorAll('.exTile').forEach(el => {
+    const t = rects[+el.dataset.i];
+    el.onclick = e => { if(e.target.closest('[data-a="from"]')) exFromBase(t.base); else if(t.pick){ setOverview(false); t.pick(); } };
+  });
+}
+// switch Overview to Explore, on a new generation built on this visualizer and preset
+function exFromBase(base){
+  if(!exBased(base)) return false;
+  ovMode = 'explore'; SETTINGS.ovMode = ovMode; saveSettings();
+  syncOverviewBar(); exRefresh(); exMsg(`Exploring combinations built on ${exBaseName(base)}.`);
+  return true;
+}
 function syncExplore(){
   const on = overviewOn && ovMode === 'explore';
-  exBar.hidden = !on; exTilesEl.hidden = !on;
+  exBar.hidden = !on; exTilesEl.hidden = !overviewOn;
+  exTilesEl.innerHTML = ''; exLayoutKey = ''; exSaving = -1;   // the boxes are laid again for the mode on the next frame
   if(on){ if(!exBar.firstChild) buildExBar(); exStart(); exCrumbs(); }
-  else { exTilesEl.innerHTML = ''; exLayoutKey = ''; exSaving = -1; }
 }

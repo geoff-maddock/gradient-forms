@@ -6204,7 +6204,7 @@ section('explore combinations (#229)');
     script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
     script.slice(script.indexOf("const STAGE_KEY"), script.indexOf('// the picture on screen now')) +
     script.slice(script.indexOf('const EX_N'), script.indexOf('/* drawing: each tile')) +
-    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
+    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
   const X = c.X, J = JSON.stringify;
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
   const r = rng(229);
@@ -6346,6 +6346,42 @@ section('explore combinations (#229)');
     ok(g.tiles.every(t => !oldS.includes(J(t))) && !X.exBack(), 'the new set is new, with nothing to go back to');
     ok(X.EX.dir === 'layers' && Math.abs(X.EX.amt - .35) < 1e-9, 'Start over keeps the direction and amount you chose');
     ok(X.exRestart(r) !== g && X.EX.gens.length === 1, 'starting over again deals another set'); }
+  // a basis: combinations built on one visualizer and preset
+  { const base = {scene: 'flower', bank: 2}, pname = X.bankList('flower')[2].name;
+    ok(X.exBaseOk(base) && X.exBaseOk({scene: 'petalVortex', bank: 0}) && X.exBaseOk({scene: 'textNeon', bank: 1}), 'a visualizer and one of its presets can be a basis');
+    ok(![null, {scene: 'reactDiff', bank: 0}, {scene: 'cutout', bank: 0}, {scene: 'fxKaleido', bank: 0}, {scene: 'flower', bank: 6}, {scene: 'flower', bank: -1}, {scene: 'flower', bank: 1.5}, {scene: 'nothing', bank: 0}, {scene: 'flower'}].some(X.exBaseOk), 'but not a simulation, a picture, an effect or a preset that is not there');
+    ok(X.exBaseName(base) === 'Flower · ' + pname, 'a basis is named by visualizer and preset');
+    const on = Array.from({length: 120}, () => X.exRandomCombo(r, base)), b0 = J(on[0].layers[0]);
+    ok(on.every(X.exValid) && on.every(k => J(k.layers[0]) === b0) && on[0].layers[0].st.scene === 'flower' && on[0].layers[0].st.bank === 2, 'every combination on a basis has that preset as its untouched base');
+    ok(new Set(on.map(k => J(k.layers.slice(1)))).size > 100 && on.every(k => k.layers.slice(1).every(l => l.st.scene !== 'flower' || l.st.bank !== 2)), 'the layers over it still vary, and never repeat the base');
+    ok(X.exRandomCombo(r, {scene: 'reactDiff', bank: 0}).layers[0].st.scene !== 'reactDiff', 'a basis that cannot be used is ignored');
+    let kept = 1, changed = {};
+    for(const k of on.slice(0, 80)) for(const [d] of X.EX_DIRS){
+      const v = X.exVary(k, d, r, {keepBase: true});
+      if(!X.exValid(v) || J(v.layers[0]) !== b0) kept = 0;
+      if(J(v) !== J(k)) changed[d] = (changed[d] || 0) + 1;
+    }
+    ok(kept, 'with a basis, no direction touches the base');
+    ok(X.EX_DIRS.every(([d]) => changed[d] >= 72), 'and every direction still finds something to change: ' + J(changed));
+    ok(on.slice(0, 80).every(k0 => { const k = X.exVary(k0, 'palette', r, {keepBase: true}), v = X.exVary(k, 'palette', r, {keepBase: true}); return J(v.layers[0]) === b0 && v.layers.every((l, i) => i === 0 || X.isFx(l.st.scene) || l.palLink !== k.layers[i].palLink); }), 'Palette on a basis keeps its colours and links every layer over it in a new way');
+    ok(on.slice(0, 80).every(k => { const v = X.exVary(k, 'params', r, {keepBase: true, group: 'Shape'}); return J(v.layers[0]) === b0; }), 'a slider group never reaches the base either');
+    ok(on.slice(0, 60).every(k => [.1, .6, .95, 1].every(a => { const v = X.exRandomise(k, a, r, base); return X.exValid(v) && J(v.layers[0]) === b0; })), 'Randomise at any amount keeps the basis');
+    ok(on.slice(0, 60).filter(k => J(X.exRandomise(k, .95, r).layers[0]) !== b0).length > 20, 'without one, Randomise may change the base');
+    // the chain
+    X.EX.gens = []; X.EX.idx = -1; X.EX.amt = .5; X.EX.dir = 'layers'; X.EX.group = '';
+    const free = X.exStart(r), gb = X.exBased(base, r);
+    ok(gb && X.EX.gens.length === 2 && J(gb.base) === J(base) && gb.base !== base && gb.label === 'On ' + pname && gb.from === -1 && gb.tiles.length === X.EX_N && gb.tiles.every(k => J(k.layers[0]) === b0), 'Explore combinations on a preset: a new generation built on it');
+    ok(free.base === null && X.exBack() && X.exCur() === free && X.exJump(1), 'Back returns to what you were exploring before');
+    const ge = X.exExplore(4, r);
+    ok(J(ge.base) === J(base) && ge.tiles.every(k => J(k.layers[0]) === b0) && J(ge.tiles[0]) === J(gb.tiles[4]), 'exploring from it keeps the basis');
+    X.EX.amt = 1; const gs = X.exShuffle(r);
+    ok(J(gs.base) === J(base) && gs.tiles.every(k => J(k.layers[0]) === b0 && X.exValid(k)) && gs.tiles.every((k, i) => J(k) !== J(ge.tiles[i])), 'Randomise keeps it, even at 1');
+    const gr = X.exRestart(r);
+    ok(J(gr.base) === J(base) && X.EX.gens.length === 1 && gr.tiles.every(k => J(k.layers[0]) === b0), 'Start over keeps the basis');
+    const ga = X.exBased(null, r);
+    ok(ga && ga.base === null && ga.label === 'Any base' && X.EX.gens.length === 2 && ga.tiles.filter(k => J(k.layers[0]) === b0).length < 2, '× goes back to any base, as a new generation');
+    ok(X.exBased({scene: 'reactDiff', bank: 0}, r) === null && X.EX.gens.length === 2, 'a basis that cannot be used adds nothing');
+    ok(X.exExplore(0, r).base === null, 'and exploring from there has no basis'); }
   // saving as a scene
   const n0 = X.USER_SCN.length, sv = X.exSave(two, '  My   combo ');
   const e = X.USER_SCN[n0];
@@ -6368,6 +6404,10 @@ section('explore combinations (#229)');
   ok(/programState/.test(fnSource('exDrawTile')) && /drawPending = true/.test(fnSource('exDrawTile')), 'a tile waits for its shaders');
   ok(/\['presets', 'explore'\]\.includes\(SETTINGS\.ovMode\)/.test(script) && /data-m="explore"/.test(html) && /id="exBar"/.test(html) && /id="exTiles"/.test(html), 'Overview has the Explore combinations mode, remembered like the others');
   ok(/if\(ovMode === 'explore'\) return;/.test(script), 'clicking between tiles in Explore does nothing');
+  ok(/base: \{scene: sc, bank: i\}/.test(fnSource('overviewEntries')) && /base: \{scene: sc, bank: 0\}/.test(fnSource('overviewEntries')) && /pick: t\.pick, base: t\.base/.test(fnSource('drawOverview')), 'preset and visualizer tiles carry what they would base combinations on');
+  ok(/if\(ex\) exSyncTiles\(ovTiles\); else exSyncBases\(ovTiles\);/.test(fnSource('drawOverview')) && /exBaseOk\(t\.base\)/.test(fnSource('exSyncBases')) && /exFromBase\(t\.base\); else if\(t\.pick\)\{ setOverview\(false\); t\.pick\(\); \}/.test(fnSource('exSyncBases')), 'their Explore combinations button starts from them; the rest of the tile opens them as before');
+  ok(/if\(!exBased\(base\)\) return false;\s*ovMode = 'explore'; SETTINGS\.ovMode = ovMode; saveSettings\(\);/.test(fnSource('exFromBase')), 'and switches Overview to Explore');
+  ok(/exBased\(null\)/.test(fnSource('exCrumbs')) && /bs\.hidden = !b;/.test(fnSource('exCrumbs')), 'the bar shows the basis, with × for any base');
   ok(/id="exRestart"/.test(fnSource('buildExBar')) && /if\(EX\.gens\.length > 1\) confirmDelete\(rs, go, 'Start over\?'\); else go\(\);/.test(fnSource('buildExBar')), 'Start over asks first when there is a chain to lose');
 }
 

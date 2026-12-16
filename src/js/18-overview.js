@@ -14,10 +14,10 @@ function overviewEntries(){
       const st = ovStates[key] || (ovStates[key] = stateFromEntry(e, i));
       st.mo = mo ? JSON.parse(JSON.stringify(mo)) : null;   // your current motion, so the presets compare like for like
       if(st.text && str) st.text.str = str;                  // and your words, on text visualizers
-      return {scene: sc, st, label: e.name, current: i === (S.bank|0), pick: ()=>loadBank(i, {instant:true}), key: mo ? null : presetThumbKey(sc, i, e)};
+      return {scene: sc, st, label: e.name, current: i === (S.bank|0), pick: ()=>loadBank(i, {instant:true}), base: {scene: sc, bank: i}, key: mo ? null : presetThumbKey(sc, i, e)};
     });
   }
-  return PICK_ORDER().map(sc=>({scene: sc, st: ovStates[sc] || (ovStates[sc] = stateFromEntry(BANKS[sc][0], 0)), label: SCENES[sc].name, current: !!S && S.scene === sc, pick: ()=>selectVisualizer(sc)}));
+  return PICK_ORDER().map(sc=>({scene: sc, st: ovStates[sc] || (ovStates[sc] = stateFromEntry(BANKS[sc][0], 0)), label: SCENES[sc].name, current: !!S && S.scene === sc, pick: ()=>selectVisualizer(sc), base: {scene: sc, bank: 0}}));
 }
 // Tiles render at one pixel per CSS pixel into the bottom-left corner of the main canvas, which
 // is never resized here (resizing reallocated and cleared it twice a frame), then get copied out.
@@ -43,7 +43,7 @@ function drawOverview(ph, now){
   try{
     entries.forEach((t, i)=>{
       const x = ox + (i%cols)*tw + gap/2, y = oy + Math.floor(i/cols)*th + gap/2;
-      ovTiles.push({x:x/dpr, y:y/dpr, w:w/dpr, h:h/dpr, pick: t.pick});
+      ovTiles.push({x:x/dpr, y:y/dpr, w:w/dpr, h:h/dpr, pick: t.pick, base: t.base});
       if(t.look){ if(exDrawTile(t.look, ph, now)){ octx.drawImage(canvas, 0, canvas.height - rh, rw, rh, x, y, w, h); ovLabel(t, x, y, w, h, dpr); } return; }
       if(programState(t.scene) !== 'ready'){ if(!progFailed[t.scene]) drawPending = true; return; }   // compiling in the background
       t.st.aspect = S.aspect; simWaiting = false;
@@ -56,7 +56,7 @@ function drawOverview(ph, now){
       ovLabel(t, x, y, w, h, dpr);
     });
   } finally { VIEW = null; }
-  if(ex) exSyncTiles(ovTiles);
+  if(ex) exSyncTiles(ovTiles); else exSyncBases(ovTiles);   // Explore's boxes, or the other modes' "Explore combinations"
 }
 // a tile's name in its corner (cut short to fit), and a ring round the current one
 function ovLabel(t, x, y, w, h, dpr){
