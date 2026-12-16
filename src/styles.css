@@ -325,7 +325,7 @@
   .pop{position:absolute;left:14px;right:14px;z-index:6;background:#1a1d24;border:1px solid #3a4050;border-radius:8px;padding:10px 12px;box-shadow:0 12px 32px rgba(0,0,0,.55)}
   .pop[hidden]{display:none}
   .pop .btns{margin:8px 0 0}
-  .pop.menu{left:auto;width:180px;padding:4px;display:flex;flex-direction:column}
+  .pop.menu:not([hidden]){left:auto;width:180px;padding:4px;display:flex;flex-direction:column}
   .pop.menu button{border:0;background:none;text-align:left;padding:7px 10px}
   .pop.menu button:hover,.pop.menu button:focus-visible{background:#262a35}
   .keepRow .seg{margin:2px 0}
