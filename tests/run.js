@@ -6204,7 +6204,7 @@ section('explore combinations (#229)');
     script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
     script.slice(script.indexOf("const STAGE_KEY"), script.indexOf('// the picture on screen now')) +
     script.slice(script.indexOf('const EX_N'), script.indexOf('/* drawing: each tile')) +
-    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
+    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exLookOk, exFromLook, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
   const X = c.X, J = JSON.stringify;
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
   const r = rng(229);
@@ -6382,6 +6382,32 @@ section('explore combinations (#229)');
     ok(ga && ga.base === null && ga.label === 'Any base' && X.EX.gens.length === 2 && ga.tiles.filter(k => J(k.layers[0]) === b0).length < 2, '× goes back to any base, as a new generation');
     ok(X.exBased({scene: 'reactDiff', bank: 0}, r) === null && X.EX.gens.length === 2, 'a basis that cannot be used adds nothing');
     ok(X.exExplore(0, r).base === null, 'and exploring from there has no basis'); }
+  // exploring from a look of yours (the Layers tab)
+  { X.EX.gens = []; X.EX.idx = -1; X.EX.dir = 'blends'; X.EX.group = '';
+    const prev = X.exStart(r), mine = JSON.parse(J(withFx)); mine.active = 9;
+    ok(X.exLookOk(mine) && !X.exLookOk(null) && !X.exLookOk({layers: []}) && !X.exLookOk({layers: [{st: {scene: 'reactDiff'}}]}) && !X.exLookOk({layers: [mine.layers[0], {st: {scene: 'strobe'}}]}) && !X.exLookOk({layers: [{st: {scene: 'nothing'}}]}), 'Explore starts from any look but simulations, Strobe or visualizers this version lacks');
+    const g = X.exFromLook(mine, r), want = J(Object.assign({}, mine, {active: 2}));
+    ok(g && X.EX.gens.length === 2 && X.exCur() === g && g.parent === true && g.from === -1 && g.base === null && g.label === 'Your look: Blends', 'layers grow a generation from your look, named for the direction');
+    ok(J(g.tiles[0]) === want && g.tiles[0] !== mine && new Set(g.tiles.map(J)).size === X.EX_N && g.tiles.slice(1).every(t => t.layers.every((l, i) => J(l.st) === J(mine.layers[i].st))), 'its first tile is your look as it is; the rest vary it in that direction');
+    ok(mine.active === 9, 'your look itself is left as it was');
+    ok(X.exBack() && X.exCur() === prev && prev.parent === false, 'Back returns to what you were exploring');
+    X.exJump(1);
+    const big = JSON.parse(J(mine)); big.layers.push(JSON.parse(J(two.layers[1])), JSON.parse(J(withFx.layers[2])));
+    X.EX.dir = 'layers'; const gb = X.exFromLook(big, r);
+    ok(gb && gb.tiles.length === X.EX_N && gb.tiles.every(t => t.layers.length === 5) && new Set(gb.tiles.map(J)).size === X.EX_N, 'even a look outside the rules for new combinations (five layers, two effects) can be explored');
+    // a single visualizer becomes the basis, as it is
+    const st = JSON.parse(J(two.layers[0].st)); st.p[Object.keys(st.p)[0]] += 0; st.g.seed = 77; st.aspect = 1; st.res = 2;
+    const gs = X.exFromLook({active: 0, layers: [{st}]}, r);
+    const sb = J(Object.assign({}, st, {aspect: undefined, res: undefined}));
+    ok(gs && gs.base && gs.base.st && gs.base.scene === st.scene && gs.label === 'On your look' && X.exBaseName(gs.base) === X.SCENES[st.scene].name + ' · your look', 'a single visualizer becomes the basis, named as your look');
+    ok(gs.tiles.every(t => X.exValid(t) && J(t.layers[0].st) === sb && t.layers[0].blend === 0), 'every combination keeps it exactly as it is now (no frame shape)');
+    st.g.seed = 3; ok(gs.base.st.g.seed === 77 && gs.tiles[0].layers[0].st.g.seed === 77, 'the basis is a copy');
+    X.EX.amt = 1; const gss = X.exShuffle(r), ge = X.exExplore(1, r), gr = X.exRestart(r);
+    ok([gss, ge, gr].every(q => q.base && q.base.st && q.tiles.every(t => J(t.layers[0].st) === sb)), 'Randomise, exploring and Start over keep it');
+    ok(X.exFromLook({active: 0, layers: [{st: JSON.parse(J(withFx.layers[2].st))}]}, r) === null && X.exFromLook({layers: [{st: {scene: 'slimeMould'}}]}, r) === null && X.EX.gens.length === 1, 'an effect alone or a simulation adds nothing');
+    ok(X.exFromLook({active: 1, layers: [JSON.parse(J(two.layers[0])), {blend: 2, opacity: 1, st: {scene: 'reactDiff'}}]}, r) === null && X.EX.gens.length === 1, 'nor do layers with a simulation among them');
+    { const own = {scene: 'flower', bank: 1, st: JSON.parse(J(two.layers[0].st))}; own.scene = own.st.scene; const gq = X.exBased(own, r); own.st.g.seed = -5; ok(gq.base.st.g.seed !== -5 && gq.base !== own, 'a generation keeps its own copy of the basis'); X.exBack(); }
+    ok(!X.exBaseOk({scene: 'flower', bank: 0, st: {scene: 'maw'}}) && !X.exBaseOk({scene: 'flower', bank: 0, st: 'x'}), 'a basis state must be of its own visualizer'); }
   // saving as a scene
   const n0 = X.USER_SCN.length, sv = X.exSave(two, '  My   combo ');
   const e = X.USER_SCN[n0];
@@ -6406,8 +6432,11 @@ section('explore combinations (#229)');
   ok(/if\(ovMode === 'explore'\) return;/.test(script), 'clicking between tiles in Explore does nothing');
   ok(/base: \{scene: sc, bank: i\}/.test(fnSource('overviewEntries')) && /base: \{scene: sc, bank: 0\}/.test(fnSource('overviewEntries')) && /pick: t\.pick, base: t\.base/.test(fnSource('drawOverview')), 'preset and visualizer tiles carry what they would base combinations on');
   ok(/if\(ex\) exSyncTiles\(ovTiles\); else exSyncBases\(ovTiles\);/.test(fnSource('drawOverview')) && /exBaseOk\(t\.base\)/.test(fnSource('exSyncBases')) && /exFromBase\(t\.base\); else if\(t\.pick\)\{ setOverview\(false\); t\.pick\(\); \}/.test(fnSource('exSyncBases')), 'their Explore combinations button starts from them; the rest of the tile opens them as before');
-  ok(/if\(!exBased\(base\)\) return false;\s*ovMode = 'explore'; SETTINGS\.ovMode = ovMode; saveSettings\(\);/.test(fnSource('exFromBase')), 'and switches Overview to Explore');
+  ok(/if\(!exBased\(base\)\) return false;\s*exShow\(/.test(fnSource('exFromBase')) && /ovMode = 'explore'; SETTINGS\.ovMode = ovMode; saveSettings\(\);\s*if\(overviewOn\) syncOverviewBar\(\); else setOverview\(true\);/.test(fnSource('exShow')), 'and switches Overview to Explore, opening it if needed');
   ok(/exBased\(null\)/.test(fnSource('exCrumbs')) && /bs\.hidden = !b;/.test(fnSource('exCrumbs')), 'the bar shows the basis, with × for any base');
+  ok(/id="lyExplore"/.test(fnSource('buildLayersSection')) && /#lyExplore'\)\.onclick = \(\)=>\{ if\(!exFromNow\(\)\)/.test(fnSource('buildLayersSection')), 'the Layers tab has Explore combinations from this');
+  ok(/layered\(\) \? lookOfNow\(\)/.test(fnSource('exFromNow')) && /k === 'aspect' \|\| k === 'res' \? undefined/.test(fnSource('exFromNow')) && /exShow\(/.test(fnSource('exFromNow')), 'it takes the look on the main view, without its frame shape, and opens Explore');
+  ok(/data-a="go" title="Explore combinations from this one/.test(fnSource('exSyncTiles')) && /current: g\.parent && i === 0/.test(fnSource('exEntries')), 'each Explore tile has Explore from this, and a generation from a look rings its first tile');
   ok(/id="exRestart"/.test(fnSource('buildExBar')) && /if\(EX\.gens\.length > 1\) confirmDelete\(rs, go, 'Start over\?'\); else go\(\);/.test(fnSource('buildExBar')), 'Start over asks first when there is a chain to lose');
 }
 
