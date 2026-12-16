@@ -38,12 +38,14 @@ function drawOverview(ph, now){
   octx.font = (11*dpr)+'px ui-monospace,monospace'; octx.textBaseline='top';
   octx.imageSmoothingQuality = 'high';
   ovTiles = [];
+  if(ex) exScoreStep(now);   // Best picks: score a few candidates first
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   VIEW = [rw, rh];
   try{
     entries.forEach((t, i)=>{
       const x = ox + (i%cols)*tw + gap/2, y = oy + Math.floor(i/cols)*th + gap/2;
       ovTiles.push({x:x/dpr, y:y/dpr, w:w/dpr, h:h/dpr, pick: t.pick, base: t.base});
+      if(t.wait){ ovLabel(t, x, y, w, h, dpr); return; }   // Explore's Best picks, still choosing
       if(t.look){ if(exDrawTile(t.look, ph, now)){ octx.drawImage(canvas, 0, canvas.height - rh, rw, rh, x, y, w, h); ovLabel(t, x, y, w, h, dpr); } return; }
       if(programState(t.scene) !== 'ready'){ if(!progFailed[t.scene]) drawPending = true; return; }   // compiling in the background
       t.st.aspect = S.aspect; simWaiting = false;

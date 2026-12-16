@@ -6204,7 +6204,7 @@ section('explore combinations (#229)');
     script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
     script.slice(script.indexOf("const STAGE_KEY"), script.indexOf('// the picture on screen now')) +
     script.slice(script.indexOf('const EX_N'), script.indexOf('/* drawing: each tile')) +
-    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exLookOk, exFromLook, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
+    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exLookOk, exFromLook, exFrame, exMove, exInRange, exLabel, exFeatures, exScore, exChoose, exFinish, exPoolN, EX_POOL, LAYER_DEFS, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
   const X = c.X, J = JSON.stringify;
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
   const r = rng(229);
@@ -6249,13 +6249,13 @@ section('explore combinations (#229)');
   const noP = st => J(Object.assign({}, st, {p: null}));
   const noPal = st => J(Object.assign({}, st, {pal: null}));
   const props = l => J(X.layerProps(l));
-  let res = {layers: 1, presets: 1, blends: 1, params: 1, effects: 1, palette: 1, changed: {}};
+  let res = {layers: 1, presets: 1, blends: 1, params: 1, effects: 1, palette: 1, framing: 1, motion: 1, changed: {}};
   for(const d of X.EX_DIRS.map(x => x[0])) res.changed[d] = 0;
   for(const p of parents){
     const before = J(p);
-    const L = X.exVary(p, 'layers', r), Pr = X.exVary(p, 'presets', r), Bl = X.exVary(p, 'blends', r), Pa = X.exVary(p, 'params', r), Ef = X.exVary(p, 'effects', r), Pl = X.exVary(p, 'palette', r);
+    const L = X.exVary(p, 'layers', r), Pr = X.exVary(p, 'presets', r), Bl = X.exVary(p, 'blends', r), Pa = X.exVary(p, 'params', r), Ef = X.exVary(p, 'effects', r), Pl = X.exVary(p, 'palette', r), Fr = X.exVary(p, 'framing', r), Mo = X.exVary(p, 'motion', r);
     if(J(p) !== before) res.mutates = 1;
-    for(const [d, v] of Object.entries({layers: L, presets: Pr, blends: Bl, params: Pa, effects: Ef, palette: Pl})){ if(!X.exValid(v)) res[d] = 0; if(J(v) !== before) res.changed[d]++; }
+    for(const [d, v] of Object.entries({layers: L, presets: Pr, blends: Bl, params: Pa, effects: Ef, palette: Pl, framing: Fr, motion: Mo})){ if(!X.exValid(v)) res[d] = 0; if(J(v) !== before) res.changed[d]++; }
     // layers: one visualizer swapped, every layer's settings kept
     const sw = L.layers.filter((l, i) => l.st.scene !== p.layers[i].st.scene);
     if(L.layers.length !== p.layers.length || sw.length > 1 || L.layers.some((l, i) => props(l) !== props(p.layers[i]) && !(l.st.scene !== p.layers[i].st.scene)) || L.layers.some((l, i) => l.st.scene === p.layers[i].st.scene && J(l.st) !== J(p.layers[i].st))) res.layers = 0;
@@ -6276,6 +6276,16 @@ section('explore combinations (#229)');
     if(Pl.layers.some((l, i) => noPal(l.st) !== noPal(p.layers[i].st)) || Pl.layers.slice(1).some((l, i) => J(l.st.pal) !== J(p.layers[i + 1].st.pal))) res.palette = 0;
     if(Pl.layers.some((l, i) => Object.keys(X.layerProps(l)).some(key => !['palLink', 'palTurn'].includes(key) && J(l[key]) !== J(p.layers[i][key])))) res.palette = 0;
     if(Pl.layers.some((l, i) => i > 0 && !X.isFx(l.st.scene) && !(l.palLink >= 1))) res.palette = 0;
+    // framing: only the frame (scale, offset, mask) of layers over the base; zoomed layers still cover the frame; effects only masked
+    const FRAME = ['scale', 'x', 'y', 'mask', 'mPos', 'mX', 'mSize', 'mSoft', 'mInv'];
+    if(Fr.layers.some((l, i) => J(l.st) !== J(p.layers[i].st)) || props(Fr.layers[0]) !== props(p.layers[0])) res.framing = 0;
+    if(Fr.layers.some((l, i) => Object.keys(X.layerProps(l)).some(key => !FRAME.includes(key) && J(l[key]) !== J(p.layers[i][key])))) res.framing = 0;
+    if(Fr.layers.some(l => (l.scale || 1) < 1 || Math.abs(l.x || 0) > (l.scale || 1) - 1 + 1e-9 || Math.abs(l.y || 0) > (l.scale || 1) - 1 + 1e-9)) res.framing = 0;
+    if(Fr.layers.some((l, i) => X.isFx(l.st.scene) && (l.scale || 1) !== (p.layers[i].scale || 1))) res.framing = 0;
+    // motion: only loop speed and start of visualizers over the base
+    if(Mo.layers.some((l, i) => J(l.st) !== J(p.layers[i].st)) || props(Mo.layers[0]) !== props(p.layers[0])) res.motion = 0;
+    if(Mo.layers.some((l, i) => Object.keys(X.layerProps(l)).some(key => !['rate', 'off'].includes(key) && J(l[key]) !== J(p.layers[i][key])))) res.motion = 0;
+    if(Mo.layers.some((l, i) => X.isFx(l.st.scene) && props(l) !== props(p.layers[i])) || Mo.layers.some(l => !Number.isInteger(l.rate) || l.rate < 1 || l.rate > 4 || !(l.off >= 0 && l.off < 1))) res.motion = 0;
   }
   ok(!res.mutates, 'varying a combination leaves it as it was');
   ok(res.layers, 'Layers swaps one visualizer for another, keeping every layer setting');
@@ -6284,6 +6294,8 @@ section('explore combinations (#229)');
   ok(res.params, 'Parameters changes only sliders');
   ok(res.effects, 'Effects leaves the visualizers below as they were');
   ok(res.palette, 'Palette gives the base a new palette and links the layers over it');
+  ok(res.framing, 'Framing changes only how layers over the base are scaled, shifted and masked; zoomed ones still fill the frame and effects are only masked');
+  ok(res.motion, 'Motion changes only the loop speed and start of visualizers over the base');
   ok(X.EX_DIRS.every(([d]) => res.changed[d] >= parents.length*.9), 'every direction nearly always gives something new: ' + J(res.changed));
   ok(parents.filter(p => X.exVary(p, 'effects', r).layers.some(l => X.isFx(l.st.scene)) !== p.layers.some(l => X.isFx(l.st.scene))).length > 20, 'Effects adds and removes the effect as well as changing it');
   // parameters within one group
@@ -6382,6 +6394,81 @@ section('explore combinations (#229)');
     ok(ga && ga.base === null && ga.label === 'Any base' && X.EX.gens.length === 2 && ga.tiles.filter(k => J(k.layers[0]) === b0).length < 2, '× goes back to any base, as a new generation');
     ok(X.exBased({scene: 'reactDiff', bank: 0}, r) === null && X.EX.gens.length === 2, 'a basis that cannot be used adds nothing');
     ok(X.exExplore(0, r).base === null, 'and exploring from there has no basis'); }
+  // Framing and Motion always change something; new combinations are sometimes framed or moving, and stay in range
+  { let fr = 1, mv = 1, fxOk = 1;
+    for(let t = 0; t < 400; t++){
+      const l = JSON.parse(J(two.layers[1])), b = J(l); X.exFrame(l, r, false); if(J(l) === b || !X.exInRange(l)) fr = 0;
+      X.exFrame(l, r, false); X.exFrame(l, r, false);
+      const m = JSON.parse(J(two.layers[1])); X.exMove(m, r); X.exMove(m, r); const mb = J(m); X.exMove(m, r); if(J(m) === mb || !X.exInRange(m)) mv = 0;
+      const f = JSON.parse(J(withFx.layers[2])), fb = f.scale; X.exFrame(f, r, true); if(f.scale !== fb || J(f) === J(withFx.layers[2])) fxOk = 0;
+    }
+    ok(fr && mv, 'Framing and Motion always change a layer, and keep its settings within their sliders');
+    ok(fxOk, 'an effect is only ever masked, never scaled');
+    { const z = JSON.parse(J(two.layers[1])); Object.assign(z, {scale: 2.2, x: .3, mask: 4}); let back = 0;
+      for(let t = 0; t < 200; t++){ const q = JSON.parse(J(z)); X.exFrame(q, r, false); if(q.scale === 1 && !q.x && !q.y && !q.mask) back++; }
+      ok(back > 10 && back < 60, 'a framed layer sometimes goes back to plain'); }
+    { const fk = l => J([l.scale, l.x, l.y, l.mask, l.mPos, l.rate, l.off]); let fm = 0;
+      for(let t = 0; t < 200; t++){ const v = X.exRandomise(two, .9, r); if(fk(v.layers[1]) !== fk(two.layers[1])) fm++; }
+      ok(fm > 40, 'Randomise sometimes reframes or retimes layers too'); }
+    const many = Array.from({length: 300}, () => X.exRandomCombo(r)), over = many.flatMap(c => c.layers.slice(1).filter(l => !X.isFx(l.st.scene)));
+    ok(over.some(l => l.scale > 1 || l.mask) && over.some(l => l.rate > 1 || l.off) && over.filter(l => l.scale === 1 && !l.mask && l.rate === 1 && !l.off).length > over.length/2 && many.every(X.exValid), 'some new combinations come framed or moving, most plain, all valid');
+    const k = JSON.parse(J(two)); k.layers[1].scale = 9; const k2 = JSON.parse(J(two)); k2.layers[1].rate = 0;
+    ok(!X.exValid(k) && !X.exValid(k2) && X.exValid(two), 'refused: layer settings outside their sliders'); }
+  // locked layers are left alone, whatever the direction
+  { const lk = JSON.parse(J(withFx)); lk.layers[1].lock = true; let kept = 1, moved = 0;
+    for(let t = 0; t < 60; t++) for(const [d] of X.EX_DIRS){ const v = X.exVary(lk, d, r); if(J(v.layers[1]) !== J(lk.layers[1]) || !v.layers.some(l => J(l) === J(lk.layers[1]))) kept = 0; if(J(v) !== J(lk)) moved++; }
+    ok(kept && moved > 60*(X.EX_DIRS.length - 2)*.9, 'a locked layer never changes, while the rest still vary (here Blends and Motion have nothing else to change)');
+    const lb = JSON.parse(J(two)); lb.layers[0].lock = true; lb.layers[1].palLink = 3; let pal = 1;
+    for(let t = 0; t < 50; t++){ const v = X.exVary(lb, 'palette', r); if(J(v.layers[0]) !== J(lb.layers[0]) || v.layers[1].palLink === lb.layers[1].palLink) pal = 0; }
+    ok(pal, 'with the base locked, Palette relinks the layers over it to its colours');
+    const lf = JSON.parse(J(withFx)); lf.layers[2].lock = true;
+    ok(J(X.exVary(lf, 'effects', r)) === J(lf), 'a locked effect stays');
+    let fxk = 1; for(let t = 0; t < 40; t++) for(const [d] of X.EX_DIRS){ const v = X.exVary(lf, d, r); if(J(v.layers[2]) !== J(lf.layers[2])) fxk = 0; }
+    ok(fxk, 'whatever the direction (its sliders and mask included)');
+    const all = JSON.parse(J(two)); all.layers.forEach(l => l.lock = true);
+    ok(X.EX_DIRS.every(([d]) => J(X.exVary(all, d, r)) === J(all) || d === 'effects'), 'with every layer locked only an effect can be added');
+    let rk = 1; for(let t = 0; t < 30; t++){ const v = X.exRandomise(lk, 1, r); if(!v.layers.some(l => J(l) === J(lk.layers[1])) || J(v) === J(lk)) rk = 0; }
+    ok(rk, 'Randomise at 100% keeps a locked layer and changes the rest');
+    ok(X.exLabel(lk) === X.exName(lk).split(' + ').map((n, i) => (i === 1 ? '🔒 ' : '') + n).join(' + '), 'tiles mark locked layers'); }
+  // Best picks: scoring pictures
+  { const w = 36, h = 64, img = fn => { const a = new Uint8Array(4*w*h); for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ const c = fn(x, y), i = 4*(y*w + x); a[i] = c[0]; a[i + 1] = c[1]; a[i + 2] = c[2]; a[i + 3] = 255; } return a; };
+    const black = img(() => [0, 0, 0]), white = img(() => [255, 255, 255]);
+    const base = img((x, y) => [40 + 3*y, 30, 120 + (x*5) % 100]);
+    const good = img((x, y) => (x + y) % 9 < 3 ? [250, 90 + 2*y, 30] : [40 + 3*y, 30, 120 + (x*5) % 100]);
+    const good2 = img((x, y) => (x + y + 4) % 9 < 3 ? [250, 90 + 2*y, 30] : [40 + 3*y, 30, 120 + (x*5) % 100]);
+    const hides = img((x, y) => (x*7 + y*13) % 5 < 2 ? [250, 240, 30] : [20, 200, 220]);
+    const F = (a, b = a, bs = base) => X.exFeatures([a, b], bs, w, h);
+    const fg = F(good, good2), fs = F(base), fh = F(hides), fb = F(black, black, black);
+    ok(fb.mean === 0 && fb.sd === 0 && fb.motion === 0 && fb.vec.length === 15 && Math.abs(F(white).mean - 1) < 1e-6, 'measures: brightness, contrast and the tile vector');
+    ok(fg.motion > 0 && F(good).motion === 0 && fs.diff === 0 && fg.diff > 0 && Math.abs(fs.corr - 1) < 1e-6, 'measures: movement between moments, and change from the base alone');
+    ok(fg.col > F(img(() => [128, 128, 128])).col && fg.detail > fs.detail, 'measures: colour and detail');
+    ok(X.exScore(fb) === 0 && X.exScore(F(white, white, white)) === 0, 'a black or blown-out tile scores nothing');
+    ok(X.exScore(fg) > X.exScore(fs) && X.exScore(fg) > X.exScore(fh) && X.exScore(fg) > X.exScore(F(good)), 'the base showing with something added (and moving) beats adding nothing or hiding it');
+    ok([fg, fs, fh].every(f => X.exScore(f) >= 0 && X.exScore(f) <= 1), 'scores run 0 to 1');
+    const sg = X.exScore(fg), with_ = o => X.exScore(Object.assign({}, fg, o));
+    ok(with_({mean: .01}) < sg*.3 && with_({mean: .97}) === 0 && with_({mean: .5}) === sg, 'too dark or too bright counts against it');
+    ok(with_({corr: 0}) < sg*.8 && with_({corr: -fg.corr}) === sg && with_({diff: 0}) < sg*.8 && with_({motion: 0}) < sg, 'a hidden base, nothing added or no movement count against it'); }
+  // Best picks: choosing tiles
+  { const v = k => Array.from({length: 15}, (_, i) => i === k ? 1 : 0);
+    const sc = [{s: .1, v: v(0)}, {s: .9, v: v(1)}, {s: .9, v: v(1)}, {s: .85, v: v(2)}, {s: -1}, undefined, {s: .2, v: v(3)}];
+    const ch = X.exChoose(sc, 5, false);
+    ok(ch[0] === 1 && ch[1] === 3 && !ch.includes(4) && new Set(ch).size === 5, 'the best first, then the next best that looks different (a lookalike waits)');
+    ok(J(X.exChoose(sc, 7, false).slice(-1)) === '[4]' && X.exChoose(sc, 7, true)[0] === 0, 'one that can\'t be drawn comes last; a parent stays first');
+    ok(X.exChoose([undefined, {s: .5, v: v(0)}, {s: .3, v: v(1)}, {s: .05, v: v(2)}], 3, false).includes(0), 'one not scored in time counts as middling');
+    X.EX.gens = []; X.EX.idx = -1; X.EX.canScore = true;
+    ok(X.exPoolN() === X.EX_N*X.EX_POOL, 'with a canvas to draw on, each generation makes three times as many');
+    const g = X.exStart(r);
+    ok(g.pending && g.pool.length === X.EX_N*X.EX_POOL && g.tiles.length === X.EX_N && g.sc.length === g.pool.length && g.pool.every(X.exValid), 'a new generation waits while Best picks chooses');
+    const pool = g.pool; g.sc = pool.map((c, i) => ({s: i/100, v: v(i % 15)}));
+    ok(X.exFinish(g) && !g.pending && !g.pool && !g.sc && g.tiles.length === X.EX_N && g.tiles.every(t => pool.includes(t)) && g.tiles[0] === pool[pool.length - 1] && !X.exFinish(g), 'once scored, the strongest, most varied become the tiles');
+    const ge = X.exExplore(0, r);
+    ok(ge.pending && J(ge.pool[0]) === J(g.tiles[0]) && ge.pool.length === X.EX_N*X.EX_POOL && ge.parent, 'exploring from a tile makes candidates too, the tile itself first');
+    ge.sc = ge.pool.map((c, i) => i === 0 ? {s: 0, v: v(0)} : {s: .5, v: v(i % 15)}); X.exFinish(ge);
+    ok(J(ge.tiles[0]) === J(g.tiles[0]), 'and the tile it grew from stays first, whatever it scores');
+    { const gs = X.exShuffle(r, X.EX.amt = .01); const same = gs.pool.filter((c, k) => J(c.layers.map(l => l.st.scene)) === J(ge.tiles[k % X.EX_N].layers.map(l => l.st.scene))).length;
+      ok(gs.pending && gs.pool.length === X.EX_N*X.EX_POOL && same > gs.pool.length*.8, 'Randomise makes three candidates from each tile'); X.EX.amt = .5; }
+    X.EX.best = false; ok(X.exPoolN() === X.EX_N && !X.exShuffle(r).pending, 'with Best picks off, tiles are made as they come');
+    X.EX.best = true; X.EX.canScore = false; ok(X.exPoolN() === X.EX_N, 'and without a canvas'); X.EX.gens = []; X.EX.idx = -1; }
   // exploring from a look of yours (the Layers tab)
   { X.EX.gens = []; X.EX.idx = -1; X.EX.dir = 'blends'; X.EX.group = '';
     const prev = X.exStart(r), mine = JSON.parse(J(withFx)); mine.active = 9;
@@ -6434,6 +6521,12 @@ section('explore combinations (#229)');
   ok(/if\(ex\) exSyncTiles\(ovTiles\); else exSyncBases\(ovTiles\);/.test(fnSource('drawOverview')) && /exBaseOk\(t\.base\)/.test(fnSource('exSyncBases')) && /exFromBase\(t\.base\); else if\(t\.pick\)\{ setOverview\(false\); t\.pick\(\); \}/.test(fnSource('exSyncBases')), 'their Explore combinations button starts from them; the rest of the tile opens them as before');
   ok(/if\(!exBased\(base\)\) return false;\s*exShow\(/.test(fnSource('exFromBase')) && /ovMode = 'explore'; SETTINGS\.ovMode = ovMode; saveSettings\(\);\s*if\(overviewOn\) syncOverviewBar\(\); else setOverview\(true\);/.test(fnSource('exShow')), 'and switches Overview to Explore, opening it if needed');
   ok(/exBased\(null\)/.test(fnSource('exCrumbs')) && /bs\.hidden = !b;/.test(fnSource('exCrumbs')), 'the bar shows the basis, with × for any base');
+  ok(/g\.pending && !\(g\.parent && i === 0\) \? \{wait: true/.test(fnSource('exEntries')), 'while choosing, the tile it grew from still shows');
+  ok(/if\(ex\) exScoreStep\(now\);/.test(fnSource('drawOverview')) && /if\(t\.wait\)\{ ovLabel/.test(fnSource('drawOverview')), 'Overview scores candidates each frame and labels tiles still being chosen');
+  ok(/drawStack\(ph, now\); return grab\(\);/.test(fnSource('exMeasure')) && /LAYERS = \[L\[0\]\]/.test(fnSource('exMeasure')) && /gl\.readPixels\(0, 0, EX_SW, EX_SH/.test(fnSource('exMeasure')) && /LAYERS = keep\.L; ACTIVE = keep\.A; S = keep\.S; OUT_FB = keep\.out; VIEW = keep\.v;/.test(fnSource('exMeasure')), 'a candidate is drawn small at two moments and with its base alone, and the main view is put back');
+  ok(/states\.includes\('failed'\)\) return \{s: -1\}/.test(fnSource('exMeasure')) && /deleteTexture/.test(fnSource('exMeasure')), 'one whose shader fails is never picked, and trail buffers are freed');
+  ok(/performance\.now\(\) - t < 10/.test(fnSource('exScoreStep')) && /performance\.now\(\) - g\.t0 > EX_WAIT/.test(fnSource('exScoreStep')), 'scoring takes about 10 ms a frame and gives up waiting for shaders after a while');
+  ok(/if\(g\.pending\)\{ exTilesEl\.innerHTML = ''; return; \}/.test(fnSource('exSyncTiles')) && /id="exBest"/.test(fnSource('buildExBar')), 'no tile actions until the tiles are chosen; Best picks can be turned off');
   ok(/id="lyExplore"/.test(fnSource('buildLayersSection')) && /#lyExplore'\)\.onclick = \(\)=>\{ if\(!exFromNow\(\)\)/.test(fnSource('buildLayersSection')), 'the Layers tab has Explore combinations from this');
   ok(/layered\(\) \? lookOfNow\(\)/.test(fnSource('exFromNow')) && /k === 'aspect' \|\| k === 'res' \? undefined/.test(fnSource('exFromNow')) && /exShow\(/.test(fnSource('exFromNow')), 'it takes the look on the main view, without its frame shape, and opens Explore');
   ok(/data-a="go" title="Explore combinations from this one/.test(fnSource('exSyncTiles')) && /current: g\.parent && i === 0/.test(fnSource('exEntries')), 'each Explore tile has Explore from this, and a generation from a look rings its first tile');

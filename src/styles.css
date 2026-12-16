@@ -48,7 +48,7 @@
   .exCrumbs button{font-size:11px!important;padding:2px 7px!important}
   .exCrumbs button.on{background:#2c3550;border-color:#6a7fc0;color:#fff}
   .exSep,.exMore{color:var(--muted);padding:0 2px}
-  .exDir,.exAmt{display:flex;align-items:center;gap:6px;color:var(--muted)}
+  .exDir,.exAmt,.exBest{display:flex;align-items:center;gap:6px;color:var(--muted)}
   .exAmt input{width:90px}
   .exMsg{flex-basis:100%;text-align:center;color:var(--muted);font-size:11px}
   .exMsg:empty{display:none}
