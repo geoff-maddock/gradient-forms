@@ -231,8 +231,10 @@ function simUniforms(Ps, st, s){
 }
 // bring a state's simulation to the phase; returns the textures to show and the blend (call before the scene's program is bound)
 function simPrepare(st, ph){
+  // Allocating simulation buffers unbinds the current layer on first use and resize.
+  const keepFB = gl.getParameter(gl.FRAMEBUFFER_BINDING);
   const sc = SCENES[st.scene], [gw, gh] = simGrid(st, viewW(), viewH()), s = simFor(st, gw, gh), Ps = simPrograms(st.scene), {K, F, warm} = simCounts(st);
-  const keepFB = gl.getParameter(gl.FRAMEBUFFER_BINDING), shown = run => run.bufs[run.bufs.length - 1][run.cur].tex;   // the last layer is the one shown
+  const shown = run => run.bufs[run.bufs.length - 1][run.cur].tex;   // the last layer is the one shown
   // live: at most this many steps a frame (it catches up over frames), half that for an Overview tile or a still, and only what's left of the frame's work; exports and PNGs: exact
   const exact = recording || simExact, cost = simStepCost(s);
   let budget = exact ? Infinity : Math.min(simBudget(sc)*(VIEW ? .5 : 1), Math.floor(simWork/cost));

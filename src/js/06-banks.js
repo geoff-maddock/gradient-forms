@@ -442,6 +442,27 @@ const VARIANTS = {
     {n:'Radial bloom', p:{base:1, baseScale:1.2, lenses:3, l1Shape:0, l1Op:3, l1Y:0, l1Size:.7, l1Amt:.4, l2Op:3, l2Y:0, l2Size:.35, l2Amt:.1, l3Shape:3, l3Op:1, l3X:0, l3Y:-.5, l3Size:.35, flow:1}},
     {n:'Four-way', p:{mirror:2, lenses:4, l1Shape:0, l1X:.5, l1Y:.5, l1Size:.4, l2Shape:0, l2X:.5, l2Y:.5, l2Size:.22, l3X:0, l3Y:0, l3Size:.3, l3Shape:0, l3Op:1, l4Shape:1, l4X:0, l4Y:0, l4Size:.6, l4Op:0, l4Amt:.4, drift:1}, pal:'neon'},
   ],
+  guilloche:[
+    {n:'Bond paper', p:{lobes:14,lines:30,twist:1.65,width:.002}, pal:['#103d35','#438d76'], bg:'white'},
+    {n:'Cathedral', p:{lobes:6,twist:6,depth:.29,spread:.08}, pal:'gold', bg:'black'},
+    {n:'Wire star', p:{lobes:17,lines:8,width:.006,twist:2}, pal:'neon'},
+    {n:'Tidal lock', p:{lobes:3,lines:35,twist:5,spread:.23}, pal:'ocean'},
+    {n:'Red stamp', p:{lobes:8,lines:10,width:.009,twist:1}, pal:['#ee1600','#7d1014'], bg:'clear'},
+  ],
+  ribbonLoom:[
+    {n:'Webbing', p:{density:6,width:.8,bend:.09,angle:0}, pal:'mono'},
+    {n:'Foil', p:{density:1.6,shine:1,rib:22,bend:.4}, pal:'gold', bg:'black'},
+    {n:'Cable knit', p:{density:4,width:.32,angle:.78,bend:.42}, pal:'vapor'},
+    {n:'Wicker', p:{density:8,width:.72,bend:.04,shine:.15}, pal:'sunset'},
+    {n:'Open weave', p:{density:2,width:.42,rib:3,shine:.85}, pal:'ocean', bg:'clear'},
+  ],
+  signalOrchard:[
+    {n:'Binary', p:{fruit:2,radius:.36,pulse:.32,bands:11}, pal:'mono', bg:'black'},
+    {n:'Pollen', p:{fruit:12,size:.12,pulse:.29,gap:.4}, pal:'gold'},
+    {n:'Heat map', p:{fruit:6,size:.39,bands:9,gap:0}, pal:'sunset'},
+    {n:'Lagoon', p:{fruit:7,radius:.65,size:.22,bands:12}, pal:'ocean'},
+    {n:'Vinyl dots', p:{fruit:8,radius:.64,pulse:.09,size:.15,bands:3}, pal:'neon', bg:'clear'},
+  ],
   flowField:[
     {n:'Ink on paper', p:{cells:28,perCell:2,length:1.9,width:.03,taper:.4,colorBy:2,colSpan:0,shade:.5,opacity:.85}, pal:['#1b1b1f','#2b2d42','#3d405b'], bg:'white'},
     {n:'Compass colours', p:{cells:14,colorBy:1,colSpan:1,width:.07,turbulence:.6,fieldScale:1.6}, pal:'neon', bg:'black'},

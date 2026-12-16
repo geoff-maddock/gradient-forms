@@ -282,23 +282,24 @@ const SCENE_DEFS = [
     {vis:'molten', preset:0, blend:0, key:0, bg:{mode:2}}]},
   {name:'Mercury seal', aspect:1, layers:[
     {vis:'liquidChrome', ...BOTTOM, mo:0, pal:['#08080b','#535867','#f6f7ff','#202432']},
-    {vis:'fxPoster', blend:0, key:0, p:{levels:5}, pal:['#09090d','#34353b','#f6f5eb','#fb3c20']},
-    {vis:'sigil', blend:2, key:.18, scale:.72, x:-.12, pal:['#ff321a','#ffe2cb']}]},
+    {vis:'fxPoster', blend:0, key:0, opacity:.58, p:{levels:5}, pal:['#09090d','#34353b','#f6f5eb','#fb3c20']},
+    {vis:'sigil', blend:0, key:0, bg:{mode:2}, scale:.78, g:{palCycles:0}, pal:['#ff321a','#ffe2cb']}]},
   {name:'Offset press', aspect:.8, layers:[
     {vis:'cutup', ...BOTTOM, pal:['#17100c','#ff591d','#f6edcc']},
     {vis:'fxBoil', blend:0, key:0, opacity:.48},
-    {vis:'textHalftone', blend:6, key:0, bg:{mode:2}, txt:{str:'OFFSET'}}]},
+    {vis:'gradField', blend:0, key:0, mask:3, mSize:.43, mSoft:.01, opacity:.94, pal:['#ffeac3','#fff3d3']},
+    {vis:'textHalftone', blend:0, key:0, bg:{mode:2}, p:{layers:1, gain:1.8, waveAmp:.012, cell:.015, shape:1}, pal:['#150b20','#2d1121'], txt:{str:'OFFSET',font:'Archivo Black'}}]},
   {name:'Ink tide', aspect:.5625, layers:[
     {vis:'marbling', ...BOTTOM, pal:['#080b28','#223773','#f1ebd9','#fe695d','#111535']},
-    {vis:'gradField', blend:5, key:0, rate:2, opacity:.65, mask:2, mPos:.32, mSoft:.4, pal:['#0d1443','#eee7cd','#292259']}]},
+    {vis:'gradField', blend:5, key:0, rate:2, opacity:.65, mask:2, mPos:-.12, mSoft:.65, pal:['#0d1443','#eee7cd','#292259']}]},
   {name:'Afterimage', aspect:1.7778, layers:[
-    {vis:'lissajous', ...BOTTOM, mo:0, pal:['#0b382b','#86ffc3','#14ea81']},
+    {vis:'lissajous', ...BOTTOM, p:{stretch:1.65, size:.68, lineW:.009, glow:.5}, pal:['#0b382b','#86ffc3','#14ea81']},
     {vis:'fxTrails', blend:0, key:0},
     {vis:'fxEdge', blend:2, key:0, opacity:.32, pal:['#19ea75','#ccffe8']}]},
   {name:'Spore atlas', aspect:1, layers:[
-    {vis:'reactDiff', ...BOTTOM, pal:['#102527','#d6ef9c','#13272d']},
-    {vis:'gradLens', blend:5, key:0, scale:.62, x:.14, mask:4, mSize:.56},
-    {vis:'textRing', blend:2, key:0, bg:{mode:2}, txt:{str:'SPORE ATLAS · '}}]},
+    {vis:'reactDiff', ...BOTTOM, p:{colSpan:.5}, pal:['#102527','#d6ef9c','#13272d']},
+    {vis:'gradLens', blend:5, key:0, scale:.85, mask:4, mSize:.62, mSoft:.18, pal:['#153a46','#fe7342','#d6ef9c']},
+    {vis:'textRing', blend:0, key:0, bg:{mode:2}, pal:['#ff641e','#ffdd94'], p:{radius:1.55,repeats:3,tsize:.36,tilt:.12,lean:.32,chrome:.15,depth:.04,wobble:0}, txt:{str:'SPORE ATLAS · '}}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
