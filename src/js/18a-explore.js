@@ -11,12 +11,18 @@
    A basis (#229): Overview's other modes offer "Explore combinations from this" on
    a visualizer or preset; every combination grown from it keeps that preset as its
    base, untouched, and only the layers over it vary.
+   Framing and Motion (#229): directions that scale, shift and mask the layers over the base, and change how
+   fast they loop and where in their loop they start. Locked layers (the Layers tab's lock, carried in by
+   Explore combinations from this) are never touched. Best picks: with a canvas to draw on, each generation is
+   made three times over, every candidate is drawn small and scored on contrast, colour, detail, movement and
+   whether its layers and its base both show, and the strongest, most varied ones become the tiles.
    A combination has the sequencer's look shape: {active, layers: [{...layer props, st}]}.
    Everything that rolls dice takes rnd (Math.random by default), so tests can repeat it.
    ========================================================================== */
 const EX_N = 9;          // tiles in a generation
 const EX_GENS_MAX = 40;  // generations kept in the chain (the oldest go first)
-const EX_DIRS = [['layers', 'Layers'], ['presets', 'Presets'], ['blends', 'Blends'], ['params', 'Parameters'], ['effects', 'Effects'], ['palette', 'Palette']];
+const EX_DIRS = [['layers', 'Layers'], ['presets', 'Presets'], ['blends', 'Blends'], ['params', 'Parameters'], ['framing', 'Framing'], ['motion', 'Motion'], ['effects', 'Effects'], ['palette', 'Palette']];
+const EX_POOL = 3;       // Best picks: candidates made per tile
 // blends for a layer over the base, weighted [blend, weight]: Screen and Add lay brights over darks, Normal keys out darks
 const EX_BLENDS = [[2, 5], [1, 2], [3, 1], [4, 2], [5, 2], [6, 1], [8, 2], [0, 2]];
 const exPick = (arr, rnd) => arr[Math.floor(rnd()*arr.length) % arr.length];
@@ -55,6 +61,33 @@ function exOverLayer(scene, preset, rnd, blend){
   return l;
 }
 const FX_PROPS = {blend: 0, opacity: 1, key: 0};
+const exQ = v => Math.round(v*200)/200;   // the layer sliders' step
+/* Framing: a new frame for a layer over the base: zoomed in (still filling the frame, so no hard edges) and
+   shifted, or seen through a mask (top, bottom, a band or an oval), or back to plain; something always changes.
+   An effect is only ever masked (it reworks the stack below; scaling it would cut a box out of it). */
+const EX_SCALES = [1.25, 1.5, 1.8, 2.2, 2.8];
+function exFrame(l, rnd, fx){
+  const plain = (+l.scale || 1) === 1 && !+l.x && !+l.y && !+l.mask, r = rnd();
+  if(!plain && r < .15){ Object.assign(l, {scale: 1, x: 0, y: 0, mask: 0}); return; }
+  if(!fx && r < .55){
+    const sc = exPick(EX_SCALES, rnd), room = sc - 1;   // an offset within ±(scale − 1) keeps the frame covered
+    Object.assign(l, {scale: sc, x: exQ((rnd()*2 - 1)*room*.8), y: exQ((rnd()*2 - 1)*room*.8)});
+    return;
+  }
+  const m = 1 + Math.floor(rnd()*4) % 4, sgn = () => rnd()*2 - 1;
+  if(m <= 2) Object.assign(l, {mask: m, mPos: exQ(sgn()*.35), mSoft: exQ(.02 + rnd()*.2), mInv: 0});
+  else if(m === 3) Object.assign(l, {mask: 3, mPos: exQ(sgn()*.3), mSize: exQ(.3 + rnd()*.5), mSoft: exQ(.03 + rnd()*.15), mInv: rnd() < .25 ? 1 : 0});
+  else Object.assign(l, {mask: 4, mPos: exQ(sgn()*.25), mX: exQ(sgn()*.2), mSize: exQ(.35 + rnd()*.4), mSoft: exQ(.05 + rnd()*.2), mInv: rnd() < .25 ? 1 : 0});
+}
+// Motion: how many times a layer loops in the main loop, and where in its loop it starts; something always changes
+const EX_RATES = [1, 2, 2, 3, 4], EX_OFFS = [0, .125, .25, .375, .5, .625, .75, .875];
+function exMove(l, rnd){
+  const r0 = Math.max(1, l.rate|0), o0 = +l.off || 0;
+  if(rnd() < .55) l.rate = exPick(EX_RATES, rnd);
+  let o = exPick(EX_OFFS, rnd);
+  if(Math.max(1, l.rate|0) === r0 && o === o0) o = (o0 + .5) % 1;
+  l.off = o;
+}
 // a visualizer and preset from the pool that the combination doesn't have yet (null if none is left)
 function exFresh(pool, used, rnd, not){
   for(let t = 0; t < 60; t++){
@@ -84,7 +117,12 @@ function exRandomCombo(rnd = Math.random, base){
   for(let k = 0; k < over; k++){
     const words = k === over - 1 && texts.length && rnd() < .15;
     const f = exFresh(words ? texts : forms, used, rnd);
-    if(f) add(exOverLayer(f[0], f[1], rnd));
+    if(f){
+      const l = exOverLayer(f[0], f[1], rnd);
+      if(rnd() < .2) exFrame(l, rnd, false);
+      if(rnd() < .2) exMove(l, rnd);
+      add(l);
+    }
   }
   if(fxs.length && rnd() < .45){ const f = exFresh(fxs, used, rnd); if(f) add(exLayer(f[0], f[1], FX_PROPS)); }
   return {active: layers.length - 1, layers};
@@ -98,10 +136,14 @@ function exValid(c){
   if(nfx > 1 || (nfx && !fx[L.length - 1]) || L.length - nfx < 2) return false;   // (an effect at the bottom isn't last)
   if(L[0].blend !== 0 || +L[0].key) return false;
   if(new Set(L.map(exKey)).size !== L.length) return false;
-  return L.every(l => Number.isInteger(l.blend) && l.blend >= 0 && l.blend < BLENDS.length && l.opacity > 0 && l.opacity <= 1)
+  return L.every(l => Number.isInteger(l.blend) && l.blend >= 0 && l.blend < BLENDS.length && l.opacity > 0 && l.opacity <= 1 && exInRange(l))
     && c.active >= 0 && c.active < L.length;
 }
+// every layer setting it has within its slider's range
+const exInRange = l => LAYER_DEFS.every(([id, , min, max]) => l[id] === undefined || (+l[id] >= min && +l[id] <= max));
 const exName = c => c.layers.map(l => SCENES[l.st.scene] ? SCENES[l.st.scene].name : '?').join(' + ');
+// a tile's label: its visualizers, locked ones marked
+const exLabel = c => c.layers.map(l => (l.lock ? '🔒 ' : '') + (SCENES[l.st.scene] ? SCENES[l.st.scene].name : '?')).join(' + ');
 const exFxAt = c => c.layers.findIndex(l => isFx(l.st.scene));
 // a palette as gradient stops, like Randomise's: dark, light and hue-spread colours
 function exPalette(rnd){
@@ -138,14 +180,18 @@ const exGroups = c => PARAM_GROUPS.filter(g => c.layers.some(l => SCENES[l.st.sc
 /* One variation of c in direction dir; only what the direction names changes:
    layers: one visualizer swapped for another (its layer settings kept); presets: other presets of the same
    visualizers; blends: blend modes and opacities; params: the sliders (optionally one group's); effects: the
-   effect on top added, changed or removed; palette: a new palette on the base, linked across the layers.
-   opt.keepBase (a generation with a basis): the base layer is never touched, whatever the direction; the palette
-   direction then links the layers over it to the base's own colours in new ways. */
+   effect on top added, changed or removed; palette: a new palette on the base, linked across the layers;
+   framing: layers over the base zoomed, shifted or masked; motion: their loop speed and start.
+   Fixed layers are never touched, whatever the direction: locked ones, and the base with opt.keepBase (a
+   generation with a basis). With the base fixed, the palette direction links the layers over it to the base's
+   own colours in new ways. */
 function exVary(c, dir, rnd = Math.random, opt = {}){
   const out = clone(c), L = out.layers, used = new Set(L.map(exKey)), kb = !!opt.keepBase;
-  const nonFx = L.map((l, i) => i).filter(i => !isFx(L[i].st.scene)), free = nonFx.filter(i => !kb || i > 0);
-  const some = (idx, max) => { const a = idx.slice(), n = Math.min(a.length, 1 + Math.floor(rnd()*max)), r = []; while(r.length < n){ r.push(a.splice(Math.floor(rnd()*a.length), 1)[0]); } return r; };
+  const fixed = i => (kb && i === 0) || !!L[i].lock;
+  const nonFx = L.map((l, i) => i).filter(i => !isFx(L[i].st.scene)), free = nonFx.filter(i => !fixed(i));
+  const some = (idx, max) => { if(!idx.length) return []; const a = idx.slice(), n = Math.min(a.length, 1 + Math.floor(rnd()*max)), r = []; while(r.length < n){ r.push(a.splice(Math.floor(rnd()*a.length), 1)[0]); } return r; };
   if(dir === 'layers'){
+    if(!free.length) return out;
     const i = exPick(free, rnd), old = L[i], text = groupOf(old.st.scene) === 'text';
     used.delete(exKey(old));
     const f = exFresh(text ? exTexts() : exForms(), used, rnd, old.st.scene);
@@ -155,7 +201,7 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
       L[i] = n;
     }
   } else if(dir === 'presets'){
-    for(const i of some(L.map((l, k) => k).filter(k => !kb || k > 0), 2)){
+    for(const i of some(L.map((l, k) => k).filter(k => !fixed(k)), 2)){
       const l = L[i], n = bankList(l.st.scene).length; if(n < 2) continue;
       used.delete(exKey(l));
       let p = l.st.bank|0;
@@ -167,7 +213,7 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
       l.st = fresh; used.add(exKey(l));
     }
   } else if(dir === 'blends'){
-    const over = nonFx.filter(i => i > 0);
+    const over = free.filter(i => i > 0);
     for(const i of some(over, 2)){
       const l = L[i], b = exBlend(rnd, l.blend), p = exOverProps(l.st.scene, rnd, b);
       if(b === 0 && hasBgScene(l.st.scene) && l.st.bg.mode !== 2) p.key = .12;   // its own background stays, so its darks are keyed out
@@ -175,14 +221,19 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
     }
   } else if(dir === 'params'){
     const span = opt.span === undefined ? .3 : +opt.span;
-    const todo = free.concat(L.map((l, i) => i).filter(i => !nonFx.includes(i)));
+    const todo = free.concat(L.map((l, i) => i).filter(i => !nonFx.includes(i) && !fixed(i)));
     for(let t = 0; t < 4; t++){
       let moved = false;
       for(const i of some(todo, todo.length)) if(exNudge(L[i].st, rnd, opt.group, span)) moved = true;
       if(moved || !span) break;
     }
+  } else if(dir === 'framing'){
+    for(const i of some(L.map((l, k) => k).filter(k => k > 0 && !fixed(k)), 2)) exFrame(L[i], rnd, isFx(L[i].st.scene));
+  } else if(dir === 'motion'){
+    for(const i of some(free.filter(i => i > 0), 2)) exMove(L[i], rnd);
   } else if(dir === 'effects'){
     const at = exFxAt(out), fxs = exFxList();
+    if(at >= 0 && L[at].lock) return out;
     if(at >= 0 && (rnd() < .3 || fxs.length < 2)){ L.splice(at, 1); }
     else {
       if(at >= 0) used.delete(exKey(L[at]));
@@ -191,20 +242,21 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
     }
     out.active = L.length - 1;
   } else if(dir === 'palette'){
-    if(!kb) L[0].st.pal = exPalette(rnd);
-    for(const i of nonFx) if(i > 0){
+    if(!fixed(0)) L[0].st.pal = exPalette(rnd);
+    for(const i of free) if(i > 0){
       let k = 1 + Math.floor(rnd()*(PAL_LINKS.length - 1));
-      if(kb && k === L[i].palLink) k = k % (PAL_LINKS.length - 1) + 1;   // the base's colours stay, so the link itself must change
+      if(fixed(0) && k === L[i].palLink) k = k % (PAL_LINKS.length - 1) + 1;   // the base's colours stay, so the link itself must change
       L[i].palLink = k; L[i].palTurn = 0;
     }
   }
   out.active = Math.max(0, Math.min(L.length - 1, out.active));
   return out;
 }
-// a generation from a parent: the parent itself first, then variations in one direction (repeats re-rolled)
-function exChildren(parent, dir, rnd = Math.random, opt = {}){
+// a generation from a parent: the parent itself first, then variations in one direction (repeats re-rolled);
+// n in all (more than EX_N: candidates for Best picks to choose from)
+function exChildren(parent, dir, rnd = Math.random, opt = {}, n = EX_N){
   const tiles = [clone(parent)], seen = new Set([JSON.stringify(parent)]);
-  for(let k = 1; k < EX_N; k++){
+  for(let k = 1; k < n; k++){
     let v = exVary(parent, dir, rnd, opt);
     for(let t = 0; t < 4 && seen.has(JSON.stringify(v)); t++) v = exVary(parent, dir, rnd, opt);
     seen.add(JSON.stringify(v)); tiles.push(v);
@@ -216,7 +268,8 @@ function exChildren(parent, dir, rnd = Math.random, opt = {}){
 function exRandomise(c, amt, rnd = Math.random, base){
   const a = Math.max(0, Math.min(1, +amt || 0));
   if(a === 0) return clone(c);
-  if(a === 1){
+  const locked = c.layers.some(l => l.lock);
+  if(a === 1 && !locked){   // (with a locked layer, it varies everything else as far as it can instead)
     const s = JSON.stringify(c);
     let n = exRandomCombo(rnd, base);
     for(let t = 0; t < 4 && JSON.stringify(n) === s; t++) n = exRandomCombo(rnd, base);
@@ -225,23 +278,28 @@ function exRandomise(c, amt, rnd = Math.random, base){
   const keepBase = exBaseOk(base);
   let out = exVary(c, 'params', rnd, {span: .35*a, keepBase});
   for(const d of ['presets', 'blends', 'palette', 'layers', 'effects']) if(rnd() < a*.8) out = exVary(out, d, rnd, {keepBase});
+  for(const d of ['framing', 'motion']) if(rnd() < a*.4) out = exVary(out, d, rnd, {keepBase});
   return out;
 }
 
 /* the chain of generations: {tiles, label, from (the tile of the previous generation it grew from, or -1),
    base (the basis its combinations are built on, or null; generations grown from it keep it), parent (its first
-   tile is what it grew from)} */
-const EX = {gens: [], idx: -1, dir: 'layers', group: '', amt: .5};
+   tile is what it grew from), and while Best picks is choosing: pool (every candidate), pending, sc (their scores)} */
+const EX = {gens: [], idx: -1, dir: 'layers', group: '', amt: .5, best: true, canScore: false};
+const exScoring = () => !!(EX.best && EX.canScore);
+const exPoolN = () => exScoring() ? EX_N*EX_POOL : EX_N;
 const exCur = () => EX.gens[EX.idx] || null;
 function exPush(tiles, label, from, base, parentFirst){
   EX.gens = EX.gens.slice(0, EX.idx + 1);   // exploring from an earlier generation drops the ones after it
   const b = exBaseOk(base) ? Object.assign({scene: base.scene, bank: base.bank}, base.st ? {st: clone(base.st)} : null) : null;
-  EX.gens.push({tiles, label, from: from === undefined ? -1 : from, base: b, parent: from >= 0 || !!parentFirst});
+  const g = {tiles, label, from: from === undefined ? -1 : from, base: b, parent: from >= 0 || !!parentFirst};
+  if(tiles.length > EX_N) Object.assign(g, {pool: tiles, tiles: tiles.slice(0, EX_N), pending: true, sc: tiles.map(() => undefined), t0: 0});   // Best picks chooses the tiles
+  EX.gens.push(g);
   if(EX.gens.length > EX_GENS_MAX) EX.gens.splice(0, EX.gens.length - EX_GENS_MAX);
   EX.idx = EX.gens.length - 1;
   return exCur();
 }
-const exSet = (rnd, base) => Array.from({length: EX_N}, () => exRandomCombo(rnd, base));
+const exSet = (rnd, base) => Array.from({length: exPoolN()}, () => exRandomCombo(rnd, base));
 function exStart(rnd = Math.random, base){
   if(!exCur()) exPush(exSet(rnd, base), 'Start', -1, base);
   return exCur();
@@ -265,23 +323,89 @@ function exFromLook(look, rnd = Math.random){
   }
   c.active = Math.max(0, Math.min(c.layers.length - 1, c.active|0));
   const opt = EX.dir === 'params' && EX.group ? {group: EX.group} : {};
-  return exPush(exChildren(c, EX.dir, rnd, opt), 'Your look: ' + exDirLabel(EX.dir), -1, null, true);
+  return exPush(exChildren(c, EX.dir, rnd, opt, exPoolN()), 'Your look: ' + exDirLabel(EX.dir), -1, null, true);
 }
 const exDirLabel = d => (EX_DIRS.find(x => x[0] === d) || ['', d])[1];
 function exExplore(i, rnd = Math.random){
   const g = exCur(), c = g && g.tiles[i]; if(!c) return null;
   const opt = EX.dir === 'params' && EX.group ? {group: EX.group} : {};
   if(g.base) opt.keepBase = true;
-  return exPush(exChildren(c, EX.dir, rnd, opt), exDirLabel(EX.dir) + (opt.group ? ': ' + opt.group : ''), i, g.base);
+  return exPush(exChildren(c, EX.dir, rnd, opt, exPoolN()), exDirLabel(EX.dir) + (opt.group ? ': ' + opt.group : ''), i, g.base);
 }
 function exShuffle(rnd = Math.random){
   const g = exCur(), a = Math.max(0, Math.min(1, +EX.amt || 0)); if(!g || !a) return null;
-  return exPush(g.tiles.map(t => exRandomise(t, a, rnd, g.base)), a === 1 ? 'New set' : `Randomised ${Math.round(a*100)}%`, -1, g.base);
+  return exPush(Array.from({length: exPoolN()}, (_, k) => exRandomise(g.tiles[k % EX_N], a, rnd, g.base)), a === 1 ? 'New set' : `Randomised ${Math.round(a*100)}%`, -1, g.base);
 }
 // Start over: drop the whole chain and begin again from a new set of combinations (on the same basis, if there is one)
 function exRestart(rnd = Math.random){ const g = exCur(), b = g && g.base; EX.idx = -1; return exStart(rnd, b); }   // (the new set, pushed before generation 1, drops the rest)
 function exBack(){ if(EX.idx <= 0) return false; EX.idx--; return true; }
 function exJump(k){ if(!(k >= 0 && k < EX.gens.length) || k === EX.idx) return false; EX.idx = k; return true; }
+
+/* Best picks: what a candidate's pictures say about it. frames: RGBA bytes (w×h) at two moments of the loop;
+   base: the base layer alone at the first. Returns the measures and a small vector for telling tiles apart. */
+const EX_SW = 36, EX_SH = 64, EX_PH = [.15, .6], EX_WAIT = 2500, EX_DIV = .25;
+function exFeatures(frames, base, w, h){
+  const n = w*h, lum = px => { const y = new Float32Array(n); for(let i = 0; i < n; i++) y[i] = (.299*px[4*i] + .587*px[4*i + 1] + .114*px[4*i + 2])/255; return y; };
+  const f0 = frames[0], y0 = lum(f0), yb = lum(base), y1 = frames[1] ? lum(frames[1]) : y0;
+  let m = 0, mb = 0, mr = 0, mg = 0, mbl = 0, rg = 0, yy = 0, rg2 = 0, yy2 = 0, det = 0, dn = 0, mo = 0, diff = 0;
+  for(let i = 0; i < n; i++){
+    const R = f0[4*i]/255, G = f0[4*i + 1]/255, Bl = f0[4*i + 2]/255, a = R - G, b = .5*(R + G) - Bl;
+    m += y0[i]; mb += yb[i]; mr += R; mg += G; mbl += Bl; rg += a; yy += b; rg2 += a*a; yy2 += b*b;
+    mo += Math.abs(y1[i] - y0[i]); diff += Math.abs(y0[i] - yb[i]);
+    const x = i % w;
+    if(x < w - 1){ det += Math.abs(y0[i + 1] - y0[i]); dn++; }
+    if(i + w < n){ det += Math.abs(y0[i + w] - y0[i]); dn++; }
+  }
+  m /= n; mb /= n; rg /= n; yy /= n;
+  let sd = 0, sdb = 0, cov = 0;
+  for(let i = 0; i < n; i++){ const d = y0[i] - m, e = yb[i] - mb; sd += d*d; sdb += e*e; cov += d*e; }
+  const col = Math.sqrt(Math.max(0, rg2/n - rg*rg) + Math.max(0, yy2/n - yy*yy)) + .3*Math.sqrt(rg*rg + yy*yy);
+  const corr = sd > 0 && sdb > 0 ? cov/Math.sqrt(sd*sdb) : 0;
+  // a 3×4 grid of brightness and the mean colour, for how alike two tiles look
+  const vec = [];
+  for(let gy = 0; gy < 4; gy++) for(let gx = 0; gx < 3; gx++){
+    let t = 0, c = 0;
+    for(let y = Math.floor(gy*h/4); y < Math.floor((gy + 1)*h/4); y++) for(let x = Math.floor(gx*w/3); x < Math.floor((gx + 1)*w/3); x++){ t += y0[y*w + x]; c++; }
+    vec.push(c ? t/c : 0);
+  }
+  vec.push(mr/n, mg/n, mbl/n);
+  return {mean: m, sd: Math.sqrt(sd/n), sdBase: Math.sqrt(sdb/n), col, detail: dn ? det/dn : 0, motion: mo/n, corr, diff: diff/n, vec};
+}
+// a score in 0..1: not black or blown out, then contrast, colour, detail (not noise), movement, and both the
+// base and what's laid over it showing (neither hidden nor adding nothing)
+function exScore(f){
+  const cl = v => Math.max(0, Math.min(1, v));
+  const expo = cl(f.mean/.07)*cl((.93 - f.mean)/.1);
+  const detail = cl(f.detail/.06)*(1 - cl((f.detail - .22)/.2));
+  const shows = f.sdBase < .03 ? 1 : cl((Math.abs(f.corr) - .02)/.3), adds = cl(f.diff/.05);
+  return expo*(.25*cl(f.sd/.2) + .2*cl(f.col/.28) + .15*detail + .1*cl(f.motion/.04) + .3*Math.sqrt(shows*adds));
+}
+const exDist = (a, b) => a && b && a.v && b.v ? Math.sqrt(a.v.reduce((t, x, i) => t + (x - b.v[i])**2, 0)/a.v.length) : .15;
+/* which n of the candidates become tiles: sc[i] is {s, v} (s < 0: it can't be drawn), or undefined (not
+   scored in time: counted as middling). Greedy: each pick has the best score plus a bonus for looking unlike the
+   picks so far. first: the parent stays first. */
+function exChoose(sc, n, first){
+  const known = sc.filter(x => x && x.s >= 0).map(x => x.s).sort((a, b) => a - b);
+  const mid = known.length ? known[Math.floor(known.length/2)] : .5, val = i => sc[i] ? sc[i].s : mid;
+  const out = first ? [0] : [], ok = sc.map((x, i) => i).filter(i => !out.includes(i));
+  while(out.length < n && ok.length){   // (one that can't be drawn, at -1, only ever comes after the rest)
+    let bi = 0, bv = -Infinity;
+    ok.forEach((i, k) => {
+      const d = out.length ? Math.min(...out.map(j => exDist(sc[i], sc[j]))) : .25;
+      const v = val(i) + EX_DIV*Math.min(d, .25)/.25;
+      if(v > bv){ bv = v; bi = k; }
+    });
+    out.push(ok.splice(bi, 1)[0]);
+  }
+  return out;
+}
+// Best picks has chosen: the generation's tiles, in pick order (the parent first)
+function exFinish(g){
+  if(!g || !g.pending) return false;
+  g.tiles = exChoose(g.sc, EX_N, g.parent).map(i => g.pool[i]);
+  g.pending = false; delete g.pool; delete g.sc;
+  return true;
+}
 
 /* using a combination: save it as one of your scenes, add it to the sequence or the stage */
 function exSave(c, name){
@@ -311,7 +435,42 @@ function exLayersOf(c){
 }
 function exEntries(){
   const g = exStart();
-  return g.tiles.map((c, i) => ({look: c, label: exName(c), current: g.parent && i === 0}));
+  return g.tiles.map((c, i) => g.pending && !(g.parent && i === 0) ? {wait: true, label: 'Choosing the best…'} : {look: c, label: exLabel(c), current: g.parent && i === 0});
+}
+EX.canScore = typeof gl !== 'undefined' && !!gl;
+// a candidate drawn small (two moments, and its base alone) and scored; null while a shader compiles
+function exMeasure(c, now){
+  const ids = [...new Set(c.layers.map(l => l.st.scene))], states = ids.map(programState);
+  if(states.includes('failed')) return {s: -1};
+  if(states.includes('pending')) return null;
+  const L = layersFromLook(c); if(L.length !== c.layers.length) return {s: -1};
+  for(const l of L) l.st.aspect = S.aspect;
+  const keep = {L: LAYERS, A: ACTIVE, S, out: OUT_FB, v: VIEW}, n = EX_SW*EX_SH;
+  const grab = () => { const px = new Uint8Array(4*n); gl.readPixels(0, 0, EX_SW, EX_SH, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+  try{
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    VIEW = [EX_SW, EX_SH]; OUT_FB = null; ACTIVE = Math.max(0, Math.min(L.length - 1, c.active|0));
+    const frames = EX_PH.map(ph => { LAYERS = L; S = L[ACTIVE].st; drawStack(ph, now); return grab(); });
+    LAYERS = [L[0]]; ACTIVE = 0; S = L[0].st; drawStack(EX_PH[0], now);
+    const f = exFeatures(frames, grab(), EX_SW, EX_SH);
+    return {s: exScore(f), v: f.vec};
+  } catch(e){ return {s: -1}; }
+  finally {
+    LAYERS = keep.L; ACTIVE = keep.A; S = keep.S; OUT_FB = keep.out; VIEW = keep.v;
+    for(const l of L) if(l._fb){ for(const f of l._fb.set){ gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.tex); } }   // a trail effect's own buffers
+  }
+}
+// each Overview frame while Best picks is choosing: score candidates for ~10 ms; done when all are scored or time is up
+function exScoreStep(now){
+  const g = exCur(); if(!g || !g.pending) return false;
+  const t = performance.now(); if(!g.t0) g.t0 = t;
+  for(let i = 0; i < g.pool.length && performance.now() - t < 10; i++){
+    if(g.sc[i] !== undefined) continue;
+    const r = exMeasure(g.pool[i], now); if(r) g.sc[i] = r;
+  }
+  if(g.sc.every(x => x !== undefined) || performance.now() - g.t0 > EX_WAIT){ exFinish(g); exLayoutKey = ''; }
+  requestDraw();
+  return true;
 }
 // one tile's stack into the bottom-left VIEW corner of the canvas; false while a shader compiles
 function exDrawTile(c, ph, now){
@@ -360,9 +519,12 @@ function buildExBar(){
     <select id="exGroup" aria-label="Which sliders vary" hidden><option value="">All sliders</option>${PARAM_GROUPS.map(g => `<option>${esc(g)}</option>`).join('')}</select>
     <button id="exRnd" title="Re-roll every tile by the amount">Randomise</button>
     <label class="exAmt" title="From small nudges to all-new combinations">Amount <input id="exAmt" type="range" min="0" max="1" step="0.05" aria-label="Randomise amount"></label>
+    <label class="exBest" title="Make three times as many combinations and show the most striking, varied ones"><input id="exBest" type="checkbox"> Best picks</label>
     <span id="exMsg" class="exMsg" role="status"></span>`;
   const dir = exBar.querySelector('#exDir'), grp = exBar.querySelector('#exGroup'), amt = exBar.querySelector('#exAmt');
   dir.value = EX.dir; grp.value = EX.group; amt.value = EX.amt; grp.hidden = EX.dir !== 'params';
+  const best = exBar.querySelector('#exBest'); best.checked = EX.best; best.disabled = !EX.canScore;
+  best.onchange = ()=>{ EX.best = best.checked; };
   dir.onchange = ()=>{ EX.dir = dir.value; grp.hidden = EX.dir !== 'params'; };
   grp.onchange = ()=>{ EX.group = grp.value; };
   amt.oninput = ()=>{ EX.amt = +amt.value; };
@@ -382,9 +544,10 @@ function exStill(t){
 // lay the boxes over the tiles drawOverview placed (rebuilt only when the generation or the layout changes)
 function exSyncTiles(rects){
   const g = exCur(); if(!g) return;
-  const key = EX.idx + '|' + EX.gens.length + '|' + exSaving + '|' + rects.map(t => [t.x, t.y, t.w, t.h].map(Math.round).join(',')).join(';');
+  const key = EX.idx + '|' + EX.gens.length + '|' + exSaving + '|' + !!g.pending + '|' + rects.map(t => [t.x, t.y, t.w, t.h].map(Math.round).join(',')).join(';');
   if(key === exLayoutKey) return;
   exLayoutKey = key;
+  if(g.pending){ exTilesEl.innerHTML = ''; return; }   // Best picks is still choosing
   exTilesEl.innerHTML = rects.map((t, i) => {
     const c = g.tiles[i], nm = esc(exName(c));
     const acts = exSaving === i
