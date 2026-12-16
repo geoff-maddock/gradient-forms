@@ -62,6 +62,13 @@
   .exTile:hover .exActs,.exTile:focus-within .exActs{opacity:1}
   @media (hover:none){.exActs{opacity:1}}
   .exActs button,.exSave button{font-size:11px;padding:3px 7px;background:rgba(14,15,18,.8)}
+  .exTile.pick{cursor:pointer}
+  .exTile.pick .exActs{left:auto;max-width:calc(100% - 8px)}
+  .exTile.pick .exActs button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .exBase{display:flex;align-items:center;gap:4px;color:var(--muted);white-space:nowrap}
+  .exBase[hidden]{display:none}
+  .exBase b{color:var(--text);font-weight:600}
+  .exBase button{padding:0 6px!important;line-height:18px}
   .exSave input{flex:1;min-width:0;font-size:12px;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
   .bank{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
   .bank button{display:flex;align-items:center;gap:6px;padding:5px 8px;font-size:12px;max-width:100%}
