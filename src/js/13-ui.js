@@ -251,10 +251,10 @@ function buildPanel(){
     <div class="sec headBar">
       <button id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z / ⌘Z)">↶</button><button id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z / ⌘⇧Z)">↷</button>
       <span class="split"><button id="rnd" title="${layered() ? 'Randomise this layer (R) · all layers: Shift+R' : 'Randomise (R)'}">Randomise</button><button id="rndMore" class="arrow" aria-haspopup="dialog" aria-controls="rndPop" aria-label="Randomise options" title="What Randomise keeps, how far it goes, a random palette">▾</button></span>
-      <button id="more" class="icon" aria-haspopup="menu" aria-controls="moreMenu" aria-label="More: reset, copy link, copy JSON, collapse all" title="Reset, copy link, copy JSON, collapse all">⋯</button>
+      <button id="more" class="icon" aria-haspopup="menu" aria-controls="moreMenu" aria-label="More: reset, copy link, copy short link, copy JSON, collapse all" title="Reset, copy link, copy short link, copy JSON, collapse all">⋯</button>
     </div>
     <div id="rndPop" class="pop" role="dialog" aria-label="Randomise options" hidden></div>
-    <div id="moreMenu" class="pop menu" role="menu" hidden><button role="menuitem" id="reset" title="Back to the preset as saved">Reset to preset</button><button role="menuitem" id="share">Copy look link</button><button role="menuitem" id="json">Copy JSON</button><button role="menuitem" id="collapse" title="Collapse or expand every section on this tab">Collapse all</button></div>`;
+    <div id="moreMenu" class="pop menu" role="menu" hidden><button role="menuitem" id="reset" title="Back to the preset as saved">Reset to preset</button><button role="menuitem" id="share" title="A link to this look, with every setting and layer">Copy look link</button><button role="menuitem" id="shortShare" title="A short is.gd link to this look, with every setting and layer; your own pictures are left out">Copy short link</button><button role="menuitem" id="json">Copy JSON</button><button role="menuitem" id="collapse" title="Collapse or expand every section on this tab">Collapse all</button></div>`;
   panel.appendChild(head);
   head.querySelector('#rnd').onclick = randomise;
   // the Randomise pop-up: what Randomise keeps (toggles remembered across visits), how far it moves the form, a random palette
@@ -273,6 +273,7 @@ function buildPanel(){
   // menu items: Reset and Collapse close the menu; the copies stay open long enough to show "Copied"
   head.querySelector('#reset').onclick = ()=>{ setHeadPop(null, true); loadBank(S.bank|0, {instant:true}); };
   head.querySelector('#share').onclick = async ()=>{ copyText(await linkForNow(), '#share'); };
+  head.querySelector('#shortShare').onclick = ()=>{ flash('#shortShare', 'Shortening…', 8000); copyLater(shortLinkForNow(), '#shortShare'); };
   head.querySelector('#json').onclick = ()=>{ copyText(JSON.stringify(S,null,1),'#json'); };
   head.querySelector('#collapse').onclick = ()=>{ collapseAll(); setHeadPop(null, true); };
   head.querySelector('#moreMenu').onkeydown = e=>{   // arrow keys move through the menu
@@ -656,7 +657,24 @@ function syncTextUI(){
 }
 function sc_name(){ return SCENES[S.scene].name; }
 function copyText(txt, sel){ try{ navigator.clipboard.writeText(txt).then(()=>flash(sel,'Copied'), ()=>flash(sel,'Blocked')); }catch(e){ flash(sel,'Blocked'); } }
-function flash(sel, txt){ const b = panel.querySelector(sel); if(!b) return; const o=b.textContent; b.textContent=txt; setTimeout(()=>b.textContent=o, 900); }
+// copy text that is still on its way ({url, note}). Safari only lets a click copy if the write starts
+// during the click, so the clipboard gets the promise; elsewhere, or if that's refused, copy once it arrives.
+function copyLater(p, sel){
+  const done = r => flash(sel, (r.url.length < 40 ? 'Copied ' + r.url.replace(/^https:\/\//, '') : 'Copied') + (r.note ? ' (' + r.note + ')' : ''), 3500);
+  const plain = () => p.then(r => navigator.clipboard.writeText(r.url).then(() => done(r))).catch(() => flash(sel, 'Blocked'));
+  try{
+    if(typeof ClipboardItem !== 'function' || !navigator.clipboard.write) return plain();
+    navigator.clipboard.write([new ClipboardItem({'text/plain': p.then(r => new Blob([r.url], {type: 'text/plain'}))})]).then(() => p.then(done), plain);
+  }catch(e){ plain(); }
+}
+const flashBack = new WeakMap();   // a button's own label, kept while a flash shows, so flashes can overlap
+function flash(sel, txt, ms = 900){
+  const b = panel.querySelector(sel); if(!b) return;
+  const f = flashBack.get(b) || {label: b.textContent};
+  clearTimeout(f.timer); b.textContent = txt;
+  f.timer = setTimeout(() => { b.textContent = f.label; flashBack.delete(b); }, ms);
+  flashBack.set(b, f);
+}
 
 /* the visualizer list (#56): grouped, searchable, with a still of each visualizer (18c-thumbs.js) */
 let visQuery = '';

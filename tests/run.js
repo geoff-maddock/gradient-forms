@@ -946,6 +946,68 @@ const linkTests = (async () => {
   const c2 = mk(false); c2.H.set(look('bands'), [c2.H.newLayer(look('bands'), c2.H.BOTTOM)], 0);
   const h2 = await c2.H.encodeHash(c2.H.linkObject());
   ok(h2.startsWith('j1.') && c2.H.expandLook(await c2.H.decodeHash(h2)).scene === 'bands', 'without compression support links fall back to plain JSON');
+
+  // short links: the full link goes to is.gd, which answers with a short one
+  section('short links');
+  const c3 = mk(true);
+  vm.runInContext(script.slice(script.indexOf('/* Short links'), script.indexOf('/* undo / redo')) +
+    ';Object.assign(H, {shareUrl, withoutPictures, shortenUrl, shortLinkForNow, SHARE_HOME, SHORT_MAX, shortCache});', c3);
+  const K = c3.H, home = K.SHARE_HOME;
+  const at = (href) => { const u = new URL(href); return {protocol: u.protocol, hostname: u.hostname, origin: u.origin, pathname: u.pathname, search: u.search}; };
+  ok(home === 'https://geoff-maddock.github.io/gradient-forms/', 'links point at the public site');
+  ok(K.shareUrl('z1.x', at('https://geoff-maddock.github.io/gradient-forms/'), false) === home + '#z1.x' &&
+     K.shareUrl('z1.x', at('https://example.org/gf/?v=2'), false) === 'https://example.org/gf/?v=2#z1.x', 'a page on a public address links to itself');
+  ok(['file:///Users/me/gradient-forms/dist/index.html', 'http://localhost:8080/', 'http://127.0.0.1:5500/dist/', 'http://gf.localhost/'].every(h => K.shareUrl('a', at(h), false) === home + '#a') &&
+     K.shareUrl('a', at('https://abc.claudeusercontent.com/x'), true) === home + '#a', 'a copy opened from a file, localhost or the claude.ai viewer links to the public site');
+  // a fake is.gd that remembers what it was asked
+  let calls = [];
+  const isgd = (answer) => async (url, opt) => { calls.push({url, opt}); if (answer instanceof Error) throw answer; return {json: async () => answer}; };
+  const sent = async () => { const u = new URL(calls[calls.length - 1].url); ok(u.origin === 'https://is.gd' && u.pathname === '/create.php' && u.searchParams.get('format') === 'json', 'asks is.gd for a JSON answer'); return u.searchParams.get('url'); };
+  const opens = async long => { ok(long.startsWith(home + '#'), 'the long link points at the public site'); return K.expandLook(await K.decodeHash(long.slice(long.indexOf('#') + 1))); };
+  // one visualizer with edits
+  st = look('petalVortex', 2); st.p.petals = 11; st.pal = Object.assign({}, st.pal, {stops: ['#ff3366', '#22ccff', '#ffee00']});
+  K.set(st, [K.newLayer(st, K.BOTTOM)], 0); calls = [];
+  let r = await K.shortLinkForNow(isgd({shorturl: 'https://is.gd/Ab3_x9'}));
+  ok(r.url === 'https://is.gd/Ab3_x9' && r.note === '', 'Copy short link gives the is.gd link');
+  ok(calls.length === 1 && calls[0].opt.credentials === 'omit' && calls[0].opt.referrerPolicy === 'no-referrer', 'one request, sending no cookies and no referrer');
+  ok(key(await opens(await sent())) === key(st), 'the short link opens the same look, every setting included');
+  ok(c3.location.hash.length > 3 && key(K.expandLook(await K.decodeHash(c3.location.hash.slice(1)))) === key(st), 'the address bar holds the look too');
+  // again: no second request
+  r = await K.shortLinkForNow(isgd({shorturl: 'https://is.gd/other'}));
+  ok(r.url === 'https://is.gd/Ab3_x9' && calls.length === 1, 'the same look again reuses its short link');
+  // layers
+  const L3 = [look('petalVortex', 1), look('chains', 0), look('bands', 2)];
+  L3[1].p = Object.assign({}, L3[1].p); L3[2].pal = Object.assign({}, L3[2].pal, {stops: ['#000000', '#ffffff']});
+  K.set(L3[0], L3.map((s2, i) => K.newLayer(s2, Object.assign({}, K.BOTTOM, {blend: i ? 3 : 0, opacity: i ? .6 : 1}))), 1); calls = [];
+  r = await K.shortLinkForNow(isgd({shorturl: 'https://is.gd/lay3rs'}));
+  const lo = await K.decodeHash((await sent()).split('#')[1]);
+  ok(r.url === 'https://is.gd/lay3rs' && Array.isArray(lo.L) && lo.L.length === 3 && lo.a === 1 && lo.L[1].opacity === .6 && lo.L[1].blend === 3, 'a layered look keeps every layer, its blend and opacity, and the selected layer');
+  ok(lo.L.every((l, i) => key(K.expandLook(l.st)) === key(L3[i])), 'and every layer\'s settings');
+  // pictures stay out of short links
+  const pic = look('pictureDust'); pic.img = 'data:image/png;base64,iVBORw0KGgo=';
+  K.set(pic, [K.newLayer(pic, K.BOTTOM)], 0); calls = [];
+  r = await K.shortLinkForNow(isgd({shorturl: 'https://is.gd/nopic1'}));
+  const po = await K.decodeHash((await sent()).split('#')[1]);
+  ok(r.url === 'https://is.gd/nopic1' && r.note === 'without your picture' && po.s === 'pictureDust' && po.i === undefined, 'your picture never goes to is.gd, and you\'re told it was left out');
+  ok((await K.decodeHash(c3.location.hash.slice(1))).i === pic.img, 'the address bar link still carries it');
+  ok(K.withoutPictures({s: 'bands'}) === null && K.withoutPictures({L: [{st: {s: 'bands'}}]}) === null, 'looks without pictures are sent as they are');
+  const lp = {a: 0, L: [{st: {s: 'a', i: 'x'}}, {st: {s: 'b'}}]}, lb = K.withoutPictures(lp);
+  ok(lb.L[0].st.i === undefined && lb.L[1].st.s === 'b' && lp.L[0].st.i === 'x', 'pictures are dropped from every layer, leaving the look itself alone');
+  // when is.gd can't help, the full link
+  st = look('bands', 1); st.p = Object.assign({}, st.p); st.g = Object.assign({}, st.g, {zoom: 1.37});
+  const fallback = async (answer, why) => { K.set(st, [K.newLayer(st, K.BOTTOM)], 0); K.shortCache.clear(); calls = []; const q = await K.shortLinkForNow(isgd(answer)); ok(q.url.startsWith(home + '#') && key(K.expandLook(await K.decodeHash(q.url.split('#')[1]))) === key(st) && /full link/.test(q.note), why); };
+  await fallback(new Error('offline'), 'offline: you get the full link');
+  await fallback({errorcode: 1, errormessage: 'rate limit'}, 'an is.gd error: the full link');
+  await fallback({shorturl: 'javascript:alert(1)'}, 'an answer that isn\'t an is.gd link is never copied');
+  await fallback({shorturl: 'https://is.gd.evil.example/x'}, 'nor one on a look-alike address');
+  await fallback(null, 'nor an empty answer');
+  calls = [];
+  let threw = ''; try { await K.shortenUrl(home + '#' + 'x'.repeat(K.SHORT_MAX), isgd({shorturl: 'https://is.gd/x'})); } catch (e) { threw = e.message; }
+  ok(threw === 'too long to shorten' && calls.length === 0, 'a link past is.gd\'s 5000 characters isn\'t sent');
+  // the menu
+  ok(/id="shortShare"[^>]*>Copy short link<\/button>/.test(script) && /#shortShare'\)\.onclick = \(\)=>\{ flash\('#shortShare', 'Shortening…', 8000\); copyLater\(shortLinkForNow\(\), '#shortShare'\); \}/.test(script), 'the ⋯ menu has Copy short link');
+  ok(/new ClipboardItem\(\{'text\/plain': p\.then/.test(fnSource('copyLater')) && /writeText\(r\.url\)/.test(fnSource('copyLater')), 'it starts the clipboard write during the click (Safari), falling back to copying when the link arrives');
+  ok(/return shareUrl\(h\);/.test(asyncFn('linkForNow')), 'Copy look link also points at the public site from the viewer or a file');
 })();
 
 /* 23. crossfade between visualizers: wiring */

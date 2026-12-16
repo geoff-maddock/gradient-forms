@@ -193,7 +193,48 @@ function saveHash(){
   tlEdited();   // while the timeline is on screen, the change goes into the clip on screen (14d-timeline.js)
 }
 // Copy link: make sure the address bar holds the current look before copying it
-async function linkForNow(){ const h = await encodeHash(linkObject()); hashSeq++; try{ history.replaceState(null, '', '#' + h); }catch(e){} return location.href; }
+async function linkForNow(){ const h = await encodeHash(linkObject()); hashSeq++; try{ history.replaceState(null, '', '#' + h); }catch(e){} return shareUrl(h); }
+
+/* Short links: Copy short link turns the full link (every setting of every layer) into an
+   https://is.gd/… link, so it fits in a post or a bio. is.gd is free, needs no account and answers
+   pages on any site; it keeps the long link, the short one redirects to it, and the page reads the
+   look from the address as usual. A link always points at the public site, unless the page is
+   itself served from a public web address (so a copy opened in the claude.ai viewer, from a file
+   or from localhost still makes links that work for everyone). Your own pictures never go to
+   is.gd: the short link leaves them out. If is.gd can't be reached, you get the full link. */
+const SHARE_HOME = 'https://geoff-maddock.github.io/gradient-forms/';
+const SHORTENER = 'https://is.gd/create.php?format=json&url=', SHORT_MAX = 5000;   // is.gd's longest link
+const SHORT_OK = /^https:\/\/is\.gd\/[A-Za-z0-9_-]{1,30}$/;
+function shareUrl(h, loc = location, inViewer = !!(window.claude && typeof window.claude.use === 'function')){
+  const local = !/^https?:$/.test(loc.protocol) || /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(loc.hostname);
+  return (inViewer || local ? SHARE_HOME : loc.origin + loc.pathname + loc.search) + '#' + h;
+}
+function withoutPictures(o){   // the link object with every layer's picture left out; null if there were none
+  const strip = st => { if(!st || st.i === undefined) return st; const c = Object.assign({}, st); delete c.i; return c; };
+  if(Array.isArray(o.L)) return o.L.some(l => l.st && l.st.i !== undefined) ? Object.assign({}, o, {L: o.L.map(l => Object.assign({}, l, {st: strip(l.st)}))}) : null;
+  return o.i !== undefined ? strip(o) : null;
+}
+const shortCache = new Map();
+async function shortenUrl(url, get = fetch){
+  if(url.length > SHORT_MAX) throw new Error('too long to shorten');
+  if(shortCache.has(url)) return shortCache.get(url);
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), 8000);
+  try{
+    const r = await get(SHORTENER + encodeURIComponent(url), {signal: ctl && ctl.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
+    const j = await r.json();
+    if(!j || typeof j.shorturl !== 'string' || !SHORT_OK.test(j.shorturl)) throw new Error((j && j.errormessage) || 'no short link');
+    shortCache.set(url, j.shorturl);
+    return j.shorturl;
+  }finally{ if(t) clearTimeout(t); }
+}
+// {url, note}: the short link, or the full link with the reason it isn't short
+async function shortLinkForNow(get){
+  const o = linkObject(), h = await encodeHash(o);
+  hashSeq++; try{ history.replaceState(null, '', '#' + h); }catch(e){}
+  const bare = withoutPictures(o), full = shareUrl(bare ? await encodeHash(bare) : h);
+  try{ return {url: await shortenUrl(full, get), note: bare ? 'without your picture' : ''}; }
+  catch(e){ return {url: shareUrl(h), note: full.length > SHORT_MAX ? 'full link: too long to shorten' : 'full link: is.gd didn\'t answer'}; }
+}
 function saveHashSoon(){ clearTimeout(hashTimer); hashTimer = setTimeout(()=>{ hashTimer = null; saveHash(); }, 400); }
 
 /* undo / redo: every saved change (the same moments the link updates) records a snapshot of
