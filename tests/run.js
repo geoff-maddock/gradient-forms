@@ -6190,6 +6190,91 @@ section('specimen sheet and beat recut (#225)');
   ok(grp('Mirror corridor') && grp('Sheet over collage'), 'both starters are listed');
 }
 
+section('text forms (#232)');
+{
+  const NEW = ['textMarquee', 'textTopo', 'textReveal', 'textDrip'], S = R.SCENES;
+  for (const id of NEW) {
+    const sc = S[id], ids = sc.params.map(d => d[0]);
+    ok(sc && sc.text && sc.section === 'text' && sc.kind === '2d' && R.groupOf(id) === 'text' && R.PICK_ORDER().includes(id), `${id}: a 2D text visualizer in the Text group`);
+    ok(R.BANKS[id].length === 6 && R.MOTION_BANKS[id].length === 6 && R.MOTION_BANKS[id].every(m => m.mods.length), `${id}: six presets and six motion sets that all move something`);
+    ok(R.MOTION_DEFS[id].every(m => m.split('|')[1].split(';').every(t => { const [ns, k] = t.trim().split(' ')[0].split('.'); return ns === 'm' || ids.includes(k); })), `${id}: motion sets move its own params`);
+    ok(R.BANKS[id].every(p => p.txt && p.txt.str && p.txt.font), `${id}: every preset sets its words and font`);
+  }
+  const P = id => R.PICK_ORDER().indexOf(id);
+  ok(NEW.every(id => P(id) > P('wordWarp')), 'the new forms come after the earlier text forms');
+  // fonts: the menu lists every font the page loads, at the weight it loads
+  const TF = vm.runInContext('TEXT_FONTS', ctx), FW = vm.runInContext('FONT_WEIGHT', ctx);
+  const link = (html.match(/fonts\.googleapis\.com\/css2\?([^"]+)"/) || [])[1] || '';
+  const fams = link.split('&').filter(x => x.startsWith('family=')).map(x => x.slice(7).split(':')[0].replace(/\+/g, ' '));
+  ok(['Bangers', 'Creepster', 'Luckiest Guy', 'Unbounded'].every(f => TF.includes(f)), 'the text font menu gains Bangers, Creepster, Luckiest Guy and Unbounded');
+  ok(TF.filter(f => f !== 'Arial Black').every(f => fams.includes(f)) && fams.every(f => TF.includes(f)), 'every text font is loaded by the page, and every loaded font is in the menu');
+  ok(TF[TF.length - 1] === 'Arial Black' && new Set(TF).size === TF.length, 'Arial Black (no download) stays last, no font twice');
+  const wt = f => (link.match(new RegExp('family=' + f.replace(/ /g, '\\+') + ':wght@(\\d+)')) || [])[1];
+  ok(Object.keys(FW).length === 4 && Object.entries(FW).every(([f, w]) => wt(f) === w) && fams.filter(f => wt(f)).every(f => FW[f] === wt(f)), 'each font loaded at one weight is drawn at that weight (Unbounded 800)');
+  ok(R.BANKS.textDrip.some(p => p.txt.font === 'Creepster') && R.BANKS.textReveal.some(p => p.txt.font === 'Bangers') && R.BANKS.textReveal.some(p => p.txt.font === 'Luckiest Guy') && R.BANKS.textMarquee.some(p => p.txt.font === 'Unbounded'), 'presets show off the new fonts');
+  // letter centres reach the shaders
+  const N = vm.runInContext('TEXT_CHARS', ctx), LIB = vm.runInContext('TEXT_LIB', ctx);
+  ok(N === 48 && LIB.includes('uniform vec4 uChars[48];'), 'text shaders get 48 letter centres');
+  ok(/if\(loc\.uChars\) gl\.uniform4fv\(loc\.uChars, T\.pos\);/.test(fnSource('bindText')) && /info\.name\.replace\(\/\\\[0\\\]\$\/, ''\)/.test(fnSource('activeLocs')), 'bindText uploads them (the array is found by its base name)');
+  const bt = fnSource('buildTextField'), bi = fnSource('buildImageField');
+  ok(/cx\.fillText\(p\.ch, x0 \+ p\.x, y\); setChar\(pos, p\.id, \(x0 \+ p\.x \+ p\.w\/2 - W\/2\)\/F, \(H\/2 - y\)\/F, p\.w\/F, lineH\/F\);/.test(bt) && /chars:id, pos\}/.test(bt), 'each drawn letter records its centre, width and line height');
+  ok(/parts\.big\.forEach\(\(p, i\)=>setChar\(pos, i, /.test(bi) && /chars: parts\.count, pos\}/.test(bi), 'an image records each shape\'s centre and size');
+  const c2 = {}; vm.createContext(c2);
+  vm.runInContext('const TEXT_CHARS = 48;' + script.match(/const charBuf = [^\n]*\n/)[0] + fnSource('setChar') + fnSource('labelParts') + ';globalThis.T = {charBuf, setChar, labelParts};', c2);
+  const b = c2.T.charBuf(); c2.T.setChar(b, 2, 1, -2, .5, 1.15); c2.T.setChar(b, 48, 9, 9, 9, 9); c2.T.setChar(b, -1, 9, 9, 9, 9);
+  ok(b.length === 192 && [...b.slice(8, 12)].join() === [1, -2, .5, Math.fround(1.15)].join() && b.every((v, i) => i >= 8 && i < 12 || v === 0), 'setChar writes one letter and ignores letters past the 48th');
+  const W = 60, H = 30, m = new Uint8Array(W*H), box = (x0, x1, y0, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) m[y*W + x] = 1; };
+  box(30, 50, 6, 9); box(3, 10, 2, 20); m[0] = 1;
+  const lp = c2.T.labelParts(m, W, H);
+  ok(lp.count === 2 && lp.big.length === 2 && lp.big[0].x0 === 3 && lp.big[0].x1 === 10 && lp.big[0].y0 === 2 && lp.big[0].y1 === 20 && lp.big[1].x0 === 30 && lp.big[1].y0 === 6 && lp.big[1].y1 === 9, 'image shapes keep their extents, left to right, specks left out');
+  // Letter reveal: the shader's timing, run as JavaScript
+  const rv = S.textReveal.glsl, fnG = name => { const i = rv.indexOf('float ' + name + '('); for (let k = rv.indexOf('{', i), d = 0; ; k++) { if (rv[k] === '{') d++; else if (rv[k] === '}' && --d === 0) return rv.slice(i, k + 1); } };
+  const js = ['rvRank', 'rvState', 'rvEase'].map(fnG).join('\n').replace(/float (\w+)\(float (\w+)\)\{/g, 'function $1($2){').replace(/\bfloat\s+(?=\w+\s*=)/g, 'let ');
+  const c3 = {Math}; vm.createContext(c3);
+  vm.runInContext(`const fract = x => x - Math.floor(x), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), max = Math.max, abs = Math.abs, uSeed = 0;
+    function hash11(p){ p = fract(p*.1031 + uSeed*.0137); p *= p + 33.33; p *= p + p; return fract(p); }
+    var uPhase = 0, u_reveals = 1, u_hold = .4, u_stagger = .6, u_exit = 1, u_order = 0, uCharCount = 5, u_bounce = .4;
+    ${js}
+    globalThis.at = (o, ph) => { Object.assign(globalThis, o); uPhase = ph; return Array.from({length: uCharCount}, (_, k) => rvState(k)); };
+    globalThis.ease = (b, u) => { u_bounce = b; return rvEase(u); };`, c3);
+  let seam = true, held = true;
+  for (const order of [0, 1, 2, 3]) for (const exit of [0, 1]) for (const reveals of [1, 3]) for (const hold of [0, .4, .9]) for (const stagger of [0, .6, .95]) for (const n of [1, 5, 12]) {
+    const o = {u_order: order, u_exit: exit, u_reveals: reveals, u_hold: hold, u_stagger: stagger, uCharCount: n};
+    if (!c3.at(o, 0).every(g => g === -1) || !c3.at(o, 1 - 1e-9).every(g => Math.abs(g) > .999)) seam = false;
+    if (hold > 0 && !c3.at(o, .5/reveals).every(g => g === 0)) held = false;
+  }
+  ok(seam, 'every letter is hidden at the start and end of each loop, whatever the settings (the loop is seamless)');
+  ok(held, 'halfway through a reveal every letter is in place');
+  const o = {u_order: 0, u_exit: 1, u_reveals: 1, u_hold: .4, u_stagger: .6, uCharCount: 5};
+  const first = (ord, ph) => c3.at(Object.assign({}, o, {u_order: ord}), ph);
+  ok(first(0, .1)[0] > first(0, .1)[4] && first(1, .1)[4] > first(1, .1)[0] && first(2, .1)[2] > first(2, .1)[0] && first(2, .1)[2] > first(2, .1)[4], 'left to right, right to left and centre out each start where they say');
+  const rnd = c3.at(Object.assign({}, o, {u_order: 3, uCharCount: 8}), .12), mono = a => a.every((g, i) => !i || g <= a[i - 1]) || a.every((g, i) => !i || g >= a[i - 1]);
+  ok(new Set(rnd.map(g => g.toFixed(3))).size > 3 && !mono(rnd), 'random order brings letters in at different times, not left to right or right to left');
+  ok(c3.at(o, .9).some(g => g > 0) && c3.at(Object.assign({}, o, {u_exit: 0}), .9).every(g => g <= 0), 'exit onward carries on, exit reverse plays the entrance backwards');
+  ok(Math.abs(c3.ease(.4, 0)) < 1e-9 && Math.abs(c3.ease(.4, 1) - 1) < 1e-9 && Math.max(...Array.from({length: 99}, (_, i) => c3.ease(.8, (i + 1)/100))) > 1.05 && Math.max(...Array.from({length: 99}, (_, i) => c3.ease(0, (i + 1)/100))) <= 1, 'the ease lands exactly, overshooting only with Bounce');
+  ok(/for\(int j=-2; j<=2; j\+\+\) rvLetter\(q, idc \+ float\(j\), aa, col\);/.test(rv) && /if\(abs\(textId\(qk\) - k\) > \.5\) return;/.test(rv), 'each pixel tries its letter and two either side, each cut to its own letter');
+  ok(/vec4 rvChar\(float k\)\{ return uChars\[int\(clamp\(k, 0\., 47\.\)\)\]; \}/.test(rv) && /vec2 qk = c \+ rot\(-ang\)\*p\/sc;/.test(rv) && /float d = textSD\(qk\)\*sc;/.test(rv), 'letters pop and spin about their own centres');
+  ok(/float on = busy > \.5 \? 1\. : step\(\.5, fract\(fract\(uPhase\*u_reveals\)\*6\.\)\);/.test(rv), 'the cursor blinks only while no letter is moving');
+  // Type marquee: whole words per loop, copies on both sides
+  const mq = S.textMarquee.glsl, pI = (id, k) => S[id].params.find(d => d[0] === k)[6] === R.I;
+  ok(pI('textMarquee', 'scroll') && pI('textMarquee', 'speedStep') && pI('textMarquee', 'waveCycles'), 'scrolling and the wave move whole steps per loop');
+  ok(/q\.x \+= \(uPhase\*\(u_scroll \+ u_speedStep\*mod\(abs\(row\), 3\.\)\)\*dir \+ hash11\(row\*\.37 \+ 5\.\)\)\*per;/.test(mq), 'each row scrolls a whole number of words a loop, from its own start');
+  ok(/return min\(textSD\(vec2\(x, q\.y\)\), min\(textSD\(vec2\(x - per, q\.y\)\), textSD\(vec2\(x \+ per, q\.y\)\)\)\);/.test(mq), 'tight word gaps still read the neighbouring copies');
+  ok(/float outl = u_fill < \.5 \? 0\. : u_fill < 1\.5 \? 1\. : u_fill < 2\.5 \? mod\(row, 2\.\) : mod\(k, 2\.\);/.test(mq), 'fill: solid, outline, alternate rows, alternate words');
+  // Topo type: lines move by whole index groups so bold lines and colours match at the seam
+  const tp = S.textTopo.glsl;
+  ok(pI('textTopo', 'flow') && pI('textTopo', 'index') && pI('textTopo', 'warpCycles'), 'flow, index lines and warp drift are whole numbers');
+  ok(/float grp = max\(u_index, 1\.\), S = u_flow\*grp;/.test(tp) && /float v = d\/u_spacing - uPhase\*S/.test(tp) && /abs\(mod\(n, grp\)\) < \.5/.test(tp), 'lines flow by whole index groups, so the bold lines are the same lines at the seam');
+  ok((tp.match(/uPhase\*S\)\*u_colorPer/g) || []).length === 2, 'line and band colours follow where the line is, so they match at the seam');
+  ok(/if\(d0 < 0\. && u_inside > 1\.5\) vis = 0\.;/.test(tp) && /if\(u_inside < \.5\) col = mix\(col, fc, smoothstep\(aa, -aa, d0\)\);/.test(tp), 'letters: solid, lined or empty');
+  // Drip type: nothing left at the seam
+  const dp = S.textDrip.glsl;
+  ok(/float L = len\*smoothstep\(0\., \.72, ph\)\*\(1\. - smoothstep\(\.74, 1\., ph\)\);/.test(dp) && /\*smoothstep\(0\., \.15, L\/max\(len, 1e-3\)\);/.test(dp), 'drips grow from nothing and pull back to nothing');
+  ok(/\*u_drops\*\(1\. - smoothstep\(\.8, 1\., ph\)\);/.test(dp) && /float ph = fract\(uPhase\*u_cycles \+ hash11/.test(dp) && pI('textDrip', 'cycles'), 'falling drops are gone by the end of each drip cycle, a whole number per loop');
+  ok(/float top = uTextOff\.y \+ uTextBox\.y\*\.5, yA = uTextOff\.y - uTextBox\.y\*\.5;/.test(dp) && /float e = textSD\(vec2\(x, yA\)\);\s*if\(e < \.003\)\{ found = true; break; \}\s*yA \+= max\(e, \.008\);/.test(dp) && !/q\.y \+ sy/.test(dp), 'each drip hangs from the lowest ink in its column, found the same way for every pixel (no seams)');
+  ok(/d = smin\(d, min\(stem, bead\), u_goo \+ 1e-4\);/.test(dp), 'drips join the letters with a gooey neck');
+}
+
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
