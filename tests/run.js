@@ -6302,6 +6302,9 @@ section('timeline');
       ok(/<button id="tlHelpB"[^>]*aria-label="How the timeline works"[^>]*>\?<\/button>/.test(r) && /q\('#tlHelpB'\)\.onclick = \(\)=>tlHelp\(true\);/.test(r), 'the timeline has a ? button that opens its help');
       ok(/github\.com\/geoff-maddock\/gradient-forms\/blob\/main\/docs\/timeline\.md/.test(fnSource('tlHelp')) && /showModal\(\)/.test(fnSource('tlHelp')), 'the help opens as a dialog and links to the same page in the repo');
     }
+    ok(/\.tlLaneB'\)\.forEach\(b => b\.onclick = \(\)=>\{ tlFocusLane\(\+b\.dataset\.lane\); tlDock\.querySelector\(`\.tlLaneB\[data-lane="\$\{b\.dataset\.lane\}"\]`\)\?\.focus\(\); \}\)/.test(r) && /lc\.onclick = \(\)=>\{ tlFocusLane\(null\); tlDock\.focus\(\{preventScroll: true\}\); \}/.test(r), 'picking or leaving a lane keeps the focus in the timeline (the dock re-renders), so Esc reaches it');
+    ok(/if\(e\.key === 'Escape' && typeof tlLane !== 'undefined' && tlLane !== null\)\{ tlFocusLane\(null\); return; \}/.test(script.slice(script.indexOf("window.addEventListener('keydown'"))), 'Esc anywhere on the page also leaves the lane (after Overview and Live have had theirs)');
+    ok(/pop\.style\.bottom = Math\.max\(4, innerHeight - r\.top \+ 4\) \+ 'px';/.test(fnSource('tlPopup')) && !/pop\.style\.top =/.test(fnSource('tlPopup')), 'popovers sit above their button and grow upward as their list opens (not over the transport)');
     const kd = script.slice(script.indexOf('tlDock.onkeydown = e=>{'), script.indexOf('tlBtn.onclick'));
     ok(/if\(e\.key === 'Escape' && !e\.target\.matches\('input, select'\)\)\{[^\n]*if\(tlLane !== null\) tlFocusLane\(null\); else if\(tlSel\)\{ tlSel = null; tlRender\(\); \} else return;[^\n]*e\.stopPropagation\(\);/.test(kd), 'Esc in the timeline leaves the lane first, then the clip, without reaching the page\'s own keys');
   }

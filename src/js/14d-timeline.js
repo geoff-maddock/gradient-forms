@@ -443,8 +443,9 @@ function tlRender(){
   q('#tlPlayB').onclick = ()=>{ if(tlPlay && playing){ setPlaying(false); tlRender(); } else tlStart(); };
   q('#tlStopB').onclick = ()=>tlStop();
   q('#tlAddB').onclick = ()=>{ tlAdd(tlLane ?? undefined); if(tlPlay) tlShow(tlHead); tlRender(); };
-  tlDock.querySelectorAll('.tlLaneB').forEach(b => b.onclick = ()=>tlFocusLane(+b.dataset.lane));
-  const lc = q('#tlLaneClear'); if(lc) lc.onclick = ()=>tlFocusLane(null);
+  // the dock re-renders on a pick, so the focus goes back into it (else Esc would miss the timeline)
+  tlDock.querySelectorAll('.tlLaneB').forEach(b => b.onclick = ()=>{ tlFocusLane(+b.dataset.lane); tlDock.querySelector(`.tlLaneB[data-lane="${b.dataset.lane}"]`)?.focus(); });
+  const lc = q('#tlLaneClear'); if(lc) lc.onclick = ()=>{ tlFocusLane(null); tlDock.focus({preventScroll: true}); };
   tlDock.querySelectorAll('.tlLanePlus').forEach(b => b.onclick = ()=>tlPickOpen(+b.dataset.lane, b));
   cv.querySelectorAll('.tlZoneB').forEach(b => b.onclick = () => tlZonePop(TL.clips[+b.dataset.i], b));
   cv.querySelectorAll('.tlKey').forEach(k => k.onclick = () => { const c = TL.clips[+k.closest('.tlBlk').dataset.i]; tlSel = c; editClipTiming(c, c.keys[+k.dataset.k]); });
@@ -483,7 +484,7 @@ function tlPopup(label, html, at){
   document.body.appendChild(pop); tlPick = pop;
   const r = at || tlDock.getBoundingClientRect();
   pop.style.left = Math.max(4, Math.min(innerWidth - pop.offsetWidth - 4, r.left)) + 'px';
-  pop.style.top = Math.max(4, r.top - pop.offsetHeight - 4) + 'px';
+  pop.style.bottom = Math.max(4, innerHeight - r.top + 4) + 'px';   // above the button, growing upward as a list opens
   pop.addEventListener('focusout', e => { if(!pop.contains(e.relatedTarget)) setTimeout(() => { if(tlPick === pop && !pop.contains(document.activeElement)) tlPickClose(); }); });
   pop.onkeydown = e => { if(e.key === 'Escape' && !(e.target.matches('input') && e.target.value)){ e.preventDefault(); e.stopPropagation(); tlPickClose(); tlDock.focus({preventScroll: true}); } };
   return pop;
