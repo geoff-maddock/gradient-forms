@@ -6424,6 +6424,26 @@ section('points');
   ok(/pts: SCENES\[id\]\.points \? pointsStart\(id\) : null/.test(fnSource('startProgram')) && /pointsFinish\(P\.pts\)/.test(fnSource('finishProgram')), 'the points program compiles with the scene and fails with it');
 }
 
+section('motion graphics');
+{
+  const defs = R.SCENE_DEFS, groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const found = R.sceneMatches('motion graphics', defs, groups).map(hit => defs[hit.i]);
+  for(const name of ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']){
+    const scene = found.find(d => d.name === name);
+    ok(scene && scene.layers.at(-1).vis === 'registration', name + ' is searchable with editable framing');
+    if(!scene) continue;
+    const top = scene.layers.at(-1);
+    ok((top.bg || R.BANKS.registration[top.preset || 0].bg).mode === 2 && !top.key && !top.blend,
+       name + ' overlays marks without covering the artwork');
+  }
+  const old = R.sanitizeState({scene:'cutup',p:{shards:13}});
+  ok(old.p.shards === 13 && old.p.shardShape === 0 && old.p.shardRamp === 0, 'saved collages keep flat kite shards');
+  ok(R.SCENES.kineticStamps.kicks && R.BANKS.kineticStamps[0].p.sync === 0, 'stamp recuts default to the export clock');
+  for(const id of ['kineticStamps','registration']){
+    ok(R.BANKS[id].some(pr => pr.bg.mode === 2), id + ' has a ready-to-layer preset');
+  }
+}
+
 section('specimen sheet and beat recut (#225)');
 {
   const sc = R.SCENES.specimen, g = sc.glsl, fx = R.SCENES.fxRecut, fg = fx.glsl;

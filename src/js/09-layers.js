@@ -313,6 +313,23 @@ const SCENE_DEFS = [
     {vis:'reactDiff', ...BOTTOM, p:{colSpan:.5}, pal:['#102527','#d6ef9c','#13272d']},
     {vis:'gradLens', blend:5, key:0, scale:.85, mask:4, mSize:.62, mSoft:.18, pal:['#153a46','#fe7342','#d6ef9c']},
     {vis:'textRing', blend:0, key:0, bg:{mode:2}, pal:['#ff641e','#ffdd94'], p:{radius:1.55,repeats:3,tsize:.36,tilt:.12,lean:.32,chrome:.15,depth:.04,wobble:0}, txt:{str:'SPORE ATLAS · '}}]},
+  {name:'Butterfly switch',aspect:1.7778,layers:[
+    {vis:'kineticStamps',...BOTTOM,p:{size:.59,radius:.79,count:7,jitter:.38,hinge:.68,gradient:.46}},
+    {vis:'kineticStamps',preset:2,...BOTTOM,p:{size:.41,radius:.58,count:3,beats:2},pal:['#f779bd','#c099ff','#fff599']},
+    {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:0,trace:0},pal:['#fff9bb','#ffb389','#ff78ad','#b59cff']}]},
+  {name:'Carbon carousel',aspect:1.7778,layers:[
+    {vis:'kineticStamps',preset:1,...BOTTOM,p:{size:.36,radius:.56,teeth:28,tilt:.13,gradient:.52}},
+    {vis:'kineticStamps',preset:2,...BOTTOM,p:{count:3,size:.43,radius:1.08,tilt:.18,hinge:.36,pulse:.29}},
+    {vis:'registration',preset:1,...BOTTOM,p:{ticks:0,bracket:.08}}]},
+  {name:'Parts manifest',aspect:1.7778,layers:[
+    {vis:'kineticStamps',preset:5,...BOTTOM,bg:{mode:0,c0:'#fffbd4',c1:'#fffbd4'},p:{centre:-.25,size:.39,radius:.53,count:19,cuts:8,gradient:.45},pal:['#14131b','#16161d','#ff85aa','#ffca81','#ddd5fc']},
+    {vis:'registration',...BOTTOM,bg:{mode:2},p:{slots:3,rail:.25,trace:0,target:0}}]},
+  {name:'Arc discharge',aspect:1,layers:[
+    {vis:'cutup',...BOTTOM,g:{grain:0},p:{shards:24,shardShape:2,shardRamp:1,shardShade:.13,shardWidth:.17,mirror:1,panels:2,text:0,band:0,boxes:0,blocks:.06,glitch:0},pal:['#191725','#4642ff','#c6ff48','#f5f6f8']},
+    {vis:'registration',preset:2,...BOTTOM,p:{trace:.76},pal:['#ff60ac','#ffea9d']}]},
+  {name:'Violet relay',aspect:.5625,layers:[
+    {vis:'kineticStamps',preset:3,...BOTTOM,p:{count:16,size:.18,radius:.74,centre:.1,tilt:.09,hinge:.62,spread:.85},pal:['#642bfe','#acff3e','#f0fcfc']},
+    {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:.1,left:1,slots:10,ticks:18,target:.09},pal:['#c6ff55','#270b5e','#6d2bef']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -331,6 +348,7 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave', 'Butterfly nebula']],
   ['Effects & finishes', ['Mirror corridor', 'Light painting', 'Sand bloom', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole', 'Blend panels']],
+  ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
 ];

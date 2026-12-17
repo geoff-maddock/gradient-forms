@@ -42,7 +42,7 @@ setImmediate(async()=>{
       g.selectVisualizer(id,0);
       g.parseProject(g.projectData());
     }
-    for(let i=g.SCENE_DEFS.length-5;i<g.SCENE_DEFS.length;i++){
+    for(let i=0;i<g.SCENE_DEFS.length;i++){
       g.loadScene(i); g.parseProject(g.projectData());
     }
     g.selectVisualizer("flower",0); g.seqAdd(); g.stageAdd();

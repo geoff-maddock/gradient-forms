@@ -466,6 +466,20 @@ const VARIANTS = {
     {n:'Lagoon', p:{fruit:7,radius:.65,size:.22,bands:12}, pal:'ocean'},
     {n:'Vinyl dots', p:{fruit:8,radius:.64,pulse:.09,size:.15,bands:3}, pal:'neon', bg:'clear'},
   ],
+  kineticStamps:[
+    {n:'Ratchet',p:{layout:0,count:4,stamp:2,teeth:34,size:.3,jitter:.05,spin:2,orbit:1,pulse:.16,gradient:.3,spread:0},pal:['#101017','#101017','#f572a7','#110d22'],bg:'butter'},
+    {n:'Live wire',p:{stamp:1,count:5,weight:.76,fan:.23,tilt:.12,hinge:.8},bg:'clear'},
+    {n:'Typesetter',p:{stamp:3,layout:3,count:12,size:.23,radius:.86,jitter:.1,pulse:.08,hinge:.24},pal:'neon'},
+    {n:'Eclipse dial',p:{stamp:4,layout:0,count:9,size:.32,spin:-1,orbit:1,jitter:.07,pulse:.21},pal:'ocean',bg:'clear'},
+    {n:'Loose parts',p:{stamp:5,layout:2,count:18,cuts:12,size:.35,radius:.69,jitter:.85,spin:1,spread:1},pal:['#2923ef','#ffd18c','#beb6f8','#111026'],bg:'white'},
+  ],
+  registration:[
+    {n:'Proof marks',p:{rail:0,target:0,trace:0},bg:'clear'},
+    {n:'Finder',p:{rail:0,swatches:0,target:.32,turns:2,line:.007},pal:'neon',bg:'clear'},
+    {n:'Signal flags',p:{left:1,slots:8,rail:.13,scroll:-2,ticks:0,trace:0},pal:'gold',bg:'black'},
+    {n:'Side labels',p:{slots:3,rail:.26,ticks:0,trace:0,target:0,bracket:0,swatches:0},bg:'clear'},
+    {n:'Night watch',p:{rail:.08,slots:7,target:.25,trace:.87,ticks:72},pal:['#99fbcd','#192446','#7620f9'],bg:'black'},
+  ],
   flowField:[
     {n:'Ink on paper', p:{cells:28,perCell:2,length:1.9,width:.03,taper:.4,colorBy:2,colSpan:0,shade:.5,opacity:.85}, pal:['#1b1b1f','#2b2d42','#3d405b'], bg:'white'},
     {n:'Compass colours', p:{cells:14,colorBy:1,colSpan:1,width:.07,turbulence:.6,fieldScale:1.6}, pal:'neon', bg:'black'},

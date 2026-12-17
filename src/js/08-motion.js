@@ -510,6 +510,14 @@ const MOTION_DEFS = {
     'Bounce | p.pulse sin 3 .13',
     'Thump | p.size kick 4 .08',
   ],
+  kineticStamps:[
+    'Open | p.radius sin 1 .23','Flex | p.hinge sin 2 .3','Heavy | p.weight sin 4 .25',
+    'Flare | p.size kick 4 .17','Sweep | p.tilt sin 2 .08','Recolour | p.offset sin 1 .16',
+  ],
+  registration:[
+    'Acquire | p.target sin 2 .1','Inset | p.margin sin 1 .04','Relay | p.trace sin 2 .24',
+    'Thicken | p.line kick 4 .006','Slide | p.rail sin 1 .1','Crop | p.bracket sin 2 .12',
+  ],
   flowField:[
     'Breathe | p.fieldScale sin 1 .2',
     'Gusts | p.wind swell 1 .8',

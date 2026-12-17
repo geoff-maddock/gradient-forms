@@ -2,6 +2,8 @@
 const studioEl = id=>document.getElementById(id);
 const DISCOVERY = {
   guilloche:'guilloche line engraving rosette print', ribbonLoom:'woven fabric textile satin print',
+  kineticStamps:'motion graphics collage wings spiral curl lightning bolt gradient shards fan beat kick',
+  registration:'motion graphics overlay frame reticle HUD crop marks swatches side rail glyphs',
   signalOrchard:'organic contour ink metaballs print',
   marbling:'quiet portrait ink organic', gradField:'quiet portrait soft ambient',
   reactDiff:'organic science cells', slimeMould:'organic science trails',
