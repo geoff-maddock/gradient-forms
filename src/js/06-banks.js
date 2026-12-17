@@ -53,7 +53,10 @@ const BGS = {
   sky:{mode:0,c0:'#cfe8ff',c1:'#8fb8e8'}, warm:{mode:0,c0:'#ffe2c4',c1:'#f2b48c'},
   deep:{mode:0,c0:'#1a0630',c1:'#04010a'}, fromPal:{mode:1,c0:'#000000',c1:'#000000',shift:.4,cycles:1},
   cobalt:{mode:0,c0:'#1766f2',c1:'#0b44c8'},
-  paper:{mode:0,c0:'#e9e7e1',c1:'#dcd9d1'},   // pale grey print paper (Specimen sheet)
+  paper:{mode:0,c0:'#e9e7e1',c1:'#dcd9d1'},
+  navy:{mode:0,c0:'#17203d',c1:'#101830'}, mint:{mode:0,c0:'#d9f2e4',c1:'#cdebdc'},   // flat grounds for Gradient blends
+  ice:{mode:0,c0:'#dcefee',c1:'#d0e6e6'}, lime:{mode:0,c0:'#e8f6cf',c1:'#dcefbf'},
+  peach:{mode:0,c0:'#ffdccd',c1:'#f9cfbd'}, butter:{mode:0,c0:'#fff1c9',c1:'#fbe7b2'},   // pale grey print paper (Specimen sheet)
   clear:{mode:2,c0:'#000000',c1:'#000000'},   // transparent
 };
 const VARIANTS = {
@@ -507,6 +510,13 @@ const VARIANTS = {
     {n:'Pink sunburst', p:{brush:4,shuffle:4,strokes:3,stamps:12,size:.22,taper:0,rings:2,speed:1,rim:.2,gloss:.15,eye:.9,eyeCol:.7,pattern:0,wander:.6,len:.6},
       pal:['#ff2a6a','#ff9ad0','#2ef2ff','#b04dff','#ff5a1f'], bg:'black'},
     {n:'Clear strokes', p:{brush:2,symmetry:0,pattern:0,strokes:2,draw:1,stagger:.5,spread:.5,eye:1.4,angle:.8,rings:1.2}, bg:'clear'},
+  ],
+  gradBlend:[
+    {n:'Mint coil', p:{path:3,curl:2,size:.1,wander:.46,stamps:160,travel:.7,light:2.6}, pal:['#bfe6ff','#6fb0f2','#2f62d0','#1d3f9e','#7fd3e8'], bg:'mint'},
+    {n:'Peach star', p:{path:2,curl:2,size:.09,wander:.45,stamps:150,travel:1,speed:1,rim:.3}, pal:['#e2553f','#f39a6b','#f6e3b4','#9fd0c8','#5a8fd8'], bg:'ice'},
+    {n:'Lemon wave', p:{path:4,curl:2,size:.13,wander:.42,draw:1,drawCycles:1,travel:.6,sway:.25}, pal:['#fff27a','#f6d330','#a6d84a','#3fa34d'], bg:'lime'},
+    {n:'Candy knot', p:{path:5,curl:1,size:.095,wander:.4,stamps:160,travel:1,speed:-1,gloss:.3}, pal:['#2f4fe0','#9b6be0','#ff4f8b','#ffb3c6','#fff0f3'], bg:'peach'},
+    {n:'Sunset arches', p:{path:4,curl:1,strokes:3,spread:.1,size:.085,wander:.3,stamps:110,travel:.5,strokeShift:.12,sway:.2}, pal:['#ff5a1f','#ff9a3c','#ffd166','#fff3c4'], bg:'butter'},
   ],
   opArt:[
     {n:'Vega sphere', p:{mode:1,freq:18,amp:0,bulge:.75,bulgeR:.8,shade:.35,tint:.15,colourMode:0,colours:2,colSpan:.5}, pal:['#1d3557','#e63946','#f1faee','#457b9d']},

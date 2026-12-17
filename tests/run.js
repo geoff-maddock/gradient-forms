@@ -2404,13 +2404,14 @@ section('gradBrush');
 {
   const sc = R.SCENES.gradBrush, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
   const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
-  ok(opts(P('brush')).join() === 'square gradient,ring disc,linear,checker,sunburst,zebra' && opts(P('symmetry')).join() === 'off,left/right,top/bottom,both', 'six brushes; mirror off, left/right, top/bottom or both');
+  ok(opts(P('brush')).join() === 'square gradient,ring disc,linear,checker,sunburst,zebra,soft tube' && opts(P('symmetry')).join() === 'off,left/right,top/bottom,both', 'seven brushes; mirror off, left/right, top/bottom or both');
+  ok(opts(P('path')).join() === 'free curves,zigzag,star,coil,wave,knot' && P('path')[5] === 0, 'paths: free curves (the default) or a zigzag, star, coil, wave or knot');
   ok(opts(P('draw')).join() === 'painted,draw on and wipe' && opts(P('pattern')).join() === 'plain,dots,squares' && sc.bg === true && R.groupOf('gradBrush') === 'graphic', 'painted or drawn on and wiped; a plain, dotted or squared ground; listed under Graphic & glyph');
-  for (const id of ['brush', 'shuffle', 'strokes', 'stamps', 'curl', 'drift', 'draw', 'drawCycles', 'symmetry', 'speed', 'checks', 'pattern', 'waveSpeed', 'flow']) {
+  for (const id of ['brush', 'path', 'shuffle', 'strokes', 'stamps', 'curl', 'drift', 'draw', 'drawCycles', 'symmetry', 'speed', 'checks', 'pattern', 'waveSpeed', 'flow']) {
     ok(P(id)[4] === 1 && P(id)[6] === 'int', `${id} is a whole number`);
     ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g) || (id === 'draw' && /u_draw > \.5/.test(g)), `${id} is rounded in the shader`);
   }
-  ok(P('strokes')[3] <= 4 && /for\(int jj = 3; jj >= 0; jj--\)/.test(g) && P('stamps')[3] <= 80 && /for\(int ii = 79; ii >= 0; ii--\)/.test(g), 'the loops cover every stroke and stamp the sliders allow');
+  ok(P('strokes')[3] <= 4 && /for\(int jj = 3; jj >= 0; jj--\)/.test(g) && P('stamps')[3] <= 160 && /for\(int ii = 159; ii >= 0; ii--\)/.test(g), 'the loops cover every stroke and stamp the sliders allow');
   // stamps are composited front to back: the last stroke's last stamp on top, stopping once covered
   ok(/float w = \(1\. - a\)\*cv;/.test(g) && /a \+= w;/.test(g) && /if\(a > \.995\) break;/.test(g) && /return acc \+ col\*\(1\. - a\);/.test(g), 'stamps are laid front to back (later stamps on top), antialiased, over the ground');
   const comp = covers => { let a = 0, out = []; for (const c of covers) { const w = (1 - a) * c; out.push(w); a += w; } return {a, out}; };
@@ -2450,6 +2451,87 @@ section('gradBrush');
   const win = R.SCENE_DEFS.find(s => s.name === 'Collage window');
   ok(win && win.layers.length === 2 && B[win.layers[0].preset].p.brush === 4 && B[win.layers[1].preset].p.brush === 5 && B[win.layers[1].preset].bg.mode === 2, 'the Collage window scene lays transparent zebra ribbons over a sunburst');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'gradBrush')), 'a starter scene uses the Gradient brush');
+}
+
+section('gradient blends');
+{
+  const sb = R.SCENES.gradBrush, sc = R.SCENES.gradBlend, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(sc.glsl === sb.glsl && sc.params.map(d => d[0]).join() === sb.params.map(d => d[0]).join() && sc.params.every((d, i) => d[3] === sb.params[i][3] && d[2] === sb.params[i][2]),
+    'Gradient blends shares the Gradient brush shader and controls (same ranges)');
+  ok(P('brush')[5] === 6 && P('path')[5] === 1 && P('strokes')[5] === 1 && P('eye')[5] === 0 && P('pattern')[5] === 0 && P('symmetry')[5] === 0 && P('taper')[5] === 0 && P('len')[5] === 1,
+    'it starts as one soft tube on a zigzag: no eye, no mirror, no taper, a plain ground, the whole path');
+  ok(sb.params.find(d => d[0] === 'brush')[5] === 1 && sb.params.find(d => d[0] === 'path')[5] === 0 && sb.params.find(d => d[0] === 'eye')[5] === 1.6, 'Gradient brush keeps its own defaults');
+  ok(sc.group === 'graphic' && sc.bg === true && R.groupOf('gradBlend') === 'graphic', 'listed under Graphic & glyph');
+  // the set paths, as the shader draws them
+  const PI = Math.PI, TAU = 2*PI, fract = x => x - Math.floor(x), mix = (a, b, t) => [a[0] + (b[0] - a[0])*t, a[1] + (b[1] - a[1])*t];
+  const shape = (pth, s, cu) => {
+    if (pth < 1.5) { const f = s*2*cu; return [-1 + 2*s, .7*(4*Math.abs(fract(f*.5) - .5) - 1)]; }
+    if (pth < 2.5) { const n = cu + 3, f = s*2*n, k = Math.floor(f), fr = f - k, v = k => [Math.cos(PI*.5 + k*PI/n)*(k % 2 < .5 ? 1 : .48), Math.sin(PI*.5 + k*PI/n)*(k % 2 < .5 ? 1 : .48)]; return mix(v(k), v(k + 1), fr); }
+    if (pth < 3.5) { const th = (cu + 1)*TAU*s; return [-.6 + 1.2*s - .38*Math.sin(th), -.38*Math.cos(th)]; }
+    if (pth < 4.5) return [-1 + 2*s, .6*Math.sin(cu*PI*s)];
+    const th = TAU*s, q = 2*cu + 1, r = (2 + Math.cos(q*th))/3; return [Math.cos(2*th)*r, Math.sin(2*th)*r];
+  };
+  ok(/return vec2\(-1\. \+ 2\.\*s, \.7\*\(4\.\*abs\(fract\(f\*\.5\) - \.5\) - 1\.\)\);/.test(g) && /float f = s\*2\.\*cu;/.test(g), 'zigzag: the shader\'s formula');
+  ok(/float n = cu \+ 3\., f = s\*2\.\*n, k = floor\(f\), fr = f - k;/.test(g) && /\(mod\(k, 2\.\) < \.5 \? 1\. : \.48\)/.test(g) && /return mix\(v0, v1, fr\);/.test(g), 'star: the shader\'s formula');
+  ok(/float th = \(cu \+ 1\.\)\*TAU\*s;/.test(g) && /return vec2\(-\.6 \+ 1\.2\*s - \.38\*sin\(th\), -\.38\*cos\(th\)\);/.test(g), 'coil: the shader\'s formula');
+  ok(/if\(pth < 4\.5\) return vec2\(-1\. \+ 2\.\*s, \.6\*sin\(cu\*PI\*s\)\);/.test(g) && /float th = TAU\*s, q = 2\.\*cu \+ 1\.;/.test(g) && /return vec2\(cos\(2\.\*th\), sin\(2\.\*th\)\)\*\(2\. \+ cos\(q\*th\)\)\/3\.;/.test(g), 'wave and knot: the shader\'s formulas');
+  const N = 4000, pts = (pth, cu) => Array.from({length: N + 1}, (_, i) => shape(pth, i/N, cu));
+  const turns = (a, axis) => { let n = 0, last = 0; for (let i = 1; i < a.length; i++) { const d = Math.sign(a[i][axis] - a[i - 1][axis]); if (d && last && d !== last) n++; if (d) last = d; } return n; };
+  const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9;
+  let zig = true, star = true, coil = true, wave = true, knot = true;
+  for (const cu of [1, 2, 3, 6]) {
+    const z = pts(1, cu);
+    if (turns(z, 1) !== 2*cu - 1 || Math.abs(z[0][1] - .7) > 1e-12) zig = false;   // 2*curl segments, starting high
+    const segLen = cu => { const a = shape(1, 0, cu), b = shape(1, 1/(2*cu), cu); return Math.hypot(b[0] - a[0], b[1] - a[1]); };
+    if (Math.abs(Math.hypot(shape(1, 1.5/(2*cu), cu)[0] - shape(1, 1/(2*cu), cu)[0], shape(1, 1.5/(2*cu), cu)[1] - shape(1, 1/(2*cu), cu)[1]) - segLen(cu)/2) > 1e-9) zig = false;   // equal segments
+    const st = pts(2, cu), n = cu + 3, corners = Array.from({length: 2*n}, (_, k) => shape(2, k/(2*n), cu));
+    const outer = corners.filter(v => Math.abs(Math.hypot(...v) - 1) < 1e-9).length, inner = corners.filter(v => Math.abs(Math.hypot(...v) - .48) < 1e-9).length;
+    if (!near(st[0], st[N]) || outer !== n || inner !== n) star = false;   // closed, curl+3 points
+    const c = pts(3, cu);
+    if (turns(c, 0) !== 2*(cu + 1) || c[N][0] <= c[0][0]) coil = false;   // each loop runs back on itself
+    const w = pts(4, cu);
+    if (turns(w, 1) !== cu || Math.abs(w[0][1]) > 1e-12 || Math.abs(w[N][1]) > 1e-9) wave = false;   // curl half-waves
+    const k = pts(5, cu);
+    if (!near(k[0], k[N]) || turns(k.map(v => [Math.hypot(...v), 0]), 0) !== 2*(2*cu + 1) - 1) knot = false;   // closed, 2*curl+1 lobes
+  }
+  ok(zig, 'zigzag: 2×curl equal segments, starting high');
+  ok(star, 'star: closed, with curl+3 points (outer and inner corners in turn)');
+  ok(coil, 'coil: curl+1 loops, each running back on itself, along a line');
+  ok(wave, 'wave: curl half-waves, starting and ending on the centre line');
+  ok(knot, 'knot: closed, with 2×curl+1 lobes');
+  ok(pts(1, 2).concat(pts(2, 2), pts(3, 2), pts(4, 2), pts(5, 2)).every(v => Math.abs(v[0]) <= 1.0001 && Math.abs(v[1]) <= 1.0001), 'every set path stays within -1..1 (the reach then scales it)');
+  // the set path sways whole cycles and keeps free curves as they were
+  ok(/float pth = floor\(u_path \+ \.5\);\s*if\(pth > \.5\)\{/.test(g) && /float a = u_sway\*sin\(dr \+ j\*1\.7\);/.test(g) && /return c \+ u_wander\*mat2\(cos\(a\), sin\(a\), -sin\(a\), cos\(a\)\)\*gbShape\(pth, t\*u_len, cu\);/.test(g),
+    'a set path is scaled by the reach, cut to the stroke length and swayed by whole drift cycles per loop');
+  ok(g.indexOf('if(pth > .5){') < g.indexOf('return c + u_wander*vec2(sin(fa*s'), 'path 0 still draws the free Lissajous curves');
+  // soft tube: colour runs along the stroke, light falls from one side
+  ok(/if\(br > 5\.5\)\{/.test(g) && /col = pal\(off - ph\)\*\(\.62 \+ \.38\*max\(dot\(N, L\), 0\.\)\);/.test(g) && /L = normalize\(vec3\(cos\(u_light\), sin\(u_light\), 1\.\)\)/.test(g),
+    'soft tube: the colour comes from the stroke position (ph), not the radius, shaded by a light from one side');
+  ok(/vec2 nq = q\/r, ax = vec2\(-tg\.y, tg\.x\), nn = ax\*dot\(nq, ax\) \+ tg\*max\(dot\(nq, tg\)\*cap, 0\.\)\*cap;/.test(g) && /smoothstep\(\.55, 1\., length\(nn\)\)/.test(g),
+    'the tube body is shaded across the stroke only (a cylinder), the end caps as spheres on their outer halves');
+  ok(/float cap = i == floor\(t1\*\(S - 1\.\) \+ 1e-4\) \? 1\. : i == ceil\(t0\*\(S - 1\.\) - 1e-4\) \? -1\. : 0\.;/.test(g) && /gbStamp\(q, r, length\(q\)\/r, sq, i, j, isEye \? 1\. : 0\., off, tg, cap\)/.test(g) && /vec2 tg = br > 4\.5 \?/.test(g),
+    'the caps are the first and last stamps drawn (also while drawing on), and the soft tube gets the stroke direction');
+  // the shading, run as JavaScript: stamp centre c on a stroke with direction tg, pixel p
+  const tube = (px, py, cx, cy, tx, ty, cap, la, r = .1) => {
+    const nx = (px - cx)/r, ny = (py - cy)/r, ax = [-ty, tx], da = nx*ax[0] + ny*ax[1], dt = Math.max((nx*tx + ny*ty)*cap, 0)*cap, n = [ax[0]*da + tx*dt, ax[1]*da + ty*dt];
+    const z = Math.sqrt(Math.max(0, 1 - n[0]*n[0] - n[1]*n[1])), L = [Math.cos(la), Math.sin(la), 1], l = Math.hypot(...L);
+    return .62 + .38*Math.max((n[0]*L[0] + n[1]*L[1] + z*L[2])/l, 0);
+  };
+  ok(Math.abs(tube(.03, .05, 0, 0, 1, 0, 0, 2.36) - tube(.03, .05, .06, 0, 1, 0, 0, 2.36)) < 1e-12, 'two neighbouring stamps shade a pixel the same, so the tube has no ridges');
+  ok(Math.abs(tube(.08, .05, 0, 0, 1, 0, 1, 2.36) - tube(.08, .05, 0, 0, 1, 0, 0, 2.36)) > .01 && Math.abs(tube(-.08, .02, 0, 0, 1, 0, -1, 2.36) - tube(-.08, .02, 0, 0, 1, 0, 0, 2.36)) > .01, 'the end cap is round ahead of its centre, the start cap behind it');
+  ok(tube(-.08, .05, 0, 0, 1, 0, 1, 2.36) === tube(-.08, .05, 0, 0, 1, 0, 0, 2.36) && tube(.08, .05, 0, 0, 1, 0, -1, 2.36) === tube(.08, .05, 0, 0, 1, 0, 0, 2.36), 'each cap\'s inner half is shaded like the body, so the cap meets it without a seam');
+  ok(tube(0, .06, 0, 0, 1, 0, 0, 2.36) > tube(0, -.06, 0, 0, 1, 0, 0, 2.36) + .2 && tube(0, -.06, 0, 0, 1, 0, 0, -.78) > tube(0, .06, 0, 0, 1, 0, 0, -.78) + .2, 'the lit side follows the light angle');
+  const ph = (i, S, travel) => -i*travel/S;
+  ok(ph(0, 140, 1) - ph(140, 140, 1) === 1 && ph(0, 140, 0) === ph(140, 140, 0), 'travel 1 runs the whole palette along the tube; travel 0 leaves it one colour');
+  const sqB = br => br < .5 || (br > 2.5 && br < 4.5) ? 1 : 0;
+  ok(sqB(6) === 0 && /if\(br > 5\.5\)\{[^}]*\}\s*if\(br > 4\.5\)\{/.test(g.replace(/\n/g, ' ')), 'soft tube stamps are round, and checked before zebra');
+  // presets
+  const B = R.BANKS.gradBlend;
+  ok(B.length === 6 && R.MOTION_DEFS.gradBlend.length === 6, 'six presets and six motion sets');
+  ok(B.every(p => p.p.brush === 6 && p.p.eye === 0 && p.p.symmetry === 0 && p.p.pattern === 0) && new Set(B.map(p => p.p.path)).size === 5, 'every preset is a soft tube, and together they show all five set paths');
+  ok(B.every(p => p.g.grain >= .04 && p.bg.mode === 0 && p.g.invert === 0), 'every preset has fine grain over a flat ground');
+  ok(B.some(p => p.p.draw === 1) && B.some(p => p.p.strokes > 1) && B.some(p => p.p.speed < 0), 'one draws on and wipes, one has several tubes, one flows backwards');
+  ok(B.every(p => p.p.stamps >= 100), 'presets use enough stamps for smooth tubes');
 }
 
 section('opArt');

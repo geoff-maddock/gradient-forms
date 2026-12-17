@@ -320,6 +320,11 @@ const PRESETS = [
   g:{loop:12,palCycles:0,palScale:1,grain:.02,stopSoft:1,zoom:1,invert:0},
   pal:{mode:1,space:1,stops:['#f6e6c8','#ff5a4a','#4a1030','#1a0820','#4f8be8','#a8d8ff']},
   bg:{mode:0,c0:'#6d6cf2',c1:'#5856de',shift:0,cycles:0}},
+ {name:'Pastel zigzag', scene:'gradBlend',
+  p:Object.assign(Object.fromEntries(SCENES.gradBlend.params.map(d => [d[0], d[5]])), {path:1, curl:2, size:.13, wander:.37, stamps:150, travel:.8, speed:1}),
+  g:{loop:12,palCycles:0,palScale:1,grain:.06,stopSoft:1,zoom:1,invert:0},
+  pal:{mode:1,space:1,stops:['#ff6a3d','#f7c948','#e8f0a0','#c98bc4','#7b6be0','#3fb8f0']},
+  bg:{mode:0,c0:'#17203d',c1:'#101830',shift:0,cycles:0}},
  // point visualizers (#224): every control at its default, then the look's own
  {name:'Sand globe', scene:'pictureDust',
   p:Object.assign(Object.fromEntries(SCENES.pictureDust.params.map(d => [d[0], d[5]])), {motion:1, amount:1.1, hold:.4, wind:.35, spread:.35, turb:.45, stagger:1, wander:.5}),
