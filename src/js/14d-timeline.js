@@ -492,15 +492,16 @@ function tlPopup(label, html, at){
 // a lane's + button: add the current look, or any visualizer and preset, to that lane at the playhead
 function tlPickOpen(track, anchor){
   const at = anchor && anchor.getBoundingClientRect();
+  const t0 = tlHead;   // it adds at the time it shows, even if the timeline plays on meanwhile
   tlFocusLane(track, false);
-  const pop = tlPopup(`Add to V${track + 1}`, `<div class="tlPickHd">Add to <b>V${track + 1}</b> at ${tlFmt(tlHead)}</div>
+  const pop = tlPopup(`Add to V${track + 1}`, `<div class="tlPickHd">Add to <b>V${track + 1}</b> at ${tlFmt(t0)}</div>
     <button class="tlPickCur" ${TL.clips.length >= TL_MAX ? 'disabled' : ''}>Current look</button>
     <input type="search" class="pfilter" placeholder="Search visualizers and presets…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tlPickList" aria-label="Search visualizers and presets to add to V${track + 1}">
     <ul id="tlPickList" role="listbox" aria-label="Visualizers to add" hidden></ul>`, at);
   const done = () => { tlPickClose(); if(tlPlay) tlShow(tlHead); tlRender(); };
   const box = pop.querySelector('input'), ul = pop.querySelector('ul');
-  pop.querySelector('.tlPickCur').onclick = () => { tlAdd(track); done(); };
-  layerAddSearch(box, ul, (vis, p) => { tlAddVis(vis, p, track, tlHead); done(); });
+  pop.querySelector('.tlPickCur').onclick = () => { tlHead = t0; tlAdd(track); done(); };
+  layerAddSearch(box, ul, (vis, p) => { tlAddVis(vis, p, track, t0); done(); });
   box.focus();
 }
 // a transition's label: pick how clip c comes in over the clip it overlaps on its lane

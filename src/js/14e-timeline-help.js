@@ -25,5 +25,6 @@ function tlHelp(open){
   d.addEventListener('click', e => { if(e.target === d) d.close(); });
   d.onclose = () => { d.remove(); tlDock?.focus({preventScroll: true}); };
   document.body.appendChild(d); d.showModal();
-  d.querySelector('.btns button').focus();
+  d.querySelector('.btns button').focus({preventScroll: true});
+  d.scrollTop = 0;
 }
