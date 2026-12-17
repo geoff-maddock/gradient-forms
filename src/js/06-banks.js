@@ -516,7 +516,7 @@ const VARIANTS = {
     {n:'Peach star', p:{path:2,curl:2,size:.09,wander:.45,stamps:150,travel:1,speed:1,rim:.3}, pal:['#e2553f','#f39a6b','#f6e3b4','#9fd0c8','#5a8fd8'], bg:'ice'},
     {n:'Lemon wave', p:{path:4,curl:2,size:.13,wander:.42,draw:1,drawCycles:1,travel:.6,sway:.25}, pal:['#fff27a','#f6d330','#a6d84a','#3fa34d'], bg:'lime'},
     {n:'Candy knot', p:{path:5,curl:1,size:.095,wander:.4,stamps:160,travel:1,speed:-1,gloss:.3}, pal:['#2f4fe0','#9b6be0','#ff4f8b','#ffb3c6','#fff0f3'], bg:'peach'},
-    {n:'Sunset arches', p:{path:4,curl:1,strokes:3,spread:.1,size:.085,wander:.3,stamps:110,travel:.5,strokeShift:.12,sway:.2}, pal:['#ff5a1f','#ff9a3c','#ffd166','#fff3c4'], bg:'butter'},
+    {n:'Coral burst', p:{path:6,curl:4,strokes:2,size:.12,wander:.42,stamps:160,taper:.35,travel:.5,speed:0,sway:.3,rim:.25}, pal:['#ff3b4e','#ff8fab','#ffd3df','#ff8fab'], bg:'butter'},
   ],
   opArt:[
     {n:'Vega sphere', p:{mode:1,freq:18,amp:0,bulge:.75,bulgeR:.8,shade:.35,tint:.15,colourMode:0,colours:2,colSpan:.5}, pal:['#1d3557','#e63946','#f1faee','#457b9d']},

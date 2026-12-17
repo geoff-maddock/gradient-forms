@@ -7805,7 +7805,7 @@ vec3 image(vec2 p){
 function gbParams(blend){
   const ps = [
     ['brush','Brush: square gradient · ring disc · linear · checker · sunburst · zebra · soft tube',0,6,1,1,I],
-    ['path','Path: free curves · zigzag · star · coil · wave · knot',0,5,1,0,I],
+    ['path','Path: free curves · zigzag · star · coil · wave · knot · burst',0,6,1,0,I],
     ['shuffle','Compositions / loop (new strokes each)',1,8,1,1,I],
     ['strokes','Strokes',1,4,1,3,I], ['stamps','Stamps per stroke',4,160,1,48,I],
     ['size','Brush size',.02,.5,.005,.14], ['taper','Taper at the ends',0,1,.01,.3],
@@ -7851,11 +7851,17 @@ function gbGlsl(){
 // Soft tube (Gradient blends): round stamps lit like spheres from one side, coloured by how far along the
 // stroke they are, so a dense row reads as one matte tube whose colour runs along its length (the blend
 // look: circles stepped along a path). Paths are free Lissajous curves or a set shape: a zigzag, a star
-// outline, a coil (loops that lap over each other like a slinky lying down), a wave or a torus knot. The
+// outline, a coil (loops that lap over each other like a slinky lying down), a wave, a torus knot or a
+// burst (2*curl+2 spokes from the centre, each its own tube with a round tip, coloured from base to tip and
+// tapering toward the centre; each further stroke adds a shorter ring of spokes set between them). The
 // closed shapes (star, knot) end where they start, so at full length the tube's end lies over its start.
 // Seamless: gradient flow, path drift, draw-on cycles, waves and colour flow are whole cycles per loop;
 // draw on and wipe runs from an empty stroke back to an empty one.
-vec2 gbShape(float pth, float s, float cu){               // a set path at s (0 to 1 along it), about -1..1
+vec3 gbBurst(float s, float cu, float j){                // burst at s: the spoke's angle, how far out (0 to 1), its length
+  float K = 2.*cu + 2., f = min(s, .99999)*K, k = floor(f);
+  return vec3((k + .5*mod(j, 2.))*TAU/K, f - k, 1. - .22*j);   // later strokes: shorter rings, set between the spokes
+}
+vec2 gbShape(float pth, float s, float cu, float j){      // a set path at s (0 to 1 along it), about -1..1
   if(pth < 1.5){                                           // zigzag: 2*curl equal segments, starting high
     float f = s*2.*cu;
     return vec2(-1. + 2.*s, .7*(4.*abs(fract(f*.5) - .5) - 1.));
@@ -7871,8 +7877,16 @@ vec2 gbShape(float pth, float s, float cu){               // a set path at s (0 
     return vec2(-.6 + 1.2*s - .38*sin(th), -.38*cos(th));
   }
   if(pth < 4.5) return vec2(-1. + 2.*s, .6*sin(cu*PI*s));  // wave: curl half-waves
-  float th = TAU*s, q = 2.*cu + 1.;                        // knot: the (2, 2*curl+1) torus knot, flattened
-  return vec2(cos(2.*th), sin(2.*th))*(2. + cos(q*th))/3.;
+  if(pth < 5.5){                                           // knot: the (2, 2*curl+1) torus knot, flattened
+    float th = TAU*s, q = 2.*cu + 1.;
+    return vec2(cos(2.*th), sin(2.*th))*(2. + cos(q*th))/3.;
+  }
+  vec3 b = gbBurst(s, cu, j);                              // burst: out along a spoke
+  return vec2(cos(b.x), sin(b.x))*b.y*b.z;
+}
+mat2 gbSway(float j){                                     // a set path's sway: whole drift cycles per loop
+  float a = u_sway*sin(T*floor(u_drift + .5) + j*1.7);
+  return mat2(cos(a), sin(a), -sin(a), cos(a));
 }
 vec2 gbPath(float j, float t, float sym){
   float sh = floor(u_shuffle + .5), ci = mod(floor(uPhase*sh), sh)*31.7;   // which composition: back to the first at the loop's end
@@ -7881,10 +7895,7 @@ vec2 gbPath(float j, float t, float sym){
   float dr = T*floor(u_drift + .5);
   vec2 c = sym > .5 ? vec2(h3, h4)*u_spread : (vec2(h3, h4)*2. - 1.)*u_spread;   // mirrored: in the quadrant that shows
   float pth = floor(u_path + .5);
-  if(pth > .5){                                            // a set shape, swaying whole cycles per loop
-    float a = u_sway*sin(dr + j*1.7);
-    return c + u_wander*mat2(cos(a), sin(a), -sin(a), cos(a))*gbShape(pth, t*u_len, cu);
-  }
+  if(pth > .5) return c + u_wander*gbSway(j)*gbShape(pth, t*u_len, cu, j);   // a set shape, swaying
   float s = TAU*t*u_len;
   return c + u_wander*vec2(sin(fa*s + h3*TAU + dr), sin(fb*s + h4*TAU + dr + 1.3));
 }
@@ -7943,6 +7954,8 @@ vec3 image(vec2 p){
   if(sym == 1. || sym == 3.) m.x = abs(m.x);
   if(sym == 2. || sym == 3.) m.y = abs(m.y);
   // strokes, front to back: the last stroke's last stamp is on top
+  float pth = floor(u_path + .5), cu = floor(u_curl + .5);
+  bool burst = pth > 5.5;
   float NS = floor(u_strokes + .5), S = floor(u_stamps + .5), br = floor(u_brush + .5), sqB = br < .5 || (br > 2.5 && br < 4.5) ? 1. : 0.;
   vec3 acc = vec3(0.);
   float a = 0.;
@@ -7960,15 +7973,25 @@ vec3 image(vec2 p){
       float t = S > 1.5 ? i/(S - 1.) : 0.;
       if(t > t1 || t < t0) continue;
       bool isEye = u_eye > .001 && ii == int(S) - 1;
-      float r = u_size*(1. - u_taper*pow(abs(2.*t - 1.), 2.))*(isEye ? u_eye : 1.);
+      vec3 bu = gbBurst(t*u_len, cu, j);
+      float tt = burst ? .5*bu.y : t;                      // a burst's spokes taper toward the centre only
+      float r = u_size*(1. - u_taper*pow(abs(2.*tt - 1.), 2.))*(isEye ? u_eye : 1.);
       vec2 q = m - gbPath(j, t, sym);
       float sq = isEye ? 0. : sqB, d = sq > .5 ? max(abs(q.x), abs(q.y)) : length(q);
       float cv = 1. - smoothstep(r - px, r + px, d);
       if(cv <= 0.) continue;
       float w = (1. - a)*cv;
-      vec2 tg = br > 4.5 ? normalize(gbPath(j, min(t + .01, 1.), sym) - gbPath(j, max(t - .01, 0.), sym) + 1e-5) : vec2(1., 0.);   // the stroke's direction, for zebra and the soft tube
+      vec2 tg = burst ? gbSway(j)*vec2(cos(bu.x), sin(bu.x)) : br < 4.5 ? vec2(1., 0.)   // the stroke's direction, for zebra, the soft tube and a burst's colour
+        : normalize(gbPath(j, min(t + .01, 1.), sym) - gbPath(j, max(t - .01, 0.), sym) + 1e-5);
       float cap = i == floor(t1*(S - 1.) + 1e-4) ? 1. : i == ceil(t0*(S - 1.) - 1e-4) ? -1. : 0.;   // the last and first stamps drawn: a tube's round ends
-      acc += w*gbStamp(q, r, length(q)/r, sq, i, j, isEye ? 1. : 0., off, tg, cap);
+      if(burst && cap == 0.){                              // a burst: every spoke has its own ends
+        float dt = 1./max(S - 1., 1.);
+        cap = gbBurst((t + dt)*u_len, cu, j).x != bu.x ? 1. : gbBurst((t - dt)*u_len, cu, j).x != bu.x ? -1. : 0.;
+      }
+      // a burst colours each spoke from base to tip by the pixel's own distance out (a spoke has few stamps, so
+      // stepping the colour per stamp would band)
+      float al = burst ? clamp(bu.y + dot(q, tg)/max(bu.z*u_wander, 1e-3), 0., 1.)*S : i;
+      acc += w*gbStamp(q, r, length(q)/r, sq, al, j, isEye ? 1. : 0., off, tg, cap);
       a += w;
       if(a > .995) break;
     }

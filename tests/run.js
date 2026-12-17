@@ -2405,7 +2405,7 @@ section('gradBrush');
   const sc = R.SCENES.gradBrush, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
   const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
   ok(opts(P('brush')).join() === 'square gradient,ring disc,linear,checker,sunburst,zebra,soft tube' && opts(P('symmetry')).join() === 'off,left/right,top/bottom,both', 'seven brushes; mirror off, left/right, top/bottom or both');
-  ok(opts(P('path')).join() === 'free curves,zigzag,star,coil,wave,knot' && P('path')[5] === 0, 'paths: free curves (the default) or a zigzag, star, coil, wave or knot');
+  ok(opts(P('path')).join() === 'free curves,zigzag,star,coil,wave,knot,burst' && P('path')[5] === 0, 'paths: free curves (the default) or a zigzag, star, coil, wave, knot or burst');
   ok(opts(P('draw')).join() === 'painted,draw on and wipe' && opts(P('pattern')).join() === 'plain,dots,squares' && sc.bg === true && R.groupOf('gradBrush') === 'graphic', 'painted or drawn on and wiped; a plain, dotted or squared ground; listed under Graphic & glyph');
   for (const id of ['brush', 'path', 'shuffle', 'strokes', 'stamps', 'curl', 'drift', 'draw', 'drawCycles', 'symmetry', 'speed', 'checks', 'pattern', 'waveSpeed', 'flow']) {
     ok(P(id)[4] === 1 && P(id)[6] === 'int', `${id} is a whole number`);
@@ -2439,7 +2439,7 @@ section('gradBrush');
   ok(/float sh = floor\(u_shuffle \+ \.5\), ci = mod\(floor\(uPhase\*sh\), sh\)\*31\.7;/.test(g) && /hash11\(j\*7\.13 \+ 1\. \+ ci\)/.test(g) && compIdx(1, 3) === compIdx(0, 3) && compIdx(.5, 3) === 1 && compIdx(.99, 4) === 3, 'compositions cut to a new set of strokes and come back to the first at the loop\'s end');
   ok(/bool isEye = u_eye > \.001 && ii == int\(S\) - 1;/.test(g) && /\(isEye \? u_eye : 1\.\)/.test(g) && /1\. - smoothstep\(\.28, \.34, k\)/.test(g), 'an eye (rings round a dark pupil) ends each stroke when switched on');
   const taper = (t, tp) => 1 - tp * Math.pow(Math.abs(2 * t - 1), 2);
-  ok(/u_size\*\(1\. - u_taper\*pow\(abs\(2\.\*t - 1\.\), 2\.\)\)/.test(g) && taper(.5, .3) === 1 && Math.abs(taper(0, .3) - .7) < 1e-12 && taper(1, .3) === taper(0, .3), 'strokes taper evenly toward both ends');
+  ok(/u_size\*\(1\. - u_taper\*pow\(abs\(2\.\*tt - 1\.\), 2\.\)\)/.test(g) && /float tt = burst \? \.5\*bu\.y : t;/.test(g) && taper(.5, .3) === 1 && Math.abs(taper(0, .3) - .7) < 1e-12 && taper(1, .3) === taper(0, .3), 'strokes taper evenly toward both ends');
   ok(/sin\(dot\(id\*u_patSize, vec2\(1\., \.6\)\)\*u_waveK - T\*floor\(u_waveSpeed \+ \.5\)\)/.test(g), 'the ground\'s pattern moves in waves, whole cycles per loop');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
   const B = R.BANKS.gradBrush;
@@ -2501,15 +2501,15 @@ section('gradient blends');
   ok(knot, 'knot: closed, with 2×curl+1 lobes');
   ok(pts(1, 2).concat(pts(2, 2), pts(3, 2), pts(4, 2), pts(5, 2)).every(v => Math.abs(v[0]) <= 1.0001 && Math.abs(v[1]) <= 1.0001), 'every set path stays within -1..1 (the reach then scales it)');
   // the set path sways whole cycles and keeps free curves as they were
-  ok(/float pth = floor\(u_path \+ \.5\);\s*if\(pth > \.5\)\{/.test(g) && /float a = u_sway\*sin\(dr \+ j\*1\.7\);/.test(g) && /return c \+ u_wander\*mat2\(cos\(a\), sin\(a\), -sin\(a\), cos\(a\)\)\*gbShape\(pth, t\*u_len, cu\);/.test(g),
+  ok(/float pth = floor\(u_path \+ \.5\);\s*if\(pth > \.5\) return c \+ u_wander\*gbSway\(j\)\*gbShape\(pth, t\*u_len, cu, j\);/.test(g) && /float a = u_sway\*sin\(T\*floor\(u_drift \+ \.5\) \+ j\*1\.7\);/.test(g) && /return mat2\(cos\(a\), sin\(a\), -sin\(a\), cos\(a\)\);/.test(g),
     'a set path is scaled by the reach, cut to the stroke length and swayed by whole drift cycles per loop');
-  ok(g.indexOf('if(pth > .5){') < g.indexOf('return c + u_wander*vec2(sin(fa*s'), 'path 0 still draws the free Lissajous curves');
+  ok(g.indexOf('if(pth > .5) return') > 0 && g.indexOf('if(pth > .5) return') < g.indexOf('return c + u_wander*vec2(sin(fa*s'), 'path 0 still draws the free Lissajous curves');
   // soft tube: colour runs along the stroke, light falls from one side
   ok(/if\(br > 5\.5\)\{/.test(g) && /col = pal\(off - ph\)\*\(\.62 \+ \.38\*max\(dot\(N, L\), 0\.\)\);/.test(g) && /L = normalize\(vec3\(cos\(u_light\), sin\(u_light\), 1\.\)\)/.test(g),
     'soft tube: the colour comes from the stroke position (ph), not the radius, shaded by a light from one side');
   ok(/vec2 nq = q\/r, ax = vec2\(-tg\.y, tg\.x\), nn = ax\*dot\(nq, ax\) \+ tg\*max\(dot\(nq, tg\)\*cap, 0\.\)\*cap;/.test(g) && /smoothstep\(\.55, 1\., length\(nn\)\)/.test(g),
     'the tube body is shaded across the stroke only (a cylinder), the end caps as spheres on their outer halves');
-  ok(/float cap = i == floor\(t1\*\(S - 1\.\) \+ 1e-4\) \? 1\. : i == ceil\(t0\*\(S - 1\.\) - 1e-4\) \? -1\. : 0\.;/.test(g) && /gbStamp\(q, r, length\(q\)\/r, sq, i, j, isEye \? 1\. : 0\., off, tg, cap\)/.test(g) && /vec2 tg = br > 4\.5 \?/.test(g),
+  ok(/float cap = i == floor\(t1\*\(S - 1\.\) \+ 1e-4\) \? 1\. : i == ceil\(t0\*\(S - 1\.\) - 1e-4\) \? -1\. : 0\.;/.test(g) && /gbStamp\(q, r, length\(q\)\/r, sq, al, j, isEye \? 1\. : 0\., off, tg, cap\)/.test(g) && /vec2 tg = burst \? gbSway\(j\)\*vec2\(cos\(bu\.x\), sin\(bu\.x\)\) : br < 4\.5 \? vec2\(1\., 0\.\)/.test(g),
     'the caps are the first and last stamps drawn (also while drawing on), and the soft tube gets the stroke direction');
   // the shading, run as JavaScript: stamp centre c on a stroke with direction tg, pixel p
   const tube = (px, py, cx, cy, tx, ty, cap, la, r = .1) => {
@@ -2528,10 +2528,36 @@ section('gradient blends');
   // presets
   const B = R.BANKS.gradBlend;
   ok(B.length === 6 && R.MOTION_DEFS.gradBlend.length === 6, 'six presets and six motion sets');
-  ok(B.every(p => p.p.brush === 6 && p.p.eye === 0 && p.p.symmetry === 0 && p.p.pattern === 0) && new Set(B.map(p => p.p.path)).size === 5, 'every preset is a soft tube, and together they show all five set paths');
+  ok(B.every(p => p.p.brush === 6 && p.p.eye === 0 && p.p.symmetry === 0 && p.p.pattern === 0) && new Set(B.map(p => p.p.path)).size === 6, 'every preset is a soft tube, and together they show all six set paths');
   ok(B.every(p => p.g.grain >= .04 && p.bg.mode === 0 && p.g.invert === 0), 'every preset has fine grain over a flat ground');
   ok(B.some(p => p.p.draw === 1) && B.some(p => p.p.strokes > 1) && B.some(p => p.p.speed < 0), 'one draws on and wipes, one has several tubes, one flows backwards');
   ok(B.every(p => p.p.stamps >= 100), 'presets use enough stamps for smooth tubes');
+  // burst: spokes from the centre, each its own tube
+  ok(/vec3 gbBurst\(float s, float cu, float j\)\{/.test(g) && /float K = 2\.\*cu \+ 2\., f = min\(s, \.99999\)\*K, k = floor\(f\);/.test(g) && /return vec3\(\(k \+ \.5\*mod\(j, 2\.\)\)\*TAU\/K, f - k, 1\. - \.22\*j\);/.test(g) && /return vec2\(cos\(b\.x\), sin\(b\.x\)\)\*b\.y\*b\.z;/.test(g),
+    'burst: the shader\'s formula');
+  const burstAt = (s, cu, j) => { const K = 2*cu + 2, f = Math.min(s, .99999)*K, k = Math.floor(f); return [(k + .5*(j % 2))*TAU/K, f - k, 1 - .22*j]; };
+  let spokes = true, rings = true;
+  for (const cu of [1, 2, 4, 6]) {
+    const K = 2*cu + 2, S = 160, angs = new Set(), caps = {end: 0, start: 0};
+    for (let i = 0; i < S; i++) {
+      const t = i/(S - 1), b = burstAt(t, cu, 0), dt = 1/(S - 1); angs.add(b[0].toFixed(6));
+      if (b[1] < 0 || b[1] >= 1) spokes = false;
+      const cap = i === S - 1 ? 1 : i === 0 ? -1 : burstAt(t + dt, cu, 0)[0] !== b[0] ? 1 : burstAt(t - dt, cu, 0)[0] !== b[0] ? -1 : 0;
+      if (cap === 1) caps.end++; if (cap === -1) caps.start++;
+    }
+    if (angs.size !== K || caps.end !== K || caps.start !== K) spokes = false;   // 2*curl+2 spokes, each with a tip and a base
+    const a0 = burstAt(.01, cu, 0), a1 = burstAt(.01, cu, 1);
+    if (Math.abs(a1[0] - a0[0] - Math.PI/K) > 1e-9 || !(a1[2] < a0[2]) || burstAt(.01, cu, 3)[2] !== 1 - .66) rings = false;   // further strokes: shorter, between the spokes
+  }
+  ok(spokes, 'burst: 2×curl+2 spokes, each run from the centre out, each with its own tip and base cap');
+  ok(rings, 'burst: each further stroke is a shorter ring of spokes, set halfway between the last ring\'s');
+  ok(/if\(burst && cap == 0\.\)\{/.test(g) && /cap = gbBurst\(\(t \+ dt\)\*u_len, cu, j\)\.x != bu\.x \? 1\. : gbBurst\(\(t - dt\)\*u_len, cu, j\)\.x != bu\.x \? -1\. : 0\.;/.test(g), 'the shader caps every spoke where the next or last stamp is on another spoke');
+  ok(/float al = burst \? clamp\(bu\.y \+ dot\(q, tg\)\/max\(bu\.z\*u_wander, 1e-3\), 0\., 1\.\)\*S : i;/.test(g), 'a burst colours each spoke base to tip by the pixel\'s own distance out (no banding between its few stamps)');
+  const al = (u, along, len, wander) => Math.min(1, Math.max(0, u + along/(len*wander)));
+  ok(Math.abs(al(.5, .021, 1, .42) - al(.55, 0, 1, .42)) < 1e-12 && al(0, -.1, 1, .42) === 0 && al(1, .1, 1, .42) === 1, 'the colour follows the pixel along the spoke continuously, held within base and tip');
+  const rad = (u, taper) => 1 - taper*Math.pow(Math.abs(2*(.5*u) - 1), 2);
+  ok(rad(1, .7) === 1 && Math.abs(rad(0, .7) - .3) < 1e-12 && rad(.5, .7) < 1, 'a burst\'s spokes taper toward the centre only (droplets), full at the tip');
+  ok(B.some(p => p.p.path === 6 && p.p.strokes > 1 && p.p.speed === 0), 'a burst preset, with a second ring, its colours held base to tip');
 }
 
 section('opArt');
@@ -3300,8 +3326,8 @@ section('layer masks');
   ok(K.LAYER_KEYS.every(k => k === 'on' || nl[k] === K.LAYER_DEFAULTS[k]), 'a new layer\'s settings match the defaults links and scene saves leave out (so old links load with no mask)');
   ok(nl.mask === 0 && JSON.stringify(K.layerProps(Object.assign(nl, {mask: 4, mX: .3}))).includes('"mask":4'), 'layers start unmasked, and a mask is kept when a scene is saved');
   const md = K.LAYER_DEFS.find(d => d[0] === 'mask');
-  ok(md[1] === 'Mask: none · top · bottom · band · oval' && md[6] === 'int' && md[3] === 4, 'mask kinds: none, top, bottom, band, oval (buttons)');
-  ok(!K.MASK_DETAIL.some(id => K.maskUses(0, id)) && K.maskUses(1, 'mPos') && !K.maskUses(1, 'mSize') && !K.maskUses(2, 'mX') && K.maskUses(3, 'mSize') && !K.maskUses(3, 'mX') && ['mPos', 'mX', 'mSize', 'mSoft', 'mInv'].every(id => K.maskUses(4, id)), 'the panel shows only the mask settings the chosen kind uses');
+  ok(md[1] === 'Mask: none · top · bottom · band · oval · panel' && md[6] === 'int' && md[3] === 5, 'mask kinds: none, top, bottom, band, oval, panel');
+  ok(!K.MASK_DETAIL.some(id => K.maskUses(0, id)) && K.maskUses(1, 'mPos') && !K.maskUses(1, 'mSize') && !K.maskUses(2, 'mX') && K.maskUses(3, 'mSize') && !K.maskUses(3, 'mX') && ['mPos', 'mX', 'mSize', 'mSoft', 'mInv'].every(id => K.maskUses(4, id)) && !K.maskUses(4, 'mW') && K.MASK_DETAIL.every(id => K.maskUses(5, id)) && !K.maskUses(3, 'mW'), 'the panel shows only the mask settings the chosen kind uses (only a panel has a width)');
   const ls = fnSource('buildLayersSection');
   ok(/MASK_DETAIL\.includes\(d\[0\]\) && !maskUses\(Math\.round\(\+L\.mask \|\| 0\), d\[0\]\)\) continue;/.test(ls) && /d\[0\] === 'mask' \? \(\)=>\{ buildPanel\(\); saveHashSoon\(\); \}/.test(ls), 'changing the mask kind redraws the panel with its settings');
   // the compositor
@@ -3310,14 +3336,63 @@ section('layer masks');
   ok(/k = mix\(1\., uBlend == 10 \? k : 1\. - k, mk\);/.test(comp), 'stencils and knockouts leave the stack alone outside their mask (transparent exports too)');
   ok(/float s = max\(uMSoft\*\.5, 3\.\/uRes\.y\)/.test(comp), 'a hard mask edge is still anti-aliased');
   const cl = fnSource('compositeLayer');
-  ok(/uniform1i\(loc\.uMask, Math\.round\(\+L\.mask \|\| 0\)\)/.test(cl) && /'uMask','uMPos','uMX','uMSize','uMSoft','uMInv'/.test(fnSource('getCompositor')), 'each layer hands the compositor its mask');
+  ok(/uniform1i\(loc\.uMask, Math\.round\(\+L\.mask \|\| 0\)\)/.test(cl) && /'uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv'/.test(fnSource('getCompositor')) && /gl\.uniform1f\(loc\.uMW, L\.mW === undefined \? 1 : \+L\.mW\)/.test(cl), 'each layer hands the compositor its mask');
   // a model of the mask, as the shader computes it (no softness)
   const mask = (kind, x, y, P) => { if (!kind) return 1; let d; if (kind === 1) d = P.pos - y; else if (kind === 2) d = y - P.pos; else if (kind === 3) d = Math.abs(y - P.pos) - P.size * .5; else d = Math.hypot((x - P.x) / .78, y - P.pos) - P.size; const m = d < 0 ? 1 : 0; return P.inv ? 1 - m : m; };
   const P = {pos: .2, x: .5, size: .4, inv: 0};
   ok(mask(1, 0, .5, P) === 1 && mask(1, 0, 0, P) === 0 && mask(2, 0, 0, P) === 1 && mask(2, 0, .5, P) === 0, 'top keeps what is above the edge, bottom what is below');
   ok(mask(3, 0, .3, P) === 1 && mask(3, 0, .5, P) === 0 && mask(4, .5, .2, P) === 1 && mask(4, -.5, .2, P) === 0 && mask(4, .5, .2, Object.assign({}, P, {inv: 1})) === 0, 'a band keeps a strip round its centre, an oval a window, and invert swaps inside and out');
-  ok(/if\(uMask == 1\) d = uMPos - p\.y;/.test(comp) && /else if\(uMask == 2\) d = p\.y - uMPos;/.test(comp) && /else if\(uMask == 3\) d = abs\(p\.y - uMPos\) - uMSize\*\.5;/.test(comp) && /else d = length\(\(p - vec2\(uMX, uMPos\)\)\/vec2\(\.78, 1\.\)\) - uMSize;/.test(comp), 'the shader computes the same mask as the model');
+  ok(/if\(uMask == 1\) d = uMPos - p\.y;/.test(comp) && /else if\(uMask == 2\) d = p\.y - uMPos;/.test(comp) && /else if\(uMask == 3\) d = abs\(p\.y - uMPos\) - uMSize\*\.5;/.test(comp) && /else if\(uMask == 4\) d = length\(\(p - vec2\(uMX, uMPos\)\)\/vec2\(\.78, 1\.\)\) - uMSize;/.test(comp), 'the shader computes the same mask as the model');
+  ok(/else \{ vec2 q = gl_FragCoord\.xy\/uRes\*2\. - 1\.; d = max\(abs\(q\.x - uMX\) - uMW\*\.5, abs\(q\.y - uMPos\) - uMSize\*\.5\); \}/.test(comp) && /if\(uMask == 5\) d -= s;/.test(comp),
+    'a panel is a rectangle in shares of the frame, its soft edge outside it');
+  // panels that meet: both are whole at the shared edge, so the later one covers the earlier with no seam
+  const panelM = (qx, cx, w, s) => { let d = Math.abs(qx - cx) - w/2; d -= s; const e = Math.min(1, Math.max(0, (d + s)/(2*s))); return 1 - e*e*(3 - 2*e); };
+  ok(panelM(0, -.5, 1, .01) === 1 && panelM(0, .5, 1, .01) === 1 && panelM(.03, -.5, 1, .01) === 0, 'two panels meeting at x = 0 are both whole at the seam, and fade out just past it');
   ok(/\+b\.key > 0 \|\| \+b\.mask > 0\)/.test(fnSource('alphaExport')), 'a masked bottom layer makes transparent PNG frames (see-through outside its mask)');
+}
+
+section('panel layouts');
+{
+  const c = {console, Math, I: 'int', B: 'bool'};
+  vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const PANEL_LAYOUTS'), script.indexOf('function applyPanels')) + fnSource('applyPanels') + fnSource('newLayer') + `
+    var LAYERS = [], ACTIVE = 0, S = {aspect: 1.7778}, BOTTOM = {blend: 0, key: 0}, calls = [];
+    const isFx = v => v.startsWith('fx'), bankList = v => [0, 1, 2, 3, 4, 5].map(i => ({name: v + i})), stateFromEntry = (e, p) => ({scene: e.name.slice(0, -1), bank: p}), motionFromSet = () => ({on: false});
+    function setLayers(L, a){ LAYERS = L; ACTIVE = a; calls.push(a); }
+    globalThis.P = {PANEL_LAYOUTS, PANEL_GAPS, panelProps, applyPanels, newLayer, get LAYERS(){ return LAYERS; }, set LAYERS(v){ LAYERS = v; }, set ACTIVE(v){ ACTIVE = v; }, set S(v){ S = v; }, calls};`, c);
+  const P = c.P, L = P.PANEL_LAYOUTS;
+  ok(L.map(l => l[0]).join() === 'Side by side,Stacked,Big left, two right,Big top, two below,Three columns,Three rows,Grid of four', 'seven layouts, including a big panel with two beside it');
+  // every layout tiles the whole frame: the areas add up to it and no two panels overlap
+  const area = r => (r[2] - r[0])*(r[3] - r[1]), overlap = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]))*Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  ok(L.every(([, rs]) => Math.abs(rs.reduce((t, r) => t + area(r), 0) - 1) < 1e-9 && rs.every((a, i) => rs.every((b, j) => i === j || overlap(a, b) < 1e-12)) && rs.every(r => r.every(v => v >= 0 && v <= 1))), 'every layout tiles the frame exactly');
+  const pp = P.panelProps([2/3, .5, 1, 1], 0, 1.7778);
+  ok(pp.mask === 5 && Math.abs(pp.mX - 2/3) < 1e-4 && pp.mPos === .5 && Math.abs(pp.mW - 2/3) < 1e-4 && pp.mSize === 1 && pp.mSoft === 0 && pp.x === pp.mX && pp.y === pp.mPos, 'a panel\'s mask and its layer sit on the panel\'s centre, in frame units');
+  ok(L.every(([, rs]) => rs.every(r => { const q = P.panelProps(r, 0, 1); return 2*q.scale >= q.mW - 1e-9 && 2*q.scale >= q.mSize - 1e-9 && (2*q.scale - q.mW < 1e-3 || 2*q.scale - q.mSize < 1e-3); })), 'each layer is scaled to just cover its panel (cropped, never letterboxed)');
+  const g0 = P.panelProps([0, 0, .5, 1], .04, 2), g1 = P.panelProps([.5, 0, 1, 1], .04, 2);
+  ok(Math.abs((g0.mX - g0.mW/2) + 1) < 1e-4 && Math.abs((g1.mX + g1.mW/2) - 1) < 1e-4 && Math.abs((g1.mX - g1.mW/2) - (g0.mX + g0.mW/2) - .04*2/2) < 1e-4 && g0.mSize === 2, 'a gap insets only the edges panels share (the outer edges stay on the frame), sized to the frame height');
+  // laying out: missing layers come from the selected layer, on its next presets; Off restores the whole frame
+  P.LAYERS = [P.newLayer({scene: 'gradBlend', bank: 4})]; P.ACTIVE = 0;
+  P.applyPanels(2, 0);
+  let ls = P.LAYERS;
+  ok(ls.length === 3 && ls.every(l => l.mask === 5 && l.blend === 0 && l.key === 0) && ls.map(l => l.st.bank).join() === '4,5,0' && ls.every(l => l.st.scene === 'gradBlend'), 'Big left, two right: two layers added from the selected one, on its next presets, all three held to their panels');
+  ok(ls[0].mW > ls[1].mW && ls[1].mPos > 0 && ls[2].mPos < 0, 'the first (bottom) layer takes the big panel, the next two the top and bottom right');
+  P.applyPanels(0, 0);
+  ok(P.LAYERS.length === 3 && P.LAYERS[2].mask === 5 && P.LAYERS[0].mW === 1, 'a layout with fewer panels than layers re-frames the first ones and leaves the rest');
+  P.applyPanels(-1, 0);
+  ok(P.LAYERS.every(l => l.mask === 0 && l.x === 0 && l.y === 0 && l.scale === 1), 'Off puts every panel layer back on the whole frame');
+  P.LAYERS = [P.newLayer({scene: 'shape', bank: 0}), P.newLayer({scene: 'fxWire', bank: 2})]; P.ACTIVE = 1;
+  P.applyPanels(6, 0);
+  ok(P.LAYERS.length === 4 && P.LAYERS.slice(2).every(l => l.st.scene === 'shape'), 'with an effect selected, new panels come from the first visualizer instead');
+  const ui = fnSource('buildLayersSection');
+  ok(/<select id="lyPanels"/.test(ui) && /PANEL_LAYOUTS\.map/.test(ui) && /<select id="lyGap"/.test(ui) && /applyPanels\(\+e\.target\.value, PANEL_GAPS\[PANEL_GAP\]\[1\]\)/.test(ui) && /value="-1">Off/.test(ui), 'the Layers tab has a Panels menu (with a gap) that lays the layers out, and Off once there are panels');
+  // the Blend panels starter: Big left, two right, three different Gradient blends bursts
+  const bp = R.SCENE_DEFS.find(s => s.name === 'Blend panels');
+  const rs = L.find(l => l[0] === 'Big left, two right')[1].map(r => P.panelProps(r, 0, 1.7778));
+  ok(bp && bp.aspect === 1.7778 && bp.layers.length === 3 && bp.layers.every(l => l.vis === 'gradBlend' && l.mask === 5 && l.mSoft === 0), 'Blend panels: three Gradient blends layers in panels, 16:9');
+  ok(bp.layers.every((l, i) => ['mX', 'mPos', 'mW', 'mSize'].every(k => Math.abs(l[k] - rs[i][k]) < 1e-3)) && bp.layers.slice(1).every((l, i) => Math.abs(l.scale - rs[i + 1].scale) < 1e-3), 'its panels are the Big left, two right layout');
+  const b0 = bp.layers[0];
+  ok(b0.x - b0.scale <= b0.mX - b0.mW/2 && b0.x + b0.scale >= b0.mX + b0.mW/2 && b0.scale >= b0.mSize/2, 'the big burst, centred on its panel\'s left edge, still covers the panel');
+  ok(new Set(bp.layers.map(l => l.pal.join())).size === 3 && new Set(bp.layers.map(l => l.bg.c0)).size === 3 && bp.layers.every(l => R.BANKS.gradBlend[l.preset].p.path === 6) && bp.layers[1].p.strokes === 3 && bp.layers[1].p.taper > .5, 'each panel has its own colours and ground; the top right is a diamond of tapered droplets');
 }
 
 section('mask starters');
@@ -3333,7 +3408,7 @@ section('mask starters');
   ok([sh[1], sh[2], sh[3]].map(look).join() === 'Spider web,LED wall,Glitch slices' && look(ph[2]) === 'Neon edges', 'the mask starters use the intended looks (spider web above, LED wall below, glitch slices on the band; neon edges round the porthole)');
   const lp = fnSource('layerProps'), lfd = fnSource('layerFromDef');
   ok(/for\(const k of LAYER_KEYS\)/.test(lp) && /newLayer\(st, layerProps\(d\)\)/.test(lfd), 'a starter\'s mask settings reach its layers');
-  ok(/\['Masks & splits', \['Split horizon', 'Porthole'\]\]/.test(script), 'the mask starters have their own group');
+  ok(/\['Masks & splits', \['Split horizon', 'Porthole', 'Blend panels'\]\]/.test(script), 'the mask starters have their own group');
 }
 
 section('sigil totem');

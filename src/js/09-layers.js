@@ -6,7 +6,7 @@
    ========================================================================== */
 const BLENDS = ['Normal','Add','Screen','Multiply','Overlay','Soft light','Difference','Exclusion','Lighten','Darken',
   'Stencil: show below through this','Knockout: cut this out of below','Colour dodge'];
-const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','rate','off','on','palLink','palTurn','mask','mPos','mX','mSize','mSoft','mInv','lock'];
+const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','rate','off','on','palLink','palTurn','mask','mPos','mX','mSize','mW','mSoft','mInv','lock'];
 const LAYER_DEFS = [
   ['opacity','Opacity',0,1,.01,1],
   ['key','Key out darks',0,1,.005,0],
@@ -17,18 +17,21 @@ const LAYER_DEFS = [
   ['y','Offset Y',-2,2,.005,0],
   ['rate','Loops per main loop',1,8,1,1,I],
   ['off','Time offset',0,1,.01,0],
-  // a mask, in frame coordinates (y from -1 at the bottom to 1 at the top): the layer only shows inside it
-  ['mask','Mask: none · top · bottom · band · oval',0,4,1,0,I],
+  // a mask, in frame coordinates (y from -1 at the bottom to 1 at the top): the layer only shows inside it.
+  // A panel is a rectangle measured in shares of the frame (x from -1 at the left to 1 at the right too), so a
+  // layout of panels holds whatever the frame's shape
+  ['mask','Mask: none · top · bottom · band · oval · panel',0,5,1,0,I],
   ['mPos','Mask edge / centre Y',-1,1,.005,0],
-  ['mX','Mask centre X (oval)',-2,2,.005,0],
-  ['mSize','Mask size (band height, oval radius)',.02,2,.005,.6],
+  ['mX','Mask centre X (oval, panel)',-2,2,.005,0],
+  ['mSize','Mask size (band height, oval radius, panel height)',.02,2,.005,.6],
+  ['mW','Mask width (panel)',.02,2,.005,1],
   ['mSoft','Mask softness',0,1,.005,.05],
   ['mInv','Invert mask',0,1,1,0,B],
 ];
-const MASK_DETAIL = ['mPos','mX','mSize','mSoft','mInv'];
-// which mask settings matter for a mask kind (top/bottom: the edge; band: centre and height; oval: all)
-const maskUses = (m, id) => m > 0 && (id !== 'mX' || m === 4) && (id !== 'mSize' || m >= 3);
-function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mSoft:.05, mInv:0, lock:false}, o || {}); }
+const MASK_DETAIL = ['mPos','mX','mSize','mW','mSoft','mInv'];
+// which mask settings matter for a mask kind (top/bottom: the edge; band: centre and height; oval: all but the width; panel: all)
+const maskUses = (m, id) => m > 0 && (id !== 'mX' || m >= 4) && (id !== 'mSize' || m >= 3) && (id !== 'mW' || m === 5);
+function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false}, o || {}); }
 const BOTTOM = {blend:0, key:0};
 function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; return o; }
 let LAYERS = [], ACTIVE = 0, CUR_SCENE = -1;
@@ -212,6 +215,16 @@ const SCENE_DEFS = [
     {vis:'fxWire', preset:3, blend:0, key:0, mask:1, mPos:.12, mSoft:.06},
     {vis:'fxPixel', preset:1, blend:0, key:0, mask:2, mPos:-.12, mSoft:.06},
     {vis:'fxRgb', preset:3, blend:0, key:0, mask:3, mPos:0, mSize:.28, mSoft:.04}]},
+  // panels (Big left, two right): three Gradient blends bursts, each its own colours and ground. The big one is
+  // centred on its panel's left edge and enlarged so it still covers the panel; the top right is a diamond of
+  // droplets (three rings of tapered spokes); the bottom right is a few petals seen close up
+  {name:'Blend panels', aspect:1.7778, layers:[
+    {vis:'gradBlend', preset:5, ...BOTTOM, mask:5, mX:-1/3, mPos:0, mW:4/3, mSize:2, mSoft:0, x:-1, y:0, scale:1.4,
+      p:{curl:5, strokes:1, size:.15, wander:.62, taper:.15, sway:.15}, g:{grain:.06}, pal:['#ff2d4f','#ff9db8','#ffd6e2','#ff9db8'], bg:{mode:0, c0:'#fbf6c8', c1:'#f6efb8'}},
+    {vis:'gradBlend', preset:5, blend:0, key:0, mask:5, mX:2/3, mPos:.5, mW:2/3, mSize:1, mSoft:0, x:2/3, y:.5, scale:.5,
+      p:{curl:3, strokes:3, size:.09, wander:.62, taper:.75, sway:.2}, pal:['#2fa8e0','#7fe3b5','#eaf69a','#7fe3b5'], bg:{mode:0, c0:'#f7c9c6', c1:'#f2bdba'}},
+    {vis:'gradBlend', preset:5, blend:0, key:0, mask:5, mX:2/3, mPos:-.5, mW:2/3, mSize:1, mSoft:0, x:2/3, y:-.5, scale:.5,
+      p:{curl:2, strokes:1, size:.42, wander:1.15, taper:.3, sway:.1, light:2.8}, pal:['#3540b0','#8c7de0','#e6dcf7','#8c7de0'], bg:{mode:0, c0:'#5a5fc8', c1:'#4c52bd'}}]},
   // an oval window onto a petal vortex, and neon edges on the streaks outside it
   {name:'Porthole', layers:[
     {vis:'streakTunnel', preset:0, ...BOTTOM},
@@ -317,7 +330,7 @@ const STARTER_GROUPS = [
   ['Graphic & gradient', ['Tinted specimens', 'Sigil on gradient', 'Truchet glow', 'Collage window', 'Sheet over collage', 'Dust globe', 'Op pulse', 'Collage wall', 'Bead serpents']],
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave', 'Butterfly nebula']],
   ['Effects & finishes', ['Mirror corridor', 'Light painting', 'Sand bloom', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
-  ['Masks & splits', ['Split horizon', 'Porthole']],
+  ['Masks & splits', ['Split horizon', 'Porthole', 'Blend panels']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
 ];
@@ -441,6 +454,46 @@ function addLayer(vis, preset){
   L.push(newLayer(st, isFx(vis) ? {blend:0, key:0} : undefined));   // an effect replaces what's below (Normal), with nothing keyed out
   setLayers(L, L.length - 1);
 }
+/* Panel layouts: split the frame into panels with one layer in each, so every panel has its own visualizer,
+   preset, motion and colours. A panel is a panel mask; its layer is moved to the panel's centre and scaled to
+   cover it (cropped, never letterboxed). Rectangles are [x0, y0, x1, y1] in shares of the frame, y from the
+   bottom; the first is the bottom layer. Missing layers are added from the selected layer's visualizer, each on
+   its next preset; layers past the last panel stay as they are, over the panels. */
+const PANEL_LAYOUTS = [
+  ['Side by side', [[0, 0, .5, 1], [.5, 0, 1, 1]]],
+  ['Stacked', [[0, .5, 1, 1], [0, 0, 1, .5]]],
+  ['Big left, two right', [[0, 0, 2/3, 1], [2/3, .5, 1, 1], [2/3, 0, 1, .5]]],
+  ['Big top, two below', [[0, 1/3, 1, 1], [0, 0, .5, 1/3], [.5, 0, 1, 1/3]]],
+  ['Three columns', [[0, 0, 1/3, 1], [1/3, 0, 2/3, 1], [2/3, 0, 1, 1]]],
+  ['Three rows', [[0, 2/3, 1, 1], [0, 1/3, 1, 2/3], [0, 0, 1, 1/3]]],
+  ['Grid of four', [[0, .5, .5, 1], [.5, .5, 1, 1], [0, 0, .5, .5], [.5, 0, 1, .5]]],
+];
+const PANEL_GAPS = [['No gap', 0], ['Thin gap', .015], ['Wide gap', .04]];   // shares of the frame height
+let PANEL_GAP = 0;
+const r4 = v => Math.round(v*1e4)/1e4;
+// one panel's mask and framing; the gap insets only the edges panels share (aspect: the frame's width / height)
+function panelProps(r, gap, aspect){
+  const gx = gap/2/(aspect || 1), gy = gap/2;
+  const x0 = r[0] > 0 ? r[0] + gx : 0, x1 = r[2] < 1 ? r[2] - gx : 1, y0 = r[1] > 0 ? r[1] + gy : 0, y1 = r[3] < 1 ? r[3] - gy : 1;
+  const cx = x0 + x1 - 1, cy = y0 + y1 - 1, w = 2*(x1 - x0), h = 2*(y1 - y0);   // frame units, -1 to 1 both ways
+  return {mask: 5, mX: r4(cx), mPos: r4(cy), mW: r4(w), mSize: r4(h), mSoft: 0, mInv: 0, x: r4(cx), y: r4(cy), scale: r4(Math.max(w, h)/2)};
+}
+function applyPanels(k, gap){
+  const L = LAYERS.length ? LAYERS : [newLayer(S, BOTTOM)];
+  if(!PANEL_LAYOUTS[k]){   // off: every panel layer back to the whole frame
+    for(const l of L) if(Math.round(+l.mask || 0) === 5) Object.assign(l, {mask: 0, x: 0, y: 0, scale: 1});
+    setLayers(L, ACTIVE); return;
+  }
+  const rects = PANEL_LAYOUTS[k][1], src = (L[ACTIVE] && !isFx(L[ACTIVE].st.scene) ? L[ACTIVE] : L.find(l => !isFx(l.st.scene))) || L[0];
+  const vis = src.st.scene, list = bankList(vis);
+  for(let n = 1; L.length < rects.length; n++){
+    const p = ((src.st.bank | 0) + n) % list.length, st = stateFromEntry(list[p], p);
+    st.mo = motionFromSet(vis, 0, false);
+    L.push(newLayer(st));
+  }
+  rects.forEach((r, i) => Object.assign(L[i], {blend: 0, key: 0, opacity: 1, on: true}, panelProps(r, gap, S ? +S.aspect : 1)));
+  setLayers(L, Math.min(ACTIVE, L.length - 1));
+}
 function removeLayer(i){
   if(LAYERS.length < 2) return;
   LAYERS.splice(i, 1);
@@ -485,7 +538,7 @@ uniform sampler2D uBase, uLayer;
 uniform vec2 uRes, uOff;
 uniform int uBlend, uFirst;
 uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr, uGrain, uTime, uAlpha;   // uAlpha: carry the stack's transparency (PNG-sequence export)
-uniform int uMask; uniform float uMPos, uMX, uMSize, uMSoft, uMInv;
+uniform int uMask; uniform float uMPos, uMX, uMSize, uMW, uMSoft, uMInv;
 // the layer's mask (1 inside), in frame coordinates: y from -1 to 1, x scaled to match; at least a pixel or two soft
 float layerMask(){
   if(uMask == 0) return 1.;
@@ -494,8 +547,11 @@ float layerMask(){
   if(uMask == 1) d = uMPos - p.y;                   // top: above the edge
   else if(uMask == 2) d = p.y - uMPos;              // bottom: below it
   else if(uMask == 3) d = abs(p.y - uMPos) - uMSize*.5;
-  else d = length((p - vec2(uMX, uMPos))/vec2(.78, 1.)) - uMSize;
-  float s = max(uMSoft*.5, 3./uRes.y), m = 1. - smoothstep(-s, s, d);
+  else if(uMask == 4) d = length((p - vec2(uMX, uMPos))/vec2(.78, 1.)) - uMSize;
+  else { vec2 q = gl_FragCoord.xy/uRes*2. - 1.; d = max(abs(q.x - uMX) - uMW*.5, abs(q.y - uMPos) - uMSize*.5); }   // panel: shares of the frame
+  float s = max(uMSoft*.5, 3./uRes.y);
+  if(uMask == 5) d -= s;                            // a panel's soft edge falls outside it, so panels that meet leave no seam
+  float m = 1. - smoothstep(-s, s, d);
   return uMInv > .5 ? 1. - m : m;
 }
 float grainHash(vec2 p){ vec3 p3 = fract(vec3(p.xyx)*.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y)*p3.z); }
@@ -548,7 +604,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMSoft','uMInv']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 /* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
@@ -596,7 +652,7 @@ function compositeLayer(L, baseTex, first, grain, now){
   gl.uniform1f(loc.uGrain, grain || 0); gl.uniform1f(loc.uTime, now || 0);
   gl.uniform1f(loc.uAlpha, recording && recording.alpha ? 1 : 0);
   gl.uniform1i(loc.uMask, Math.round(+L.mask || 0)); gl.uniform1f(loc.uMPos, +L.mPos || 0); gl.uniform1f(loc.uMX, +L.mX || 0);
-  gl.uniform1f(loc.uMSize, L.mSize === undefined ? .6 : +L.mSize); gl.uniform1f(loc.uMSoft, L.mSoft === undefined ? .05 : +L.mSoft); gl.uniform1f(loc.uMInv, +L.mInv || 0);
+  gl.uniform1f(loc.uMSize, L.mSize === undefined ? .6 : +L.mSize); gl.uniform1f(loc.uMW, L.mW === undefined ? 1 : +L.mW); gl.uniform1f(loc.uMSoft, L.mSoft === undefined ? .05 : +L.mSoft); gl.uniform1f(loc.uMInv, +L.mInv || 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -802,6 +858,7 @@ function buildLayersSection(){
     <div class="layers">${rows.join('')}</div>
     <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
     <div class="btns"><button id="lyExplore" title="Open Overview's Explore combinations on this look: variations of these layers, or new combinations built on this visualizer as it is">Explore combinations from this</button></div>
+    <div class="lyPanels"><select id="lyPanels" aria-label="Panels" title="Split the frame into panels, one layer in each (each with its own look). Missing layers are added from the selected one, on its next presets"><option value="">Panels: lay out as…</option>${PANEL_LAYOUTS.map((p, i)=>`<option value="${i}">${esc(p[0])}</option>`).join('')}${LAYERS.some(l => Math.round(+l.mask || 0) === 5) ? '<option value="-1">Off (whole frame again)</option>' : ''}</select><select id="lyGap" aria-label="Gap between panels" title="Gap between panels">${PANEL_GAPS.map((g, i)=>`<option value="${i}"${i === PANEL_GAP ? ' selected' : ''}>${g[0]}</option>`).join('')}</select></div>
     <div id="lyProps"></div>
     <div class="hint" style="margin-top:8px">Scenes</div>
     <input type="search" class="pfilter" id="scFilter" placeholder="Filter scenes…" aria-label="Filter scenes" value="${esc(SC_FILTER)}">
@@ -844,6 +901,8 @@ function buildLayersSection(){
   });
   layerAddSearch(sec.querySelector('#lyAdd'), sec.querySelector('#lyAddList'));
   sec.querySelector('#lyExplore').onclick = ()=>{ if(!exFromNow()) flash('#lyExplore', 'Not with a simulation or Strobe'); };
+  sec.querySelector('#lyGap').onchange = e=>{ PANEL_GAP = +e.target.value || 0; };
+  sec.querySelector('#lyPanels').onchange = e=>{ if(e.target.value !== '') applyPanels(+e.target.value, PANEL_GAPS[PANEL_GAP][1]); };
   if(N > 1){
     const L = LAYERS[ACTIVE], box = sec.querySelector('#lyProps');
     const head = document.createElement('div'); head.className = 'erow';

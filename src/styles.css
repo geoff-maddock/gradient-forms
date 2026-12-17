@@ -217,6 +217,8 @@
   .erow{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:10px;margin:8px 0}
   .erow label{color:var(--muted);font-size:12px}
   .erow select{width:100%}
+  .lyPanels{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:8px 0}
+  .lyPanels select{min-width:0}
   .prog{height:6px;background:#22262f;border-radius:3px;overflow:hidden;margin:10px 0 4px}
   .prog div{height:100%;width:0;background:var(--accent);transition:width .15s}
   .mprog div{transition:none}
