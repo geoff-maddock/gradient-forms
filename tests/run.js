@@ -1192,7 +1192,7 @@ section('effect layers');
     ok(/p = preset > 0 && preset < list\.length \? preset \| 0 : 0;/.test(la) && /stateFromEntry\(list\[p\], p\)/.test(la), 'addLayer starts on the chosen preset, falling back to the first');
     const ls = fnSource('layerAddSearch');
     ok(/layerAddSearch\(sec\.querySelector\('#lyAdd'\), sec\.querySelector\('#lyAddList'\)\)/.test(fnSource('buildLayersSection')) && /role="combobox"/.test(fnSource('buildLayersSection')), 'the Layers tab\'s add control is a search box with a list');
-    ok((ls.match(/addLayer\(h\.vis, h\.preset\)/g) || []).length === 2 && /li\.onpointerdown = e => e\.preventDefault\(\);/.test(ls), 'a click or Enter adds the match (the click keeps the focus in the box, so the list stays open until it lands)');
+    ok(/function layerAddSearch\(box, ul, onPick = \(vis, preset\) => addLayer\(vis, preset\)\)/.test(script) && (ls.match(/onPick\(h\.vis, h\.preset\)/g) || []).length === 2 && /li\.onpointerdown = e => e\.preventDefault\(\);/.test(ls), 'a click or Enter adds the match (the click keeps the focus in the box, so the list stays open until it lands)');
     ok(/hi = \(hi \+ \(e\.key === 'ArrowDown' \? 1 : hits\.length - 1\)\) % hits\.length;/.test(ls) && /if\(box\.value\)\{ box\.value = ''; render\(\); \} else \{ show\(false\); box\.blur\(\); \}/.test(ls), '↑/↓ wrap through the matches; Esc clears, then leaves');
     ok(/hits = layerAddMatches\(box\.value\); hi = 0;/.test(ls) && /box\.onfocus = render;/.test(ls) && /box\.onblur = \(\) => show\(false\);/.test(ls), 'the list opens on focus, refilters as you type (highlighting the first match) and closes on blur');
     ok(/esc\(SCENES\[h\.vis\]\.name\)/.test(ls) && /esc\(h\.presetName\)/.test(ls), 'names are escaped in the list');
@@ -5968,7 +5968,7 @@ section('timeline');
       `;globalThis.G = {timelinePlan, cleanKeys, clipKeys, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; },
-        get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
+        get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlAddVis: (...a) => typeof tlAddVis === 'function' ? tlAddVis(...a) : null, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
     return c;
   };
   const c = mkTl(mem), G = c.G;
@@ -6236,6 +6236,21 @@ section('timeline');
     ok(G.tlFocusLane(null) && G.lane === null && !G.tlFocusLane(4) && !G.tlFocusLane(-1) && G.lane === null, 'null clears it, and there is no V0 or V5');
     G.TL.clips = []; G.head = 0;
   }
+  // adding a visualizer to a lane (the lane's + button, or dragging it from the list)
+  {
+    G.TL.clips = []; G.head = 0;
+    const v = G.tlAddVis('molten', 1, 2, 5);
+    ok(v && v.track === 2 && v.start === 5 && v.look.layers.length === 1 && v.look.layers[0].st.scene === 'molten' && v.look.layers[0].st.bank === 1 && v.look.layers[0].blend === 0, 'a visualizer goes into the lane picked, at the time given, on its preset');
+    ok(near(v.end - v.start, 2*G.stepLoopSec(v)) && /Molten sculpture/.test(v.name) && G.sel === v && G.head === v.end && v.look.layers[0].st.aspect === undefined, 'two of its loops long, named, selected, with the playhead at its end');
+    ok(G.tlAddVis('molten', 99, 0, 0).look.layers[0].st.bank === 0, 'a preset that isn\'t there falls back to the first');
+    ok(G.tlAddVis('molten', 0, 1, 1e9).end === G.TL_LONGEST, 'a drop past the hour still fits inside it');
+    const n = G.TL.clips.length;
+    ok(G.tlAddVis('nope', 0, 0, 0) === null && G.tlAddVis('molten', 0, 7, 0) === null && G.tlAddVis('molten', 0, -1, 0) === null && G.TL.clips.length === n, 'unknown visualizers and lanes are refused, changing nothing');
+    const keep = G.TL.clips.slice(); while(G.TL.clips.length < G.TL_MAX) G.TL.clips.push(v);
+    ok(G.tlAddVis('molten', 0, 0, 0) === null && G.TL.clips.length === G.TL_MAX, 'and nothing is added past 60 clips'); G.TL.clips = keep;
+    ok(JSON.parse(mem['gradientForms.timeline.v1']).clips.some(x => x.look.layers[0].st.scene === 'molten'), 'it is saved');
+    G.TL.clips = []; G.head = 0;
+  }
 
   // wiring
   ok(/if\(playing && !recording && tlPlay\) tlTick\(dt\);/.test(fnSource('tick')) && /else if\(playing && !recording\)\{ const prev = phase;/.test(fnSource('tick')), 'the render loop lets the timeline set the look and phase while it plays');
@@ -6253,6 +6268,12 @@ section('timeline');
     ok(/class="tlLane\$\{TL\.lanes\[track\] \? ' bl' : ''\}\$\{track === tlLane \? ' cur' : ''\}"/.test(r) && /<div class="\$\{tr === tlLane \? 'cur' : ''\}">/.test(r), 'the picked lane\'s row and gutter are highlighted');
     ok(/tlLane !== null \? `<span class="tlCtx">Working in <b>V\$\{tlLane \+ 1\}<\/b>/.test(r) && /<button id="tlLaneClear"[^>]*aria-label="Stop working in V\$\{tlLane \+ 1\} \(Esc\)"/.test(r), 'the header says which lane you are working in, with a button to leave it');
     ok(/q\('#tlAddB'\)\.onclick = \(\)=>\{ tlAdd\(tlLane \?\? undefined\);/.test(r) && /\+ Add current look\$\{tlLane !== null \? ` to V\$\{tlLane \+ 1\}` : ''\}/.test(r), 'Add current look goes to the picked lane, and says so');
+    ok(/<button class="tlLanePlus" data-lane="\$\{tr\}"[^>]*aria-label="Add a visualizer to V\$\{tr \+ 1\}"/.test(r) && /\.tlLanePlus'\)\.forEach\(b => b\.onclick = \(\)=>tlPickOpen\(\+b\.dataset\.lane, b\)\)/.test(r), 'each lane has a + button that opens a picker for it');
+    const pk = fnSource('tlPickOpen');
+    ok(/tlFocusLane\(track, false\)/.test(pk) && /layerAddSearch\(box, ul, \(vis, p\) => \{ tlAddVis\(vis, p, track, tlHead\);/.test(pk) && /\.tlPickCur'\)\.onclick = \(\) => \{ tlAdd\(track\);/.test(pk), 'the picker adds the current look or a searched visualizer to that lane, at the playhead');
+    ok(/const visDrag = e => !!e\.dataTransfer && \[\.\.\.e\.dataTransfer\.types\]\.includes\('text\/x-gf-vis'\);/.test(r) && /ln\.ondragover = e => \{ if\(!visDrag\(e\)\) return; e\.preventDefault\(\);/.test(r) && /ln\.ondrop = e => \{ if\(!visDrag\(e\)\) return; e\.preventDefault\(\); e\.stopPropagation\(\);[^\n]*tlAddVis\(vis, \+p, \+ln\.dataset\.track, tlDropTime\(e\)\)/.test(r), 'a visualizer dropped on a lane goes there at the drop time; other drops (files) are left to the page');
+    const bp = fnSource('buildPresetList');
+    ok(/li\.draggable = true;/.test(bp) && /li\.ondragstart = e => \{ e\.dataTransfer\.setData\('text\/x-gf-vis', sc \+ ':' \+ pi\);/.test(bp), 'visualizers in the list can be dragged (onto a timeline lane)');
     const kd = script.slice(script.indexOf('tlDock.onkeydown = e=>{'), script.indexOf('tlBtn.onclick'));
     ok(/if\(e\.key === 'Escape' && !e\.target\.matches\('input, select'\)\)\{[^\n]*if\(tlLane !== null\) tlFocusLane\(null\); else if\(tlSel\)\{ tlSel = null; tlRender\(\); \} else return;[^\n]*e\.stopPropagation\(\);/.test(kd), 'Esc in the timeline leaves the lane first, then the clip, without reaching the page\'s own keys');
   }

@@ -111,6 +111,20 @@ function tlAdd(lane){
   tlSel = c; tlHead = c.end;
   return c;
 }
+// add visualizer `vis` (on preset `preset`, else its first) by itself to lane `track` at time t, two of its loops
+// long; it is selected and the playhead moves to its end. null at 60 clips, or for an unknown visualizer or lane
+function tlAddVis(vis, preset, track, t){
+  if(TL.clips.length >= TL_MAX || !Object.hasOwn(SCENES, vis) || !(track >= 0 && track < TL_TRACKS)) return null;
+  const list = bankList(vis), p = preset > 0 && preset < list.length ? preset|0 : 0, st = stateFromEntry(list[p], p);
+  st.mo = motionFromSet(vis, 0, false);
+  const look = JSON.parse(JSON.stringify({active: 0, layers: [Object.assign(layerProps(newLayer(st, BOTTOM)), {st})]}, (k, v) => k === 'aspect' || k === 'res' ? undefined : v));
+  const len = 2*stepLoopSec({look}), start = tlTime(tlClamp(+t || 0, 0, TL_LONGEST - len));
+  const c = sanitizeClip({name: describeLook(look), start, end: start + len, track, trans: 'fade', look, still: (typeof THUMBS !== 'undefined' && THUMBS[vis]) || ''});
+  if(!c) return null;
+  TL.clips.push(c); tlSort(); saveTl();
+  tlSel = c; tlHead = c.end;
+  return c;
+}
 // moving and trimming happen while dragging, so they don't save: the editor saves when the drag ends
 function tlMove(c, start, track){
   const len = c.end - c.start;
@@ -390,7 +404,7 @@ function tlRender(){
       <button id="tlCloseB" title="Close the timeline" aria-label="Close the timeline">×</button>
     </div>
     <div class="tlBd">
-      <div class="tlGut"><div class="tlRp"></div>${Array.from({length: TL_TRACKS}, (_, k) => { const tr = TL_TRACKS - 1 - k; return `<div class="${tr === tlLane ? 'cur' : ''}"><button class="tlLaneB" data-lane="${tr}" aria-pressed="${tr === tlLane ? 'true' : 'false'}" title="${tr === tlLane ? `Working in V${tr + 1}: click again (or Esc) for the whole timeline` : `Work in V${tr + 1}: Add puts clips here`}">V${tr + 1}</button>${tr ? `<select data-track="${tr}" title="How V${tr + 1} is laid over the lanes below: Screen and the other blends mix with them; Normal covers them" aria-label="V${tr + 1} blend mode">${BLENDS.map((b, j) => `<option value="${j}" ${TL.lanes[tr] === j ? 'selected' : ''}>${esc(b.split(':')[0])}</option>`).join('')}</select>` : ''}</div>`; }).join('')}</div>
+      <div class="tlGut"><div class="tlRp"></div>${Array.from({length: TL_TRACKS}, (_, k) => { const tr = TL_TRACKS - 1 - k; return `<div class="${tr === tlLane ? 'cur' : ''}"><button class="tlLaneB" data-lane="${tr}" aria-pressed="${tr === tlLane ? 'true' : 'false'}" title="${tr === tlLane ? `Working in V${tr + 1}: click again (or Esc) for the whole timeline` : `Work in V${tr + 1}: Add puts clips here`}">V${tr + 1}</button><button class="tlLanePlus" data-lane="${tr}" title="Add a visualizer or the current look to V${tr + 1}, at the playhead" aria-label="Add a visualizer to V${tr + 1}">+</button>${tr ? `<select data-track="${tr}" title="How V${tr + 1} is laid over the lanes below: Screen and the other blends mix with them; Normal covers them" aria-label="V${tr + 1} blend mode">${BLENDS.map((b, j) => `<option value="${j}" ${TL.lanes[tr] === j ? 'selected' : ''}>${esc(b.split(':')[0])}</option>`).join('')}</select>` : ''}</div>`; }).join('')}</div>
       <div class="tlScr"><div class="tlCv"></div></div>
     </div>`;
   const scr = tlDock.querySelector('.tlScr'), cv = tlDock.querySelector('.tlCv');
@@ -412,13 +426,23 @@ function tlRender(){
     const zs = zones.filter(z => z.inc.track === track).map(z => `<span class="tlZone" style="left:${z.s*pps}px;width:${(z.e - z.s)*pps}px" title="${esc(xfLabel(z.inc.trans))} from ${esc(z.out.name)} to ${esc(z.inc.name)}, ${tlFmt(z.s)}–${tlFmt(z.e)}"></span>`).join('');
     return `<div class="tlLane${TL.lanes[track] ? ' bl' : ''}${track === tlLane ? ' cur' : ''}" data-track="${track}">${blocks}${zs}</div>`;
   }).join('');
-  cv.innerHTML = `<div class="tlRuler">${ruler}</div>${lanes}<div class="tlPh" style="left:${tlHead*pps}px"></div>`;
+  cv.innerHTML = `<div class="tlRuler">${ruler}</div>${lanes}<div class="tlPh" style="left:${tlHead*pps}px"></div><div class="tlDropMk" hidden></div>`;
   const q = s => tlDock.querySelector(s);
   q('#tlPlayB').onclick = ()=>{ if(tlPlay && playing){ setPlaying(false); tlRender(); } else tlStart(); };
   q('#tlStopB').onclick = ()=>tlStop();
   q('#tlAddB').onclick = ()=>{ tlAdd(tlLane ?? undefined); if(tlPlay) tlShow(tlHead); tlRender(); };
   tlDock.querySelectorAll('.tlLaneB').forEach(b => b.onclick = ()=>tlFocusLane(+b.dataset.lane));
   const lc = q('#tlLaneClear'); if(lc) lc.onclick = ()=>tlFocusLane(null);
+  tlDock.querySelectorAll('.tlLanePlus').forEach(b => b.onclick = ()=>tlPickOpen(+b.dataset.lane, b));
+  // drag a visualizer from the list onto a lane: it goes there at the drop time (snapped like a dragged clip)
+  const visDrag = e => !!e.dataTransfer && [...e.dataTransfer.types].includes('text/x-gf-vis');
+  const mk = cv.querySelector('.tlDropMk');
+  const tlDropTime = e => { const t = Math.max(0, (e.clientX - cv.getBoundingClientRect().left)/pps); return SETTINGS.tlSnap && !e.altKey ? tlSnap(t, tlTargets(null), 8/pps) : t; };
+  cv.querySelectorAll('.tlLane').forEach(ln => {
+    ln.ondragover = e => { if(!visDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; ln.classList.add('drop'); mk.hidden = false; mk.style.left = tlDropTime(e)*pps + 'px'; mk.style.top = ln.offsetTop + 'px'; };
+    ln.ondragleave = () => { ln.classList.remove('drop'); mk.hidden = true; };
+    ln.ondrop = e => { if(!visDrag(e)) return; e.preventDefault(); e.stopPropagation(); const [vis, p] = e.dataTransfer.getData('text/x-gf-vis').split(':'); ln.classList.remove('drop'); mk.hidden = true; if(tlAddVis(vis, +p, +ln.dataset.track, tlDropTime(e))){ tlLane = +ln.dataset.track; if(tlPlay) tlShow(tlHead); } tlRender(); };
+  });
   q('#tlSplitB').onclick = ()=>{ tlSplit(tlSel, tlHead); tlRender(); };
   q('#tlDupB').onclick = ()=>{ tlDup(tlSel); tlRender(); };
   q('#tlDelB').onclick = ()=>tlDelSel();
@@ -431,6 +455,30 @@ function tlRender(){
   q('#tlCloseB').onclick = ()=>tlOpen(false);
   scr.onwheel = e=>{ if(e.ctrlKey || e.metaKey){ e.preventDefault(); tlZoom(e.deltaY < 0 ? 1.25 : 1/1.25); } };
   cv.onpointerdown = tlPointerDown;
+}
+// a lane's + button: a small picker to add the current look, or any visualizer and preset, to that lane at the playhead
+let tlPick = null;
+function tlPickClose(){ if(tlPick){ tlPick.remove(); tlPick = null; } }
+function tlPickOpen(track, anchor){
+  tlPickClose();
+  tlFocusLane(track, false);
+  const pop = document.createElement('div');
+  pop.className = 'tlPick'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', `Add to V${track + 1}`);
+  pop.innerHTML = `<div class="tlPickHd">Add to <b>V${track + 1}</b> at ${tlFmt(tlHead)}</div>
+    <button class="tlPickCur" ${TL.clips.length >= TL_MAX ? 'disabled' : ''}>Current look</button>
+    <input type="search" class="pfilter" placeholder="Search visualizers and presets…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tlPickList" aria-label="Search visualizers and presets to add to V${track + 1}">
+    <ul id="tlPickList" role="listbox" aria-label="Visualizers to add" hidden></ul>`;
+  document.body.appendChild(pop); tlPick = pop;
+  const r = (anchor || tlDock).getBoundingClientRect();
+  pop.style.left = Math.max(4, Math.min(innerWidth - pop.offsetWidth - 4, r.left)) + 'px';
+  pop.style.top = Math.max(4, r.top - pop.offsetHeight - 4) + 'px';
+  const done = () => { tlPickClose(); if(tlPlay) tlShow(tlHead); tlRender(); };
+  const box = pop.querySelector('input'), ul = pop.querySelector('ul');
+  pop.querySelector('.tlPickCur').onclick = () => { tlAdd(track); done(); };
+  layerAddSearch(box, ul, (vis, p) => { tlAddVis(vis, p, track, tlHead); done(); });
+  pop.addEventListener('focusout', e => { if(!pop.contains(e.relatedTarget)) setTimeout(() => { if(tlPick === pop && !pop.contains(document.activeElement)) tlPickClose(); }); });
+  pop.onkeydown = e => { if(e.key === 'Escape' && !(e.target === box && box.value)){ e.preventDefault(); e.stopPropagation(); tlPickClose(); anchor?.focus?.(); } };
+  box.focus();
 }
 function tlZoom(f){ SETTINGS.tlZoom = tlClamp(SETTINGS.tlZoom*f, 2, 120); saveSettings(); tlRender(); }
 function tlDelSel(){ if(!tlSel) return; tlDel(TL.clips.indexOf(tlSel)); if(tlPlay){ if(TL.clips.length) tlShow(tlHead); else tlStop(); } tlRender(); }
