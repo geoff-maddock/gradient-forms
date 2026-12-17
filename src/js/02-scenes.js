@@ -1196,6 +1196,7 @@ vec3 image(vec2 p){
     ['grad','Gradient fills (share)',0,1,.01,.35],
     ['discs','Discs and half-discs',0,8,1,2,I], ['arches','Stacked arches',0,10,1,0,I], ['boxes','3D boxes',0,8,1,1,I], ['chevrons','Chevron ring',0,12,1,0,I],
     ['streaks','Speed streaks',0,12,1,3,I], ['crenel','Battlement border',0,.2,.005,0],
+    ['shardShape','Shard: kite · steps · lightning',0,2,1,0,I], ['shardSteps','Shard steps',2,24,1,6,I], ['shardRamp','Shard gradient',0,1,.01,0],
     ['shards','Shards',0,40,1,12,I], ['shardLen','Shard length',.1,2.2,.01,.9], ['shardWidth','Shard width',.01,.4,.005,.1], ['shardShade','Shard shading',0,1,.01,.6], ['shardSpin','Shard spin turns / loop',-4,4,1,0,I],
     ['burst','Burst lines',0,48,1,0,I],
     ['hud','HUD linework',0,1,1,1,B], ['lineW','Line width',.001,.02,.0005,.004], ['rings','HUD rings',0,6,1,3,I], ['dots','Dot grids',0,3,1,1,I],
@@ -1393,11 +1394,15 @@ vec3 image(vec2 p){
     float t = (q.x - r0)/L;
     if(t < 0. || t > 1.) continue;
     float w = u_shardWidth*(.4 + .6*h2(fj, 36.))*min(t/.18, (1. - t)/.82);
+    if(u_shardShape==1.) q.y -= u_shardWidth*(floor(t*u_shardSteps)*3./u_shardSteps-1.);
+    if(u_shardShape==2.) q.y -= u_shardWidth*(fract(t*u_shardSteps)-.5)*1.6;
     float m = fillIn(abs(q.y) - w);
     if(m <= 0.) continue;
     float lit = smoothstep(-cPx, cPx, q.y*(h2(fj, 38.) < .5 ? 1. : -1.));   // the ridge splits two flat facets
     float tone = mix(.15 + .35*t, .95 - .25*t, lit);
-    col = mix(col, mix(ink(h2(fj, 37.)), vec3(tone), .6*u_shardShade), m);
+    vec3 base = ink(h2(fj, 37.));
+    if(u_shardRamp>0.) base=mix(base,ink(h2(fj, 39.)),u_shardRamp*t);
+    col = mix(col, mix(base, vec3(tone), .6*u_shardShade), m);
   }
   // burst lines: thin rays from the shard centre, shooting out over the first part of the cut
   if(u_burst > 0.){

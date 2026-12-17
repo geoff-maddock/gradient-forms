@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 90 visualizers, 15 layer effects and 66 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 93 visualizers, 15 layer effects and 72 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 **Made for:**
 - **DJs and VJs.** Every loop is seamless. Layer looks with blend modes, drive them from a mic or a track, and play them full screen or on a projector with MIDI control.
@@ -16,6 +16,18 @@ Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane moti
 [![The Overview grid: every visualizer and layer effect](site/visualizers.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
 Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes.
+
+## Motion graphics
+
+Search **Motion graphics** in Browse. **Butterfly switch** opens a mirrored fan, **Carbon carousel** spins four serrated curls, and **Parts manifest** pairs a changing collage with a scrolling symbol strip. **Arc discharge** is square and **Violet relay** is vertical.
+
+To build a sequence, try the three wide scenes in that order on the timeline. Use hard cuts between them. For a variation, keep the frame steady and change only the artwork.
+
+- **Kinetic stamps** draws wings, bolts, curls, combs and half discs. Try the **Loose parts** preset, set **Poses / loop** to 8 and **Pulses / loop** to 4. Each pulse spans two poses. Reduce **Variation** for tighter alignment or set **Poses / loop** to 1 to hold the arrangement while it moves. **Advance on live kicks** uses detected hits during playback. Exports use the pose count.
+- **Registration marks** adds crop marks, a rotating target, ticks, circuit traces, colour chips and an optional side strip. Add **Proof marks** as a transparent top layer. For a strip on the right, set **Side strip width** to 0.25 and **Horizontal centre** in the stamp layer to −0.25.
+- **Cut-up collage** adds stepped and lightning shards. Raise **Shard gradient** and reduce **Shard shading** for clearer colour transitions.
+
+The studies draw on the shifting scale and layout in [Struggle](https://www.instagram.com/p/DgbJsLQo0OV/), the paired details in [ANIMA](https://www.instagram.com/aa.mot1on/reel/DgfdC1st0hR/) and the panel cuts in [208](https://www.instagram.com/aa.mot1on/reel/DgLn3SkIKDf/). All shapes are generated in WebGL.
 
 ## Animated print studies
 
