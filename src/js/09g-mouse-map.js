@@ -35,15 +35,18 @@ function mouseDragKind(scene){
   if(mouseSpinParam(scene)) return 'spin';
   return 'none';
 }
-function mouseXYDefault(scene){
-  const e = MOUSE_MAP[scene], sc = SCENES[scene];
-  if(e && e.xy) return e.xy.slice();
-  if(!sc) return [];
+// a visualizer's sliders, most expressive first: smooth ones before whole numbers, then by how often its motion sets move them
+function mouseRanked(scene){
+  const sc = SCENES[scene]; if(!sc) return [];
   const score = {};
   for(const line of MOTION_DEFS[scene] || []) for(const m of (line.split('|')[1] || '').matchAll(/\bp\.(\w+)/g)) score[m[1]] = (score[m[1]] || 0) + 1;
-  const ids = sc.params.filter(mouseSlider).map(p => p[0]);
   const smooth = id => mouseParamDef(scene, id)[6] !== I;   // whole-number sliders jump (and some pick a shape), so every smooth one comes first
-  return ids.map((id, i) => ({id, i, s: (smooth(id) ? 1000 : 0) + (score[id] || 0)})).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 2).map(o => o.id);
+  return sc.params.filter(mouseSlider).map((p, i) => ({id: p[0], i, s: (smooth(p[0]) ? 1000 : 0) + (score[p[0]] || 0)})).sort((a, b) => b.s - a.s || a.i - b.i).map(o => o.id);
+}
+function mouseXYDefault(scene){
+  const e = MOUSE_MAP[scene];
+  if(e && e.xy) return e.xy.slice();
+  return mouseRanked(scene).slice(0, 2);
 }
 // the X and Y sliders: the saved choice for this visualizer if both still exist and differ, else the default
 function mouseXYPair(scene, saved){
@@ -91,6 +94,27 @@ function mouseDragApply(st, kind, a, b, asp = 1){
   }
 }
 // the wheel zooms the view; an effect layer has no view of its own. Returns whether anything changed
+/* the wheel in X–Y mode: 'zoom', or a third slider. The saved choice for this visualizer if it still fits, else zoom,
+   or for an effect (no zoom of its own) the most expressive slider the X–Y pair leaves free */
+function mouseWheelTarget(scene, saved){
+  const sc = SCENES[scene]; if(!sc) return null;
+  const c = saved && saved[scene], fx = sc.kind === 'fx';
+  if(c === 'zoom' && !fx) return 'zoom';
+  if(c && c !== 'zoom' && mouseIsSlider(scene, c)) return c;
+  if(!fx) return 'zoom';
+  const pair = mouseXYPair(scene, null);
+  return mouseRanked(scene).find(k => !pair.includes(k)) || mouseRanked(scene)[0] || null;
+}
+// one wheel movement (px; negative is up) on that target: 'zoom' zooms; a slider moves 5% of its range per 100 px, at least a step
+function mouseWheelStep(st, target, deltaPx){
+  if(target === 'zoom') return mouseWheelApply(st, deltaPx);
+  const d = mouseParamDef(st.scene, target); if(!d || !deltaPx) return false;
+  const was = +st.p[target] || 0;
+  let dv = -deltaPx/100*.05*(d[3] - d[2]);
+  if(d[6] === I) dv = Math.sign(dv)*Math.max(1, Math.round(Math.abs(dv)));
+  st.p[target] = mouseSnap(d, was + dv);
+  return st.p[target] !== was;
+}
 // a wheel step in pixels, whether the browser counts it in pixels, lines or pages
 function mouseWheelPx(deltaY, deltaMode, pageH){ return deltaMode === 1 ? deltaY*33 : deltaMode === 2 ? deltaY*pageH : deltaY; }
 function mouseWheelApply(st, deltaY){

@@ -7,6 +7,7 @@
    ========================================================================== */
 if(!MOUSE_MODES.includes(SETTINGS.mouseMode)) SETTINGS.mouseMode = 'off';
 if(!SETTINGS.mouseXY || typeof SETTINGS.mouseXY !== 'object' || Array.isArray(SETTINGS.mouseXY)) SETTINGS.mouseXY = {};
+if(!SETTINGS.mouseWheel || typeof SETTINGS.mouseWheel !== 'object' || Array.isArray(SETTINGS.mouseWheel)) SETTINGS.mouseWheel = {};   // X–Y: what the wheel plays, per visualizer
 if(typeof SETTINGS.mouseHold !== 'boolean') SETTINGS.mouseHold = true;   // X–Y plays only while pressed, so reaching for the panel doesn't change the look
 
 let mouseG = null, mouseAt = null;   // the press being dragged, and where the pointer was (fractions of the frame)
@@ -33,8 +34,8 @@ function mouseChipText(){
   const st = mouseSt(); if(!st) return '';
   if(mouseLocked()) return 'Mouse · this layer is locked';
   if(SETTINGS.mouseMode === 'drag') return 'Mouse · ' + DRAG_WORDS[mouseDragKind(st.scene)];
-  const [x, y] = mouseXYPair(st.scene, SETTINGS.mouseXY), lbl = k => { const d = mouseParamDef(st.scene, k); return d ? d[1] : k; };
-  return `Mouse · X ${lbl(x)} · Y ${lbl(y)}`;
+  const [x, y] = mouseXYPair(st.scene, SETTINGS.mouseXY), w = mouseWheelTarget(st.scene, SETTINGS.mouseWheel), lbl = k => { if(k === 'zoom') return 'Zoom'; const d = mouseParamDef(st.scene, k); return d ? d[1] : k; };
+  return `Mouse · X ${lbl(x)} · Y ${lbl(y)}${w ? ' · wheel ' + lbl(w) : ''}`;
 }
 function mousePlace(el, x, y){   // x, y: fractions of the frame, placed over the canvas inside #stage
   const r = canvas.getBoundingClientRect(), st = canvas.parentNode.getBoundingClientRect();
@@ -122,13 +123,22 @@ canvas.addEventListener('pointerup', mouseUp);
 canvas.addEventListener('pointercancel', mouseUp);
 canvas.addEventListener('pointerenter', syncMouse);   // the mode, the layer or Stage mode may have changed since
 canvas.addEventListener('pointerleave', ()=>{ if(!mouseG) mouseCross.hidden = true; });
-// the wheel zooms in Drag mode; a burst of wheel steps settles into one undo step, like a slider drag
+// the wheel: Drag zooms, X–Y plays its Wheel choice (Zoom or a slider). A burst of wheel steps settles into one undo step,
+// like a slider drag; where there is nothing to change the page scrolls as usual
+let mouseFlashT = 0;
+function mouseFlash(st, target){   // the chip shows what the wheel changed for a moment
+  const d = target === 'zoom' ? GLOBAL.find(g => g[0] === 'zoom') : mouseParamDef(st.scene, target); if(!d) return;
+  mouseChip.textContent = `Wheel · ${d[1]} ${fmt(target === 'zoom' ? st.g.zoom : st.p[target], d[4])}`;
+  clearTimeout(mouseFlashT); mouseFlashT = setTimeout(()=>{ if(mouseOn()) mouseChip.textContent = mouseChipText(); }, 1200);
+}
 canvas.addEventListener('wheel', e=>{
-  if(!mouseOn() || SETTINGS.mouseMode !== 'drag' || mouseLocked()) return;
+  if(!mouseOn() || mouseLocked()) return;
   const st = mouseSt(); if(!st) return;
+  const xy = SETTINGS.mouseMode === 'xy', target = xy ? mouseWheelTarget(st.scene, SETTINGS.mouseWheel) : 'zoom';
+  if(!target || (target === 'zoom' && SCENES[st.scene].kind === 'fx')) return;
   e.preventDefault();
   cancelMorph();
-  if(mouseWheelApply(st, mouseWheelPx(e.deltaY, e.deltaMode, canvas.getBoundingClientRect().height || 800))){ mouseRefresh(); saveHashSoon(); }
+  if(mouseWheelStep(st, target, mouseWheelPx(e.deltaY, e.deltaMode, canvas.getBoundingClientRect().height || 800))){ mouseRefresh(); saveHashSoon(); mouseFlash(st, target); }
 }, {passive: false});
 window.addEventListener('resize', ()=>{ if(!mouseChip.hidden) mousePlace(mouseChip, 0, 0); });
 
@@ -154,7 +164,9 @@ function buildMouseSection(){
   }
   const pair = mouseXYPair(scene, SETTINGS.mouseXY), opts = SCENES[scene].params.filter(mouseSlider);
   const menu = (id, label, cur) => `<div class="row mouseRow"><label for="${id}">${label}</label><select id="${id}">${opts.map(p => `<option value="${esc(p[0])}"${p[0] === cur ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></div>`;
-  body.insertAdjacentHTML('beforeend', menu('mouseX', 'X (left → right)', pair[0]) + menu('mouseY', 'Y (bottom → top)', pair[1]) +
+  const wt = mouseWheelTarget(scene, SETTINGS.mouseWheel), noZoom = SCENES[scene].kind === 'fx';
+  const wheel = `<div class="row mouseRow"><label for="mouseW">Wheel</label><select id="mouseW">${noZoom ? '' : `<option value="zoom"${wt === 'zoom' ? ' selected' : ''}>Zoom</option>`}${opts.map(p => `<option value="${esc(p[0])}"${p[0] === wt ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></div>`;
+  body.insertAdjacentHTML('beforeend', menu('mouseX', 'X (left → right)', pair[0]) + menu('mouseY', 'Y (bottom → top)', pair[1]) + wheel +
     `<div class="row chk"><label for="mouseHold">Only while pressed</label><input type="checkbox" id="mouseHold"${SETTINGS.mouseHold ? ' checked' : ''}></div>`);
   const xs = body.querySelector('#mouseX'), ys = body.querySelector('#mouseY');
   const pick = (mine, other)=>{
@@ -164,9 +176,10 @@ function buildMouseSection(){
     SETTINGS.mouseXY[scene] = next; saveSettings(); xs.value = next[0]; ys.value = next[1]; syncMouse();
   };
   xs.onchange = ()=>pick(xs, ys); ys.onchange = ()=>pick(ys, xs);
+  body.querySelector('#mouseW').onchange = e=>{ SETTINGS.mouseWheel[scene] = e.target.value; saveSettings(); syncMouse(); };
   body.querySelector('#mouseHold').onchange = e=>{ SETTINGS.mouseHold = e.target.checked; saveSettings(); buildPanel(); };
   const custom = Array.isArray(SETTINGS.mouseXY[scene]);
-  hint(`${SETTINGS.mouseHold ? 'Press and move' : 'Move'} over the image to play these two sliders. Each visualizer remembers its own pair${custom ? ' · <a href="#" class="mouseReset">back to the default pair</a>' : ''}.`);
+  hint(`${SETTINGS.mouseHold ? 'Press and move' : 'Move'} over the image to play these two sliders, and scroll to play the wheel's. Each visualizer remembers its own pair${custom ? ' · <a href="#" class="mouseReset">back to the default pair</a>' : ''}.`);
   const rs = body.querySelector('.mouseReset');
   if(rs) rs.onclick = e=>{ e.preventDefault(); delete SETTINGS.mouseXY[scene]; saveSettings(); buildPanel(); syncMouse(); };
 }
