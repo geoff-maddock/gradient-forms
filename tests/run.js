@@ -5968,7 +5968,7 @@ section('timeline');
       `;globalThis.G = {timelinePlan, cleanKeys, clipKeys, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; },
-        get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, set hist(v){ histRestoring = v; }};`, c);
+        get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
     return c;
   };
   const c = mkTl(mem), G = c.G;
@@ -6225,6 +6225,18 @@ section('timeline');
     G.TL.clips = [];
   }
 
+  // working in a lane: pick a row, Add puts clips there; pick it again (or null) to go back to the whole timeline
+  {
+    G.TL.clips = []; G.head = 3; use('flower', 0, 4);
+    const f = G.tlAdd(2); ok(f && f.track === 2 && f.start === 3, 'Add with a lane picked goes in that lane at the playhead');
+    G.head = 4; const f2 = G.tlAdd(2); ok(f2 && f2.track === 2 && f2.start === 4, 'even over a clip already there (on one lane they transition)');
+    G.head = 3; ok(G.tlAdd().track === 0, 'with no lane it goes in the lowest lane with room, as before');
+    ok(G.lane === null && G.tlFocusLane(1) && G.lane === 1 && G.tlFocusLane(1) && G.lane === null, 'picking the picked lane again clears it');
+    ok(G.tlFocusLane(3) && G.lane === 3 && G.tlFocusLane(2, false) && G.lane === 2 && G.tlFocusLane(2, false) && G.lane === 2, 'picking another lane moves to it; a pick that doesn\'t toggle keeps it');
+    ok(G.tlFocusLane(null) && G.lane === null && !G.tlFocusLane(4) && !G.tlFocusLane(-1) && G.lane === null, 'null clears it, and there is no V0 or V5');
+    G.TL.clips = []; G.head = 0;
+  }
+
   // wiring
   ok(/if\(playing && !recording && tlPlay\) tlTick\(dt\);/.test(fnSource('tick')) && /else if\(playing && !recording\)\{ const prev = phase;/.test(fnSource('tick')), 'the render loop lets the timeline set the look and phase while it plays');
   ok(/if\(tlPlay\) t = tlStatus\(\) \+ ' · ' \+ t;/.test(fnSource('statusText')), 'the time readout shows where the timeline is');
@@ -6235,16 +6247,25 @@ section('timeline');
   const tov = fnSource('drawTlOver'), dst = fnSource('drawStack');
   ok(/if\(TL_BLANK\)\{[^\n]*\}\s*else if\(xfade\) drawXfade\(ph, now\);\s*else drawStack\(ph, now\);/.test(tov) && /drawStack\(o\.ph, now, \{fb: base\.fb, tex: base\.tex, blend: o\.blend, op: o\.op\}\)/.test(tov) && /tlFBs\[\(i \+ 1\) % 2\]/.test(tov), 'the picture under the lanes (black in a gap) is drawn first, then each lane over it, in turn');
   ok(/let base = over \? over\.tex : null;/.test(dst) && /Object\.assign\(\{\}, L, \{opacity: \(\+L\.opacity\)\*over\.op\}, k === 0 \? \{blend: over\.blend\} : null\)/.test(dst) && /compositeLayer\(CL, base, k === 0 && !over,/.test(dst) && /if\(!over && !layered\(\)\)/.test(dst), 'a lane\'s clip blends its bottom layer with the lane\'s mode, every layer at the clip\'s opacity');
+  {
+    const r = fnSource('tlRender');
+    ok(/<button class="tlLaneB" data-lane="\$\{tr\}" aria-pressed="\$\{tr === tlLane \? 'true' : 'false'\}"[^>]*>V\$\{tr \+ 1\}<\/button>/.test(r), 'each lane\'s label is a button that picks the lane, and says when it is picked');
+    ok(/class="tlLane\$\{TL\.lanes\[track\] \? ' bl' : ''\}\$\{track === tlLane \? ' cur' : ''\}"/.test(r) && /<div class="\$\{tr === tlLane \? 'cur' : ''\}">/.test(r), 'the picked lane\'s row and gutter are highlighted');
+    ok(/tlLane !== null \? `<span class="tlCtx">Working in <b>V\$\{tlLane \+ 1\}<\/b>/.test(r) && /<button id="tlLaneClear"[^>]*aria-label="Stop working in V\$\{tlLane \+ 1\} \(Esc\)"/.test(r), 'the header says which lane you are working in, with a button to leave it');
+    ok(/q\('#tlAddB'\)\.onclick = \(\)=>\{ tlAdd\(tlLane \?\? undefined\);/.test(r) && /\+ Add current look\$\{tlLane !== null \? ` to V\$\{tlLane \+ 1\}` : ''\}/.test(r), 'Add current look goes to the picked lane, and says so');
+    const kd = script.slice(script.indexOf('tlDock.onkeydown = e=>{'), script.indexOf('tlBtn.onclick'));
+    ok(/if\(e\.key === 'Escape' && !e\.target\.matches\('input, select'\)\)\{[^\n]*if\(tlLane !== null\) tlFocusLane\(null\); else if\(tlSel\)\{ tlSel = null; tlRender\(\); \} else return;[^\n]*e\.stopPropagation\(\);/.test(kd), 'Esc in the timeline leaves the lane first, then the clip, without reaching the page\'s own keys');
+  }
   ok(/tlSetLane\(\+el\.dataset\.track, \+el\.value\); if\(tlPlay\) tlShow\(tlHead\);/.test(fnSource('tlRender')) && /\$\{tr \? `<select data-track/.test(fnSource('tlRender')), 'each lane above V1 has its blend mode beside it');
   ok(/histRecord\(\);\s*tlEdited\(\);/.test(fnSource('saveHash')), 'every saved change to the look reaches the timeline');
   ok(/<div id="stage">[\s\S]*<\/div>\s*<div id="tlDock" hidden tabindex="-1" aria-label="Timeline"><\/div>\s*<div id="transport">/.test(html) && /<button id="tlBtn"[^>]*>Timeline<\/button>/.test(html), 'the timeline docks under the picture, above the transport, opened from its button');
   const rd = fnSource('tlRender'), pd = fnSource('tlPointerDown');
   ok(/<b>\$\{esc\(sel\.name\)\}<\/b>/.test(rd) && /<span class="tlBlkN">\$\{esc\(c\.name\)\}<\/span>/.test(rd) && /title="\$\{esc\(c\.name\)\}/.test(rd) && /from \$\{esc\(z\.out\.name\)\} to \$\{esc\(z\.inc\.name\)\}/.test(rd), 'clip names are escaped everywhere they show');
-  ok(/const track = TL_TRACKS - 1 - k;/.test(rd) && /const tr = TL_TRACKS - 1 - k; return `<div><b>V\$\{tr \+ 1\}<\/b>/.test(rd), 'the top lane is drawn at the top');
+  ok(/const track = TL_TRACKS - 1 - k;/.test(rd) && /const tr = TL_TRACKS - 1 - k; return `<div class="\$\{tr === tlLane \? 'cur' : ''\}"><button class="tlLaneB"/.test(rd), 'the top lane is drawn at the top');
   ok(/tlMove\(c, s, o\.track - Math\.round\(\(ev\.clientY - y0\)\/TL_LANE_H\)\)/.test(pd) && /tlTrim\(c, 'l'/.test(pd) && /tlTrim\(c, 'r', snap \? tlSnap\(t, tg\.concat\(tlLoopMarks\(c,/.test(pd), 'dragging moves a clip in time and between lanes, and its ends trim it (the end snapping to loop ends too)');
   ok(/const dt = \(ev\.clientX - x0\)\/pps, snap = SETTINGS\.tlSnap && !ev\.altKey/.test(pd) && /if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\);/.test(pd), 'snapping can be turned off or skipped with Alt; a drag saves when it ends');
   ok(/if\(!blk\)\{\s*tlSeek\(tAt\(e\)\);\s*cv\.onpointermove = ev=>tlSeek\(tAt\(ev\)\);/.test(pd), 'clicking or dragging on the ruler or an empty lane moves the playhead');
-  ok(/if\(!v\) tlStop\(\);/.test(fnSource('tlOpen')), 'closing the timeline stops it, putting back your look');
+  ok(/if\(!v\)\{ tlStop\(\); tlLane = null; \}/.test(fnSource('tlOpen')), 'closing the timeline stops it, putting back your look, and leaves the lane');
   ok(/if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\); tlRender\(\); \}\s*else tlEditClip\(c\);/.test(pd) && !/tlLastDown|dblclick/.test(pd), 'clicking a clip (without dragging it) loads it to tweak; a drag doesn\'t');
   ok(/\(e\.key === 'Delete' \|\| e\.key === 'Backspace'\) && tlSel && !e\.target\.matches\('input, select'\)/.test(script), 'Delete removes the selected clip (not while typing)');
 }

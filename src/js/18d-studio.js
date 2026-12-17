@@ -91,7 +91,7 @@ function openProject(o){
   if(!confirm('Replace the current look, timeline, sequence, stage and flyer? Incoming project has '+p.clips.length+' clips, '+p.steps.length+' steps and '+p.slots.length+' slots.')) return 'Open cancelled.';
   if(overviewOn) setOverview(false);
   flushPendingSave(); setPlaying(false); cancelXfade(); cancelMorph();
-  tlStop(true); seqPlay=null; stageAt=stagePending=-1; tlSel=null;
+  tlStop(true); seqPlay=null; stageAt=stagePending=-1; tlSel=null; tlLane=null;
   TL={v:2, clips:p.clips, lanes:p.lanes}; tlHead=tlClamp(+o.head||0,0,tlLength());
   SEQ.steps=p.steps; SEQ.name=seqName(o.sequenceName); STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
   Object.assign(EXP,p.output);
