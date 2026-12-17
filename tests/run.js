@@ -6292,6 +6292,16 @@ section('timeline');
     ok(/const at = anchor && anchor\.getBoundingClientRect\(\);\s*tlFocusLane\(track, false\);/.test(pk) && /const at = anchor && anchor\.getBoundingClientRect\(\);\s*tlSel = c; tlRender\(\);/.test(fnSource('tlZonePop')), 'popovers measure their button before the dock re-renders (else they open in the corner)');
     const zp = fnSource('tlZonePop');
     ok(/tlZoneAt\(c\)/.test(zp) && /sel\.onchange = \(\) => \{ c\.trans = sel\.value; saveTl\(\);/.test(zp) && /Drag either clip's edge to change it/.test(zp), 'the transition picker changes the kind and says how to change its length');
+    {
+      const hs = script.indexOf('const TL_HELP'), he = script.indexOf('function tlHelp(');
+      const help = hs >= 0 && he > hs ? vm.runInNewContext(script.slice(hs, he) + ';TL_HELP', {}) : [];
+      const md = fs.existsSync(path.join(__dirname, '..', 'docs', 'timeline.md')) ? fs.readFileSync(path.join(__dirname, '..', 'docs', 'timeline.md'), 'utf8') : '';
+      const heads = help.map(h => h[0]);
+      ok(heads.length === 10 && heads.every(h => md.includes('\n## ' + h + '\n')) && (md.match(/\n## /g) || []).length === 10, `the in-app timeline help and docs/timeline.md have the same ten sections (${heads.join(' | ')})`);
+      ok(help.every(h => typeof h[1] === 'string' && h[1].length > 80) && /Lanes stack like layers/.test(heads[0]) && /Working in a lane/.test(heads[1]), 'each section says something, starting with how lanes stack');
+      ok(/<button id="tlHelpB"[^>]*aria-label="How the timeline works"[^>]*>\?<\/button>/.test(r) && /q\('#tlHelpB'\)\.onclick = \(\)=>tlHelp\(true\);/.test(r), 'the timeline has a ? button that opens its help');
+      ok(/github\.com\/geoff-maddock\/gradient-forms\/blob\/main\/docs\/timeline\.md/.test(fnSource('tlHelp')) && /showModal\(\)/.test(fnSource('tlHelp')), 'the help opens as a dialog and links to the same page in the repo');
+    }
     const kd = script.slice(script.indexOf('tlDock.onkeydown = e=>{'), script.indexOf('tlBtn.onclick'));
     ok(/if\(e\.key === 'Escape' && !e\.target\.matches\('input, select'\)\)\{[^\n]*if\(tlLane !== null\) tlFocusLane\(null\); else if\(tlSel\)\{ tlSel = null; tlRender\(\); \} else return;[^\n]*e\.stopPropagation\(\);/.test(kd), 'Esc in the timeline leaves the lane first, then the clip, without reaching the page\'s own keys');
   }

@@ -480,6 +480,15 @@ body.blackout #guides,body.blackout #reference,body.blackout #ov{visibility:hidd
 .tlHd>*{flex-shrink:0}
 .timingDialog{width:min(490px,96vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--text)}
 .timingDialog::backdrop{background:#060810bb}
+.tlHelpDlg{width:min(640px,96vw);max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:16px 20px;font-size:12.5px;line-height:1.5}
+.tlHelpDlg::backdrop{background:#060810bb}
+.tlHelpDlg h2{font-size:15px;margin:0 0 6px}
+.tlHelpDlg h3{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+.tlHelpDlg p{margin:4px 0}
+.tlHelpDlg ul{margin:4px 0;padding-left:18px}
+.tlHelpDlg li{margin:2px 0}
+.tlHelpDlg kbd{font-size:11px;padding:1px 5px}
+.tlHelpDlg .tlHelpMore{color:var(--muted);margin-top:14px}
 .timingFields,.keyRows>div{display:grid;gap:6px;grid-template-columns:repeat(3,1fr);margin:8px 0}
 .keyRows>div{grid-template-columns:1.5fr 1fr 1fr 1.2fr auto}
 .timingDialog input,.timingDialog select{min-width:0;width:100%}

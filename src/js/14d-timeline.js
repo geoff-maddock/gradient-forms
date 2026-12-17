@@ -400,7 +400,7 @@ function tlRender(){
   const on = !!tlPlay, play = on && playing, canSplit = sel && tlHead - sel.start >= TL_MIN && sel.end - tlHead >= TL_MIN;
   const info = sel ? `<b>${esc(sel.name)}</b> · V${sel.track + 1} · ${tlFmt(sel.start)}–${tlFmt(sel.end)}${on && tlPlay.cur === sel ? ' · on screen: changes to the look go into it' : ' · click it to load it and tweak its look'}`
     : on ? (tlPlay.cur ? `On screen: <b>${esc(tlPlay.cur.name)}</b>. Changes to the look go into it.` : 'A gap: black.')
-    : n ? 'Showing your own look. Click the ruler or press ▶ to show the timeline.' : 'Set up a look and press <b>+ Add current look</b>. Lanes stack like layers: each lane is laid over the ones below with its blend (left). Clips on the same lane transition where they overlap. Drag clips to move them, between lanes too; drag their ends to trim.';
+    : n ? 'Showing your own look. Click the ruler or press ▶ to show the timeline.' : 'Set up a look and press <b>+ Add current look</b>. Lanes stack like layers: each lane is laid over the ones below with its blend (left). Clips on the same lane transition where they overlap. Drag clips to move them, between lanes too; drag their ends to trim. <b>?</b> explains it all.';
   tlDock.innerHTML = `
     <div class="tlHd">
       <button id="tlPlayB" ${n ? '' : 'disabled'} title="${play ? 'Pause' : 'Play the timeline from the playhead'}">${play ? '❚❚' : '▶'}</button><button id="tlStopB" ${on ? '' : 'disabled'} title="Stop: back to your own look">■</button>
@@ -413,7 +413,7 @@ function tlRender(){
       <span class="tlInfo">${info}</span>
       <label class="tlSnapL" title="Snap to clip edges, the playhead and loop ends (hold Alt while dragging to place freely)"><input type="checkbox" id="tlSnapB" ${SETTINGS.tlSnap ? 'checked' : ''}> Snap</label>
       <button id="tlZoomOut" title="Zoom out" aria-label="Zoom out">−</button><button id="tlZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
-      <button id="tlCloseB" title="Close the timeline" aria-label="Close the timeline">×</button>
+      <button id="tlHelpB" title="How the timeline works" aria-label="How the timeline works">?</button><button id="tlCloseB" title="Close the timeline" aria-label="Close the timeline">×</button>
     </div>
     <div class="tlBd">
       <div class="tlGut"><div class="tlRp"></div>${Array.from({length: TL_TRACKS}, (_, k) => { const tr = TL_TRACKS - 1 - k; return `<div class="${tr === tlLane ? 'cur' : ''}"><button class="tlLaneB" data-lane="${tr}" aria-pressed="${tr === tlLane ? 'true' : 'false'}" title="${tr === tlLane ? `Working in V${tr + 1}: click again (or Esc) for the whole timeline` : `Work in V${tr + 1}: Add puts clips here`}">V${tr + 1}</button><button class="tlLanePlus" data-lane="${tr}" title="Add a visualizer or the current look to V${tr + 1}, at the playhead" aria-label="Add a visualizer to V${tr + 1}">+</button>${tr ? `<select data-track="${tr}" title="How V${tr + 1} is laid over the lanes below: Screen and the other blends mix with them; Normal covers them" aria-label="V${tr + 1} blend mode">${BLENDS.map((b, j) => `<option value="${j}" ${TL.lanes[tr] === j ? 'selected' : ''}>${esc(b.split(':')[0])}</option>`).join('')}</select>` : ''}</div>`; }).join('')}</div>
@@ -467,6 +467,7 @@ function tlRender(){
   q('#tlZoomOut').onclick = ()=>tlZoom(1/1.5);
   q('#tlZoomIn').onclick = ()=>tlZoom(1.5);
   q('#tlCloseB').onclick = ()=>tlOpen(false);
+  q('#tlHelpB').onclick = ()=>tlHelp(true);
   scr.onwheel = e=>{ if(e.ctrlKey || e.metaKey){ e.preventDefault(); tlZoom(e.deltaY < 0 ? 1.25 : 1/1.25); } };
   cv.onpointerdown = tlPointerDown;
 }
