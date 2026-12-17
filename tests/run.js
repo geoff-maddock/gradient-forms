@@ -614,6 +614,90 @@ section('overview');
   delete O.USER.textBloom;
 }
 
+/* 21b. Overview's Scenes mode: every scene's whole stack, in the Layers tab's groups, order and filter */
+section('overview scenes');
+{
+  const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c);
+  vm.runInContext(script.slice(0, cut) + morphKind + script.slice(script.indexOf('let ovMode'), script.indexOf('// Tiles render at one pixel')) +
+    `;let picked = null; function loadScene(i){ picked = 'scene ' + i; CUR_SCENE = i; } function sceneStillKey(src){ return 'k:' + src.name; }
+    globalThis.O = {overviewEntries, sceneTiles, sceneStep, sceneTileList, stepScene, sceneFilterHit, groupScenes, sceneList, SCENE_DEFS, STARTER_GROUPS, MY_GROUP,
+      setMode(m){ ovMode = m; }, setCur(i){ CUR_SCENE = i; }, setFilter(q){ SC_FILTER = q; }, setFav(f){ SETTINGS.scFav = f; }, setUser(u){ USER_SCN.length = 0; USER_SCN.push(...u); },
+      get picked(){ return picked; }};`, c);
+  const O = c.O, defs = O.SCENE_DEFS, names = e => e.map(x => x.label);
+  O.setMode('scenes'); O.setFav([]); O.setUser([]); O.setFilter(''); O.setCur(-1);
+  let e = O.overviewEntries();
+  const flat = O.groupScenes(defs, [], O.STARTER_GROUPS, [], []).flatMap(G => G.items.map(i => defs[i].name));
+  ok(e.length === defs.length && new Set(names(e)).size === defs.length, 'Scenes: one tile per starter scene');
+  ok(names(e).join('|') === flat.join('|'), 'tiles are grouped and ordered as the Layers tab lists them');
+  ok(e.every(x => x.group && x.e === O.sceneList()[x.i] && x.label === x.e.name && x.key === 'k:' + x.e.name), 'each tile has its group, its scene, its name as the label and a still key');
+  ok(!e.some(x => x.current), 'no tile is marked before a scene is loaded');
+  e[5].pick(); ok(O.picked === 'scene ' + e[5].i, 'clicking a tile loads that scene');
+  e = O.overviewEntries(); ok(e.filter(x => x.current).length === 1 && e[5].current, 'the loaded scene is marked');
+  // favourites first, once
+  const fav = defs[defs.length - 1].name; O.setFav([fav]); e = O.overviewEntries();
+  ok(e[0].label === fav && e[0].group === 'Favourites' && names(e).filter(n => n === fav).length === 1 && e.length === defs.length, 'a starred starter leads under Favourites and is not repeated in its own group');
+  O.setFav([]);
+  // your scenes, in your groups, after the starters
+  const mine = [{name: 'Gig opener', group: 'Live', layers: [{st: {scene: 'petalVortex'}}]}, {name: 'Loose one', layers: [{st: {scene: 'streaks'}}]}];
+  O.setUser(mine); e = O.overviewEntries();
+  ok(e.length === defs.length + 2 && names(e.slice(-2)).join() === 'Loose one,Gig opener' && e.at(-2).group === O.MY_GROUP && e.at(-1).group === 'Live', 'your scenes follow the starters, under your groups in the Layers tab\'s order');
+  ok(e.at(-1).i === defs.length && e.at(-1).e.user, 'your scene tiles load your scene');
+  // the filter: the Layers tab's rule (any case, by name), shared with it
+  O.setFilter('  VORTEX '); e = O.overviewEntries();
+  ok(e.length > 1 && e.every(x => /vortex/i.test(x.label)) && e.length === O.sceneList().filter(s => /vortex/i.test(s.name)).length, 'the filter keeps the scenes whose names match, any case');
+  ok(O.sceneFilterHit({name: 'Neon over vortex'}, 'Over VOR') && !O.sceneFilterHit({name: 'Porthole'}, 'vortex') && O.sceneFilterHit({name: 'X'}, '  '), 'sceneFilterHit: a name contains the text; an empty filter matches everything');
+  O.setFilter('opener'); e = O.overviewEntries(); ok(e.length === 1 && e[0].label === 'Gig opener', 'the filter finds your scenes too');
+  O.setFilter('no such scene'); ok(O.overviewEntries().length === 0, 'a filter that matches nothing leaves no tiles');
+  O.setFilter(''); O.setUser([]);
+  // stepping (the , and . keys) goes through the same list, round the ends
+  const T = [{i: 4}, {i: 9}, {i: 2}];
+  ok(O.sceneStep(T, 9, 1) === 2 && O.sceneStep(T, 2, 1) === 4 && O.sceneStep(T, 4, -1) === 2 && O.sceneStep(T, -1, 1) === 4 && O.sceneStep(T, -1, -1) === 2 && O.sceneStep([], 3, 1) === -1, 'sceneStep: next / previous, wrapping, from the first or last when no listed scene is loaded');
+  O.setCur(-1); O.stepScene(1); const first = O.sceneTileList()[0].i; ok(O.picked === 'scene ' + first, '. with no scene loaded loads the first scene in the list');
+  O.stepScene(1); ok(O.picked === 'scene ' + O.sceneTileList()[1].i, '. loads the next one');
+  O.stepScene(-1); O.stepScene(-1); ok(O.picked === 'scene ' + O.sceneTileList().at(-1).i, ', from the first wraps to the last');
+  O.setFilter('vortex'); O.setCur(-1); O.stepScene(1); ok(/vortex/i.test(O.sceneList()[+O.picked.slice(6)].name), 'stepping follows the filter');
+  O.setFilter('');
+
+  // the grid: the groups flow on one after another, a free cell apart, each name in the band above its first tile, and it all fits
+  const gc = {console}; vm.createContext(gc);
+  vm.runInContext(fnSource('ovGroupGrid') + ';globalThis.g = ovGroupGrid;', gc);
+  for (const [counts, W, H, ar] of [[[5, 14, 6, 9, 3], 1600, 900, 16/9], [[74], 800, 600, 1], [[1, 1, 1], 400, 300, .5625], [[5, 14, 6, 9, 9, 10, 3, 5, 5, 6], 930, 700, .5625], [[12, 30, 4, 4, 8, 9, 10], 1200, 1300, 16/9]]) {
+    const r = gc.g(counts, W, H, ar, 18), name = `ovGroupGrid ${counts} in ${W}×${H}`;
+    ok(r && r.cols * r.tw <= W + 1e-6 && r.height <= H + 1e-6 && Math.abs(r.tw/r.th - ar) < 1e-9, `${name}: fits, tiles in the frame's shape`);
+    if (!r) continue;
+    const seq = r.cells.map(c => c.row*r.cols + c.col);
+    ok(r.cells.length === counts.reduce((n, k) => n + k, 0) && seq.every((p, i) => !i || p > seq[i - 1]) && r.cells.every(c => c.col < r.cols && c.row < r.rows), `${name}: every tile has its own cell, in list order`);
+    ok(r.cells.every((c, i) => !i || c.g === r.cells[i - 1].g ? true : c.col === 0 || seq[i] - seq[i - 1] >= 2), `${name}: a new group starts a row or leaves a free cell`);
+    ok(r.cells.every(c => c.k || c.col === 0 || r.cols - c.col >= Math.min(counts[c.g], 3)), `${name}: no group starts with too little room left in a row`);
+  }
+  const wide = gc.g([5, 14, 6, 9, 9, 10, 3, 5, 5, 6], 930, 700, .5625, 18);
+  ok(wide.tw > 45, 'the starters at 9:16 get usable tiles (not a row per group)');
+  ok(gc.g([], 400, 300, 1, 18) === null && gc.g([3, 3], 400, 10, 1, 18) === null, 'ovGroupGrid: nothing to show, or no room for a row, gives null');
+
+  // the drawing: stills of whole stacks, a few a frame, cached, the boxes take the clicks
+  const dso = fnSource('drawSceneOverview'), ss = fnSource('sceneStill');
+  ok(/if\(ovMode === 'scenes'\) return drawSceneOverview\(\);/.test(fnSource('drawOverview')), 'Overview draws Scenes mode with its own grid');
+  ok(/const SCN_PER_FRAME = 2;/.test(script) && /if\(made < SCN_PER_FRAME\)\{ made\+\+;/.test(dso) && /if\(todo\) requestDraw\(\);/.test(dso), 'a couple of stills are made a frame, and drawing goes on (even paused) until all are made');
+  ok(/let s = SCN_STILLS\.get\(t\.key\);/.test(dso) && /SCN_STILLS\.set\(t\.key, s = n\)/.test(dso) && /octx\.drawImage\(s\.c,/.test(dso), 'a made still is cached and drawn from the cache after');
+  ok(/const list = sceneLayers\(e\);/.test(fnSource('loadScene')) && /L = sceneLayers\(t\.e\)/.test(ss) && /LAYERS = L; ACTIVE = L\.length - 1; S = L\[ACTIVE\]\.st; OUT_FB = null; VIEW = \[rw, rh\];/.test(ss) && /drawStack\(\.2, 0\);/.test(ss), 'a still is the whole stack, built as loading the scene builds it and drawn by drawStack in the canvas corner');
+  ok(/finally \{ LAYERS = keep\.L; ACTIVE = keep\.A; S = keep\.S; OUT_FB = keep\.out; VIEW = keep\.v; \}/.test(ss), 'the stack, the target and the view are put back after each still');
+  ok(/if\(states\.includes\('pending'\)\)\{ drawPending = true; return null; \}/.test(ss) && /if\(simWaiting\)\{ requestDraw\(\); return null; \}/.test(ss) && /SCN_BUILDS\.delete\(t\.key\); freeSceneBuild\(L\);/.test(ss), 'it waits for shaders and simulations, keeping the same layers, then frees their buffers');
+  ok(/exSyncBases\(ovTiles\);/.test(dso) && /pick: t\.pick/.test(dso), 'each tile gets a click box that loads its scene');
+  const sk = {console, S: {aspect: .5625}}; vm.createContext(sk);
+  vm.runInContext(script.slice(script.indexOf('const scnIds = new WeakMap()'), script.indexOf('// the widest tiles')) + ';globalThis.k = sceneStillKey;', sk);
+  const a = {name: 'A'}, a2 = {name: 'A'}, sq = {name: 'Sq', aspect: 1};
+  ok(sk.k(a) === sk.k(a) && sk.k(a) !== sk.k(a2), 'a still is kept per scene: saving over one of yours (a new object) makes a new still');
+  const before = sk.k(a); sk.S.aspect = 1.7778; ok(sk.k(a) !== before && sk.k(sq) === sk.k(sq) && /\|1\.0000$/.test(sk.k(sq)), 'a change of frame shape makes new stills, except for scenes with a shape of their own');
+
+  // the bar: a Scenes button and a filter box that is the Layers tab's filter
+  ok(/<button data-m="scenes">Scenes<\/button>/.test(html) && /id="ovScBar" hidden><input type="search" class="pfilter" id="ovScFilter" placeholder="Filter scenes…"/.test(html), 'the Overview bar has a Scenes mode and its filter box');
+  ok(/\['presets', 'explore', 'scenes'\]\.includes\(SETTINGS\.ovMode\)/.test(script), 'Overview reopens in Scenes mode if you left it there');
+  ok(/SC_FILTER = ovScFilter\.value;/.test(script) && /f\.value = SC_FILTER; renderSceneGroups/.test(script) && /if\(ovScFilter\.value !== SC_FILTER\) ovScFilter\.value = SC_FILTER;/.test(fnSource('syncSceneBar')), 'typing in either filter box filters both lists');
+  ok(/sceneFilterHit\(scn\[i\], q\)/.test(fnSource('renderSceneGroups')) && /SC_FILTER = flt\.value;.*if\(overviewOn && ovMode === 'scenes'\)\{ syncOverviewBar\(\); requestDraw\(\); \}/.test(script), 'the Layers tab filters by the same rule and redraws an open Scenes overview');
+  ok(/syncSceneBar\(\);/.test(fnSource('syncOverviewBar')), 'the filter box shows only in Scenes mode');
+}
+
 /* 22. keyboard shortcut list matches the key handler */
 section('shortcuts');
 {
@@ -626,8 +710,9 @@ section('shortcuts');
     ok(new RegExp(`e\\.key ?=== ?'${k}'`).test(handler), `the key handler handles ${k.toUpperCase()}`);
     ok(new RegExp(`<kbd>(⇧)?${k.toUpperCase()}</kbd>`).test(text), `the shortcut list documents ${k.toUpperCase()}`);
   }
-  for (const [k, label] of [['?', '?'], ['[', '['], [']', ']'], ['{', '{'], ['}', '}']]) ok(text.includes(`<kbd>${label}</kbd>`) && handler.includes(`'${k}'`), `${label} is handled and documented`);
+  for (const [k, label] of [['?', '?'], ['[', '['], [']', ']'], ['{', '{'], ['}', '}'], [',', ','], ['.', '.']]) ok(text.includes(`<kbd>${label}</kbd>`) && handler.includes(`'${k}'`), `${label} is handled and documented`);
   ok(/Space/.test(text) && /Ctrl\/⌘ Z/.test(text) && /ArrowRight/.test(handler), 'Space, undo and the arrow keys are documented');
+  ok(/else if\(e\.key === ',' \|\| e\.key === '\.'\) stepScene\(e\.key === '\.' \? 1 : -1\);/.test(handler) && /Previous \/ next scene/.test(text), ', and . step through the scenes, and the list says so');
   ok(c.SC.every(([g, items]) => typeof g === 'string' && items.length && items.every(([k, d]) => k && d)), 'every group has entries with keys and descriptions');
   ok(/id="helpBtn"/.test(html) && !/<kbd>space<\/kbd> play\/pause/.test(html), 'the sidebar has a shortcuts button instead of the dense list');
 }
@@ -6956,7 +7041,7 @@ section('explore combinations (#229)');
   ok(/const w = viewW\(\), h = viewH\(\)/.test(fnSource('drawStack')) && /viewW\(\), h = viewH\(\)/.test(fnSource('compositeLayer')) && /gl\.uniform2f\(loc\.uRes, w, h\)/.test(fnSource('compositeLayer')), 'a layer stack can draw into an Overview tile\'s corner');
   ok(/LAYERS = keep\.L; ACTIVE = keep\.A; S = keep\.S; OUT_FB = keep\.out/.test(fnSource('exDrawTile')) && /finally/.test(fnSource('exDrawTile')), 'drawing a tile puts the real layers back afterwards');
   ok(/programState/.test(fnSource('exDrawTile')) && /drawPending = true/.test(fnSource('exDrawTile')), 'a tile waits for its shaders');
-  ok(/\['presets', 'explore'\]\.includes\(SETTINGS\.ovMode\)/.test(script) && /data-m="explore"/.test(html) && /id="exBar"/.test(html) && /id="exTiles"/.test(html), 'Overview has the Explore combinations mode, remembered like the others');
+  ok(/\['presets', 'explore', 'scenes'\]\.includes\(SETTINGS\.ovMode\)/.test(script) && /data-m="explore"/.test(html) && /id="exBar"/.test(html) && /id="exTiles"/.test(html), 'Overview has the Explore combinations mode, remembered like the others');
   ok(/if\(ovMode === 'explore'\) return;/.test(script), 'clicking between tiles in Explore does nothing');
   ok(/base: \{scene: sc, bank: i\}/.test(fnSource('overviewEntries')) && /base: \{scene: sc, bank: 0\}/.test(fnSource('overviewEntries')) && /pick: t\.pick, base: t\.base/.test(fnSource('drawOverview')), 'preset and visualizer tiles carry what they would base combinations on');
   ok(/if\(ex\) exSyncTiles\(ovTiles\); else exSyncBases\(ovTiles\);/.test(fnSource('drawOverview')) && /exBaseOk\(t\.base\)/.test(fnSource('exSyncBases')) && /exFromBase\(t\.base\); else if\(t\.pick\)\{ setOverview\(false\); t\.pick\(\); \}/.test(fnSource('exSyncBases')), 'their Explore combinations button starts from them; the rest of the tile opens them as before');

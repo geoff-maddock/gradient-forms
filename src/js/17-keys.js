@@ -1,10 +1,10 @@
 /* every shortcut, grouped: the help overlay (? or the sidebar button) is built from this list */
 const K = (...keys) => keys.map(k => `<kbd>${k}</kbd>`).join(' ');   // fixed text only, no user input
 const SHORTCUTS = [
-  ['Playback', [[K('Space'), 'Play / pause'], [K('O'), 'Overview of every visualizer'], [K('F'), 'Clean output (live): panels hidden, fullscreen'], [K('Esc'), 'Close Overview, a dialog or clean output']]],
+  ['Playback', [[K('Space'), 'Play / pause'], [K('O'), 'Overview: visualizers, presets, combinations or scenes'], [K('F'), 'Clean output (live): panels hidden, fullscreen'], [K('Esc'), 'Close Overview, a dialog or clean output']]],
   ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('/'), 'Search visualizers and presets'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")'], [K('⇧R'), 'Randomise every unlocked layer (lock layers with 🔓)']]],
   ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧6'), 'Motion set 1–6'], [K('{', '}'), 'Previous / next motion set']]],
-  ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer']]],
+  ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer'], [K(',', '.'), 'Previous / next scene (the Layers tab\'s list, as filtered)']]],
   ['Stage', [[K('B'),'Fade to black or restore in Stage / Live'], [K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
   ['Edit', [[K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
   ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video, GIF or PNG frames']]],
@@ -63,6 +63,7 @@ window.addEventListener('keydown', e=>{
   else if(e.key === '}' || e.key === '{'){ const n = motionList(S.scene).length; if(n) loadMotion(((S.mo.set|0) + (e.key === '}' ? 1 : n - 1)) % n); }
   else if(e.key === 't' || e.key === 'T') setMotionOn(!S.mo.on);
   else if((e.key === 'l' || e.key === 'L') && layered()){ const n = LAYERS.length; setActiveLayer((ACTIVE + (e.shiftKey ? n - 1 : 1)) % n); }
+  else if(e.key === ',' || e.key === '.') stepScene(e.key === '.' ? 1 : -1);   // through the scenes, as Overview's Scenes mode lists them
   else if(/^[0-9]$/.test(e.key)){ loadBank(e.key === '0' ? 9 : +e.key - 1); }
   else if(e.key === ']'){ const n = bankList(S.scene).length; loadBank(((S.bank|0) + 1) % n); }
   else if(e.key === '['){ const n = bankList(S.scene).length; loadBank(((S.bank|0) - 1 + n) % n); }

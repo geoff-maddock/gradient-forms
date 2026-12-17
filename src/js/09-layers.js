@@ -393,6 +393,26 @@ function sceneMatches(q, list, groups){
   });
   return named.concat(other);
 }
+/* Overview's Scenes mode (18e-scene-overview.js) and the , . keys: every scene once, in the Layers tab's groups
+   and order, through the Layers tab's filter. A starred starter shows once, under Favourites. Pure, so the tests run them. */
+const sceneFilterHit = (e, q) => { q = String(q || '').trim().toLowerCase(); return !q || String(e.name).toLowerCase().includes(q); };
+function sceneTiles(list, groups, q){
+  const seen = new Set(), out = [];
+  for(const G of groups) for(const i of G.items){
+    if(seen.has(i) || !list[i] || !sceneFilterHit(list[i], q)) continue;
+    seen.add(i); out.push({i, group: G.name});
+  }
+  return out;
+}
+// the scene d (+1 or -1) away from scene cur, round the list; the first (or last) when cur isn't in it; -1 for an empty list
+function sceneStep(tiles, cur, d){
+  if(!tiles.length) return -1;
+  const k = tiles.findIndex(t => t.i === cur);
+  return tiles[k < 0 ? (d > 0 ? 0 : tiles.length - 1) : (k + d + tiles.length) % tiles.length].i;
+}
+// the live list: your scenes and groups, your favourites, and the filter typed in the Layers tab or Overview
+const sceneTileList = () => sceneTiles(sceneList(), groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav), SC_FILTER);
+function stepScene(d){ const i = sceneStep(sceneTileList(), CUR_SCENE, d); if(i >= 0) loadScene(i); }
 // move your scene k into group g, just before your scene `before` (or to the end of g); returns its new index
 function moveUserScene(user, k, g, before){
   const e = user.splice(k, 1)[0]; if(!e) return -1;
@@ -445,11 +465,15 @@ function setLayers(list, active){
   moFade = null; moGain = S.mo && S.mo.on ? 1 : 0;
   buildPresetList(); buildPanel(); resize(); saveHash();
 }
-function loadScene(i){
-  const e = sceneList()[i]; if(!e) return;
-  const list = e.user
+// a scene's layers, built fresh: a starter's from its definition, yours from what you saved
+function sceneLayers(e){
+  return e.user
     ? e.layers.map(l=>{ const st = sanitizeState(clone(l.st)); return st ? newLayer(st, layerProps(l)) : null; }).filter(Boolean)
     : e.layers.map(layerFromDef);
+}
+function loadScene(i){
+  const e = sceneList()[i]; if(!e) return;
+  const list = sceneLayers(e);
   if(!list.length) return;
   const from = SETTINGS.morph && SETTINGS.xfKind !== 'cut' && !recording ? xfSnapshot() : null;   // with Morph on, scenes crossfade in too
   CUR_SCENE = i;
@@ -936,7 +960,7 @@ function buildLayersSection(){
   }
   renderSceneGroups(sec.querySelector('#scGroups'));
   const flt = sec.querySelector('#scFilter');
-  flt.oninput = ()=>{ SC_FILTER = flt.value; renderSceneGroups(sec.querySelector('#scGroups')); };
+  flt.oninput = ()=>{ SC_FILTER = flt.value; renderSceneGroups(sec.querySelector('#scGroups')); if(overviewOn && ovMode === 'scenes'){ syncOverviewBar(); requestDraw(); } };
   const snap = name=>({name, group: sec.querySelector('#scInto').value || MY_GROUP, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:clone(l.st)}))});
   sec.querySelector('#scInto').onchange = e=>{ SC_INTO = e.target.value; };
   sec.querySelector('#scSave').onclick = ()=>{
@@ -1018,7 +1042,7 @@ function renderSceneGroups(box){
   const groups = groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav);
   box.innerHTML = '';
   groups.forEach((G, gi)=>{
-    const items = G.items.filter(i=>!q || scn[i].name.toLowerCase().includes(q));
+    const items = G.items.filter(i=>sceneFilterHit(scn[i], q));   // the same rule as Overview's Scenes mode
     if(q && !items.length) return;
     const key = 'Scenes › ' + G.name, user = G.kind === 'user';
     const d = document.createElement('details'); d.className = 'sub scGroup'; d.dataset.group = G.name; d.dataset.kind = G.kind;

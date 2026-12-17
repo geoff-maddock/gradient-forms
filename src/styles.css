@@ -42,6 +42,11 @@
   #ovBar{display:flex;flex-direction:column;align-items:center;max-width:calc(100% - 48px)}
   #exBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 8px;margin-top:6px;padding:6px 8px;background:rgba(14,15,18,.9);border:1px solid var(--line);border-radius:var(--r);font-size:12px}
   #exBar[hidden]{display:none}
+  /* Overview's Scenes mode: the filter (shared with the Layers tab) under the mode buttons */
+  #ovScBar{display:flex;align-items:center;gap:8px;margin-top:6px;padding:4px 8px;background:rgba(14,15,18,.9);border:1px solid var(--line);border-radius:var(--r);font-size:12px}
+  #ovScBar[hidden]{display:none}
+  #ovScBar .pfilter{width:220px;margin:0}
+  #ovScBar .hint{white-space:nowrap;margin:0}
   #exBar button{padding:3px 9px;font-size:12px;white-space:nowrap}
   #exBar select{font-size:12px}
   .exCrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px}

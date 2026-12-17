@@ -2,11 +2,16 @@
 let overviewOn = false;
 const ov = document.getElementById('ov'), octx = ov.getContext('2d');
 let ovTiles = [];
-// Modes: every visualizer (its first preset), or every preset of the current visualizer,
-// built-in and your own, with the current motion and words. Clicking a tile opens it.
-let ovMode = ['presets', 'explore'].includes(SETTINGS.ovMode) ? SETTINGS.ovMode : 'all';   // or Explore combinations (18a-explore.js)
+// Modes: every visualizer (its first preset), every preset of the current visualizer,
+// built-in and your own, with the current motion and words, or every scene (its whole layer stack,
+// 18e-scene-overview.js). Clicking a tile opens it.
+let ovMode = ['presets', 'explore', 'scenes'].includes(SETTINGS.ovMode) ? SETTINGS.ovMode : 'all';   // or Explore combinations (18a-explore.js)
 const ovStates = {};
 function overviewEntries(){
+  if(ovMode === 'scenes'){   // the Layers tab's list: its groups, its order, its filter; a tile's key names its cached still
+    const scn = sceneList(), L = SCENE_DEFS.length;
+    return sceneTileList().map(({i, group})=>({i, group, e: scn[i], label: scn[i].name, current: i === CUR_SCENE, pick: ()=>loadScene(i), key: sceneStillKey(i < L ? SCENE_DEFS[i] : USER_SCN[i - L])}));
+  }
   if(ovMode === 'presets' && S){
     const sc = S.scene, mo = S.mo && S.mo.on ? S.mo : null, str = S.text && S.text.str;
     return bankList(sc).map((e, i)=>{
@@ -22,6 +27,7 @@ function overviewEntries(){
 // Tiles render at one pixel per CSS pixel into the bottom-left corner of the main canvas, which
 // is never resized here (resizing reallocated and cleared it twice a frame), then get copied out.
 function drawOverview(ph, now){
+  if(ovMode === 'scenes') return drawSceneOverview();   // stills of whole stacks, a few made a frame
   const r = ov.getBoundingClientRect(); const dpr = Math.min(window.devicePixelRatio||1, 2);
   const ex = ovMode === 'explore', barH = ex ? Math.max(44, ovBar.offsetHeight + 14) : 44;
   const W = Math.round(r.width*dpr), H0 = Math.round(r.height*dpr), top = Math.round(barH*dpr), H = H0 - top;   // room for the mode bar (and Explore's controls)
@@ -73,6 +79,7 @@ const ovBar = document.getElementById('ovBar');
 function syncOverviewBar(){
   ovBar.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on', b.dataset.m === ovMode); });
   const p = ovBar.querySelector('[data-m="presets"]'); if(p && S) p.textContent = `Presets of ${SCENES[S.scene].name}`;
+  syncSceneBar();
   syncExplore();
 }
 function setOverview(v){
