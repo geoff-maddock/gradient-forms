@@ -1,25 +1,26 @@
 /* ============================================================================
    Timeline (#203): looks laid out in stacked lanes, like a video editor. Each clip
    is a complete look (all layers) with a start and an end in seconds; it keeps
-   looping its look, at its own Loop length, for as long as it lasts. A higher lane
-   draws over a lower one (on one lane, the later start is on top). Where the clip
-   on top overlaps the one under it, one hands over to the other with a transition
-   (09b-crossfade.js) across the overlap: a clip that comes in during another fades
-   in, one that ends over a later clip fades out to it, and one that sits wholly
-   inside another comes in over its first half and goes back out over its second.
+   looping its look, at its own Loop length, for as long as it lasts.
+   The lanes stack like layers. At any time each lane shows its own clip; the lowest
+   lane playing is the base and draws as itself, and every lane above it is laid
+   over the picture below with that lane's blend mode (09-layers.js). Upper lanes
+   start on Screen, like Add a layer; a Normal lane covers what is under it, and an
+   effect clip on a lane changes the lanes below.
+   Clips on the same lane hand over where they overlap, with the incoming clip's
+   transition (09b-crossfade.js) across the overlap: one that comes in during
+   another fades in, one that ends over a later clip fades out to it, and one that
+   sits wholly inside another comes in over its first half and goes back out over
+   its second. Clips on different lanes never hand over: they stack.
    Each clip is drawn at its own loop phase; splitting or trimming its start keeps
    the picture in place (off: seconds into its loop at its start). A gap is black.
-   Each lane above V1 has a blend mode (the layer blends, 09-layers.js). On a
-   Normal lane a clip covers what is under it, as above; on a blended lane it is
-   laid over the picture of the lanes below with that blend instead (an effect
-   clip there changes the lanes below), and overlapping clips on that lane fade
-   from one to the other. A Normal clip covers the blended lanes under it.
    The timeline shows on screen once you play it or move the playhead; while it
-   does, changes to the look go into the clip on screen. Stop puts back your look.
+   does, changes to the look go into the base clip on screen. Stop puts back your look.
    ========================================================================== */
 const TL_KEY = 'gradientForms.timeline.v1', TL_MAX = 60, TL_TRACKS = 4, TL_MIN = .5, TL_LONGEST = 3600;
 const TL_TRANS = ['cut'].concat(XF_IDS);
-let TL = {clips: [], lanes: [0, 0, 0, 0]};   // lanes: each lane's blend (BLENDS index; V1 is always Normal); clip: {name, start, end, off, track: lane 0 (V1) .. 3, trans: 'cut' | a crossfade kind, look: {active, layers}, still}
+const TL_LANE_DEFAULT = 2;   // Screen: an upper lane starts like a layer added on top (09-layers.js)
+let TL = {v: 2, clips: [], lanes: [0, TL_LANE_DEFAULT, TL_LANE_DEFAULT, TL_LANE_DEFAULT]};   // lanes: each lane's blend (BLENDS index; V1 is the base, always Normal); clip: {name, start, end, off, track: lane 0 (V1) .. 3, trans: 'cut' | a crossfade kind, look: {active, layers}, still}
 let tlPlay = null;      // while the timeline is on screen: {cur: the clip shown, out: {clip, look} fading out, back: your look from before}
 let tlHead = 0;         // the playhead, in seconds
 let tlSel = null;       // the selected clip
@@ -71,11 +72,19 @@ function sanitizeClip(o){
   };
 }
 const tlSort = () => TL.clips.sort((a, b) => a.start - b.start);   // stable: clips starting together keep their order
-const sanitizeLanes = a => Array.from({length: TL_TRACKS}, (_, k) => k && Array.isArray(a) ? tlClamp(a[k]|0, 0, BLENDS.length - 1) : 0);
+// stored lane blends made safe. Before v2 every lane defaulted to Normal, which hid the lanes below, so an old
+// timeline's Normal upper lanes become Screen once; a v2 timeline keeps a Normal lane it chose
+function sanitizeLanes(a, v){
+  if(!Array.isArray(a)) return Array.from({length: TL_TRACKS}, (_, k) => k ? TL_LANE_DEFAULT : 0);
+  return Array.from({length: TL_TRACKS}, (_, k) => {
+    if(!k) return 0;
+    const b = a[k] === undefined ? TL_LANE_DEFAULT : tlClamp(a[k]|0, 0, BLENDS.length - 1);
+    return b === 0 && v !== 2 ? TL_LANE_DEFAULT : b;
+  });
+}
 const sanitizeClips = list => (Array.isArray(list) ? list : []).map(sanitizeClip).filter(Boolean).slice(0, TL_MAX).sort((a, b) => a.start - b.start);
-try{ const o = JSON.parse(localStorage.getItem(TL_KEY) || 'null'); if(o){ TL.clips = sanitizeClips(o.clips); TL.lanes = sanitizeLanes(o.lanes); } }catch(e){}
-function saveTl(){ if(SETTINGS.autoProject) scheduleProject(); try{ localStorage.setItem(TL_KEY, JSON.stringify({clips: TL.clips, lanes: TL.lanes})); return true; }catch(e){ storageWarning(); return false; } }
-const tlBlended = c => TL.lanes[c.track] > 0;   // on a lane that blends over the ones below
+try{ const o = JSON.parse(localStorage.getItem(TL_KEY) || 'null'); if(o){ TL.clips = sanitizeClips(o.clips); TL.lanes = sanitizeLanes(o.lanes, o.v); } }catch(e){}
+function saveTl(){ if(SETTINGS.autoProject) scheduleProject(); try{ localStorage.setItem(TL_KEY, JSON.stringify({v: 2, clips: TL.clips, lanes: TL.lanes})); return true; }catch(e){ storageWarning(); return false; } }
 function tlSetLane(track, blend){
   if(!(track >= 1 && track < TL_TRACKS)) return false;
   TL.lanes[track] = tlClamp(blend|0, 0, BLENDS.length - 1);
@@ -175,25 +184,28 @@ function tlResolve(list, t){
   if(y >= 1) return tlOne(m.inc, t);
   return {inc: m.inc, out: m.out, k: y*y*(3 - 2*y), ph: clipPhase(m.inc, t), phOut: clipPhase(m.out, t)};
 }
-// the look at time t, from the clips on Normal lanes
-const tlAt = t => tlResolve(TL.clips.filter(c => !tlBlended(c)), t);
-// what the blended lanes above lane `under` lay over the picture at time t, bottom to top: {clip, ph, op}
+// what one lane shows at time t (its own clips hand over where they overlap)
+const tlLaneAt = (track, t) => tlResolve(TL.clips.filter(c => c.track === track), t);
+// the base at time t: the lowest lane playing, with its lane (track -1 in a gap)
+function tlAt(t){
+  for(let k = 0; k < TL_TRACKS; k++){ const r = tlLaneAt(k, t); if(r.inc) return Object.assign(r, {track: k}); }
+  return {inc: null, out: null, k: 0, ph: 0, phOut: 0, track: -1};
+}
+// what the lanes above lane `under` lay over the base at time t, bottom to top: {clip, ph, op}
 function tlOver(t, under){
   const out = [];
-  for(let k = Math.max(1, under + 1); k < TL_TRACKS; k++){
-    if(!TL.lanes[k]) continue;
-    const r = tlResolve(TL.clips.filter(c => c.track === k), t);
+  for(let k = Math.max(0, under + 1); k < TL_TRACKS; k++){
+    const r = tlLaneAt(k, t);
     if(r.out) out.push({clip: r.out, ph: r.phOut, op: 1 - r.k});
     if(r.inc) out.push({clip: r.inc, ph: r.ph, op: r.out ? r.k : 1});
   }
   return out;
 }
-// every blend on the timeline, to mark on the lanes: {inc, out, s, e} (Normal lanes blend with each other, a blended lane within itself)
+// every transition on the timeline, to mark on the lanes: {inc, out, s, e} (only clips on the same lane hand over)
 function tlZones(){
   const out = [];
   for(const A of TL.clips) for(const B of TL.clips){
-    if(A === B || tlAbove(A, B) <= 0 || !(A.start < B.end && B.start < A.end)) continue;
-    if(tlBlended(A) || tlBlended(B) ? A.track !== B.track : false) continue;
+    if(A === B || A.track !== B.track || tlAbove(A, B) <= 0 || !(A.start < B.end && B.start < A.end)) continue;
     const m = tlMeet(A, B);
     if(m && m.inc.trans !== 'cut') out.push({inc: m.inc, out: m.out, s: m.s, e: m.e});
   }
@@ -234,7 +246,7 @@ function tlShow(t, quiet){
     tlPlay.out.look.ph = a.phOut;
     xfade = {from: tlPlay.out.look, kind: a.inc.trans, k: a.k};
   } else { tlPlay.out = null; xfade = null; }
-  TL_OVER = tlOver(t, a.inc ? a.inc.track : -1).map(o => {
+  TL_OVER = tlOver(t, a.track).map(o => {
     const look = tlDrawable(o.clip.look);
     animateClip(o.clip,look.s,t);
     return {look, ph:o.ph, blend:TL.lanes[o.clip.track], op:o.op};
@@ -325,8 +337,9 @@ function tlTick(dt){
 }
 function tlStatus(){
   if(!tlPlay) return '';
-  const c = tlPlay.cur;
-  return `Timeline ${tlHead.toFixed(1)} / ${tlLength().toFixed(1)}s · ${c ? c.name : 'gap'}`;
+  const c = tlPlay.cur, a = c ? tlAt(tlHead) : null;
+  const stack = c ? [`V${a.track + 1} ${c.name}`].concat(TL_OVER.length ? tlOver(tlHead, a.track).filter(o => o.op > 0).map(o => `V${o.clip.track + 1} ${o.clip.name} (${BLENDS[TL.lanes[o.clip.track]].split(':')[0]})`) : []).join(' + ') : 'gap';
+  return `Timeline ${tlHead.toFixed(1)} / ${tlLength().toFixed(1)}s · ${stack}`;
 }
 
 /* the docked editor: a header of controls over a ruler and the lanes (the top lane draws on top) */
@@ -348,7 +361,7 @@ function tlRender(){
   const transOpts = c => `<option value="cut" ${c.trans === 'cut' ? 'selected' : ''}>Cut</option>${XF_KINDS.map(([v, t])=>`<option value="${v}" ${c.trans === v ? 'selected' : ''}>${t}</option>`).join('')}`;
   const info = sel ? `<b>${esc(sel.name)}</b> · V${sel.track + 1} · ${tlFmt(sel.start)}–${tlFmt(sel.end)}${on && tlPlay.cur === sel ? ' · on screen: changes to the look go into it' : ' · click it to load it and tweak its look'}`
     : on ? (tlPlay.cur ? `On screen: <b>${esc(tlPlay.cur.name)}</b>. Changes to the look go into it.` : 'A gap: black.')
-    : n ? 'Showing your own look. Click the ruler or press ▶ to show the timeline.' : 'Set up a look and press <b>+ Add current look</b>. Drag clips to move them, between lanes too; drag their ends to trim. Higher lanes draw on top; where clips overlap they blend. Give a lane a blend mode (left) to lay it over the lanes below instead.';
+    : n ? 'Showing your own look. Click the ruler or press ▶ to show the timeline.' : 'Set up a look and press <b>+ Add current look</b>. Lanes stack like layers: each lane is laid over the ones below with its blend (left). Clips on the same lane transition where they overlap. Drag clips to move them, between lanes too; drag their ends to trim.';
   tlDock.innerHTML = `
     <div class="tlHd">
       <button id="tlPlayB" ${n ? '' : 'disabled'} title="${play ? 'Pause' : 'Play the timeline from the playhead'}">${play ? '❚❚' : '▶'}</button><button id="tlStopB" ${on ? '' : 'disabled'} title="Stop: back to your own look">■</button>
@@ -363,7 +376,7 @@ function tlRender(){
       <button id="tlCloseB" title="Close the timeline" aria-label="Close the timeline">×</button>
     </div>
     <div class="tlBd">
-      <div class="tlGut"><div class="tlRp"></div>${Array.from({length: TL_TRACKS}, (_, k) => { const tr = TL_TRACKS - 1 - k; return `<div><b>V${tr + 1}</b>${tr ? `<select data-track="${tr}" title="How V${tr + 1} lays over the lanes below. Normal: its clips cover them, blending where clips overlap" aria-label="V${tr + 1} blend mode">${BLENDS.map((b, j) => `<option value="${j}" ${TL.lanes[tr] === j ? 'selected' : ''}>${esc(b.split(':')[0])}</option>`).join('')}</select>` : ''}</div>`; }).join('')}</div>
+      <div class="tlGut"><div class="tlRp"></div>${Array.from({length: TL_TRACKS}, (_, k) => { const tr = TL_TRACKS - 1 - k; return `<div><b>V${tr + 1}</b>${tr ? `<select data-track="${tr}" title="How V${tr + 1} is laid over the lanes below: Screen and the other blends mix with them; Normal covers them" aria-label="V${tr + 1} blend mode">${BLENDS.map((b, j) => `<option value="${j}" ${TL.lanes[tr] === j ? 'selected' : ''}>${esc(b.split(':')[0])}</option>`).join('')}</select>` : ''}</div>`; }).join('')}</div>
       <div class="tlScr"><div class="tlCv"></div></div>
     </div>`;
   const scr = tlDock.querySelector('.tlScr'), cv = tlDock.querySelector('.tlCv');
