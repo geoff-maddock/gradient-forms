@@ -10,6 +10,9 @@ if(!SETTINGS.mouseXY || typeof SETTINGS.mouseXY !== 'object' || Array.isArray(SE
 if(typeof SETTINGS.mouseHold !== 'boolean') SETTINGS.mouseHold = true;   // X–Y plays only while pressed, so reaching for the panel doesn't change the look
 
 let mouseG = null, mouseAt = null;   // the press being dragged, and where the pointer was (fractions of the frame)
+const mouseTouches = new Map();   // the pointers down in this press (id → client position), for a two-finger pinch
+let mousePinch = 0;   // while two fingers are down in Drag mode: how far apart they were (px)
+const mouseSpread = ()=> { const [a, b] = [...mouseTouches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 const mouseChip = document.createElement('div'), mouseCross = document.createElement('div');
 mouseChip.id = 'mouseChip'; mouseChip.hidden = true; mouseChip.setAttribute('aria-hidden', 'true');
 mouseCross.id = 'mouseCross'; mouseCross.hidden = true; mouseCross.setAttribute('aria-hidden', 'true');
@@ -67,13 +70,21 @@ function mouseApplyAt(st, f){
   if(SETTINGS.mouseMode === 'xy') mouseXYApply(st, mouseXYPair(st.scene, SETTINGS.mouseXY), f.x, f.y);
   else if(mouseAt) mouseDragApply(st, mouseDragKind(st.scene), mouseAt, f, canvas.width/(canvas.height || 1));
 }
+function setMouseMode(m){ SETTINGS.mouseMode = m; saveSettings(); buildPanel(); syncMouse(); }
 canvas.addEventListener('pointerdown', e=>{
-  if(e.button !== 0 || !mouseOn() || e.defaultPrevented || flyerPartAt(e)) return;   // flyer text keeps the press
+  if(e.button !== 0 || !mouseOn() || e.defaultPrevented) return;
+  if(mouseG){   // a second finger joins the press: in Drag mode two fingers pinch to zoom
+    if(e.pointerType !== 'touch' || SETTINGS.mouseMode !== 'drag' || mouseTouches.size !== 1) return;
+    e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+    mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY}); mousePinch = mouseSpread() || 1; mouseAt = null;
+    return;
+  }
+  if(flyerPartAt(e)) return;   // flyer text keeps the press
   const st = mouseSt(); if(!st) return;
-  mouseG = mouseGesture(st, mouseLocked(), saveHash, mouseRefresh);   // saveHash: the link, undo (one step) and the clip on screen
+  mouseG = mouseGesture(st, mouseLocked(), saveHash, mouseRefresh, mouseSt);   // saveHash: the link, undo (one step) and the clip on screen
   if(!mouseG){ syncMouse(); return; }
   e.preventDefault(); canvas.setPointerCapture(e.pointerId); cancelMorph();
-  mouseAt = mouseFrac(e);
+  mouseAt = mouseFrac(e); mouseTouches.clear(); mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY}); mousePinch = 0;
   if(SETTINGS.mouseMode === 'xy'){ const f = mouseAt; mouseG.apply(s => mouseApplyAt(s, f)); mouseShowCross(f); }
   canvas.style.cursor = mouseCursor();
 });
@@ -81,25 +92,34 @@ canvas.addEventListener('pointermove', e=>{
   if(!mouseOn()) return;
   const f = mouseFrac(e);
   if(mouseG){
+    if(!mouseTouches.has(e.pointerId)) return;   // a pointer that isn't part of this press
+    mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if(mousePinch){ const d = mouseSpread(); if(d > 0){ const r = d/mousePinch; mousePinch = d; mouseG.apply(s => mousePinchApply(s, r)); } return; }
     mouseG.apply(s => mouseApplyAt(s, f)); mouseAt = f;
     if(SETTINGS.mouseMode === 'xy') mouseShowCross(f);
     return;
   }
   if(!flyerDrag && !flyerPartAt(e)) canvas.style.cursor = mouseCursor();
   // X–Y on hover, when press-to-play is off: saved after a pause, like a slider
-  if(SETTINGS.mouseMode === 'xy' && !SETTINGS.mouseHold && !flyerDrag && !mouseLocked() && e.pointerType === 'mouse'){
+  if(SETTINGS.mouseMode === 'xy' && !SETTINGS.mouseHold && !flyerDrag && !flyerPartAt(e) && !mouseLocked() && e.pointerType === 'mouse'){
     const st = mouseSt(); if(!st) return;
     cancelMorph(); mouseApplyAt(st, f); mouseRefresh(); mouseShowCross(f); saveHashSoon();
   }
 });
 function mouseEnd(){
   if(!mouseG) return;
-  const g = mouseG; mouseG = null; mouseAt = null; g.end();
+  const g = mouseG; mouseG = null; mouseAt = null; mouseTouches.clear(); mousePinch = 0; g.end();   // the whole press, pinch and all, is one undo step
   if(SETTINGS.mouseHold) mouseCross.hidden = true;
   canvas.style.cursor = mouseCursor();
 }
-canvas.addEventListener('pointerup', mouseEnd);
-canvas.addEventListener('pointercancel', mouseEnd);
+function mouseUp(e){
+  if(!mouseG) return;
+  mouseTouches.delete(e.pointerId);
+  if(mouseTouches.size){ mousePinch = 0; mouseAt = null; return; }   // one finger lifted from a pinch: the other drags on from where it is
+  mouseEnd();
+}
+canvas.addEventListener('pointerup', mouseUp);
+canvas.addEventListener('pointercancel', mouseUp);
 canvas.addEventListener('pointerenter', syncMouse);   // the mode, the layer or Stage mode may have changed since
 canvas.addEventListener('pointerleave', ()=>{ if(!mouseG) mouseCross.hidden = true; });
 // the wheel zooms in Drag mode; a burst of wheel steps settles into one undo step, like a slider drag
@@ -108,7 +128,7 @@ canvas.addEventListener('wheel', e=>{
   const st = mouseSt(); if(!st) return;
   e.preventDefault();
   cancelMorph();
-  if(mouseWheelApply(st, e.deltaMode === 1 ? e.deltaY*33 : e.deltaY)){ mouseRefresh(); saveHashSoon(); }
+  if(mouseWheelApply(st, mouseWheelPx(e.deltaY, e.deltaMode, canvas.getBoundingClientRect().height || 800))){ mouseRefresh(); saveHashSoon(); }
 }, {passive: false});
 window.addEventListener('resize', ()=>{ if(!mouseChip.hidden) mousePlace(mouseChip, 0, 0); });
 
@@ -117,7 +137,7 @@ function buildMouseSection(){
   const s = section('Mouse over the image', false), st = mouseSt(), scene = st && st.scene;
   const modes = [['off', 'Off'], ['drag', 'Drag'], ['xy', 'X–Y']];
   s.innerHTML = `<div class="seg mouseSeg">${modes.map(([m, l]) => `<button data-m="${m}" class="${SETTINGS.mouseMode === m ? 'on' : ''}" aria-pressed="${SETTINGS.mouseMode === m}">${l}</button>`).join('')}</div><div class="mouseBody"></div>`;
-  s.querySelectorAll('.mouseSeg button').forEach(b => b.onclick = ()=>{ SETTINGS.mouseMode = b.dataset.m; saveSettings(); buildPanel(); syncMouse(); });
+  s.querySelectorAll('.mouseSeg button').forEach(b => b.onclick = ()=>setMouseMode(b.dataset.m));
   const body = s.querySelector('.mouseBody'), hint = h => { const n = document.createElement('div'); n.className = 'hint'; n.innerHTML = h; body.appendChild(n); };
   syncMouse();
   if(!scene) return;
@@ -129,7 +149,7 @@ function buildMouseSection(){
       pan: pp ? `Drag to move the centre (<b>${lbl(pp[0])}</b> and <b>${lbl(pp[1])}</b>).` : '',
       spin: sp ? `Drag round the middle to turn it (<b>${lbl(sp)}</b>).` : '',
       none: 'This one has nothing to drag.'}[k];
-    hint(what + (SCENES[scene].kind === 'fx' ? '' : ' The wheel zooms.') + ' Each drag is one step to undo.');
+    hint(what + (SCENES[scene].kind === 'fx' ? '' : ' The wheel (or two fingers) zooms.') + ' Each drag is one step to undo. <b>D</b> switches the mode.');
     return;
   }
   const pair = mouseXYPair(scene, SETTINGS.mouseXY), opts = SCENES[scene].params.filter(mouseSlider);
@@ -144,9 +164,9 @@ function buildMouseSection(){
     SETTINGS.mouseXY[scene] = next; saveSettings(); xs.value = next[0]; ys.value = next[1]; syncMouse();
   };
   xs.onchange = ()=>pick(xs, ys); ys.onchange = ()=>pick(ys, xs);
-  body.querySelector('#mouseHold').onchange = e=>{ SETTINGS.mouseHold = e.target.checked; saveSettings(); };
+  body.querySelector('#mouseHold').onchange = e=>{ SETTINGS.mouseHold = e.target.checked; saveSettings(); buildPanel(); };
   const custom = Array.isArray(SETTINGS.mouseXY[scene]);
-  hint(`Move over the image ${SETTINGS.mouseHold ? 'while pressing' : ''} to play these two sliders. Each visualizer remembers its own pair${custom ? ' · <a href="#" class="mouseReset">back to the default pair</a>' : ''}.`);
+  hint(`${SETTINGS.mouseHold ? 'Press and move' : 'Move'} over the image to play these two sliders. Each visualizer remembers its own pair${custom ? ' · <a href="#" class="mouseReset">back to the default pair</a>' : ''}.`);
   const rs = body.querySelector('.mouseReset');
   if(rs) rs.onclick = e=>{ e.preventDefault(); delete SETTINGS.mouseXY[scene]; saveSettings(); buildPanel(); syncMouse(); };
 }

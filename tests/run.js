@@ -34,7 +34,7 @@ vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
   '\n;globalThis.R = {GLYPH_LIB, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
-const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, B} : null", ctx);
+const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, B} : null", ctx);
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
 const globalIds = new Set(R.GLOBAL.map(d => d[0]));
@@ -1334,7 +1334,38 @@ if (M) {
     const fx = {scene: 'fxMarks', p: {}, g: {}};
     ok(!M.mouseWheelApply(fx, -500) && fx.g.zoom === undefined, 'an effect layer has no zoom to change');
   }
-  // one undo step per drag, and locked layers don't move
+  // pinch and the mode key
+  {
+    const st = {scene: 'petalVortex', p: {}, g: {zoom: 1}};
+    ok(M.mousePinchApply(st, 2) === true && st.g.zoom === 2, 'pinching the fingers apart to twice the distance doubles the zoom');
+    M.mousePinchApply(st, 10);
+    ok(st.g.zoom === 3, 'a pinch stops at the zoom limit');
+    const fx = {scene: 'fxMarks', p: {}, g: {}};
+    ok(M.mousePinchApply(fx, 2) === false && fx.g.zoom === undefined, 'a pinch leaves an effect layer alone');
+    ok(M.mouseNextMode('off') === 'drag' && M.mouseNextMode('drag') === 'xy' && M.mouseNextMode('xy') === 'off', 'D steps Off → Drag → X–Y → Off');
+  }
+  // review fixes
+  {
+    const sp = R.VIS_ORDER.find(id => M.mouseDragKind(id) === 'spin' && (M.mouseParamDef(id, M.mouseSpinParam(id))[3] - M.mouseParamDef(id, M.mouseSpinParam(id))[2]) >= 6);
+    const k = M.mouseSpinParam(sp), st = {scene: sp, p: {[k]: 0}, g: {}}, asp = .5625;
+    const r = .2/Math.SQRT2;   // from up-and-right at 45° to straight up, .2 frame heights out: an eighth of a turn on screen
+    M.mouseDragApply(st, 'spin', {x: .5 + r/asp, y: .5 - r}, {x: .5, y: .3}, asp);
+    ok(Math.abs(Math.abs(st.p[k]) - Math.PI/4) < .02, `spin: on a 9:16 frame the form turns as far as the pointer does (got ${st.p[k]})`);
+    const dr = {scene: 'drops', p: {focusX: 0, focusY: 0}, g: {}};
+    ok(M.mouseDragKind('drops') === 'pan', 'Drops pans its focus');
+    M.mouseDragApply(dr, 'pan', {x: .5, y: .5}, {x: .55, y: .45}, asp);
+    ok(Math.abs(dr.p.focusX - .1) < .011 && Math.abs(dr.p.focusY - .1) < .011, `pan: a focus measured in half-widths follows the pointer too (got ${dr.p.focusX}, ${dr.p.focusY})`);
+    ok(M.mouseDragKind('fractal') !== 'pan', 'Fractal flythrough\'s fold offset isn\'t a centre to drag');
+    ok(Math.abs(M.mouseWheelPx(3, 1, 800) - 99) < 1e-9 && M.mouseWheelPx(1, 2, 800) === 800 && M.mouseWheelPx(120, 0, 800) === 120, 'wheel deltas in lines and pages count as pixels');
+    let saves = 0, cur = {scene: 'petalVortex', p: {}, g: {azim: 0, elev: 0}};
+    const was = cur, g = M.mouseGesture(was, false, () => saves++, () => {}, () => cur);
+    g.apply(s => M.mouseDragApply(s, 'orbit', {x: .5, y: .5}, {x: .6, y: .5}));
+    cur = {scene: 'petalVortex', p: {}, g: {azim: 0, elev: 0}};   // a preset key replaced the look mid-drag
+    const before = was.g.azim;
+    g.apply(s => M.mouseDragApply(s, 'orbit', {x: .5, y: .5}, {x: .7, y: .5}));
+    g.end();
+    ok(was.g.azim === before && saves === 0, 'a drag stops when the look it was editing is replaced');
+  }
   {
     let saves = 0, refreshes = 0;
     const st = {scene: 'petalVortex', p: {}, g: {azim: 0, elev: 0}};
@@ -1363,6 +1394,13 @@ if (M) {
   ok(/style\.cursor = mouseCursor\(\)/.test(mf) && /'grab'/.test(mf) && /'crosshair'/.test(mf), 'mouse: the cursor shows the mode');
   ok(/buildMouseSection\(\)/.test(fs.readFileSync(path.join(__dirname, '../src/js/13-ui.js'), 'utf8').match(/sc\.kind === 'fx'\)\{[\s\S]*?return;\n  \}/)[0]) && (fs.readFileSync(path.join(__dirname, '../src/js/13-ui.js'), 'utf8').match(/buildMouseSection\(\)/g) || []).length === 2, 'mouse: the Look tab has the Mouse control, for effects too');
   ok(/'Off'.*'Drag'.*'X–Y'/.test(mf), 'mouse: the control offers Off, Drag and X–Y');
+  ok(/!SETTINGS\.mouseHold && !flyerDrag && !flyerPartAt\(e\)/.test(mf), 'mouse: hovering over flyer text doesn\'t play the X–Y sliders');
+  ok(/#mouseHold'\)\.onchange = e=>\{ SETTINGS\.mouseHold = e\.target\.checked; saveSettings\(\); buildPanel\(\);/.test(mf) && !/'while pressing' : ''/.test(mf), 'mouse: the hint follows press-to-play');
+  ok(/L\.lock = !L\.lock;[\s\S]{0,400}syncMouse\(\)/.test(fs.readFileSync(path.join(__dirname, '../src/js/09-layers.js'), 'utf8')), 'mouse: locking a layer updates the chip and cursor');
+  ok(/mouseTouches/.test(mf) && /mousePinchApply\(/.test(mf), 'mouse: two fingers pinch to zoom');
+  ok(/if\(mouseG\)/.test(mf.slice(mf.indexOf("addEventListener('pointerdown'"), mf.indexOf("addEventListener('pointermove'"))), 'mouse: a second finger joins the press instead of starting a new one');
+  { const ks = fs.readFileSync(path.join(__dirname, '../src/js/17-keys.js'), 'utf8');
+    ok(/e\.key==='d'\|\|e\.key==='D'\)\s*setMouseMode\(mouseNextMode\(SETTINGS\.mouseMode\)\)/.test(ks) && /K\('D'\), 'Mouse over the image/.test(ks), 'mouse: D switches the mouse mode, and the shortcut list says so'); }
   ok(/menu\('mouseX'/.test(mf) && /menu\('mouseY'/.test(mf) && /<select id="\$\{id\}">/.test(mf), 'mouse: X and Y parameter menus');
 }
 

@@ -6,11 +6,13 @@
    right and Y bottom to top.
    ========================================================================== */
 const MOUSE_MODES = ['off', 'drag', 'xy'];
+const mouseNextMode = m => MOUSE_MODES[(MOUSE_MODES.indexOf(m) + 1) % MOUSE_MODES.length];   // the D key
 /* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'none', xy: [x, y]}.
    A visualizer not listed here: 3D forms orbit, a centre pair pans, an angle spins, otherwise nothing; X–Y uses the
    two sliders its motion sets move most (they were picked as its most expressive), then its first sliders. */
 const MOUSE_MAP = {};
-const MOUSE_PAN_PAIRS = [['cx', 'cy'], ['centerX', 'centerY'], ['offX', 'offY'], ['shiftX', 'shiftY'], ['focusX', 'focusY'], ['viewX', 'viewY'], ['x', 'y']];
+const MOUSE_PAN_PAIRS = [['cx', 'cy'], ['centerX', 'centerY'], ['focusX', 'focusY'], ['viewX', 'viewY'], ['x', 'y']];   // not Fractal flythrough's offX/offY or shiftX/shiftY: they reshape its fold, they don't move it
+const MOUSE_HALF_WIDTHS = new Set(['focusX', 'x']);   // their shaders multiply them by the aspect, so they count half-widths of the frame
 const MOUSE_SPIN_IDS = ['angle', 'rot', 'spin'];
 
 function mouseParamDef(scene, id){
@@ -77,31 +79,41 @@ function mouseDragApply(st, kind, a, b, asp = 1){
     const pr = mousePanPair(st.scene); if(!pr) return;
     const [kx, ky] = pr, ex = mouseParamDef(st.scene, kx), ey = mouseParamDef(st.scene, ky);
     // the shaders' frame is 2 units tall and 2×asp wide, so the centre follows the pointer one to one
-    st.p[kx] = mouseSnap(ex, (+st.p[kx] || 0) + dx*2*asp);
+    st.p[kx] = mouseSnap(ex, (+st.p[kx] || 0) + dx*2*(MOUSE_HALF_WIDTHS.has(kx) ? 1 : asp));
     st.p[ky] = mouseSnap(ey, (+st.p[ky] || 0) - dy*2);
   } else if(kind === 'spin'){
     const k = mouseSpinParam(st.scene); if(!k) return;
     const d = mouseParamDef(st.scene, k);
-    let t = Math.atan2(.5 - b.y, b.x - .5) - Math.atan2(.5 - a.y, a.x - .5);
+    let t = Math.atan2(.5 - b.y, (b.x - .5)*asp) - Math.atan2(.5 - a.y, (a.x - .5)*asp);   // measured on screen, not in fractions of a non-square frame
     if(t > Math.PI) t -= Math.PI*2; else if(t < -Math.PI) t += Math.PI*2;
     const v = (+st.p[k] || 0) + t;
     st.p[k] = d[3] - d[2] >= Math.PI*2 - .05 ? +mouseWrap(v, d[2], d[3]).toFixed(4) : mouseSnap(d, v);   // a full turn wraps; a shorter range stops at its ends
   }
 }
 // the wheel zooms the view; an effect layer has no view of its own. Returns whether anything changed
+// a wheel step in pixels, whether the browser counts it in pixels, lines or pages
+function mouseWheelPx(deltaY, deltaMode, pageH){ return deltaMode === 1 ? deltaY*33 : deltaMode === 2 ? deltaY*pageH : deltaY; }
 function mouseWheelApply(st, deltaY){
   const sc = SCENES[st.scene]; if(!sc || sc.kind === 'fx') return false;
   const z = GLOBAL.find(d => d[0] === 'zoom'), was = +st.g.zoom || 1;
   st.g.zoom = +mouseClamp(was*Math.exp(-deltaY*.001), z[2], z[3]).toFixed(4);
   return st.g.zoom !== was;
 }
+// two fingers: r is how many times further apart they are than a moment ago; returns whether anything changed
+function mousePinchApply(st, r){
+  const sc = SCENES[st.scene]; if(!sc || sc.kind === 'fx' || !(r > 0)) return false;
+  const z = GLOBAL.find(d => d[0] === 'zoom'), was = +st.g.zoom || 1;
+  st.g.zoom = +mouseClamp(was*r, z[2], z[3]).toFixed(4);
+  return st.g.zoom !== was;
+}
 /* one press-drag-release: the sliders follow every move (refresh), and the look is saved once at the end,
-   so a drag is one undo step. A locked layer gives no gesture. */
-function mouseGesture(st, locked, save, refresh){
+   so a drag is one undo step. A locked layer gives no gesture. current() gives the look being shown: once another
+   replaces it (undo, a preset key, a sequence step), the drag stops instead of editing a look no longer on screen. */
+function mouseGesture(st, locked, save, refresh, current){
   if(locked) return null;
-  const was = JSON.stringify([st.p, st.g]);
+  const was = JSON.stringify([st.p, st.g]), live = ()=> !current || current() === st;
   return {
-    apply(fn){ fn(st); refresh(); },
-    end(){ if(JSON.stringify([st.p, st.g]) !== was) save(); },
+    apply(fn){ if(live()){ fn(st); refresh(); } },
+    end(){ if(live() && JSON.stringify([st.p, st.g]) !== was) save(); },
   };
 }

@@ -923,7 +923,7 @@ function buildLayersSection(){
     const lk = row.querySelector('[data-a="lock"]');
     lk.onclick = ()=>{ const L = LAYERS[i]; L.lock = !L.lock;
       lk.textContent = L.lock ? '🔒' : '🔓'; lk.classList.toggle('on', L.lock); lk.setAttribute('aria-pressed', L.lock ? 'true' : 'false'); lk.title = lockTitle(L);
-      row.classList.toggle('locked', L.lock); saveHashSoon(); };
+      row.classList.toggle('locked', L.lock); saveHashSoon(); syncMouse(); };   // the mouse chip and cursor say whether it can move
     // Solo: a quick click toggles it; holding it shows the layer alone until you let go
     const sb = row.querySelector('[data-a="solo"]');
     let held = null;
