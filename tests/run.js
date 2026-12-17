@@ -34,7 +34,7 @@ vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
   '\n;globalThis.R = {GLYPH_LIB, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
-const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, B} : null", ctx);
+const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
 const globalIds = new Set(R.GLOBAL.map(d => d[0]));
@@ -1361,6 +1361,34 @@ if (M) {
     if (ints) { const t = {scene: 'petalVortex', p: {[ints[0]]: ints[2]}, g: {}}; M.mouseWheelStep(t, ints[0], -100); ok(t.p[ints[0]] === ints[2] + 1, `X–Y: a whole-number slider moves at least one step per notch (${ints[0]})`); }
     ok(M.mouseWheelStep(st, 'zoom', -500) === true && st.g.zoom > 1, 'X–Y: the wheel on Zoom zooms');
   }
+  // slow drags: many one-pixel moves add up instead of rounding away
+  {
+    const pan = 'metaballs', [kx, ky] = M.mousePanPair(pan), st = {scene: pan, p: {[kx]: 0, [ky]: 0}, g: {}};
+    for (let i = 0; i < 100; i++) M.mouseDragApply(st, 'pan', {x: .5 + i/1000, y: .5}, {x: .5 + (i + 1)/1000, y: .5}, 1);
+    ok(Math.abs(st.p[kx] - .2) < .01, `a slow pan of 100 one-pixel moves goes as far as one big move (got ${st.p[kx]})`);
+    const sp = R.VIS_ORDER.find(id => M.mouseDragKind(id) === 'spin' && (M.mouseParamDef(id, M.mouseSpinParam(id))[3] - M.mouseParamDef(id, M.mouseSpinParam(id))[2]) < 6);
+    if (sp) { const k = M.mouseSpinParam(sp), t = {scene: sp, p: {[k]: 0}, g: {}}, R0 = .3;
+      for (let i = 0; i < 100; i++) { const a0 = i*.003, a1 = (i + 1)*.003; M.mouseDragApply(t, 'spin', {x: .5 + R0*Math.cos(a0), y: .5 - R0*Math.sin(a0)}, {x: .5 + R0*Math.cos(a1), y: .5 - R0*Math.sin(a1)}, 1); }
+      ok(Math.abs(t.p[k] - .3) < .02, `a slow turn adds up on a short-range angle too (${sp}, got ${t.p[k]})`); }
+  }
+  // modifier keys: Shift is fine control, Alt plays the other mode for that press
+  {
+    ok(M.MOUSE_FINE === .2, 'Shift moves things at a fifth of the speed');
+    ok(M.mouseModeFor('drag', true) === 'xy' && M.mouseModeFor('xy', true) === 'drag' && M.mouseModeFor('drag', false) === 'drag' && M.mouseModeFor('off', true) === 'off', 'Alt swaps Drag and X–Y for one press, and Off stays off');
+    const a = {scene: 'petalVortex', p: {}, g: {azim: 0, elev: 0}}, b = {scene: 'petalVortex', p: {}, g: {azim: 0, elev: 0}};
+    M.mouseDragApply(a, 'orbit', {x: .5, y: .5}, {x: .6, y: .6});
+    M.mouseDragApply(b, 'orbit', {x: .5, y: .5}, {x: .6, y: .6}, 1, M.MOUSE_FINE);
+    ok(Math.abs(b.g.azim - a.g.azim*.2) < 1e-3 && Math.abs(b.g.elev - a.g.elev*.2) < 1e-3, 'Shift-drag orbits a fifth as far');
+    const sp = R.VIS_ORDER.find(id => M.mouseDragKind(id) === 'spin' && (M.mouseParamDef(id, M.mouseSpinParam(id))[3] - M.mouseParamDef(id, M.mouseSpinParam(id))[2]) >= 6), k = M.mouseSpinParam(sp);
+    const s1 = {scene: sp, p: {[k]: 0}, g: {}}, s2 = {scene: sp, p: {[k]: 0}, g: {}};
+    M.mouseDragApply(s1, 'spin', {x: .9, y: .5}, {x: .5, y: .1}); M.mouseDragApply(s2, 'spin', {x: .9, y: .5}, {x: .5, y: .1}, 1, .2);
+    ok(Math.abs(s2.p[k] - s1.p[k]*.2) < .01, 'Shift-drag turns a fifth as far');
+    const st = {scene: 'petalVortex', p: {spacing: .5, petalLen: .5}, g: {}}, ds = M.mouseParamDef('petalVortex', 'spacing'), dl = M.mouseParamDef('petalVortex', 'petalLen');
+    M.mouseXYNudge(st, ['spacing', 'petalLen'], .1, -.1, .2);
+    ok(Math.abs(st.p.spacing - (.5 + .1*.2*(ds[3] - ds[2]))) <= ds[4] && Math.abs(st.p.petalLen - (.5 + .1*.2*(dl[3] - dl[2]))) <= dl[4], 'Shift in X–Y nudges both sliders from where they are (up raises Y)');
+    for (let i = 0; i < 100; i++) M.mouseXYNudge(st, ['spacing', 'petalLen'], 1, 1, .2);
+    ok(st.p.spacing === ds[3] && st.p.petalLen === dl[2], 'a nudge stops at the ends of the ranges');
+  }
   // review fixes
   {
     const sp = R.VIS_ORDER.find(id => M.mouseDragKind(id) === 'spin' && (M.mouseParamDef(id, M.mouseSpinParam(id))[3] - M.mouseParamDef(id, M.mouseSpinParam(id))[2]) >= 6);
@@ -1420,6 +1448,10 @@ if (M) {
     ok(/e\.key==='d'\|\|e\.key==='D'\)\s*setMouseMode\(mouseNextMode\(SETTINGS\.mouseMode\)\)/.test(ks) && /K\('D'\), 'Mouse over the image/.test(ks), 'mouse: D switches the mouse mode, and the shortcut list says so'); }
   ok(/SETTINGS\.mouseWheel\b/.test(mf) && /id="mouseW"/.test(mf) && /target = xy \? mouseWheelTarget\(st\.scene, SETTINGS\.mouseWheel\) : 'zoom'/.test(mf) && /mouseWheelStep\(st, target, /.test(mf), 'mouse: in X–Y the wheel plays the Wheel menu\'s choice, kept per visualizer in settings');
   ok(/mouseFlash\(/.test(mf), 'mouse: the wheel shows what it changed');
+  ok(/mouseModeFor\(SETTINGS\.mouseMode, e\.altKey\)/.test(mf) && /e\.shiftKey \? MOUSE_FINE : 1/.test(mf), 'mouse: Alt and Shift are read from the pointer events');
+  ok(/e\.ctrlKey/.test(mf.slice(mf.indexOf("addEventListener('wheel'"))) && /e\.deltaY \|\| e\.deltaX/.test(mf), 'mouse: Ctrl-wheel (and a trackpad pinch) zooms, and Shift-wheel\'s sideways scroll still counts');
+  { const ks = fs.readFileSync(path.join(__dirname, '../src/js/17-keys.js'), 'utf8');
+    ok(/Fine control/.test(ks) && /the other mouse mode/.test(ks), 'mouse: the shortcut list explains Shift and Alt'); }
   ok(/menu\('mouseX'/.test(mf) && /menu\('mouseY'/.test(mf) && /<select id="\$\{id\}">/.test(mf), 'mouse: X and Y parameter menus');
 }
 

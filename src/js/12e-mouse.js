@@ -10,7 +10,7 @@ if(!SETTINGS.mouseXY || typeof SETTINGS.mouseXY !== 'object' || Array.isArray(SE
 if(!SETTINGS.mouseWheel || typeof SETTINGS.mouseWheel !== 'object' || Array.isArray(SETTINGS.mouseWheel)) SETTINGS.mouseWheel = {};   // X–Y: what the wheel plays, per visualizer
 if(typeof SETTINGS.mouseHold !== 'boolean') SETTINGS.mouseHold = true;   // X–Y plays only while pressed, so reaching for the panel doesn't change the look
 
-let mouseG = null, mouseAt = null;   // the press being dragged, and where the pointer was (fractions of the frame)
+let mouseG = null, mouseAt = null, mouseGMode = null;   // the press being dragged, where the pointer was (fractions of the frame), and its mode (Alt swaps Drag and X–Y)
 const mouseTouches = new Map();   // the pointers down in this press (id → client position), for a two-finger pinch
 let mousePinch = 0;   // while two fingers are down in Drag mode: how far apart they were (px)
 const mouseSpread = ()=> { const [a, b] = [...mouseTouches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -52,10 +52,10 @@ function syncMouse(){
 }
 function mouseCursor(){
   if(!mouseOn() || mouseLocked()) return '';
-  return SETTINGS.mouseMode === 'xy' ? 'crosshair' : mouseG ? 'grabbing' : 'grab';
+  return (mouseGMode || SETTINGS.mouseMode) === 'xy' ? 'crosshair' : mouseG ? 'grabbing' : 'grab';
 }
 function mouseShowCross(f){
-  const st = mouseSt(); if(!st || SETTINGS.mouseMode !== 'xy'){ mouseCross.hidden = true; return; }
+  const st = mouseSt(); if(!st || (mouseGMode || SETTINGS.mouseMode) !== 'xy'){ mouseCross.hidden = true; return; }
   const pair = mouseXYPair(st.scene, SETTINGS.mouseXY), r = canvas.getBoundingClientRect(), s = canvas.parentNode.getBoundingClientRect();
   const cx = Math.min(1, Math.max(0, f.x)), cy = Math.min(1, Math.max(0, f.y));
   Object.assign(mouseCross.style, {left: (r.left - s.left) + 'px', top: (r.top - s.top) + 'px', width: r.width + 'px', height: r.height + 'px'});
@@ -67,15 +67,20 @@ function mouseShowCross(f){
   mouseCross.hidden = false;
 }
 const mouseRefresh = ()=> { refreshSliders(); requestDraw(); if(NOTE_REFRESH) NOTE_REFRESH(); };
-function mouseApplyAt(st, f){
-  if(SETTINGS.mouseMode === 'xy') mouseXYApply(st, mouseXYPair(st.scene, SETTINGS.mouseXY), f.x, f.y);
-  else if(mouseAt) mouseDragApply(st, mouseDragKind(st.scene), mouseAt, f, canvas.width/(canvas.height || 1));
+// k: 1, or MOUSE_FINE with Shift (Drag moves a fifth as far; X–Y nudges from where the sliders are instead of jumping)
+function mouseApplyAt(st, f, k){
+  const mode = mouseGMode || SETTINGS.mouseMode;
+  if(mode === 'xy'){
+    const pair = mouseXYPair(st.scene, SETTINGS.mouseXY);
+    if(k !== 1){ if(mouseAt) mouseXYNudge(st, pair, f.x - mouseAt.x, f.y - mouseAt.y, k); }
+    else mouseXYApply(st, pair, f.x, f.y);
+  } else if(mouseAt) mouseDragApply(st, mouseDragKind(st.scene), mouseAt, f, canvas.width/(canvas.height || 1), k);
 }
 function setMouseMode(m){ SETTINGS.mouseMode = m; saveSettings(); buildPanel(); syncMouse(); }
 canvas.addEventListener('pointerdown', e=>{
   if(e.button !== 0 || !mouseOn() || e.defaultPrevented) return;
   if(mouseG){   // a second finger joins the press: in Drag mode two fingers pinch to zoom
-    if(e.pointerType !== 'touch' || SETTINGS.mouseMode !== 'drag' || mouseTouches.size !== 1) return;
+    if(e.pointerType !== 'touch' || mouseGMode !== 'drag' || mouseTouches.size !== 1) return;
     e.preventDefault(); canvas.setPointerCapture(e.pointerId);
     mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY}); mousePinch = mouseSpread() || 1; mouseAt = null;
     return;
@@ -85,8 +90,9 @@ canvas.addEventListener('pointerdown', e=>{
   mouseG = mouseGesture(st, mouseLocked(), saveHash, mouseRefresh, mouseSt);   // saveHash: the link, undo (one step) and the clip on screen
   if(!mouseG){ syncMouse(); return; }
   e.preventDefault(); canvas.setPointerCapture(e.pointerId); cancelMorph();
+  mouseGMode = mouseModeFor(SETTINGS.mouseMode, e.altKey);
   mouseAt = mouseFrac(e); mouseTouches.clear(); mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY}); mousePinch = 0;
-  if(SETTINGS.mouseMode === 'xy'){ const f = mouseAt; mouseG.apply(s => mouseApplyAt(s, f)); mouseShowCross(f); }
+  if(mouseGMode === 'xy'){ const f = mouseAt; if(!e.shiftKey) mouseG.apply(s => mouseApplyAt(s, f, 1)); mouseShowCross(f); }   // Shift: nudge from here, don't jump
   canvas.style.cursor = mouseCursor();
 });
 canvas.addEventListener('pointermove', e=>{
@@ -96,20 +102,21 @@ canvas.addEventListener('pointermove', e=>{
     if(!mouseTouches.has(e.pointerId)) return;   // a pointer that isn't part of this press
     mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY});
     if(mousePinch){ const d = mouseSpread(); if(d > 0){ const r = d/mousePinch; mousePinch = d; mouseG.apply(s => mousePinchApply(s, r)); } return; }
-    mouseG.apply(s => mouseApplyAt(s, f)); mouseAt = f;
-    if(SETTINGS.mouseMode === 'xy') mouseShowCross(f);
+    const k = e.shiftKey ? MOUSE_FINE : 1;
+    mouseG.apply(s => mouseApplyAt(s, f, k)); mouseAt = f;
+    if(mouseGMode === 'xy') mouseShowCross(f);
     return;
   }
   if(!flyerDrag && !flyerPartAt(e)) canvas.style.cursor = mouseCursor();
   // X–Y on hover, when press-to-play is off: saved after a pause, like a slider
   if(SETTINGS.mouseMode === 'xy' && !SETTINGS.mouseHold && !flyerDrag && !flyerPartAt(e) && !mouseLocked() && e.pointerType === 'mouse'){
     const st = mouseSt(); if(!st) return;
-    cancelMorph(); mouseApplyAt(st, f); mouseRefresh(); mouseShowCross(f); saveHashSoon();
+    cancelMorph(); mouseApplyAt(st, f, 1); mouseRefresh(); mouseShowCross(f); saveHashSoon();
   }
 });
 function mouseEnd(){
   if(!mouseG) return;
-  const g = mouseG; mouseG = null; mouseAt = null; mouseTouches.clear(); mousePinch = 0; g.end();   // the whole press, pinch and all, is one undo step
+  const g = mouseG; mouseG = null; mouseAt = null; mouseGMode = null; mouseTouches.clear(); mousePinch = 0; g.end();   // the whole press, pinch and all, is one undo step
   if(SETTINGS.mouseHold) mouseCross.hidden = true;
   canvas.style.cursor = mouseCursor();
 }
@@ -134,15 +141,20 @@ function mouseFlash(st, target){   // the chip shows what the wheel changed for 
 canvas.addEventListener('wheel', e=>{
   if(!mouseOn() || mouseLocked()) return;
   const st = mouseSt(); if(!st) return;
-  const xy = SETTINGS.mouseMode === 'xy', target = xy ? mouseWheelTarget(st.scene, SETTINGS.mouseWheel) : 'zoom';
+  // Ctrl-wheel zooms in either mode (a trackpad pinch arrives as one), Alt uses the other mode's wheel, Shift is fine
+  const zoomKey = e.ctrlKey, xy = mouseModeFor(SETTINGS.mouseMode, e.altKey) === 'xy' && !zoomKey;
+  const target = xy ? mouseWheelTarget(st.scene, SETTINGS.mouseWheel) : 'zoom';
   if(!target || (target === 'zoom' && SCENES[st.scene].kind === 'fx')) return;
   e.preventDefault();
   cancelMorph();
-  if(mouseWheelStep(st, target, mouseWheelPx(e.deltaY, e.deltaMode, canvas.getBoundingClientRect().height || 800))){ mouseRefresh(); saveHashSoon(); mouseFlash(st, target); }
+  const pinch = zoomKey && Math.abs(e.deltaY) < 50 ? 10 : 1;   // a trackpad pinch sends small steps
+  const px = mouseWheelPx(e.deltaY || e.deltaX, e.deltaMode, canvas.getBoundingClientRect().height || 800)*(e.shiftKey ? MOUSE_FINE : 1)*pinch;   // Shift-wheel may scroll sideways
+  if(mouseWheelStep(st, target, px)){ mouseRefresh(); saveHashSoon(); mouseFlash(st, target); }
 }, {passive: false});
 window.addEventListener('resize', ()=>{ if(!mouseChip.hidden) mousePlace(mouseChip, 0, 0); });
 
 /* Look tab: Mouse over the image */
+const MOUSE_KEYS_HINT = 'Hold <b>Shift</b> for fine control, <b>Alt/⌥</b> to use the other mode for that drag or scroll, and <b>Ctrl</b> while scrolling (or pinch a trackpad) to zoom.';
 function buildMouseSection(){
   const s = section('Mouse over the image', false), st = mouseSt(), scene = st && st.scene;
   const modes = [['off', 'Off'], ['drag', 'Drag'], ['xy', 'X–Y']];
@@ -160,6 +172,7 @@ function buildMouseSection(){
       spin: sp ? `Drag round the middle to turn it (<b>${lbl(sp)}</b>).` : '',
       none: 'This one has nothing to drag.'}[k];
     hint(what + (SCENES[scene].kind === 'fx' ? '' : ' The wheel (or two fingers) zooms.') + ' Each drag is one step to undo. <b>D</b> switches the mode.');
+    hint(MOUSE_KEYS_HINT);
     return;
   }
   const pair = mouseXYPair(scene, SETTINGS.mouseXY), opts = SCENES[scene].params.filter(mouseSlider);
@@ -180,6 +193,7 @@ function buildMouseSection(){
   body.querySelector('#mouseHold').onchange = e=>{ SETTINGS.mouseHold = e.target.checked; saveSettings(); buildPanel(); };
   const custom = Array.isArray(SETTINGS.mouseXY[scene]);
   hint(`${SETTINGS.mouseHold ? 'Press and move' : 'Move'} over the image to play these two sliders, and scroll to play the wheel's. Each visualizer remembers its own pair${custom ? ' · <a href="#" class="mouseReset">back to the default pair</a>' : ''}.`);
+  hint(MOUSE_KEYS_HINT);
   const rs = body.querySelector('.mouseReset');
   if(rs) rs.onclick = e=>{ e.preventDefault(); delete SETTINGS.mouseXY[scene]; saveSettings(); buildPanel(); syncMouse(); };
 }

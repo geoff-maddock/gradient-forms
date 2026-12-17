@@ -6,6 +6,8 @@
    right and Y bottom to top.
    ========================================================================== */
 const MOUSE_MODES = ['off', 'drag', 'xy'];
+const MOUSE_FINE = .2;   // Shift: fine control, a fifth of the speed
+const mouseModeFor = (mode, alt) => alt && mode !== 'off' ? (mode === 'drag' ? 'xy' : 'drag') : mode;   // Alt: the other mode for one press
 const mouseNextMode = m => MOUSE_MODES[(MOUSE_MODES.indexOf(m) + 1) % MOUSE_MODES.length];   // the D key
 /* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'none', xy: [x, y]}.
    A visualizer not listed here: 3D forms orbit, a centre pair pans, an angle spins, otherwise nothing; X–Y uses the
@@ -62,6 +64,8 @@ function mouseSnap(d, v){
   const s = lo + Math.round((v - lo)/step)*step;
   return mouseClamp(+s.toFixed(6), lo, hi);
 }
+// a relative change: clamped, but not rounded to the slider's step, so many small moves add up (whole numbers still round)
+function mouseNudgeTo(d, v){ v = mouseClamp(v, d[2], d[3]); return d[6] === I ? mouseClamp(Math.round(v), Math.ceil(d[2]), Math.floor(d[3])) : +v.toFixed(5); }
 // f: 0 at the left/bottom edge, 1 at the right/top edge; outside the canvas stays at the ends
 function mouseValue(d, f){ return mouseSnap(d, d[2] + mouseClamp(f, 0, 1)*(d[3] - d[2])); }
 // fx, fy: the pointer's place on the frame, 0..1, y down
@@ -70,10 +74,17 @@ function mouseXYApply(st, pair, fx, fy){
   if(dx) st.p[pair[0]] = mouseValue(dx, fx);
   if(dy) st.p[pair[1]] = mouseValue(dy, 1 - fy);
 }
+// Shift in X–Y: move both sliders from where they are by the pointer's movement (dx, dy: fractions of the frame), k as fast
+function mouseXYNudge(st, pair, dx, dy, k){
+  const ex = mouseParamDef(st.scene, pair[0]), ey = mouseParamDef(st.scene, pair[1]);
+  if(ex) st.p[pair[0]] = mouseNudgeTo(ex, (+st.p[pair[0]] || 0) + dx*k*(ex[3] - ex[2]));
+  if(ey) st.p[pair[1]] = mouseNudgeTo(ey, (+st.p[pair[1]] || 0) - dy*k*(ey[3] - ey[2]));
+}
 const mouseWrap = (v, lo, hi) => { const w = hi - lo; return lo + ((v - lo)%w + w)%w; };
 // a, b: the pointer before and after, as fractions of the frame (y down); asp: the frame's width over its height
-function mouseDragApply(st, kind, a, b, asp = 1){
-  const dx = b.x - a.x, dy = b.y - a.y;
+// fine: 1, or MOUSE_FINE with Shift
+function mouseDragApply(st, kind, a, b, asp = 1, fine = 1){
+  const dx = (b.x - a.x)*fine, dy = (b.y - a.y)*fine;
   if(kind === 'orbit'){
     const az = GLOBAL.find(d => d[0] === 'azim'), el = GLOBAL.find(d => d[0] === 'elev');
     st.g.azim = +mouseWrap((+st.g.azim || 0) - dx*Math.PI, az[2], az[3]).toFixed(4);   // across the whole frame: half a turn; drag right and the front turns right
@@ -82,15 +93,15 @@ function mouseDragApply(st, kind, a, b, asp = 1){
     const pr = mousePanPair(st.scene); if(!pr) return;
     const [kx, ky] = pr, ex = mouseParamDef(st.scene, kx), ey = mouseParamDef(st.scene, ky);
     // the shaders' frame is 2 units tall and 2×asp wide, so the centre follows the pointer one to one
-    st.p[kx] = mouseSnap(ex, (+st.p[kx] || 0) + dx*2*(MOUSE_HALF_WIDTHS.has(kx) ? 1 : asp));
-    st.p[ky] = mouseSnap(ey, (+st.p[ky] || 0) - dy*2);
+    st.p[kx] = mouseNudgeTo(ex, (+st.p[kx] || 0) + dx*2*(MOUSE_HALF_WIDTHS.has(kx) ? 1 : asp));
+    st.p[ky] = mouseNudgeTo(ey, (+st.p[ky] || 0) - dy*2);
   } else if(kind === 'spin'){
     const k = mouseSpinParam(st.scene); if(!k) return;
     const d = mouseParamDef(st.scene, k);
     let t = Math.atan2(.5 - b.y, (b.x - .5)*asp) - Math.atan2(.5 - a.y, (a.x - .5)*asp);   // measured on screen, not in fractions of a non-square frame
     if(t > Math.PI) t -= Math.PI*2; else if(t < -Math.PI) t += Math.PI*2;
-    const v = (+st.p[k] || 0) + t;
-    st.p[k] = d[3] - d[2] >= Math.PI*2 - .05 ? +mouseWrap(v, d[2], d[3]).toFixed(4) : mouseSnap(d, v);   // a full turn wraps; a shorter range stops at its ends
+    const v = (+st.p[k] || 0) + t*fine;
+    st.p[k] = d[3] - d[2] >= Math.PI*2 - .05 ? +mouseWrap(v, d[2], d[3]).toFixed(5) : mouseNudgeTo(d, v);   // a full turn wraps; a shorter range stops at its ends
   }
 }
 // the wheel zooms the view; an effect layer has no view of its own. Returns whether anything changed
