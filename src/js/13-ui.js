@@ -706,6 +706,8 @@ function buildPresetList(){
     const li = document.createElement('li'), on = !!S && S.scene===sc, n = names.length, pi = Math.max(0, m.preset);
     const sub = m.preset >= 0 ? '\u21b3 ' + esc(names[m.preset]) : `${n} presets`;   // a search that matched a preset opens it
     li.dataset.sc = sc;
+    li.draggable = true;   // onto a timeline lane (14d-timeline.js)
+    li.ondragstart = e => { e.dataTransfer.setData('text/x-gf-vis', sc + ':' + pi); e.dataTransfer.effectAllowed = 'copy'; };
     li.innerHTML = `<span class="thumb"${thumbStyle(sc)}></span><span class="nm"><span>${esc(SCENES[sc].name)}</span><small>${sub}</small></span>`;
     li.title = `${SCENES[sc].name} \u00b7 ${SCENES[sc].kind === '3d' ? '3D' : '2D'} \u00b7 ${n} presets`;
     li.classList.toggle('on', on);

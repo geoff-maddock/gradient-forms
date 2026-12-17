@@ -801,9 +801,9 @@ function layerAddMatches(q){
   }
   return out;
 }
-// the search box: focus it to list everything, type to filter, ↑/↓ to move, Enter or a click adds the
-// highlighted match as a new layer on top, Esc clears (then leaves)
-function layerAddSearch(box, ul){
+// the search box: focus it to list everything, type to filter, ↑/↓ to move, Enter or a click picks the
+// highlighted match (by default adding it as a new layer on top; the timeline's lane picker passes its own), Esc clears (then leaves)
+function layerAddSearch(box, ul, onPick = (vis, preset) => addLayer(vis, preset)){
   let hits = [], hi = 0;
   const show = on => { ul.hidden = !on; box.setAttribute('aria-expanded', on ? 'true' : 'false'); if(!on) box.removeAttribute('aria-activedescendant'); };
   const mark = () => ul.querySelectorAll('li[data-k]').forEach(li => { const on = +li.dataset.k === hi; li.classList.toggle('hi', on); li.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -817,7 +817,7 @@ function layerAddSearch(box, ul){
       li.id = 'lyAddO' + k; li.dataset.k = k; li.setAttribute('role', 'option');
       li.innerHTML = `<span>${esc(SCENES[h.vis].name)}</span>${h.presetName ? `<small>${esc(h.presetName)}</small>` : ''}`;
       li.onpointerdown = e => e.preventDefault();   // keep the focus in the box
-      li.onclick = () => addLayer(h.vis, h.preset);
+      li.onclick = () => onPick(h.vis, h.preset);
       ul.appendChild(li);
     });
     if(!hits.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No visualizer or preset matches.'; ul.appendChild(li); }
@@ -828,7 +828,7 @@ function layerAddSearch(box, ul){
   box.onblur = () => show(false);
   box.onkeydown = e => {
     if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); if(ul.hidden) render(); else if(hits.length){ hi = (hi + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; mark(); } }
-    else if(e.key === 'Enter'){ e.preventDefault(); const h = hits[hi]; if(!ul.hidden && h) addLayer(h.vis, h.preset); }
+    else if(e.key === 'Enter'){ e.preventDefault(); const h = hits[hi]; if(!ul.hidden && h) onPick(h.vis, h.preset); }
     else if(e.key === 'Escape'){ e.preventDefault(); if(box.value){ box.value = ''; render(); } else { show(false); box.blur(); } }
   };
 }

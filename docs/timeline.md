@@ -1,0 +1,74 @@
+# The timeline
+
+The timeline lays looks out in four lanes, like a video editor, so you can build a set that changes over time and export it as a video. Open it with the **Timeline** button under the picture. The **?** button in the timeline's header shows this same guide inside the app.
+
+## Lanes stack like layers
+
+The timeline has four lanes, V1 at the bottom to V4 at the top. At any moment, every lane with a clip under the playhead is part of the picture, stacked like layers.
+
+- The lowest lane playing is the base. It draws as itself.
+- Every lane above it is laid over the picture below with that lane's blend mode, chosen from the menu beside the lane's name. Upper lanes start on **Screen**, the same as Add a layer.
+- **Normal** covers whatever is below. Screen, Add, Lighten and the others mix with it. An effect clip changes the lanes under it.
+- Each clip is a whole look, so a clip with its own layers keeps its own blends inside it.
+- Where nothing plays, the picture is black.
+
+## Working in a lane
+
+Click a lane's name (**V1**…**V4**) to work in that lane. Its row lights up and the header says **Working in V3**. **+ Add current look** then puts clips in that lane, at the playhead.
+
+Click the lane's name again, click ✕ in the header, or press `Esc` to go back to the whole timeline. Add then uses the lowest lane with room again.
+
+## Adding clips
+
+- **+ Add current look** adds the look on screen at the playhead, two of its loops long. It goes in the lane you're working in, or else the lowest lane with room.
+- Each lane's **+** button opens a picker for that lane. Choose **Current look**, or search for any visualizer or preset and pick it.
+- Drag a visualizer from the list on the left onto a lane. It lands where you drop it, snapped to nearby edges and the playhead (hold `Alt` to place it freely).
+- A clip added over another one in the same lane transitions from it. One added in a different lane stacks on it.
+
+## Arranging clips
+
+- Drag a clip to move it, and drag it up or down to change its lane.
+- Drag either end of a clip to trim it. Trimming the start keeps the picture where it was.
+- **Split** cuts the selected clip at the playhead. **Duplicate** copies it after itself. **Delete** (or `Delete`) removes it.
+- **Snap** pulls clips to other clips' edges, the playhead and loop ends. Hold `Alt` while dragging to turn it off for that drag.
+- Zoom with **−** and **+**, or `Ctrl/⌘` and the mouse wheel over the lanes. The timeline holds up to 60 clips and an hour.
+
+## Transitions
+
+Two clips in the same lane hand over where they overlap. The one that starts later comes in using its transition: Crossfade, Wipe, Luma fade, Iris, Dip to black, or Cut.
+
+- The overlap shows as a diagonal ramp with the transition's name on it. Click the name to change the transition.
+- Or select the incoming clip and use **Comes in with** in the header. That menu is greyed out when the clip doesn't overlap anything in its lane.
+- The transition lasts as long as the overlap. Drag either clip's edge to make it longer or shorter.
+- Clips in different lanes never transition: they stack (see the first section).
+- On lanes above the lowest one playing, transitions play as a crossfade for now; the kind you pick shows where that lane is the base.
+
+## Loop lines
+
+The thin dashed lines inside a clip mark where its look loops round, once per Loop length. They are only a guide and can't be edited. Trimming a clip's end snaps to them, so you can end a clip on a whole loop.
+
+## Keyframes
+
+A clip can change its opacity, scale or palette phase over time.
+
+- Select the clip and press **Edit timing & keys…** to set its start, length and offset, and to add keys. Each key has a time from the clip's start, a value and a curve (Linear, Smooth or Hold) that leads to the next key.
+- Keys show as small diamonds along the bottom of the clip. Click a diamond to open the editor on that key.
+
+## Playing and editing
+
+- Press ▶ to play from the playhead, or click the ruler or an empty part of a lane to move the playhead. The timeline goes on screen and loops at its end.
+- ■ stops the timeline and puts back the look you had before.
+- While the timeline is on screen, changes you make to the look go into the base clip on screen.
+- Click a clip to show it on its own, paused, and open the Look tab to tweak it. Playing or moving the playhead shows the whole stack again.
+
+## Exporting
+
+Play the timeline or move its playhead, then press Export: the timeline is selected for you. You can also choose **Timeline** in the Export dialog yourself. The export covers the whole timeline, black gaps included, with the same stacking, blends and transitions you see when it plays. Loop repeats don't apply to a timeline export.
+
+## Keyboard
+
+- `Esc`: leave the lane you're working in, then deselect the clip.
+- `Delete` or `Backspace`: remove the selected clip.
+- `Alt` while dragging a clip or a visualizer: place it without snapping.
+- `Ctrl/⌘` + mouse wheel over the lanes: zoom.
+- `?` (outside the timeline): every other keyboard shortcut.
