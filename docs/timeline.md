@@ -41,6 +41,7 @@ Two clips in the same lane hand over where they overlap. The one that starts lat
 - Or select the incoming clip and use **Comes in with** in the header. That menu is greyed out when the clip doesn't overlap anything in its lane.
 - The transition lasts as long as the overlap. Drag either clip's edge to make it longer or shorter.
 - Clips in different lanes never transition: they stack (see the first section).
+- On lanes above the lowest one playing, transitions play as a crossfade for now; the kind you pick shows where that lane is the base.
 
 ## Loop lines
 

@@ -37,7 +37,7 @@ window.addEventListener('keydown', e=>{
   if(e.key === 'Escape' && headPop){ setHeadPop(null, true); return; }
   if(e.key === 'Escape' && overviewOn){ setOverview(false); return; }
   if(e.key === 'Escape' && liveOn){ setLive(false); return; }
-  if(e.key === 'Escape' && typeof tlLane !== 'undefined' && tlLane !== null){ tlFocusLane(null); return; }
+  if(e.key === 'Escape' && typeof tlLane !== 'undefined' && tlLane !== null){ tlFocusLane(null); if(document.activeElement === document.body) tlDock?.focus({preventScroll: true}); return; }
   if(e.ctrlKey || e.metaKey){
     const k = e.key.toLowerCase();
     if(k === 'z'){ e.preventDefault(); histGo(e.shiftKey ? 1 : -1); }

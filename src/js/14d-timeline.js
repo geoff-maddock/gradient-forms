@@ -11,7 +11,8 @@
    transition (09b-crossfade.js) across the overlap: one that comes in during
    another fades in, one that ends over a later clip fades out to it, and one that
    sits wholly inside another comes in over its first half and goes back out over
-   its second. Clips on different lanes never hand over: they stack.
+   its second. Clips on different lanes never hand over: they stack. On a lane laid over another one (not the
+   base), a hand-over plays as a crossfade of opacities whatever its kind.
    Each clip is drawn at its own loop phase; splitting or trimming its start keeps
    the picture in place (off: seconds into its loop at its start). A gap is black.
    The timeline shows on screen once you play it or move the playhead; while it
@@ -288,9 +289,9 @@ function timelinePlan(fps, speed){
   return {timeline:true, total, seconds:total/fps, scenes, phaseAt(i){ this.index = i; return sample(i); },
     sampleAt(offset){
       const i = this.index, t = (i + offset)*speed/fps;
-      // Keep hard cuts sharp even with a wide shutter.
-      const a = tlAt(t), b = tlAt(i*speed/fps);
-      return sample(a.inc === b.inc ? i + offset : i);
+      // Keep hard cuts sharp even with a wide shutter: on any lane, not just the base
+      const t0 = i*speed/fps, same = Array.from({length: TL_TRACKS}, (_, k) => k).every(k => tlLaneAt(k, t).inc === tlLaneAt(k, t0).inc);
+      return sample(same ? i + offset : i);
     }};
 }
 // a change to the look while the timeline is on screen goes into the clip on screen (called whenever the look is saved)
@@ -433,7 +434,7 @@ function tlRender(){
       const L = stepLoopSec(c)*pps, first = ((tlLoopMarks(c, c.start, c.end + stepLoopSec(c))[0] || c.start) - c.start)*pps;
       return `<div class="tlBlk${c === sel ? ' sel' : ''}${on && tlPlay.cur === c ? ' on' : ''}" data-i="${i}" style="left:${c.start*pps}px;width:${Math.max(4, (c.end - c.start)*pps)}px" title="${esc(c.name)} · ${tlFmt(c.start)}–${tlFmt(c.end)} · thin dashed lines: where its loop repeats (every ${tlFmt(stepLoopSec(c))})${c.keys?.length ? ' · diamonds: its keyframes (click one to edit)' : ''}">
         <span class="tlBlkTh"${c.still ? ` style="background-image:url(${c.still})"` : ''}></span><span class="tlBlkN">${esc(c.name)}</span>
-        <span class="tlLoops" style="background-size:${L}px 100%;background-position:${first}px 0"></span>${(c.keys || []).map((k, j) => `<i class="tlKey" data-k="${j}" style="left:${(k.t - c.off)*pps}px" title="${TL_KEY_NAMES[k.key]} ${k.v} at ${tlFmt(Math.max(0, k.t - c.off))} into the clip: click to edit"></i>`).join('')}<i class="tlH l"></i><i class="tlH r"></i></div>`;
+        <span class="tlLoops" style="background-size:${L}px 100%;background-position:${first}px 0"></span>${(c.keys || []).map((k, j) => `<i class="tlKey" data-k="${j}" style="left:${tlClamp((k.t - c.off)*pps, 4, Math.max(4, (c.end - c.start)*pps - 4))}px" title="${TL_KEY_NAMES[k.key]} ${k.v} at ${tlFmt(Math.max(0, k.t - c.off))} into the clip: click to edit"></i>`).join('')}<i class="tlH l"></i><i class="tlH r"></i></div>`;
     }).join('');
     const zs = zones.filter(z => z.inc.track === track).map(z => `<span class="tlZone" style="left:${z.s*pps}px;width:${(z.e - z.s)*pps}px" title="Transition: ${esc(xfLabel(z.inc.trans))} from ${esc(z.out.name)} to ${esc(z.inc.name)}, ${tlFmt(z.s)}–${tlFmt(z.e)}">${(z.e - z.s)*pps >= 48 ? `<button class="tlZoneB" data-i="${TL.clips.indexOf(z.inc)}" aria-label="${esc(xfLabel(z.inc.trans))} from ${esc(z.out.name)} to ${esc(z.inc.name)}, ${tlFmt(z.e - z.s)}. Click to change">${esc(xfLabel(z.inc.trans))}</button>` : ''}</span>`).join('');
     return `<div class="tlLane${TL.lanes[track] ? ' bl' : ''}${track === tlLane ? ' cur' : ''}" data-track="${track}">${blocks}${zs}</div>`;
@@ -498,9 +499,11 @@ function tlPickOpen(track, anchor){
     <button class="tlPickCur" ${TL.clips.length >= TL_MAX ? 'disabled' : ''}>Current look</button>
     <input type="search" class="pfilter" placeholder="Search visualizers and presets…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tlPickList" aria-label="Search visualizers and presets to add to V${track + 1}">
     <ul id="tlPickList" role="listbox" aria-label="Visualizers to add" hidden></ul>`, at);
-  const done = () => { tlPickClose(); if(tlPlay) tlShow(tlHead); tlRender(); };
+  const done = () => { tlPickClose(); if(tlPlay) tlShow(tlHead); tlRender(); tlDock.focus({preventScroll: true}); };
   const box = pop.querySelector('input'), ul = pop.querySelector('ul');
-  pop.querySelector('.tlPickCur').onclick = () => { tlHead = t0; tlAdd(track); done(); };
+  const cur = pop.querySelector('.tlPickCur');
+  cur.onpointerdown = e => e.preventDefault();   // keep the focus in the picker (Safari doesn't focus a clicked button, so it would close first)
+  cur.onclick = () => { tlHead = t0; tlAdd(track); done(); };
   layerAddSearch(box, ul, (vis, p) => { tlAddVis(vis, p, track, t0); done(); });
   box.focus();
 }
@@ -511,7 +514,7 @@ function tlZonePop(c, anchor){
   tlSel = c; tlRender();
   const pop = tlPopup('Transition', `<div class="tlPickHd">How <b>${esc(c.name)}</b> comes in over <b>${esc(z.out.name)}</b></div>
     <select aria-label="Transition">${tlTransOpts(c)}</select>
-    <p class="tlPickNote">Length = the overlap (${tlFmt(z.e - z.s)}). Drag either clip's edge to change it.</p>`, at);
+    <p class="tlPickNote">Length = the overlap (${tlFmt(z.e - z.s)}). Drag either clip's edge to change it.</p>${c.track ? '<p class="tlPickNote">Where a lane below is playing too, this lane\'s transitions play as a crossfade.</p>' : ''}`, at);
   const sel = pop.querySelector('select');
   sel.onchange = () => { c.trans = sel.value; saveTl(); if(tlPlay) tlShow(tlHead); tlRender(); };
   sel.focus();
@@ -574,7 +577,7 @@ function tlPointerDown(e){
 }
 if(tlDock){
   tlDock.onkeydown = e=>{
-    if(e.key === 'Escape' && !e.target.matches('input, select')){ e.preventDefault(); if(tlLane !== null) tlFocusLane(null); else if(tlSel){ tlSel = null; tlRender(); } else return; e.stopPropagation(); return; }
+    if(e.key === 'Escape' && !e.target.matches('input, select')){ e.preventDefault(); if(tlLane !== null){ tlFocusLane(null); tlDock.focus({preventScroll: true}); } else if(tlSel){ tlSel = null; tlRender(); } else return; e.stopPropagation(); return; }
     if((e.key === 'Delete' || e.key === 'Backspace') && tlSel && !e.target.matches('input, select')){ e.preventDefault(); e.stopPropagation(); tlDelSel(); }
   };
   tlBtn.onclick = ()=>tlOpen(tlDock.hidden);
