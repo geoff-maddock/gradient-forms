@@ -507,3 +507,14 @@ body.blackout #guides,body.blackout #reference,body.blackout #ov{visibility:hidd
 .proofs canvas{display:block;max-width:100%;max-height:20vh;margin:0 auto 6px}
 body.live #studioDrawer{display:none}
 .proofs .nearEdge{color:#ffbf79}
+/* mouse mode over the image (12e-mouse.js) */
+#mouseChip{position:absolute;margin:8px;padding:3px 8px;border-radius:10px;background:rgba(0,0,0,.45);color:#ddd;font-size:11px;pointer-events:none;white-space:nowrap;z-index:2}
+#mouseCross{position:absolute;pointer-events:none;overflow:hidden;z-index:2}
+#mouseCross i{position:absolute;background:rgba(255,255,255,.35)}
+#mouseCross i.h{left:0;right:0;height:1px}
+#mouseCross i.v{top:0;bottom:0;width:1px}
+#mouseCross span{position:absolute;transform:translate(8px,-22px);padding:2px 6px;border-radius:8px;background:rgba(0,0,0,.55);color:#eee;font-size:11px;white-space:nowrap}
+#mouseCross span.flip{transform:translate(calc(-100% - 8px),-22px)}
+body.live #mouseChip,body.live #mouseCross{display:none}
+.row.mouseRow{grid-template-columns:118px minmax(0,1fr)}
+.row.mouseRow select{width:100%;min-width:0}

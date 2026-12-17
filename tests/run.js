@@ -33,6 +33,8 @@ vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
   '\n;globalThis.R = {GLYPH_LIB, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
+// mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
+const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, B} : null", ctx);
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
 const globalIds = new Set(R.GLOBAL.map(d => d[0]));
@@ -1242,6 +1244,128 @@ section('panel tabs');
 }
 
 /* 53. effect layers */
+section('mouse mode');
+ok(!!M, 'mouse mode: 09g-mouse-map.js defines the mouse functions');
+if (M) {
+  ok(JSON.stringify([...M.MOUSE_MODES]) === '["off","drag","xy"]', 'mouse modes are off, drag and X–Y, in that order');
+  const DRAGS = new Set(['orbit', 'pan', 'spin', 'none']);
+  // the table: every entry names a real visualizer and real, non-switch parameters
+  for (const [id, e] of Object.entries(M.MOUSE_MAP)) {
+    const sc = R.SCENES[id]; ok(!!sc, `mouse table: unknown visualizer ${id}`); if (!sc) continue;
+    if (e.drag) ok(DRAGS.has(e.drag), `mouse table ${id}: bad drag ${e.drag}`);
+    for (const k of e.xy || []) ok(sc.params.some(p => p[0] === k && p[6] !== M.B), `mouse table ${id}: ${k} isn't a slider`);
+  }
+  // every visualizer and effect resolves to a drag behaviour and two different sliders it really has
+  for (const id of R.VIS_ORDER) {
+    const sc = R.SCENES[id], kind = M.mouseDragKind(id);
+    ok(DRAGS.has(kind), `${id}: drag behaviour ${kind}`);
+    if (kind === 'orbit') ok(sc.kind === '3d', `${id}: orbit is only for 3D forms`);
+    if (kind === 'pan') { const pp = M.mousePanPair(id); ok(!!pp && pp.every(k => sc.params.some(p => p[0] === k)), `${id}: pan has no centre pair`); }
+    if (kind === 'spin') ok(sc.params.some(p => p[0] === M.mouseSpinParam(id)), `${id}: spin has no angle`);
+    const pr = M.mouseXYPair(id, {});
+    ok(pr.length === 2 && pr[0] !== pr[1], `${id}: X–Y needs two different parameters, got ${pr}`);
+    for (const k of pr) { const d = M.mouseParamDef(id, k); ok(!!d && d[6] !== M.B && d[2] < d[3], `${id}: X–Y parameter ${k} isn't a slider`); }
+  }
+  // defaults lean on what the motion sets move: Petal vortex's motion sets move ringR, cup, twist…
+  const pv = M.mouseXYDefault('petalVortex');
+  ok(pv.every(k => (R.MOTION_DEFS.petalVortex || []).some(m => m.includes('p.' + k + ' '))), `the default X–Y pair comes from the motion sets (got ${pv})`);
+  // a saved choice wins, a stale one falls back
+  const pvp = R.SCENES.petalVortex.params.map(p => p[0]);
+  ok(JSON.stringify(M.mouseXYPair('petalVortex', {petalVortex: ['spacing', 'petalLen']})) === '["spacing","petalLen"]', 'a chosen X–Y pair is used');
+  ok(JSON.stringify(M.mouseXYPair('petalVortex', {petalVortex: ['gone', 'petalLen']})) === JSON.stringify(pv), 'a parameter that no longer exists brings back the default pair');
+  ok(JSON.stringify(M.mouseXYPair('petalVortex', {petalVortex: ['cup', 'cup']})) === JSON.stringify(pv), 'X and Y can\'t be the same parameter');
+  ok(JSON.stringify(M.mouseXYPair('petalVortex', {petalVortex: ['inward', 'cup']})) !== '["inward","cup"]', 'a switch can\'t be an X–Y parameter');
+  // value mapping at the edges of the canvas
+  const dA = ['a', 'A', -2, 2, .01, 0], dI = ['n', 'N', 4, 40, 1, 14, R.I], dH = ['h', 'H', 0, 10, .5, 1];
+  ok(M.mouseValue(dA, 0) === -2 && M.mouseValue(dA, 1) === 2, 'the left/bottom edge is the minimum, the right/top edge the maximum');
+  ok(M.mouseValue(dA, -.4) === -2 && M.mouseValue(dA, 1.3) === 2, 'outside the canvas stays at the ends of the range');
+  ok(Math.abs(M.mouseValue(dA, .5)) < 1e-9, 'the middle is the middle of the range');
+  ok(M.mouseValue(dI, 0) === 4 && M.mouseValue(dI, 1) === 40 && Number.isInteger(M.mouseValue(dI, .37)), 'a whole-number parameter gets whole numbers');
+  ok(M.mouseValue(dH, .33) === 3.5, 'values land on the slider\'s steps');
+  {
+    const st = {scene: 'petalVortex', p: {spacing: .5, petalLen: .5}, g: {}}, a = M.mouseParamDef('petalVortex', 'spacing'), b = M.mouseParamDef('petalVortex', 'petalLen');
+    M.mouseXYApply(st, ['spacing', 'petalLen'], 0, 1);
+    ok(st.p.spacing === a[2] && st.p.petalLen === b[2], 'bottom-left corner: both at their minimum');
+    M.mouseXYApply(st, ['spacing', 'petalLen'], 1, 0);
+    ok(st.p.spacing === a[3] && st.p.petalLen === b[3], 'top-right corner: both at their maximum (Y runs bottom to top)');
+  }
+  // drag behaviours
+  {
+    const st = {scene: 'petalVortex', p: {}, g: {azim: 0, elev: 0, zoom: 1}};
+    M.mouseDragApply(st, 'orbit', {x: .5, y: .5}, {x: .6, y: .5});
+    ok(st.g.azim !== 0 && st.g.elev === 0, 'orbit: a horizontal drag turns the form');
+    M.mouseDragApply(st, 'orbit', {x: .5, y: .5}, {x: .5, y: 3});
+    ok(st.g.elev >= -1.4 && st.g.elev <= 1.4 && Math.abs(st.g.elev) === 1.4, 'orbit: tilt stops at the camera elevation limits');
+    M.mouseDragApply(st, 'orbit', {x: 0, y: .5}, {x: 9, y: .5});
+    ok(st.g.azim >= -3.15 && st.g.azim <= 3.15, 'orbit: turning wraps round instead of running off the range');
+  }
+  {
+    const pan = R.VIS_ORDER.find(id => M.mouseDragKind(id) === 'pan');
+    ok(!!pan, 'some visualizer pans');
+    if (pan) {
+      const [kx, ky] = M.mousePanPair(pan), dx = M.mouseParamDef(pan, kx), dy = M.mouseParamDef(pan, ky);
+      const st = {scene: pan, p: {[kx]: 0, [ky]: 0}, g: {}};
+      M.mouseDragApply(st, 'pan', {x: .5, y: .5}, {x: .6, y: .4});
+      ok(st.p[kx] > 0 && st.p[ky] > 0, 'pan: dragging right and up moves the centre right and up');
+      const one = {scene: pan, p: {[kx]: 0, [ky]: 0}, g: {}};
+      M.mouseDragApply(one, 'pan', {x: .5, y: .5}, {x: .55, y: .45}, .5625);   // a 9:16 frame is 2 units tall and 2×0.5625 wide
+      ok(Math.abs(one.p[kx] - .05*2*.5625) < .011 && Math.abs(one.p[ky] - .1) < .011, `pan: the centre follows the pointer one to one (got ${one.p[kx]}, ${one.p[ky]})`);
+      M.mouseDragApply(st, 'pan', {x: .5, y: .5}, {x: 9, y: -9});
+      ok(st.p[kx] === dx[3] && st.p[ky] === dy[3], 'pan: the centre stops at the ends of its range');
+    }
+  }
+  {
+    const sp = R.VIS_ORDER.find(id => M.mouseDragKind(id) === 'spin');
+    ok(!!sp, 'some visualizer spins');
+    if (sp) {
+      const k = M.mouseSpinParam(sp), st = {scene: sp, p: {[k]: 0}, g: {}};
+      M.mouseDragApply(st, 'spin', {x: .9, y: .5}, {x: .5, y: .1});   // a quarter turn round the centre
+      const d = M.mouseParamDef(sp, k);
+      ok(Math.abs(Math.abs(st.p[k]) - Math.min(Math.PI/2, d[3])) < .02, `spin: a quarter turn round the centre turns the form a quarter turn (got ${st.p[k]})`);
+    }
+  }
+  {
+    const st = {scene: 'petalVortex', p: {a: 1}, g: {azim: .2, zoom: 1}}, before = JSON.stringify(st);
+    M.mouseDragApply(st, 'none', {x: .5, y: .5}, {x: .9, y: .1});
+    ok(JSON.stringify(st) === before, 'a visualizer with nothing to drag is left alone');
+    ok(M.mouseWheelApply(st, -500) && st.g.zoom > 1, 'the wheel zooms in');
+    for (let i = 0; i < 40; i++) M.mouseWheelApply(st, -500);
+    ok(st.g.zoom === 3, 'zoom stops at its maximum');
+    const fx = {scene: 'fxMarks', p: {}, g: {}};
+    ok(!M.mouseWheelApply(fx, -500) && fx.g.zoom === undefined, 'an effect layer has no zoom to change');
+  }
+  // one undo step per drag, and locked layers don't move
+  {
+    let saves = 0, refreshes = 0;
+    const st = {scene: 'petalVortex', p: {}, g: {azim: 0, elev: 0}};
+    const g = M.mouseGesture(st, false, () => saves++, () => refreshes++);
+    for (let i = 1; i <= 5; i++) g.apply(s => M.mouseDragApply(s, 'orbit', {x: .5, y: .5}, {x: .5 + i*.01, y: .5}));
+    ok(saves === 0 && refreshes === 5, 'during a drag the sliders follow but nothing is saved yet');
+    g.end();
+    ok(saves === 1, `a drag is saved once, so it is one undo step (saved ${saves} times)`);
+    const still = M.mouseGesture(st, false, () => saves++, () => {});
+    still.end();
+    ok(saves === 1, 'a click that changes nothing saves nothing');
+    const locked = {scene: 'petalVortex', p: {}, g: {azim: .3, elev: 0}};
+    ok(M.mouseGesture(locked, true, () => saves++, () => {}) === null && locked.g.azim === .3, 'a locked layer doesn\'t move');
+  }
+}
+// wiring (12e-mouse.js runs in the page, so it is checked in the source)
+{
+  const mf = fs.existsSync(path.join(__dirname, '../src/js/12e-mouse.js')) ? fs.readFileSync(path.join(__dirname, '../src/js/12e-mouse.js'), 'utf8') : '';
+  ok(!!mf, 'mouse: 12e-mouse.js wires the canvas');
+  ok(/flyerPartAt\(e\)/.test(mf), 'mouse: a press on flyer text still drags the text');
+  ok(/overviewOn \|\| stageMode \|\| liveOn/.test(mf), 'mouse: Overview, Stage mode and clean output ignore the mouse mode');
+  ok(/SETTINGS\.mouseMode/.test(mf) && /SETTINGS\.mouseXY/.test(mf) && /SETTINGS\.mouseHold/.test(mf), 'mouse: the mode, the X–Y choices and press-to-play live in settings, not looks or links');
+  ok(!/mouseMode|mouseXY/.test(fnSource('linkObject')), 'mouse: share links leave the mouse mode out');
+  ok(/LAYERS\[ACTIVE\]\.lock/.test(mf), 'mouse: the layer lock is respected');
+  ok(/touchAction/.test(mf), 'mouse: touch drags play the image instead of scrolling the page');
+  ok(/style\.cursor = mouseCursor\(\)/.test(mf) && /'grab'/.test(mf) && /'crosshair'/.test(mf), 'mouse: the cursor shows the mode');
+  ok(/buildMouseSection\(\)/.test(fs.readFileSync(path.join(__dirname, '../src/js/13-ui.js'), 'utf8').match(/sc\.kind === 'fx'\)\{[\s\S]*?return;\n  \}/)[0]) && (fs.readFileSync(path.join(__dirname, '../src/js/13-ui.js'), 'utf8').match(/buildMouseSection\(\)/g) || []).length === 2, 'mouse: the Look tab has the Mouse control, for effects too');
+  ok(/'Off'.*'Drag'.*'X–Y'/.test(mf), 'mouse: the control offers Off, Drag and X–Y');
+  ok(/menu\('mouseX'/.test(mf) && /menu\('mouseY'/.test(mf) && /<select id="\$\{id\}">/.test(mf), 'mouse: X and Y parameter menus');
+}
+
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');

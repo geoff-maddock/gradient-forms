@@ -1,0 +1,107 @@
+/* ============================================================================
+   Mouse mode over the image (the rules; 12e-mouse.js wires the canvas).
+   Off: the mouse leaves the image alone. Drag: 3D forms orbit (camera azimuth
+   and elevation), forms with a centre pan it, forms with an angle turn round
+   the middle; the wheel zooms. X–Y: the pointer plays two sliders, X left to
+   right and Y bottom to top.
+   ========================================================================== */
+const MOUSE_MODES = ['off', 'drag', 'xy'];
+/* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'none', xy: [x, y]}.
+   A visualizer not listed here: 3D forms orbit, a centre pair pans, an angle spins, otherwise nothing; X–Y uses the
+   two sliders its motion sets move most (they were picked as its most expressive), then its first sliders. */
+const MOUSE_MAP = {};
+const MOUSE_PAN_PAIRS = [['cx', 'cy'], ['centerX', 'centerY'], ['offX', 'offY'], ['shiftX', 'shiftY'], ['focusX', 'focusY'], ['viewX', 'viewY'], ['x', 'y']];
+const MOUSE_SPIN_IDS = ['angle', 'rot', 'spin'];
+
+function mouseParamDef(scene, id){
+  const sc = SCENES[scene]; return sc && sc.params.find(p => p[0] === id) || null;
+}
+const mouseSlider = d => !!d && d[6] !== B && d[2] < d[3];
+const mouseIsSlider = (scene, id) => mouseSlider(mouseParamDef(scene, id));
+function mousePanPair(scene){
+  return MOUSE_PAN_PAIRS.find(pr => pr.every(k => mouseIsSlider(scene, k))) || null;
+}
+function mouseSpinParam(scene){
+  return MOUSE_SPIN_IDS.find(k => { const d = mouseParamDef(scene, k); return mouseSlider(d) && d[6] !== I; }) || null;   // a whole-number spin is turns per loop, not an angle
+}
+function mouseDragKind(scene){
+  const e = MOUSE_MAP[scene], sc = SCENES[scene];
+  if(e && e.drag) return e.drag;
+  if(!sc) return 'none';
+  if(sc.kind === '3d') return 'orbit';
+  if(mousePanPair(scene)) return 'pan';
+  if(mouseSpinParam(scene)) return 'spin';
+  return 'none';
+}
+function mouseXYDefault(scene){
+  const e = MOUSE_MAP[scene], sc = SCENES[scene];
+  if(e && e.xy) return e.xy.slice();
+  if(!sc) return [];
+  const score = {};
+  for(const line of MOTION_DEFS[scene] || []) for(const m of (line.split('|')[1] || '').matchAll(/\bp\.(\w+)/g)) score[m[1]] = (score[m[1]] || 0) + 1;
+  const ids = sc.params.filter(mouseSlider).map(p => p[0]);
+  const smooth = id => mouseParamDef(scene, id)[6] !== I;   // whole-number sliders jump (and some pick a shape), so every smooth one comes first
+  return ids.map((id, i) => ({id, i, s: (smooth(id) ? 1000 : 0) + (score[id] || 0)})).sort((a, b) => b.s - a.s || a.i - b.i).slice(0, 2).map(o => o.id);
+}
+// the X and Y sliders: the saved choice for this visualizer if both still exist and differ, else the default
+function mouseXYPair(scene, saved){
+  const c = saved && saved[scene];
+  if(Array.isArray(c) && c.length === 2 && c[0] !== c[1] && c.every(k => mouseIsSlider(scene, k))) return c.slice();
+  return mouseXYDefault(scene);
+}
+const mouseClamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function mouseSnap(d, v){
+  const [, , lo, hi, step] = d;
+  v = mouseClamp(v, lo, hi);
+  if(d[6] === I) return mouseClamp(Math.round(v), Math.ceil(lo), Math.floor(hi));
+  const s = lo + Math.round((v - lo)/step)*step;
+  return mouseClamp(+s.toFixed(6), lo, hi);
+}
+// f: 0 at the left/bottom edge, 1 at the right/top edge; outside the canvas stays at the ends
+function mouseValue(d, f){ return mouseSnap(d, d[2] + mouseClamp(f, 0, 1)*(d[3] - d[2])); }
+// fx, fy: the pointer's place on the frame, 0..1, y down
+function mouseXYApply(st, pair, fx, fy){
+  const dx = mouseParamDef(st.scene, pair[0]), dy = mouseParamDef(st.scene, pair[1]);
+  if(dx) st.p[pair[0]] = mouseValue(dx, fx);
+  if(dy) st.p[pair[1]] = mouseValue(dy, 1 - fy);
+}
+const mouseWrap = (v, lo, hi) => { const w = hi - lo; return lo + ((v - lo)%w + w)%w; };
+// a, b: the pointer before and after, as fractions of the frame (y down); asp: the frame's width over its height
+function mouseDragApply(st, kind, a, b, asp = 1){
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if(kind === 'orbit'){
+    const az = GLOBAL.find(d => d[0] === 'azim'), el = GLOBAL.find(d => d[0] === 'elev');
+    st.g.azim = +mouseWrap((+st.g.azim || 0) - dx*Math.PI, az[2], az[3]).toFixed(4);   // across the whole frame: half a turn; drag right and the front turns right
+    st.g.elev = +mouseClamp((+st.g.elev || 0) + dy*Math.PI/2, el[2], el[3]).toFixed(4);
+  } else if(kind === 'pan'){
+    const pr = mousePanPair(st.scene); if(!pr) return;
+    const [kx, ky] = pr, ex = mouseParamDef(st.scene, kx), ey = mouseParamDef(st.scene, ky);
+    // the shaders' frame is 2 units tall and 2×asp wide, so the centre follows the pointer one to one
+    st.p[kx] = mouseSnap(ex, (+st.p[kx] || 0) + dx*2*asp);
+    st.p[ky] = mouseSnap(ey, (+st.p[ky] || 0) - dy*2);
+  } else if(kind === 'spin'){
+    const k = mouseSpinParam(st.scene); if(!k) return;
+    const d = mouseParamDef(st.scene, k);
+    let t = Math.atan2(.5 - b.y, b.x - .5) - Math.atan2(.5 - a.y, a.x - .5);
+    if(t > Math.PI) t -= Math.PI*2; else if(t < -Math.PI) t += Math.PI*2;
+    const v = (+st.p[k] || 0) + t;
+    st.p[k] = d[3] - d[2] >= Math.PI*2 - .05 ? +mouseWrap(v, d[2], d[3]).toFixed(4) : mouseSnap(d, v);   // a full turn wraps; a shorter range stops at its ends
+  }
+}
+// the wheel zooms the view; an effect layer has no view of its own. Returns whether anything changed
+function mouseWheelApply(st, deltaY){
+  const sc = SCENES[st.scene]; if(!sc || sc.kind === 'fx') return false;
+  const z = GLOBAL.find(d => d[0] === 'zoom'), was = +st.g.zoom || 1;
+  st.g.zoom = +mouseClamp(was*Math.exp(-deltaY*.001), z[2], z[3]).toFixed(4);
+  return st.g.zoom !== was;
+}
+/* one press-drag-release: the sliders follow every move (refresh), and the look is saved once at the end,
+   so a drag is one undo step. A locked layer gives no gesture. */
+function mouseGesture(st, locked, save, refresh){
+  if(locked) return null;
+  const was = JSON.stringify([st.p, st.g]);
+  return {
+    apply(fn){ fn(st); refresh(); },
+    end(){ if(JSON.stringify([st.p, st.g]) !== was) save(); },
+  };
+}
