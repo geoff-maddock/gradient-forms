@@ -454,6 +454,22 @@ const MOTION_DEFS = {
     'Kick | m.zoom kick 4 .04',
     'Density pulse | p.density sin 1 30',
   ],
+  fxMarks:[
+    'Crawl pulse | p.crawl sin 2 .25',
+    'Size breathe | p.fill sin 1 .15',
+    'Scatter swell | p.jitter sin 1 .2',
+    'Colour drift | p.offset ramp 1 1',
+    'Turn | m.roll ramp 1 6.2832',
+    'Kick | m.zoom kick 4 .04',
+  ],
+  fxContour:[
+    'Kick | m.zoom kick 4 .04',
+    'Line pulse | p.width sin 2 .15',
+    'Jag swell | p.jag sin 1 .25',
+    'Colour drift | p.colPos ramp 1 1',
+    'Line count sway | p.count sin 1 6',
+    'Turn | m.roll ramp 1 6.2832',
+  ],
   hyperbolic:[
     'Turn | m.roll ramp 1 6.2832',
     'Kick | m.zoom kick 4 .05; m.bright kick 4 .06',

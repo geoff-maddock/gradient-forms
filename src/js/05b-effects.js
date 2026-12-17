@@ -12,6 +12,8 @@ uniform sampler2D uSrc;   // the layers below, composited
 vec2 srcST(vec2 p){ vec2 st = vec2(p.x*uRes.y/uRes.x, p.y)*.5 + .5; return 1. - abs(1. - mod(st, 2.)); }
 vec3 src(vec2 p){ return texture(uSrc, srcST(p)).rgb; }
 float srcLum(vec2 p){ return dot(src(p), vec3(.299, .587, .114)); }
+// a softer reading: mip level lod (0 = the picture itself). Only an effect with mips:true gets the levels; others read level 0
+float srcLumLod(vec2 p, float lod){ return dot(textureLod(uSrc, srcST(p), lod).rgb, vec3(.299, .587, .114)); }
 // palette position for a 0 → 1 ramp: palettes of stops are cyclic (1 wraps back to the first stop), so a ramp ends on the last stop
 float fxRamp(float t){ return uPalMode == 0 ? t : t*(float(uNStops) - 1.)/float(uNStops); }
 `;
@@ -676,6 +678,122 @@ vec3 image(vec2 p){
   return col;
 }`
 },
+fxMarks: {
+  name:'Mark field', kind:'fx', section:'fx', mips:true,
+  params:[
+    ['shape','Marks: dash · dot · grain · teardrop',0,3,1,0,I], ['size','Mark spacing',.006,.08,.001,.022],
+    ['aspect','Mark length (× width)',1,6,.05,3.2], ['fill','Mark size',.2,1.2,.01,.8], ['jitter','Scatter',0,1,.01,.7],
+    ['sizeVar','Size follows brightness',0,1,.01,.5],
+    ['dirMode','Direction: along contours · out from a point · flowing noise · one angle',0,3,1,0,I], ['angle','Angle',-3.14,3.14,.01,0],
+    ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,.2], ['flowScale','Flow scale',.2,8,.05,2],
+    ['levels','Regions (brightness levels)',2,5,1,4,I], ['solid','Darkest region: marks · solid ink',0,1,1,1,I],
+    ['ground','Ground: always the first ink · brightest region on the ink below its marks',0,1,1,1,I], ['contrast','Contrast',.2,3,.01,1.2],
+    ['crawl','Edge crawl',0,1,.01,.3], ['steps','Boil steps / loop',1,48,1,12,I], ['specks','Specks in the dark',0,1,.01,.25],
+    ['offset','Palette offset',0,1,.005,0], ['drift','Colour drift cycles / loop',-4,4,1,0,I], ['mix','Mix',0,1,.01,1],
+  ],
+  glsl: `
+// Mark field: the layers below redrawn as flat inks made of short marks (dashes, dots, grains,
+// teardrops) that follow a flow field. The picture's brightness splits into a few regions; each region
+// has a ground ink and a mark ink, both the palette's own stops, and its marks stay inside it, so shapes
+// read as clean silhouettes. Each boil step (a whole number per loop, so the loop is seamless) the marks
+// re-scatter and the region edges crawl, like hand-drawn stop motion.
+float fxMarkLum(vec2 p, float st){
+  float l = clamp((srcLum(p) - .5)*u_contrast + .5, 0., 1.);
+  if(u_crawl > 0.) l += (vnoise3(vec3(p*36., st*3.17)) - .5)*u_crawl*.3;
+  return clamp(l, 0., .9999);
+}
+float fxMarkAngle(vec2 c){
+  float md = floor(u_dirMode + .5), a = u_angle;
+  if(md < .5){                                    // along the contours of the picture below
+    float e = max(u_size*1.5, 16./uRes.y);         // across a softened picture, so the marks flow instead of scattering
+    vec2 gr = vec2(srcLumLod(c + vec2(e, 0.), 3.) - srcLumLod(c - vec2(e, 0.), 3.), srcLumLod(c + vec2(0., e), 3.) - srcLumLod(c - vec2(0., e), 3.));
+    a += dot(gr, gr) > 1e-5 ? atan(gr.y, gr.x) + 1.5708 : TAU*vnoise3(vec3(c*u_flowScale, 1.7))*1.5;
+  } else if(md < 1.5) a += atan(c.y - u_cy, c.x - u_cx);   // out from a point
+  else if(md < 2.5) a += TAU*vnoise3(vec3(c*u_flowScale, 1.7))*1.5;
+  return a;
+}
+// a mark in its own frame: x along its length, half-length 1; negative inside
+float fxMarkSD(vec2 q, float shp, float asp){
+  float r = 1./asp;
+  if(shp < .5) return length(vec2(q.x - clamp(q.x, -1. + r, 1. - r), q.y)) - r;   // dash: a capsule
+  if(shp < 1.5) return length(q) - .5;                                           // dot
+  if(shp < 2.5){ q.y -= .6*(q.x*q.x - .5)*r; vec2 e = vec2(1., r*1.2); return (length(q/e) - 1.)*min(1., e.y); }   // grain: a bent seed
+  float h = clamp((q.x + 1.)*.5, 0., 1.);                                       // teardrop: round head, pointed tail
+  return length(vec2(q.x - clamp(q.x, -1., 1. - r*1.4), q.y)) - r*1.4*mix(.15, 1., h);
+}
+// ink i of n: the palette's own stops (flat colours); a cosine palette is split into n inks
+float fxMarkN(float L){ return uPalMode == 0 ? L : max(2., float(uNStops)); }
+vec3 fxInk(float i, float n, float off){ return pal(off + (uPalMode == 0 ? i/n : uCustomStops ? uPositions[int(i)] : i/n)); }
+vec3 image(vec2 p){
+  float N = floor(u_steps + .5), st = floor(uPhase*N);
+  float L = floor(u_levels + .5), n = fxMarkN(L), off = u_offset + uPhase*(floor(u_drift + .5) + uPalCycles);
+  float l = fxMarkLum(p, st), k = floor(l*L), px = 1.5/uRes.y;
+  float sp = step(1. - u_specks*.06, hash12(floor(p*uRes.y*.3) + st*17.31))*.6;   // light specks in the darkest ink
+  vec3 s = src(p), col;
+  if(floor(u_solid + .5) > .5 && k < .5) col = mix(fxInk(0., n, off), fxInk(n - 1., n, off), sp);
+  else {
+    float m = clamp(ceil(k*(n - 1.)/max(L - 1., 1.) - .001), 1., n - 1.), gi0 = floor(u_ground + .5) > .5 && k > L - 1.5 ? m - 1. : 0.;
+    vec3 gc = fxInk(gi0, n, off), mc = fxInk(m, n, off);
+    float shp = floor(u_shape + .5), cs = u_size, cov = 0.;
+    vec2 gi = floor(p/cs);
+    for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){
+      vec2 c = gi + vec2(float(i), float(j));
+      vec3 h = hash33(vec3(c, st + 3.));
+      vec2 cp = (c + .5 + (h.xy - .5)*u_jitter)*cs;
+      float lc = fxMarkLum(cp, st), kc = floor(lc*L);
+      if(kc != k) continue;
+      float sz = cs*.5*u_fill*mix(1., .45 + .9*fract(lc*L), u_sizeVar)*(1. + (h.z - .5)*u_jitter*.3);
+      vec2 q = rot(fxMarkAngle(cp) + (h.z - .5)*u_jitter*.7)*(p - cp)/sz;
+      cov = max(cov, 1. - smoothstep(-px, px, fxMarkSD(q, shp, u_aspect)*sz));
+    }
+    col = mix(gc, mc, cov);
+    if(gi0 < .5) col = mix(col, fxInk(n - 1., n, off), sp*(1. - cov));
+  }
+  return mix(s, col, u_mix);
+}`
+},
+fxContour: {
+  name:'Contour lines', kind:'fx', section:'fx', mips:true,
+  params:[
+    ['source','Field: brightness · distance from dark shapes',0,1,1,0,I], ['soften','Softening',0,1,.01,.5],
+    ['count','Lines',2,80,1,24,I], ['width','Line width',.02,.9,.01,.28],
+    ['jag','Jaggedness',0,1,.01,.35], ['jagScale','Jag scale',5,120,1,45], ['waves','Waves in flat areas',0,1,.01,.4],
+    ['steps','Boil steps / loop',1,48,1,12,I], ['flow','Flow cycles / loop',-8,8,1,1,I],
+    ['dark','Keep dark shapes solid below',0,1,.005,.12],
+    ['colMode','Line colour: one colour · ramp across lines',0,1,1,0,I], ['colPos','Line colour (palette pos)',0,1,.005,0],
+    ['drift','Colour drift cycles / loop',-4,4,1,0,I], ['keep','Picture under the lines',0,1,.01,0],
+  ],
+  glsl: `
+// Contour lines: the layers below as a topographic map. A softened version of the picture (or of its
+// dark shapes) is the height; a line is drawn every 1/count of it, with a jagged, hand-cut edge from fine
+// noise that boils in whole steps per loop. The lines travel a whole number of bands per loop, so they
+// ripple outward from the dark shapes and the loop is seamless. Dark shapes stay solid black.
+float fxContourField(vec2 p){
+  // a mip level of the picture (1 to 7: down to 1/128 size), smoothed by a sunflower spiral of samples one texel wide
+  float lod = 1. + u_soften*6., R = exp2(lod)*3./uRes.y, acc = 0.;
+  for(int k = 0; k < 16; k++){
+    float fk = float(k) + .5, r = R*sqrt(fk/16.), a = fk*2.39996;
+    acc += srcLumLod(p + r*vec2(cos(a), sin(a)), lod);
+  }
+  acc /= 16.;
+  // the distance field: flat in the light, so the lines gather round the dark shapes
+  return floor(u_source + .5) > .5 ? smoothstep(u_dark, u_dark + .35, acc) : acc;
+}
+vec3 image(vec2 p){
+  float N = floor(u_steps + .5), st = floor(uPhase*N);
+  float l = srcLum(p);
+  if(l < u_dark) return vec3(0.);
+  float f = fxContourField(p) + u_waves*(vnoise3(vec3(p*1.3, 4.1)) - .5)*.6;
+  float j = (vnoise3(vec3(p*u_jagScale, st*2.3)) - .5) + .5*(vnoise3(vec3(p*u_jagScale*2.7, st*2.3 + 5.)) - .5);
+  float cnt = floor(u_count + .5), x = f*cnt + j*u_jag*.8 - uPhase*floor(u_flow + .5);
+  // lines sit on whole numbers of x: as wide as Line width of a band, but at most a few pixels, so flat areas stay lines
+  float fw = fwidth(x) + 1e-4, cd = .5 - abs(fract(x) - .5), cap = 1. + u_width*8.;
+  float ink = (1. - smoothstep(u_width*.5 - fw*.75, u_width*.5 + fw*.75, cd))*(1. - smoothstep(cap - 1., cap + 1., cd/fw));
+  float off = uPhase*(floor(u_drift + .5) + uPalCycles);
+  vec3 lc = floor(u_colMode + .5) < .5 ? pal(u_colPos + off) : pal(u_colPos + off + fract(floor(x + .5)/max(cnt, 1.)));
+  return mix(src(p)*u_keep, lc, ink);
+}`
+},
 });
 
 // presets: one base preset each here, five variants each in 06-banks.js
@@ -704,5 +822,11 @@ vec3 image(vec2 p){
       {pal:{mode:1, stops:['#ff4fd8','#4fd8ff','#ffe14f','#9b5cff','#4fff9b','#ffffff']}}),
     Object.assign(FX('Dust drift', 'fxDust', Object.assign(Object.fromEntries(SCENES.fxDust.params.map(d => [d[0], d[5]])), {motion:1, amount:.7, hold:.5, stagger:1, under:.2})),
       {pal:{mode:1, stops:['#0d0000','#7a0b00','#ff4500','#ffb347','#fff1c1']}}),   // its palette colours the palette and mono looks
+    Object.assign(FX('Ember coat', 'fxMarks', {shape:0, size:.022, aspect:3.2, fill:.8, jitter:.7, sizeVar:.5, dirMode:1, angle:0, cx:0, cy:.25, flowScale:2,
+      levels:4, solid:1, ground:1, contrast:1.2, crawl:.3, steps:12, specks:.25, offset:0, drift:0, mix:1}),
+      {pal:{mode:1, stops:['#0a0806','#ff4a12','#f3e9dc']}}),   // flat inks: black, a hot colour, off-white
+    Object.assign(FX('Neon contour', 'fxContour', {source:0, soften:.5, count:24, width:.28, jag:.35, jagScale:45, waves:.4, steps:12, flow:1, dark:.12,
+      colMode:0, colPos:0, drift:1, keep:0}),
+      {pal:{mode:1, stops:['#16f2ff','#2bff7a']}}),
   );
 }
