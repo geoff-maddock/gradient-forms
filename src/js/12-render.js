@@ -166,7 +166,12 @@ function drawSceneRaw(st, ph, now, matte, single){
   const sim = SCENES[st.scene].sim ? simPrepare(st, ph) : null;   // a simulation runs its own passes first (09e-sim.js)
   const {pr, loc} = P, sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(st.g, GLOBAL, M.g, true), ep = motionApply(st.p, sc.params, M.p);
   const fx = sc.kind === 'fx';   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
-  if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC); gl.activeTexture(gl.TEXTURE0); }
+  if(fx){
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC);
+    // an effect that reads softened versions of the stack (Contour lines, Mark field) gets mip levels of it, for this draw only
+    if(sc.mips && FX_SRC){ gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+    gl.activeTexture(gl.TEXTURE0);
+  }
   const set = l => sceneUniforms(l, st, sc, ph, now, g, ep, M, matte, single);
   const pts = sc.points && P.pts ? pointsPass(P.pts, st, sc, set) : null;   // a point visualizer draws its points first (09f-points.js)
   gl.viewport(0, 0, viewW(), viewH());
@@ -184,7 +189,11 @@ function drawSceneRaw(st, ph, now, matte, single){
   if(pts){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, pts); gl.activeTexture(gl.TEXTURE0); i1('uPts', 7); }   // the points, drawn
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if(sim || pts){ for(const u of [gl.TEXTURE6, gl.TEXTURE7]){ gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); }
-  if(fx){ gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }   // unbound before that buffer is drawn into again
+  if(fx){   // unbound before that buffer is drawn into again; plain filtering back, since its mip levels go stale
+    gl.activeTexture(gl.TEXTURE4);
+    if(sc.mips && FX_SRC) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+  }
   if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
 }
 // everything a scene's program reads that isn't its own state: the frame, palette, globals, its controls (with motion), the

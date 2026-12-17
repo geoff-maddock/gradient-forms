@@ -1160,7 +1160,7 @@ section('panel tabs');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust', `fifteen effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour', `seventeen effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -1171,7 +1171,7 @@ section('effect layers');
   ok(/sc\.kind==='fx'\) return PRELUDE \+ uni \+ FX_LIB/.test(fnSource('buildSource')), 'effect shaders get the stack sampler');
   ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
   const raw = fnSource('drawSceneRaw');
-  ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
+  ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /gl\.activeTexture\(gl\.TEXTURE4\);\n[^\n]*\n\s*gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
   ok(/PICK_ORDER\(\)\.forEach/.test(fnSource('buildPresetList')) && /PICK_ORDER\(\)\.map/.test(script.slice(script.indexOf('/* ===') , script.length)) && /const L = PICK_ORDER\(\)/.test(script), 'effects stay out of the visualizer list, Overview and the arrow keys');
   ok(R.LAYER_ADD_GROUPS.map(g => g[1]).join('|') === 'Forms|Text|Effects (change the layers below)', 'the add-a-layer list has Forms, Text and Effects groups');
@@ -3201,6 +3201,76 @@ section('boil & stutter');
   ok(B.some(p => p.p.mode === 2) && B.some(p => p.p.mode === 0) && B.some(p => p.p.mosaic > 0) && B.some(p => p.p.smear > 0) && B.some(p => p.p.rotate > 0), 'presets show cut-outs, block jumps, mosaic, smears and camera shake');
   const st = R.SCENE_DEFS.find(s => s.name === 'Boiling collage');
   ok(st && st.layers[st.layers.length - 1].vis === 'fxBoil' && st.layers.slice(0, -1).every(l => l.vis === 'glyphs'), 'the Boiling collage starter boils a stack of collage glyphs');
+}
+
+section('mark field');
+{
+  const sc = R.SCENES.fxMarks, g = sc.glsl;
+  ok(sc && sc.kind === 'fx' && sc.section === 'fx' && /\bsrc(Lum)?\(/.test(g), 'an effect layer reading the stack below');
+  for (const id of ['shape', 'size', 'aspect', 'fill', 'jitter', 'sizeVar', 'dirMode', 'angle', 'cx', 'cy', 'flowScale', 'levels', 'solid', 'ground', 'contrast', 'crawl', 'steps', 'specks', 'offset', 'drift', 'mix'])
+    ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(/float N = floor\(u_steps \+ \.5\), st = floor\(uPhase\*N\);/.test(g), 'the marks boil a whole number of steps per loop, so the loop is seamless');
+  ok(/for\(int j = -1; j <= 1; j\+\+\) for\(int i = -1; i <= 1; i\+\+\)/.test(g), 'each pixel looks at the 3×3 neighbouring cells, so marks can cross cell edges');
+  ok(/hash33\(vec3\(c, st \+ 3\.\)\)/.test(g), 'each cell re-scatters its mark every boil step');
+  ok(/if\(kc != k\) continue;/.test(g), 'marks stay inside their own brightness region (clipped at silhouettes)');
+  ok(/float fxMarkLum\(vec2 p, float st\)/.test(g) && /vnoise3\(vec3\(p\*36\., st\*3\.17\)\)/.test(g), 'region edges crawl with noise that changes each boil step');
+  ok(/atan\(gr\.y, gr\.x\) \+ 1\.5708/.test(g) && /atan\(c\.y - u_cy, c\.x - u_cx\)/.test(g), 'marks lie along the contours of the picture below, or point out from a centre');
+  ok(/float fxMarkSD\(vec2 q, float shp, float asp\)/.test(g), 'one distance function draws dashes, dots, grains and teardrops');
+  ok(/uCustomStops && uNStops > 1 \? uPositions\[int\(i\)\] : i\/n/.test(g), 'inks are the palette\'s own stops, so regions are flat colours (a one-stop palette never reads an unset position)');
+  ok(/e = vec2\(1\., min\(r\*1\.2, \.7\)\)/.test(g), 'a fat grain stays within the reach of the 3×3 search, so it isn\'t sliced at cell edges');
+  {
+    // the grain's farthest point, at its fattest (length 1 × width), times the biggest mark, plus the scatter: under two cells from its own
+    let far = 0; const r = 1, cl = g.match(/e = vec2\(1\., min\(r\*1\.2, ([\d.]+)\)\)/), ey = cl ? Math.min(r * 1.2, +cl[1]) : r * 1.2;   // the grain's half-width, read from the shader
+    for (let t = 0; t < 6.3; t += .01) { const x = Math.cos(t); far = Math.max(far, Math.hypot(x, ey * Math.sin(t) + .6 * (x * x - .5) * r)); }   // the bent ellipse's outline
+    const sz = .5 * 1.2 * 1.35 * 1.15;   // the biggest mark: Mark size 1.2, brightness and scatter at their most
+    // a mark scattered to the near edge of a cell two away sits one cell from this pixel's cell: it must not reach it
+    ok(far * sz < 1, `grain reach ${(far * sz).toFixed(2)} cells: the 3×3 search never misses part of a mark`);
+  }
+  ok(/floor\(p\*324\.\)/.test(g) && !/uRes\.y\*\.3/.test(g), 'specks are sized in the frame, not in pixels, so an export matches the preview');
+  ok(/vec3 fxMarkShade\(vec2 p, float k, float L, float n, float off, float st, float sp\)/.test(g)
+    && /if\(fr < fw && k > \.5\) col = mix\(fxMarkShade\(p, k - 1\., L, n, off, st, sp\), col, \.5 \+ \.5\*fr\/fw\);/.test(g)
+    && /else if\(1\. - fr < fw && k < L - 1\.5\) col = mix\(col, fxMarkShade\(p, k \+ 1\., L, n, off, st, sp\), \.5 - \.5\*\(1\. - fr\)\/fw\);/.test(g), 'region edges blend over about a pixel instead of stair-stepping');
+  ok(/uPhase\*\(floor\(u_drift \+ \.5\) \+ uPalCycles\)/.test(g), 'colours drift a whole number of cycles per loop');
+  ok(sc.mips === true && /srcLumLod\(c \+ vec2\(e, 0\.\), 3\.\)/.test(g), 'marks follow the contours of a softened picture, so they flow instead of scattering');
+  ok(/gi0 = floor\(u_ground \+ \.5\) > \.5 && k > L - 1\.5 \? m - 1\. : 0\./.test(g), 'only the brightest region sits on a coloured ground (orange dashes on black, white on black, white on orange)');
+  ok(/m = clamp\(ceil\(k\*\(n - 1\.\)\/max\(L - 1\., 1\.\) - \.001\), 1\., n - 1\.\)/.test(g), 'each region steps up to its own ink, so three inks give three distinct regions');
+  ok(R.BANKS.fxMarks.length === 6 && R.MOTION_DEFS.fxMarks.length === 6, 'six presets and six motion sets');
+  const B = R.BANKS.fxMarks;
+  ok([0, 1, 2, 3].every(v => B.some(p => p.p.shape === v)) && [0, 1, 2].every(v => B.some(p => p.p.dirMode === v)), 'presets show every mark shape and the main directions');
+  ok(['Ember coat', 'Night field', 'Bone grain'].every(n => B.some(p => p.name === n)), 'the issue\'s three looks are presets');
+  ok(B.some(p => p.p.drift !== 0), 'a preset drifts its colours');
+}
+
+section('contour lines');
+{
+  const sc = R.SCENES.fxContour, g = sc.glsl;
+  ok(sc && sc.kind === 'fx' && sc.section === 'fx' && /\bsrc(Lum)?\(/.test(g), 'an effect layer reading the stack below');
+  for (const id of ['source', 'soften', 'count', 'width', 'jag', 'jagScale', 'waves', 'steps', 'flow', 'dark', 'colMode', 'colPos', 'drift', 'keep'])
+    ok(sc.params.some(d => d[0] === id), `has a ${id} control`);
+  for (const d of sc.params.filter(d => d[6] === 'int')) ok(new RegExp('floor\\(u_' + d[0] + ' \\+ \\.5\\)').test(g), `${d[0]} is rounded in the shader`);
+  ok(/for\(int k = 0; k < 16; k\+\+\)/.test(g), 'the field is a softened picture (16 samples)');
+  ok(/- uPhase\*floor\(u_flow \+ \.5\)/.test(g), 'lines travel a whole number of bands per loop, so the loop is seamless');
+  ok(/float N = floor\(u_steps \+ \.5\), st = floor\(uPhase\*N\);/.test(g) && /vnoise3\(vec3\(p\*u_jagScale, st\*2\.3\)\)/.test(g), 'the jagged edges boil in whole steps per loop');
+  {
+    const body = g.slice(g.indexOf('vec3 image(vec2 p)'));
+    ok(!/\breturn\b/.test(body.slice(0, body.indexOf('fwidth(x)'))) && (body.match(/\breturn\b/g) || []).length === 1, 'nothing returns before the line width is measured (fwidth stays defined at silhouette edges)');
+    ok(/fl = fwidth\(l\) \+ 1e-4, dk = 1\. - smoothstep\(u_dark - fl, u_dark \+ fl, l\);/.test(body) && /, vec3\(0\.\), dk\);\n\}/.test(body), 'dark shapes stay solid black, with a smooth edge');
+  }
+  ok(/cap = \(1\. \+ u_width\*8\.\)\*uRes\.y\/1080\.;/.test(g), 'the thickness cap scales with the frame, so an export matches the preview');
+  ok(!R.MOTION_DEFS.fxContour.some(d => /p\.count\b/.test(d)), 'no motion set sways the line count (whole numbers would make the pattern jump)');
+  ok(/uPhase\*\(floor\(u_drift \+ \.5\) \+ uPalCycles\)/.test(g), 'colours drift a whole number of cycles per loop');
+  ok(sc.mips === true && /srcLumLod\(/.test(g), 'it reads a mipmapped (properly softened) picture, not a few scattered samples');
+  const raw = fnSource('drawSceneRaw');
+  ok(/if\(sc\.mips && FX_SRC\)\{ gl\.generateMipmap\(gl\.TEXTURE_2D\); gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR_MIPMAP_LINEAR\); \}/.test(raw)
+    && /if\(sc\.mips && FX_SRC\) gl\.texParameteri\(gl\.TEXTURE_2D, gl\.TEXTURE_MIN_FILTER, gl\.LINEAR\);/.test(raw), 'an effect that asks for mipmaps gets them on the stack below, and plain filtering is put back after its draw');
+  const lib = script.slice(script.indexOf('const FX_LIB'), script.indexOf('const isFx'));
+  ok(/float srcLumLod\(vec2 p, float lod\)\{ return dot\(textureLod\(uSrc, srcST\(p\), lod\)\.rgb, vec3\(\.299, \.587, \.114\)\); \}/.test(lib), 'effects can read the stack below at a softer level');
+  ok(/1\. - smoothstep\(cap - 1\., cap \+ 1\., cd\/fw\)/.test(g) && /cap = \(1\. \+ u_width\*8\.\)\*uRes\.y\/1080\.;/.test(g), 'lines are capped at a few pixels thick, so flat areas don\'t fill in as blobs');
+  ok(R.BANKS.fxContour.length === 6 && R.MOTION_DEFS.fxContour.length === 6, 'six presets and six motion sets');
+  const B = R.BANKS.fxContour;
+  ok(['Neon contour', 'Heat map', 'Pale topo'].every(n => B.some(p => p.name === n)), 'the issue\'s three looks are presets');
+  ok(B.some(p => p.p.source === 1) && B.some(p => p.p.colMode === 1) && B.some(p => p.p.flow === 0), 'presets show both fields, a colour ramp and still lines');
 }
 
 section('bead coils');

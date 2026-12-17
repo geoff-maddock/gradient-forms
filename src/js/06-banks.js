@@ -396,6 +396,20 @@ const VARIANTS = {
     {n:'Disco sparkle', p:{sparkle:2, colour:1, colSpread:1, density:120, stoneSize:.028, spacing:2.4, star:2, glintCycles:3, where:0}},
     {n:'Twinkle', p:{fill:.12, density:90, fleckSize:.9, sharp:30, glintCycles:4, colour:2, where:0, amount:1}},
   ],
+  fxMarks:[
+    {n:'Bone grain', p:{shape:2, dirMode:0, levels:3, size:.018, aspect:2.6, crawl:.25}, pal:['#070605','#efe6d6']},
+    {n:'Night field', p:{shape:1, dirMode:3, size:.016, fill:.7, jitter:.5, sizeVar:.8, levels:3}, pal:['#02040c','#1747ff','#a9d4ff']},
+    {n:'Neon stamps', p:{shape:3, dirMode:2, flowScale:2.5, aspect:2.4, size:.026}, pal:['#050208','#ff2fa0','#3ff3ff']},
+    {n:'Coarse dashes', p:{shape:0, dirMode:0, size:.04, aspect:4.2, fill:.9, steps:8}},
+    {n:'Drifting reds', p:{shape:0, dirMode:0, drift:1, levels:4}, pal:['#0b0000','#b3001b','#ff5c5c','#ffd9b8']},
+  ],
+  fxContour:[
+    {n:'Heat map', p:{colMode:1, drift:0, count:30}, pal:['#4a0000','#ff2d00','#ff9a00','#ffd23f']},
+    {n:'Pale topo', p:{flow:0, count:40, width:.25, drift:0, jag:.2}, pal:['#efe9dc']},
+    {n:'Shape halos', p:{source:1, soften:.65, count:18, waves:.25}},
+    {n:'Dense ripples', p:{count:56, width:.3, flow:2, jag:.45}},
+    {n:'Over the picture', p:{keep:.55, width:.25, drift:0}, pal:['#ffffff']},
+  ],
   hyperbolic:[
     {n:'Fish school', p:{p:6,q:4,motif:3,motifSize:.9,colourBy:2,motion:1,lineW:.015,shade:.2,motifPos:.45}, pal:['#f4a261','#e9c46a','#2a9d8f','#264653','#e76f51']},
     {n:'Star disk', p:{p:5,q:4,motif:2,motifSize:.8,colourBy:1,depthStep:.12,motion:2,lineW:.02}, pal:'vapor', bg:'black'},
