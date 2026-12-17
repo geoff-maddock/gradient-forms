@@ -5968,7 +5968,7 @@ section('timeline');
       `;globalThis.G = {timelinePlan, cleanKeys, clipKeys, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; },
-        get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlAddVis: (...a) => typeof tlAddVis === 'function' ? tlAddVis(...a) : null, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
+        get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlZoneAt: (...a) => typeof tlZoneAt === 'function' ? tlZoneAt(...a) : undefined, tlAddVis: (...a) => typeof tlAddVis === 'function' ? tlAddVis(...a) : null, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
     return c;
   };
   const c = mkTl(mem), G = c.G;
@@ -6112,6 +6112,14 @@ section('timeline');
   a = G.tlAt(12); ok(a.inc === Y && G.tlOver(12, 0).length === 0, 'then the lower clip plays alone');
   Y.trans = 'cut'; ok(G.tlAt(7.5).inc === Y && G.tlOver(7.5, 0)[0].clip === X, 'a clip\'s transition doesn\'t matter across lanes'); Y.trans = 'luma';
   ok(G.tlZones().length === 0, 'and there is no transition to mark between lanes');
+  {
+    const X0 = clip('flower', 0, 4, 0, 10, 'fade', 0), Y0 = clip('petalVortex', 0, 5, 5, 20, 'luma', 0), Q2 = clip('flower', 1, 4, 6, 9, 'fade', 2);
+    G.TL.clips = [X0, Y0, Q2];
+    const z = G.tlZoneAt(Y0); ok(z && z.inc === Y0 && z.out === X0 && z.s === 5 && z.e === 10, 'a clip that comes in over another on its lane has a transition zone');
+    ok(G.tlZoneAt(X0) === null && G.tlZoneAt(Q2) === null, 'the clip going out, and a clip alone on its lane, have none');
+    Y0.trans = 'cut'; ok(G.tlZoneAt(Y0) && G.tlZoneAt(Y0).out === X0 && G.tlZones().length === 0, 'a cut still has its overlap (so it can be changed back), with nothing marked'); Y0.trans = 'luma';
+    G.TL.clips = [X, Y];
+  }
   const W = clip('flower', 1, 4, 0, 30, 'fade', 2), V = clip('petalVortex', 1, 4, 5, 10, 'fade', 0);
   const Cc = clip('flower', 0, 4, 0, 20, 'fade', 0), Bb = clip('petalVortex', 0, 5, 5, 10, 'fade', 1), Aa = clip('flower', 1, 4, 4, 12, 'fade', 2); G.TL.clips = [Cc, Bb, Aa];
   const ov6 = G.tlOver(6, 0); ok(G.tlAt(6).inc === Cc && ov6.length === 2 && ov6[0].clip === Bb && ov6[1].clip === Aa, 'three lanes stack bottom to top');
@@ -6274,6 +6282,16 @@ section('timeline');
     ok(/const visDrag = e => !!e\.dataTransfer && \[\.\.\.e\.dataTransfer\.types\]\.includes\('text\/x-gf-vis'\);/.test(r) && /ln\.ondragover = e => \{ if\(!visDrag\(e\)\) return; e\.preventDefault\(\);/.test(r) && /ln\.ondrop = e => \{ if\(!visDrag\(e\)\) return; e\.preventDefault\(\); e\.stopPropagation\(\);[^\n]*tlAddVis\(vis, \+p, \+ln\.dataset\.track, tlDropTime\(e\)\)/.test(r), 'a visualizer dropped on a lane goes there at the drop time; other drops (files) are left to the page');
     const bp = fnSource('buildPresetList');
     ok(/li\.draggable = true;/.test(bp) && /li\.ondragstart = e => \{ e\.dataTransfer\.setData\('text\/x-gf-vis', sc \+ ':' \+ pi\);/.test(bp), 'visualizers in the list can be dragged (onto a timeline lane)');
+    ok(/<span class="tlZone"[^`]*\$\{\(z\.e - z\.s\)\*pps >= 48 \? `<button class="tlZoneB" data-i="\$\{TL\.clips\.indexOf\(z\.inc\)\}" aria-label="\$\{esc\(xfLabel\(z\.inc\.trans\)\)\} from \$\{esc\(z\.out\.name\)\} to \$\{esc\(z\.inc\.name\)\}, \$\{tlFmt\(z\.e - z\.s\)\}\. Click to change"/.test(r), 'a transition is labelled with its kind where there is room, as a button');
+    ok(/\(c\.keys \|\| \[\]\)\.map\(\(k, j\) => `<i class="tlKey" data-k="\$\{j\}" style="left:\$\{\(k\.t - c\.off\)\*pps\}px"/.test(r), 'a clip shows a diamond for each of its keyframes, where it falls');
+    ok(/thin dashed lines: where its loop repeats/.test(r), 'a clip\'s tooltip explains its loop lines');
+    ok(/<label class="tlTransL"[^>]*>Comes in with <select id="tlTransB" \$\{tlZoneAt\(sel\) \? '' : 'disabled title="Only clips on the same lane overlap with a transition"'\}/.test(r) && />Edit timing &amp; keys…<\/button>/.test(r), 'the selected clip\'s transition says what it is for (and when it can\'t apply); its editor says what it edits');
+    const pdn = fnSource('tlPointerDown');
+    ok(/if\(e\.target\.closest\('\.tlZoneB, \.tlKey'\)\) return;/.test(pdn) && /\.tlZoneB'\)\.forEach\(b => b\.onclick = \(\) => tlZonePop\(TL\.clips\[\+b\.dataset\.i\], b\)\)/.test(r) && /\.tlKey'\)\.forEach\(k => k\.onclick = \(\) => \{ const c = TL\.clips\[\+k\.closest\('\.tlBlk'\)\.dataset\.i\]; tlSel = c; editClipTiming\(c, c\.keys\[\+k\.dataset\.k\]\); \}\)/.test(r), 'clicking a transition label opens its picker; clicking a keyframe opens the editor at that key');
+    ok(/function editClipTiming\(c, focusKey\)/.test(script) && /if\(focusKey\)\{ const row = rows\.children\[\(c\.keys \|\| \[\]\)\.indexOf\(focusKey\)\];/.test(fnSource('editClipTiming')), 'the editor opens on the key that was clicked');
+    ok(/const at = anchor && anchor\.getBoundingClientRect\(\);\s*tlFocusLane\(track, false\);/.test(pk) && /const at = anchor && anchor\.getBoundingClientRect\(\);\s*tlSel = c; tlRender\(\);/.test(fnSource('tlZonePop')), 'popovers measure their button before the dock re-renders (else they open in the corner)');
+    const zp = fnSource('tlZonePop');
+    ok(/tlZoneAt\(c\)/.test(zp) && /sel\.onchange = \(\) => \{ c\.trans = sel\.value; saveTl\(\);/.test(zp) && /Drag either clip's edge to change it/.test(zp), 'the transition picker changes the kind and says how to change its length');
     const kd = script.slice(script.indexOf('tlDock.onkeydown = e=>{'), script.indexOf('tlBtn.onclick'));
     ok(/if\(e\.key === 'Escape' && !e\.target\.matches\('input, select'\)\)\{[^\n]*if\(tlLane !== null\) tlFocusLane\(null\); else if\(tlSel\)\{ tlSel = null; tlRender\(\); \} else return;[^\n]*e\.stopPropagation\(\);/.test(kd), 'Esc in the timeline leaves the lane first, then the clip, without reaching the page\'s own keys');
   }

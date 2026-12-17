@@ -164,7 +164,7 @@ function toggleBlackout(){
   requestDraw();
 }
 
-function editClipTiming(c){
+function editClipTiming(c, focusKey){
   setPlaying(false);
   const d=document.createElement('dialog');
   d.className='timingDialog';
@@ -189,6 +189,7 @@ function editClipTiming(c){
     prop.onchange(); remove.onclick=()=>row.remove(); rows.appendChild(row);
   }
   for(const k of c.keys||[]) add(k);
+  if(focusKey){ const row = rows.children[(c.keys || []).indexOf(focusKey)]; if(row){ row.classList.add('focus'); setTimeout(()=>{ row.scrollIntoView({block:'nearest'}); row.children[2].focus(); }); } }
   d.querySelector('.addPoint').onclick=()=>add({t:tlClamp(tlHead,c.start,c.end)-c.start+c.off,key:'opacity',v:1,ease:'smooth'});
   d.querySelector('.cancelEdit').onclick=()=>d.close();
   form.onsubmit=e=>{
