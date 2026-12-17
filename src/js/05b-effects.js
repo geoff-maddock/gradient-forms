@@ -717,39 +717,43 @@ float fxMarkSD(vec2 q, float shp, float asp){
   float r = 1./asp;
   if(shp < .5) return length(vec2(q.x - clamp(q.x, -1. + r, 1. - r), q.y)) - r;   // dash: a capsule
   if(shp < 1.5) return length(q) - .5;                                           // dot
-  if(shp < 2.5){ q.y -= .6*(q.x*q.x - .5)*r; vec2 e = vec2(1., r*1.2); return (length(q/e) - 1.)*min(1., e.y); }   // grain: a bent seed
+  if(shp < 2.5){ q.y -= .6*(q.x*q.x - .5)*r; vec2 e = vec2(1., min(r*1.2, .7)); return (length(q/e) - 1.)*e.y; }   // grain: a bent seed (never fatter than the 3×3 search reaches)
   float h = clamp((q.x + 1.)*.5, 0., 1.);                                       // teardrop: round head, pointed tail
   return length(vec2(q.x - clamp(q.x, -1., 1. - r*1.4), q.y)) - r*1.4*mix(.15, 1., h);
 }
 // ink i of n: the palette's own stops (flat colours); a cosine palette is split into n inks
 float fxMarkN(float L){ return uPalMode == 0 ? L : max(2., float(uNStops)); }
-vec3 fxInk(float i, float n, float off){ return pal(off + (uPalMode == 0 ? i/n : uCustomStops ? uPositions[int(i)] : i/n)); }
+vec3 fxInk(float i, float n, float off){ return pal(off + (uPalMode == 0 ? i/n : uCustomStops && uNStops > 1 ? uPositions[int(i)] : i/n)); }
+// region k's look at p: solid ink, or its marks on its ground (marks from other regions are left out)
+vec3 fxMarkShade(vec2 p, float k, float L, float n, float off, float st, float sp){
+  if(floor(u_solid + .5) > .5 && k < .5) return mix(fxInk(0., n, off), fxInk(n - 1., n, off), sp);
+  float m = clamp(ceil(k*(n - 1.)/max(L - 1., 1.) - .001), 1., n - 1.), gi0 = floor(u_ground + .5) > .5 && k > L - 1.5 ? m - 1. : 0.;
+  vec3 gc = fxInk(gi0, n, off), mc = fxInk(m, n, off);
+  float shp = floor(u_shape + .5), cs = u_size, cov = 0., px = 1.5/uRes.y;
+  vec2 gi = floor(p/cs);
+  for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){
+    vec2 c = gi + vec2(float(i), float(j));
+    vec3 h = hash33(vec3(c, st + 3.));
+    vec2 cp = (c + .5 + (h.xy - .5)*u_jitter)*cs;
+    float lc = fxMarkLum(cp, st), kc = floor(lc*L);
+    if(kc != k) continue;
+    float sz = cs*.5*u_fill*mix(1., .45 + .9*fract(lc*L), u_sizeVar)*(1. + (h.z - .5)*u_jitter*.3);
+    vec2 q = rot(fxMarkAngle(cp) + (h.z - .5)*u_jitter*.7)*(p - cp)/sz;
+    cov = max(cov, 1. - smoothstep(-px, px, fxMarkSD(q, shp, u_aspect)*sz));
+  }
+  vec3 col = mix(gc, mc, cov);
+  return gi0 < .5 ? mix(col, fxInk(n - 1., n, off), sp*(1. - cov)) : col;
+}
 vec3 image(vec2 p){
   float N = floor(u_steps + .5), st = floor(uPhase*N);
   float L = floor(u_levels + .5), n = fxMarkN(L), off = u_offset + uPhase*(floor(u_drift + .5) + uPalCycles);
-  float l = fxMarkLum(p, st), k = floor(l*L), px = 1.5/uRes.y;
-  float sp = step(1. - u_specks*.06, hash12(floor(p*uRes.y*.3) + st*17.31))*.6;   // light specks in the darkest ink
-  vec3 s = src(p), col;
-  if(floor(u_solid + .5) > .5 && k < .5) col = mix(fxInk(0., n, off), fxInk(n - 1., n, off), sp);
-  else {
-    float m = clamp(ceil(k*(n - 1.)/max(L - 1., 1.) - .001), 1., n - 1.), gi0 = floor(u_ground + .5) > .5 && k > L - 1.5 ? m - 1. : 0.;
-    vec3 gc = fxInk(gi0, n, off), mc = fxInk(m, n, off);
-    float shp = floor(u_shape + .5), cs = u_size, cov = 0.;
-    vec2 gi = floor(p/cs);
-    for(int j = -1; j <= 1; j++) for(int i = -1; i <= 1; i++){
-      vec2 c = gi + vec2(float(i), float(j));
-      vec3 h = hash33(vec3(c, st + 3.));
-      vec2 cp = (c + .5 + (h.xy - .5)*u_jitter)*cs;
-      float lc = fxMarkLum(cp, st), kc = floor(lc*L);
-      if(kc != k) continue;
-      float sz = cs*.5*u_fill*mix(1., .45 + .9*fract(lc*L), u_sizeVar)*(1. + (h.z - .5)*u_jitter*.3);
-      vec2 q = rot(fxMarkAngle(cp) + (h.z - .5)*u_jitter*.7)*(p - cp)/sz;
-      cov = max(cov, 1. - smoothstep(-px, px, fxMarkSD(q, shp, u_aspect)*sz));
-    }
-    col = mix(gc, mc, cov);
-    if(gi0 < .5) col = mix(col, fxInk(n - 1., n, off), sp*(1. - cov));
-  }
-  return mix(s, col, u_mix);
+  float l = fxMarkLum(p, st), lL = l*L, k = floor(lL), fr = fract(lL), fw = fwidth(lL) + 1e-4;
+  float sp = step(1. - u_specks*.06, hash12(floor(p*324.) + st*17.31))*.6;   // light specks in the darkest ink, sized in the frame
+  vec3 col = fxMarkShade(p, k, L, n, off, st, sp);
+  // within about a pixel of the region below or above, blend toward its look, so region edges don't stair-step
+  if(fr < fw && k > .5) col = mix(fxMarkShade(p, k - 1., L, n, off, st, sp), col, .5 + .5*fr/fw);
+  else if(1. - fr < fw && k < L - 1.5) col = mix(col, fxMarkShade(p, k + 1., L, n, off, st, sp), .5 - .5*(1. - fr)/fw);
+  return mix(src(p), col, u_mix);
 }`
 },
 fxContour: {
@@ -781,17 +785,17 @@ float fxContourField(vec2 p){
 }
 vec3 image(vec2 p){
   float N = floor(u_steps + .5), st = floor(uPhase*N);
-  float l = srcLum(p);
-  if(l < u_dark) return vec3(0.);
+  float l = srcLum(p), fl = fwidth(l) + 1e-4, dk = 1. - smoothstep(u_dark - fl, u_dark + fl, l);   // dark shapes, with a smooth edge
   float f = fxContourField(p) + u_waves*(vnoise3(vec3(p*1.3, 4.1)) - .5)*.6;
   float j = (vnoise3(vec3(p*u_jagScale, st*2.3)) - .5) + .5*(vnoise3(vec3(p*u_jagScale*2.7, st*2.3 + 5.)) - .5);
   float cnt = floor(u_count + .5), x = f*cnt + j*u_jag*.8 - uPhase*floor(u_flow + .5);
-  // lines sit on whole numbers of x: as wide as Line width of a band, but at most a few pixels, so flat areas stay lines
-  float fw = fwidth(x) + 1e-4, cd = .5 - abs(fract(x) - .5), cap = 1. + u_width*8.;
+  // lines sit on whole numbers of x: as wide as Line width of a band, but no thicker than a few pixels of a 1080-high frame,
+  // so flat areas stay lines (and an export at any size matches the preview). Nothing returns before this: fwidth needs every pixel
+  float fw = fwidth(x) + 1e-4, cd = .5 - abs(fract(x) - .5), cap = (1. + u_width*8.)*uRes.y/1080.;
   float ink = (1. - smoothstep(u_width*.5 - fw*.75, u_width*.5 + fw*.75, cd))*(1. - smoothstep(cap - 1., cap + 1., cd/fw));
   float off = uPhase*(floor(u_drift + .5) + uPalCycles);
   vec3 lc = floor(u_colMode + .5) < .5 ? pal(u_colPos + off) : pal(u_colPos + off + fract(floor(x + .5)/max(cnt, 1.)));
-  return mix(src(p)*u_keep, lc, ink);
+  return mix(mix(src(p)*u_keep, lc, ink), vec3(0.), dk);
 }`
 },
 });

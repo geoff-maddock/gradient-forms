@@ -467,7 +467,7 @@ const MOTION_DEFS = {
     'Line pulse | p.width sin 2 .15',
     'Jag swell | p.jag sin 1 .25',
     'Colour drift | p.colPos ramp 1 1',
-    'Line count sway | p.count sin 1 6',
+    'Softening sway | p.soften sin 1 .2',
     'Turn | m.roll ramp 1 6.2832',
   ],
   hyperbolic:[
