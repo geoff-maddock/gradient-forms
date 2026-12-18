@@ -25,6 +25,39 @@ const mouseOn = ()=> SETTINGS.mouseMode !== 'off' && !mouseIgnored();
 const mouseLayer = ()=> LAYERS[ACTIVE] || null;
 const mouseSt = ()=> { const L = mouseLayer(); return L ? L.st : S; };
 const mouseLocked = ()=> !!(mouseLayer() && LAYERS[ACTIVE].lock);
+// A temporary selection. Only the resulting layer transforms belong in
+// shared looks, exports and undo history. A new stack drops the selection.
+let figureStack = null;
+function figureParts(){
+  const parts = LAYERS.filter(l => ['boneOracle','relicBearer','thornWings'].includes(l.st.scene));
+  return parts.includes(mouseLayer()) && parts.filter(l=>l.st.scene==='boneOracle').length === 1 && parts.length>1 ? parts : [];
+}
+function movingFigure(){
+  return figureStack === LAYERS && figureParts().length > 0;
+}
+function transformFigure(dx,dy,ratio){
+  const parts = figureParts();
+  if(!parts.length || parts.some(l=>l.lock) || !Number.isFinite(ratio)) return false;
+  const root = parts.find(l=>l.st.scene==='boneOracle');
+  const x=root.x, y=root.y;
+  // Clamp the whole selection together to preserve relative offsets.
+  const next = parts.map(l=>({x:x+dx+(l.x-x)*ratio,y:y+dy+(l.y-y)*ratio,scale:l.scale*ratio}));
+  if(next.some(l=>Math.abs(l.x)>2 || Math.abs(l.y)>2 || l.scale<.1 || l.scale>3)) return false;
+  parts.forEach((l,i)=>Object.assign(l,next[i]));
+  return true;
+}
+function fitShoulders(){
+  const parts=figureParts(), torso=parts.find(l=>l.st.scene==='boneOracle');
+  if(!torso || parts.some(l=>l.lock)) return;
+  const p=torso.st.p;
+  for(const arm of parts.filter(l=>l.st.scene==='relicBearer' && !l.st.p.attach && !l.st.p.solo)){
+    for(const k of ['x','y','scale','rate','off']) arm[k]=torso[k];
+    arm.st.g.zoom=torso.st.g.zoom;
+    Object.assign(arm.st.p,{height:mouseClamp(p.height-.30*p.size,-.8,.8),
+      root:mouseClamp(.21*p.size,.03,.65),breath:mouseClamp(p.breath,0,.16)});
+  }
+  mouseRefresh(); saveHash();
+}
 function mouseFrac(e){
   const r = canvas.getBoundingClientRect();
   return {x: (e.clientX - r.left)/(r.width || 1), y: (e.clientY - r.top)/(r.height || 1)};
@@ -33,6 +66,7 @@ const DRAG_WORDS = {orbit: 'drag to turn and tilt', pan: 'drag to move the centr
 function mouseChipText(){
   const st = mouseSt(); if(!st) return '';
   if(mouseLocked()) return 'Mouse · this layer is locked';
+  if(SETTINGS.mouseMode === 'drag' && movingFigure()) return figureParts().some(l=>l.lock) ? 'Mouse · unlock all figure parts to move' : 'Mouse · drag figure · wheel to scale';
   if(SETTINGS.mouseMode === 'drag') return 'Mouse · ' + DRAG_WORDS[mouseDragKind(st.scene)];
   const [x, y] = mouseXYPair(st.scene, SETTINGS.mouseXY), w = mouseWheelTarget(st.scene, SETTINGS.mouseWheel), lbl = k => { if(k === 'zoom') return 'Zoom'; const d = mouseParamDef(st.scene, k); return d ? d[1] : k; };
   return `Mouse · X ${lbl(x)} · Y ${lbl(y)}${w ? ' · wheel ' + lbl(w) : ''}`;
@@ -74,7 +108,8 @@ function mouseApplyAt(st, f, k){
     const pair = mouseXYPair(st.scene, SETTINGS.mouseXY);
     if(k !== 1){ if(mouseAt) mouseXYNudge(st, pair, f.x - mouseAt.x, f.y - mouseAt.y, k); }
     else mouseXYApply(st, pair, f.x, f.y);
-  } else if(mouseAt) mouseDragApply(st, mouseDragKind(st.scene), mouseAt, f, canvas.width/(canvas.height || 1), k);
+  } else if(mouseAt && movingFigure()) transformFigure(2*k*(f.x-mouseAt.x),2*k*(mouseAt.y-f.y),1);
+  else if(mouseAt) mouseDragApply(st, mouseDragKind(st.scene), mouseAt, f, canvas.width/(canvas.height || 1), k);
 }
 function setMouseMode(m){ SETTINGS.mouseMode = m; saveSettings(); buildPanel(); syncMouse(); }
 canvas.addEventListener('pointerdown', e=>{
@@ -87,7 +122,9 @@ canvas.addEventListener('pointerdown', e=>{
   }
   if(flyerPartAt(e)) return;   // flyer text keeps the press
   const st = mouseSt(); if(!st) return;
-  mouseG = mouseGesture(st, mouseLocked(), saveHash, mouseRefresh, mouseSt);   // saveHash: the link, undo (one step) and the clip on screen
+  const group = mouseModeFor(SETTINGS.mouseMode,e.altKey)==='drag' && movingFigure();
+  const snapshot = group ? ()=>JSON.stringify(figureParts().map(l=>[l.x,l.y,l.scale])) : undefined;
+  mouseG = mouseGesture(st, mouseLocked() || (group && figureParts().some(l=>l.lock)), saveHash, mouseRefresh, mouseSt, snapshot);   // saveHash: the link, undo (one step) and the clip on screen
   if(!mouseG){ syncMouse(); return; }
   e.preventDefault(); canvas.setPointerCapture(e.pointerId); cancelMorph();
   mouseGMode = mouseModeFor(SETTINGS.mouseMode, e.altKey);
@@ -101,7 +138,7 @@ canvas.addEventListener('pointermove', e=>{
   if(mouseG){
     if(!mouseTouches.has(e.pointerId)) return;   // a pointer that isn't part of this press
     mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY});
-    if(mousePinch){ const d = mouseSpread(); if(d > 0){ const r = d/mousePinch; mousePinch = d; mouseG.apply(s => mousePinchApply(s, r)); } return; }
+    if(mousePinch){ const d = mouseSpread(); if(d > 0){ const r = d/mousePinch; mousePinch = d; mouseG.apply(s => movingFigure() ? transformFigure(0,0,r) : mousePinchApply(s, r)); } return; }
     const k = e.shiftKey ? MOUSE_FINE : 1;
     mouseG.apply(s => mouseApplyAt(s, f, k)); mouseAt = f;
     if(mouseGMode === 'xy') mouseShowCross(f);
@@ -149,6 +186,10 @@ canvas.addEventListener('wheel', e=>{
   cancelMorph();
   const pinch = zoomKey && Math.abs(e.deltaY) < 50 ? 10 : 1;   // a trackpad pinch sends small steps
   const px = mouseWheelPx(e.deltaY || e.deltaX, e.deltaMode, canvas.getBoundingClientRect().height || 800)*(e.shiftKey ? MOUSE_FINE : 1)*pinch;   // Shift-wheel may scroll sideways
+  if(!xy && movingFigure()){
+    if(transformFigure(0,0,Math.exp(-px*.001))){ mouseRefresh(); saveHashSoon(); }
+    return;
+  }
   if(mouseWheelStep(st, target, px)){ mouseRefresh(); saveHashSoon(); mouseFlash(st, target); }
 }, {passive: false});
 window.addEventListener('resize', ()=>{ if(!mouseChip.hidden) mousePlace(mouseChip, 0, 0); });
@@ -166,6 +207,43 @@ function buildMouseSection(){
   if(SETTINGS.mouseMode === 'off'){ hint('The mouse leaves the image alone. Pick <b>Drag</b> to turn, move or zoom the form with the mouse, or <b>X–Y</b> to play two sliders by moving over the image.'); return; }
   if(mouseLocked()) hint('<b>This layer is locked</b> in Layers, so the mouse leaves it alone.');
   if(SETTINGS.mouseMode === 'drag'){
+    const parts=figureParts();
+    if(parts.length){
+      const toggle=document.createElement('button');
+      toggle.textContent='Move whole figure ('+parts.length+' layers)';
+      toggle.id='moveFigure';
+      toggle.setAttribute('aria-pressed',String(movingFigure()));
+      toggle.classList.toggle('on',movingFigure());
+      toggle.onclick=()=>{figureStack=movingFigure()?null:LAYERS; buildPanel(); syncMouse();};
+      body.appendChild(toggle);
+      if(movingFigure()){
+        hint('Drag the body, wings and arms together. Scroll to scale. Alt plays the selected layer’s X–Y controls.');
+        if(parts.some(l=>l.lock)) hint('Unlock every figure layer to move it.');
+        else {
+          const arms=parts.filter(l=>l.st.scene==='relicBearer' && !l.st.p.solo);
+          if(arms.length){
+            const linked=arms.every(l=>l.st.p.attach);
+            const link=document.createElement('button');
+            link.id='linkShoulders';
+            link.textContent=linked?'Detach arms':'Link arms to body';
+            link.onclick=()=>{
+              if(parts.some(l=>l.lock)) return;
+              for(const arm of arms) arm.st.p.attach=linked?0:1;
+              saveHash(); buildPanel(); requestDraw();
+            };
+            body.appendChild(link);
+            hint('Linked arms follow the body’s size, placement, timing and breathing. Detach to use their own settings.');
+            if(!linked){
+              const fit=document.createElement('button');
+              fit.id='fitShoulders'; fit.textContent='Fit arms to shoulders';
+              fit.onclick=fitShoulders; body.appendChild(fit);
+              hint('Fit once resets the position, scale, timing and breathing of unlinked arms.');
+            }
+          }
+        }
+        return;
+      }
+    }
     const k = mouseDragKind(scene), sp = mouseSpinParam(scene), pp = mousePanPair(scene), lbl = id => esc((mouseParamDef(scene, id) || [, id])[1]);
     const what = {orbit: 'Drag sideways to turn the form and up or down to tilt it (<b>Camera azimuth</b> and <b>elevation</b>).',
       pan: pp ? `Drag to move the centre (<b>${lbl(pp[0])}</b> and <b>${lbl(pp[1])}</b>).` : '',

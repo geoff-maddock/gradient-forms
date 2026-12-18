@@ -90,11 +90,12 @@ function loopNote(){
 }
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
 const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live'], ['flyer', 'Flyer']];
-const TAB_OF = {'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live'};
+const TAB_OF = {'Character builder': 'layers', 'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live'};
 const tabOf = title => TAB_OF[title] || 'look';
 const curTab = () => SETTINGS.tab === 'stage' ? 'live' : PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';   // Stage had a tab of its own before it joined Live
 function setTab(t){
   SETTINGS.tab = t; saveSettings();
+  if(t==='layers') refreshCharacterControls();
   panel.querySelectorAll(':scope > details[data-tab]').forEach(d => d.hidden = d.dataset.tab !== t);
   panel.querySelectorAll('.ptabs [role=tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on); });
   syncCollapseBtn();

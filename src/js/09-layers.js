@@ -474,6 +474,65 @@ const SCENE_DEFS = [
     {vis:'vigil',preset:5,...BOTTOM,bg:{mode:2},mo:0,p:{height:.76,horizon:-.66,bank:.84}},
     {vis:'charnelBank',preset:4,...BOTTOM,mo:0,p:{gap:.32,travel:.048,rise:.84,floorY:-.74}},
     {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.019,protect:.87}}]},
+  {name:'Marrow herald',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.42,focus:.1,curl:-2.1},pal:['#100719','#532039','#cb391e','#ffab42','#fffcc0']},
+    {vis:'sunReliquary',preset:1,...BOTTOM,p:{radius:.36,cy:.31,length:.25,chains:0}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{body:1,height:.26,horn:.35,cloak:1,bone:1}},
+    {vis:'relicBearer',preset:1,...BOTTOM,mo:0,p:{attach:1,reach:.69,armour:.08,plate:.24}},
+    {vis:'relicBearer',preset:5,...BOTTOM,p:{attach:1,side:1,plate:.18}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.017,protect:.85}}]},
+  {name:'Iron vesper',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.54},pal:['#050821','#302667','#755199','#daa2af','#ffeec8']},
+    {vis:'thornWings',preset:1,...BOTTOM,p:{kind:1,root:-.1,span:.97,arch:.89}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{body:2,face:1,horn:0,height:.24,cloak:1}},
+    {vis:'relicBearer',preset:2,...BOTTOM,mo:0,p:{attach:1,side:2,reach:.55,armour:1,plate:.98,delay:2.4}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.024,protect:.83}}]},
+  {name:'Coil keeper',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:.18,mx:.56,my:.66,focus:-.36},pal:['#030b20','#133b4b','#1e8575','#d0be52','#fff3a9']},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{body:3,face:3,horn:0,height:.33,size:.86,cloak:1},pal:['#071221','#18535a','#bcaf69','#ffeda6','#60ffce']},
+    {vis:'relicBearer',preset:4,...BOTTOM,mo:0,p:{attach:1,reach:.62,pitch:-.19}},
+    {vis:'relicBearer',preset:5,...BOTTOM,p:{attach:1,side:1,plate:.18}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.019,protect:.84}}]},
+  {name:'The chain warden',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.44,focus:.13,curl:2},pal:['#120613','#681422','#cb3423','#ff9738','#ffeb96']},
+    {vis:'sunReliquary',preset:1,...BOTTOM,p:{cy:.21,radius:.44,length:.26,chains:0,points:48}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:4,body:2,horn:0,size:.88,height:.22,cloak:1,fire:1}},
+    {vis:'relicBearer',preset:2,...BOTTOM,p:{attach:1,item:6,side:2,action:1,lift:.39,swing:.44,beats:3,delay:3.14,reach:.54,armour:.95,pitch:-.08,splay:.49,bend:2.35,blade:.87}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.018,protect:.88}}]},
+  {name:'Keeper of embers',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:.11,mx:-.7,my:.66,pool:1.33,curl:-1.68},pal:['#02071a','#16333a','#387e78','#97b492','#ffdeb4']},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:5,body:0,horn:0,crest:.5,size:.92,height:.19,wind:.22,cloak:1}},
+    {vis:'relicBearer',preset:2,...BOTTOM,p:{attach:1,item:7,side:1,pitch:-.03,reach:.79,splay:.69,lift:.1,swing:.08}},
+    {vis:'relicBearer',preset:4,...BOTTOM,p:{attach:1,item:8,side:0,reach:.51,pitch:.12,lift:.22,swing:.13,spark:1}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.021,protect:.84}}]},
+  {name:'Moth invocation',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.6,curl:.91},pal:['#100625','#351252','#b72965','#ff967a','#ffe1be']},
+    {vis:'thornWings',preset:1,...BOTTOM,p:{kind:2,root:-.13,span:.77,arch:.77,web:1,pattern:1}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{body:3,face:6,horn:0,crest:.28,size:.86,height:.22,cloak:1,fire:1}},
+    {vis:'relicBearer',preset:5,...BOTTOM,p:{attach:1,item:5,side:2,action:2,reach:.54,plate:.24,pitch:.12,spark:1,lift:.58,swing:.35,splay:.51,bend:2.34,delay:.38,beats:2}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.015,protect:.87}}]},
+  {name:'Cinder lake',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:.16,mx:.13,my:.69,focus:.19,pool:1.5},pal:['#170615','#8d1332','#e8481c','#ffbc32','#fff6c9']},
+    {vis:'underworld',preset:2,...BOTTOM,mo:0,p:{height:1.46,opening:.75,horizon:-.29,depth:3,light:.95}},
+    {vis:'vigil',preset:2,...BOTTOM,p:{height:.46,count:7,gap:.16,horizon:-.82,arc:.13,bank:.85,rows:1}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.021,protect:.8}},
+    {vis:'phantomAir',preset:5,...BOTTOM,mo:2,p:{fog:.32,embers:.47}}]},
+  {name:'The hollow nave',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,focus:.33,pool:1.45},pal:['#070625','#281347','#712c67','#ff7b68','#ffebbb']},
+    {vis:'underworld',preset:1,...BOTTOM,mo:5,p:{horizon:-.39,height:1.06,depth:3,travel:.034}},
+    {vis:'phantomAir',preset:2,...BOTTOM,mo:1,p:{level:-.65,spread:.48,fog:.71}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:5,horn:0,body:0,height:.04,size:.84,crest:.42,cloak:1}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.016,protect:.88}}]},
+  {name:'Violet conduit',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.46,focus:.24},pal:['#030819','#172550','#284a7a','#5bb4bf','#c7fffa']},
+    {vis:'underworld',preset:4,...BOTTOM,p:{horizon:-.55,height:.88,opening:.86}},
+    {vis:'phantomAir',preset:3,...BOTTOM,mo:4,p:{radius:.61,cy:.19,power:1},pal:['#110724','#47085a','#9c10fa','#cd2daf','#fff7ff']},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:4,horn:0,body:3,height:.22,size:.78,cloak:1,fire:1},pal:['#06081a','#331958','#85cacc','#b4ffed','#ff59bf']},
+    {vis:'relicBearer',preset:5,...BOTTOM,p:{attach:1,action:2,plate:.25,lift:.53,spark:.85}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.014,protect:.87}},
+    {vis:'phantomAir',preset:4,...BOTTOM,p:{fog:.44,level:-.81,embers:.23,size:.012}}]},
+  ...COVEN.map(covenScene),
+  ...REVELATIONS.map(revelationScene),
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -492,6 +551,11 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave', 'Butterfly nebula']],
   ['Effects & finishes', ['Mirror corridor', 'Light painting', 'Sand bloom', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole', 'Blend panels']],
+  ['Dark revelations', REVELATIONS.map(d=>d[0])],
+  ['Hooded coven', COVEN.map(d=>d[0])],
+  ['Spectral realms', ['Cinder lake','The hollow nave','Violet conduit']],
+  ['Ritual gestures', ['The chain warden','Keeper of embers','Moth invocation']],
+  ['Living armoury', ['Marrow herald','Iron vesper','Coil keeper']],
   ['Charnel landscapes', ['Mouth of the pit','Basalt crossing','The last ember']],
   ['Night altarpieces', ['Moth cathedral','The drowned bell','Snow carrion','Pilgrims at dusk','Reliquary of salt']],
   ['Ritual armoury', ['The iron oath','Carrion moon','Censer rite','The forked tide','Astral key']],
@@ -903,6 +967,20 @@ function drawTlOver(ph, now){
 const clipValues = new WeakMap();
 // the current look (one visualizer or the layer stack) into OUT_FB; over: lay it over a picture already drawn
 // ({fb, tex, blend, op}: its bottom layer blends with the lane's mode, at the clip's opacity)
+// A link only resolves with one unambiguous body in the current look.
+function shoulderParent(layer, stack){
+  if(layer.st.scene!=='relicBearer' || !layer.st.p.attach || layer.st.p.solo) return null;
+  const bodies=stack.filter(l=>l.st.scene==='boneOracle');
+  return bodies.length===1 ? bodies[0] : null;
+}
+function wingDrift(layer, stack, ph){
+  if(layer.st.scene!=='thornWings') return 0;
+  const bodies=stack.filter(l=>l.st.scene==='boneOracle');
+  if(bodies.length!==1) return 0;
+  const body=bodies[0], phase=((ph*body.rate+body.off)%1+1)%1;
+  const pose=shoulderPose(body.st,phase);
+  return pose.lift*pose.zoom*(clipValues.get(body.st)?.scale ?? body.scale)/(clipValues.get(layer.st)?.scale ?? layer.scale);
+}
 function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
@@ -928,15 +1006,17 @@ function drawStack(ph, now, over){
       if(fbk) feedbackBegin(L, w, h, now);   // before the layer's buffer is bound: it may clear its own
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
-      const r = Math.max(1, Math.round(+L.rate || 1)), lp = ((ph*r + (+L.off || 0)) % 1 + 1) % 1;
+      const parent=shoulderParent(L,LAYERS), clock=parent || L;
+      const r = Math.max(1, Math.round(+clock.rate || 1)), lp = ((ph*r + (+clock.off || 0)) % 1 + 1) % 1;
       FX_SRC = base;   // effect layers read the stack so far (null under the bottom layer: black)
       LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
-      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now)); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
+      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now, parent?.st, wingDrift(L,LAYERS,ph))); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
       const keys = clipValues.get(L.st);
-      const CL = keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
+      const mixed = keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
+      const CL=parent ? {...mixed,x:parent.x,y:parent.y,scale:clipValues.get(parent.st)?.scale ?? parent.scale} : mixed;
       compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now);   // the picture under a lane has its grain already
       base = dst ? dst.tex : null;
     });
@@ -1026,6 +1106,7 @@ function layerAddSearch(box, ul, onPick = (vis, preset) => addLayer(vis, preset)
 /* panel section */
 const lockTitle = l => l.lock ? 'Locked: Randomise leaves this layer alone (click to unlock)' : 'Lock: keep this layer when randomising';
 function buildLayersSection(){
+  buildCharacterSection();
   const sec = section('Layers', true);   // it has its own tab
   const N = LAYERS.length, scn = sceneList();
   const curUser = CUR_SCENE >= SCENE_DEFS.length ? USER_SCN[CUR_SCENE - SCENE_DEFS.length] : null, curStarter = CUR_SCENE >= 0 && CUR_SCENE < SCENE_DEFS.length ? SCENE_DEFS[CUR_SCENE] : null;
@@ -1066,13 +1147,13 @@ function buildLayersSection(){
     row.onclick = e=>{ if(e.target.closest('button,input')) return; setActiveLayer(i); };
     row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-label', `Edit layer ${i + 1}: ${SCENES[LAYERS[i].st.scene].name}`);
     row.onkeydown = e=>{ if(e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); setActiveLayer(i); const n = document.querySelector('.lyr.on'); if(n) n.focus(); };
-    row.querySelector('input').onchange = e=>{ LAYERS[i].on = e.target.checked; row.classList.toggle('hid', !LAYERS[i].on); saveHashSoon(); };
+    row.querySelector('input').onchange = e=>{ LAYERS[i].on = e.target.checked; row.classList.toggle('hid', !LAYERS[i].on); refreshCharacterControls(); saveHashSoon(); };
     row.querySelectorAll('button').forEach(b=>{ if(b.dataset.a !== 'solo' && b.dataset.a !== 'lock') b.onclick = ()=>{ const a = b.dataset.a; if(a === 'up') moveLayer(i, 1); else if(a === 'dn') moveLayer(i, -1); else removeLayer(i); }; });
     // Lock: Randomise (and Randomise all layers) leave a locked layer alone
     const lk = row.querySelector('[data-a="lock"]');
     lk.onclick = ()=>{ const L = LAYERS[i]; L.lock = !L.lock;
       lk.textContent = L.lock ? '🔒' : '🔓'; lk.classList.toggle('on', L.lock); lk.setAttribute('aria-pressed', L.lock ? 'true' : 'false'); lk.title = lockTitle(L);
-      row.classList.toggle('locked', L.lock); saveHashSoon(); syncMouse(); };   // the mouse chip and cursor say whether it can move
+      row.classList.toggle('locked', L.lock); saveHashSoon(); refreshCharacterControls(); syncMouse(); };   // the mouse chip and cursor say whether it can move
     // Solo: a quick click toggles it; holding it shows the layer alone until you let go
     const sb = row.querySelector('[data-a="solo"]');
     let held = null;
