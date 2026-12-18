@@ -65,6 +65,23 @@ const REVELATIONS=[
 function revelationScene([name,index,face,ritual]){
   const scene=covenScene([name],index);
   const torso=scene.layers.find(l=>l.vis==='boneOracle');
-  Object.assign(torso.p,{face,ritual,drama:1,cycles:1});
+  Object.assign(torso.p,{face,ritual,drama:1,cycles:1,seal:index});
   return scene;
+}
+
+// Start from a fitted coven pose and reuse its palette for every part.
+function extremeVillain(previous){
+  const pick=n=>Math.floor(Math.random()*n);
+  const index=pick(COVEN.length);
+  const parts=covenParts(index);
+  const torso=parts.find(l=>l.vis==='boneOracle');
+  const seal=previous ? 1+(previous+pick(2))%3 : 1+pick(3);
+  Object.assign(torso.p,{seal,cowl:1+pick(3),eyes:1+pick(3),regalia:1+pick(3),
+    ritual:2,face:pick(7),body:pick(4),size:.66,peak:.56,drama:1,hit:1,
+    fire:1,fray:1,jewels:1,hover:.09});
+  const wing=parts.find(l=>l.vis==='thornWings');
+  if(wing) wing.p.kind=pick(3);
+  const arm=parts.find(l=>l.vis==='relicBearer');
+  if(arm) arm.p.item=pick(9);
+  return parts.map(layerFromDef);
 }

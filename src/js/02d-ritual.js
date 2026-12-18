@@ -202,7 +202,8 @@ vec3 image(vec2 uv){
       ['cowl','Hood: off · crooked · round · mitre',0,3,1,0,I],
       ['eyes','Hidden gaze: empty · slits · one eye · six eyes',0,3,1,1,I],
       ['regalia','Headdress: none · spires · horns · eclipse',0,3,1,0,I],
-      ['ritual','Transformation: off · awaken · unmask · manual',0,3,1,0,I],
+      ['ritual','Transformation: off · awaken · unmask · manual · audio',0,4,1,0,I],
+      ['seal','Summoning circle: off · runes · watchers · moons',0,3,1,0,I],
       ['cycles','Transformations / loop',1,8,1,1,I],['stage','Manual reveal',0,1,.005,0],
       ['drama','Over the top',0,1,.01,.38],['peak','Hood height',.24,.95,.01,.53],
       ['fray','Tattered hem',0,1,.01,.48],['jewels','Chains and gem',0,1,.01,.76],
@@ -437,7 +438,10 @@ vec3 image(vec2 uv){
     // further behind than the collar when the figure drifts.
     // Stage the reveal in local coordinates. A single control can scrub
     // the same sequence forward or backward without changing saved parts.
-    float progress=u_ritual==0.?1.:(u_ritual==3.?u_stage:.5-.5*cos(T*u_cycles));
+    float progress=.5-.5*cos(T*u_cycles);
+    if(u_ritual==0.) progress=1.;
+    if(u_ritual==3.) progress=u_stage;
+    if(u_ritual==4.) progress=smoothstep(0.,.86,uHitPulse);
     float awaken=smoothstep(.08,.86,progress);
     float crown=smoothstep(.24,.87,progress);
     float reveal=u_ritual>=2.?smoothstep(.68,.98,progress):0.;
@@ -521,6 +525,43 @@ vec3 image(vec2 uv){
       textile+=ember*cover(abs(crack)-.009)*4.*reveal*(1.-reveal);
     }
     vec3 result=col;
+    // Repeat a single painted glyph in polar sectors. The outer ticks
+    // turn against the inner band. Both return home after a full loop.
+    if(u_seal>.5){
+      vec2 z=base+vec2(0.,.17);
+      float r=length(z), a=atan(z.y,z.x+1e-6);
+      float orbit=.76+.23*awaken+.032*u_hit*uHitPulse;
+      float band=r-orbit+.008*nib(z);
+      float rings=min(abs(abs(band)-.132)-.009,abs(band+.175)-.005);
+      float tick=abs(sin(48.*a+T));
+      rings=min(rings,max(abs(band-.173)-.027,.022*tick-.006));
+      float count=u_seal==1.?20.:(u_seal==2.?9.:12.);
+      float pitch=2.*PI/count;
+      float angle=mod(a+.5*pitch-2.*T/count,pitch)-.5*pitch;
+      vec2 q=vec2(r*sin(angle),band)+.004*vec2(nib(z*2.),nib(z.yx));
+      float glyph;
+      if(u_seal==1.){
+        // Alternating forked staves and suspended diamonds.
+        float alternate=step(0.,cos(a*10.-T));
+        q.x=abs(q.x);
+        glyph=stroke(q,vec2(0.,-.092),vec2(0.,.09),.013,.006);
+        glyph=min(glyph,stroke(q,vec2(0.,-.03),vec2(.073,.056),.014,.006));
+        glyph=min(glyph,stroke(q,vec2(0.,.091-.17*alternate),vec2(.073,.056-.11*alternate),.009,.009));
+      }else if(u_seal==2.){
+        float lid=length(vec2(q.x,abs(q.y)+.15))-.25;
+        glyph=min(abs(lid)-.011,abs(length(q)-.077)-.012);
+        glyph=min(glyph,oval(q-vec2(.032*sin(2.*T),0.),vec2(.023,.068)));
+        result=mix(result,black,cover(lid));
+      }else{
+        glyph=max(length(q)-.102,.088-length(q-vec2(.049,.033)));
+        glyph=min(glyph,abs(q.x-.128)+.67*abs(q.y)-.031);
+      }
+      float ink=min(glyph,rings);
+      float light=.28+.72*awaken;
+      result=mix(result,black,light*cover(ink-.014));
+      result=mix(result,mix(ember,ivory,.64),light*cover(ink));
+      result+=ember*light*.4*exp(-32.*max(ink,0.));
+    }
     float metal=1.,etch=1.;
     if(u_regalia==1.){
       for(int j=0;j<6;j++){

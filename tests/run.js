@@ -6794,6 +6794,8 @@ section('dark revelations');
   const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
   const found=R.sceneMatches('dark revelations',defs,groups).map(h=>defs[h.i]);
   ok(found.length===3,'three transformations are searchable');
+  ok(new Set(found.map(s=>s.layers.find(l=>l.vis==='boneOracle').p.seal)).size===3,'each scene has a distinct circle');
+  ok(R.sanitizeState({scene:'boneOracle',p:{cowl:1}}).p.seal===0,'older hoods start without a circle');
   for(const scene of found){
     const body=scene.layers.find(l=>l.vis==='boneOracle').p;
     ok(body.cowl>0 && body.cycles===1 && body.ritual===(scene.name==='Green hunger'?1:2),scene.name+' loops once');

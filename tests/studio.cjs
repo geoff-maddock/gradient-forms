@@ -160,6 +160,10 @@ setImmediate(async()=>{
       }
       choose('charCoven',1);
       assert.equal(by('charEyes').value,'0');
+      choose('charSeal',3);
+      choose('charRitual',4);
+      assert.ok(by('charFace'));
+      assert.equal(by('characterBuilder').querySelector('input[title^="Transformations / loop"]'),null);
       choose('charRitual',2);
       choose('charFace',5);
       choose('charRitual',3);
@@ -168,6 +172,7 @@ setImmediate(async()=>{
       scrub.oninput();
       const revealed=g.characterEntry('Unmasked',g.layers);
       const restoredBody=g.parseCharacters(g.characterPack([revealed]))[0].layers.find(l=>l.st.scene==='boneOracle');
+      assert.equal(restoredBody.st.p.seal,3);
       assert.equal(restoredBody.st.p.stage,.65);
       assert.equal(restoredBody.st.p.face,5);
       assert.equal(restoredBody.st.p.ritual,3);
@@ -179,6 +184,14 @@ setImmediate(async()=>{
       by('undo').click();
       assert.equal(by('charEyes').value,'0');
       choose('charHood',0);
+      assert.ok(by('charHead'));
+      by('charExtreme').click();
+      assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+      assert.ok([1,2].includes(+by('charSeal').value));
+      assert.equal(by('charRitual').value,'2');
+      assert.ok(+by('charRegalia').value>0);
+      assert.equal(g.layers.find(l=>l.st.scene==='boneOracle').st.p.drama,1);
+      by('undo').click();
       assert.ok(by('charHead'));
     }
     for(const name of ['Cinder lake','The hollow nave','Violet conduit']){

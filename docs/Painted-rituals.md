@@ -206,3 +206,11 @@ With a hood selected in **Layers → Character builder**, use **Transform** to s
 - **Manual** lets you drag **Manual reveal** from an empty hood to an exposed face. Save the character to keep that moment while the cloth and figure continue moving.
 
 For a dramatic entrance, choose **Over the top** and **Unmask** together. To keep the figure mysterious, switch to **Awaken** and leave the face concealed.
+
+### Summoning circles and live reveals
+
+In **Layers → Character builder**, choose **Randomise extreme villain** to replace the figure while keeping the setting. Each roll changes the circle and combines a fitted pose and palette with a random hood, headdress, hidden face and body. Some poses include wings or a weapon. Locking a character layer disables replacement. Undo restores the previous figure.
+
+For a hooded figure, **Summoning circle** offers rotating runes, watching eyes and crescent moons. The circle follows the torso and travels with the character when saved. Select **Off** to remove it.
+
+Set **Transform → Audio** and play a track with a strong bass attack. A hit reveals the face, then the hood closes as the pulse fades. Silence leaves the face hidden. For a self-contained loop without audio, use **Unmask** instead.
