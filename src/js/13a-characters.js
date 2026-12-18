@@ -105,6 +105,11 @@ function renderCharacterControls(sec){
     flushPendingSave();
     insertFigure(covenFigure(v-1));
   },!!body && locked);
+  button(buttons(),'charExtreme','Randomise extreme villain',()=>{
+    if(locked) return;
+    flushPendingSave();
+    insertFigure(extremeVillain(body?.st.p.seal));
+  },locked);
   choice('charCourt','Night court',['Choose a figure…',...NIGHT_COURT.map(d=>d[0])],0,v=>{
     if(!v || (body && locked)) return;
     flushPendingSave();
@@ -156,9 +161,10 @@ function renderCharacterControls(sec){
     if(body.st.p.cowl){
       parameter(body,'eyes','Gaze','charEyes');
       parameter(body,'regalia','Headdress','charRegalia');
+      parameter(body,'seal','Summoning circle','charSeal');
       parameter(body,'ritual','Transform','charRitual');
       const mode=body.st.p.ritual;
-      const timing=mode===3?['stage']:mode?['cycles']:[];
+      const timing=mode===3?['stage']:mode===1 || mode===2?['cycles']:[];
       if(mode>=2) parameter(body,'face','Behind hood','charFace');
       for(const key of [...timing,'drama','hover','hit']){
         const def=SCENES.boneOracle.params.find(d=>d[0]===key);
@@ -186,7 +192,8 @@ function renderCharacterControls(sec){
       hint(['Choose Awaken to animate the crown and eyes, or Unmask to reveal the head.',
         'The chosen gaze, ornaments and headdress grow and recede on a loop.',
         'The hood opens at the peak of each transformation. Choose the face behind it.',
-        'Drag Manual reveal from the empty hood to the exposed face.'][mode]);
+        'Drag Manual reveal from the empty hood to the exposed face.',
+        'Play audio to reveal the face on strong hits. Silence keeps the hood dark.'][mode]);
     }else parameter(body,'face','Head','charHead');
     parameter(body,'body','Body','charBody');
     if(wings.length<=1){
