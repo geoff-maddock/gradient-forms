@@ -1,0 +1,154 @@
+/* ============================================================================
+   Mouse mode over the image (the rules; 12e-mouse.js wires the canvas).
+   Off: the mouse leaves the image alone. Drag: 3D forms orbit (camera azimuth
+   and elevation), forms with a centre pan it, forms with an angle turn round
+   the middle; the wheel zooms. X–Y: the pointer plays two sliders, X left to
+   right and Y bottom to top.
+   ========================================================================== */
+const MOUSE_MODES = ['off', 'drag', 'xy'];
+const MOUSE_FINE = .2;   // Shift: fine control, a fifth of the speed
+const mouseModeFor = (mode, alt) => alt && mode !== 'off' ? (mode === 'drag' ? 'xy' : 'drag') : mode;   // Alt: the other mode for one press
+const mouseNextMode = m => MOUSE_MODES[(MOUSE_MODES.indexOf(m) + 1) % MOUSE_MODES.length];   // the D key
+/* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'none', xy: [x, y]}.
+   A visualizer not listed here: 3D forms orbit, a centre pair pans, an angle spins, otherwise nothing; X–Y uses the
+   two sliders its motion sets move most (they were picked as its most expressive), then its first sliders. */
+const MOUSE_MAP = {};
+const MOUSE_PAN_PAIRS = [['cx', 'cy'], ['centerX', 'centerY'], ['focusX', 'focusY'], ['viewX', 'viewY'], ['x', 'y']];   // not Fractal flythrough's offX/offY or shiftX/shiftY: they reshape its fold, they don't move it
+const MOUSE_HALF_WIDTHS = new Set(['focusX', 'x']);   // their shaders multiply them by the aspect, so they count half-widths of the frame
+const MOUSE_SPIN_IDS = ['angle', 'rot', 'spin'];
+
+function mouseParamDef(scene, id){
+  const sc = SCENES[scene]; return sc && sc.params.find(p => p[0] === id) || null;
+}
+const mouseSlider = d => !!d && d[6] !== B && d[2] < d[3];
+const mouseIsSlider = (scene, id) => mouseSlider(mouseParamDef(scene, id));
+function mousePanPair(scene){
+  return MOUSE_PAN_PAIRS.find(pr => pr.every(k => mouseIsSlider(scene, k))) || null;
+}
+function mouseSpinParam(scene){
+  return MOUSE_SPIN_IDS.find(k => { const d = mouseParamDef(scene, k); return mouseSlider(d) && d[6] !== I; }) || null;   // a whole-number spin is turns per loop, not an angle
+}
+function mouseDragKind(scene){
+  const e = MOUSE_MAP[scene], sc = SCENES[scene];
+  if(e && e.drag) return e.drag;
+  if(!sc) return 'none';
+  if(sc.kind === '3d') return 'orbit';
+  if(mousePanPair(scene)) return 'pan';
+  if(mouseSpinParam(scene)) return 'spin';
+  return 'none';
+}
+// a visualizer's sliders, most expressive first: smooth ones before whole numbers, then by how often its motion sets move them
+function mouseRanked(scene){
+  const sc = SCENES[scene]; if(!sc) return [];
+  const score = {};
+  for(const line of MOTION_DEFS[scene] || []) for(const m of (line.split('|')[1] || '').matchAll(/\bp\.(\w+)/g)) score[m[1]] = (score[m[1]] || 0) + 1;
+  const smooth = id => mouseParamDef(scene, id)[6] !== I;   // whole-number sliders jump (and some pick a shape), so every smooth one comes first
+  return sc.params.filter(mouseSlider).map((p, i) => ({id: p[0], i, s: (smooth(p[0]) ? 1000 : 0) + (score[p[0]] || 0)})).sort((a, b) => b.s - a.s || a.i - b.i).map(o => o.id);
+}
+function mouseXYDefault(scene){
+  const e = MOUSE_MAP[scene];
+  if(e && e.xy) return e.xy.slice();
+  return mouseRanked(scene).slice(0, 2);
+}
+// the X and Y sliders: the saved choice for this visualizer if both still exist and differ, else the default
+function mouseXYPair(scene, saved){
+  const c = saved && saved[scene];
+  if(Array.isArray(c) && c.length === 2 && c[0] !== c[1] && c.every(k => mouseIsSlider(scene, k))) return c.slice();
+  return mouseXYDefault(scene);
+}
+const mouseClamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function mouseSnap(d, v){
+  const [, , lo, hi, step] = d;
+  v = mouseClamp(v, lo, hi);
+  if(d[6] === I) return mouseClamp(Math.round(v), Math.ceil(lo), Math.floor(hi));
+  const s = lo + Math.round((v - lo)/step)*step;
+  return mouseClamp(+s.toFixed(6), lo, hi);
+}
+// a relative change: clamped, but not rounded to the slider's step, so many small moves add up (whole numbers still round)
+function mouseNudgeTo(d, v){ v = mouseClamp(v, d[2], d[3]); return d[6] === I ? mouseClamp(Math.round(v), Math.ceil(d[2]), Math.floor(d[3])) : +v.toFixed(5); }
+// f: 0 at the left/bottom edge, 1 at the right/top edge; outside the canvas stays at the ends
+function mouseValue(d, f){ return mouseSnap(d, d[2] + mouseClamp(f, 0, 1)*(d[3] - d[2])); }
+// fx, fy: the pointer's place on the frame, 0..1, y down
+function mouseXYApply(st, pair, fx, fy){
+  const dx = mouseParamDef(st.scene, pair[0]), dy = mouseParamDef(st.scene, pair[1]);
+  if(dx) st.p[pair[0]] = mouseValue(dx, fx);
+  if(dy) st.p[pair[1]] = mouseValue(dy, 1 - fy);
+}
+// Shift in X–Y: move both sliders from where they are by the pointer's movement (dx, dy: fractions of the frame), k as fast
+function mouseXYNudge(st, pair, dx, dy, k){
+  const ex = mouseParamDef(st.scene, pair[0]), ey = mouseParamDef(st.scene, pair[1]);
+  if(ex) st.p[pair[0]] = mouseNudgeTo(ex, (+st.p[pair[0]] || 0) + dx*k*(ex[3] - ex[2]));
+  if(ey) st.p[pair[1]] = mouseNudgeTo(ey, (+st.p[pair[1]] || 0) - dy*k*(ey[3] - ey[2]));
+}
+const mouseWrap = (v, lo, hi) => { const w = hi - lo; return lo + ((v - lo)%w + w)%w; };
+// a, b: the pointer before and after, as fractions of the frame (y down); asp: the frame's width over its height
+// fine: 1, or MOUSE_FINE with Shift
+function mouseDragApply(st, kind, a, b, asp = 1, fine = 1){
+  const dx = (b.x - a.x)*fine, dy = (b.y - a.y)*fine;
+  if(kind === 'orbit'){
+    const az = GLOBAL.find(d => d[0] === 'azim'), el = GLOBAL.find(d => d[0] === 'elev');
+    st.g.azim = +mouseWrap((+st.g.azim || 0) - dx*Math.PI, az[2], az[3]).toFixed(4);   // across the whole frame: half a turn; drag right and the front turns right
+    st.g.elev = +mouseClamp((+st.g.elev || 0) + dy*Math.PI/2, el[2], el[3]).toFixed(4);
+  } else if(kind === 'pan'){
+    const pr = mousePanPair(st.scene); if(!pr) return;
+    const [kx, ky] = pr, ex = mouseParamDef(st.scene, kx), ey = mouseParamDef(st.scene, ky);
+    // the shaders' frame is 2 units tall and 2×asp wide, so the centre follows the pointer one to one
+    st.p[kx] = mouseNudgeTo(ex, (+st.p[kx] || 0) + dx*2*(MOUSE_HALF_WIDTHS.has(kx) ? 1 : asp));
+    st.p[ky] = mouseNudgeTo(ey, (+st.p[ky] || 0) - dy*2);
+  } else if(kind === 'spin'){
+    const k = mouseSpinParam(st.scene); if(!k) return;
+    const d = mouseParamDef(st.scene, k);
+    let t = Math.atan2(.5 - b.y, (b.x - .5)*asp) - Math.atan2(.5 - a.y, (a.x - .5)*asp);   // measured on screen, not in fractions of a non-square frame
+    if(t > Math.PI) t -= Math.PI*2; else if(t < -Math.PI) t += Math.PI*2;
+    const v = (+st.p[k] || 0) + t*fine;
+    st.p[k] = d[3] - d[2] >= Math.PI*2 - .05 ? +mouseWrap(v, d[2], d[3]).toFixed(5) : mouseNudgeTo(d, v);   // a full turn wraps; a shorter range stops at its ends
+  }
+}
+// the wheel zooms the view; an effect layer has no view of its own. Returns whether anything changed
+/* the wheel in X–Y mode: 'zoom', or a third slider. The saved choice for this visualizer if it still fits, else zoom,
+   or for an effect (no zoom of its own) the most expressive slider the X–Y pair leaves free */
+function mouseWheelTarget(scene, saved){
+  const sc = SCENES[scene]; if(!sc) return null;
+  const c = saved && saved[scene], fx = sc.kind === 'fx';
+  if(c === 'zoom' && !fx) return 'zoom';
+  if(c && c !== 'zoom' && mouseIsSlider(scene, c)) return c;
+  if(!fx) return 'zoom';
+  const pair = mouseXYPair(scene, null);
+  return mouseRanked(scene).find(k => !pair.includes(k)) || mouseRanked(scene)[0] || null;
+}
+// one wheel movement (px; negative is up) on that target: 'zoom' zooms; a slider moves 5% of its range per 100 px, at least a step
+function mouseWheelStep(st, target, deltaPx){
+  if(target === 'zoom') return mouseWheelApply(st, deltaPx);
+  const d = mouseParamDef(st.scene, target); if(!d || !deltaPx) return false;
+  const was = +st.p[target] || 0;
+  let dv = -deltaPx/100*.05*(d[3] - d[2]);
+  if(d[6] === I) dv = Math.sign(dv)*Math.max(1, Math.round(Math.abs(dv)));
+  st.p[target] = mouseSnap(d, was + dv);
+  return st.p[target] !== was;
+}
+// a wheel step in pixels, whether the browser counts it in pixels, lines or pages
+function mouseWheelPx(deltaY, deltaMode, pageH){ return deltaMode === 1 ? deltaY*33 : deltaMode === 2 ? deltaY*pageH : deltaY; }
+function mouseWheelApply(st, deltaY){
+  const sc = SCENES[st.scene]; if(!sc || sc.kind === 'fx') return false;
+  const z = GLOBAL.find(d => d[0] === 'zoom'), was = +st.g.zoom || 1;
+  st.g.zoom = +mouseClamp(was*Math.exp(-deltaY*.001), z[2], z[3]).toFixed(4);
+  return st.g.zoom !== was;
+}
+// two fingers: r is how many times further apart they are than a moment ago; returns whether anything changed
+function mousePinchApply(st, r){
+  const sc = SCENES[st.scene]; if(!sc || sc.kind === 'fx' || !(r > 0)) return false;
+  const z = GLOBAL.find(d => d[0] === 'zoom'), was = +st.g.zoom || 1;
+  st.g.zoom = +mouseClamp(was*r, z[2], z[3]).toFixed(4);
+  return st.g.zoom !== was;
+}
+/* one press-drag-release: the sliders follow every move (refresh), and the look is saved once at the end,
+   so a drag is one undo step. A locked layer gives no gesture. current() gives the look being shown: once another
+   replaces it (undo, a preset key, a sequence step), the drag stops instead of editing a look no longer on screen. */
+function mouseGesture(st, locked, save, refresh, current){
+  if(locked) return null;
+  const was = JSON.stringify([st.p, st.g]), live = ()=> !current || current() === st;
+  return {
+    apply(fn){ if(live()){ fn(st); refresh(); } },
+    end(){ if(live() && JSON.stringify([st.p, st.g]) !== was) save(); },
+  };
+}

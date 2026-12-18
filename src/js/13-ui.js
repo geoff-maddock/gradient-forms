@@ -314,6 +314,7 @@ function buildPanel(){
     const h = document.createElement('div'); h.className='hint';
     h.innerHTML = `An effect changes the layers below it. ${upperLayer() ? loopNote() : `<b>Loop length</b> sets the loop.${layered() ? ' <b>It is the bottom layer, so it has nothing to work on yet:</b> add a visualizer below it (↓).' : ''}`}`;
     s5.appendChild(h);
+    buildMouseSection();   // the mouse over the image (12e-mouse.js)
     buildLiveSection(); buildTransitionsSection(); buildLibrarySection(); syncCollapseBtn();
     return;
   }
@@ -402,6 +403,7 @@ function buildPanel(){
   const h = document.createElement('div'); h.className='hint';
   h.innerHTML = (upperLayer() ? loopNote() + ' ' : '') + 'Every motion is a whole number of cycles per loop, so the loop is always seamless. <b>Export…</b> renders whole loops to MP4, WebM or an animated GIF at any size.';
   s5.appendChild(h);
+  buildMouseSection();   // the mouse over the image (12e-mouse.js)
   buildLiveSection();
   buildTransitionsSection();
   buildLibrarySection();
