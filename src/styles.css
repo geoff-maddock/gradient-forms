@@ -518,3 +518,9 @@ body.live #studioDrawer{display:none}
 body.live #mouseChip,body.live #mouseCross{display:none}
 .row.mouseRow{grid-template-columns:118px minmax(0,1fr)}
 .row.mouseRow select{width:100%;min-width:0}
+
+#characterBuilder .charChoice{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:6px;margin:5px 0;font-size:12px;color:var(--muted)}
+#characterBuilder select{width:100%;min-width:0;text-transform:capitalize}
+#characterBuilder .charName{flex:1;min-width:80px;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
+#characterBuilder .seg button{min-width:0;padding:6px 2px;font-size:11px}
+#characterBuilder .btns{margin:8px 0}

@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -51,7 +51,219 @@ setImmediate(async()=>{
     assert.throws(()=>g.parseProject(topo),/Invalid or unsupported/);
     for(let i=0;i<g.SCENE_DEFS.length;i++){
       g.loadScene(i); g.parseProject(g.projectData());
+      const entry=g.characterEntry(g.SCENE_DEFS[i].name,g.layers);
+      if(entry.layers.filter(l=>l.st.scene==='boneOracle').length===1){
+        const pack=JSON.parse(JSON.stringify(g.characterPack([entry])));
+        assert.equal(g.parseCharacters(pack)[0].layers.length,entry.layers.length,entry.name);
+      }
     }
+    {
+      // Build over a landscape, split the mirrored hands, then reuse the
+      // same figure in a different scene without replacing its weather.
+      const choose=(id,v)=>{
+        const el=by(id); assert.ok(el && !el.disabled,id);
+        el.value=String(v); el.dispatchEvent(new w.Event('change'));
+      };
+      const loadNamed=name=>g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      loadNamed('Cinder lake'); g.workspace('compose');
+      assert.equal(by('characterBuilder').closest('details').hidden,false);
+      by('charAdd').click();
+      choose('charHead',6); choose('charBody',3); choose('charWings',3);
+      by('charSplit0').click();
+      choose('charGrip0',8); choose('charGrip1',7); choose('charAction1',1);
+      assert.deepEqual(Array.from(g.layers.filter(l=>l.st.scene==='relicBearer'),l=>l.st.p.side),[0,1]);
+      by('charName').value='<Orbit>'; by('charSave').click();
+      assert.equal(by('charSaved').selectedOptions[0].textContent,'<Orbit>');
+      const original=g.layers.find(l=>l.st.scene==='boneOracle');
+      original.lock=true;
+      const before=JSON.stringify(original.st);
+      by('charRandom').click();
+      assert.equal(JSON.stringify(original.st),before);
+      assert.equal(by('charLoad').disabled,true);
+      loadNamed('Violet conduit');
+      const scenery=()=>JSON.stringify(g.layers.filter(l=>['stormGround','underworld','phantomAir','fxPigment'].includes(l.st.scene)));
+      const world=scenery();
+      by('charLoad').click();
+      assert.equal(scenery(),world);
+      assert.equal(by('charHead').value,'6'); assert.equal(by('charBody').value,'3');
+      assert.equal(by('charWings').value,'3');
+      assert.equal(by('charGrip0').value,'8'); assert.equal(by('charGrip1').value,'7');
+      assert.equal(by('charAction1').value,'1');
+      by('charEnv2').click();
+      assert.equal(by('charEnv2').getAttribute('aria-pressed'),'true');
+      assert.equal(by('charGrip0').value,'8');
+      by('undo').click();
+      assert.equal(by('charEnv1').getAttribute('aria-pressed'),'true');
+      by('charPose').click();
+      assert.equal(by('moveFigure').getAttribute('aria-pressed'),'true');
+      g.setMouseMode('off');
+      by('charDelete').click(); assert.equal(by('charSaved'),null);
+      // Export through the builder and re-import without changing the look.
+      let download;
+      g.save=async(filename,blob)=>{
+        const reader=new w.FileReader();
+        download=await new Promise(resolve=>{
+          reader.onload=()=>resolve(JSON.parse(reader.result)); reader.readAsText(blob);
+        });
+        assert.equal(filename,'orbit.characters.json');
+        return 'saved';
+      };
+      by('charName').value='Orbit';
+      await by('charExport').onclick();
+      assert.equal(download.characters.length,1);
+      assert.deepEqual(download.characters[0].layers.map(l=>l.st.scene),
+        ['thornWings','boneOracle','relicBearer','relicBearer']);
+      const importPack=async pack=>{
+        const file=by('charFile');
+        Object.defineProperty(file,'files',{configurable:true,value:[{text:async()=>JSON.stringify(pack)}]});
+        await file.onchange();
+      };
+      const live=JSON.stringify(g.projectData().look);
+      await importPack(download);
+      await importPack(download);
+      assert.deepEqual(Array.from(by('charSaved').options,o=>o.textContent),['Orbit','Orbit (2)']);
+      assert.equal(JSON.stringify(g.projectData().look),live);
+      const bad=JSON.parse(JSON.stringify(download.characters[0]));
+      bad.layers[1].st.p.face=500;
+      await importPack({...download,characters:[download.characters[0],bad]});
+      assert.match(by('charStatus').textContent,/No characters/);
+      assert.equal(by('charSaved').options.length,2);
+      assert.throws(()=>g.parseCharacters(g.projectData()));
+      assert.throws(()=>g.parseCharacters({...download,v:2}));
+      const badLayer=JSON.parse(JSON.stringify(download));
+      badLayer.characters[0].layers[0].st.scene='stormGround';
+      assert.throws(()=>g.parseCharacters(badLayer));
+      loadNamed('Cinder lake'); by('charLoad').click();
+      assert.equal(by('charGrip0').value,'8');
+      assert.equal(by('charHead').value,'6');
+      const lake=scenery();
+      for(let i=1;i<=6;i++){
+        choose('charCourt',i);
+        assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+        const entry=g.characterEntry('Sample',g.layers);
+        assert.equal(g.parseCharacters(g.characterPack([entry])).length,1);
+        assert.equal(entry.layers.filter(l=>l.st.scene==='relicBearer').length,2);
+      }
+      assert.equal(by('charHead').value,'5');
+      by('undo').click();
+      assert.equal(by('charHead').value,'4');
+      for(let i=1;i<=6;i++){
+        choose('charCoven',i);
+        assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+        assert.equal(by('charHead'),null);
+        const entry=g.characterEntry('Hood',g.layers);
+        const copy=g.parseCharacters(g.characterPack([entry]))[0];
+        const body=copy.layers.find(l=>l.st.scene==='boneOracle');
+        assert.equal(+by('charHood').value,body.st.p.cowl);
+        assert.ok(g.shoulderPose(body.st,.25).lift>0);
+        assert.ok(g.shoulderPose(body.st,.75).lift<0);
+      }
+      choose('charCoven',1);
+      assert.equal(by('charEyes').value,'0');
+      choose('charRitual',2);
+      choose('charFace',5);
+      choose('charRitual',3);
+      const scrub=by('characterBuilder').querySelector('input[title^="Manual reveal"]');
+      scrub.value='.65';
+      scrub.oninput();
+      const revealed=g.characterEntry('Unmasked',g.layers);
+      const restoredBody=g.parseCharacters(g.characterPack([revealed]))[0].layers.find(l=>l.st.scene==='boneOracle');
+      assert.equal(restoredBody.st.p.stage,.65);
+      assert.equal(restoredBody.st.p.face,5);
+      assert.equal(restoredBody.st.p.ritual,3);
+      choose('charRitual',0);
+      assert.equal(by('charFace'),null);
+      by('charDramamax').click();
+      assert.equal(by('charEyes').value,'3');
+      assert.equal(by('charRegalia').value,'1');
+      by('undo').click();
+      assert.equal(by('charEyes').value,'0');
+      choose('charHood',0);
+      assert.ok(by('charHead'));
+    }
+    for(const name of ['Cinder lake','The hollow nave','Violet conduit']){
+      g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      const terrain=g.layers.find(l=>l.st.scene==='underworld');
+      const air=g.layers.filter(l=>l.st.scene==='phantomAir');
+      const settings=JSON.stringify(air.map(l=>l.st.p));
+      const next=1-terrain.st.p.realm;
+      terrain.st.p.realm=next;
+      assert.equal(g.openProject(JSON.parse(JSON.stringify(g.projectData()))),'Project opened.');
+      assert.equal(g.layers.find(l=>l.st.scene==='underworld').st.p.realm,next);
+      assert.equal(JSON.stringify(g.layers.filter(l=>l.st.scene==='phantomAir').map(l=>l.st.p)),settings);
+    }
+    for(const [name,face,items,action] of [
+      ['The chain warden',4,[6],1],['Keeper of embers',5,[7,8],0],['Moth invocation',6,[5],2]
+    ]){
+      g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      assert.equal(g.openProject(JSON.parse(JSON.stringify(g.projectData()))),'Project opened.');
+      const body=g.layers.find(l=>l.st.scene==='boneOracle');
+      assert.equal(body.st.p.face,face);
+      const arms=g.layers.filter(l=>l.st.scene==='relicBearer');
+      assert.deepEqual(Array.from(arms,l=>l.st.p.item),items);
+      for(const arm of arms){
+        assert.equal(arm.st.p.action,action);
+        assert.equal(g.shoulderParent(arm,g.layers),body);
+      }
+    }
+    for(const [index,name] of ['Marrow herald','Iron vesper','Coil keeper'].entries()){
+      g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      assert.equal(g.openProject(JSON.parse(JSON.stringify(g.projectData()))),'Project opened.');
+      const body=g.layers.find(l=>l.st.scene==='boneOracle');
+      assert.equal(body.st.p.body,index+1);
+      const arms=g.layers.filter(l=>l.st.scene==='relicBearer');
+      assert.ok(arms.length);
+      for(const arm of arms){
+        assert.equal(g.shoulderParent(arm,g.layers),body);
+        assert.equal(g.shoulderParent(arm,[arm]),null);
+        assert.equal(g.shoulderParent(arm,[...g.layers,body]),null);
+        arm.st.p.attach=0;
+        assert.equal(g.shoulderParent(arm,g.layers),null);
+        arm.st.p.attach=1;
+      }
+      body.st.mo.on=false;
+      Object.assign(body.st.p,{height:.35,size:.5,breath:.06});
+      const pose=g.shoulderPose(body.st,.25);
+      assert.equal(pose.height,.7);
+      assert.equal(pose.zoom,.5*body.st.g.zoom);
+      assert.equal(pose.breath,.12);
+    }
+    g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name==='The iron oath'));
+    g.setActiveLayer(2); g.setMouseMode('drag');
+    by('moveFigure').click();
+    assert.equal(by('moveFigure').getAttribute('aria-pressed'),'true');
+    const canvas=g.canvas, rect=canvas.getBoundingClientRect;
+    canvas.getBoundingClientRect=()=>({left:0,top:0,width:400,height:500});
+    canvas.setPointerCapture=()=>{};
+    const drag=()=>{
+      for(const [type,x,y] of [['pointerdown',200,250],['pointermove',240,200],['pointerup',240,200]])
+        canvas.dispatchEvent(new w.MouseEvent(type,{clientX:x,clientY:y,button:0,cancelable:true}));
+    };
+    drag();
+    for(const i of [2,3,4]){
+      assert.ok(Math.abs(g.layers[i].x-.2)<1e-6);
+      assert.ok(Math.abs(g.layers[i].y-.2)<1e-6);
+    }
+    assert.equal(g.layers[0].x,0);
+    canvas.dispatchEvent(new w.WheelEvent('wheel',{deltaY:-100,cancelable:true}));
+    assert.ok(g.layers[2].scale>1);
+    assert.equal(g.layers[2].scale,g.layers[3].scale);
+    g.layers[3].lock=true;
+    const x0=g.layers[2].x; drag(); assert.equal(g.layers[2].x,x0);
+    g.layers[3].lock=false;
+    const independent=g.layers[3].st.p.height;
+    by('linkShoulders').click();
+    assert.equal(g.layers[3].st.p.attach,1);
+    assert.equal(g.layers[4].st.p.attach,1);
+    assert.equal(by('fitShoulders'),null);
+    by('linkShoulders').click();
+    assert.equal(g.layers[3].st.p.attach,0);
+    assert.equal(g.layers[3].st.p.height,independent);
+    by('fitShoulders').click();
+    assert.equal(g.layers[4].st.p.height,g.layers[2].st.p.height-.30*g.layers[2].st.p.size);
+    g.parseProject(g.projectData());
+    canvas.getBoundingClientRect=rect;
+    g.setMouseMode('off');
     g.selectVisualizer("flower",0); g.seqAdd(); g.stageAdd();
     by('stgLock').click(); assert.equal(by('stgAdd').disabled,true);
     assert.equal(w.document.querySelector('.stgFire').disabled,false);

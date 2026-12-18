@@ -542,6 +542,14 @@ const MOTION_DEFS = {
     'Bounce | p.pulse sin 3 .13',
     'Thump | p.size kick 4 .08',
   ],
+  underworld:[
+    'Kindle | p.light aBass 1 .26','Valley | p.opening sin 1 .11','Surge | p.horizon sin 2 .046',
+    'Echo | p.height aMid 1 .08','Passage | p.travel sin 1 .09','Beacon | p.light aOnset 1 .39',
+  ],
+  phantomAir:[
+    'Conjure | p.power aOnset 1 .36','Smoke | p.fog aBass 1 .35','Flare | p.size aTreble 1 .24',
+    'Tide | p.level sin 1 .08','Orbit pulse | p.radius aBass 1 .065','Crosswind | p.wind sin 2 .19',
+  ],
   charnelBank:[
     'Ignition | p.light aOnset 1 .52','Subsidence | p.floorY aBass 1 -.12','Rift | p.gap sin 1 .09',
     'Tremor | p.tilt aMid 1 .22','Upheaval | p.rise sin 2 .15','Drift | p.travel sin 1 .08',

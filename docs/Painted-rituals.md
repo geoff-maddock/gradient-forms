@@ -79,7 +79,7 @@ For a restrained live set, keep eye fire and the number of strikes low. Let bass
 2. Add Relic bearer with a transparent background. Use the same loop duration, layer speed and time offset as the chest. Start with shoulder height about 0.30 below the head height at head scale 1. Match Breathing on both layers. Adjust Shoulder spacing to suit the silhouette.
 3. Choose one side, or choose both for a mirrored pair. Control the timing difference with Second arm delay. For two different objects, duplicate the layer and change the side and grip on the copy.
 4. Pose the shoulder and elbow before adjusting Grip angle. Arm lengths stay fixed through a gesture. The palm and weapon move in the same wrist coordinate frame. Gesture controls elbow travel while Wrist swing rotates the implement slightly later.
-5. Use Spiked shoulder and Sleeve coverage to go from plate armour to exposed bone. Open fingers controls the open-hand pose. Weapon alone hides the arm for the five held objects. An open hand remains visible with that switch on.
+5. Use Spiked shoulder and Sleeve coverage to go from plate armour to exposed bone. Open fingers controls the open-hand pose. Weapon alone hides the arm for the eight held objects. An open hand remains visible with that switch on.
 6. Place Brush & pigment above the figure, with detail protection around 0.8. Keep a separate front layer of candles or lightning if the smallest marks become too soft.
 
 The geometry is drawn from procedural strokes in a frontal view. Moving a head layer independently does not move a separate arm layer. For whole-character moves, match the layer transforms. Check the outside of the swing after changing the aspect, especially with a long scythe. The presets use different amounts of headroom.
@@ -110,3 +110,99 @@ In **Mouth of the pit**, change Valley floor to reveal the chest. In **Basalt cr
 
 - Connect shoulder and hand anchors across layers so a single transform can move the entire figure. Use those anchors to attach imported parts or a moving source for Fork fire.
 - Check the heaviest stacks at projector resolution on target hardware before live use.
+
+### Moving a figure
+
+Open **The iron oath** and select **Bone oracle** in Layers. In Look, expand **Mouse over the image**, choose **Drag** and enable **Move whole figure**. Drag to reposition the character and scroll or pinch to scale around the body layer origin. Shift gives finer control. Alt temporarily plays X–Y on the selected part.
+
+The selection includes one Bone oracle and all Relic bearer and Thorn wings layers, including hidden parts. Unlock them all before moving. Sky, lighting, crowns, effects and foregrounds stay in place. The toggle is temporary. The layer offsets and scales save with the project.
+
+**Fit arms to shoulders** works on unlinked arms. It copies the body position, scale, zoom, timing and breathing to the arms and estimates shoulder placement from head height and size. Set the grip and elbow independently afterward. Fit again after changing body proportions. This is a one-time alignment.
+
+### Living armoury
+
+**Marrow herald** has an open rib cage, **Iron vesper** wears overlapping plates, and **Coil keeper** moves on a scaled tail. Select Bone oracle, then change Body independently of Head. Mantle controls body opacity across all four shapes. Shroud coverage applies to the original mantle.
+
+In the whole figure controls, choose **Link arms to body** for a live connection. For one arm, select its Relic bearer layer and toggle **Follow Bone oracle shoulders**. Change Grip to swap weapons while keeping the attachment. Try changing Head scale and Head height while the scene plays. Shoulder spacing, elbow, wrist, weapon and gesture remain adjustable independently. Linked arms use the body’s position, scale, zoom, timing and breathing. Detaching restores their independent settings.
+
+The link requires exactly one Bone oracle in the stack. With no body, multiple bodies or Weapon alone enabled the arm renders independently. Wings move with whole-figure dragging and scaling but do not follow changes to Head scale. Separate distortion effects on individual parts can still pull them out of alignment.
+
+### Ritual gestures
+
+Open **The chain warden** and select Relic bearer. **Action** changes how the shoulder, elbow and wrist move during each gesture. **Sway** keeps the original motion. **Strike** winds up, extends the elbow and snaps the wrist a little later. **Summon** lifts the forearm gradually. Set Arm to Both and Second arm delay to zero for a synchronized pose, or near 3.14 for alternating gestures. Use Gestures / loop to set the count. **Strike** in the Motion panel is a separate audio mapping for bass and onsets.
+
+- **The chain warden** pairs a cyclops with two flails. Increase Wrist swing to widen the arc. The seven links follow a delayed wave and the spiked weight follows the last link. Check the outer swing after changing weapon length.
+- **Keeper of embers** has separate arms for the spear and lantern. Change Grip on either one. Try Grip angle and Elbow out in X–Y mode, holding Shift to make small adjustments. Tip light controls the flare. The lantern flame flickers independently.
+- **Moth invocation** pairs a moth mask with two open hands. Choose Summon and raise Tip light to reveal the floating lights. Set it to zero to keep just the gesture.
+
+On Bone oracle, use Crown, bill or coil to extend the cyclops horns, grow the stag antlers or lengthen the moth antennae. Eye fire changes their illumination. The original Horn length is independent and starts at zero in these scenes.
+
+### Spectral realms
+
+Open **Cinder lake** and select **Underworld**. Switch Setting from Caldera to Bone cathedral to replace the landscape while keeping the sky, procession and embers. The first preset has a solid background for standalone use. The other five presets are transparent. In X–Y mouse mode move horizontally to change Central opening and vertically to change Peak or vault height. In the caldera this spreads the peaks. In the cathedral it widens the aisle. Reduce Camera sway to zero for a fixed view.
+
+In **The hollow nave** the fog is between the pillars and the stag. Move **Phantom air** above the stag to obscure the lower body. Choose Ghost fog for mist alone, Ash fall for drifting sparks or Witch ring for just the energy field. To reverse the sparks change the sign of Passes per loop. At zero the sparks still flicker. Wind affects both fog and sparks.
+
+**Violet conduit** uses two copies of Phantom air. Select the lower one and use X–Y to adjust Ring radius and Ring height. The upper one adds fireflies and haze in front of the tail. Reduce Ember density to zero to isolate the haze.
+
+For audio, try Kindle on the landscape for bass-driven light, Smoke on the fog for bass-driven opacity or Flare on the embers for treble-driven size. Orbit pulse expands the ring on bass. Conjure increases Energy on onsets, so set Energy below one to leave room for peaks. Use a transparent layer with only the desired element enabled when stacking multiple copies.
+
+### Character builder
+
+1. Load **Violet conduit** and open **Layers → Character builder**. To start from scenery instead, open **Cinder lake** and choose **Add character**.
+2. Choose **Head**, **Body** and **Wings**. Try a raven head, plate body and feather wings. The detailed sliders for each part remain available in Look. If a shroud hides the head, reduce Shroud coverage on Bone oracle.
+3. Choose **Split pair**. Give the right hand a lantern and the left a spear. Set the left action to Strike. Each arm can be linked, detached or hidden separately. A standalone weapon stays outside the character.
+4. Try **Randomise character**. Lock any parts you want to keep in the layer list. Undo restores the previous combination. **Pose with mouse** selects the body and opens Drag mode for the whole figure. Unlock all parts before posing.
+5. Choose **Caldera** or **Cathedral** to change the terrain. **No terrain** hides the Underworld layer. Other scenery stays in place. When a scene has multiple Underworld layers, change their settings individually.
+6. Name the character and press **Save**. Switch to another scene, choose the name under Saved, then press **Load character** or **Replace character**. The saved figure includes Bone oracle, Thorn wings and the arm layers, with their palettes, gestures and layer transforms. The destination keeps its own frame shape. Check the outer edges when moving from a wide to a narrow frame.
+
+The builder works with one Bone oracle per scene. It treats all wings and non-standalone arms as parts of that figure. A replacement groups those parts at the body’s position in the layer stack. Check any effects that originally sat between them.
+
+Saved names are local to this browser and page origin. Opening a different standalone file can give you a different list. Use **Save project** to take an entire scene with you.
+
+### Night court and portable characters
+
+Choose a figure from **Night court** to try it in the current scene. Use Undo to return to your previous figure. These six built-in choices are always available, including in a fresh browser.
+
+| Figure | Parts |
+| --- | --- |
+| Glass cantor | Crowned helm, feather wings, staff and lantern |
+| Ash collector | Raven mask, bat wings, scythe and open hand |
+| Orchid oracle | Moth mask, serpent body and two summoning hands |
+| Salt knight | Ram horns, plate armour, axe and spear |
+| Gilded witness | Cyclops, moth wings, flail and staff |
+| Polar huntsman | Stag antlers, feather wings, trident and sword |
+
+**Export figure** downloads the character currently on the canvas. Enter a name first or the file will use Character. **Export saved** downloads all named characters stored in this browser. Save any unsaved edits before exporting the collection.
+
+In the destination build, open **Layers → Character builder → Import figures** and select a .characters.json file. The builder checks the full file before adding anything. Duplicate names get a number. Your canvas remains unchanged until you choose a name under Saved and click **Load character** or **Replace character**. The destination supplies the sky, terrain, effects, frame shape and project timeline.
+
+### Hooded coven
+
+Browse **Hooded coven** for complete scenes. To leave the setting intact, open **Layers → Character builder** and pick a villain in the **Hooded coven** menu. New figures replace the current character. Undo restores it.
+
+| Character | Try this |
+| --- | --- |
+| The unspoken | Keep the face empty for a silhouette. Press Over the top for six eyes, chains and a crown. |
+| Red confessor | Change the mitre to a crooked hood and choose horns. Use Grip angle to lower the staff. |
+| Wormwood | Reduce Eye fire and watch the six eyes recede into the opening. |
+| The hollow sun | Try an eclipse headdress with the single eye. Choose Summon on both hands. |
+| Winter heretic | Switch feather wings to bat wings or turn them off to see the torn cloak. |
+| Mother of teeth | Switch between the moth wings and the bare silhouette against the spiked halo. |
+
+**Hood** hides the previous head. Choose Off to reveal it. The crooked hood bends with the wind, the round hood has a broad mantle and the mitre has raised shoulders. **Gaze** and **Headdress** can be mixed independently. **Over the top** on the slider changes the proportions and ornament size continuously. The three buttons also change cloth sweep, tatters, jewels, levitation, eye light and audio response. The strongest button adds six eyes or a crown when either is missing. Undo takes you back to the previous design.
+
+Select Bone oracle in Layers, then open Look for Hood height, Eye fire, Pale cloth, Tattered hem and Chains and gem. Levitation moves the body, linked arms and wings together. Onset reaction catches detected attacks in music, brightening the gaze and lifting linked arms. The silent loop still moves without audio. On narrow frames check horn and wing tips after resizing.
+
+### Dark revelations
+
+Search **Dark revelations** in Browse. In **The last confession**, a skull emerges from a crowned hood. **Green hunger** grows horns while keeping the face hidden. **Eclipse of the seer** opens a single eye beneath a radiant halo.
+
+With a hood selected in **Layers → Character builder**, use **Transform** to set the timing.
+
+- **Off** keeps the original look and its idle movement.
+- **Awaken** opens the eyes and grows the chosen headdress. Set **Transformations / loop** from 1 to 8.
+- **Unmask** also splits the shadow at the peak of each cycle. Choose a head in **Behind hood**.
+- **Manual** lets you drag **Manual reveal** from an empty hood to an exposed face. Save the character to keep that moment while the cloth and figure continue moving.
+
+For a dramatic entrance, choose **Over the top** and **Unmask** together. To keep the figure mysterious, switch to **Awaken** and leave the face concealed.

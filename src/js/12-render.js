@@ -157,7 +157,15 @@ function strobeKick(ep){
 function kickCount(){ return audioActive() && !recording ? AUDIO.hits : -1; }
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 // st: the state to draw (a layer, an Overview tile or the current look); nothing here reads the global S
-function drawSceneRaw(st, ph, now, matte, single){
+// Evaluate the parent at the same loop phase as its arms, including audio
+// modulation. Never overwrite the independent pose stored on the arm.
+function shoulderPose(parent, ph){
+  const m=motionOffsets(parent,ph);
+  const p=motionApply(parent.p,SCENES.boneOracle.params,m.p);
+  const g=motionApply(parent.g,GLOBAL,m.g,true);
+  return {zoom:g.zoom*p.size,height:p.height/p.size,breath:p.breath/p.size,lift:p.hover*Math.sin(ph*2*Math.PI)/p.size,hit:p.hit};
+}
+function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   let P;
   try { P = getProgram(st.scene); }
   catch(e){ if(recording) throw e; errBox.style.display='block'; errBox.textContent = e.message; return; }
@@ -173,6 +181,7 @@ function drawSceneRaw(st, ph, now, matte, single){
     gl.activeTexture(gl.TEXTURE0);
   }
   const set = l => sceneUniforms(l, st, sc, ph, now, g, ep, M, matte, single);
+  const pose=parent && shoulderPose(parent,ph);
   const pts = sc.points && P.pts ? pointsPass(P.pts, st, sc, set) : null;   // a point visualizer draws its points first (09f-points.js)
   gl.viewport(0, 0, viewW(), viewH());
   gl.useProgram(pr);
@@ -180,6 +189,18 @@ function drawSceneRaw(st, ph, now, matte, single){
   set(loc);
   const f = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1f(loc[n], v); };
   const i1 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1i(loc[n], v); };
+  // In linked mode height is the head centre. Unlinked arms use their
+  // own shoulder height, including when a saved link has lost its body.
+  if(st.scene==='boneOracle') f('uHitPulse',audioWave('aOnset'));
+  if(st.scene==='relicBearer'){
+    f('u_attach',pose ? 1 : 0);
+    f('uImpulse',pose ? pose.hit*audioWave('aOnset') : 0);
+    f('uFigureLift',pose ? pose.lift : 0);
+  }
+  if(st.scene==='thornWings') f('uFigureLift',wingLift/g.zoom);
+  if(pose){
+    f('uZoom',pose.zoom); f('u_height',pose.height); f('u_breath',pose.breath);
+  }
   const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
   if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); }
   if(sim){   // its state on units 6 and 7, and how much of the closing run shows
@@ -262,13 +283,13 @@ const hasBg = id => SCENES[id].kind === '3d' || !!SCENES[id].bg;
 const singlePassCache = {};
 const singlePassTransparency = id => singlePassCache[id] ?? (singlePassCache[id] = SCENES[id].kind === '3d' && !/SCENE_BG|background\(/.test(SCENES[id].glsl));
 const isTransparent = st => !!(st && st.bg && st.bg.mode === 2 && hasBg(st.scene));
-function drawScene(st, ph, now){
-  if(!isTransparent(st)){ drawSceneRaw(st, ph, now, -1); return; }
+function drawScene(st, ph, now, parent, wingLift=0){
+  if(!isTransparent(st)){ drawSceneRaw(st, ph, now, -1, undefined, parent, wingLift); return; }
   const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = viewW(), h = viewH();
   const opaque = !!recording && !recording.alpha && target === OUT_FB;   // the final video / GIF image is flattened over black (a PNG sequence keeps alpha)
-  if(singlePassTransparency(st.scene)){ drawSceneRaw(st, ph, now, 0, opaque ? 2 : 1); return; }
+  if(singlePassTransparency(st.scene)){ drawSceneRaw(st, ph, now, 0, opaque ? 2 : 1, parent, wingLift); return; }
   ensureFBSet(matteFBs, 2, w, h);
-  for(let k = 0; k < 2; k++){ gl.bindFramebuffer(gl.FRAMEBUFFER, matteFBs[k].fb); drawSceneRaw(st, ph, now, k); }
+  for(let k = 0; k < 2; k++){ gl.bindFramebuffer(gl.FRAMEBUFFER, matteFBs[k].fb); drawSceneRaw(st, ph, now, k, undefined, parent, wingLift); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, target);
   if(!matteProg) matteProg = quadProgram(MATTE_FS, ['uA', 'uB', 'uRes', 'uOpaque']);
   const {pr, loc} = matteProg;

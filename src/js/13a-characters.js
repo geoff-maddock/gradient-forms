@@ -1,0 +1,327 @@
+// The builder edits normal layers. The shelf holds just the figure, so a
+// saved character can move between scenes without bringing its scenery.
+let figureNameDraft='';
+const FIGURE_KEY = 'gradientForms.characters.v1';
+const isFigureLayer = l => ['boneOracle','thornWings','relicBearer'].includes(l?.st?.scene) &&
+  !(l.st.scene==='relicBearer' && l.st.p.solo);
+function readCharacters(){
+  try{
+    const list=JSON.parse(localStorage.getItem(FIGURE_KEY)||'[]');
+    return list.filter(e=>typeof e?.name==='string' && Array.isArray(e.layers) &&
+      e.layers.every(l=>isFigureLayer(l) && l.st.p && l.st.pal && l.st.g) &&
+      e.layers.filter(l=>l.st.scene==='boneOracle').length===1);
+  }catch(e){ return []; }
+}
+function figureLayer(vis, p={}, preset=0){
+  return layerFromDef({vis,p,preset,...BOTTOM,bg:{mode:2}});
+}
+// When a standalone opaque character gains a layer underneath, retain
+// its old ground on the new bottom layer so the inserted part is visible.
+function behindFigure(layer,front){
+  if(front && !front.lock && front.st.bg.mode!==2){
+    layer.st.bg=clone(front.st.bg);
+    front.st.bg.mode=2;
+    if(front===LAYERS[0]) layer.st.g.loop=front.st.g.loop;
+  }
+}
+function figureCommit(list, selected){
+  CUR_SCENE=-1;
+  setLayers(list, Math.max(0,list.indexOf(selected)));
+  requestDraw();
+}
+function insertFigure(parts){
+  // Preserve all non-character layers in their existing order. Use the
+  // torso slot, or put a new character immediately under finishing effects.
+  const old=LAYERS.find(l=>l.st.scene==='boneOracle');
+  const keep=l=>!old || !isFigureLayer(l);
+  const list=LAYERS.filter(keep);
+  if(old && isFigureLayer(LAYERS[0])){
+    parts[0].st.bg=clone(LAYERS[0].st.bg);
+    parts[0].st.g.loop=masterLoop();
+  }
+  let slot=old ? LAYERS.slice(0,LAYERS.indexOf(old)).filter(keep).length : list.length;
+  if(!old) while(slot>1 && (isFx(list[slot-1].st.scene) || list[slot-1].st.scene==='phantomAir')) slot--;
+  list.splice(slot,0,...parts);
+  figureCommit(list,parts.find(l=>l.st.scene==='boneOracle'));
+}
+function buildCharacterSection(){
+  const hasBody=LAYERS.some(l=>l.st.scene==='boneOracle');
+  const sec=section('Character builder',hasBody);
+  sec.id='characterBuilder';
+  renderCharacterControls(sec);
+}
+function refreshCharacterControls(){
+  const sec=document.getElementById('characterBuilder');
+  if(sec) renderCharacterControls(sec);
+}
+function renderCharacterControls(sec){
+  const parts=LAYERS.filter(isFigureLayer);
+  const bodies=parts.filter(l=>l.st.scene==='boneOracle'), body=bodies[0];
+  const arms=parts.filter(l=>l.st.scene==='relicBearer');
+  const wings=parts.filter(l=>l.st.scene==='thornWings');
+  const land=LAYERS.filter(l=>l.st.scene==='underworld');
+  const shelf=readCharacters();
+  // Rebuilding after a lock or tab change must not retain detached sliders.
+  for(let i=sliderReg.length-1;i>=0;i--){
+    if(sliderReg[i].r && sec.contains(sliderReg[i].r)) sliderReg.splice(i,1);
+  }
+  sec.replaceChildren();
+  const node=(tag,parent,cls,text)=>{
+    const el=document.createElement(tag);
+    el.className=cls; el.textContent=text; parent.appendChild(el); return el;
+  };
+  const hint=text=>node('div',sec,'hint',text);
+  const buttons=()=>node('div',sec,'btns','');
+  function button(row,id,text,click,disabled=false){
+    const el=node('button',row,'',text);
+    el.id=id; el.disabled=disabled; el.onclick=click;
+    return el;
+  }
+  function choice(id,label,values,value,onchange,disabled=false){
+    const row=node('label',sec,'charChoice',label);
+    const menu=node('select',row,'','');
+    menu.id=id; menu.disabled=disabled;
+    values.forEach((v,i)=>menu.add(new Option(v,String(i))));
+    menu.value=String(value);
+    menu.onchange=()=>onchange(+menu.value);
+    return menu;
+  }
+  function parameter(l,key,label,id){
+    const def=SCENES[l.st.scene].params.find(d=>d[0]===key);
+    const labels=modeOptions(def).opts;
+    choice(id,label,labels,l.st.p[key],v=>{
+      if(l.lock) return;
+      flushPendingSave(); l.st.p[key]=v; l.on=true;
+      figureCommit(LAYERS,l);
+    },l.lock);
+  }
+  if(bodies.length>1){
+    hint('This scene has several bodies. Edit them separately in Layers, or keep one Bone oracle to use the builder.');
+    return;
+  }
+  const locked=parts.some(l=>l.lock);
+  choice('charCoven','Hooded coven',['Choose a villain…',...COVEN.map(d=>d[0])],0,v=>{
+    if(!v || (body && locked)) return;
+    flushPendingSave();
+    insertFigure(covenFigure(v-1));
+  },!!body && locked);
+  choice('charCourt','Night court',['Choose a figure…',...NIGHT_COURT.map(d=>d[0])],0,v=>{
+    if(!v || (body && locked)) return;
+    flushPendingSave();
+    insertFigure(nightCourtFigure(v-1));
+  },!!body && locked);
+  if(!body){
+    hint('Add a figure over the current look. Your existing layers stay in place.');
+    button(buttons(),'charAdd','Add character',()=>{
+      flushPendingSave();
+      const fresh=[figureLayer('boneOracle',{size:.83,height:.18,cloak:1,horn:.41})];
+      if(!arms.length) fresh.push(figureLayer('relicBearer',{attach:1,side:2,lift:.28},5));
+      insertFigure(fresh);
+    });
+  }else{
+    const top=buttons();
+    button(top,'charRandom','Randomise character',()=>{
+      flushPendingSave();
+      const pick=n=>Math.floor(Math.random()*n);
+      for(const l of parts){
+        if(l.lock) continue;
+        const p=l.st.p;
+        if(l===body){
+          if(p.cowl){
+            p.cowl=1+pick(3); p.regalia=pick(4); p.eyes=pick(4);
+            p.drama=.35+.65*Math.random(); p.fray=Math.random(); p.jewels=Math.random();
+            p.body=pick(4); p.cloak=1; p.horn=0;
+            continue;
+          }
+          p.face=(p.face+1+pick(6))%7; p.body=pick(4);
+          p.horn=p.face===0 ? .22+Math.random()*.25 : 0;
+          p.crest=.2+Math.random()*.29; p.cloak=1; p.veil=0;
+        }else if(l.st.scene==='thornWings') p.kind=pick(3);
+        else {
+          p.item=pick(9); p.action=pick(3);
+          p.reach=.46+Math.random()*.2;
+          p.swing=.08+Math.random()*.25;
+        }
+      }
+      figureCommit(LAYERS,body);
+    },parts.every(l=>l.lock));
+    button(top,'charPose','Pose with mouse',()=>{
+      setActiveLayer(LAYERS.indexOf(body));
+      figureStack=LAYERS;
+      setMouseMode('drag'); setTab('look');
+      const d=panel.querySelector('details[data-title="Mouse over the image"]');
+      if(d){ d.open=true; d.scrollIntoView({block:'nearest'}); }
+    },locked || parts.length<2);
+    parameter(body,'cowl','Hood','charHood');
+    if(body.st.p.cowl){
+      parameter(body,'eyes','Gaze','charEyes');
+      parameter(body,'regalia','Headdress','charRegalia');
+      parameter(body,'ritual','Transform','charRitual');
+      const mode=body.st.p.ritual;
+      const timing=mode===3?['stage']:mode?['cycles']:[];
+      if(mode>=2) parameter(body,'face','Behind hood','charFace');
+      for(const key of [...timing,'drama','hover','hit']){
+        const def=SCENES.boneOracle.params.find(d=>d[0]===key);
+        const row=sliderRow(def,body.st.p,()=>{ cancelMorph(); requestDraw(); saveHashSoon(); });
+        row.querySelectorAll('input').forEach(el=>el.disabled=body.lock);
+        sec.appendChild(row);
+      }
+      const row=buttons();
+      for(const [id,label,amount] of [['quiet','Lurking',0],['menace','Menacing',.55],['max','Over the top',1]]){
+        button(row,'charDrama'+id,label,()=>{
+          flushPendingSave();
+          const p=body.st.p;
+          Object.assign(p,{drama:amount,fray:.25+.75*amount,jewels:amount,fire:.24+.76*amount,
+            hit:amount,hover:.025+.075*amount,wind:(Math.sign(p.wind)||1)*(.16+.44*amount)});
+          if(amount===1){
+            if(!p.regalia) p.regalia=1;
+            if(!p.eyes) p.eyes=3;
+            // Leave room for the new crown at the top of the hover.
+            const clearance=(.96-p.height-p.hover-p.breath)/1.06;
+            if(clearance>.2) p.size=Math.min(p.size,clearance);
+          }
+          figureCommit(LAYERS,body);
+        },body.lock);
+      }
+      hint(['Choose Awaken to animate the crown and eyes, or Unmask to reveal the head.',
+        'The chosen gaze, ornaments and headdress grow and recede on a loop.',
+        'The hood opens at the peak of each transformation. Choose the face behind it.',
+        'Drag Manual reveal from the empty hood to the exposed face.'][mode]);
+    }else parameter(body,'face','Head','charHead');
+    parameter(body,'body','Body','charBody');
+    if(wings.length<=1){
+      const wing=wings[0];
+      choice('charWings','Wings',['off','bat','feather','moth'],wing?.on?wing.st.p.kind+1:0,v=>{
+        if(wing?.lock) return;
+        flushPendingSave();
+        if(!wing){
+          if(!v) return;
+          const l=figureLayer('thornWings',{kind:v-1,span:Math.min(1.2,S.aspect*.91),root:body.st.p.height-.3*body.st.p.size});
+          for(const k of ['x','y','scale','rate','off']) l[k]=body[k];
+          behindFigure(l,body);
+          const list=LAYERS.slice(); list.splice(list.indexOf(body),0,l);
+          figureCommit(list,l);
+        }else{
+          wing.on=!!v; if(v) wing.st.p.kind=v-1;
+          figureCommit(LAYERS,wing);
+        }
+      },!!wing?.lock || (!wing && body.lock && body.st.bg.mode!==2));
+    }else hint('Edit overlapping wing pairs in Layers.');
+    arms.forEach((arm,i)=>{
+      const side=['Right','Left','Both'][arm.st.p.side];
+      const row=buttons();
+      button(row,'charToggle'+i,side+' '+(arm.st.p.side===2?'arms':'arm')+(arm.on?' · on':' · off'),()=>{
+        flushPendingSave(); arm.on=!arm.on; figureCommit(LAYERS,arm);
+      },arm.lock);
+      button(row,'charLink'+i,arm.st.p.attach?'Detach':'Link to body',()=>{
+        flushPendingSave(); arm.st.p.attach=arm.st.p.attach?0:1; figureCommit(LAYERS,arm);
+      },arm.lock);
+      if(arm.st.p.side===2) button(row,'charSplit'+i,'Split pair',()=>{
+        flushPendingSave();
+        const other=newLayer(clone(arm.st),layerProps(arm));
+        arm.st.p.side=0; other.st.p.side=1;
+        const list=LAYERS.slice(); list.splice(list.indexOf(arm)+1,0,other);
+        figureCommit(list,arm);
+      },arm.lock);
+      parameter(arm,'item',side+' grip','charGrip'+i);
+      parameter(arm,'action',side+' action','charAction'+i);
+    });
+    const missing=[0,1].filter(side=>!arms.some(l=>[side,2].includes(l.st.p.side)));
+    if(missing.length){
+      const row=buttons();
+      for(const side of missing) button(row,'charArm'+side,'Add '+['right','left'][side]+' arm',()=>{
+        flushPendingSave();
+        const l=figureLayer('relicBearer',{side,attach:1,reach:.57},side?2:5);
+        const list=LAYERS.slice(); list.splice(list.indexOf(body)+1,0,l);
+        figureCommit(list,l);
+      });
+    }
+    if(locked) hint('Locked parts stay fixed. Unlock them in Layers to replace the whole figure.');
+  }
+  if(land.length<=1){
+    const env=land[0];
+    const row=node('div',sec,'seg','');
+    ['No terrain','Caldera','Cathedral'].forEach((label,i)=>{
+      const b=button(row,'charEnv'+i,label,()=>{
+        flushPendingSave();
+        if(env){
+          env.on=!!i; if(i) env.st.p.realm=i-1;
+          figureCommit(LAYERS,LAYERS[ACTIVE]);
+        }else if(i){
+          const layer=figureLayer('underworld',{realm:i-1},i===1?2:1);
+          const list=LAYERS.slice();
+          const first=list.findIndex(isFigureLayer);
+          behindFigure(layer,list[first]);
+          list.splice(first<0?list.length:first,0,layer);
+          figureCommit(list,LAYERS[ACTIVE]);
+        }
+      },!!env?.lock || (!env && parts[0]?.lock && parts[0].st.bg.mode!==2));
+      const on=i===(env?.on?env.st.p.realm+1:0);
+      b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on));
+    });
+  }
+  const msg=hint('Save stores a character in this browser. Export a file to use it elsewhere.');
+  msg.id='charStatus'; msg.setAttribute('role','status');
+  async function download(entries){
+    try{
+      const result=await exportCharacters(entries);
+      msg.textContent=result==='saved'?'Character file downloaded.':'Download cancelled or unavailable.';
+    }catch(e){ msg.textContent='Could not download the character file.'; }
+  }
+  function storeShelf(list,status=''){
+    try{ localStorage.setItem(FIGURE_KEY,JSON.stringify(list)); figureNameDraft=''; refreshCharacterControls();
+      if(status) document.getElementById('charStatus').textContent=status; }
+    catch(e){ msg.textContent='Could not save characters. Check browser storage.'; }
+  }
+  if(body){
+    const row=buttons(), name=node('input',row,'charName','');
+    name.value=figureNameDraft; name.oninput=()=>{ figureNameDraft=name.value; };
+    name.id='charName'; name.placeholder='Character name'; name.maxLength=48;
+    name.setAttribute('aria-label','Character name');
+    button(row,'charSave','Save',()=>{
+      const value=name.value.trim();
+      if(!value){ name.focus(); msg.textContent='Enter a character name.'; return; }
+      const idx=shelf.findIndex(e=>e.name===value);
+      if(idx>=0 && !confirm('Replace saved character “'+value+'”?')) return;
+      if(idx>=0) shelf.splice(idx,1);
+      shelf.push(characterEntry(value,parts));
+      storeShelf(shelf,'Saved '+value+'.');
+    });
+  }
+  const files=buttons();
+  if(body) button(files,'charExport','Export figure',()=>{
+    const name=sec.querySelector('#charName').value.trim() || 'Character';
+    return download([characterEntry(name,parts)]);
+  });
+  const file=node('input',files,'','');
+  file.type='file'; file.id='charFile'; file.accept='.json,application/json'; file.hidden=true;
+  button(files,'charImport','Import figures',()=>file.click());
+  file.onchange=async ()=>{
+    const selected=file.files[0];
+    if(!selected) return;
+    file.value='';
+    try{
+      const entries=parseCharacters(JSON.parse(await selected.text()));
+      const list=mergeCharacters(readCharacters(),entries);
+      storeShelf(list,'Imported '+entries.length+'. Select a saved figure below to use it.');
+    }catch(e){
+      msg.textContent='Choose a Gradient Forms character file. No characters were added.';
+    }
+  };
+  if(shelf.length){
+    button(files,'charBackup','Export saved',()=>download(shelf));
+    const menu=choice('charSaved','Saved',shelf.map(e=>e.name),shelf.length-1,()=>{});
+    const row=buttons();
+    button(row,'charLoad',body?'Replace character':'Load character',()=>{
+      flushPendingSave();
+      const parts=layersFromLook(shelf[+menu.value]);
+      for(const l of parts) l.st.bg.mode=2;
+      insertFigure(parts);
+    },!!body && locked);
+    button(row,'charDelete','Delete saved',()=>{
+      if(confirm('Delete saved character “'+shelf[+menu.value].name+'”?')){
+        shelf.splice(+menu.value,1); storeShelf(shelf);
+      }
+    });
+  }
+}

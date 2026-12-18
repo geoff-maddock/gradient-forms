@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 104 visualizers, 19 layer effects and 102 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 120 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 **Made for:**
 - **DJs and VJs.** Every loop is seamless. Layer looks with blend modes, drive them from a mic or a track, and play them full screen or on a projector with MIDI control.
@@ -17,6 +17,30 @@ Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane moti
 
 Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes.
 
+## Dark revelations
+
+Search **Dark revelations** in Browse for three looping transformations. In **Layers → Character builder**, choose a hooded figure and set **Transform** to **Awaken**, **Unmask** or **Manual**. Try **Over the top** for a full crown and blazing eyes.
+
+## Hooded coven
+
+Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).
+
+## Character builder
+
+Open **Violet conduit**, then choose **Layers → Character builder**. Choose a **Night court** figure to replace just the character, or keep Violet conduit and split the pair of arms to give each hand its own grip and action. Save the figure by name, then try it in another scene. Use **Export figure** for a single character or **Export saved** to move your collection between browsers. See the [character guide](docs/Painted-rituals.md#character-builder).
+
+## Spectral realms
+
+Search **Spectral realms** for **Cinder lake**, **The hollow nave** and **Violet conduit**. Change Setting on Underworld to switch between volcanic terrain and a bone cathedral. Layer Phantom air behind or above the character for fog, embers and orbiting light. See [Spectral realms](docs/Painted-rituals.md#spectral-realms).
+
+## Ritual gestures
+
+Search **Ritual gestures** for **The chain warden**, **Keeper of embers** and **Moth invocation**. Select Relic bearer and try Action with different grips. Use Summon with an open hand for a floating light. See [Ritual gestures](docs/Painted-rituals.md#ritual-gestures) for controls.
+
+## Living armoury
+
+Search **Living armoury** and try **Marrow herald**, **Iron vesper** or **Coil keeper**. Select Bone oracle and change Body to swap the silhouette. Relic bearer arms follow the character while retaining their own weapons and gestures. See [moving a figure](docs/Painted-rituals.md#moving-a-figure).
+
 ## Charnel landscapes
 
 Search **Charnel landscapes** for **Mouth of the pit**, **Basalt crossing** and **The last ember**. Select **Charnel bank** to reshape the valley in X–Y mode. Set Skull density to zero for bare rock. See the [foreground guide](docs/Painted-rituals.md#charnel-landscapes).
@@ -27,7 +51,7 @@ Search **Night altarpieces** in Browse. Open **Moth cathedral**, select **Thorn 
 
 ## Ritual armoury
 
-Search **Ritual armoury** in Browse. Start with **The iron oath** for a crowned figure with two independently posed arms. In **Relic bearer**, change Grip to pick an implement or an open hand. Adjust Elbow out and Elbow bend for the pose, then Grip angle for the implement. Enable Weapon alone to lay it over another visualizer. In **Bone oracle**, change Head to a skull, helm, raven or ram. See [Painted rituals](docs/Painted-rituals.md) for assembly and audio mappings.
+Search **Ritual armoury** in Browse. Start with **The iron oath** for a crowned figure with two independently posed arms. In **Relic bearer**, change Grip to pick an implement or an open hand. Adjust Elbow out and Elbow bend for the pose, then Grip angle for the implement. Enable Weapon alone to lay it over another visualizer. In **Bone oracle**, change Head to a skull, helm, raven, ram, cyclops, stag or moth. See [Painted rituals](docs/Painted-rituals.md) for assembly and audio mappings.
 
 ## Paint workshop
 

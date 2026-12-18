@@ -501,6 +501,20 @@ const VARIANTS = {
     {n:'Lagoon', p:{fruit:7,radius:.65,size:.22,bands:12}, pal:'ocean'},
     {n:'Vinyl dots', p:{fruit:8,radius:.64,pulse:.09,size:.15,bands:3}, pal:'neon', bg:'clear'},
   ],
+  underworld:[
+    {n:'Bone cathedral',p:{realm:1,horizon:-.18,opening:.64,height:1,depth:4},pal:['#0b0917','#43304a','#bb5834','#ead3a3','#ffe352'],bg:'clear'},
+    {n:'Sulphur rim',p:{height:1.35,depth:2,opening:.78,horizon:-.47,seed:21},bg:'clear'},
+    {n:'Frost nave',p:{realm:1,horizon:-.41,opening:.56,height:1.24,depth:3},pal:['#070a1d','#163e61','#726ca6','#adf1ea','#f37cee'],bg:'clear'},
+    {n:'Obsidian tide',p:{depth:4,horizon:.07,light:.5,seed:17},pal:['#050518','#221747','#521472','#d536b7','#90fff6'],bg:'clear'},
+    {n:'Gate of teeth',p:{realm:1,depth:1,horizon:-.53,height:1.02,opening:.47,travel:.14},bg:'clear'},
+  ],
+  phantomAir:[
+    {n:'Ash fall',p:{fog:0,power:0,rise:-1,embers:.84,size:.009},bg:'clear'},
+    {n:'Ghost fog',p:{fog:.85,power:0,embers:0,level:-.35,spread:.71},bg:'clear'},
+    {n:'Witch ring',p:{fog:0,power:1,embers:0,turns:-1},pal:['#070915','#2c1744','#b568fd','#ff626e','#e5fcff'],bg:'clear'},
+    {n:'Fireflies',p:{fog:.32,power:0,embers:.53,rise:1,wind:.88,size:.02},pal:['#090713','#175234','#68a457','#c8fa39','#fffce1'],bg:'clear'},
+    {n:'Cinder veil',p:{fog:.61,level:-.79,power:0,embers:.74,size:.012},pal:['#1a0c12','#701824','#ff5419','#ff9136','#fff6af'],bg:'clear'},
+  ],
   charnelBank:[
     {n:'Basalt pass',p:{bones:0,rise:1.62,rows:4,pitch:.27,crag:.94},pal:['#050618','#183047','#579fa0','#b0efff','#ffda91'],bg:'clear'},
     {n:'Catacombs',p:{bones:1,rise:.15,floorY:-.27,pitch:.46,tilt:.38,rows:5},bg:'clear'},

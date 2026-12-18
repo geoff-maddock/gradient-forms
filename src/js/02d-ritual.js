@@ -82,9 +82,11 @@ vec3 image(vec2 uv){
       ['lag','Tip delay',0,3,.01,1.4],['skew','Asymmetry',0,.5,.01,.13],...PAINT_PARAMS
     ],
     glsl:TEMPERA+`
+uniform float uFigureLift;
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
   vec3 col=background(gl_FragCoord.xy/uRes);
+  uv.y-=uFigureLift;
   float side=sign(uv.x), t=T*u_beats+side*u_skew;
   vec2 p=drag(uv);
   p=vec2(abs(p.x),p.y-u_root);
@@ -192,14 +194,25 @@ vec3 image(vec2 uv){
       ['jaw','Open jaw',0,.35,.005,.074],['teeth','Teeth per side',2,10,1,5,I],
       ['fire','Eye fire',0,1,.01,.75],['cloak','Mantle',0,1,.01,.93],
       ['breath','Breathing',0,.16,.005,.035],['turn','Head sway',0,.35,.005,.065],
-      ['face','Head: skull · helm · raven · ram',0,3,1,0,I],['crest','Crown, bill or coil',0,.7,.01,.39],
+      ['face','Head: skull · helm · raven · ram · cyclops · stag · moth',0,6,1,0,I],['crest','Crown, bill or coil',0,.7,.01,.39],
       ['veil','Shroud coverage',0,1,.01,0],['silk','Pale cloth',0,1,.01,.84],
       ['wind','Cloth sweep',-.65,.65,.005,0],['lag','Fold delay',0,6,.01,2.5],
       ['broken','Horn imbalance',-.85,.85,.01,0],['yaw','Face angle',-.6,.6,.01,0],
+      ['body','Body: mantle · open ribs · plate · serpent',0,3,1,0,I],
+      ['cowl','Hood: off · crooked · round · mitre',0,3,1,0,I],
+      ['eyes','Hidden gaze: empty · slits · one eye · six eyes',0,3,1,1,I],
+      ['regalia','Headdress: none · spires · horns · eclipse',0,3,1,0,I],
+      ['ritual','Transformation: off · awaken · unmask · manual',0,3,1,0,I],
+      ['cycles','Transformations / loop',1,8,1,1,I],['stage','Manual reveal',0,1,.005,0],
+      ['drama','Over the top',0,1,.01,.38],['peak','Hood height',.24,.95,.01,.53],
+      ['fray','Tattered hem',0,1,.01,.48],['jewels','Chains and gem',0,1,.01,.76],
+      ['hover','Levitation',0,.23,.005,0],['hit','Onset reaction',0,1,.01,0],
       ['bone','Bone light',0,1,.01,.78],...PAINT_PARAMS
     ],
     glsl:TEMPERA+`
+uniform float uHitPulse;
 vec3 image(vec2 uv){
+  uv.y-=u_hover*sin(T);
   hair=1./(uZoom*uRes.y*u_size);
   vec3 col=background(gl_FragCoord.xy/uRes);
   vec2 base=(uv-vec2(0,u_height+u_breath*sin(T*2.)))/u_size;
@@ -232,6 +245,45 @@ vec3 image(vec2 uv){
     float silk=clamp(rim*dry+highlight+.22*pleat,.0,1.);
     cloth=mix(cloth,mix(black,ash,.18)+ivory*silk*u_silk,u_veil);
   }
+  // Separate silhouettes beneath the common neck and shoulder line.
+  if(u_body==1.){
+    float spine=abs(b.x)-.028-.014*cos(92.*b.y);
+    float sternum=stroke(c,vec2(0,.18),vec2(0,.68),.069,.017);
+    float collar=stroke(c,vec2(0,.32),vec2(.23,.28),.026,.043);
+    float cage=1.;
+    for(int i=0;i<7;i++){
+      float j=float(i), width=.262-.004*j*j;
+      vec2 rib=vec2(c.x,c.y-.36-.067*j);
+      float arch=oval(rib,vec2(width,.106));
+      cage=min(cage,max(abs(arch)-.016,rib.y-.026+.13*max(0.,.16-c.x)));
+    }
+    coat=min(min(collar,sternum),min(cage,max(spine,abs(b.y+.61)-.48)));
+    float lit=.35+.45*dry+.22*cos(94.*(c.y+.43*c.x*c.x));
+    cloth=mix(ash,ivory,lit*u_bone);
+    cloth=mix(cloth,black,.82*cover(abs(coat)-.005));
+  }else if(u_body==2.){
+    // Overlapping angular lames with a raised central ridge and rivets.
+    float v=c.y-.46*c.x;
+    float band=fract((v+.046)*9.);
+    float width=.33-.17*smoothstep(.32,.74,c.y)+.047*band;
+    coat=max(max(c.x-width,.14-v),v-.86);
+    float rim=min(abs(band-.88)*.11,abs(c.x-width+.018));
+    float rivet=length(vec2(c.x-width+.05,(band-.55)*.11))-.012;
+    float shine=pow(.5+.5*sin(19.*b.x+2.*sin(T)+2.*v),6.);
+    cloth=mix(black,ash,.23+.6*band)+ivory*dry*(.72*shine+.8*cover(rim-.007)+cover(rivet));
+    cloth=mix(cloth,ember,cover(abs(c.x-.023)-.005)*(.6+.4*sin(T*3.-v*13.)));
+  }else if(u_body==3.){
+    float t=max(0.,-base.y-.3);
+    float x=b.x-.33*sin(6.*t)*sin(T-4.*t)*smoothstep(0.,.56,t);
+    float w=.246-.16*smoothstep(.04,.8,t);
+    float u=x/w;
+    coat=max(abs(x)-w,max(base.y+.13,-base.y-1.53));
+    float scutes=fract(16.*t+.38*u*u);
+    float scale=length(vec2(fract(19.*x+.5*mod(floor(t*19.),2.))-.5,fract(t*19.)-.32));
+    float edge=abs(u)<.48?abs(scutes-.12):abs(scale-.46);
+    cloth=mix(black,ash,.3+.5*dry)+ivory*(.16+.48*cover(edge*.05-.004))*dry*max(0.,1.-u*u);
+    cloth+=ember*.7*cover(abs(abs(u)-.51)*w-.007);
+  }
   col=mix(col,cloth,cover(coat)*u_cloak);
   vec2 p=rot(u_turn*sin(T))*drag(base*1.7)/1.7;
   vec2 face=p;
@@ -239,7 +291,7 @@ vec3 image(vec2 uv){
   float horn=u_horn*(1.-max(0.,side*u_broken));
   p.x=abs(p.x);
   float h=(p.y-.137)/max(horn,.001);
-  if(u_horn>0. && h>=0. && h<1.){
+  if(u_cowl<.5 && u_horn>0. && h>=0. && h<1.){
     float x=.122+u_flare*(h+.26*sin(PI*h))-.046*sin(h*TAU);
     float w=.059*pow(1.-h,.78);
     float band=.17*sin(79.*h+13.*p.x)+.63*dry+.22;
@@ -272,7 +324,8 @@ vec3 image(vec2 uv){
   bone=mix(bone,ivory*(.68+.54*toothy),cover(dent));
   float eye=length(socket*vec2(1.,.85));
   bone+=ember*u_fire*(1.6*cover(eye-.019)+.68*exp(-eye*43.));
-  vec3 head=mix(mix(col,black,cover(mask-.009)),bone,cover(mask));
+  vec3 backing=(u_cowl>.5 && u_ritual>=2.)?black:col;
+  vec3 head=mix(mix(backing,black,cover(mask-.009)),bone,cover(mask));
   if(u_face>.5){
     // The sockets and forehead stay in the same head frame as the crown.
     vec2 r=vec2(abs(face.x),face.y);
@@ -316,7 +369,7 @@ vec3 image(vec2 uv){
       part=min(beak,brow);
       ridge=min(abs(dx)-.006,abs(beak+.01)-.004);
       gaze=length(p-vec2(.123,.008))-.034;
-    }else{
+    }else if(u_face<3.5){
       // Coiled horns and long nasal bridge.
       vec2 v=r-vec2(.241,.083);
       float theta=atan(v.y,v.x+.00001);
@@ -331,8 +384,38 @@ vec3 image(vec2 uv){
       ridge=min(abs(part+.012)-.005,abs(p.x-.008)-.003);
       edgeD=min(edgeD,stroke(r,vec2(.151,.002),vec2(.372,-.061),.048,.002));
       gaze=oval(p-vec2(.129,.0),vec2(.053,.018));
+    }else if(u_face<4.5){
+      vec2 eyePos=face-vec2(.10*u_yaw,.062);
+      float lid=oval(eyePos,vec2(.168,.113));
+      part=min(abs(lid)-.017,stroke(r,vec2(.17,.18),vec2(.29,.23+u_crest*.44),.042,.002));
+      ridge=abs(lid+.003)-.005;
+      edgeD=min(edgeD,oval(r+vec2(0,.087),vec2(.161,.143)));
+      plate*=.45+.45*smoothstep(.16,.48,abs(fract(42.*r.x)-.5));
+      gaze=lid+.021;
+    }else if(u_face<5.5){
+      vec2 root=vec2(.131,.172), end=vec2(.29+.23*u_crest,.26+.64*u_crest);
+      part=stroke(r,root,end,.046,.004);
+      for(int j=0;j<4;j++){
+        float t=.18+.21*float(j);
+        vec2 fork=mix(root,end,t);
+        vec2 spur=fork+vec2(j==1?-.078:.091,u_crest*(.42-.26*t));
+        part=min(part,stroke(r,fork,spur,.023,.001));
+      }
+      float snout=stroke(p,vec2(.04,.061),vec2(0,-.238),.108,.067);
+      part=min(part,max(snout,-oval(p-vec2(.036,-.218),vec2(.015,.047))));
+      edgeD=min(edgeD,stroke(r,vec2(.158,.044),vec2(.344,.14),.055,.002));
+      ridge=abs(part+.012)-.005;
+      gaze=oval(rot(-.44)*(p-vec2(.137,.024)),vec2(.045,.024));
+    }else{
+      float t=clamp((r.y-.15)/(.12+u_crest),0.,1.);
+      float shaft=.07+.24*t*t+.04*sin(T)*t;
+      float plume=max(abs(r.x-shaft)-.014-.047*sin(PI*t)*abs(sin(74.*t)),max(.15-r.y,r.y-.27-u_crest));
+      part=min(plume,stroke(r,vec2(.042,-.065),vec2(.084,-.246),.049,.001));
+      ridge=abs(part+.008)-.004;
+      gaze=oval(rot(.34)*(p-vec2(.136,.04)),vec2(.074,.121));
+      plate+=ivory*.36*dry*cover(abs(sin(91.*r.y+17.*r.x))-.34);
     }
-    head=mix(col,black,cover(edgeD-.009));
+    head=mix(backing,black,cover(edgeD-.009));
     head=mix(head,plate,cover(edgeD));
     vec3 trim=mix(ash,ivory,clamp(u_bone*(lit+.64*cover(ridge)),0.,1.));
     head=mix(head,trim,cover(part));
@@ -340,6 +423,164 @@ vec3 image(vec2 uv){
     float halo=length(p-vec2(.112,.004));
     head+=ember*u_fire*(1.3*cover(gaze)+.54*exp(-halo*21.));
     head+=ivory*u_fire*.83*cover(halo-.008);
+    if(u_face==4.){
+      vec2 iris=face-vec2(.1*u_yaw+.042*sin(T),.062);
+      head=mix(head,black,cover(oval(iris,vec2(.021,.078))));
+      head=mix(head,ivory,cover(length(iris-vec2(.025,.032))-.015));
+    }else if(u_face==6.){
+      vec2 cells=fract(p*82.)-.5;
+      head=mix(head,black,.68*cover(gaze)*smoothstep(.28,.48,length(cells)));
+    }
+  }
+  if(u_cowl>.5){
+    // Face, hood and ornaments share the head's turn. The outer hem lags
+    // further behind than the collar when the figure drifts.
+    // Stage the reveal in local coordinates. A single control can scrub
+    // the same sequence forward or backward without changing saved parts.
+    float progress=u_ritual==0.?1.:(u_ritual==3.?u_stage:.5-.5*cos(T*u_cycles));
+    float awaken=smoothstep(.08,.86,progress);
+    float crown=smoothstep(.24,.87,progress);
+    float reveal=u_ritual>=2.?smoothstep(.68,.98,progress):0.;
+    float adorn=u_jewels*smoothstep(.17,.67,progress);
+    float tatters=u_fray*(.36+.64*awaken);
+    float excess=awaken*clamp(u_drama+u_hit*uHitPulse*.42,0.,1.);
+    float power=u_fire*(.72+.18*sin(T*3.)+.6*u_hit*uHitPulse);
+    float falloff=max(0.,-face.y);
+    vec2 h=face;
+    h.x-=u_wind*falloff*falloff*.45*sin(T-falloff*u_lag);
+    float y=h.y, x=abs(h.x), sideH=sign(h.x);
+    float peak=u_peak+.13*excess;
+    float apex=u_cowl==1.?peak:(u_cowl==2.?.32:peak*.87);
+    float t=clamp((y-.055)/max(.01,apex-.055),0.,1.);
+    float width=.284+.11*excess;
+    float bend=.19*t*t*(.77+.23*sin(T));
+    float hoodX=abs(h.x-(u_cowl==1.?bend:0.));
+    float topWidth=width;
+    if(u_cowl==1.) topWidth*=pow(1.-t,.77);
+    if(u_cowl==2.) topWidth*=sqrt(max(0.,1.-t*t));
+    if(u_cowl==3.) topWidth*=1.+.26*t-.97*smoothstep(.68,1.,t);
+    float fold=sin(45.*(x+.32*y)+3.*nib(h)+.56*sin(9.*y+T+sideH));
+    float spread=smoothstep(.07,.42,falloff);
+    float shoulder=width+spread*(.25+.28*excess)+.024*fold;
+    if(u_cowl==1.) shoulder-=.18*spread;
+    if(u_cowl==3.) shoulder+=.22*exp(-abs(y+.39)*9.)-.14*spread;
+    float rip=.5+.5*sin(32.*x+1.1*sin(18.*x+sideH+T)+2.*nib(h));
+    float hem=.43+.29*spread+.36*excess+tatters*(.38*rip+.21*fold);
+    if(u_cowl==3.) hem=.72+.44*x+.17*tatters*fold;
+    if(u_cowl==2.) hem+=.16*cos(x*4.);
+    float shell=max(max(hoodX-(y>.055?topWidth:shoulder),y-apex),-y-hem);
+    // Reopen the front under the clasp to reveal the body.
+    if(y<-.42) shell=max(shell,(falloff-.42)*.49-x);
+    float arch=.178-.42*x-2.6*x*x;
+    float hollow=max(y-arch,max(x-.19-.04*sin(10.*y),-y-.303+.81*x));
+    float rim=abs(hollow-.025)-.009;
+    float trim=abs(shell+.017)-.007;
+    float pleat=.5+.5*sin(63.*(hoodX+.13*y+.22*t)+2.7*nib(h)+.5*fold);
+    float gloss=(.22+.78*dry)*(.48*pleat+.25*fold+.34);
+    vec3 textile=mix(black,ash,clamp(gloss+.18*sideH,0.,1.));
+    textile+=ivory*(.04+.23*u_silk)*gloss*gloss;
+    textile=mix(textile,ivory*(.45+.54*dry),cover(min(rim,trim))*(.47+.45*excess));
+    // Embroidered lozenges on the two stole panels, narrow at the neck.
+    float band=x-.145-.29*falloff-.018*sin(y*12.+T+sideH);
+    float stitch=abs(fract((y+.36)*7.)-.5);
+    float brocade=min(abs(abs(band)-.061)-.005,abs(abs(band)+.093*stitch-.038)-.006);
+    if(y<-.38) textile=mix(textile,ivory*(.55+.42*dry),cover(brocade)*adorn);
+    if(u_cowl==3. && y>.19){
+      vec2 sigil=vec2(x,y-.34);
+      float mark=min(abs(length(sigil)-.079)-.009,abs(sigil.x)-.007);
+      mark=min(mark,max(abs(y-.236)-.007,x-.061));
+      textile=mix(textile,ivory,cover(mark)*adorn);
+    }
+    textile=mix(textile,black*.25,cover(hollow));
+    float socketD=1.;
+    if(u_eyes==1.) socketD=oval(rot(-.29)*(vec2(x,y)-vec2(.078,.006)),vec2(.05,.009+.008*excess));
+    if(u_eyes==2.){
+      vec2 v=h-vec2(.029*sin(T),.007);
+      socketD=max(oval(v,vec2(.115,.051)),.012-abs(v.x));
+    }
+    if(u_eyes==3.){
+      for(int j=0;j<3;j++){
+        float k=float(j);
+        vec2 v=vec2(x,y)-vec2(.043+.026*k,.065-.077*k);
+        socketD=min(socketD,oval(rot(.37-.39*k)*v,vec2(.033,.016)));
+      }
+    }
+    float blink=smoothstep(.03,.31,progress);
+    socketD+=.056*(1.-blink);
+    float blaze=blink*max(0.,power*(1.+excess));
+    textile+=ember*blaze*(cover(socketD)+.62*exp(-max(socketD,0.)*31.));
+    textile=mix(textile,ivory,cover(socketD+.007)*min(1.,blaze*.7));
+    // Crown and horns sit behind the hood. The central fan is continuous
+    // across the mirror plane, with a single point at its centre.
+    // A fissure opens from the brow, leaving a lit edge as the face emerges.
+    if(reveal>0.){
+      float aperture=oval(h-vec2(0.,.01),vec2(.239,.323));
+      float crack=aperture+.3*(1.-reveal)+.047*nib(h*1.7);
+      float openFace=cover(crack)*smoothstep(0.,.14,reveal);
+      textile=mix(textile,head,openFace);
+      textile+=ember*cover(abs(crack)-.009)*4.*reveal*(1.-reveal);
+    }
+    vec3 result=col;
+    float metal=1.,etch=1.;
+    if(u_regalia==1.){
+      for(int j=0;j<6;j++){
+        float k=float(j)/5.;
+        vec2 start=vec2(.23*k,.22-.15*k);
+        vec2 end=start+smoothstep(.24+.16*k,.83+.16*k,progress)*vec2(k*(.19+.47*excess),(.17+.59*excess)*(1.-.63*k)+.085*cos(float(j)*PI));
+        vec2 v=vec2(x,y);
+        metal=min(metal,stroke(v,start,end,.057-.015*k,.001));
+        etch=min(etch,stroke(v,start,end,.009,.001));
+      }
+    }else if(u_regalia==2.){
+      vec2 v=vec2(x,y);
+      vec2 last=vec2(.16,.05);
+      for(int j=1;j<=8;j++){
+        float k=float(j)*.125*crown;
+        vec2 next=vec2(.16+(.26+.46*excess)*sin(k*2.36),.05+(.29+.53*excess)*k*k);
+        metal=min(metal,stroke(v,last,next,.119*(1.125-k),.119*(1.-k)));
+        if(j<7) etch=min(etch,stroke(v,next,next+vec2(-.04,.061)*(1.-k),.008,.001));
+        last=next;
+      }
+    }else if(u_regalia==3.){
+      vec2 v=h-vec2(0.,.11);
+      float r=length(v), a=atan(v.y,v.x+1e-6);
+      float scale=.38*crown+.22*excess;
+      float rays=pow(.5+.5*cos(36.*a+2.*T),9.);
+      float len=.04+(.11+.27*excess)*crown*rays*(.74+.26*cos(9.*a-T));
+      metal=min(abs(r-scale)-.018,abs(r-scale-.044)-.006);
+      metal=min(metal,max(r-scale-len,scale-r));
+      etch=abs(r-scale)-.006;
+    }
+    float forge=smoothstep(0.,.3,crown);
+    vec3 gold=mix(ash,ivory,clamp(.23+.78*dry+.24*fold,0.,1.));
+    gold+=ember*.62*cover(etch)*blaze;
+    result=mix(result,black,forge*cover(metal-.009));
+    result=mix(result,gold,forge*cover(metal));
+    result=mix(result,black,cover(shell-.009));
+    result=mix(result,textile,cover(shell));
+    // Swags are fixed at both ends, with motion concentrated at the centre.
+    float trail=1.;
+    for(int j=0;j<3;j++){
+      float k=float(j), span=.29+.23*excess+.037*k;
+      float f=x/span;
+      float sag=(1.-f*f)*(.085+.062*k+.021*sin(T*2.+k));
+      float d=abs(y+.326+sag);
+      trail=min(trail,max(d-.005-.005*step(.46,fract(f*19.)),x-span));
+    }
+    // Long chains on the high settings hang from the outer clasps.
+    if(excess>.45){
+      float lengthY=(excess-.45)*.91;
+      float drop=-y-.326;
+      float dx=x-.29-.23*excess-.045*drop*sin(T*2.+sideH);
+      float chain=max(abs(dx)-.006-.005*sin(123.*drop),max(-drop,drop-lengthY));
+      float tipD=abs(dx)+.42*abs(drop-lengthY)-.028;
+      trail=min(trail,min(chain,tipD));
+    }
+    float gem=abs(h.x)+.59*abs(y+.438)-.056;
+    result=mix(result,gold,cover(trail)*adorn);
+    result=mix(result,ivory,cover(gem-.009)*adorn);
+    result=mix(result,ember*(.54+.69*blaze),cover(gem)*adorn);
+    return result;
   }
   if(u_veil<=0.) return head;
   float flap=max(-face.y,0.);

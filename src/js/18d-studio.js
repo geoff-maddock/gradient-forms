@@ -2,14 +2,16 @@
 const studioEl = id=>document.getElementById(id);
 const DISCOVERY = {
   guilloche:'guilloche line engraving rosette print', ribbonLoom:'woven fabric textile satin print',
+  underworld:'volcano lava caldera bone cathedral skull arches landscape',
+  phantomAir:'spectral fog mist sparks embers magical energy ring atmosphere',
   charnelBank:'skulls bones cliff rocks foreground ravine valley parallax',
   drownedKeep:'cathedral city silhouette castle gothic water reflection ruins landscape',
   sunReliquary:'halo filigree solar eclipse rays chains sun coronet ritual',
-  relicBearer:'armory armoury arms hand skeleton weapon sword scythe trident axe staff fingers ritual',
+  relicBearer:'armory armoury arms hand skeleton weapon sword scythe trident axe staff flail spear lantern summon strike fingers ritual',
   vigil:'painted rituals procession cloaks spirits fire candle wax altar crowd',
   stormGround:'painted rituals cloud sky moon canvas marbling',
   thornWings:'painted rituals demon bat wings thorn veins moth butterfly feather angel',
-  boneOracle:'painted rituals skull demon horns teeth cloak raven helmet ram crown',
+  boneOracle:'painted rituals skull demon horns teeth cloak raven helmet ram crown stag moth cyclops hood cowl villain evil coven',
   watchBriar:'painted rituals eyes brambles pupil blink thorns',
   forkFire:'painted rituals lightning fork storm electric sparks',
   kineticStamps:'motion graphics collage wings spiral curl lightning bolt gradient shards fan beat kick',
@@ -60,26 +62,28 @@ function projectData(flush=true){
   return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), aspect:S.aspect, res:S.res,
     sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, stage:STAGE.slots, flyer, output:EXP};
 }
+function parseProjectLook(input){
+  const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
+  check(Array.isArray(input?.layers) && input.layers.length);
+  for(const l of input.layers){
+    check(Object.hasOwn(SCENES,l?.st?.scene));
+    const p = l.st.pal;
+    check(Array.isArray(p?.stops) && p.stops.length >= 1 && p.stops.length <= 8 && p.stops.every(h=>typeof h==='string' && /^#[a-f0-9]{3}([a-f0-9]{3})?$/i.test(h)));
+    check(['a','b','c','d'].every(k=>Array.isArray(p[k]) && p[k].length===3 && p[k].every(Number.isFinite)));
+    check(Number.isFinite(l.st.g?.loop) && l.st.g.loop > 0);
+    if(l.st.text) check(typeof l.st.text.str === 'string');
+    check(['c0','c1'].every(k=>typeof l.st.bg?.[k]==='string'));
+    check(!l.st.mo || Array.isArray(l.st.mo.mods));
+  }
+  const layers = layersFromLook(input).map(l=>({...layerProps(l), st:l.st}));
+  return {layers, active:tlClamp(input.active|0,0,layers.length-1)};
+}
 function parseProject(o){
   const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
   check(o?.app === 'gradient-forms' && o.kind === 'project' && o.v === 1);
   check([.5625,.8,1,1.7778].includes(o.aspect) && [0,.5,.75,1,1.5,2].includes(o.res));
   check(Array.isArray(o.sequence) && Array.isArray(o.timeline?.clips) && Array.isArray(o.stage) && o.flyer);
-  const look = input=>{
-    check(Array.isArray(input?.layers) && input.layers.length);
-    for(const l of input.layers){
-      check(Object.hasOwn(SCENES,l?.st?.scene));
-      const p = l.st.pal;
-      check(Array.isArray(p?.stops) && p.stops.length >= 1 && p.stops.length <= 8 && p.stops.every(h=>typeof h==='string' && /^#[a-f0-9]{3}([a-f0-9]{3})?$/i.test(h)));
-      check(['a','b','c','d'].every(k=>Array.isArray(p[k]) && p[k].length===3 && p[k].every(Number.isFinite)));
-      check(Number.isFinite(l.st.g?.loop) && l.st.g.loop > 0);
-      if(l.st.text) check(typeof l.st.text.str === 'string');
-      check(['c0','c1'].every(k=>typeof l.st.bg?.[k]==='string'));
-      check(!l.st.mo || Array.isArray(l.st.mo.mods));
-    }
-    const layers = layersFromLook(input).map(l=>({...layerProps(l), st:l.st}));
-    return {layers, active:tlClamp(input.active|0,0,layers.length-1)};
-  };
+  const look = parseProjectLook;
   const current = look(o.look);
   const steps = o.sequence.map(s=>({look:look(s.look), name:String(s.name || 'Step'), loops:stepLoops(s), trans:STAGE_TRANS.includes(s.trans)?s.trans:'cut'}));
   const slots = sanitizeSlots(o.stage), clips = sanitizeClips(o.timeline.clips);
