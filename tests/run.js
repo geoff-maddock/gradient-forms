@@ -1458,7 +1458,7 @@ if (M) {
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour', `seventeen effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment', `eighteen effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -6790,6 +6790,130 @@ section('points');
   ok(/if\(pts\)\{ gl\.activeTexture\(gl\.TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, pts\);[^\n]*i1\('uPts', 7\);/.test(draw) && /if\(sim \|\| pts\)\{ for\(const u of \[gl\.TEXTURE6, gl\.TEXTURE7\]\)/.test(draw), 'the points are read on unit 7 and unbound after');
   ok(/PTS_FB\.length = 0; PTS_DATA\.clear\(\); ptsVAO = null;/.test(fnSource('forgetGLResources')), 'a restored context rebuilds the points buffers');
   ok(/pts: SCENES\[id\]\.points \? pointsStart\(id\) : null/.test(fnSource('startProgram')) && /pointsFinish\(P\.pts\)/.test(fnSource('finishProgram')), 'the points program compiles with the scene and fails with it');
+}
+
+section('charnel landscapes');
+{
+  const defs = R.SCENE_DEFS, groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const found = R.sceneMatches('charnel landscapes', defs, groups).map(h => defs[h.i]);
+  ok(found.length === 3, 'all three foreground studies are searchable');
+  for(const scene of found){
+    const bank = scene.layers.at(-2);
+    ok(bank.vis === 'charnelBank' && scene.layers.at(-1).vis === 'fxPigment', scene.name+' paints the foreground');
+    const preset = R.BANKS.charnelBank[bank.preset || 0];
+    ok((bank.bg || preset.bg).mode === 2, scene.name+' keeps the sky visible');
+    const params = {...preset.p,...bank.p};
+    ok(scene.name === 'Basalt crossing' ? params.bones === 0 : params.bones > 0, scene.name+' skull density');
+  }
+}
+
+section('night altarpieces');
+{
+  const defs = R.SCENE_DEFS, groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const found = R.sceneMatches('night altarpieces', defs, groups).map(h => defs[h.i]);
+  ok(found.length === 5, 'all five night altarpieces are searchable');
+  const old = R.sanitizeState({scene:'thornWings',p:{span:.81}});
+  ok(old.p.kind === 0 && old.p.span === .81, 'saved bat wings retain their silhouette');
+  const wings = new Set();
+  for(const scene of found){
+    scene.layers.forEach((layer,i)=>{
+      const preset = layer.preset || 0;
+      const st = R.stateFromEntry(R.BANKS[layer.vis][preset], preset);
+      const p = {...st.p,...layer.p};
+      if(layer.vis === 'thornWings') wings.add(p.kind);
+      if(i && !R.isFx(layer.vis)) ok((layer.bg || st.bg).mode === 2, scene.name+' clear overlay '+layer.vis);
+      for(const [id,,lo,hi] of R.SCENES[layer.vis].params)
+        ok(p[id]>=lo && p[id]<=hi,scene.name+' in range '+layer.vis+'.'+id);
+      for(const id of Object.keys(layer.p || {}))
+        ok(id in st.p,scene.name+' known control '+layer.vis+'.'+id);
+    });
+  }
+  ok(wings.has(1) && wings.has(2), 'both new wing forms have examples');
+  ok(R.SCENES.fxMarks.glsl.includes('srcLumLod(p, 0.)'), 'mark brightness has a stable mip level inside conditional shading');
+}
+
+section('ritual armoury');
+{
+  const defs = R.SCENE_DEFS;
+  const groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const found = R.sceneMatches('ritual armoury',defs,groups).map(h => defs[h.i]);
+  ok(found.length === 5, 'armoury starters are searchable');
+  const old = R.sanitizeState({scene:'boneOracle',p:{horn:.37}});
+  ok(old.p.face === 0 && old.p.horn === .37, 'older masks keep the original skull');
+  const items = new Set();
+  for(const scene of found){
+    for(const layer of scene.layers.filter(l=>l.vis==='relicBearer')){
+      const st = R.stateFromEntry(R.BANKS.relicBearer[layer.preset || 0], layer.preset || 0);
+      const p = Object.assign({},st.p,layer.p);
+      items.add(p.item);
+      ok((layer.bg || st.bg).mode === 2,scene.name+' has transparent arms');
+      for(const [id,,lo,hi] of R.SCENES.relicBearer.params)
+        ok(p[id]>=lo && p[id]<=hi,scene.name+' in range '+id);
+      // Project the arm chain across the silent and full-bass gesture.
+      const bass = R.MOTION_BANKS.relicBearer[layer.mo]?.mods.find(m=>m.tgt==='p.splay' && m.wave==='aBass');
+      const range = R.SCENES.relicBearer.params.find(d=>d[0]==='splay');
+      for(const gain of [0,1]){
+        let inside=true;
+        for(let i=0;i<288;i++){
+          const t=2*Math.PI*i/288, lift=p.lift*Math.sin(t*p.beats);
+          const a=p.splay+lift+gain*(bass?.amt||0)*(range[3]-range[2]);
+          const b=a+Math.max(.06,Math.min(3.06,p.bend-.36*lift));
+          const x=p.root+p.upper*Math.sin(a)+p.lower*Math.sin(b);
+          const y=p.height+p.breath*Math.sin(2*t)-p.upper*Math.cos(a)-p.lower*Math.cos(b);
+          inside &&= Math.abs(x)+.065 < scene.aspect && Math.abs(y)+.065 < 1;
+        }
+        ok(inside,scene.name+' keeps the grip in frame at bass '+gain);
+      }
+    }
+  }
+  ok(items.size===6,'starters demonstrate five weapons and the open hand');
+}
+
+section('paint workshop');
+{
+  const defs = R.SCENE_DEFS;
+  const groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const workshop = groups.find(g => g.name === 'Paint workshop');
+  ok(workshop.items.length === 6, 'six workshop scenes are browsable');
+  for(const i of workshop.items){
+    const layers = defs[i].layers;
+    const fx = layers.findIndex(l => l.vis === 'fxPigment');
+    ok(fx>0 && layers[fx].key === 0 && layers[fx].blend === 0, defs[i].name + ' paints an existing stack at normal blend');
+    for(const l of layers){
+      const state = R.stateFromEntry(R.BANKS[l.vis][l.preset || 0], l.preset || 0);
+      for(const [id,,lo,hi] of R.SCENES[l.vis].params){
+        const v = l.p?.[id] ?? state.p[id];
+        ok(v >= lo && v <= hi, defs[i].name+' in range '+l.vis+'.'+id);
+      }
+    }
+  }
+  const vesper = defs.find(d=>d.name==='Vesper host').layers.map(l=>l.vis);
+  ok(vesper.slice(-3).join() === 'fxPigment,vigil,forkFire','flames and strikes remain above the oil');
+  const old = R.sanitizeState({scene:'boneOracle',p:{horn:.54}});
+  ok(old.p.horn===.54 && !old.p.wind && !old.p.broken && !old.p.yaw && !old.p.veil, 'saved skull poses preserve their silhouette');
+  ok(!R.sanitizeState({scene:'watchBriar',p:{}}).p.bind, 'existing eye arrangements remain unconnected');
+}
+
+section('painted rituals');
+{
+  const defs = R.SCENE_DEFS;
+  const group = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(g => g.name === 'Painted rituals');
+  ok(group.items.length === 5, 'five painted compositions are available');
+  const waves = new Set();
+  for(const i of group.items){
+    const scene = defs[i];
+    for(const [n,l] of scene.layers.entries()){
+      const look = R.BANKS[l.vis][l.preset || 0];
+      ok(((l.bg || look.bg).mode === 2) === (n > 0), scene.name + ' uses one ground and transparent overlays');
+      const st = R.stateFromEntry(look, l.preset || 0);
+      for(const [id,,min,max] of R.SCENES[l.vis].params){
+        const value = l.p?.[id] ?? st.p[id];
+        ok(value >= min && value <= max, scene.name + ' in range ' + id);
+      }
+      if(scene.name === 'Choir of ashes') for(const m of R.MOTION_BANKS[l.vis][l.mo].mods) waves.add(m.wave);
+    }
+  }
+  for(const w of ['aBass','aMid','aTreble','aOnset']) ok(waves.has(w),'choir routes '+w);
 }
 
 section('motion graphics');

@@ -12,7 +12,14 @@ const mouseNextMode = m => MOUSE_MODES[(MOUSE_MODES.indexOf(m) + 1) % MOUSE_MODE
 /* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'none', xy: [x, y]}.
    A visualizer not listed here: 3D forms orbit, a centre pair pans, an angle spins, otherwise nothing; X–Y uses the
    two sliders its motion sets move most (they were picked as its most expressive), then its first sliders. */
-const MOUSE_MAP = {};
+const MOUSE_MAP = {
+  charnelBank:{xy:['gap','rise']},
+  drownedKeep:{xy:['gate','height']}, sunReliquary:{xy:['radius','length']},
+  thornWings:{xy:['span','arch']}, boneOracle:{xy:['yaw','height']},
+  relicBearer:{xy:['pitch','splay']}, vigil:{xy:['gap','height']},
+  watchBriar:{xy:['arc','radius']}, stormGround:{xy:['pool','focus']},
+  forkFire:{xy:['fan','reach']}, fxPigment:{xy:['size','amount']}
+};
 const MOUSE_PAN_PAIRS = [['cx', 'cy'], ['centerX', 'centerY'], ['focusX', 'focusY'], ['viewX', 'viewY'], ['x', 'y']];   // not Fractal flythrough's offX/offY or shiftX/shiftY: they reshape its fold, they don't move it
 const MOUSE_HALF_WIDTHS = new Set(['focusX', 'x']);   // their shaders multiply them by the aspect, so they count half-widths of the frame
 const MOUSE_SPIN_IDS = ['angle', 'rot', 'spin'];

@@ -526,6 +526,46 @@ const MOTION_DEFS = {
     'Bounce | p.pulse sin 3 .13',
     'Thump | p.size kick 4 .08',
   ],
+  charnelBank:[
+    'Ignition | p.light aOnset 1 .52','Subsidence | p.floorY aBass 1 -.12','Rift | p.gap sin 1 .09',
+    'Tremor | p.tilt aMid 1 .22','Upheaval | p.rise sin 2 .15','Drift | p.travel sin 1 .08',
+  ],
+  drownedKeep:[
+    'Window glow | p.windows aMid 1 .24','Rain | p.chop aTreble 1 .41','Flood | p.shore sin 1 .045',
+    'Dusk | p.mist sin 1 .17','Backwash | p.water sin 2 .14','Gust | p.wind sin 1 .22',
+  ],
+  sunReliquary:[
+    'Radiance | p.length aBass 1 .104; p.light aOnset 1 .39','Breath | p.radius sin 1 .054',
+    'Waver | p.angle sin 1 .036','Fade | p.eclipse sin 2 .14','Pendulum | p.sway sin 1 .15','Flares | p.length kick 4 .14',
+  ],
+  relicBearer:[
+    'Strike | p.splay aBass 1 .06; p.spark aOnset 1 .46','Brandish | p.pitch sin 2 .065',
+    'Reach | p.bend sin 1 .12','Prayer | p.spread aMid 1 .43','Glint | p.spark kick 4 .48','Guard | p.splay sin 1 .08',
+  ],
+  vigil:[
+    'Beat light | p.light aOnset 1 .27','Breeze | p.sway sin 2 .23','Rise | p.horizon sin 1 .065',
+    'Depth | p.depth sin 1 .22','Mist | p.mist aMid 1 .38','Arch | p.arc sin 1 .12',
+  ],
+  stormGround:[
+    'Bass light | p.pool aBass 1 .105','Wind | p.wind sin 2 .25','Eclipse | p.phase sin 1 .22',
+    'Turn | p.curl sin 1 .65','Wake | p.focus sin 1 .23','Clear | p.weave sin 2 .3',
+  ],
+  thornWings:[
+    'Bass lift | p.arch aBass 1 .085','Strain | p.span sin 2 .14','Fan | p.drop sin 1 .23',
+    'Unravel | p.tear sin 1 .27','Pulse | p.web kick 4 .2','Shiver | p.skew sin 4 .12',
+  ],
+  boneOracle:[
+    'Voice | p.jaw aMid 1 .21; p.fire aOnset 1 .25','Howl | p.jaw kick 4 .18','Raise | p.height sin 1 .1',
+    'Heat | p.fire sin 3 .21','Crown | p.flare sin 1 .12','Glaze | p.bone sin 1 .2',
+  ],
+  watchBriar:[
+    'Treble pupils | p.pupil aTreble 1 .265','Watch | p.gaze sin 1 .2','Orbit | p.angle sin 1 .08',
+    'Open | p.size kick 4 .04','Tangle | p.twigs sin 2 .27','Surround | p.radius sin 1 .17',
+  ],
+  forkFire:[
+    'Beat strike | p.charge aOnset 1 .95','Split | p.fork sin 1 .26','Swell | p.width sin 2 .012',
+    'Whip | p.bend sin 3 .1','Signal | p.charge kick 4 .62','Swing | p.tilt sin 1 .45',
+  ],
   kineticStamps:[
     'Open | p.radius sin 1 .23','Flex | p.hinge sin 2 .3','Heavy | p.weight sin 4 .25',
     'Flare | p.size kick 4 .17','Sweep | p.tilt sin 2 .08','Recolour | p.offset sin 1 .16',
@@ -805,6 +845,10 @@ const MOTION_DEFS = {
     'Brightness pulse | p.bright sin 4 .25',
     'Colour drift | p.offset ramp 1 1',
     'Beat kick | m.zoom kick 4 .05',
+  ],
+  fxPigment:[
+    'Pressure | p.relief aBass 1 .35','Stroke | p.angle sin 1 .1','Pool | p.wet sin 2 .28',
+    'Coarsen | p.size kick 4 .18','Scuff | p.dry aTreble 1 .4','Resolve | p.amount sin 1 .18',
   ],
   fxDust:[
     'Reach pulse | p.amount sin 2 .4',

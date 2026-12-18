@@ -20,6 +20,72 @@ float fxRamp(float t){ return uPalMode == 0 ? t : t*(float(uNStops) - 1.)/float(
 const isFx = id => !!SCENES[id] && SCENES[id].kind === 'fx';
 
 Object.assign(SCENES, {
+fxPigment: {
+  name:'Brush & pigment', kind:'fx', section:'fx',
+  params:[
+    ['size','Brush scale',.004,.12,.001,.033], ['length','Stroke length',.45,1.8,.01,1.36],
+    ['angle','Brush angle',-3.14,3.14,.01,.56], ['follow','Follow contours',0,1,.01,.88],
+    ['bristle','Split bristles',0,1,.01,.56], ['dry','Dry edges',0,1,.01,.42],
+    ['wet','Colour bleed',0,1,.01,.31], ['protect','Protect detail',0,1,.01,.74],
+    ['relief','Raised pigment',0,1,.01,.46], ['canvas','Canvas weave',0,1,.01,.32],
+    ['sweep','Brush swing',0,1,.01,.08], ['cycles','Swings / loop',1,8,1,1,I],
+    ['amount','Paint mix',0,1,.01,.88],
+  ],
+  glsl:`
+// Jitter a stable lattice of dabs. Each dab reads its own centre and
+// gradient so individual strokes don't bend into ribbons across an edge.
+vec3 image(vec2 p){
+  vec3 base=src(p);
+  if(u_amount<=0.) return base;
+  float r=u_size, px=2./uRes.y, aa=clamp(px/r,.015,.55);
+  vec2 q=p/r, cell=floor(q);
+  vec3 pigment=vec3(0.);
+  float mass=0., light=0.;
+  float sway=u_sweep*sin(T*u_cycles);
+  for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+    vec2 id=cell+vec2(i,j);
+    vec3 h=hash33(vec3(id,19.));
+    vec2 center=id+.5+.65*(h.xy-.5), v=q-center;
+    float radius=length(v);
+    // Fade out before leaving the 3x3 neighbourhood, including jitter.
+    if(radius>1.17) continue;
+    vec2 c=center*r;
+    vec3 ink=src(c);
+    vec2 dx=vec2(.46*r,0.);
+    vec2 g=vec2(srcLum(c+dx)-srcLum(c-dx),srcLum(c+dx.yx)-srcLum(c-dx.yx));
+    float a=u_angle+sway+(h.z-.5)*.94;
+    vec2 dir=vec2(cos(a),sin(a));
+    vec2 along=vec2(-g.y,g.x)/max(length(g),1e-5);
+    if(dot(along,dir)<0.) along=-along;
+    dir=normalize(mix(dir,along,u_follow*smoothstep(.018,.18,length(g))));
+    vec2 n=vec2(-dir.y,dir.x);
+    float x=dot(dir,v), y=dot(n,v)+.12*x*x*(h.y-.5);
+    float fibre=sin(31.*y+h.x*53.+1.7*x)*.55+.45*sin(53.*y+17.*h.z);
+    fibre*=1.-smoothstep(.04,.18,aa);
+    float d=length(vec2(x/(.74*u_length),y/(.42+.21*h.x)));
+    d+=u_bristle*(.12*fibre+.09*sin(14.*y+h.z*41.));
+    float mark=(1.-smoothstep(.78-aa,1.+aa,d))*(1.-smoothstep(.9,1.17,radius));
+    mark*=mix(1.,smoothstep(-.76,.5,fibre+1.-d),u_dry);
+    float delta=length(ink-base);
+    float weight=mark*(.38+h.y)*(1.-u_protect*smoothstep(.12,.58,delta));
+    pigment+=weight*ink;
+    mass+=weight;
+    light+=weight*(.24*fibre+.12*(h.z-.5)+.53*dot(n,vec2(-.6,.8))*y);
+  }
+  vec3 paint=(pigment+.027*base)/(mass+.027);
+  // Wick pigment along the chosen direction in the gaps between dabs.
+  vec2 wick=vec2(cos(u_angle+sway),sin(u_angle+sway))*r*.57;
+  vec3 bleed=(src(p+wick)+src(p-wick))*.5;
+  float edge=smoothstep(.05,.5,length(base-bleed));
+  paint=mix(paint,bleed,u_wet*(1.-u_protect*edge)*(.82-.47*min(mass,1.)));
+  paint=mix(paint,base,u_protect*edge*.84);
+  float linen=sin(662.*p.x+.62*sin(487.*p.y))*sin(518.*p.y);
+  linen*=smoothstep(300.,720.,uRes.y);
+  float tooth=hash12(floor(p*251.))-.5;
+  paint+=(.12+paint)*(.32*u_relief*light/(mass+.1)+u_canvas*(.064*linen+.083*tooth));
+  return mix(base,paint,u_amount);
+}`
+},
 fxDust: {
   name:'Dust', kind:'fx', section:'fx',
   params: dustParams(true), groups: dustGroups(true),
@@ -697,8 +763,10 @@ fxMarks: {
 // has a ground ink and a mark ink, both the palette's own stops, and its marks stay inside it, so shapes
 // read as clean silhouettes. Each boil step (a whole number per loop, so the loop is seamless) the marks
 // re-scatter and the region edges crawl, like hand-drawn stop motion.
+// Mark centres are sampled inside divergent branches. Use an explicit LOD
+// so neighbouring pixels cannot change the mip level between identical frames.
 float fxMarkLum(vec2 p, float st){
-  float l = clamp((srcLum(p) - .5)*u_contrast + .5, 0., 1.);
+  float l = clamp((srcLumLod(p, 0.) - .5)*u_contrast + .5, 0., 1.);
   if(u_crawl > 0.) l += (vnoise3(vec3(p*36., st*3.17)) - .5)*u_crawl*.3;
   return clamp(l, 0., .9999);
 }
@@ -832,5 +900,6 @@ vec3 image(vec2 p){
     Object.assign(FX('Neon contour', 'fxContour', {source:0, soften:.5, count:24, width:.28, jag:.35, jagScale:45, waves:.4, steps:12, flow:1, dark:.12,
       colMode:0, colPos:0, drift:1, keep:0}),
       {pal:{mode:1, stops:['#16f2ff','#2bff7a']}}),
+    FX('Dragged oil', 'fxPigment', Object.fromEntries(SCENES.fxPigment.params.map(d=>[d[0],d[5]]))),
   );
 }
