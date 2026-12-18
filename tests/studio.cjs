@@ -42,6 +42,13 @@ setImmediate(async()=>{
       g.selectVisualizer(id,0);
       g.parseProject(g.projectData());
     }
+    // A single ink is valid for Contour lines. Empty palettes still fail.
+    g.selectVisualizer('fxContour',2);
+    const topo = g.projectData();
+    assert.deepEqual([...topo.look.layers[0].st.pal.stops],['#efe9dc']);
+    g.parseProject(topo);
+    topo.look.layers[0].st.pal.stops = [];
+    assert.throws(()=>g.parseProject(topo),/Invalid or unsupported/);
     for(let i=0;i<g.SCENE_DEFS.length;i++){
       g.loadScene(i); g.parseProject(g.projectData());
     }

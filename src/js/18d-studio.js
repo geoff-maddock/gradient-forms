@@ -2,6 +2,16 @@
 const studioEl = id=>document.getElementById(id);
 const DISCOVERY = {
   guilloche:'guilloche line engraving rosette print', ribbonLoom:'woven fabric textile satin print',
+  charnelBank:'skulls bones cliff rocks foreground ravine valley parallax',
+  drownedKeep:'cathedral city silhouette castle gothic water reflection ruins landscape',
+  sunReliquary:'halo filigree solar eclipse rays chains sun coronet ritual',
+  relicBearer:'armory armoury arms hand skeleton weapon sword scythe trident axe staff fingers ritual',
+  vigil:'painted rituals procession cloaks spirits fire candle wax altar crowd',
+  stormGround:'painted rituals cloud sky moon canvas marbling',
+  thornWings:'painted rituals demon bat wings thorn veins moth butterfly feather angel',
+  boneOracle:'painted rituals skull demon horns teeth cloak raven helmet ram crown',
+  watchBriar:'painted rituals eyes brambles pupil blink thorns',
+  forkFire:'painted rituals lightning fork storm electric sparks',
   kineticStamps:'motion graphics collage wings spiral curl lightning bolt gradient shards fan beat kick',
   registration:'motion graphics overlay frame reticle HUD crop marks swatches side rail glyphs',
   signalOrchard:'organic contour ink metaballs print',
@@ -60,7 +70,7 @@ function parseProject(o){
     for(const l of input.layers){
       check(Object.hasOwn(SCENES,l?.st?.scene));
       const p = l.st.pal;
-      check(Array.isArray(p?.stops) && p.stops.length >= 2 && p.stops.length <= 8 && p.stops.every(h=>typeof h==='string' && /^#[a-f0-9]{3}([a-f0-9]{3})?$/i.test(h)));
+      check(Array.isArray(p?.stops) && p.stops.length >= 1 && p.stops.length <= 8 && p.stops.every(h=>typeof h==='string' && /^#[a-f0-9]{3}([a-f0-9]{3})?$/i.test(h)));
       check(['a','b','c','d'].every(k=>Array.isArray(p[k]) && p[k].length===3 && p[k].every(Number.isFinite)));
       check(Number.isFinite(l.st.g?.loop) && l.st.g.loop > 0);
       if(l.st.text) check(typeof l.st.text.str === 'string');

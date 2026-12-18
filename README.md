@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 94 visualizers, 18 layer effects and 78 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 104 visualizers, 19 layer effects and 102 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 **Made for:**
 - **DJs and VJs.** Every loop is seamless. Layer looks with blend modes, drive them from a mic or a track, and play them full screen or on a projector with MIDI control.
@@ -16,6 +16,24 @@ Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane moti
 [![The Overview grid: every visualizer and layer effect](site/visualizers.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
 Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes.
+
+## Charnel landscapes
+
+Search **Charnel landscapes** for **Mouth of the pit**, **Basalt crossing** and **The last ember**. Select **Charnel bank** to reshape the valley in X–Y mode. Set Skull density to zero for bare rock. See the [foreground guide](docs/Painted-rituals.md#charnel-landscapes).
+
+## Night altarpieces
+
+Search **Night altarpieces** in Browse. Open **Moth cathedral**, select **Thorn wings** and change Wing to try bat, feather or moth. Select the upper **Sun reliquary** for the pendant or the lower one for the crown. Open **The drowned bell** to play the skyline with **Drowned keep** in X–Y mouse mode. The [scene guide](docs/Painted-rituals.md#night-altarpieces) covers all five compositions.
+
+## Ritual armoury
+
+Search **Ritual armoury** in Browse. Start with **The iron oath** for a crowned figure with two independently posed arms. In **Relic bearer**, change Grip to pick an implement or an open hand. Adjust Elbow out and Elbow bend for the pose, then Grip angle for the implement. Enable Weapon alone to lay it over another visualizer. In **Bone oracle**, change Head to a skull, helm, raven or ram. See [Painted rituals](docs/Painted-rituals.md) for assembly and audio mappings.
+
+## Paint workshop
+
+Search **Paint workshop** in Browse. **Vesper host** places the paint effect under the candles and lightning. **King of rust** paints the entire stack. **Thorn reliquary** connects the eyes with vines, and **Marsh lights** layers two rows of candles in front of a distant procession. **Enamel garden** and **Silver current** apply the same finish to Flower and Liquid chrome.
+
+On any scene, choose Add layer → Effects → **Brush & pigment**. Use **Ivory miniature** to protect lettering and eyes or **Palette knife** for bolder marks. Move the effect below a layer to leave that layer sharp. Start with **Paint mix** at zero and bring it up to compare. [The workshop notes](docs/Painted-rituals.md) cover the presets, live performance controls and scene construction.
 
 ## Motion graphics
 
