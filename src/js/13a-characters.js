@@ -377,6 +377,22 @@ function renderCharacterControls(sec){
       parameter(body,'mutation','Mutation','charMutation');
       parameter(body,'ritual','Transform','charRitual');
       const mode=body.st.p.ritual;
+      const castOnBeat=body.st.p.familiar && body.st.p.trigger===2;
+      const beats=buttons();
+      if(mode!==4 || (body.st.p.familiar && !castOnBeat)){
+        button(beats,'charBindBeat',body.st.p.familiar?'Reveal and cast on beat':'Reveal on beat',()=>{
+          flushPendingSave();
+          remember('transform',true);
+          body.st.p.ritual=4;
+          if(body.st.p.familiar) body.st.p.trigger=2;
+          body.on=true;
+          figureCommit(LAYERS,body);
+        },body.lock);
+      }
+      if(mode===4 || castOnBeat){
+        button(beats,'charTestBeat','Test beat',()=>previewBeat(body.st),!body.on);
+        hint('Test a single hit without sound. For live beats, start a microphone or audio file in Motion.');
+      }
       const timing=mode===3?['stage']:mode===1 || mode===2?['cycles']:[];
       if(mode>=2) parameter(body,'face','Behind hood','charFace');
       let syncPad;
@@ -410,7 +426,10 @@ function renderCharacterControls(sec){
         parameter(body,'magic','Spell','charMagic');
         parameter(body,'trigger','Casting','charTrigger');
         if(body.st.p.trigger===1) timing.push('casts');
-        if(body.st.p.trigger===2) hint('Play audio to cast on bass hits. Silence leaves the companion visible.');
+        if(castOnBeat){
+          button(buttons(),'charTestCast','Test beat',()=>previewBeat(body.st),!body.on);
+          hint('Play audio to cast on bass hits. Silence leaves the companion visible.');
+        }
         timing.push('spell');
       }
       for(const key of [...timing,'drama','hover','hit']){

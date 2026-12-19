@@ -157,6 +157,26 @@ function strobeKick(ep){
 function kickCount(){ return audioActive() && !recording ? AUDIO.hits : -1; }
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 // st: the state to draw (a layer, an Overview tile or the current look); nothing here reads the global S
+// Audition just one figure. Keep the same sample for its body and both arms.
+let testBeat=null;
+function previewBeat(st){
+  if(recording) return;
+  testBeat={st,start:null,value:1};
+  requestDraw();
+}
+function stepTestBeat(now){
+  if(!testBeat) return;
+  testBeat.start ??= now;
+  const age=(now-testBeat.start)/1000;
+  if(age>=1) testBeat=null;
+  else testBeat.value=Math.exp(-7*age);
+  requestDraw(); // also repaint the resting pose when playback is paused
+}
+function figurePulse(st){
+  const live=audioWave('aOnset');
+  return !recording && !simExact && testBeat?.st===st ? Math.max(live,testBeat.value) : live;
+}
+
 // Evaluate the parent at the same loop phase as its arms, including audio
 // modulation. Never overwrite the independent pose stored on the arm.
 function shoulderPose(parent, ph){
@@ -192,7 +212,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   // In linked mode height is the head centre. Unlinked arms use their
   // own shoulder height, including when a saved link has lost its body.
   if(st.scene==='boneOracle'){
-    f('uHitPulse',audioWave('aOnset'));
+    f('uHitPulse',figurePulse(st));
     if(ep.ritual===3 && st.revealTrack?.play){
       const [stage,maw]=revealPose(st.revealTrack.points,ph);
       f('u_stage',stage);
@@ -201,7 +221,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   }
   if(st.scene==='relicBearer'){
     f('u_attach',pose ? 1 : 0);
-    f('uImpulse',pose ? pose.hit*audioWave('aOnset') : 0);
+    f('uImpulse',pose ? pose.hit*figurePulse(parent) : 0);
     f('uFigureLift',pose ? pose.lift : 0);
   }
   if(st.scene==='thornWings') f('uFigureLift',wingLift/g.zoom);
@@ -382,7 +402,7 @@ function tick(now){
   const rawDt = (now - lastNow)/1000, dt = Math.min(.1, rawDt); lastNow = now;
   let drew = false;
   if(recording){ requestAnimationFrame(tick); return; }
-  stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
+  stepTestBeat(now); stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
   else if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
   if(!recording && glReady()){

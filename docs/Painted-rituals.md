@@ -284,3 +284,9 @@ The fit leaves space for a typical extreme pose. Long weapons, unusually large c
 Open **Layers → Character builder → Choose a character**. Switch between **Hooded coven** and **Night court**, then select a portrait to replace the figure. The scenery stays in place. **Choose by name** provides the same twelve figures in keyboard-friendly lists. Portraits show the default figures on a neutral background. The live canvas uses the current scene.
 
 Use **Jump to…** to open a group and move straight to it, or **Collapse all** to close the builder groups. The browser remembers open groups and the last collection. Hooded figures have additional **Transformation** and **Companions & spells** groups. Choose a hood under **Body & clothing** to reveal them. Use **Save & import** for your own characters.
+
+### Preview a beat without sound
+
+Open **Character builder → Transformation** on a hooded figure. Choose **Reveal on beat** or, with a companion, **Reveal and cast on beat**. This sets the transformation and any companion casting to Audio in one undoable change. It keeps your recorded path available in Manual mode.
+
+Tap **Test beat** to preview one bass hit, even while paused. Linked arms follow the same pulse as the body. The button under **Companions & spells** triggers the same preview when casting is set to Audio. The test does not open the microphone, drive other layers’ audio inputs, change undo history or appear in exports. To use real audio, start a microphone or file under **Motion**.
