@@ -274,3 +274,9 @@ Choose **Layers → Character builder → Fit to frame** after changing the aspe
 **Randomise extreme villain** now fits the new figure to the current aspect ratio. The generator pairs antlers with the eclipse headdress, skips a second wing layer when skeletal wings emerge, and gives weapon bearers a central spellbook to leave space beside the hands. You can still combine these parts manually.
 
 The fit leaves space for a typical extreme pose. Long weapons, unusually large custom parts and movement at the edges may still need adjustment. Check the whole loop before export.
+
+### Character gallery and shortcuts
+
+Open **Layers → Character builder → Choose a character**. Switch between **Hooded coven** and **Night court**, then select a portrait to replace the figure. The scenery stays in place. **Choose by name** provides the same twelve figures in keyboard-friendly lists. Portraits show the default figures on a neutral background. The live canvas uses the current scene.
+
+Use **Jump to…** to open a group and move straight to it, or **Collapse all** to close the builder groups. The browser remembers open groups and the last collection. Hooded figures have additional **Transformation** and **Companions & spells** groups. Choose a hood under **Body & clothing** to reveal them. Use **Save & import** for your own characters.

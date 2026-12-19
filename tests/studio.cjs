@@ -147,6 +147,7 @@ setImmediate(async()=>{
       moved.lock=true;
       g.workspace('compose');
       assert.ok(by('charFit').disabled);
+      assert.ok(by('charTile0').disabled);
       moved.lock=false;
       g.workspace('compose');
       const aspect=g.state.aspect;
@@ -160,6 +161,28 @@ setImmediate(async()=>{
         if(parts.some(l=>l.st.scene==='relicBearer')) assert.equal(body.st.p.familiar,2);
       }
       g.state.aspect=aspect;
+      by('charFold').click();
+      assert.equal(by('characterBuilder').querySelectorAll('.charGroup[open]').length,0);
+      choose('charJump','gallery');
+      assert.ok(by('charGroup-gallery').open);
+      assert.equal(by('characterBuilder').querySelectorAll('.charPortrait').length,6);
+      by('charCollection1').click();
+      assert.equal(by('charTile0').textContent,'Glass cantor');
+      by('charTile0').click();
+      assert.equal(by('charHead').value,'1');
+      assert.equal(by('charCollection1').getAttribute('aria-pressed'),'true');
+      assert.equal(by('charGroup-arms').open,false);
+      assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+      by('charCollection0').click();
+      by('charTile1').click();
+      assert.equal(by('charHood').value,'3');
+      choose('charJump','transform');
+      assert.ok(by('charGroup-transform').open);
+      choose('charMutation',2);
+      assert.ok(by('charGroup-transform').open);
+      assert.ok(by('charGroup-magic').contains(by('charFamiliar')));
+      assert.ok(by('charGroup-arms').contains(by('charGrip0')));
+      assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
       for(let i=1;i<=6;i++){
         choose('charCourt',i);
         assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
