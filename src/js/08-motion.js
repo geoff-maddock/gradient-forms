@@ -1123,9 +1123,9 @@ function buildMotionSection(){
   for(const t of targets) (groups[t.group] || (groups[t.group] = [])).push(t);
   sec.innerHTML = `
     <div class="morphRow"><label class="tog"><input type="checkbox" id="moTog" ${mo.on ? 'checked' : ''}> Motion on</label></div>
-    <div class="audioRow"><div class="btns"><button id="auMic" class="${AUDIO.kind === 'mic' ? 'on' : ''}">Microphone</button><button id="auFile" class="${AUDIO.kind === 'file' ? 'on' : ''}">Audio file…</button><button id="auStop" ${audioActive() ? '' : 'disabled'}>Stop</button><input type="file" id="auIn" accept="audio/*" hidden></div>
+    <div class="audioRow"><div class="btns"><button id="auMic" class="${AUDIO.kind === 'mic' ? 'on' : ''}">Microphone</button><button id="auFile" class="${AUDIO.kind === 'file' ? 'on' : ''}">Audio file…</button><button id="auStop" ${AUDIO.pending || audioActive() ? '' : 'disabled'}>Stop</button><input type="file" id="auIn" accept="audio/*" hidden></div>
       <div class="aumeters" aria-hidden="true">${['bass','mid','treble','onset'].map(k=>`<span title="${k === 'onset' ? 'beat hits' : k}"><i data-b="${k}"></i></span>`).join('')}</div>
-      <div class="hint" id="auMsg">${audioActive() ? (AUDIO.kind === 'mic' ? 'Listening to the microphone.' : 'Playing your audio file (looped).') + ' Pick an <b>Audio: …</b> wave on any transform, or <a href="#" id="auPulse">add a bass pulse</a>.' : 'Drive motion from sound: start the microphone or an audio file, then pick an <b>Audio: …</b> wave on a transform. Live view only; exports keep the loop.'}</div></div>
+      <div class="hint" id="auMsg">${AUDIO.pending ? audioPendingMessage(AUDIO.pending) : audioActive() ? (AUDIO.kind === 'mic' ? 'Listening to the microphone.' : 'Playing your audio file (looped).') + ' Pick an <b>Audio: …</b> wave on any transform, or <a href="#" id="auPulse">add a bass pulse</a>.' : 'Drive motion from sound: start the microphone or an audio file, then pick an <b>Audio: …</b> wave on a transform. Live view only; exports keep the loop.'}</div></div>
     <div class="bank" id="moBank">${L.map((e, i)=>`<button data-i="${i}" class="${i === cur ? 'on' : ''}${e.user ? ' user' : ''}" title="${esc(e.name)}${keyFor(i) ? ' (shift + ' + keyFor(i) + ')' : ''}">${keyFor(i) ? `<kbd>⇧${keyFor(i)}</kbd>` : ''}<span>${esc(e.name)}</span></button>`).join('')}</div>
     <div class="moList${mo.on ? '' : ' paused'}" id="moList"></div>
     <select id="moAdd" aria-label="Add a transform"><option value="">+ Add a transform…</option>${Object.entries(groups).map(([g, ts])=>`<optgroup label="${esc(g)}">${ts.map(t=>`<option value="${t.tgt}">${esc(t.label)}</option>`).join('')}</optgroup>`).join('')}</select>
@@ -1158,11 +1158,23 @@ function buildMotionSection(){
     list.appendChild(row);
   });
   // audio input
-  const auMsg = t=>{ const m = sec.querySelector('#auMsg'); if(m) m.textContent = t; };
-  sec.querySelector('#auMic').onclick = async ()=>{ try{ await audioStartMic(); buildPanel(); }catch(e){ auMsg(e.message); } };
+  function audioPendingMessage(kind){
+    return kind === 'mic' ? 'Waiting for microphone access…' : 'Starting audio file…';
+  }
+  async function startInput(file){
+    sec.querySelector('#auStop').disabled = false;
+    sec.querySelector('#auMsg').textContent = audioPendingMessage(file ? 'file' : 'mic');
+    try{ if(await audioStart(file)) buildPanel(); }
+    catch(e){
+      buildPanel();
+      const msg = document.getElementById('auMsg');
+      if(msg) msg.textContent = e.message;
+    }
+  }
+  sec.querySelector('#auMic').onclick = ()=>startInput();
   const auIn = sec.querySelector('#auIn');
   sec.querySelector('#auFile').onclick = ()=>auIn.click();
-  auIn.onchange = async ()=>{ const f = auIn.files && auIn.files[0]; auIn.value = ''; if(!f) return; try{ await audioStartFile(f); buildPanel(); }catch(e){ auMsg('Couldn\u2019t play that file (' + (e.message || e) + ').'); } };
+  auIn.onchange = ()=>{ const f = auIn.files?.[0]; auIn.value = ''; if(f) startInput(f); };
   sec.querySelector('#auStop').onclick = ()=>{ audioStop(); buildPanel(); };
   const pulse = sec.querySelector('#auPulse');
   if(pulse) pulse.onclick = e=>{ e.preventDefault(); addAudioPulse(); buildPanel(); saveHashSoon(); };

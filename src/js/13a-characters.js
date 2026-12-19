@@ -93,14 +93,16 @@ function revealPad(sec,body){
     updateTrack(); requestDraw(); saveHash();
   });
   function trace(points){
-    pad.querySelector('svg')?.remove();
-    if(!points) return;
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 100 100');
-    svg.setAttribute('preserveAspectRatio','none');
-    const line=document.createElementNS(svg.namespaceURI,'polyline');
+    if(!points){ pad.querySelector('svg')?.remove(); return; }
+    let line=pad.querySelector('polyline');
+    if(!line){
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 100 100');
+      svg.setAttribute('preserveAspectRatio','none');
+      line=document.createElementNS(svg.namespaceURI,'polyline');
+      svg.appendChild(line); pad.prepend(svg);
+    }
     line.setAttribute('points',points.map(([x,y])=>100*x+','+100*(1-y)).join(' '));
-    svg.appendChild(line); pad.prepend(svg);
   }
   function updateTrack(){
     const track=st.revealTrack;
@@ -114,7 +116,7 @@ function revealPad(sec,body){
   }
   sync.manual=manual;
   if(body.lock) return sync;
-  let gesture=null, pointer=null;
+  let gesture=null, pointer=null, before=null;
   const current=()=>pad.isConnected && !body.lock && LAYERS.includes(body) ? body.st : null;
   function move(e){
     if(!gesture || e.pointerId!==pointer) return;
@@ -136,6 +138,8 @@ function revealPad(sec,body){
     flushPendingSave();
     cancelMorph();
     pointer=e.pointerId;
+    before={stage:p.stage,maw:p.maw,play:st.revealTrack?.play};
+    arm.disabled=play.disabled=clear.disabled=true;
     gesture=mouseGesture(st,false,saveHash,mouseRefresh,current,()=>JSON.stringify([p,st.revealTrack]));
     manual();
     if(armed){ samples=[]; arm.textContent='Recording…'; }
@@ -145,21 +149,26 @@ function revealPad(sec,body){
   function end(e){
     if(!gesture || pointer!==e.pointerId) return;
     const g=gesture;
-    if(samples){
-      if(e.type==='pointerup' && current() && samples.length>1){
-        samples.push([e.timeStamp,p.stage,p.maw]);
-        st.revealTrack={points:sampleRevealPath(samples),play:true};
-      }
-      samples=null; arm.click(); updateTrack(); requestDraw();
+    arm.disabled=play.disabled=clear.disabled=body.lock;
+    if(e.type!=='pointerup' || (samples && samples.length<2)){
+      // An interrupted gesture or a tap while armed must leave no undo entry.
+      p.stage=before.stage; p.maw=before.maw;
+      if(st.revealTrack) st.revealTrack.play=before.play;
+      if(current()) mouseRefresh();
+    }else if(samples && current()){
+      samples.push([e.timeStamp,p.stage,p.maw]);
+      st.revealTrack={points:sampleRevealPath(samples),play:true};
     }
-    gesture=null; pointer=null;
+    if(samples){ samples=null; arm.click(); }
+    gesture=null; pointer=null; before=null;
+    updateTrack(); requestDraw();
     g.end();
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture']) pad.addEventListener(event,end);
   pad.onkeydown=e=>{
     const step=e.shiftKey ? .01 : .05;
     const delta={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,step],ArrowDown:[0,-step]}[e.key];
-    if(!delta || !current()) return;
+    if(gesture || !delta || !current()) return;
     e.preventDefault(); e.stopPropagation(); cancelMorph();
     manual();
     mouseXYApply(body.st,REVEAL_AXES,p.stage+delta[0],1-p.maw-delta[1]);
