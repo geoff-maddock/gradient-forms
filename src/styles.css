@@ -524,3 +524,20 @@ body.live #mouseChip,body.live #mouseCross{display:none}
 #characterBuilder .charName{flex:1;min-width:80px;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
 #characterBuilder .seg button{min-width:0;padding:6px 2px;font-size:11px}
 #characterBuilder .btns{margin:8px 0}
+
+#revealPad{
+  position:relative;height:138px;margin:10px 0;touch-action:none;user-select:none;
+  cursor:crosshair;border:1px solid var(--line);border-radius:var(--r);
+  color:var(--accent);font-size:11px;background:
+    linear-gradient(90deg,#ffffff12 1px,transparent 1px) 0 0/25% 100%,
+    linear-gradient(#ffffff12 1px,transparent 1px) 0 0/100% 25%,
+    radial-gradient(ellipse at right top,#603868,#292542 55%,#11141e);
+}
+#revealPad[aria-disabled=true]{opacity:.55;cursor:default}
+#revealPad span,#revealPad output{position:absolute;pointer-events:none}
+#revealPad span:first-child{top:7px;left:9px}
+#revealPad span:nth-child(2){bottom:7px;right:9px}
+#revealPad output{top:7px;right:9px;color:var(--text);font-variant-numeric:tabular-nums}
+#revealPad i{position:absolute;left:var(--rx);top:var(--ry);width:12px;height:12px;
+  transform:translate(-50%,-50%) rotate(45deg);background:#faf7ff;border:2px solid #9571ed;
+  box-shadow:0 0 10px #ce9aff;pointer-events:none}
