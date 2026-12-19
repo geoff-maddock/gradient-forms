@@ -76,7 +76,7 @@ function extremeVillain(previous){
   const parts=covenParts(index);
   const torso=parts.find(l=>l.vis==='boneOracle');
   const seal=previous ? 1+(previous+pick(2))%3 : 1+pick(3);
-  Object.assign(torso.p,{cuirass:1+pick(3),cape:1+pick(3),seal,familiar:1+pick(3),magic:1+pick(3),cowl:1+pick(3),eyes:1+pick(3),regalia:1+pick(3),
+  Object.assign(torso.p,{mutation:1+pick(3),maw:pick(2),cuirass:1+pick(3),cape:1+pick(3),seal,familiar:1+pick(3),magic:1+pick(3),cowl:1+pick(3),eyes:1+pick(3),regalia:1+pick(3),
     ritual:2,face:pick(7),body:pick(4),size:.66,peak:.56,drama:1,hit:1,
     fire:1,fray:1,jewels:1,hover:.09});
   const wing=parts.find(l=>l.vis==='thornWings');
@@ -114,5 +114,19 @@ function vestmentScene([name,index,cuirass,item]){
   }
   const arm=scene.layers.find(l=>l.vis==='relicBearer');
   if(arm) Object.assign(arm.p,{item,side:0,action:1,reach:.53});
+  return scene;
+}
+
+const METAMORPHOSES=[
+  ['The silk butcher',2,1,1],
+  ['Saint of the last flight',0,2,0],
+  ['The winter hart',4,3,.62]
+];
+function metamorphosisScene([name,index,mutation,maw]){
+  const scene=covenScene([name],index);
+  scene.layers=scene.layers.filter(l=>l.vis!=='thornWings');
+  const body=scene.layers.find(l=>l.vis==='boneOracle');
+  Object.assign(body.p,{mutation,maw,ritual:1,regalia:0,drama:.66,size:.59,height:.01,
+    fray:.61,eyes:mutation===2?0:1,jewels:.34,hover:.046});
   return scene;
 }
