@@ -160,6 +160,10 @@ setImmediate(async()=>{
       }
       choose('charCoven',1);
       assert.equal(by('charEyes').value,'0');
+      choose('charMutation',3);
+      const maw=by('characterBuilder').querySelector('input[title^="Jaw extension"]');
+      maw.value='.73';
+      maw.oninput();
       choose('charArmour',2);
       choose('charCape',3);
       const billow=()=>by('characterBuilder').querySelector('input[title^="Cape billow"]');
@@ -190,6 +194,8 @@ setImmediate(async()=>{
       const restoredBody=g.parseCharacters(g.characterPack([revealed]))[0].layers.find(l=>l.st.scene==='boneOracle');
       assert.equal(restoredBody.st.p.familiar,2);
       assert.equal(restoredBody.st.p.spell,.42);
+      assert.equal(restoredBody.st.p.mutation,3);
+      assert.equal(restoredBody.st.p.maw,.73);
       assert.equal(restoredBody.st.p.cuirass,2);
       assert.equal(restoredBody.st.p.cape,3);
       assert.equal(restoredBody.st.p.billow,.57);
@@ -222,6 +228,7 @@ setImmediate(async()=>{
       assert.ok([1,2].includes(+by('charSeal').value));
       assert.equal(by('charRitual').value,'2');
       assert.ok(+by('charRegalia').value>0);
+      assert.ok(+by('charMutation').value>0);
       assert.ok(+by('charFamiliar').value>0);
       assert.ok(+by('charArmour').value>0 && +by('charCape').value>0);
       assert.equal(g.layers.find(l=>l.st.scene==='boneOracle').st.p.drama,1);

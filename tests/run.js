@@ -6789,6 +6789,16 @@ section('points');
   ok(/pts: SCENES\[id\]\.points \? pointsStart\(id\) : null/.test(fnSource('startProgram')) && /pointsFinish\(P\.pts\)/.test(fnSource('finishProgram')), 'the points program compiles with the scene and fails with it');
 }
 
+section('metamorphoses');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const figures=R.sceneMatches('metamorphoses',defs,groups).map(h=>defs[h.i].layers.find(l=>l.vis==='boneOracle').p);
+  ok(figures.map(p=>p.mutation).sort().join()==='1,2,3','each mutation has a starter');
+  ok(figures.every(p=>p.cowl && p.ritual===1 && p.maw>=0 && p.maw<=1),'each starter awakens with a valid jaw setting');
+  const legacy=R.sanitizeState({scene:'boneOracle',p:{cowl:2,ritual:1}}).p;
+  ok(legacy.mutation===0 && legacy.maw===0,'older characters keep their silhouette');
+}
+
 section('dark vestments');
 {
   const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);

@@ -242,3 +242,11 @@ Search **Dark vestments** in Browse. **The ivory scourge** swings a flail betwee
 In **Layers → Character builder**, pick a hood, then choose **Armour** and **Cape** independently. Increase **Cape billow** for wider sweeps. Try bone cage with cinder veil, or keep the sun plate and switch the cape off to show the wings behind it.
 
 Both pieces belong to the torso. They follow mouse poses and travel with saved characters. Removing the hood hides both pieces and keeps your selections for the next time you enable it.
+
+### Metamorphoses
+
+Search **Metamorphoses** in Browse. **The silk butcher** unfolds six hooked limbs, **Saint of the last flight** raises skeletal wings, and **The winter hart** grows a branching rack of antlers.
+
+Choose a hood in **Layers → Character builder** and set **Mutation**. Adjust **Jaw extension** independently to add a fanged mouth to any hood. Zero keeps the original mouth. The extreme villain randomizer includes these options.
+
+**Transform** controls when the mutation appears. **Off** holds the fully grown shape. **Awaken** grows and retracts it on a loop. **Unmask** also reveals the face. Use **Manual** to scrub through growth, or **Audio** to trigger it with bass hits. A jaw or mutation can cover other details. Try switching the headdress or the separate wings layer off to give the new silhouette room.

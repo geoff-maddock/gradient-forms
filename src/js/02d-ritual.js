@@ -203,6 +203,8 @@ vec3 image(vec2 uv){
       ['eyes','Hidden gaze: empty · slits · one eye · six eyes',0,3,1,1,I],
       ['regalia','Headdress: none · spires · horns · eclipse',0,3,1,0,I],
       ['ritual','Transformation: off · awaken · unmask · manual · audio',0,4,1,0,I],
+      ['mutation','Mutation: off · sickle limbs · skeletal wings · branching antlers',0,3,1,0,I],
+      ['maw','Jaw extension',0,1,.01,0],
       ['cuirass','Armour: off · bone cage · sun plate · raven quills',0,3,1,0,I],
       ['cape','Cape: off · split banners · scalloped · cinder veil',0,3,1,0,I],
       ['billow','Cape billow',0,1,.01,.72],
@@ -765,6 +767,68 @@ vec3 image(vec2 uv){
       result=mix(result,black,cover(cloth-.016));
       result=mix(result,velvet,cover(cloth));
     }
+    // Fold paired bones toward the shoulder before they emerge. Each
+    // segment starts at the preceding joint, including during a manual scrub.
+    float growth=smoothstep(.16,.93,progress);
+    if(u_mutation>.5 && growth>0.){
+      vec2 v=vec2(abs(base.x),base.y);
+      float bones=2., joints=2.;
+      if(u_mutation==1.){
+        for(int j=0;j<3;j++){
+          float k=float(j);
+          float f=smoothstep(.12*k,.74+.12*k,growth);
+          vec2 root=vec2(.21,-.28-.18*k);
+          vec2 elbow=root+f*vec2(.45+.19*k,.93-.42*k+.09*sin(T*2.+k));
+          vec2 wrist=elbow+f*vec2(.41-.02*k,-.18-.16*k+.12*cos(T*2.+k));
+          vec2 hook=wrist+f*vec2(-.025,-.17);
+          bones=min(bones,stroke(v,root,elbow,.076,.036));
+          bones=min(bones,stroke(v,elbow,wrist,.044,.028));
+          bones=min(bones,stroke(v,wrist,hook,.045,.024));
+          bones=min(bones,stroke(v,hook,hook+f*vec2(-.118,-.086),.026,.001));
+          bones=min(bones,stroke(v,elbow,elbow+f*vec2(.053,.15),.038,.001));
+          joints=min(joints,length(v-elbow)-.063);
+        }
+      }else if(u_mutation==2.){
+        vec2 root=vec2(.2,-.42);
+        vec2 joint=root+growth*vec2(.49,1.03+.12*sin(2.*T));
+        vec2 tip=joint+growth*vec2(.68,.31+.14*sin(2.*T-.64));
+        bones=stroke(v,root,joint,.094,.044);
+        bones=min(bones,stroke(v,joint,tip,.067,.002));
+        joints=length(v-joint)-.091;
+        for(int j=0;j<6;j++){
+          float k=float(j)/6.;
+          vec2 knuckle=mix(joint,tip,k);
+          float reach=smoothstep(.1,.91,growth);
+          vec2 bend=knuckle+reach*vec2(.09+.11*k,-.51+.12*k+.09*cos(T*2.-2.*k));
+          vec2 claw=bend+reach*vec2(-.12+.23*k,-.76+.43*k);
+          bones=min(bones,stroke(v,knuckle,bend,.038,.021));
+          bones=min(bones,stroke(v,bend,claw,.026,.001));
+          joints=min(joints,length(v-bend)-.038);
+        }
+      }else{
+        vec2 last=vec2(.15,.056);
+        for(int j=1;j<=6;j++){
+          float k=float(j)/6.;
+          float f=k*growth;
+          vec2 next=vec2(.15+1.02*sin(1.88*f),.056+.33*f+.72*f*f);
+          bones=min(bones,stroke(v,last,next,.087-.079*(k-.1667),.087-.079*k));
+          if(j<6){
+            float bud=smoothstep(.12*k,.69+.31*k,growth);
+            vec2 fork=next+bud*vec2(-.094,.23+.15*k);
+            bones=min(bones,stroke(v,next,fork,.048,.019));
+            bones=min(bones,stroke(v,fork,fork+bud*vec2(.041,.24-.13*k),.022,.001));
+            bones=min(bones,stroke(v,fork,fork+bud*vec2(-.136,.108),.022,.001));
+          }
+          last=next;
+        }
+      }
+      float outline=min(bones,joints)+.011*nib(v*2.);
+      vec3 marrow=mix(ash,ivory,clamp(.45+.54*dry+.35*cos(39.*v.x+23.*v.y),0.,1.));
+      marrow+=ivory*.52*cover(abs(outline+.012)-.006);
+      marrow=mix(marrow,ember,cover(joints+.019));
+      result=mix(result,black,cover(outline-.017));
+      result=mix(result,marrow,cover(outline));
+    }
     float forge=smoothstep(0.,.3,crown);
     vec3 gold=mix(ash,ivory,clamp(.23+.78*dry+.24*fold,0.,1.));
     gold+=ember*.62*cover(etch)*blaze;
@@ -838,6 +902,20 @@ vec3 image(vec2 uv){
     result=mix(result,gold,cover(trail)*adorn);
     result=mix(result,ivory,cover(gem-.009)*adorn);
     result=mix(result,ember*(.54+.69*blaze),cover(gem)*adorn);
+    // The upper teeth stay on the face while the lower row follows the chin.
+    float gape=u_maw*smoothstep(.42,.98,progress);
+    if(gape>0.){
+      vec2 jaw=vec2(abs(face.x),-face.y);
+      float depth=.12+gape*.51;
+      float edge=jaw.x-.154+.047*jaw.y/depth;
+      float mouth=max(edge,max(.071+.33*jaw.x-jaw.y,jaw.y-depth+.52*jaw.x));
+      float alpha=smoothstep(0.,.22,gape);
+      result=mix(result,ivory,alpha*cover(mouth-.021));
+      result=mix(result,black+ember*.34*gape*exp(-jaw.x*18.),alpha*cover(mouth));
+      float upper=abs(mod(jaw.x+.023,.046)-.023)+.17*(jaw.y-.112)-.019;
+      float lower=abs(mod(jaw.x,.046)-.023)+.16*(depth-jaw.y-.05)-.018;
+      result=mix(result,ivory,alpha*cover(mouth)*cover(min(upper,lower)));
+    }
     if(u_familiar>.5) result=conjure(result,base,black,ivory,ember,awaken);
     return result;
   }
