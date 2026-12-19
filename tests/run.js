@@ -1458,7 +1458,7 @@ if (M) {
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour', `seventeen effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment', `eighteen effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -3435,10 +3435,7 @@ section('scene groups');
     ${fnSource('userGroupOrder')}${fnSource('groupScenes')}${fnSource('moveUserScene')}
     globalThis.G = {userGroupOrder, groupScenes, moveUserScene};`, sb);
   const G = sb.G, names = R.SCENE_DEFS.map(d => d.name);
-  const SG = script.slice(script.indexOf('const STARTER_GROUPS'), script.indexOf('const MY_GROUP'));
-  const listed = [...SG.matchAll(/'([^']+)'/g)].map(m => m[1]);
-  const groupNames = [...SG.matchAll(/\['([^']+)', \[/g)].map(m => m[1]);
-  const inGroups = listed.filter(n => !groupNames.includes(n));
+  const inGroups = R.STARTER_GROUPS.flatMap(([,items])=>items);
   ok(names.every(n => inGroups.includes(n)), 'every starter scene has a themed group (none fall into More starters)');
   ok(new Set(inGroups).size === inGroups.length, 'no starter is listed in two groups');
   // groupScenes: favourites first, starter groups, leftovers, then your groups with your scenes in order
@@ -6790,6 +6787,260 @@ section('points');
   ok(/if\(pts\)\{ gl\.activeTexture\(gl\.TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, pts\);[^\n]*i1\('uPts', 7\);/.test(draw) && /if\(sim \|\| pts\)\{ for\(const u of \[gl\.TEXTURE6, gl\.TEXTURE7\]\)/.test(draw), 'the points are read on unit 7 and unbound after');
   ok(/PTS_FB\.length = 0; PTS_DATA\.clear\(\); ptsVAO = null;/.test(fnSource('forgetGLResources')), 'a restored context rebuilds the points buffers');
   ok(/pts: SCENES\[id\]\.points \? pointsStart\(id\) : null/.test(fnSource('startProgram')) && /pointsFinish\(P\.pts\)/.test(fnSource('finishProgram')), 'the points program compiles with the scene and fails with it');
+}
+
+section('metamorphoses');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const figures=R.sceneMatches('metamorphoses',defs,groups).map(h=>defs[h.i].layers.find(l=>l.vis==='boneOracle').p);
+  ok(figures.map(p=>p.mutation).sort().join()==='1,2,3','each mutation has a starter');
+  ok(figures.every(p=>p.cowl && p.ritual===1 && p.maw>=0 && p.maw<=1),'each starter awakens with a valid jaw setting');
+  const legacy=R.sanitizeState({scene:'boneOracle',p:{cowl:2,ritual:1}}).p;
+  ok(legacy.mutation===0 && legacy.maw===0,'older characters keep their silhouette');
+}
+
+section('dark vestments');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const figures=R.sceneMatches('dark vestments',defs,groups).map(h=>defs[h.i].layers.find(l=>l.vis==='boneOracle').p);
+  ok(figures.map(p=>p.cuirass).sort().join()==='1,2,3','all three armour styles have starters');
+  ok(figures.every(p=>p.cowl && p.cape===p.cuirass && p.billow===1),'each hood has a matching cape');
+  const legacy=R.sanitizeState({scene:'boneOracle',p:{cowl:2}}).p;
+  ok(legacy.cape===0 && legacy.cuirass===0,'older looks keep original costumes');
+}
+
+section('conjurations');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const found=R.sceneMatches('conjurations',defs,groups).map(h=>defs[h.i]);
+  const figures=found.map(s=>s.layers.find(l=>l.vis==='boneOracle').p);
+  ok(figures.map(p=>p.familiar).sort().join()==='1,2,3','all three companions have starters');
+  ok(figures.every(p=>p.magic===p.familiar && p.trigger===1),'conjurations demonstrate three looping spells');
+  const legacy=R.sanitizeState({scene:'boneOracle',p:{cowl:1,familiar:2,spell:.8}}).p;
+  ok(legacy.magic===0 && legacy.trigger===0 && legacy.spell===.8,'older books retain continuous sparks');
+  ok(figures.every(p=>p.cowl && p.spell===1),'companions have a hooded caster and spell light');
+  ok(R.sanitizeState({scene:'boneOracle',p:{cowl:1}}).p.familiar===0,'legacy figures have no companions');
+}
+
+section('dark revelations');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const found=R.sceneMatches('dark revelations',defs,groups).map(h=>defs[h.i]);
+  ok(found.length===3,'three transformations are searchable');
+  ok(new Set(found.map(s=>s.layers.find(l=>l.vis==='boneOracle').p.seal)).size===3,'each scene has a distinct circle');
+  ok(R.sanitizeState({scene:'boneOracle',p:{cowl:1}}).p.seal===0,'older hoods start without a circle');
+  for(const scene of found){
+    const body=scene.layers.find(l=>l.vis==='boneOracle').p;
+    ok(body.cowl>0 && body.cycles===1 && body.ritual===(scene.name==='Green hunger'?1:2),scene.name+' loops once');
+  }
+  ok(R.sanitizeState({scene:'boneOracle',p:{cowl:1}}).p.ritual===0,'legacy hoods keep transformations off');
+}
+
+section('hooded coven');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const found=R.sceneMatches('hooded coven',defs,groups).map(h=>defs[h.i]);
+  ok(found.length===6,'all six coven scenes are searchable');
+  for(const scene of found){
+    const body=scene.layers.filter(l=>l.vis==='boneOracle');
+    ok(body.length===1 && body[0].p.cowl>0,scene.name+' has one hooded body');
+    for(const l of scene.layers){
+      const st=R.stateFromEntry(R.BANKS[l.vis][l.preset||0],l.preset||0);
+      const p={...st.p,...l.p};
+      for(const [id,,lo,hi] of R.SCENES[l.vis].params)
+        ok(p[id]>=lo && p[id]<=hi,scene.name+' in range '+l.vis+'.'+id);
+    }
+  }
+  const old=R.sanitizeState({scene:'boneOracle',p:{veil:.9,face:2}});
+  ok(!old.p.cowl && !old.p.hover && !old.p.hit && old.p.veil===.9 && old.p.face===2,'older shrouds retain their motion and head');
+}
+
+section('spectral realms');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const scenes=R.sceneMatches('spectral realms',defs,groups).map(h=>defs[h.i]);
+  ok(scenes.length===3,'all three spectral realms are searchable');
+  const settings=new Set();
+  for(const scene of scenes){
+    const air=scene.layers.filter(l=>l.vis==='phantomAir');
+    ok(air.length>0,scene.name+' includes editable atmosphere');
+    for(const l of scene.layers){
+      const state=R.stateFromEntry(R.BANKS[l.vis][l.preset||0],l.preset||0);
+      const p={...state.p,...l.p};
+      for(const [id,,lo,hi] of R.SCENES[l.vis].params)
+        ok(p[id]>=lo && p[id]<=hi,scene.name+' in range '+l.vis+'.'+id);
+      if(l.vis==='underworld') settings.add(p.realm);
+      if(['underworld','phantomAir'].includes(l.vis))
+        ok(state.bg.mode===2 && !l.key && !l.blend,scene.name+' uses transparent '+l.vis);
+    }
+  }
+  ok(settings.has(0) && settings.has(1),'both environments have starters');
+  const bank=R.BANKS.phantomAir;
+  for(const id of ['fog','power','embers']){
+    ok(bank.some(b=>b.bg.mode===2 && b.p[id]>0 && ['fog','power','embers'].every(k=>k===id || b.p[k]===0)),id+' has an isolated overlay');
+  }
+}
+
+section('ritual gestures');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const scenes=R.sceneMatches('ritual gestures',defs,groups).map(h=>defs[h.i]);
+  ok(scenes.length===3,'three ritual gestures are searchable');
+  const heads=new Set(), grips=new Set(), actions=new Set();
+  for(const scene of scenes){
+    for(const l of scene.layers){
+      const state=R.stateFromEntry(R.BANKS[l.vis][l.preset||0],l.preset||0);
+      const p={...state.p,...l.p};
+      for(const [id,,min,max] of R.SCENES[l.vis].params)
+        ok(p[id]>=min && p[id]<=max,scene.name+' in range '+l.vis+'.'+id);
+      if(l.vis==='boneOracle') heads.add(p.face);
+      if(l.vis!=='relicBearer') continue;
+      grips.add(p.item); actions.add(p.action);
+      ok(p.attach===1 && state.bg.mode===2,scene.name+' attached transparent arms');
+    }
+  }
+  ok([4,5,6].every(id=>heads.has(id)),'cyclops, stag and moth are demonstrated');
+  ok([5,6,7,8].every(id=>grips.has(id)),'open hand, flail, spear and lantern are demonstrated');
+  ok([0,1,2].every(id=>actions.has(id)),'sway, strike and summon have examples');
+  const old=R.sanitizeState({scene:'relicBearer',p:{item:5,side:2}});
+  ok(old.p.item===5 && old.p.action===0,'old open hands retain the original gesture');
+}
+
+section('living armoury');
+{
+  const defs = R.SCENE_DEFS, groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const found = R.sceneMatches('living armoury', defs, groups).map(h => defs[h.i]);
+  ok(found.length === 3, 'all linked figure scenes are searchable');
+  for(const scene of found){
+    ok(scene.layers.filter(l=>l.vis==='boneOracle').length===1, scene.name+' has one body');
+    ok(scene.layers.some(l=>l.vis==='relicBearer' && l.p.attach===1), scene.name+' has attached arms');
+  }
+  ok(R.sanitizeState({scene:'boneOracle',p:{height:.12}}).p.body===0,'old bodies retain the mantle');
+  ok(R.sanitizeState({scene:'relicBearer',p:{height:.12}}).p.attach===0,'old arms stay independent');
+}
+
+section('charnel landscapes');
+{
+  const defs = R.SCENE_DEFS, groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const found = R.sceneMatches('charnel landscapes', defs, groups).map(h => defs[h.i]);
+  ok(found.length === 3, 'all three foreground studies are searchable');
+  for(const scene of found){
+    const bank = scene.layers.at(-2);
+    ok(bank.vis === 'charnelBank' && scene.layers.at(-1).vis === 'fxPigment', scene.name+' paints the foreground');
+    const preset = R.BANKS.charnelBank[bank.preset || 0];
+    ok((bank.bg || preset.bg).mode === 2, scene.name+' keeps the sky visible');
+    const params = {...preset.p,...bank.p};
+    ok(scene.name === 'Basalt crossing' ? params.bones === 0 : params.bones > 0, scene.name+' skull density');
+  }
+}
+
+section('night altarpieces');
+{
+  const defs = R.SCENE_DEFS, groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const found = R.sceneMatches('night altarpieces', defs, groups).map(h => defs[h.i]);
+  ok(found.length === 5, 'all five night altarpieces are searchable');
+  const old = R.sanitizeState({scene:'thornWings',p:{span:.81}});
+  ok(old.p.kind === 0 && old.p.span === .81, 'saved bat wings retain their silhouette');
+  const wings = new Set();
+  for(const scene of found){
+    scene.layers.forEach((layer,i)=>{
+      const preset = layer.preset || 0;
+      const st = R.stateFromEntry(R.BANKS[layer.vis][preset], preset);
+      const p = {...st.p,...layer.p};
+      if(layer.vis === 'thornWings') wings.add(p.kind);
+      if(i && !R.isFx(layer.vis)) ok((layer.bg || st.bg).mode === 2, scene.name+' clear overlay '+layer.vis);
+      for(const [id,,lo,hi] of R.SCENES[layer.vis].params)
+        ok(p[id]>=lo && p[id]<=hi,scene.name+' in range '+layer.vis+'.'+id);
+      for(const id of Object.keys(layer.p || {}))
+        ok(id in st.p,scene.name+' known control '+layer.vis+'.'+id);
+    });
+  }
+  ok(wings.has(1) && wings.has(2), 'both new wing forms have examples');
+  ok(R.SCENES.fxMarks.glsl.includes('srcLumLod(p, 0.)'), 'mark brightness has a stable mip level inside conditional shading');
+}
+
+section('ritual armoury');
+{
+  const defs = R.SCENE_DEFS;
+  const groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const found = R.sceneMatches('ritual armoury',defs,groups).map(h => defs[h.i]);
+  ok(found.length === 5, 'armoury starters are searchable');
+  const old = R.sanitizeState({scene:'boneOracle',p:{horn:.37}});
+  ok(old.p.face === 0 && old.p.horn === .37, 'older masks keep the original skull');
+  const items = new Set();
+  for(const scene of found){
+    for(const layer of scene.layers.filter(l=>l.vis==='relicBearer')){
+      const st = R.stateFromEntry(R.BANKS.relicBearer[layer.preset || 0], layer.preset || 0);
+      const p = Object.assign({},st.p,layer.p);
+      items.add(p.item);
+      ok((layer.bg || st.bg).mode === 2,scene.name+' has transparent arms');
+      for(const [id,,lo,hi] of R.SCENES.relicBearer.params)
+        ok(p[id]>=lo && p[id]<=hi,scene.name+' in range '+id);
+      // Project the arm chain across the silent and full-bass gesture.
+      const bass = R.MOTION_BANKS.relicBearer[layer.mo]?.mods.find(m=>m.tgt==='p.splay' && m.wave==='aBass');
+      const range = R.SCENES.relicBearer.params.find(d=>d[0]==='splay');
+      for(const gain of [0,1]){
+        let inside=true;
+        for(let i=0;i<288;i++){
+          const t=2*Math.PI*i/288, lift=p.lift*Math.sin(t*p.beats);
+          const a=p.splay+lift+gain*(bass?.amt||0)*(range[3]-range[2]);
+          const b=a+Math.max(.06,Math.min(3.06,p.bend-.36*lift));
+          const x=p.root+p.upper*Math.sin(a)+p.lower*Math.sin(b);
+          const y=p.height+p.breath*Math.sin(2*t)-p.upper*Math.cos(a)-p.lower*Math.cos(b);
+          inside &&= Math.abs(x)+.065 < scene.aspect && Math.abs(y)+.065 < 1;
+        }
+        ok(inside,scene.name+' keeps the grip in frame at bass '+gain);
+      }
+    }
+  }
+  ok(items.size===6,'starters demonstrate five weapons and the open hand');
+}
+
+section('paint workshop');
+{
+  const defs = R.SCENE_DEFS;
+  const groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []);
+  const workshop = groups.find(g => g.name === 'Paint workshop');
+  ok(workshop.items.length === 6, 'six workshop scenes are browsable');
+  for(const i of workshop.items){
+    const layers = defs[i].layers;
+    const fx = layers.findIndex(l => l.vis === 'fxPigment');
+    ok(fx>0 && layers[fx].key === 0 && layers[fx].blend === 0, defs[i].name + ' paints an existing stack at normal blend');
+    for(const l of layers){
+      const state = R.stateFromEntry(R.BANKS[l.vis][l.preset || 0], l.preset || 0);
+      for(const [id,,lo,hi] of R.SCENES[l.vis].params){
+        const v = l.p?.[id] ?? state.p[id];
+        ok(v >= lo && v <= hi, defs[i].name+' in range '+l.vis+'.'+id);
+      }
+    }
+  }
+  const vesper = defs.find(d=>d.name==='Vesper host').layers.map(l=>l.vis);
+  ok(vesper.slice(-3).join() === 'fxPigment,vigil,forkFire','flames and strikes remain above the oil');
+  const old = R.sanitizeState({scene:'boneOracle',p:{horn:.54}});
+  ok(old.p.horn===.54 && !old.p.wind && !old.p.broken && !old.p.yaw && !old.p.veil, 'saved skull poses preserve their silhouette');
+  ok(!R.sanitizeState({scene:'watchBriar',p:{}}).p.bind, 'existing eye arrangements remain unconnected');
+}
+
+section('painted rituals');
+{
+  const defs = R.SCENE_DEFS;
+  const group = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(g => g.name === 'Painted rituals');
+  ok(group.items.length === 5, 'five painted compositions are available');
+  const waves = new Set();
+  for(const i of group.items){
+    const scene = defs[i];
+    for(const [n,l] of scene.layers.entries()){
+      const look = R.BANKS[l.vis][l.preset || 0];
+      ok(((l.bg || look.bg).mode === 2) === (n > 0), scene.name + ' uses one ground and transparent overlays');
+      const st = R.stateFromEntry(look, l.preset || 0);
+      for(const [id,,min,max] of R.SCENES[l.vis].params){
+        const value = l.p?.[id] ?? st.p[id];
+        ok(value >= min && value <= max, scene.name + ' in range ' + id);
+      }
+      if(scene.name === 'Choir of ashes') for(const m of R.MOTION_BANKS[l.vis][l.mo].mods) waves.add(m.wave);
+    }
+  }
+  for(const w of ['aBass','aMid','aTreble','aOnset']) ok(waves.has(w),'choir routes '+w);
 }
 
 section('motion graphics');

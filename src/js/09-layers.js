@@ -330,6 +330,212 @@ const SCENE_DEFS = [
   {name:'Violet relay',aspect:.5625,layers:[
     {vis:'kineticStamps',preset:3,...BOTTOM,p:{count:16,size:.18,radius:.74,centre:.1,tilt:.09,hinge:.62,spread:.85},pal:['#642bfe','#acff3e','#f0fcfc']},
     {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:.1,left:1,slots:10,ticks:18,target:.09},pal:['#c6ff55','#270b5e','#6d2bef']}]},
+  {name:'Choir of ashes',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,mo:0,p:{focus:-.45,pool:1.14},pal:['#091522','#28132e','#a21555','#f53442','#ffefb2']},
+    {vis:'thornWings',...BOTTOM,mo:0,bg:{mode:2},p:{span:.91,arch:.72,web:.94,veins:.97}},
+    {vis:'boneOracle',...BOTTOM,mo:0,bg:{mode:2},p:{size:.9,height:.03,flare:.04}},
+    {vis:'watchBriar',preset:3,...BOTTOM,mo:0,p:{twigs:.46}},
+    {vis:'forkFire',preset:1,...BOTTOM,mo:0,p:{x:-.57,y:.61,fan:2.68,rays:4}}]},
+  {name:'Pitch familiar',aspect:1,layers:[
+    {vis:'stormGround',preset:5,...BOTTOM,mo:0},
+    {vis:'thornWings',preset:2,...BOTTOM,mo:0,p:{arch:.63,span:.83,ribs:4,drop:.95}},
+    {vis:'boneOracle',preset:2,...BOTTOM,mo:0,p:{height:0,flare:.15,horn:.61,bone:.18,teeth:3,jaw:.025}},
+    {vis:'forkFire',preset:2,...BOTTOM,mo:0,p:{rays:1,tilt:-1.09,y:-.88,x:-.67},pal:['#392432','#dcb478','#dfccbe','#fff3f4','#ffeedc']}]},
+  {name:'The watchers',aspect:1.7778,layers:[
+    {vis:'stormGround',preset:1,...BOTTOM,mo:0,p:{pool:1.7}},
+    {vis:'watchBriar',preset:5,...BOTTOM,mo:0,p:{stretch:1.92,arc:1,count:12}},
+    {vis:'boneOracle',preset:4,...BOTTOM,mo:0,p:{size:1.26,height:.05}},
+    {vis:'forkFire',preset:5,...BOTTOM,mo:0}]},
+  {name:'Under a dead moon',aspect:.5625,layers:[
+    {vis:'stormGround',preset:3,...BOTTOM,mo:0,p:{moon:.2,mx:0,my:.51,phase:.47}},
+    {vis:'thornWings',preset:1,...BOTTOM,mo:0,p:{span:.59,arch:.57,root:-.43,drop:.54}},
+    {vis:'watchBriar',preset:1,...BOTTOM,mo:0,p:{size:.28,radius:.15,angle:.25}},
+    {vis:'forkFire',preset:3,...BOTTOM,mo:0,p:{reach:.76,y:-.91}}]},
+  {name:'Ossuary',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,focus:0,pool:1.44}},
+    {vis:'boneOracle',preset:1,...BOTTOM,mo:0,p:{size:1.84,jaw:.2}},
+    {vis:'watchBriar',preset:2,...BOTTOM,mo:0,p:{radius:.8,twigs:.35}}]},
+  {name:'Thorn reliquary',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,mo:0,p:{pool:1.48,moon:0,curl:-1.6,focus:0},pal:['#1d101a','#621128','#be2514','#ce462a','#fec84b']},
+    {vis:'vigil',preset:2,...BOTTOM,p:{horizon:-.6,arc:-.16,height:.34,gap:0,rows:3}},
+    {vis:'boneOracle',preset:4,...BOTTOM,mo:0,p:{size:1.28,horn:.29,flare:.14,broken:-.54,yaw:.17,height:.02,wind:.33,cloak:.75}},
+    {vis:'watchBriar',preset:5,...BOTTOM,mo:0,p:{count:7,angle:.25,arc:1,bind:1,twigs:.23,size:.128,drift:.056,bow:.41,radius:.76,barbs:4,stem:.017}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.029,protect:.8,amount:.89}}]},
+  {name:'Vesper host',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,mo:0,p:{focus:-.22,pool:1.11,moon:.102,mx:.72,my:.8,wind:.18},pal:['#081321','#19243c','#702055','#fa3160','#fff4b9']},
+    {vis:'vigil',preset:2,...BOTTOM,p:{height:.54,count:11,horizon:-.43,gap:.34,rows:2}},
+    {vis:'thornWings',...BOTTOM,bg:{mode:2},mo:0,p:{root:-.19,span:.79,arch:.83,drop:.99,ribs:5,web:.95,veins:.96,lift:.12,skew:.32}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{veil:1,height:.12,fire:0,horn:0,wind:.46,silk:1,cloak:1,turn:.118},pal:['#080919','#2e4053','#719289','#fffbef','#fb203f']},
+    {vis:'fxPigment',...BOTTOM,p:{size:.027,protect:.69,amount:.85}},
+    {vis:'vigil',preset:1,...BOTTOM,mo:0,p:{count:8,arc:.13,height:.36,gap:0,bank:1,sway:.69}},
+    {vis:'forkFire',preset:1,...BOTTOM,mo:0,p:{x:-.46,y:.46,reach:1.31,width:.013,rays:4}}]},
+  {name:'King of rust',aspect:1,layers:[
+    {vis:'stormGround',preset:5,...BOTTOM,p:{pool:1.2,wind:.47,focus:.26}},
+    {vis:'vigil',...BOTTOM,bg:{mode:2},p:{horizon:-.68,arc:.16,count:12,gap:.27,rows:3,light:0}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},mo:0,p:{broken:.65,horn:.53,flare:.16,yaw:-.48,wind:-.53,bone:.57,size:1.19,height:.12,cloak:1,teeth:4}},
+    {vis:'vigil',preset:1,...BOTTOM,mo:0,p:{count:9,height:.45,horizon:-.91,arc:.18,bank:.92}},
+    {vis:'fxPigment',preset:3,...BOTTOM,p:{size:.032,protect:.75}}]},
+  {name:'Marsh lights',aspect:1.7778,layers:[
+    {vis:'stormGround',preset:1,...BOTTOM,p:{pool:1.66,focus:.15,moon:.19,phase:.44,mx:-.49}},
+    {vis:'vigil',preset:2,...BOTTOM,p:{count:18,rows:4,gap:0,height:.48,horizon:-.43,arc:.3}},
+    {vis:'fxPigment',preset:4,...BOTTOM,p:{size:.038}},
+    {vis:'vigil',preset:4,...BOTTOM,mo:0,p:{height:.49,count:13,rows:2,gap:0,arc:.18,bank:.83,vary:.72,sway:.66}}]},
+  {name:'Enamel garden',aspect:1,layers:[
+    {vis:'flower',...BOTTOM,g:{zoom:1.1,grain:0},pal:['#320649','#ee226c','#ffbb75','#fff5bc','#12727b']},
+    {vis:'fxPigment',preset:2,...BOTTOM,p:{size:.044,protect:.55,relief:.8}}]},
+  {name:'Silver current',aspect:1.7778,layers:[
+    {vis:'liquidChrome',preset:1,...BOTTOM,p:{skyPos:.59,groundPos:.21,tint:.26,bright:.91,rippleAmp:.77,rippleScale:5.5},g:{grain:0},pal:['#061624','#196e8d','#f4f8e8','#9ebccc','#262436']},
+    {vis:'fxPigment',preset:5,...BOTTOM,p:{size:.041,protect:.54}}]},
+  {name:'The iron oath',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,p:{focus:.12,pool:1.48,curl:-1.9,moon:.137,phase:.88,my:.66,mx:.69},pal:['#120e27','#343150','#5a6191','#628fbe','#ffcc8c']},
+    {vis:'vigil',preset:2,...BOTTOM,p:{horizon:-.54,height:.36,count:15,arc:.35}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:1,horn:0,crest:.48,height:.17,cloak:1,wind:.54,bone:.66,fire:1,turn:.12}},
+    {vis:'relicBearer',...BOTTOM,bg:{mode:2},mo:0,p:{reach:.74,height:-.13,armour:.96,swing:.2,blade:1.21}},
+    {vis:'relicBearer',preset:5,...BOTTOM,p:{side:0,pitch:2.73,splay:.51,bend:.82,armour:.86,lift:.14,lower:.228}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.024,protect:.84}},
+    {vis:'vigil',preset:1,...BOTTOM,mo:0,p:{height:.21,arc:.1,gap:.16,count:9,bank:.89}}]},
+  {name:'Carrion moon',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{pool:1.52,focus:.32,moon:.28,mx:-.57,my:.48,phase:.72},pal:['#0b0d21','#1b1736','#6a2653','#c53b35','#ffe47d']},
+    {vis:'thornWings',preset:2,...BOTTOM,p:{arch:.44,root:-.21,ribs:7,span:1.04,drop:.9}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:2,horn:0,height:.11,wind:-.5,cloak:1,yaw:.26,turn:.2},pal:['#04051b','#303449','#bec9c1','#fff497','#f14222']},
+    {vis:'relicBearer',preset:1,...BOTTOM,mo:0,p:{swing:.084,reach:.705,lift:.19,height:-.174}},
+    {vis:'fxPigment',preset:3,...BOTTOM,p:{size:.027,protect:.81}}]},
+  {name:'Censer rite',aspect:1.7778,layers:[
+    {vis:'stormGround',preset:1,...BOTTOM,p:{focus:0,pool:1.55,moon:0}},
+    {vis:'vigil',preset:2,...BOTTOM,p:{horizon:-.42,height:.72,count:14,arc:.14,gap:.23}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:3,horn:0,height:.23,wind:.27,cloak:1,crest:.55,turn:.12,fire:1},pal:['#06131c','#31525a','#73ab85','#ffe9a8','#ff3217']},
+    {vis:'relicBearer',preset:5,...BOTTOM,mo:3,p:{height:-.1,lower:.38,spread:.48,splay:1.11,plate:.42}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.03}},
+    {vis:'vigil',preset:4,...BOTTOM,p:{count:19,arc:.2,bank:.94,height:.36,gap:.16}}]},
+  {name:'The forked tide',aspect:1,layers:[
+    {vis:'stormGround',preset:2,...BOTTOM,p:{focus:-.23,pool:1.47,moon:.11,mx:-.73}},
+    {vis:'thornWings',preset:1,...BOTTOM,p:{root:-.18,arch:.79,span:.82,skew:.29}},
+    {vis:'boneOracle',preset:4,...BOTTOM,p:{height:.19,wind:-.39,horn:.46,cloak:1,broken:.31}},
+    {vis:'relicBearer',preset:3,...BOTTOM,mo:0,p:{height:-.11,reach:.72,armour:.41}},
+    {vis:'relicBearer',preset:2,...BOTTOM,p:{height:-.11,splay:.88,reach:.65}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.028,protect:.73}}]},
+  {name:'Astral key',aspect:.8,layers:[
+    {vis:'stormGround',preset:3,...BOTTOM,p:{moon:0,focus:.17,pool:1.1}},
+    {vis:'watchBriar',preset:2,...BOTTOM,p:{bind:1,count:8,radius:.69,twigs:.2,stretch:.88}},
+    {vis:'relicBearer',preset:4,...BOTTOM,mo:0,p:{solo:1,root:.04,splay:0,bend:2.89,upper:.35,lower:.33,lift:.08,height:-.1,reach:.59,pitch:-.23,blade:1.34}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.025}}]},
+  // Keep the final accent above the paint where it must stay sharp.
+  {name:'Moth cathedral',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,p:{pool:1.47,focus:.32,moon:0,curl:-1.24,load:.78,wind:.18},pal:['#060821','#271837','#72182d','#e34d24','#ffeca5']},
+    {vis:'sunReliquary',...BOTTOM,bg:{mode:2},mo:0,p:{cy:.29,radius:.347,points:32,chains:0,length:.24,width:.006,eclipse:.95},pal:['#140e25','#904029','#ffb33b','#fbd579','#fffbe4']},
+    {vis:'thornWings',...BOTTOM,bg:{mode:2},mo:0,p:{kind:2,span:.734,arch:.82,drop:.84,root:-.19,lift:.13,web:1,veins:.74,ribs:9,pattern:1,lag:2.1},pal:['#111122','#312348','#e44c2d','#c89c59','#fff3c4']},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{height:.24,size:.84,horn:0,veil:1,cloak:1,silk:1,fire:1,wind:-.35,turn:.14},pal:['#0b091d','#63535e','#fcb486','#fff6d5','#ef4021']},
+    {vis:'relicBearer',preset:5,...BOTTOM,mo:3,p:{splay:.67,bend:2.83,root:.165,height:-.034,lower:.235,upper:.31,plate:.31,armour:.29,pitch:-.64,lift:.11,spread:.51},pal:['#0d0b1e','#76677a','#e4bc8d','#fff2b6','#ff451c']},
+    {vis:'drownedKeep',preset:4,...BOTTOM,p:{height:.31,gate:.26,rows:2,shore:-.88,spire:.28,rise:.72,towers:15,lit:.71,water:.92},pal:['#07051b','#28162e','#963127','#fd7928','#fff7cd']},
+    {vis:'fxPigment',...BOTTOM,p:{size:.022,amount:.86,protect:.79,canvas:.58}},
+    {vis:'sunReliquary',preset:5,...BOTTOM,p:{cy:-.29,radius:.087,points:12,width:.005,length:.066,fall:.48,chains:5,sway:.17}}]},
+  {name:'The drowned bell',aspect:1.7778,layers:[
+    {vis:'stormGround',...BOTTOM,mo:0,p:{pool:1.86,focus:.19,wind:.43,moon:0,curl:1.9},pal:['#060819','#0b2842','#195875','#41b6bb','#f3f7c7']},
+    {vis:'sunReliquary',preset:1,...BOTTOM,mo:0,p:{radius:.296,cy:.337,points:84,length:.235,chains:5,fall:.81,sway:.15},pal:['#081227','#624c57','#f49752','#f7c673','#fffbd9']},
+    {vis:'drownedKeep',preset:1,...BOTTOM,mo:0,p:{gate:.27,towers:17,shore:-.29,spire:.55,height:.66,rise:.76,flock:9,air:.61,layout:29,water:1,chop:.58,rows:3,lit:.28},pal:['#060c1d','#15384c','#337e94','#ffb76b','#fffcc7']},
+    {vis:'drownedKeep',preset:2,...BOTTOM,p:{gate:.49,rows:1,shore:-.79,layout:13,towers:12,windows:.3,water:1,spire:.57},pal:['#050716','#0e152b','#274351','#ed9653','#ffe8a5']},
+    {vis:'fxPigment',...BOTTOM,p:{size:.031,wet:.39,amount:.83,protect:.7}},
+    {vis:'vigil',preset:5,...BOTTOM,bg:{mode:2},mo:0,p:{height:.33,horizon:-.93,bank:.83,width:.64}}]},
+  {name:'Snow carrion',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.75,focus:.54,curl:.83,wind:.31},pal:['#050b16','#364750','#879b9c','#dddccc','#fffce9']},
+    {vis:'fxContour',preset:2,...BOTTOM,opacity:.18,p:{count:13,width:.17,jag:.33,keep:.22}},
+    {vis:'sunReliquary',preset:4,...BOTTOM,p:{radius:.43,cy:.21,length:.25,points:36,width:.006},pal:['#161524','#471c20','#801426','#c22719','#ff391b']},
+    {vis:'thornWings',...BOTTOM,bg:{mode:2},mo:0,p:{kind:1,root:-.3,span:.87,arch:.88,drop:1.13,sweep:.88,web:1,tear:.21,lift:.19,veins:.65,pattern:.72,ribs:6,rough:.22},pal:['#090d19','#1a222d','#586677','#d3dbd1','#fffbde']},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:2,horn:0,height:.19,size:1.01,yaw:.35,crest:.51,wind:.54,cloak:1,fire:1,turn:.17},pal:['#070813','#273041','#778186','#ede6c9','#ff210c']},
+    {vis:'relicBearer',preset:1,...BOTTOM,p:{root:.2,height:-.107,pitch:.49,reach:.59,splay:.71,blade:1.13,lift:.21,plate:.47,armour:.26}},
+    {vis:'fxPigment',preset:3,...BOTTOM,p:{size:.026,protect:.86,dry:.76,canvas:.67}}]},
+  {name:'Pilgrims at dusk',aspect:1.7778,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:.32,phase:1,mx:-.35,my:.44,pool:1.73,wind:.26,focus:-.37,curl:-.79},pal:['#140d23','#532032','#bc2822','#f98132','#fffac6']},
+    {vis:'drownedKeep',preset:3,...BOTTOM,p:{flock:17,air:.53,layout:7,towers:12,height:.57,rise:.19,shore:-.37,gate:0,rows:3,mist:.78,water:0},pal:['#201128','#44213a','#e6652f','#ffac33','#ffed93']},
+    {vis:'vigil',preset:2,...BOTTOM,p:{height:.51,count:22,gap:0,horizon:-.59,arc:.05,rows:3,mist:.61,bank:.82}},
+    {vis:'fxMarks',preset:0,...BOTTOM,opacity:.24,p:{size:.013,crawl:.12,jitter:.76,solid:0,specks:.17}},
+    {vis:'fxPigment',preset:4,...BOTTOM,p:{size:.03,protect:.68}},
+    {vis:'vigil',...BOTTOM,bg:{mode:2},mo:0,p:{height:.97,rows:1,count:6,gap:.23,horizon:-.96,arc:.17,mist:.27,vary:.68,bank:1,light:.77},pal:['#090713','#2b1121','#97352d','#ffc252','#fff3bd']}]},
+  {name:'Reliquary of salt',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{pool:1.37,moon:0,focus:-.28,curl:2.42},pal:['#150918','#421229','#972228','#de421c','#ffb96e']},
+    {vis:'sunReliquary',preset:1,...BOTTOM,p:{radius:.64,length:.34,cy:.03,eclipse:.62,points:91,chains:0,angle:1.57,width:.006},pal:['#1a0a19','#581327','#ff8d3a','#ffd380','#fffad7']},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:3,horn:0,crest:.52,size:1.91,cloak:0,height:.073,fire:1,yaw:.08,turn:.069,breath:.019,bone:1},pal:['#070d19','#12615e','#e9c584','#fff3c3','#f53513']},
+    {vis:'watchBriar',preset:5,...BOTTOM,mo:0,p:{radius:.82,arc:.29,count:5,angle:-.25,twigs:.51,bind:1,barbs:4,bow:.48,size:.125,drift:.028}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.026,amount:.93,canvas:.83,protect:.75}}]},
+  {name:'Mouth of the pit',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{pool:1.56,moon:0,focus:.17,curl:2.4},pal:['#16061a','#80102c','#d93814','#ff9917','#ffed99']},
+    {vis:'sunReliquary',preset:1,...BOTTOM,p:{cy:.21,radius:.33,length:.24,points:59,chains:0}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{height:.21,size:1.14,cloak:.86,horn:.43,fire:1}},
+    {vis:'charnelBank',...BOTTOM,bg:{mode:2},mo:0,p:{floorY:-.59,rise:1.08,bones:.98,travel:.086}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.022,protect:.86}}]},
+  {name:'Basalt crossing',aspect:1.7778,layers:[
+    {vis:'stormGround',...BOTTOM,p:{pool:1.7,moon:.21,mx:-.19,my:.45},pal:['#040822','#244374','#4497ac','#ffc586','#fffdd5']},
+    {vis:'drownedKeep',preset:1,...BOTTOM,p:{gate:.08,shore:-.25,height:.61,flock:13,water:1}},
+    {vis:'charnelBank',preset:1,...BOTTOM,p:{gap:.16,travel:.22,floorY:-1.24,rise:2.14}},
+    {vis:'fxPigment',preset:4,...BOTTOM,p:{size:.025,protect:.75}}]},
+  {name:'The last ember',aspect:.5625,layers:[
+    {vis:'stormGround',...BOTTOM,p:{pool:1.38,focus:.4,moon:0},pal:['#030416','#201540','#47207c','#974fc4','#f699aa']},
+    {vis:'sunReliquary',preset:2,...BOTTOM,p:{cy:.41,radius:.23,length:.13}},
+    {vis:'vigil',preset:5,...BOTTOM,bg:{mode:2},mo:0,p:{height:.76,horizon:-.66,bank:.84}},
+    {vis:'charnelBank',preset:4,...BOTTOM,mo:0,p:{gap:.32,travel:.048,rise:.84,floorY:-.74}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.019,protect:.87}}]},
+  {name:'Marrow herald',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.42,focus:.1,curl:-2.1},pal:['#100719','#532039','#cb391e','#ffab42','#fffcc0']},
+    {vis:'sunReliquary',preset:1,...BOTTOM,p:{radius:.36,cy:.31,length:.25,chains:0}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{body:1,height:.26,horn:.35,cloak:1,bone:1}},
+    {vis:'relicBearer',preset:1,...BOTTOM,mo:0,p:{attach:1,reach:.69,armour:.08,plate:.24}},
+    {vis:'relicBearer',preset:5,...BOTTOM,p:{attach:1,side:1,plate:.18}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.017,protect:.85}}]},
+  {name:'Iron vesper',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.54},pal:['#050821','#302667','#755199','#daa2af','#ffeec8']},
+    {vis:'thornWings',preset:1,...BOTTOM,p:{kind:1,root:-.1,span:.97,arch:.89}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{body:2,face:1,horn:0,height:.24,cloak:1}},
+    {vis:'relicBearer',preset:2,...BOTTOM,mo:0,p:{attach:1,side:2,reach:.55,armour:1,plate:.98,delay:2.4}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.024,protect:.83}}]},
+  {name:'Coil keeper',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:.18,mx:.56,my:.66,focus:-.36},pal:['#030b20','#133b4b','#1e8575','#d0be52','#fff3a9']},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{body:3,face:3,horn:0,height:.33,size:.86,cloak:1},pal:['#071221','#18535a','#bcaf69','#ffeda6','#60ffce']},
+    {vis:'relicBearer',preset:4,...BOTTOM,mo:0,p:{attach:1,reach:.62,pitch:-.19}},
+    {vis:'relicBearer',preset:5,...BOTTOM,p:{attach:1,side:1,plate:.18}},
+    {vis:'fxPigment',...BOTTOM,p:{size:.019,protect:.84}}]},
+  {name:'The chain warden',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.44,focus:.13,curl:2},pal:['#120613','#681422','#cb3423','#ff9738','#ffeb96']},
+    {vis:'sunReliquary',preset:1,...BOTTOM,p:{cy:.21,radius:.44,length:.26,chains:0,points:48}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:4,body:2,horn:0,size:.88,height:.22,cloak:1,fire:1}},
+    {vis:'relicBearer',preset:2,...BOTTOM,p:{attach:1,item:6,side:2,action:1,lift:.39,swing:.44,beats:3,delay:3.14,reach:.54,armour:.95,pitch:-.08,splay:.49,bend:2.35,blade:.87}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.018,protect:.88}}]},
+  {name:'Keeper of embers',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:.11,mx:-.7,my:.66,pool:1.33,curl:-1.68},pal:['#02071a','#16333a','#387e78','#97b492','#ffdeb4']},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:5,body:0,horn:0,crest:.5,size:.92,height:.19,wind:.22,cloak:1}},
+    {vis:'relicBearer',preset:2,...BOTTOM,p:{attach:1,item:7,side:1,pitch:-.03,reach:.79,splay:.69,lift:.1,swing:.08}},
+    {vis:'relicBearer',preset:4,...BOTTOM,p:{attach:1,item:8,side:0,reach:.51,pitch:.12,lift:.22,swing:.13,spark:1}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.021,protect:.84}}]},
+  {name:'Moth invocation',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.6,curl:.91},pal:['#100625','#351252','#b72965','#ff967a','#ffe1be']},
+    {vis:'thornWings',preset:1,...BOTTOM,p:{kind:2,root:-.13,span:.77,arch:.77,web:1,pattern:1}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{body:3,face:6,horn:0,crest:.28,size:.86,height:.22,cloak:1,fire:1}},
+    {vis:'relicBearer',preset:5,...BOTTOM,p:{attach:1,item:5,side:2,action:2,reach:.54,plate:.24,pitch:.12,spark:1,lift:.58,swing:.35,splay:.51,bend:2.34,delay:.38,beats:2}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.015,protect:.87}}]},
+  {name:'Cinder lake',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:.16,mx:.13,my:.69,focus:.19,pool:1.5},pal:['#170615','#8d1332','#e8481c','#ffbc32','#fff6c9']},
+    {vis:'underworld',preset:2,...BOTTOM,mo:0,p:{height:1.46,opening:.75,horizon:-.29,depth:3,light:.95}},
+    {vis:'vigil',preset:2,...BOTTOM,p:{height:.46,count:7,gap:.16,horizon:-.82,arc:.13,bank:.85,rows:1}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.021,protect:.8}},
+    {vis:'phantomAir',preset:5,...BOTTOM,mo:2,p:{fog:.32,embers:.47}}]},
+  {name:'The hollow nave',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,focus:.33,pool:1.45},pal:['#070625','#281347','#712c67','#ff7b68','#ffebbb']},
+    {vis:'underworld',preset:1,...BOTTOM,mo:5,p:{horizon:-.39,height:1.06,depth:3,travel:.034}},
+    {vis:'phantomAir',preset:2,...BOTTOM,mo:1,p:{level:-.65,spread:.48,fog:.71}},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:5,horn:0,body:0,height:.04,size:.84,crest:.42,cloak:1}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.016,protect:.88}}]},
+  {name:'Violet conduit',aspect:.8,layers:[
+    {vis:'stormGround',...BOTTOM,p:{moon:0,pool:1.46,focus:.24},pal:['#030819','#172550','#284a7a','#5bb4bf','#c7fffa']},
+    {vis:'underworld',preset:4,...BOTTOM,p:{horizon:-.55,height:.88,opening:.86}},
+    {vis:'phantomAir',preset:3,...BOTTOM,mo:4,p:{radius:.61,cy:.19,power:1},pal:['#110724','#47085a','#9c10fa','#cd2daf','#fff7ff']},
+    {vis:'boneOracle',...BOTTOM,bg:{mode:2},p:{face:4,horn:0,body:3,height:.22,size:.78,cloak:1,fire:1},pal:['#06081a','#331958','#85cacc','#b4ffed','#ff59bf']},
+    {vis:'relicBearer',preset:5,...BOTTOM,p:{attach:1,action:2,plate:.25,lift:.53,spark:.85}},
+    {vis:'fxPigment',preset:1,...BOTTOM,p:{size:.014,protect:.87}},
+    {vis:'phantomAir',preset:4,...BOTTOM,p:{fog:.44,level:-.81,embers:.23,size:.012}}]},
+  ...COVEN.map(covenScene),
+  ...REVELATIONS.map(revelationScene),
+  ...CONJURATIONS.map(conjurationScene),
+  ...VESTMENTS.map(vestmentScene),
+  ...METAMORPHOSES.map(metamorphosisScene),
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -348,6 +554,19 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave', 'Butterfly nebula']],
   ['Effects & finishes', ['Mirror corridor', 'Light painting', 'Sand bloom', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole', 'Blend panels']],
+  ['Metamorphoses', METAMORPHOSES.map(d=>d[0])],
+  ['Dark vestments', VESTMENTS.map(d=>d[0])],
+  ['Conjurations', CONJURATIONS.map(d=>d[0])],
+  ['Dark revelations', REVELATIONS.map(d=>d[0])],
+  ['Hooded coven', COVEN.map(d=>d[0])],
+  ['Spectral realms', ['Cinder lake','The hollow nave','Violet conduit']],
+  ['Ritual gestures', ['The chain warden','Keeper of embers','Moth invocation']],
+  ['Living armoury', ['Marrow herald','Iron vesper','Coil keeper']],
+  ['Charnel landscapes', ['Mouth of the pit','Basalt crossing','The last ember']],
+  ['Night altarpieces', ['Moth cathedral','The drowned bell','Snow carrion','Pilgrims at dusk','Reliquary of salt']],
+  ['Ritual armoury', ['The iron oath','Carrion moon','Censer rite','The forked tide','Astral key']],
+  ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
+  ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
@@ -435,8 +654,39 @@ function layerFromDef(d){
   if(d.bg) Object.assign(st.bg, d.bg);
   return newLayer(st, layerProps(d));
 }
+// Store two normalized coordinates per sample, independent of input event
+// frequency. Keep the last eighth of the layer loop for an eased return.
+function sampleRevealPath(events){
+  const points=[];
+  let j=1;
+  const start=events[0][0], duration=events[events.length-1][0]-start;
+  for(let i=0;i<96;i++){
+    const t=start+duration*i/95;
+    while(j<events.length-1 && events[j][0]<t) j++;
+    const a=events[j-1], b=events[j];
+    const f=b[0]>a[0] ? (t-a[0])/(b[0]-a[0]) : 1;
+    points.push(...[1,2].map(k=>Math.round(1000*(a[k]+f*(b[k]-a[k])))/1000));
+  }
+  return points;
+}
+function revealPose(points,phase){
+  const t=(phase-Math.floor(phase))*8/7;
+  const last=points.length-2;
+  const pos=Math.min(1,t)*last/2;
+  const i=2*Math.floor(pos), j=i===last?0:i+2;
+  const r=(t-1)*7;
+  const f=i===last?r*r*(3-2*r):pos-i/2;
+  return [points[i]+f*(points[j]-points[i]),points[i+1]+f*(points[j+1]-points[i+1])];
+}
 function sanitizeState(o){
   if(!o || !SCENES[o.scene]) return null;
+  if(o.revealTrack!==undefined){
+    const pts=o.revealTrack?.points;
+    if(o.scene==='boneOracle' && Array.isArray(pts) && pts.length===192 &&
+       pts.every(v=>Number.isFinite(v) && v>=0 && v<=1)){
+      o.revealTrack={points:pts,play:o.revealTrack.play===true};
+    }else delete o.revealTrack;
+  }
   o.p = Object.assign(defaultsFor(o.scene), o.p); o.g = Object.assign(globalDefaults(), o.g);
   if(typeof o.bank !== 'number') o.bank = 0;
   if(SCENES[o.scene].text){
@@ -754,6 +1004,20 @@ function drawTlOver(ph, now){
 const clipValues = new WeakMap();
 // the current look (one visualizer or the layer stack) into OUT_FB; over: lay it over a picture already drawn
 // ({fb, tex, blend, op}: its bottom layer blends with the lane's mode, at the clip's opacity)
+// A link only resolves with one unambiguous body in the current look.
+function shoulderParent(layer, stack){
+  if(layer.st.scene!=='relicBearer' || !layer.st.p.attach || layer.st.p.solo) return null;
+  const bodies=stack.filter(l=>l.st.scene==='boneOracle');
+  return bodies.length===1 ? bodies[0] : null;
+}
+function wingDrift(layer, stack, ph){
+  if(layer.st.scene!=='thornWings') return 0;
+  const bodies=stack.filter(l=>l.st.scene==='boneOracle');
+  if(bodies.length!==1) return 0;
+  const body=bodies[0], phase=((ph*body.rate+body.off)%1+1)%1;
+  const pose=shoulderPose(body.st,phase);
+  return pose.lift*pose.zoom*(clipValues.get(body.st)?.scale ?? body.scale)/(clipValues.get(layer.st)?.scale ?? layer.scale);
+}
 function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
@@ -779,15 +1043,17 @@ function drawStack(ph, now, over){
       if(fbk) feedbackBegin(L, w, h, now);   // before the layer's buffer is bound: it may clear its own
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
-      const r = Math.max(1, Math.round(+L.rate || 1)), lp = ((ph*r + (+L.off || 0)) % 1 + 1) % 1;
+      const parent=shoulderParent(L,LAYERS), clock=parent || L;
+      const r = Math.max(1, Math.round(+clock.rate || 1)), lp = ((ph*r + (+clock.off || 0)) % 1 + 1) % 1;
       FX_SRC = base;   // effect layers read the stack so far (null under the bottom layer: black)
       LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
-      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now)); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
+      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now, parent?.st, wingDrift(L,LAYERS,ph))); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
       const keys = clipValues.get(L.st);
-      const CL = keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
+      const mixed = keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
+      const CL=parent ? {...mixed,x:parent.x,y:parent.y,scale:clipValues.get(parent.st)?.scale ?? parent.scale} : mixed;
       compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now);   // the picture under a lane has its grain already
       base = dst ? dst.tex : null;
     });
@@ -877,6 +1143,7 @@ function layerAddSearch(box, ul, onPick = (vis, preset) => addLayer(vis, preset)
 /* panel section */
 const lockTitle = l => l.lock ? 'Locked: Randomise leaves this layer alone (click to unlock)' : 'Lock: keep this layer when randomising';
 function buildLayersSection(){
+  buildCharacterSection();
   const sec = section('Layers', true);   // it has its own tab
   const N = LAYERS.length, scn = sceneList();
   const curUser = CUR_SCENE >= SCENE_DEFS.length ? USER_SCN[CUR_SCENE - SCENE_DEFS.length] : null, curStarter = CUR_SCENE >= 0 && CUR_SCENE < SCENE_DEFS.length ? SCENE_DEFS[CUR_SCENE] : null;
@@ -917,13 +1184,13 @@ function buildLayersSection(){
     row.onclick = e=>{ if(e.target.closest('button,input')) return; setActiveLayer(i); };
     row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-label', `Edit layer ${i + 1}: ${SCENES[LAYERS[i].st.scene].name}`);
     row.onkeydown = e=>{ if(e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); setActiveLayer(i); const n = document.querySelector('.lyr.on'); if(n) n.focus(); };
-    row.querySelector('input').onchange = e=>{ LAYERS[i].on = e.target.checked; row.classList.toggle('hid', !LAYERS[i].on); saveHashSoon(); };
+    row.querySelector('input').onchange = e=>{ LAYERS[i].on = e.target.checked; row.classList.toggle('hid', !LAYERS[i].on); refreshCharacterControls(); saveHashSoon(); };
     row.querySelectorAll('button').forEach(b=>{ if(b.dataset.a !== 'solo' && b.dataset.a !== 'lock') b.onclick = ()=>{ const a = b.dataset.a; if(a === 'up') moveLayer(i, 1); else if(a === 'dn') moveLayer(i, -1); else removeLayer(i); }; });
     // Lock: Randomise (and Randomise all layers) leave a locked layer alone
     const lk = row.querySelector('[data-a="lock"]');
     lk.onclick = ()=>{ const L = LAYERS[i]; L.lock = !L.lock;
       lk.textContent = L.lock ? '🔒' : '🔓'; lk.classList.toggle('on', L.lock); lk.setAttribute('aria-pressed', L.lock ? 'true' : 'false'); lk.title = lockTitle(L);
-      row.classList.toggle('locked', L.lock); saveHashSoon(); syncMouse(); };   // the mouse chip and cursor say whether it can move
+      row.classList.toggle('locked', L.lock); saveHashSoon(); refreshCharacterControls(); syncMouse(); };   // the mouse chip and cursor say whether it can move
     // Solo: a quick click toggles it; holding it shows the layer alone until you let go
     const sb = row.querySelector('[data-a="solo"]');
     let held = null;
