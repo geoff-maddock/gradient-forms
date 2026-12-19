@@ -76,7 +76,7 @@ function extremeVillain(previous){
   const parts=covenParts(index);
   const torso=parts.find(l=>l.vis==='boneOracle');
   const seal=previous ? 1+(previous+pick(2))%3 : 1+pick(3);
-  Object.assign(torso.p,{seal,cowl:1+pick(3),eyes:1+pick(3),regalia:1+pick(3),
+  Object.assign(torso.p,{seal,familiar:1+pick(3),cowl:1+pick(3),eyes:1+pick(3),regalia:1+pick(3),
     ritual:2,face:pick(7),body:pick(4),size:.66,peak:.56,drama:1,hit:1,
     fire:1,fray:1,jewels:1,hover:.09});
   const wing=parts.find(l=>l.vis==='thornWings');
@@ -84,4 +84,16 @@ function extremeVillain(previous){
   const arm=parts.find(l=>l.vis==='relicBearer');
   if(arm) arm.p.item=pick(9);
   return parts.map(layerFromDef);
+}
+
+const CONJURATIONS=[
+  ['The bone flock',0,1],
+  ['The drowned grimoire',4,2],
+  ['Hands of the hollow',2,3]
+];
+function conjurationScene([name,index,familiar]){
+  const scene=covenScene([name],index);
+  const body=scene.layers.find(l=>l.vis==='boneOracle');
+  Object.assign(body.p,{familiar,spell:1,ritual:1,drama:.88,size:.68,regalia:familiar===1?1:2});
+  return scene;
 }

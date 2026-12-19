@@ -214,3 +214,13 @@ In **Layers → Character builder**, choose **Randomise extreme villain** to rep
 For a hooded figure, **Summoning circle** offers rotating runes, watching eyes and crescent moons. The circle follows the torso and travels with the character when saved. Select **Off** to remove it.
 
 Set **Transform → Audio** and play a track with a strong bass attack. A hit reveals the face, then the hood closes as the pulse fades. Silence leaves the face hidden. For a self-contained loop without audio, use **Unmask** instead.
+
+### Conjurations
+
+Search **Conjurations** in Browse to try three animated companions.
+
+- **The bone flock** sends two winged skulls bobbing beside the hood. Their jaws open as sparks drop toward the water.
+- **The drowned grimoire** floats an open book in front of the caster. A leaf turns across the spine as light rises from the binding.
+- **Hands of the hollow** raises two spectral hands. Their fingers spread beneath pulsing rings.
+
+Choose a hood in **Layers → Character builder**, then change **Companion** to swap the animation. Set **Spell light** to zero to keep the companion moving without sparks. **Off** removes the companion. The choice and light level travel with the saved character. The companion shares the torso layer, so moving the caster also moves its spell. Weapons on foreground layers can overlap it.

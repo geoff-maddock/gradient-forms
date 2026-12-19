@@ -6789,6 +6789,16 @@ section('points');
   ok(/pts: SCENES\[id\]\.points \? pointsStart\(id\) : null/.test(fnSource('startProgram')) && /pointsFinish\(P\.pts\)/.test(fnSource('finishProgram')), 'the points program compiles with the scene and fails with it');
 }
 
+section('conjurations');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const found=R.sceneMatches('conjurations',defs,groups).map(h=>defs[h.i]);
+  const figures=found.map(s=>s.layers.find(l=>l.vis==='boneOracle').p);
+  ok(figures.map(p=>p.familiar).sort().join()==='1,2,3','all three companions have starters');
+  ok(figures.every(p=>p.cowl && p.spell===1),'companions have a hooded caster and spell light');
+  ok(R.sanitizeState({scene:'boneOracle',p:{cowl:1}}).p.familiar===0,'legacy figures have no companions');
+}
+
 section('dark revelations');
 {
   const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
