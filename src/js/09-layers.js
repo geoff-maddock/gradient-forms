@@ -664,8 +664,39 @@ function layerFromDef(d){
   if(d.bg) Object.assign(st.bg, d.bg);
   return newLayer(st, layerProps(d));
 }
+// Store two normalized coordinates per sample, independent of input event
+// frequency. Keep the last eighth of the layer loop for an eased return.
+function sampleRevealPath(events){
+  const points=[];
+  let j=1;
+  const start=events[0][0], duration=events[events.length-1][0]-start;
+  for(let i=0;i<96;i++){
+    const t=start+duration*i/95;
+    while(j<events.length-1 && events[j][0]<t) j++;
+    const a=events[j-1], b=events[j];
+    const f=b[0]>a[0] ? (t-a[0])/(b[0]-a[0]) : 1;
+    points.push(...[1,2].map(k=>Math.round(1000*(a[k]+f*(b[k]-a[k])))/1000));
+  }
+  return points;
+}
+function revealPose(points,phase){
+  const t=(phase-Math.floor(phase))*8/7;
+  const last=points.length-2;
+  const pos=Math.min(1,t)*last/2;
+  const i=2*Math.floor(pos), j=i===last?0:i+2;
+  const r=(t-1)*7;
+  const f=i===last?r*r*(3-2*r):pos-i/2;
+  return [points[i]+f*(points[j]-points[i]),points[i+1]+f*(points[j+1]-points[i+1])];
+}
 function sanitizeState(o){
   if(!o || !SCENES[o.scene]) return null;
+  if(o.revealTrack!==undefined){
+    const pts=o.revealTrack?.points;
+    if(o.scene==='boneOracle' && Array.isArray(pts) && pts.length===192 &&
+       pts.every(v=>Number.isFinite(v) && v>=0 && v<=1)){
+      o.revealTrack={points:pts,play:o.revealTrack.play===true};
+    }else delete o.revealTrack;
+  }
   o.p = Object.assign(defaultsFor(o.scene), o.p); o.g = Object.assign(globalDefaults(), o.g);
   if(typeof o.bank !== 'number') o.bank = 0;
   if(SCENES[o.scene].text){

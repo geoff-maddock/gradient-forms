@@ -191,7 +191,14 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   const i1 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1i(loc[n], v); };
   // In linked mode height is the head centre. Unlinked arms use their
   // own shoulder height, including when a saved link has lost its body.
-  if(st.scene==='boneOracle') f('uHitPulse',audioWave('aOnset'));
+  if(st.scene==='boneOracle'){
+    f('uHitPulse',audioWave('aOnset'));
+    if(ep.ritual===3 && st.revealTrack?.play){
+      const [stage,maw]=revealPose(st.revealTrack.points,ph);
+      f('u_stage',stage);
+      f('u_maw',maw);
+    }
+  }
   if(st.scene==='relicBearer'){
     f('u_attach',pose ? 1 : 0);
     f('uImpulse',pose ? pose.hit*audioWave('aOnset') : 0);
