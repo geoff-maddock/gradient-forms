@@ -266,3 +266,11 @@ In Manual mode, click **Record drag**, then press and drag across the transforma
 The first seven eighths of each layer cycle follow the gesture, including pauses. The final eighth eases back to the start. Layer timing controls playback in previews and exports. **Stop loop** returns to the manual sliders and **Play loop** resumes the path. A new manual pad drag stops playback but keeps the recording. **Clear path** removes it.
 
 Save the character or copy a look link to keep the path. Switching Transform away from Manual suspends playback.
+
+### Framing a character
+
+Choose **Layers → Character builder → Fit to frame** after changing the aspect ratio or bringing in a character from another scene. It centres the figure and resets character layer positions, scales and zoom. The scene stays in place. Undo restores the previous composition. Unlock all character parts before fitting.
+
+**Randomise extreme villain** now fits the new figure to the current aspect ratio. The generator pairs antlers with the eclipse headdress, skips a second wing layer when skeletal wings emerge, and gives weapon bearers a central spellbook to leave space beside the hands. You can still combine these parts manually.
+
+The fit leaves space for a typical extreme pose. Long weapons, unusually large custom parts and movement at the edges may still need adjustment. Check the whole loop before export.

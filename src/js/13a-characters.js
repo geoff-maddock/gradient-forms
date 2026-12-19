@@ -280,6 +280,12 @@ function renderCharacterControls(sec){
       const d=panel.querySelector('details[data-title="Mouse over the image"]');
       if(d){ d.open=true; d.scrollIntoView({block:'nearest'}); }
     },locked || parts.length<2);
+    button(buttons(),'charFit','Fit to frame',()=>{
+      if(locked) return;
+      flushPendingSave();
+      fitVillain(parts,S.aspect);
+      figureCommit(LAYERS,body);
+    },locked).title='Centre the figure and reset its layer positions, scales and zoom for this aspect ratio';
     parameter(body,'cowl','Hood','charHood');
     if(body.st.p.cowl){
       parameter(body,'eyes','Gaze','charEyes');
