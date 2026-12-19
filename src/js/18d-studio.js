@@ -59,7 +59,7 @@ function projectData(flush=true){
   if(flush) flushPendingSave();
   const flyer = clone(FLYER);
   for(const k of Object.keys(FLYER_PACK.images)) flyer.images[k] = flyerImageUrl(k) || '';
-  return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), aspect:S.aspect, res:S.res,
+  return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), layerGroups, aspect:S.aspect, res:S.res,
     sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, stage:STAGE.slots, flyer, output:EXP};
 }
 function parseProjectLook(input){
@@ -97,19 +97,20 @@ function parseProject(o){
     aa:AA_CHOICES.map(a=>a[0]), blur:BLUR_CHOICES.map(a=>a[0])};
   for(const [k,values] of Object.entries(options)) if(values.includes(o.output?.[k])) output[k]=o.output[k];
   for(const k of ['long','gifLong']) if(Number.isInteger(o.output?.[k]) && o.output[k]>=240 && o.output[k]<=3840) output[k]=o.output[k];
-  return {current, steps, slots, clips, lanes:sanitizeLanes(o.timeline.lanes,o.timeline.v), flyer:parseFlyer(o.flyer), output};
+  return {current, steps, slots, clips, layerGroups:parseLayerGroups(o.layerGroups), lanes:sanitizeLanes(o.timeline.lanes,o.timeline.v), flyer:parseFlyer(o.flyer), output};
 }
 function openProject(o){
   if(stageLocked) return 'Unlock Stage slots before replacing the project.';
   if(!expEl.hidden) return 'Close export to open a project.';
   let p;
   try{ p=parseProject(o); }catch(e){ return 'Cannot open project. Check its version, scenes and data.'; }
-  if(!confirm('Replace the current look, timeline, sequence, stage and flyer? Incoming project has '+p.clips.length+' clips, '+p.steps.length+' steps and '+p.slots.length+' slots.')) return 'Open cancelled.';
+  if(!confirm('Replace the current look, reusable layers, timeline, sequence, stage and flyer? Incoming project has '+p.clips.length+' clips, '+p.steps.length+' steps and '+p.slots.length+' slots.')) return 'Open cancelled.';
   if(overviewOn) setOverview(false);
   flushPendingSave(); setPlaying(false); cancelXfade(); cancelMorph();
   tlStop(true); seqPlay=null; stageAt=stagePending=-1; tlSel=null; tlLane=null;
   TL={v:2, clips:p.clips, lanes:p.lanes}; tlHead=tlClamp(+o.head||0,0,tlLength());
   SEQ.steps=p.steps; SEQ.name=seqName(o.sequenceName); STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
+  layerGroups=p.layerGroups;
   Object.assign(EXP,p.output);
   for(const k of Object.keys(GRADE)) GRADE[k]=tlClamp(+o.grade?.[k]||0,0,1);
   S.aspect=o.aspect; S.res=o.res; aspectSel.value=o.aspect; resSel.value=o.res;

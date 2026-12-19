@@ -575,3 +575,18 @@ body.live #mouseChip,body.live #mouseCross{display:none}
   body:not(.live) main{height:100dvh;flex:1;min-width:0}
   body:not(.live) #left,body:not(.live) #panel{flex:0 0 clamp(260px,40vw,360px);min-width:0}
 }
+#groupPick{width:100%;margin-top:8px}
+#groupList label{display:flex;gap:6px;align-items:center;padding:6px 0;cursor:pointer}
+#layerGroups .btns button{flex:auto}
+#help .card{display:flex;flex-direction:column;gap:10px;max-height:min(82dvh,740px);overflow:hidden}
+#help .helpHeading{display:flex;align-items:center;justify-content:space-between}
+#help h2{font-size:16px;margin:0}
+#helpSearch{width:100%;font-size:16px}
+#help .helpTopics{overflow:auto;overscroll-behavior:contain;line-height:1.55;font-size:13px}
+#help .helpTopics summary{padding:12px 4px;gap:8px}
+#help .helpTopics summary:hover,#help .helpTopics details[open]>summary{color:var(--accent)}
+#help .helpTopics details[open]{padding-bottom:12px}
+#help .helpTopics ol{margin:0 0 12px;padding-left:24px}
+#help .helpTopics li+li{margin-top:7px}
+#help .helpTopics p{margin:0 4px 8px}
+#help .hgrid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}

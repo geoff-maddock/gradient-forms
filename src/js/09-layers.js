@@ -1193,6 +1193,7 @@ function buildLayersSection(){
   sec.innerHTML = `
     <div class="layers">${rows.join('')}</div>
     <div id="figurePlacement"></div>
+    <details class="sub" id="layerGroups"></details>
     <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
     <div class="btns"><button id="lyExplore" title="Open Overview's Explore combinations on this look: variations of these layers, or new combinations built on this visualizer as it is">Explore combinations from this</button></div>
     <div class="lyPanels"><select id="lyPanels" aria-label="Panels" title="Split the frame into panels, one layer in each (each with its own look). Missing layers are added from the selected one, on its next presets"><option value="">Panels: lay out as…</option>${PANEL_LAYOUTS.map((p, i)=>`<option value="${i}">${esc(p[0])}</option>`).join('')}${LAYERS.some(l => Math.round(+l.mask || 0) === 5) ? '<option value="-1">Off (whole frame again)</option>' : ''}</select><select id="lyGap" aria-label="Gap between panels" title="Gap between panels">${PANEL_GAPS.map((g, i)=>`<option value="${i}"${i === PANEL_GAP ? ' selected' : ''}>${g[0]}</option>`).join('')}</select></div>
@@ -1208,6 +1209,7 @@ function buildLayersSection(){
       ? `Everything below this section edits the highlighted layer; clicking a visualizer on the left swaps that layer. <kbd>L</kbd> selects the next layer. ${layerCostText()}`
       : 'Optional: add layers to stack visualizers into one scene, or load a starter scene.'}</div>`;
   buildFigurePlacement();
+  buildLayerGroups(sec.querySelector('#layerGroups'));
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;
     row.onclick = e=>{ if(e.target.closest('button,input')) return; setActiveLayer(i); };

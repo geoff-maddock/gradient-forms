@@ -37,6 +37,36 @@ setImmediate(async()=>{
     checkMenu(false);
     assert.equal(w.document.activeElement,by('more'));
     by('more').click(); by('reset').click(); checkMenu(false);
+    {
+      const before=JSON.stringify(g.projectData());
+      by('studioHelp').focus();
+      by('studioHelp').click();
+      assert.equal(w.document.activeElement,by('helpSearch'));
+      assert.ok(by('helpOverview').open);
+      function searchHelp(q){
+        by('helpSearch').value=q;
+        by('helpSearch').dispatchEvent(new w.Event('input'));
+        return [...by('help').querySelectorAll('.howTo:not([hidden])')];
+      }
+      assert.equal(searchHelp('unicorn xyz').length,0);
+      assert.equal(by('noGuides').hidden,false);
+      assert.ok(searchHelp('animated poster').length);
+      assert.ok(searchHelp('split screen').length);
+      const duration=searchHelp('How do I change my loop length?')[0];
+      assert.ok(duration);
+      duration.querySelector('button').click();
+      assert.ok(by('help').hidden);
+      assert.equal(w.document.activeElement.parentElement.dataset.title,'Timing & output');
+      by('helpBtn').click();
+      assert.ok(by('shortcutGuide').open);
+      w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'}));
+      assert.equal(w.document.activeElement.parentElement.dataset.title,'Timing & output');
+      w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'?'}));
+      assert.ok(!by('help').hidden);
+      searchHelp('reusable layers')[0].querySelector('button').click();
+      assert.ok(by('layerGroups').open);
+      assert.equal(JSON.stringify(g.projectData()),before);
+    }
     for(const mode of ['compose','perform','explore']) g.workspace(mode);
     // Simulate delayed permission, context startup, a bass hit and failed playback.
     {
@@ -122,6 +152,54 @@ setImmediate(async()=>{
         el.value=String(v); el.dispatchEvent(new w.Event('change'));
       };
       const loadNamed=name=>g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      loadNamed('Soft circuit');
+      const groupChecks=()=>[...by('groupList').querySelectorAll('input')];
+      groupChecks()[1].checked=true;
+      const marquee=g.layers[2];
+      marquee.palLink=2; marquee.rate=3; marquee.off=.25;
+      by('groupName').value='Type strip';
+      by('groupSave').click();
+      assert.match(by('groupStatus').textContent,/layer 1/);
+      by('groupSave').click();
+      assert.match(by('groupStatus').textContent,/name/);
+      const data=JSON.parse(JSON.stringify(g.projectData()));
+      assert.equal(data.layerGroups.length,1);
+      const old={...data}; delete old.layerGroups;
+      assert.equal(g.parseProject(old).layerGroups.length,0);
+      assert.throws(()=>g.parseProject({...data,layerGroups:[{name:'Broken',layers:[]}]}));
+      assert.equal(g.openProject(data),'Project opened.');
+      loadNamed('Phase loom');
+      const dest=g.layers.slice(), loop=dest[0].st.g.loop;
+      g.setActiveLayer(1);
+      by('groupAbove').click();
+      assert.equal(g.layers.length,dest.length+2);
+      assert.equal(g.layers[4],dest[2]);
+      assert.equal(g.layers[2].st.scene,'textMarquee');
+      assert.equal(g.layers[3].st.scene,'registration');
+      assert.equal(g.layers[0].st.g.loop,loop);
+      assert.deepEqual([g.layers[2].mask,g.layers[2].rate,g.layers[2].off,g.layers[2].palLink],[3,3,.25,2]);
+      by('undo').click();
+      assert.equal(g.layers.length,dest.length);
+      by('groupInsert').click();
+      g.layers[4].st.text.str='New title';
+      by('groupInsert').click();
+      assert.equal(g.layers[6].st.text.str,marquee.st.text.str);
+      by('groupDelete').click(); by('groupDelete').click();
+      assert.equal(g.projectData().layerGroups.length,0);
+      assert.equal(g.layers.length,8);
+      for(let i=0;i<3;i++){
+        loadNamed('Phase loom');
+        by('groupPick').selectedIndex=i;
+        by('groupPick').dispatchEvent(new w.Event('change'));
+        by('groupInsert').click();
+        assert.equal(g.layers.length,6);
+        g.parseProject(g.projectData());
+      }
+      groupChecks().forEach((el,i)=>{ el.checked=i===1; });
+      by('groupName').value='Wings';
+      by('groupSave').click();
+      assert.match(by('groupStatus').textContent,/Bone oracle/);
+      by('groupDelete').click(); by('groupDelete').click();
       loadNamed('Signal pilgrim'); g.workspace('compose');
       const stack=by('figurePlacement').closest('details');
       assert.equal(stack.nextElementSibling,by('characterBuilder').closest('details'));

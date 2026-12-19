@@ -8,27 +8,32 @@ const SHORTCUTS = [
   ['Stage', [[K('B'),'Fade to black or restore in Stage / Live'], [K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
   ['Edit', [[K('D'), 'Mouse over the image: off · drag · X–Y'], [K('⇧') + ' drag / scroll', 'Fine control (mouse mode)'], [K('Alt/⌥') + ' drag / scroll', 'Use the other mouse mode for that drag'], [K('Ctrl') + ' scroll', 'Zoom (mouse mode), like a trackpad pinch'], [K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
   ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video, GIF or PNG frames']]],
-  ['Help', [[K('?'), 'Show / hide this list']]],
+  ['Help', [[K('?'), 'Open help and guides']]],
 ];
 const helpEl = document.getElementById('help');
 function buildHelp(){
   helpEl.querySelector('.hgrid').innerHTML = SHORTCUTS.map(([g, items])=>`<section><h3>${esc(g)}</h3>${items.map(([k, d])=>`<div class="hk"><span>${k}</span><span>${esc(d)}</span></div>`).join('')}</section>`).join('');
 }
 let helpReturn;
-function setHelp(v){
+function setHelp(v,shortcuts=false){
   if(v) helpReturn = document.activeElement;
   helpEl.hidden = !v; modalFocus(helpEl, v);
-  if(v){ buildHelp(); document.getElementById('helpClose').focus(); }
+  if(v){
+    buildHelp();
+    buildGuides(shortcuts);
+    const focus=shortcuts ? document.querySelector('#shortcutGuide summary') : helpSearch;
+    focus.focus({preventScroll:true});
+  }
   else { const b=helpReturn?.isConnected ? helpReturn : document.getElementById('helpBtn'); b?.focus(); }
 }
-document.getElementById('helpBtn').onclick = ()=>setHelp(true);
+document.getElementById('helpBtn').onclick = ()=>setHelp(true,true);
 document.getElementById('helpClose').onclick = ()=>setHelp(false);
 helpEl.addEventListener('click', e=>{ if(e.target === helpEl) setHelp(false); });
 function alertBox(msg){ errBox.style.display='block'; errBox.textContent=msg; setTimeout(()=>errBox.style.display='none', 4000); }
 
 window.addEventListener('keydown', e=>{
   if(document.querySelector('dialog[open]')) return;
-  if(!helpEl.hidden){ if(e.key === 'Escape' || e.key === '?'){ e.preventDefault(); setHelp(false); } return; }
+  if(!helpEl.hidden){ if(e.key === 'Escape' || (e.key === '?' && e.target!==helpSearch)){ e.preventDefault(); setHelp(false); } return; }
   if(!expEl.hidden){ if(e.key==='Escape' && !exportJob) closeExport(); return; }
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type!=='range' && document.activeElement.type!=='checkbox') return;
   // Space and Enter belong to the focused control (buttons, checkboxes, list items, section headers)

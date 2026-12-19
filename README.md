@@ -6,6 +6,18 @@
 
 Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 132 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
+## Help and reusable layers
+
+Choose **Help** next to the workspace selector or press **?** outside a text field. Start with the studio overview or search for a task such as “loop length”, “animated poster” or “split screen”. Guide buttons take you to the controls. Escape closes help. **Guides** on the toolbar toggles framing marks.
+
+In **Compose → Layers → Reusable layers**, try **Marquee & marks**, **Pigment & embers** or **Winged pilgrim**. Choose **Insert on top** or **Above selected**. Undo removes the whole insertion.
+
+To keep your own combination, expand **Save layers as a group**, check the rows, enter a name and choose **Save group**. Load a different scene and insert it there. Each copy keeps the layer order, masks, blend settings, relative rates and offsets. Palette links follow the destination’s bottom layer. Effects process the layers below them. The destination sets the overall loop length.
+
+Use **Save project** to carry groups between sessions. Opening a project replaces the current group library. Deleting a group leaves inserted copies intact.
+
+To contribute a how-to, add a title, search terms, ordered steps and an optional section title or control ID to HOW_TO in src/js/17a-guides.js. Use the exact visible control names and verify the destination in Compose.
+
 ## Layer studies
 
 Search **Layer studies** in Browse. Choose **Compose** to edit the stack, with the foreground at the top. Use the checkboxes to audition a layer, or hold **S** on its row to see it alone.
