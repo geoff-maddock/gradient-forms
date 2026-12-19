@@ -161,12 +161,15 @@ function renderCharacterControls(sec){
     if(body.st.p.cowl){
       parameter(body,'eyes','Gaze','charEyes');
       parameter(body,'regalia','Headdress','charRegalia');
+      parameter(body,'cuirass','Armour','charArmour');
+      parameter(body,'cape','Cape','charCape');
       parameter(body,'familiar','Companion','charFamiliar');
       parameter(body,'seal','Summoning circle','charSeal');
       parameter(body,'ritual','Transform','charRitual');
       const mode=body.st.p.ritual;
       const timing=mode===3?['stage']:mode===1 || mode===2?['cycles']:[];
       if(mode>=2) parameter(body,'face','Behind hood','charFace');
+      if(body.st.p.cape) timing.push('billow');
       if(body.st.p.familiar){
         parameter(body,'magic','Spell','charMagic');
         parameter(body,'trigger','Casting','charTrigger');

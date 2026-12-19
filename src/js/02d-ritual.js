@@ -203,6 +203,9 @@ vec3 image(vec2 uv){
       ['eyes','Hidden gaze: empty · slits · one eye · six eyes',0,3,1,1,I],
       ['regalia','Headdress: none · spires · horns · eclipse',0,3,1,0,I],
       ['ritual','Transformation: off · awaken · unmask · manual · audio',0,4,1,0,I],
+      ['cuirass','Armour: off · bone cage · sun plate · raven quills',0,3,1,0,I],
+      ['cape','Cape: off · split banners · scalloped · cinder veil',0,3,1,0,I],
+      ['billow','Cape billow',0,1,.01,.72],
       ['familiar','Companion: off · winged skulls · spellbook · spectral hands',0,3,1,0,I],
       ['magic','Spell: sparks · forked lightning · crystal fan · ghost fire',0,3,1,0,I],
       ['trigger','Casting: continuous · loop · audio',0,2,1,0,I],
@@ -733,6 +736,35 @@ vec3 image(vec2 uv){
       metal=min(metal,max(r-scale-len,scale-r));
       etch=abs(r-scale)-.006;
     }
+    // A second cloth silhouette behind the shoulders. Travel time grows
+    // toward the hem, leaving the collar fixed when the wind reverses.
+    if(u_cape>.5){
+      float drop=clamp((-base.y-.23)/1.17,0.,1.);
+      float wave=2.*T-drop*5.;
+      float sweep=drop*drop*(u_wind*.42+u_billow*.29*sin(2.*T-drop*5.));
+      float across=abs(base.x-sweep);
+      float span=.49+.61*sqrt(drop)+.15*excess;
+      float pleats=sin(29.*across/span+u_billow*drop*3.*sin(wave+across*5.));
+      float edge=span+.067*drop*pleats+.09*u_billow*drop*sin(wave+sideH);
+      float border=1.28+base.y+.09*u_billow*sin(wave+across*7.);
+      float inner=.12+.25*drop;
+      if(u_cape==1.){
+        inner=.31+.41*drop;
+        border-=.31*abs(sin(12.*across/span));
+      }else if(u_cape==2.){
+        border-=.22*sqrt(abs(sin(11.*across/span)));
+      }else{
+        border+=.24*pleats+.13*sin(71.*across+drop*3.+u_billow*sin(wave))+.13*nib(base*3.);
+      }
+      float cloth=max(max(inner-across,across-edge),max(base.y+.19+.42*max(0.,across-.38),-border));
+      float stitch=abs(cloth+.047)-.009;
+      vec3 velvet=mix(black,ash,clamp(.59+.39*pleats+.35*dry,0.,1.));
+      velvet+=ivory*.22*pow(.5+.5*pleats,5.);
+      velvet=mix(velvet,ivory*.78,cover(stitch));
+      if(u_cape==3.) velvet+=ember*(.5+blaze)*exp(-abs(border)*11.);
+      result=mix(result,black,cover(cloth-.016));
+      result=mix(result,velvet,cover(cloth));
+    }
     float forge=smoothstep(0.,.3,crown);
     vec3 gold=mix(ash,ivory,clamp(.23+.78*dry+.24*fold,0.,1.));
     gold+=ember*.62*cover(etch)*blaze;
@@ -740,6 +772,50 @@ vec3 image(vec2 uv){
     result=mix(result,gold,forge*cover(metal));
     result=mix(result,black,cover(shell-.009));
     result=mix(result,textile,cover(shell));
+    // The breastplate follows the ribs, independent of the loose hem.
+    if(u_cuirass>.5){
+      vec2 chest=vec2(abs(base.x),-base.y-.36);
+      float ax=chest.x, down=chest.y;
+      float shellD=1., filigree=1.;
+      if(u_cuirass==1.){
+        shellD=stroke(chest,vec2(0.,.04),vec2(0.,.86),.046,.012);
+        for(int j=0;j<5;j++){
+          float k=float(j), span=.46-.049*k;
+          float rib=.1+.138*k-.115*sin(3.7*ax/span);
+          float arc=max(abs(down-rib)-.042*(1.-.9*ax/span),ax-span);
+          shellD=min(shellD,arc);
+        }
+        shellD=min(shellD,stroke(chest,vec2(.22,.014),vec2(.75,-.27-.23*excess),.105,.002));
+        filigree=abs(shellD+.018)-.006;
+      }else if(u_cuirass==2.){
+        float rim=down+.65*ax;
+        shellD=max(max(ax-.425+.16*down,.12-rim),rim-.81);
+        float ridge=abs(mod(rim,.135)-.067)-.009;
+        vec2 boss=chest-vec2(0.,.36);
+        float angle=atan(boss.y,boss.x+.0001);
+        float sun=length(boss)-.108;
+        filigree=min(max(ridge,.09-sun),min(abs(sun)-.014,
+          max(abs(sin(8.*angle))*.073-.02,abs(sun-.063)-.053)));
+        shellD=min(shellD,oval(chest-vec2(.48,.014),vec2(.249,.157)));
+      }else{
+        for(int j=0;j<7;j++){
+          float k=float(j);
+          vec2 root=vec2(.016,.103*k+.056);
+          vec2 tip=vec2(.84-.052*k,-.22+.156*k-.09*excess);
+          float quill=stroke(chest,root,tip,.083,.003);
+          shellD=min(shellD,quill);
+          filigree=min(filigree,stroke(chest,root,tip,.015,.004));
+        }
+      }
+      vec3 steel=mix(ash,ivory,clamp(.32+.34*dry+.24*cos(16.*ax+down*5.-T),0.,1.));
+      if(u_cuirass==1.) steel=mix(steel,ivory,.47);
+      if(u_cuirass==3.) steel*=.52;
+      steel=mix(steel,black,cover(filigree-.009));
+      steel=mix(steel,ivory+ember*.35*awaken,cover(filigree));
+      steel+=ivory*.55*cover(abs(shellD+.012)-.006);
+      result=mix(result,black,cover(shellD-.018));
+      result=mix(result,steel,cover(shellD));
+    }
     // Swags are fixed at both ends, with motion concentrated at the centre.
     float trail=1.;
     for(int j=0;j<3;j++){

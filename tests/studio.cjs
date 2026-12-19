@@ -160,6 +160,11 @@ setImmediate(async()=>{
       }
       choose('charCoven',1);
       assert.equal(by('charEyes').value,'0');
+      choose('charArmour',2);
+      choose('charCape',3);
+      const billow=()=>by('characterBuilder').querySelector('input[title^="Cape billow"]');
+      billow().value='.57';
+      billow().oninput();
       choose('charFamiliar',2);
       choose('charMagic',3);
       choose('charTrigger',2);
@@ -185,6 +190,12 @@ setImmediate(async()=>{
       const restoredBody=g.parseCharacters(g.characterPack([revealed]))[0].layers.find(l=>l.st.scene==='boneOracle');
       assert.equal(restoredBody.st.p.familiar,2);
       assert.equal(restoredBody.st.p.spell,.42);
+      assert.equal(restoredBody.st.p.cuirass,2);
+      assert.equal(restoredBody.st.p.cape,3);
+      assert.equal(restoredBody.st.p.billow,.57);
+      choose('charCape',0);
+      assert.equal(billow(),null);
+      assert.equal(by('charArmour').value,'2');
       assert.equal(restoredBody.st.p.magic,3);
       assert.equal(restoredBody.st.p.trigger,1);
       assert.equal(restoredBody.st.p.casts,5);
@@ -212,6 +223,7 @@ setImmediate(async()=>{
       assert.equal(by('charRitual').value,'2');
       assert.ok(+by('charRegalia').value>0);
       assert.ok(+by('charFamiliar').value>0);
+      assert.ok(+by('charArmour').value>0 && +by('charCape').value>0);
       assert.equal(g.layers.find(l=>l.st.scene==='boneOracle').st.p.drama,1);
       by('undo').click();
       assert.ok(by('charHead'));

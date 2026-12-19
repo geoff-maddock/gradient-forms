@@ -234,3 +234,11 @@ In **Layers → Character builder**, choose a hood and companion. **Spell** lets
 - **Audio** casts on detected bass hits. The companion stays visible in silence. Use **Loop** for a silent video with visible spells.
 
 The hood's **Transform** setting is independent. Set it to **Unmask** with one transformation and choose three casts per loop to line up the second spell with the reveal.
+
+### Dark vestments
+
+Search **Dark vestments** in Browse. **The ivory scourge** swings a flail between split banners, **The sunken emperor** wears engraved sun plate and a scalloped cape, and **The ash herald** carries a spear above a burning hem.
+
+In **Layers → Character builder**, pick a hood, then choose **Armour** and **Cape** independently. Increase **Cape billow** for wider sweeps. Try bone cage with cinder veil, or keep the sun plate and switch the cape off to show the wings behind it.
+
+Both pieces belong to the torso. They follow mouse poses and travel with saved characters. Removing the hood hides both pieces and keeps your selections for the next time you enable it.
