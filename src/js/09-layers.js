@@ -33,7 +33,15 @@ const MASK_DETAIL = ['mPos','mX','mSize','mW','mSoft','mInv'];
 const maskUses = (m, id) => m > 0 && (id !== 'mX' || m >= 4) && (id !== 'mSize' || m >= 3) && (id !== 'mW' || m === 5);
 function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false}, o || {}); }
 const BOTTOM = {blend:0, key:0};
-function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; if(l.track) o.track=cleanTrack(l.track); return o; }
+function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; if(l.track) o.track=cleanTrack(l.track);
+  for(const k of ['matteId','matte']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
+  if(o.matte){
+    o.matteLuma=l.matteLuma===1?1:0;
+    o.matteInvert=l.matteInvert===1?1:0;
+    o.matteBlur=Number.isFinite(l.matteBlur)?Math.max(0,Math.min(.025,l.matteBlur)):0;
+  }
+  return o;
+}
 let LAYERS = [], ACTIVE = 0, CUR_SCENE = -1;
 const layered = ()=> LAYERS.length > 1;
 function masterLoop(){ return layered() ? +LAYERS[0].st.g.loop : +S.g.loop; }
@@ -571,6 +579,15 @@ const SCENE_DEFS = [
     {vis:'kineticStamps',...BOTTOM,bg:{mode:2},track:{id:1,depth:1.45,dx:.16,dy:.06,roll:3,zoom:.055,phase:.12},
       p:{stamp:3,layout:0,count:16,radius:1.26,size:.36,teeth:14,orbit:-1,spin:1,cuts:64},pal:['#030924','#091038','#261746']},
     {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:0,trace:0,swatches:0,ticks:32,target:.06},pal:['#fff2bc','#bcecd3']}]},
+  {name:'Liquid type',aspect:1.7778,layers:[
+    {vis:'lines',preset:2,...BOTTOM,g:{loop:8,grain:0},p:{mode:2,spacing:.026,duty:.14,scroll:1},pal:['#0a0718','#2c1642']},
+    {vis:'textMarquee',...BOTTOM,on:false,matteId:1,bg:{mode:2},p:{tsize:.33,rowGap:.15,scroll:1,skew:.2,fill:0,angle:.12,wordGap:.42},txt:{str:'WAVE FORM · '},pal:['#ffffff','#ffffff']},
+    {vis:'stormGround',...BOTTOM,matte:1,p:{moon:0,pool:1.7,focus:.04,curl:-1.9},pal:['#463dfc','#e3295c','#ff602c','#ffd947','#ffffbf']},
+    {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:0,trace:0,ticks:18,swatches:0,target:0},pal:['#ffbd55','#fff3d4']}]},
+  {name:'Night vessel',aspect:1,layers:[
+    {vis:'stormGround',...BOTTOM,g:{loop:12,grain:0},p:{moon:0,pool:1.6},pal:['#151131','#5b2b89','#e55b64','#ffc672','#fff9cd']},
+    ...covenParts(0).map(l=>({...l,matteId:1,on:false})),
+    {vis:'stormGround',...BOTTOM,matte:1,rate:2,p:{moon:.19,mx:0,my:.13,pool:.61,curl:1.7},pal:['#06071b','#122053','#117483','#72ffda','#f9ffd0']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -602,7 +619,7 @@ const STARTER_GROUPS = [
   ['Ritual armoury', ['The iron oath','Carrion moon','Censer rite','The forked tide','Astral key']],
   ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
   ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
-  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory']],
+  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
@@ -745,6 +762,7 @@ function sanitizeState(o){
 function setLayers(list, active){
   cancelMorph();
   const aspect = S ? S.aspect : .5625, res = S ? S.res : 1;
+  for(const l of list) if(l.matte && !matteSource(l,list)) delete l.matte;
   LAYERS = list; ACTIVE = Math.max(0, Math.min(list.length - 1, active));
   if(SOLO && !list.includes(SOLO)) SOLO = null;
   for(const l of LAYERS){ l.st.aspect = aspect; l.st.res = res; }
@@ -863,8 +881,26 @@ function setSolo(l){
 const COMP_FS = `#version 300 es
 precision highp float;
 out vec4 fragColor;
-uniform sampler2D uBase, uLayer;
-uniform vec2 uRes, uOff;
+uniform vec2 uRes, uOff; uniform sampler2D uBase, uLayer, uCoverage;
+uniform int uCapture, uChannel;
+uniform float uFeather;
+float coverage(vec2 uv){
+  vec2 v=texture(uCoverage,uv).rg;
+  return abs(uChannel)==1 ? v.r : v.g;
+}
+float matteAmount(vec2 uv){
+  float a=coverage(uv);
+  if(uFeather>0.){
+    vec2 r=vec2(uFeather*uRes.y/uRes.x,uFeather);
+    a*=4.;
+    for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
+      if(i==0 && j==0) continue;
+      a+=coverage(uv+r*vec2(i,j))*(i==0 || j==0 ? 2. : 1.);
+    }
+    a/=16.;
+  }
+  return uChannel<0 ? 1.-a : a;
+}
 uniform vec4 uTrack; // translation and inverse rotation / scale
 uniform int uBlend, uFirst;
 uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr, uGrain, uTime, uAlpha;   // uAlpha: carry the stack's transparency (PNG-sequence export)
@@ -906,6 +942,12 @@ void main(){
   float kl = uKinv > .5 ? 1. - lum : lum;
   float m = uKey > 0. ? smoothstep(uKey - uSoft - .001, uKey + uSoft + .001, kl) : 1.;
   float a = inside*m*la, mk = layerMask();
+  if(uCapture==1){
+    float alpha=clamp(a*mk*uOpacity,0.,1.);
+    fragColor=vec4(alpha,alpha*clamp(lum,0.,1.),0.,1.);
+    return;
+  }
+  if(uChannel!=0) mk*=matteAmount(st);
   vec3 c;
   if(uBlend == 0) c = l;
   else if(uBlend == 1) c = b + l;
@@ -939,7 +981,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uTrack','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uCoverage','uChannel','uCapture','uFeather','uRes','uOff','uTrack','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 /* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
@@ -971,11 +1013,17 @@ function ensureFBSet(arr, n, w, h){
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
-function compositeLayer(L, baseTex, first, grain, now, track, ph){
+function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, coverage){
   const {pr, loc} = getCompositor(), w = viewW(), h = viewH();   // the whole frame, or an Overview tile's corner (VIEW)
   gl.useProgram(pr);
   gl.viewport(0, 0, w, h);
   bindQuad();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D,coverage || layerFBs[0].tex);
+  gl.uniform1i(loc.uCoverage,0);
+  gl.uniform1i(loc.uCapture,capture?1:0);
+  gl.uniform1i(loc.uChannel,coverage ? (L.matteLuma?2:1)*(L.matteInvert?-1:1) : 0);
+  gl.uniform1f(loc.uFeather,coverage ? L.matteBlur || 0 : 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, layerFBs[0].tex);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, baseTex || layerFBs[0].tex);
   gl.uniform1i(loc.uLayer, 1); gl.uniform1i(loc.uBase, 2);
@@ -993,13 +1041,17 @@ function compositeLayer(L, baseTex, first, grain, now, track, ph){
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
-  gl.activeTexture(gl.TEXTURE0);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,null);
 }
 // entry point used by the live view, PNG and every exporter; the result goes to OUT_FB (null = the canvas)
-function scenesInUse(){ return layered() ? (soloLayers() || LAYERS.filter(l=>l.on)).map(l=>l.st.scene) : [S.scene]; }
+function scenesInUse(){
+  if(!layered()) return [S.scene];
+  const vis=soloLayers() || LAYERS.filter(l=>l.on);
+  return [...new Set(vis.flatMap(l=>[l,matteSource(l,LAYERS)].filter(Boolean).map(x=>x.st.scene)))];
+}
 let TL_BLANK = false;   // a gap in the playing timeline (14d-timeline.js): draw() shows black
 let TL_OVER = [];       // clips on the timeline's blended lanes, bottom to top: {look: {layers, active, s}, ph, blend, op}
-const tlOverScenes = () => [].concat(...TL_OVER.map(o => o.look.layers.filter(l => l.on).map(l => l.st.scene)));
+const tlOverScenes = () => [].concat(...TL_OVER.map(o => o.look.layers.filter(l => l.on || l.matteId).map(l => l.st.scene)));
 function draw(ph, now){
   if(!scenesReady(scenesInUse().concat(xfScenes(), tlOverScenes()))) return;   // keep the last picture until every shader is compiled
   const finish = (!TL_BLANK || TL_OVER.length) && !VIEW && (GRADE.black || GRADE.shoulder || GRADE.dither);
@@ -1083,7 +1135,8 @@ function drawStack(ph, now, over){
   const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +l.st.g.grain || 0));
   grainOverride = 0;
   try{
-    vis.forEach((L, k)=>{
+    function pass(L,k,capture,coverage){
+
       const fbk = !!SCENES[L.st.scene].feedback;
       if(fbk) feedbackBegin(L, w, h, now);   // before the layer's buffer is bound: it may clear its own
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
@@ -1094,13 +1147,23 @@ function drawStack(ph, now, over){
       LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
       try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now, parent?.st, wingDrift(L,LAYERS,ph))); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
-      const dst = k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
+      const dst = capture ? coverageFBs[0] : k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
       const keys = clipValues.get(L.st);
-      const mixed = keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
+      const mixed = capture ? {...L,...keys} : keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
       const CL=parent ? {...mixed,x:parent.x,y:parent.y,scale:clipValues.get(parent.st)?.scale ?? parent.scale} : mixed;
-      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, trackOwner(L,LAYERS).track, ph);   // the picture under a lane has its grain already
-      base = dst ? dst.tex : null;
+      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, trackOwner(L,LAYERS).track, ph, capture, coverage);   // the picture under a lane has its grain already
+      if(!capture) base = dst ? dst.tex : null;
+    }
+    let cached=null;
+    vis.forEach((L,k)=>{
+      const source=matteSource(L,LAYERS);
+      if(source && cached!==source){
+        ensureFBSet(coverageFBs,1,w,h);
+        pass(source,k,true,null);
+        cached=source;
+      }
+      pass(L,k,false,source && coverageFBs[0].tex);
     });
   } finally { grainOverride = keepGrain; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
 }
@@ -1269,6 +1332,7 @@ function buildLayersSection(){
     head.innerHTML = `<label for="lyBlend">Layer ${ACTIVE + 1} blend</label><select id="lyBlend">${BLENDS.map((b, i)=>`<option value="${i}"${i === (L.blend|0) ? ' selected' : ''}>${b}</option>`).join('')}</select>`;
     head.querySelector('select').onchange = e=>{ L.blend = +e.target.value; buildPanel(); saveHashSoon(); };
     box.appendChild(head);
+    buildMatteControls(box,L);
     for(const d of LAYER_DEFS){
       if(ACTIVE === 0 && ['rate'].includes(d[0])) continue;
       if(MASK_DETAIL.includes(d[0]) && !maskUses(Math.round(+L.mask || 0), d[0])) continue;   // only the mask settings this kind uses

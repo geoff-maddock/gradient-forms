@@ -19,6 +19,7 @@ function parseLayerGroups(groups=[]){
 function groupWarnings(layers,base){
   const notes=[];
   const all=base.concat(layers), bodies=all.filter(l=>l.st.scene==='boneOracle');
+  if(layers.some(l=>l.matte && !matteSource(l,layers))) notes.push('Include the matte source or the inserted copy will be unmasked.');
   if(layers.some(linkSpec)) notes.push('Linked colours follow layer 1 of the destination.');
   if(bodies.length!==1 && all.some(l=>l.st.scene==='thornWings' ||
      (l.st.scene==='relicBearer' && l.st.p.attach && !l.st.p.solo)))
@@ -65,6 +66,7 @@ function buildLayerGroups(box){
     flushPendingSave();
     const list=LAYERS.slice();
     separateTracks(additions,list);
+    remapMattes(additions,list);
     list.splice(at,0,...additions);
     CUR_SCENE=-1;
     SOLO=null;
