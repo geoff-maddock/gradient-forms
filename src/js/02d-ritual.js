@@ -204,6 +204,9 @@ vec3 image(vec2 uv){
       ['regalia','Headdress: none · spires · horns · eclipse',0,3,1,0,I],
       ['ritual','Transformation: off · awaken · unmask · manual · audio',0,4,1,0,I],
       ['familiar','Companion: off · winged skulls · spellbook · spectral hands',0,3,1,0,I],
+      ['magic','Spell: sparks · forked lightning · crystal fan · ghost fire',0,3,1,0,I],
+      ['trigger','Casting: continuous · loop · audio',0,2,1,0,I],
+      ['casts','Casts / loop',1,8,1,3,I],
       ['spell','Spell light',0,1,.01,.86],
       ['seal','Summoning circle: off · runes · watchers · moons',0,3,1,0,I],
       ['cycles','Transformations / loop',1,8,1,1,I],['stage','Manual reveal',0,1,.005,0],
@@ -283,7 +286,58 @@ vec3 conjure(vec3 col,vec2 p,vec3 ink,vec3 bone,vec3 flame,float power){
   col=mix(col,bone*(.88+.46*grain),cover(d));
   col=mix(col,ink,cover(detail)*cover(d));
   // A flaring diamond and three sparks rise from each local emitter.
-  float glow=u_spell*(.4+.6*power);
+  float pulse=1.;
+  if(u_trigger==1.) pulse=smoothstep(.02,.93,.5-.5*cos(T*u_casts));
+  if(u_trigger==2.) pulse=sqrt(clamp(uHitPulse,0.,1.));
+  float glow=u_spell*pulse*(.4+.6*power);
+  if(glow<=0.) return col;
+  if(u_magic>0.){
+    // Source points away from the jaw, binding or fingertips.
+    // Splay paired spells outwards to leave a clear view of the hood.
+    vec2 v=source;
+    float book=u_familiar==2.?1.:0.;
+    float reach=mix(.69,.41,book)*(.48+.52*pulse);
+    v.x-=(1.-book)*v.y*.22;
+    float t=clamp(v.y/reach,0.,1.);
+    float field=1., shine=1.;
+    if(u_magic==1.){
+      float bolt=.085*sin(15.*t+4.*T)+.048*sin(37.*t-5.*T)+.017*sin(65.*t+9.*T);
+      float dx=v.x-bolt*smoothstep(0.,.28,t);
+      float ends=max(-v.y,v.y-reach);
+      field=max(abs(dx)-mix(.041,.012,t),ends);
+      for(int i=0;i<3;i++){
+        float k=float(i), f=t-.18-.2*k;
+        float fork=dx-(.83+.23*sin(3.*T+k))*f*cos(k*PI);
+        field=min(field,max(abs(fork)-.013,max(ends,max(-f,f-.23))));
+      }
+      shine=field;
+    }else if(u_magic==2.){
+      // Each shard grows from the same hinge. A narrow ridge catches light.
+      for(int i=-2;i<=2;i++){
+        float k=float(i);
+        vec2 w=rot(k*(.51+.053*sin(3.*T)))*v;
+        float h=reach*(.96-.07*abs(k)+.09*cos(4.*T+k));
+        float width=.067*min(w.y/(.72*h),(h-w.y)/(.28*h));
+        field=min(field,abs(w.x)-width);
+        shine=min(shine,max(abs(w.x+.31*width)-.008,abs(w.y-.51*h)-.45*h));
+      }
+      shine=min(shine,abs(field)-.009);
+    }else{
+      for(int i=-1;i<=1;i++){
+        float k=float(i);
+        float h=reach*(1.-.41*abs(k)+.08*sin(5.*T+2.*k));
+        float f=clamp(v.y/h,0.,1.);
+        float x=v.x-.135*k*sqrt(f)-.076*f*sin(10.*f-6.*T+k);
+        float width=(.117-.036*abs(k))*sqrt(1.-f)*(.8+.2*sin(17.*f-8.*T));
+        field=min(field,max(abs(x)-width,max(-v.y,v.y-h)));
+      }
+      field=min(field,length(v)-.091);
+      shine=field+.047;
+    }
+    col=mix(col,ink,glow*cover(field-.029));
+    col=mix(col,flame,glow*cover(field));
+    return col+glow*(bone*cover(shine)+flame*.63*exp(-16.*max(field,0.))*(1.-.86*cover(field-.029)*(1.-cover(field))));
+  }
   float spark=abs(source.x)+.53*abs(source.y)-.065*surge;
   for(int i=0;i<3;i++){
     float a=float(i);

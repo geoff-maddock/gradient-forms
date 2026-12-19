@@ -167,7 +167,13 @@ function renderCharacterControls(sec){
       const mode=body.st.p.ritual;
       const timing=mode===3?['stage']:mode===1 || mode===2?['cycles']:[];
       if(mode>=2) parameter(body,'face','Behind hood','charFace');
-      if(body.st.p.familiar) timing.push('spell');
+      if(body.st.p.familiar){
+        parameter(body,'magic','Spell','charMagic');
+        parameter(body,'trigger','Casting','charTrigger');
+        if(body.st.p.trigger===1) timing.push('casts');
+        if(body.st.p.trigger===2) hint('Play audio to cast on bass hits. Silence leaves the companion visible.');
+        timing.push('spell');
+      }
       for(const key of [...timing,'drama','hover','hit']){
         const def=SCENES.boneOracle.params.find(d=>d[0]===key);
         const row=sliderRow(def,body.st.p,()=>{ cancelMorph(); requestDraw(); saveHashSoon(); });
