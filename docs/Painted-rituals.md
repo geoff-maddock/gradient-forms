@@ -250,3 +250,11 @@ Search **Metamorphoses** in Browse. **The silk butcher** unfolds six hooked limb
 Choose a hood in **Layers → Character builder** and set **Mutation**. Adjust **Jaw extension** independently to add a fanged mouth to any hood. Zero keeps the original mouth. The extreme villain randomizer includes these options.
 
 **Transform** controls when the mutation appears. **Off** holds the fully grown shape. **Awaken** grows and retracts it on a loop. **Unmask** also reveals the face. Use **Manual** to scrub through growth, or **Audio** to trigger it with bass hits. A jaw or mutation can cover other details. Try switching the headdress or the separate wings layer off to give the new silhouette room.
+
+### Transformation pad
+
+Choose a hooded figure and click **Open transformation pad** in **Layers → Character builder**. This switches **Transform** to **Manual**. Drag right to grow the mutation and up to extend the jaw. For the clearest change, start with **The silk butcher** and drag across the top edge. The jaw appears in the second half of the reveal.
+
+The pad also accepts touch or arrow keys. Hold Shift with an arrow key for one-percent adjustments. Undo reverses a drag in one step. Save the character to keep both values. Select **Awaken** or **Unmask** to resume looping.
+
+The pad works independently of canvas input. **Set canvas X–Y to reveal + jaw** selects the body layer, switches mouse mode to X–Y and saves these two axes as the Bone oracle mapping. The wheel setting stays the same. Change or reset the mapping under **Look → Mouse over the image**.

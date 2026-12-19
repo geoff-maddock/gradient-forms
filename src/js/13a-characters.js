@@ -44,6 +44,65 @@ function insertFigure(parts){
   list.splice(slot,0,...parts);
   figureCommit(list,parts.find(l=>l.st.scene==='boneOracle'));
 }
+// A local version of the canvas X–Y gesture. Keep the user's canvas mapping
+// independent until they explicitly choose to play the whole frame.
+const REVEAL_AXES=['stage','maw'];
+function revealPad(sec,body){
+  const pad=document.createElement('div');
+  pad.id='revealPad';
+  pad.tabIndex=body.lock?-1:0;
+  pad.setAttribute('role','group');
+  pad.setAttribute('aria-label','Manual reveal pad. Left and right change reveal, up and down change jaw extension.');
+  pad.setAttribute('aria-disabled',String(body.lock));
+  pad.innerHTML='<span>↑ Jaw</span><span>Reveal →</span><i></i><output></output>';
+  sec.appendChild(pad);
+  const p=body.st.p;
+  const readout=pad.querySelector('output');
+  function sync(){
+    pad.style.setProperty('--rx',p.stage*100+'%');
+    pad.style.setProperty('--ry',(1-p.maw)*100+'%');
+    readout.textContent=Math.round(p.stage*100)+'% / '+Math.round(p.maw*100)+'%';
+  }
+  sync();
+  sliderReg.push({obj:p,id:'stage',r:pad,set:sync});
+  if(body.lock) return sync;
+  let gesture=null, pointer=null;
+  const current=()=>pad.isConnected && !body.lock && LAYERS.includes(body) ? body.st : null;
+  function move(e){
+    if(!gesture || e.pointerId!==pointer) return;
+    const r=pad.getBoundingClientRect();
+    if(r.width && r.height) gesture.apply(st=>mouseXYApply(st,REVEAL_AXES,
+      (e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height));
+  }
+  pad.addEventListener('pointerdown',e=>{
+    if(e.button!==0 || gesture || !current()) return;
+    e.preventDefault();
+    pad.focus({preventScroll:true});
+    pad.setPointerCapture(e.pointerId);
+    flushPendingSave();
+    cancelMorph();
+    pointer=e.pointerId;
+    gesture=mouseGesture(body.st,false,saveHash,mouseRefresh,current);
+    move(e);
+  });
+  pad.addEventListener('pointermove',move);
+  function end(e){
+    if(!gesture || pointer!==e.pointerId) return;
+    const g=gesture;
+    gesture=null; pointer=null;
+    g.end();
+  }
+  for(const event of ['pointerup','pointercancel','lostpointercapture']) pad.addEventListener(event,end);
+  pad.onkeydown=e=>{
+    const step=e.shiftKey ? .01 : .05;
+    const delta={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,step],ArrowDown:[0,-step]}[e.key];
+    if(!delta || !current()) return;
+    e.preventDefault(); e.stopPropagation(); cancelMorph();
+    mouseXYApply(body.st,REVEAL_AXES,p.stage+delta[0],1-p.maw-delta[1]);
+    mouseRefresh(); saveHashSoon();
+  };
+  return sync;
+}
 function buildCharacterSection(){
   const hasBody=LAYERS.some(l=>l.st.scene==='boneOracle');
   const sec=section('Character builder',hasBody);
@@ -170,6 +229,24 @@ function renderCharacterControls(sec){
       const mode=body.st.p.ritual;
       const timing=mode===3?['stage']:mode===1 || mode===2?['cycles']:[];
       if(mode>=2) parameter(body,'face','Behind hood','charFace');
+      let syncPad;
+      if(mode===3){
+        syncPad=revealPad(sec,body);
+        button(buttons(),'charPlayXY','Set canvas X–Y to reveal + jaw',()=>{
+          flushPendingSave();
+          setActiveLayer(LAYERS.indexOf(body));
+          SETTINGS.mouseXY.boneOracle=REVEAL_AXES.slice();
+          setMouseMode('xy');
+        },body.lock);
+        hint('Drag right to transform, up to extend the jaw. Arrow keys adjust the pad. The canvas button replaces the Bone oracle X–Y pair.');
+      }else{
+        button(buttons(),'charManual','Open transformation pad',()=>{
+          flushPendingSave();
+          body.st.p.ritual=3; body.on=true;
+          figureCommit(LAYERS,body);
+          document.getElementById('revealPad')?.focus();
+        },body.lock);
+      }
       timing.push('maw');
       if(body.st.p.cape) timing.push('billow');
       if(body.st.p.familiar){
@@ -181,7 +258,7 @@ function renderCharacterControls(sec){
       }
       for(const key of [...timing,'drama','hover','hit']){
         const def=SCENES.boneOracle.params.find(d=>d[0]===key);
-        const row=sliderRow(def,body.st.p,()=>{ cancelMorph(); requestDraw(); saveHashSoon(); });
+        const row=sliderRow(def,body.st.p,()=>{ cancelMorph(); syncPad?.(); requestDraw(); saveHashSoon(); });
         row.querySelectorAll('input').forEach(el=>el.disabled=body.lock);
         sec.appendChild(row);
       }
