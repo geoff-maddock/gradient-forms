@@ -161,6 +161,13 @@ setImmediate(async()=>{
       choose('charCoven',1);
       assert.equal(by('charEyes').value,'0');
       choose('charFamiliar',2);
+      choose('charMagic',3);
+      choose('charTrigger',2);
+      const rate=()=>by('characterBuilder').querySelector('input[title^="Casts / loop"]');
+      assert.equal(rate(),null);
+      choose('charTrigger',1);
+      rate().value='5';
+      rate().oninput();
       const light=by('characterBuilder').querySelector('input[title^="Spell light"]');
       light.value='.42';
       light.oninput();
@@ -178,7 +185,13 @@ setImmediate(async()=>{
       const restoredBody=g.parseCharacters(g.characterPack([revealed]))[0].layers.find(l=>l.st.scene==='boneOracle');
       assert.equal(restoredBody.st.p.familiar,2);
       assert.equal(restoredBody.st.p.spell,.42);
+      assert.equal(restoredBody.st.p.magic,3);
+      assert.equal(restoredBody.st.p.trigger,1);
+      assert.equal(restoredBody.st.p.casts,5);
       choose('charFamiliar',0);
+      assert.equal(by('charMagic'),null);
+      assert.equal(by('charTrigger'),null);
+      assert.equal(rate(),null);
       assert.equal(by('characterBuilder').querySelector('input[title^="Spell light"]'),null);
       assert.equal(restoredBody.st.p.seal,3);
       assert.equal(restoredBody.st.p.stage,.65);

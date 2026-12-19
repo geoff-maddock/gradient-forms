@@ -224,3 +224,13 @@ Search **Conjurations** in Browse to try three animated companions.
 - **Hands of the hollow** raises two spectral hands. Their fingers spread beneath pulsing rings.
 
 Choose a hood in **Layers → Character builder**, then change **Companion** to swap the animation. Set **Spell light** to zero to keep the companion moving without sparks. **Off** removes the companion. The choice and light level travel with the saved character. The companion shares the torso layer, so moving the caster also moves its spell. Weapons on foreground layers can overlap it.
+
+### Casting spells
+
+In **Layers → Character builder**, choose a hood and companion. **Spell** lets any companion cast sparks, forked lightning, a crystal fan or ghost fire. Try lightning from the book or crystals above the spectral hands. **Spell light** controls brightness independently of the companion.
+
+- **Continuous** keeps the effect active throughout the animation.
+- **Loop** pulses the spell from one to eight times per loop. A cast peaks halfway through each interval.
+- **Audio** casts on detected bass hits. The companion stays visible in silence. Use **Loop** for a silent video with visible spells.
+
+The hood's **Transform** setting is independent. Set it to **Unmask** with one transformation and choose three casts per loop to line up the second spell with the reveal.

@@ -6795,6 +6795,9 @@ section('conjurations');
   const found=R.sceneMatches('conjurations',defs,groups).map(h=>defs[h.i]);
   const figures=found.map(s=>s.layers.find(l=>l.vis==='boneOracle').p);
   ok(figures.map(p=>p.familiar).sort().join()==='1,2,3','all three companions have starters');
+  ok(figures.every(p=>p.magic===p.familiar && p.trigger===1),'conjurations demonstrate three looping spells');
+  const legacy=R.sanitizeState({scene:'boneOracle',p:{cowl:1,familiar:2,spell:.8}}).p;
+  ok(legacy.magic===0 && legacy.trigger===0 && legacy.spell===.8,'older books retain continuous sparks');
   ok(figures.every(p=>p.cowl && p.spell===1),'companions have a hooded caster and spell light');
   ok(R.sanitizeState({scene:'boneOracle',p:{cowl:1}}).p.familiar===0,'legacy figures have no companions');
 }
