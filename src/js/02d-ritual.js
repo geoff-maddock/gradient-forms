@@ -203,6 +203,8 @@ vec3 image(vec2 uv){
       ['eyes','Hidden gaze: empty · slits · one eye · six eyes',0,3,1,1,I],
       ['regalia','Headdress: none · spires · horns · eclipse',0,3,1,0,I],
       ['ritual','Transformation: off · awaken · unmask · manual · audio',0,4,1,0,I],
+      ['familiar','Companion: off · winged skulls · spellbook · spectral hands',0,3,1,0,I],
+      ['spell','Spell light',0,1,.01,.86],
       ['seal','Summoning circle: off · runes · watchers · moons',0,3,1,0,I],
       ['cycles','Transformations / loop',1,8,1,1,I],['stage','Manual reveal',0,1,.005,0],
       ['drama','Over the top',0,1,.01,.38],['peak','Hood height',.24,.95,.01,.53],
@@ -212,6 +214,91 @@ vec3 image(vec2 uv){
     ],
     glsl:TEMPERA+`
 uniform float uHitPulse;
+// Work in torso space so the sprites follow hover, scale and mouse poses.
+vec3 conjure(vec3 col,vec2 p,vec3 ink,vec3 bone,vec3 flame,float power){
+  float side=sign(p.x);
+  float beat=3.*T+side*.62;
+  float surge=clamp(.5-.5*cos(beat)+u_hit*uHitPulse,0.,1.);
+  vec2 q=vec2(abs(p.x)-.84-.058*sin(beat),p.y+.38-.12*sin(beat));
+  float d=2.,detail=2.;
+  vec2 source;
+  if(u_familiar==1.){
+    // Flying skulls with hinged finger bones and an opening jaw.
+    source=vec2(q.x,-q.y-.215);
+    vec2 k=vec2(abs(q.x),q.y);
+    vec2 elbow=vec2(.215,.13+.10*sin(beat*2.));
+    d=stroke(k,vec2(.1,.01),elbow,.027,.018);
+    for(int i=0;i<3;i++){
+      float t=float(i);
+      d=min(d,stroke(k,elbow,elbow+vec2(.18-.046*t,.09-.11*t+.08*sin(beat*2.-.7)),.017,.003));
+    }
+    d=min(d,oval(k-vec2(0,.037),vec2(.141,.127)));
+    d=min(d,max(k.x-.083,abs(k.y+.069)-.038));
+    d=min(d,stroke(k,vec2(.075,-.07),vec2(.055,-.12-.049*surge),.017,.012));
+    d=min(d,max(k.x-.063,abs(k.y+.12+.049*surge)-.014));
+    detail=min(oval(k-vec2(.066,.013+.33*k.x),vec2(.042,.045)),k.x+.46*abs(k.y+.036)-.019);
+    detail=min(detail,max(abs(k.y+.094)-.015,abs(mod(k.x,.035)-.0175)-.006));
+  }else if(u_familiar==2.){
+    // Both page blocks share a spine. A loose leaf turns across it.
+    q=p+vec2(0.,.81-.065*sin(2.*T));
+    source=q-vec2(0.,.19);
+    float x=abs(q.x);
+    float fold=.112*sin(5.*x)+.14*x;
+    float y=q.y-fold;
+    d=max(x-.46,abs(y)-.164);
+    detail=min(x-.012,max(abs(y+.145)-.012,x-.45));
+    float lines=abs(mod(y+.01,.044)-.022)-.009;
+    float script=max(max(.055-x,x-.37-.035*sin(130.*y)),abs(y)-.103);
+    detail=min(detail,max(script,lines+.014*sin(89.*x+33.*y)));
+    float turn=cos(3.*T);
+    vec2 leaf=vec2(.406*turn,.112+.175*(1.-turn*turn));
+    if(abs(leaf.x)>.008){
+      float page=max(abs(q.y-q.x*leaf.y/leaf.x)-.143,abs(q.x-.5*leaf.x)-.5*abs(leaf.x));
+      d=min(d,page);
+      vec2 stamp=q-.5*leaf;
+      float crest=abs(abs(stamp.x)+.7*abs(stamp.y)-.052)-.009;
+      detail=min(max(detail,-page),min(abs(page)-.009,max(page,crest)));
+    }
+    surge=.5-.5*cos(6.*T);
+  }else{
+    // Four articulated fingers fan out from the palm, thumb turns inward.
+    source=q-vec2(0.,.47);
+    d=oval(q,vec2(.124,.156));
+    d=min(d,stroke(q,vec2(0.,-.083),vec2(.05,-.42),.088,.002));
+    for(int i=0;i<4;i++){
+      float f=float(i)-1.5;
+      vec2 root=vec2(f*.055,.077);
+      vec2 joint=root+vec2(f*(.031+.035*surge),.149-.032*abs(f));
+      vec2 tip=joint+vec2(-.045+.024*f,.127-.024*abs(f));
+      d=min(d,stroke(q,root,joint,.034,.023));
+      d=min(d,stroke(q,joint,tip,.024,.003));
+      detail=min(detail,stroke(q,root,vec2(.014,-.107),.009,.002));
+    }
+    d=min(d,stroke(q,vec2(-.077,-.044),vec2(-.195,.036),.054,.033));
+    d=min(d,stroke(q,vec2(-.195,.036),vec2(-.226,.157),.034,.004));
+  }
+  float grain=nib(q*2.);
+  d+=grain*.016;
+  col=mix(col,ink,cover(d-.018));
+  col=mix(col,bone*(.88+.46*grain),cover(d));
+  col=mix(col,ink,cover(detail)*cover(d));
+  // A flaring diamond and three sparks rise from each local emitter.
+  float glow=u_spell*(.4+.6*power);
+  float spark=abs(source.x)+.53*abs(source.y)-.065*surge;
+  for(int i=0;i<3;i++){
+    float a=float(i);
+    float t=fract(T/(2.*PI)*3.+a/3.);
+    vec2 v=source-vec2(.14*sin(7.*t+2.*a)*t,.49*t);
+    spark=min(spark,length(v)+.05*(1.-sin(PI*t))-.028);
+  }
+  if(u_familiar==3.){
+    float ring=abs(length(source)-.105-.021*surge)-.009;
+    spark=min(spark,ring);
+    col=mix(col,ink,glow*cover(spark-.025));
+  }
+  return col+glow*(flame*exp(-13.*max(spark,0.))*(.5+surge)+bone*cover(spark));
+}
+
 vec3 image(vec2 uv){
   uv.y-=u_hover*sin(T);
   hair=1./(uZoom*uRes.y*u_size);
@@ -621,6 +708,7 @@ vec3 image(vec2 uv){
     result=mix(result,gold,cover(trail)*adorn);
     result=mix(result,ivory,cover(gem-.009)*adorn);
     result=mix(result,ember*(.54+.69*blaze),cover(gem)*adorn);
+    if(u_familiar>.5) result=conjure(result,base,black,ivory,ember,awaken);
     return result;
   }
   if(u_veil<=0.) return head;

@@ -161,11 +161,13 @@ function renderCharacterControls(sec){
     if(body.st.p.cowl){
       parameter(body,'eyes','Gaze','charEyes');
       parameter(body,'regalia','Headdress','charRegalia');
+      parameter(body,'familiar','Companion','charFamiliar');
       parameter(body,'seal','Summoning circle','charSeal');
       parameter(body,'ritual','Transform','charRitual');
       const mode=body.st.p.ritual;
       const timing=mode===3?['stage']:mode===1 || mode===2?['cycles']:[];
       if(mode>=2) parameter(body,'face','Behind hood','charFace');
+      if(body.st.p.familiar) timing.push('spell');
       for(const key of [...timing,'drama','hover','hit']){
         const def=SCENES.boneOracle.params.find(d=>d[0]===key);
         const row=sliderRow(def,body.st.p,()=>{ cancelMorph(); requestDraw(); saveHashSoon(); });

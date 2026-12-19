@@ -542,6 +542,7 @@ const SCENE_DEFS = [
     {vis:'phantomAir',preset:4,...BOTTOM,p:{fog:.44,level:-.81,embers:.23,size:.012}}]},
   ...COVEN.map(covenScene),
   ...REVELATIONS.map(revelationScene),
+  ...CONJURATIONS.map(conjurationScene),
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -560,6 +561,7 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave', 'Butterfly nebula']],
   ['Effects & finishes', ['Mirror corridor', 'Light painting', 'Sand bloom', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole', 'Blend panels']],
+  ['Conjurations', CONJURATIONS.map(d=>d[0])],
   ['Dark revelations', REVELATIONS.map(d=>d[0])],
   ['Hooded coven', COVEN.map(d=>d[0])],
   ['Spectral realms', ['Cinder lake','The hollow nave','Violet conduit']],
