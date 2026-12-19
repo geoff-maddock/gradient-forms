@@ -122,6 +122,42 @@ setImmediate(async()=>{
         el.value=String(v); el.dispatchEvent(new w.Event('change'));
       };
       const loadNamed=name=>g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      loadNamed('Signal pilgrim'); g.workspace('compose');
+      const stack=by('figurePlacement').closest('details');
+      assert.equal(stack.nextElementSibling,by('characterBuilder').closest('details'));
+      const figure=()=>g.layers.filter(l=>['boneOracle','thornWings','relicBearer'].includes(l.st.scene));
+      const base=()=>g.layers.filter(l=>!figure().includes(l));
+      const originalBase=base();
+      const place=idx=>{
+        by('figurePlace').selectedIndex=idx;
+        by('figurePlace').dispatchEvent(new w.Event('change'));
+      };
+      place(1);
+      assert.ok(figure().every(l=>l.x===-.52 && l.scale===.46));
+      place(2);
+      assert.ok(figure().every(l=>l.x===0 && l.scale===1));
+      place(3);
+      assert.ok(figure().every(l=>l.x===.52 && l.scale===.46));
+      const toggleLock=()=>w.document.querySelector('.lyr[data-i="3"] [data-a="lock"]').click();
+      toggleLock();
+      assert.ok(by('figurePlace').disabled && by('figurePlacement').lastChild.disabled);
+      toggleLock();
+      by('figurePlacement').lastChild.click();
+      assert.equal(figure().length,0);
+      assert.deepEqual(g.layers,originalBase);
+      assert.equal(g.layers[0].st.g.loop,16);
+      by('undo').click();
+      assert.equal(figure().length,2);
+      assert.equal(figure()[0].x,.52);
+      choose('charCoven',6);
+      assert.equal(figure().length,3);
+      assert.ok(figure().every(l=>l.x===.52 && l.scale===.46 && l.y===-.14));
+      for(const name of ['Phase loom','Soft circuit']){
+        loadNamed(name);
+        assert.equal(figure().length,0);
+        assert.equal(by('figurePlace'),null);
+        assert.ok(g.layers.some(l=>l.rate>1));
+      }
       loadNamed('Cinder lake'); g.workspace('compose');
       assert.equal(by('characterBuilder').closest('details').hidden,false);
       by('charAdd').click();

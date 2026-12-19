@@ -29,10 +29,14 @@ function figureCommit(list, selected){
   setLayers(list, Math.max(0,list.indexOf(selected)));
   requestDraw();
 }
-function insertFigure(parts){
+function insertFigure(parts,keepPlacement=false){
   // Preserve all non-character layers in their existing order. Use the
   // torso slot, or put a new character immediately under finishing effects.
   const old=LAYERS.find(l=>l.st.scene==='boneOracle');
+  // Gallery figures have a shared origin. Imported figures keep their saved layout.
+  if(old && keepPlacement){
+    for(const l of parts) Object.assign(l,{x:old.x,y:old.y,scale:old.scale});
+  }
   const keep=l=>!old || !isFigureLayer(l);
   const list=LAYERS.filter(keep);
   if(old && isFigureLayer(LAYERS[0])){
@@ -176,6 +180,55 @@ function revealPad(sec,body){
   };
   return sync;
 }
+// Place the ensemble in frame coordinates, preserving offsets from the torso.
+function buildFigurePlacement(){
+  const box=document.getElementById('figurePlacement');
+  if(!box) return;
+  const parts=LAYERS.filter(isFigureLayer);
+  const bodies=parts.filter(l=>l.st.scene==='boneOracle');
+  const body=bodies[0], locked=parts.some(l=>l.lock);
+  box.className='btns';
+  box.replaceChildren();
+  function action(label,fn,disabled=false){
+    const b=document.createElement('button');
+    b.textContent=label; b.disabled=disabled; b.onclick=fn;
+    box.appendChild(b);
+  }
+  action(body?'Edit character':'Character builder',()=>{
+    const d=document.getElementById('characterBuilder').closest('details');
+    d.open=true;
+    d.scrollIntoView({block:'start'});
+  });
+  if(bodies.length!==1 || parts.length===LAYERS.length) return;
+  const placement=document.createElement('select');
+  placement.id='figurePlace';
+  placement.setAttribute('aria-label','Place whole character');
+  placement.disabled=locked;
+  for(const label of ['Place character…','Left accent','Centre','Right accent']) placement.add(new Option(label));
+  box.appendChild(placement);
+  placement.onchange=()=>{
+    const side=placement.selectedIndex-2;
+    if(locked || !placement.selectedIndex) return;
+    const x=body.x, y=body.y, ratio=(side ? .46 : 1)/body.scale;
+    const moves=parts.map(l=>({scale:l.scale*ratio,x:side*.52+(l.x-x)*ratio,y:(side?-.14:0)+(l.y-y)*ratio}));
+    if(moves.some(m=>m.scale<.1 || m.scale>3 || Math.abs(m.x)>2 || Math.abs(m.y)>2)){
+      placement.selectedIndex=0;
+      placement.options[0].text='Fit to frame first';
+      return;
+    }
+    flushPendingSave();
+    parts.forEach((l,i)=>Object.assign(l,moves[i]));
+    figureCommit(LAYERS,body);
+  };
+  const rest=LAYERS.filter(l=>!isFigureLayer(l));
+  action('Remove character',()=>{
+    flushPendingSave();
+    const loop=masterLoop();
+    if(rest[0]!==LAYERS[0]) rest[0].st.g.loop=loop;
+    figureCommit(rest,rest.includes(LAYERS[ACTIVE]) ? LAYERS[ACTIVE] : rest[0]);
+  },locked || !rest.some(l=>!isFx(l.st.scene)) || (rest[0].lock && rest[0].st.g.loop!==masterLoop()));
+}
+
 function buildCharacterSection(){
   const hasBody=LAYERS.some(l=>l.st.scene==='boneOracle');
   const sec=section('Character builder',hasBody);
@@ -185,6 +238,7 @@ function buildCharacterSection(){
 function refreshCharacterControls(){
   const sec=document.getElementById('characterBuilder');
   if(sec) renderCharacterControls(sec);
+  buildFigurePlacement();
 }
 function renderCharacterControls(sec){
   const parts=LAYERS.filter(isFigureLayer);
@@ -287,7 +341,7 @@ function renderCharacterControls(sec){
     entries.forEach(([name],i)=>{
       const tile=button(grid,'charTile'+i,'',()=>{
         if(body && locked) return;
-        flushPendingSave(); insertFigure(make(i));
+        flushPendingSave(); insertFigure(make(i),true);
         document.getElementById(tile.id)?.focus({preventScroll:true});
       },!!body && locked);
       const image=node('span',tile,'charPortrait','');
@@ -307,7 +361,7 @@ function renderCharacterControls(sec){
   for(const [label,entries,make,id] of collections){
     choice(id,label,['Choose…',...entries.map(d=>d[0])],0,v=>{
       if(!v || (body && locked)) return;
-      flushPendingSave(); insertFigure(make(v-1));
+      flushPendingSave(); insertFigure(make(v-1),true);
     },!!body && locked);
   }
   target=galleryContent;

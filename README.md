@@ -4,7 +4,18 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 129 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 132 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+
+## Layer studies
+
+Search **Layer studies** in Browse. Choose **Compose** to edit the stack, with the foreground at the top. Use the checkboxes to audition a layer, or hold **S** on its row to see it alone.
+
+- **Signal pilgrim** puts a small winged figure beside a rotating fan of combs and a luminous curve. In **Layers**, try **Place character → Left accent** or **Remove character**. Undo brings it back. Switching portraits in Character builder keeps the current placement. The landscape runs for 16 seconds while the curve cycles twice.
+- **Phase loom** weaves two curves over a fine grid. Set the upper curve’s blend from **Difference** to **Screen** to turn dark crossings into highlights. The half discs make three revolutions per loop.
+- **Soft circuit** uses a band mask to keep scrolling type readable over two moving stamp layers. Select **Type marquee**, switch to **Look** and replace the words. Adjust **Mask size** under **Layers** to widen the strip.
+
+Placement moves the body, wings and held objects together. Unlock the figure parts to edit them. Removal needs another visualizer to remain in the stack. Independent weapons in solo mode stay in place.
+
 
 **Made for:**
 - **DJs and VJs.** Every loop is seamless. Layer looks with blend modes, drive them from a mic or a track, and play them full screen or on a projector with MIDI control.

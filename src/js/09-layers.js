@@ -545,6 +545,22 @@ const SCENE_DEFS = [
   ...CONJURATIONS.map(conjurationScene),
   ...VESTMENTS.map(vestmentScene),
   ...METAMORPHOSES.map(metamorphosisScene),
+  {name:'Signal pilgrim',aspect:1.7778,layers:[
+    {vis:'stormGround',...BOTTOM,g:{loop:16,grain:.045},p:{moon:0,pool:1.72,focus:-.24,curl:1.75},pal:['#060524','#301363','#ff4228','#ff8750','#fff6c7']},
+    {vis:'lissajous',blend:2,key:.06,x:-.3,rate:2,p:{stretch:1.45,size:.68,lineW:.007,glow:.38},pal:['#09051a','#ff9b66','#ffe397']},
+    {vis:'kineticStamps',...BOTTOM,bg:{mode:2},p:{stamp:3,layout:0,centre:-.53,radius:.63,size:.19,count:12,orbit:-1,spin:2,cuts:48,teeth:7},pal:['#160931','#30125e','#ff5137']},
+    ...covenParts(4).map(l=>({...l,x:.52,y:-.14,scale:.46,pal:['#0b061b','#391455','#ff5236','#ffda76','#f5ffb0']})),
+    {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:0,ticks:36,trace:0,target:.065,swatches:4},pal:['#ffeaba','#ff734a','#af8bff']}]},
+  {name:'Phase loom',aspect:1,layers:[
+    {vis:'lines',preset:2,...BOTTOM,g:{loop:12,grain:.035},p:{mode:2,spacing:.035,duty:.13,scroll:1},pal:['#061f26','#13424a']},
+    {vis:'lissajous',blend:2,key:.05,p:{size:.81,lineW:.012,glow:.35},pal:['#021c28','#11e7dc','#cbff97']},
+    {vis:'lissajous',preset:4,blend:6,key:.08,rate:2,off:.25,p:{size:.61,lineW:.017},pal:['#170c24','#ff5065','#feda93']},
+    {vis:'kineticStamps',...BOTTOM,bg:{mode:2},rate:3,p:{stamp:4,count:9,layout:0,size:.12,radius:.72,orbit:1,spin:-1,cuts:32},pal:['#ff5b68','#ffd08d','#e8ff94']}]},
+  {name:'Soft circuit',aspect:.5625,layers:[
+    {vis:'kineticStamps',...BOTTOM,bg:{mode:0,c0:'#ffe8c3',c1:'#ffe8c3'},g:{loop:10,grain:.06},p:{stamp:3,layout:3,count:16,size:.34,teeth:14,tilt:.06,cuts:16},pal:['#3923ac','#fc4826','#fa8b66']},
+    {vis:'kineticStamps',...BOTTOM,bg:{mode:2},rate:2,p:{stamp:2,layout:0,radius:.25,size:.34,count:5,orbit:-1,spin:1,cuts:48},pal:['#130e33','#4114aa','#1a1043']},
+    {vis:'textMarquee',...BOTTOM,bg:{mode:0,c0:'#160d34',c1:'#160d34'},mask:3,mSize:.19,mSoft:0,p:{tsize:.11,rowGap:.5,scroll:1,skew:.18,fill:0,wordGap:.6},txt:{str:'SOFT CIRCUIT · '},pal:['#fff0c1','#fff095']},
+    {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:0,trace:0,ticks:18,target:0,swatches:0},pal:['#1a1043','#3923ac']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -576,6 +592,7 @@ const STARTER_GROUPS = [
   ['Ritual armoury', ['The iron oath','Carrion moon','Censer rite','The forked tide','Astral key']],
   ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
   ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
+  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
@@ -1153,8 +1170,8 @@ function layerAddSearch(box, ul, onPick = (vis, preset) => addLayer(vis, preset)
 /* panel section */
 const lockTitle = l => l.lock ? 'Locked: Randomise leaves this layer alone (click to unlock)' : 'Lock: keep this layer when randomising';
 function buildLayersSection(){
-  buildCharacterSection();
-  const sec = section('Layers', true);   // it has its own tab
+  const sec = section('Layers', true);
+  buildCharacterSection();   // it has its own tab
   const N = LAYERS.length, scn = sceneList();
   const curUser = CUR_SCENE >= SCENE_DEFS.length ? USER_SCN[CUR_SCENE - SCENE_DEFS.length] : null, curStarter = CUR_SCENE >= 0 && CUR_SCENE < SCENE_DEFS.length ? SCENE_DEFS[CUR_SCENE] : null;
   const favs = SETTINGS.scFav || [], ugs = userGroupOrder(USER_SCN, USER_GROUPS);
@@ -1175,6 +1192,7 @@ function buildLayersSection(){
   }
   sec.innerHTML = `
     <div class="layers">${rows.join('')}</div>
+    <div id="figurePlacement"></div>
     <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
     <div class="btns"><button id="lyExplore" title="Open Overview's Explore combinations on this look: variations of these layers, or new combinations built on this visualizer as it is">Explore combinations from this</button></div>
     <div class="lyPanels"><select id="lyPanels" aria-label="Panels" title="Split the frame into panels, one layer in each (each with its own look). Missing layers are added from the selected one, on its next presets"><option value="">Panels: lay out as…</option>${PANEL_LAYOUTS.map((p, i)=>`<option value="${i}">${esc(p[0])}</option>`).join('')}${LAYERS.some(l => Math.round(+l.mask || 0) === 5) ? '<option value="-1">Off (whole frame again)</option>' : ''}</select><select id="lyGap" aria-label="Gap between panels" title="Gap between panels">${PANEL_GAPS.map((g, i)=>`<option value="${i}"${i === PANEL_GAP ? ' selected' : ''}>${g[0]}</option>`).join('')}</select></div>
@@ -1189,6 +1207,7 @@ function buildLayersSection(){
     <div class="hint" id="scMsg">${N > 1
       ? `Everything below this section edits the highlighted layer; clicking a visualizer on the left swaps that layer. <kbd>L</kbd> selects the next layer. ${layerCostText()}`
       : 'Optional: add layers to stack visualizers into one scene, or load a starter scene.'}</div>`;
+  buildFigurePlacement();
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;
     row.onclick = e=>{ if(e.target.closest('button,input')) return; setActiveLayer(i); };
