@@ -263,6 +263,10 @@ The pad works independently of canvas input. **Set canvas X–Y to reveal + jaw*
 
 In Manual mode, click **Record drag**, then press and drag across the transformation pad. Release to start looping the gesture. The recorded stroke replaces the previous path. Undo restores it. Recording captures the pad only.
 
+On a phone, turn to landscape to keep the preview beside the controls. The first finger to touch the pad controls the gesture. An interrupted drag or a single tap while recording restores the previous pose and playback state without adding an undo step.
+
+In **Motion**, **Stop** also cancels a pending audio start. If a microphone permission prompt stays open, granting access afterward releases the stream immediately. Start the microphone again to use it.
+
 The first seven eighths of each layer cycle follow the gesture, including pauses. The final eighth eases back to the start. Layer timing controls playback in previews and exports. **Stop loop** returns to the manual sliders and **Play loop** resumes the path. A new manual pad drag stops playback but keeps the recording. **Clear path** removes it.
 
 Save the character or copy a look link to keep the path. Switching Transform away from Manual suspends playback.

@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -38,6 +38,63 @@ setImmediate(async()=>{
     assert.equal(w.document.activeElement,by('more'));
     by('more').click(); by('reset').click(); checkMenu(false);
     for(const mode of ['compose','perform','explore']) g.workspace(mode);
+    // Simulate delayed permission, context startup, a bass hit and failed playback.
+    {
+      const audio=g.AUDIO, requests=[];
+      const stream=()=>{
+        const track=new w.EventTarget();
+        track.stop=()=>{ track.stopped=true; };
+        return {track,getTracks:()=>[track]};
+      };
+      Object.defineProperty(w.navigator,'mediaDevices',{configurable:true,value:{
+        getUserMedia:()=>new Promise(resolve=>requests.push(resolve))
+      }});
+      const source=()=>({connect(){},disconnect(){}});
+      audio.ctx={sampleRate:48000,resume:async()=>{},createMediaStreamSource:source,createMediaElementSource:source,
+        createAnalyser:()=>({frequencyBinCount:1024,getByteFrequencyData:b=>b.fill(255,1,7),getByteTimeDomainData:b=>b.fill(128)})};
+      const late=stream(), live=stream();
+      by('auMic').click();
+      assert.equal(by('auStop').disabled,false);
+      by('auStop').click();
+      requests.shift()(late);
+      await new Promise(setImmediate);
+      assert.equal(late.track.stopped,true);
+      assert.equal(audio.analyser,null);
+      let resume;
+      audio.ctx.resume=()=>new Promise(resolve=>{resume=resolve;});
+      const first=g.audioStart(), interrupted=stream();
+      requests.shift()(interrupted);
+      await new Promise(setImmediate);
+      audio.ctx.resume=async()=>{};
+      const next=g.audioStart();
+      requests.shift()(live);
+      assert.equal(await next,true);
+      resume();
+      assert.equal(await first,false);
+      assert.equal(interrupted.track.stopped,true);
+      assert.equal(audio.stream,live);
+      g.audioStep(audio.last+100);
+      assert.ok(g.audioWave('aBass')>.9);
+      assert.equal(audio.hits,1);
+      live.track.dispatchEvent(new w.Event('ended'));
+      assert.equal(audio.analyser,null);
+      assert.equal(audio.hits+audio.bass+audio.onset,0);
+      assert.ok(audio.spec.every(x=>x===0));
+      const Audio=w.Audio;
+      let revoked;
+      w.Audio=class {pause(){} removeAttribute(){} async play(){throw Error('decode failed');}};
+      w.URL.createObjectURL=()=>'blob:test';
+      w.URL.revokeObjectURL=url=>{revoked=url;};
+      await assert.rejects(g.audioStart({}),/decode failed/);
+      assert.equal(revoked,'blob:test');
+      assert.equal(audio.src,null);
+      assert.equal(audio.pending,'');
+      audio.ctx=null;
+      w.Audio=Audio;
+      delete w.navigator.mediaDevices;
+      delete w.URL.createObjectURL;
+      delete w.URL.revokeObjectURL;
+    }
     for(const id of g.PICK_ORDER()){
       g.selectVisualizer(id,0);
       g.parseProject(g.projectData());
@@ -408,6 +465,25 @@ setImmediate(async()=>{
     const entryWithPath=g.characterEntry('Gesture',g.layers);
     const loaded=g.parseCharacters(g.characterPack([entryWithPath]))[0].layers.find(l=>l.st.scene==='boneOracle');
     assert.deepEqual(loaded.st.revealTrack,track);
+    const touch=(type,id,x,y)=>{
+      const event=new w.MouseEvent(type,{clientX:x,clientY:y,button:0,cancelable:true});
+      Object.defineProperty(event,'pointerId',{value:id});
+      recorder.dispatchEvent(event);
+    };
+    for(const end of ['pointercancel','lostpointercapture','pointerup']){
+      by('recordReveal').click();
+      touch('pointerdown',1,110,70);
+      touch('pointermove',2,210,20);
+      touch('pointerup',2,210,20);
+      assert.deepEqual([torso().stage,torso().maw],[.5,.5]);
+      assert.equal(by('clearReveal').disabled,true);
+      if(end!=='pointerup') touch('pointermove',1,210,20);
+      touch(end,1,110,70);
+      assert.deepEqual([torso().stage,torso().maw],[.75,.25]);
+      assert.equal(by('clearReveal').disabled,false);
+      assert.equal(pathBody().revealTrack,track);
+      assert.equal(track.play,true);
+    }
     by('undo').click();
     assert.equal(pathBody().revealTrack,undefined);
     by('redo').click();

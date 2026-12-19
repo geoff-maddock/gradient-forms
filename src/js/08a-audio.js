@@ -108,40 +108,61 @@ function audioWave(kind){
   if(!AUDIO.analyser || recording) return 0;
   return kind === 'aBass' ? AUDIO.bass : kind === 'aMid' ? AUDIO.mid : kind === 'aTreble' ? AUDIO.treble : kind === 'aLevel' ? AUDIO.level : kind === 'aOnset' ? AUDIO.onset : 0;
 }
-async function audioConnect(src, kind){
+// Stop invalidates in-flight permission, context resume and playback requests.
+let audioRequest = 0;
+async function audioConnect(kind, id){
   const ctx = AUDIO.ctx || (AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)());
   await ctx.resume();
+  if(id !== audioRequest) return false;
   const an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = .5;
+  const src = AUDIO.src = kind === 'file' ? ctx.createMediaElementSource(AUDIO.el) : ctx.createMediaStreamSource(AUDIO.stream);
   src.connect(an);
-  if(kind === 'file') src.connect(ctx.destination);   // you hear the file; the microphone isn't played back
-  Object.assign(AUDIO, {analyser: an, src, kind, data: new Uint8Array(an.frequencyBinCount), peaks: {bass:.05, mid:.05, treble:.05, level:.05}, prevBass: 0});
+  if(kind === 'file'){
+    src.connect(ctx.destination);
+    await AUDIO.el.play();
+    if(id !== audioRequest) return false;
+  }
+  Object.assign(AUDIO, {analyser:an, kind, pending:'', data:new Uint8Array(an.frequencyBinCount)});
+  return true;
 }
 function audioStop(){
-  AUDIO.file = null;
-  try{ if(AUDIO.src) AUDIO.src.disconnect(); }catch(e){}
+  audioRequest++;
+  try{ AUDIO.src?.disconnect(); }catch(e){}
   if(AUDIO.stream) AUDIO.stream.getTracks().forEach(t=>t.stop());
   if(AUDIO.el){ AUDIO.el.pause(); AUDIO.el.removeAttribute('src'); }
   if(AUDIO.url) URL.revokeObjectURL(AUDIO.url);
-  Object.assign(AUDIO, {analyser: null, src: null, stream: null, el: null, url: null, kind: ''});
+  Object.assign(AUDIO, {analyser:null, src:null, stream:null, el:null, file:null, url:null, kind:'', pending:'',
+    data:null, wave:null, specDirty:true, hits:0, lastHit:-1e9, onset:0, prevBass:0});
+  for(const k of AUDIO_KEYS){ AUDIO[k]=0; AUDIO.peaks[k]=.05; }
+  for(const buffer of [AUDIO.spec,AUDIO.slow,AUDIO.peak,AUDIO.hold]) buffer.fill(0);
 }
-async function audioStartMic(){
+async function audioStart(file){
   audioStop();
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('This browser has no microphone access.');
-  let stream;
-  try{ stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}}); }
-  catch(e){ throw new Error(e && e.name === 'NotAllowedError' ? 'The microphone is blocked here (this page or browser didn’t allow it). Try an audio file instead.' : 'Couldn’t open the microphone (' + (e && e.name || e) + '). Try an audio file instead.'); }
-  AUDIO.stream = stream;
-  const ctx = AUDIO.ctx || (AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)());
-  await audioConnect(ctx.createMediaStreamSource(stream), 'mic');
-}
-async function audioStartFile(file){
-  audioStop();
-  const el = new Audio(), url = URL.createObjectURL(file);
-  el.src = url; el.loop = true; el.crossOrigin = 'anonymous';
-  AUDIO.el = el; AUDIO.url = url; AUDIO.file = file;
-  const ctx = AUDIO.ctx || (AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)());
-  await audioConnect(ctx.createMediaElementSource(el), 'file');
-  await el.play();
+  const id = audioRequest, kind = file ? 'file' : 'mic';
+  AUDIO.pending = kind;
+  try{
+    if(file){
+      const el = AUDIO.el = new Audio();
+      AUDIO.file = file;
+      el.loop = true; el.crossOrigin = 'anonymous';
+      el.src = AUDIO.url = URL.createObjectURL(file);
+    }else{
+      if(!navigator.mediaDevices?.getUserMedia) throw new Error('This browser has no microphone access.');
+      const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+      if(id !== audioRequest){ stream.getTracks().forEach(t=>t.stop()); return false; }
+      AUDIO.stream = stream;
+      for(const track of stream.getTracks()) track.addEventListener('ended',()=>{
+        if(id === audioRequest){ audioStop(); buildPanel(); }
+      });
+    }
+    return await audioConnect(kind,id);
+  }catch(e){
+    if(id !== audioRequest) return false;
+    audioStop();
+    if(file) throw new Error('Couldn’t play that file (' + (e.message || e) + ').');
+    if(e.name === 'NotAllowedError') throw new Error('Microphone access was blocked. Try an audio file instead.');
+    throw new Error('Couldn’t open the microphone (' + (e.message || e) + '). Try an audio file instead.');
+  }
 }
 // a quick starting point: bass pulses the lens, beat hits flash the brightness
 function addAudioPulse(){

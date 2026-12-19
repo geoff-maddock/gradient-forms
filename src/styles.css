@@ -560,3 +560,18 @@ body.live #mouseChip,body.live #mouseCross{display:none}
 #characterBuilder .charGrid button:hover:not(:disabled){border-color:var(--accent)}
 #characterBuilder .charPortrait{width:100%;aspect-ratio:1;background-image:url(data:image/jpeg;base64,@@PORTRAITS@@);background-size:600% 200%;background-repeat:no-repeat}
 #characterBuilder .charCaption{font-size:11px;line-height:1.15;min-height:29px;display:grid;place-items:center;padding:1px 3px 4px}
+
+@media (pointer:coarse), (max-width:980px){
+  #characterBuilder :is(button,select,summary,input[type=text],input[type=range]),
+  .audioRow button,.ptabs button{min-height:44px}
+  #characterBuilder :is(select,input[type=text]){font-size:16px;min-width:0}
+  #characterBuilder .btns,.audioRow .btns{flex-wrap:wrap}
+  #characterBuilder .charGrid{gap:8px}
+  .ptabs{overflow-x:auto}
+  #revealPad{height:clamp(138px,21dvh,220px);scroll-margin-top:50px}
+}
+@media (max-width:980px) and (orientation:landscape) and (max-height:540px){
+  body:not(.live) #app,body.hideBrowser:not(.live) #app{flex-direction:row}
+  body:not(.live) main{height:100dvh;flex:1;min-width:0}
+  body:not(.live) #left,body:not(.live) #panel{flex:0 0 clamp(260px,40vw,360px);min-width:0}
+}
