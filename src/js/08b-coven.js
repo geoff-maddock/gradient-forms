@@ -76,7 +76,7 @@ function extremeVillain(previous){
   const parts=covenParts(index);
   const torso=parts.find(l=>l.vis==='boneOracle');
   const seal=previous ? 1+(previous+pick(2))%3 : 1+pick(3);
-  Object.assign(torso.p,{seal,familiar:1+pick(3),magic:1+pick(3),cowl:1+pick(3),eyes:1+pick(3),regalia:1+pick(3),
+  Object.assign(torso.p,{cuirass:1+pick(3),cape:1+pick(3),seal,familiar:1+pick(3),magic:1+pick(3),cowl:1+pick(3),eyes:1+pick(3),regalia:1+pick(3),
     ritual:2,face:pick(7),body:pick(4),size:.66,peak:.56,drama:1,hit:1,
     fire:1,fray:1,jewels:1,hover:.09});
   const wing=parts.find(l=>l.vis==='thornWings');
@@ -95,5 +95,24 @@ function conjurationScene([name,index,familiar]){
   const scene=covenScene([name],index);
   const body=scene.layers.find(l=>l.vis==='boneOracle');
   Object.assign(body.p,{familiar,magic:familiar,trigger:1,spell:1,ritual:1,drama:.88,size:.68,regalia:familiar===1?1:2});
+  return scene;
+}
+
+const VESTMENTS=[
+  ['The ivory scourge',1,1,6],
+  ['The sunken emperor',0,2,-1],
+  ['The ash herald',3,3,7]
+];
+function vestmentScene([name,index,cuirass,item]){
+  const scene=covenScene([name],index);
+  const body=scene.layers.find(l=>l.vis==='boneOracle');
+  Object.assign(body.p,{cuirass,cape:cuirass,billow:1,ritual:1,regalia:cuirass,drama:1,
+    jewels:.38,fray:.24,size:.65,height:.1,eyes:0});
+  if(cuirass===3){
+    scene.layers[0].pal=['#050413','#180d31','#481762','#aa4281','#ffe6ad'];
+    body.pal=['#090512','#37203e','#a7456d','#ffe2ab','#ff6541'];
+  }
+  const arm=scene.layers.find(l=>l.vis==='relicBearer');
+  if(arm) Object.assign(arm.p,{item,side:0,action:1,reach:.53});
   return scene;
 }

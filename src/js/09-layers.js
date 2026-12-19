@@ -543,6 +543,7 @@ const SCENE_DEFS = [
   ...COVEN.map(covenScene),
   ...REVELATIONS.map(revelationScene),
   ...CONJURATIONS.map(conjurationScene),
+  ...VESTMENTS.map(vestmentScene),
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -561,6 +562,7 @@ const STARTER_GROUPS = [
   ['Liquid & light', ['Bubbles over Julia', 'Singing soap', 'Eclipse over film', 'Cathedral foam', 'Abyss glow', 'Ebru veil', 'Spectral shards', 'Dust in the nave', 'Butterfly nebula']],
   ['Effects & finishes', ['Mirror corridor', 'Light painting', 'Sand bloom', 'Terminal jellies', 'Thermal bloom', 'Neon outline', 'Old film', 'Arcade CRT', 'Boiling collage', 'Slit portrait']],
   ['Masks & splits', ['Split horizon', 'Porthole', 'Blend panels']],
+  ['Dark vestments', VESTMENTS.map(d=>d[0])],
   ['Conjurations', CONJURATIONS.map(d=>d[0])],
   ['Dark revelations', REVELATIONS.map(d=>d[0])],
   ['Hooded coven', COVEN.map(d=>d[0])],

@@ -6789,6 +6789,16 @@ section('points');
   ok(/pts: SCENES\[id\]\.points \? pointsStart\(id\) : null/.test(fnSource('startProgram')) && /pointsFinish\(P\.pts\)/.test(fnSource('finishProgram')), 'the points program compiles with the scene and fails with it');
 }
 
+section('dark vestments');
+{
+  const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
+  const figures=R.sceneMatches('dark vestments',defs,groups).map(h=>defs[h.i].layers.find(l=>l.vis==='boneOracle').p);
+  ok(figures.map(p=>p.cuirass).sort().join()==='1,2,3','all three armour styles have starters');
+  ok(figures.every(p=>p.cowl && p.cape===p.cuirass && p.billow===1),'each hood has a matching cape');
+  const legacy=R.sanitizeState({scene:'boneOracle',p:{cowl:2}}).p;
+  ok(legacy.cape===0 && legacy.cuirass===0,'older looks keep original costumes');
+}
+
 section('conjurations');
 {
   const defs=R.SCENE_DEFS, groups=R.groupScenes(defs,[],R.STARTER_GROUPS,[],[]);
