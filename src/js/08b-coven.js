@@ -83,7 +83,14 @@ function extremeVillain(previous){
   if(wing) wing.p.kind=pick(3);
   const arm=parts.find(l=>l.vis==='relicBearer');
   if(arm) arm.p.item=pick(9);
-  return parts.map(layerFromDef);
+  // Leave space for the silhouette. Keep the crown inside the antlers and
+  // avoid doubling up skeletal wings with a second opaque pair.
+  if(torso.p.mutation===3) torso.p.regalia=3;
+  if(torso.p.mutation===2 && wing) parts.splice(parts.indexOf(wing),1);
+  if(arm && torso.p.familiar!==2) torso.p.familiar=2;
+  const layers=parts.map(layerFromDef);
+  fitVillain(layers,S.aspect);
+  return layers;
 }
 
 const CONJURATIONS=[
@@ -129,4 +136,14 @@ function metamorphosisScene([name,index,mutation,maw]){
   Object.assign(body.p,{mutation,maw,ritual:1,regalia:0,drama:.66,size:.59,height:.01,
     fray:.61,eyes:mutation===2?0:1,jewels:.34,hover:.046});
   return scene;
+}
+
+// Scale before rasterization. Shrinking a composited layer would leave
+// cropped tips missing. Linked arms derive their zoom from the torso.
+function fitVillain(parts,aspect){
+  const zoom=Math.max(.3,Math.min(1,aspect)/1.16);
+  for(const l of parts){
+    l.x=0; l.y=0; l.scale=1;
+    l.st.g.zoom=zoom;
+  }
 }
