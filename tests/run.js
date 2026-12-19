@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {GLYPH_LIB, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {GLYPH_LIB, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -1458,7 +1458,7 @@ if (M) {
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour', `seventeen effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPatternInk', `eighteen effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -7355,6 +7355,59 @@ section('text forms (#232)');
   ok(/\*u_drops\*\(1\. - smoothstep\(\.8, 1\., ph\)\);/.test(dp) && /float ph = fract\(uPhase\*u_cycles \+ hash11/.test(dp) && pI('textDrip', 'cycles'), 'falling drops are gone by the end of each drip cycle, a whole number per loop');
   ok(/float top = uTextOff\.y \+ uTextBox\.y\*\.5, yA = uTextOff\.y - uTextBox\.y\*\.5;/.test(dp) && /float e = textSD\(vec2\(x, yA\)\);\s*if\(e < \.003\)\{ found = true; break; \}\s*yA \+= max\(e, \.008\);/.test(dp) && !/q\.y \+ sy/.test(dp), 'each drip hangs from the lowest ink in its column, found the same way for every pixel (no seams)');
   ok(/d = smin\(d, min\(stem, bead\), u_goo \+ 1e-4\);/.test(dp), 'drips join the letters with a gooey neck');
+}
+
+section('pattern ink');
+{
+  const S = R.SCENES, room = S.patternRoom, fx = S.fxPatternInk, lib = R.INK_LIB;
+  const prm = (sc, k) => sc.params.find(d => d[0] === k);
+  // the library: every pattern has a function and a branch in the dispatcher, in INK_PATTERNS order
+  ok(R.INK_PATTERNS.join() === 'flat,dashes,spots,rings,waves,labyrinth,chevrons,bands,speckle,eyes', `ten patterns (${R.INK_PATTERNS})`);
+  for (const f of ['inkDashes', 'inkSpots', 'inkWaves', 'inkLaby', 'inkChevron', 'inkBands', 'inkSpeckle', 'inkEyes', 'inkPattern', 'inkFlip', 'inkJit'])
+    ok(new RegExp('float ' + f + '\\(').test(lib), `INK_LIB defines ${f}`);
+  const disp = lib.slice(lib.indexOf('float inkPattern('), lib.indexOf('float inkFlip('));
+  ok((disp.match(/if\(pat < \d?\.5\) return/g) || []).length === R.INK_PATTERNS.length - 1, 'the dispatcher has a branch for every pattern but the last');
+  ok(/if\(pat < 1\.5\) return inkDashes/.test(disp) && /if\(pat < 5\.5\) return inkLaby/.test(disp) && /return inkEyes\(/.test(disp), 'branches in INK_PATTERNS order');
+  ok(room.glsl.startsWith(lib) && fx.glsl.startsWith(lib), 'Pattern rooms and Pattern ink share the library');
+  ok(lib.split('{').length === lib.split('}').length && room.glsl.split('{').length === room.glsl.split('}').length && fx.glsl.split('{').length === fx.glsl.split('}').length, 'braces balance in the shaders');
+  // boil jitters round one layout (no drift across the loop), and every motion is whole numbers per loop
+  ok(/float inkJit\(float st, float b, float k\)\{ return b\*k\*hash11\(st\*1\.618 \+ \.5\); \}/.test(lib) && !/st\*b\*/.test(lib), 'each boil step turns the noise by a small random amount, never a growing one');
+  ok(/g = hash33\(vec3\(c, st\*1\.37 \+ salt \+ 17\.\)\) - \.5;/.test(lib), 'marks are nudged per step, round fixed homes');
+  ok(/floor\(uPhase\*4\.\)/.test(lib) && /sin\(T \+ h\.x\*TAU\), cos\(T \+ h\.y\*TAU\)/.test(lib), 'eyes glance once a quarter loop and bob once a loop');
+  ok(/float inkFlip\(float flips\)\{ float n = floor\(flips \+ \.5\); return n > \.5 \? mod\(floor\(uPhase\*n\), 2\.\) : 0\.; \}/.test(lib), 'flips: a whole number per loop');
+  const rg = room.glsl;
+  ok(/gSt = floor\(uPhase\*N\)/.test(rg) && /gShift = uPhase\*floor\(u_light \+ \.5\)/.test(rg) && /sin\(T\*floor\(u_breaths \+ \.5\)\)/.test(rg) && /cos\(T\*floor\(u_wallCycles \+ \.5\)\)/.test(rg) && /fract\(uPhase\*nb \+ \.37\)/.test(rg),
+    'boil steps, light bands, breaths, the wall drift and blinks are whole numbers per loop');
+  for (const k of ['room', 'steps', 'light', 'blink', 'breaths', 'wallCycles', 'flips', 'flipMode', 'flow']) ok(prm(room, k)[6] === R.I, `Pattern rooms: ${k} is a whole number`);
+  // the rooms
+  ok(R.ROOMS.length === 5 && prm(room, 'room')[3] === R.ROOMS.length - 1 && R.ROOMS.every(n => prm(room, 'room')[1].includes(n.toLowerCase())), 'the room slider names every room');
+  for (const f of ['roomArmchair', 'roomWatcher', 'roomWindow', 'roomCoat', 'roomWitch']) ok(rg.includes('void ' + f + '(vec2 p)') && rg.includes(f + '(p);'), `${f} is drawn and chosen`);
+  ok(/void lay\(float d, Reg r, vec2 p\)\{\s*d \+= gWob;\s*if\(d > gPx\) return;/.test(rg), 'a region is shaded only where it shows, its edge wobbling with the boil');
+  ok(/gPx = length\(fwidth\(p\)\)\*\.7 \+ 1e-6;\s*\/\/ once, outside every branch/.test(rg) && /float px = length\(fwidth\(p\)\)\*\.7 \+ 1e-6;\s*\/\/ once, outside every branch/.test(fx.glsl), 'the pixel width is taken once, before any branch');
+  ok(/vec3 t = gC\[0\]; gC\[0\] = gC\[1\]; gC\[1\] = t; gC\[3\] = t;/.test(rg) && /gC\[1\] = mix\(gC\[1\], gC\[0\], \.8\); gC\[3\] = mix\(gC\[3\], gC\[0\], \.85\);/.test(rg) && /off \+= u_flipShift/.test(rg), 'flips invert, shift the palette, or turn the lights off');
+  // the effect
+  for (const k of ['pat0', 'pat1', 'pat2', 'pat3']) ok(prm(fx, k)[3] === R.INK_PATTERNS.length - 1 && prm(fx, k)[6] === R.I, `Pattern ink: ${k} picks any pattern`);
+  ok(R.INK_PATTERNS.every(n => prm(fx, 'pat0')[1].includes(n)), 'the darkest band\'s slider lists every pattern');
+  ok(fx.kind === 'fx' && fx.mips && /srcLumLod\(p, 1\.\)/.test(fx.glsl) && /srcLumLod\(p \+ vec2\(e, 0\.\), 4\.5\)/.test(fx.glsl), 'Pattern ink reads the layers below, and a well-softened copy for direction');
+  ok(/vec2 t = vec2\(gr\.x\*gr\.x - gr\.y\*gr\.y, 2\.\*gr\.x\*gr\.y\)/.test(fx.glsl) && /a = \.5\*atan\(t\.y, t\.x\) \+ 1\.5708;/.test(fx.glsl), 'direction is a doubled angle (no flips), leaning to the set angle where flat');
+  ok(/if\(pat > 3\.5 && pat < 4\.5 \|\| pat > 5\.5 && pat < 7\.5\) a = u_angle;/.test(fx.glsl), 'stripes, chevrons and bands keep one angle');
+  ok(/vec3 gnd = k < \.5 \? ink : \(k < 1\.5 && floor\(u_mid \+ \.5\) > \.5 \? acc : paper\), mk = k < \.5 \? paper : ink;/.test(fx.glsl), 'the darkest band is ink with paper marks, the rest paper (or the accent) with ink marks');
+  // presets, variants, motion sets
+  const rb = R.BANKS.patternRoom, fb = R.BANKS.fxPatternInk;
+  ok(rb.length === 6 && fb.length === 6, `six presets each (${rb.length}, ${fb.length})`);
+  ok(new Set(rb.map(e => e.p.room)).size === R.ROOMS.length, 'every room has a preset');
+  ok(rb.every(e => e.pal.stops.length === 8), 'room palettes: ink, paper, accent, eyes and four wall colours');
+  ok(rb[0].name === 'Armchair, blinds' && rb[0].p.steps >= 96 && rb[0].g.loop === 16, 'the armchair boils about eight times a second over a 16-second loop');
+  ok(rb.find(e => e.name === 'Big coat').p.flips === 8 && rb.find(e => e.name === 'Witch and ghost').p.flipMode === 2, 'the coat inverts on the beat; the witch\'s lights go off');
+  ok(R.MOTION_DEFS.patternRoom.length === 6 && R.MOTION_DEFS.fxPatternInk.length === 6, 'six motion sets each');
+  // starter scenes
+  const grp = R.STARTER_GROUPS.find(g => g[0] === 'Pattern ink');
+  ok(!!grp && grp[1].length === 6, 'a Pattern ink group of six starters');
+  const defs = grp ? grp[1].map(n => R.SCENE_DEFS.find(d => d.name === n)) : [];
+  ok(defs.length === 6 && defs.every(d => d && d.aspect === .8), 'every Pattern ink starter is 4:5, a feed post');
+  ok(defs.slice(0, 5).every((d, i) => d.layers.length === 1 && d.layers[0].vis === 'patternRoom' && d.layers[0].preset === i), 'five rooms, one preset each');
+  const pic = defs[5];
+  ok(pic && pic.layers.map(l => l.vis).join() === 'cutout,fxPatternInk' && pic.layers[0].p.tint === 1, 'your picture: the cut-out, tinted dark, under Pattern ink');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

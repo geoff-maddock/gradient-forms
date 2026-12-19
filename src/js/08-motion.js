@@ -422,6 +422,22 @@ const MOTION_DEFS = {
     'Glow pulse | p.glow swell 4 .8',
     'Colour drift | p.colPos ramp 1 1',
   ],
+  patternRoom:[
+    'Boil surge | p.boil sin 2 .3',
+    'Edge crawl | p.wobble sin 1 .3',
+    'Glow pulse | p.eyeGlow sin 4 .6',
+    'Steam swell | p.steam sin 1 .2',
+    'Beat kick | m.zoom kick 4 .03',
+    'Slow push | m.zoom sin 1 .06',
+  ],
+  fxPatternInk:[
+    'Boil surge | p.boil sin 2 .3',
+    'Crawl swell | p.crawl sin 1 .3',
+    'Pattern breathe | p.size sin 2 .01',
+    'Ink swell | p.width sin 1 .12',
+    'Beat kick | m.zoom kick 4 .03',
+    'Contrast pulse | p.contrast sin 4 .3',
+  ],
   fxBoil:[
     'Turn | m.roll ramp 1 6.2832',
     'Kick | m.zoom kick 4 .04',

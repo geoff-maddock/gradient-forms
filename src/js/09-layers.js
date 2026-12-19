@@ -330,6 +330,15 @@ const SCENE_DEFS = [
   {name:'Violet relay',aspect:.5625,layers:[
     {vis:'kineticStamps',preset:3,...BOTTOM,p:{count:16,size:.18,radius:.74,centre:.1,tilt:.09,hinge:.62,spread:.85},pal:['#642bfe','#acff3e','#f0fcfc']},
     {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:.1,left:1,slots:10,ticks:18,target:.09},pal:['#c6ff55','#270b5e','#6d2bef']}]},
+  // pattern ink (05c-pattern-ink.js): a room drawn in patterns, or your own picture (drop it into the cut-out) run through Pattern ink
+  {name:'Armchair, blinds', aspect:.8, layers:[{vis:'patternRoom', preset:0, ...BOTTOM}]},
+  {name:'Night watcher', aspect:.8, layers:[{vis:'patternRoom', preset:1, ...BOTTOM}]},
+  {name:'Window cat', aspect:.8, layers:[{vis:'patternRoom', preset:2, ...BOTTOM}]},
+  {name:'Big coat', aspect:.8, layers:[{vis:'patternRoom', preset:3, ...BOTTOM}]},
+  {name:'Witch and ghost', aspect:.8, layers:[{vis:'patternRoom', preset:4, ...BOTTOM}]},
+  {name:'Your picture in pattern ink', aspect:.8, layers:[
+    {vis:'cutout', preset:0, ...BOTTOM, bg:{mode:0, c0:'#8a867e', c1:'#6f6c66'}, p:{shadow:0, size:1.1, y:-.05, tint:1, tintPos:0}, pal:['#141414','#2a2a2a']},
+    {vis:'fxPatternInk', preset:0, ...BOTTOM}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -351,6 +360,7 @@ const STARTER_GROUPS = [
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
+  ['Pattern ink', ['Armchair, blinds', 'Night watcher', 'Window cat', 'Big coat', 'Witch and ghost', 'Your picture in pattern ink']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';
 let USER_GROUPS = [];
