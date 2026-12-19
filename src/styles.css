@@ -590,3 +590,5 @@ body.live #mouseChip,body.live #mouseCross{display:none}
 #help .helpTopics li+li{margin-top:7px}
 #help .helpTopics p{margin:0 4px 8px}
 #help .hgrid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
+#trackSelect{width:100%;margin:8px 0}
+.trackMember{display:flex;align-items:center;gap:6px;padding:8px 0;cursor:pointer}

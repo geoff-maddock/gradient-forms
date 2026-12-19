@@ -1,0 +1,111 @@
+// Track settings travel with each member so any subset can be saved as a group.
+// Only depth and phase vary within a track. The clock is the main loop.
+const TRACK_CONTROLS=[
+  ['dx','Horizontal travel',-.6,.6,.005,.12],
+  ['dy','Vertical travel',-.6,.6,.005,.04],
+  ['zoom','Zoom swing',0,.5,.005,.035],
+  ['roll','Rotation (°)',-90,90,.5,0],
+  ['cycles','Cycles per loop',1,8,1,1]
+];
+const MEMBER_CONTROLS=[
+  ['depth','Strength',0,2,.01,1],
+  ['phase','Phase offset',0,1,.01,0]
+];
+function cleanTrack(input){
+  if(!Number.isSafeInteger(input?.id) || input.id<1 || input.id>1000000) return;
+  const t={id:input.id};
+  for(const [k,,lo,hi,step,initial] of [...TRACK_CONTROLS,...MEMBER_CONTROLS]){
+    const v=Number.isFinite(input[k]) ? input[k] : initial;
+    t[k]=Math.min(hi,Math.max(lo,step===1 ? Math.round(v) : v));
+  }
+  return t;
+}
+function trackPose(t,ph){
+  const angle=2*Math.PI*((ph%1)*t.cycles+t.phase);
+  const x=Math.sin(angle)*t.depth, y=Math.cos(angle)*t.depth;
+  const turn=x*t.roll*Math.PI/180, scale=1+t.zoom*(t.depth+y);
+  return [x*t.dx,y*t.dy,Math.cos(turn)/scale,Math.sin(turn)/scale];
+}
+function trackOwner(layer,stack){
+  if(layer.st.scene==='thornWings'){
+    const bodies=stack.filter(l=>l.st.scene==='boneOracle');
+    if(bodies.length===1) return bodies[0];
+  }
+  return shoulderParent(layer,stack) || layer;
+}
+function freeTrackId(used){
+  let i=1;
+  while(used.has(i)) i++;
+  return i;
+}
+function separateTracks(incoming,stack){
+  const used=new Set(stack.map(l=>l.track?.id)), ids=new Map();
+  for(const {track} of incoming){
+    if(!track) continue;
+    if(!ids.has(track.id)){
+      const id=freeTrackId(used);
+      used.add(id);
+      ids.set(track.id,id);
+    }
+    track.id=ids.get(track.id);
+  }
+}
+function buildSharedMotion(box){
+  const owner=trackOwner(LAYERS[ACTIVE],LAYERS);
+  const tracks=new Map();
+  for(const l of LAYERS) if(l.track) tracks.set(l.track.id,l.track);
+  const current=owner.track;
+  box.innerHTML='<summary>Shared motion</summary><select aria-label="Motion track for selected layer" id="trackSelect"></select>';
+  const pick=box.querySelector('select');
+  pick.add(new Option('No shared motion',''));
+  for(const id of tracks.keys()) pick.add(new Option('Track '+id,String(id)));
+  pick.add(new Option('+ New motion track','new'));
+  pick.value=current ? String(current.id) : '';
+  function commit(update){
+    flushPendingSave(); cancelMorph(); update();
+    buildPanel(); requestDraw(); saveHash();
+    const next=document.getElementById('sharedMotion');
+    next.open=true;
+    next.querySelector('select').focus({preventScroll:true});
+  }
+  pick.onchange=()=>commit(()=>{
+    if(!pick.value) delete owner.track;
+    else owner.track=cleanTrack(pick.value==='new' ? {id:freeTrackId(tracks)} :
+      {...tracks.get(+pick.value),depth:1,phase:0});
+  });
+  function hint(text){
+    const p=document.createElement('p'); p.className='hint'; p.textContent=text; box.appendChild(p);
+  }
+  if(owner!==LAYERS[ACTIVE]) hint('This part follows the body. Changes here affect the whole figure.');
+  if(!current){
+    hint('Create a track or join one to move layers together over the main loop.');
+    return;
+  }
+  function control(def,obj,update){
+    const row=sliderRow(def,obj,()=>{
+      const input=row.querySelector('input[type=range]');
+      obj[def[0]]=+input.value;
+      row.querySelector('.v').value=fmt(+input.value,def[4]);
+      update(); requestDraw(); saveHashSoon();
+    });
+    box.appendChild(row);
+  }
+  for(const def of TRACK_CONTROLS) control(def,current,()=>{
+    for(const l of LAYERS) if(l.track?.id===current.id) l.track[def[0]]=current[def[0]];
+  });
+  hint('Check layers to move them with this track. A layer can belong to one track. Linked figure parts follow the body.');
+  LAYERS.forEach((l,i)=>{
+    if(trackOwner(l,LAYERS)!==l) return;
+    const label=document.createElement('label'), cb=document.createElement('input');
+    cb.type='checkbox'; cb.checked=l.track?.id===current.id;
+    cb.onchange=()=>commit(()=>{
+      if(cb.checked) l.track={...current,phase:0,depth:1};
+      else delete l.track;
+    });
+    label.className='trackMember';
+    label.append(cb,' '+(i+1)+'. '+SCENES[l.st.scene].name+(l===owner?' · selected':l.track && !cb.checked?' · track '+l.track.id:''));
+    box.appendChild(label);
+    if(cb.checked) for(const def of MEMBER_CONTROLS) control(def,l.track,()=>{});
+  });
+  hint('Use lower strength for distant layers. Increase the base layer’s Scale if movement reveals its edges. Masks stay fixed to the frame.');
+}

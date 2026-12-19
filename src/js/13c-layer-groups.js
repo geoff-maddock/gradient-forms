@@ -64,6 +64,7 @@ function buildLayerGroups(box){
   function insert(at){
     flushPendingSave();
     const list=LAYERS.slice();
+    separateTracks(additions,list);
     list.splice(at,0,...additions);
     CUR_SCENE=-1;
     SOLO=null;

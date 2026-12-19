@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -199,6 +199,33 @@ setImmediate(async()=>{
       by('groupName').value='Wings';
       by('groupSave').click();
       assert.match(by('groupStatus').textContent,/Bone oracle/);
+      by('groupDelete').click(); by('groupDelete').click();
+      loadNamed('Tidal observatory');
+      g.setActiveLayer(3);
+      const track=g.layers[3].track;
+      assert.deepEqual(g.trackPose(track,0),g.trackPose(track,1));
+      assert.notDeepEqual(g.trackPose(track,0),g.trackPose(track,.25));
+      const travel=by('sharedMotion').querySelector('input[type=range]');
+      travel.value='.3'; travel.oninput();
+      assert.ok(g.layers.slice(0,4).every(l=>l.track.dx===.3));
+      assert.equal(g.layers[0].track.depth,.16);
+      assert.equal(g.layers[4].track,undefined);
+      const saved=g.parseProject(JSON.parse(JSON.stringify(g.projectData())));
+      assert.deepEqual(saved.current.layers[3].track,track);
+      by('sharedMotion').querySelector('.trackMember input').click();
+      assert.equal(g.layers[0].track,undefined);
+      by('undo').click();
+      assert.equal(g.layers[0].track.dx,.3);
+      choose('trackSelect','new');
+      assert.notEqual(g.layers[3].track.id,g.layers[0].track.id);
+      choose('trackSelect',1);
+      assert.equal(g.layers[3].track.dx,.3);
+      groupChecks().forEach((el,i)=>{ el.checked=i===1 || i===2; });
+      by('groupName').value='Orbit';
+      by('groupSave').click();
+      by('groupInsert').click();
+      assert.equal(g.layers[5].track.id,g.layers[6].track.id);
+      assert.notEqual(g.layers[5].track.id,g.layers[3].track.id);
       by('groupDelete').click(); by('groupDelete').click();
       loadNamed('Signal pilgrim'); g.workspace('compose');
       const stack=by('figurePlacement').closest('details');
