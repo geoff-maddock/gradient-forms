@@ -545,3 +545,18 @@ body.live #mouseChip,body.live #mouseCross{display:none}
 #revealPad svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #revealPad polyline{fill:none;stroke:#b9caff;stroke-width:1.6;vector-effect:non-scaling-stroke}
 #revealPad.armed polyline{stroke:#ff92ad}
+
+#characterBuilder .charNav{display:flex;gap:6px;margin-bottom:6px}
+#characterBuilder .charNav select{flex:1;min-width:0}
+#characterBuilder .charGroup{scroll-margin-top:48px}
+#characterBuilder .charGroup>summary{align-items:center;padding:10px 2px;gap:7px}
+#characterBuilder .charGroup>summary::after{margin-left:auto}
+#characterBuilder .charGroup>summary small{font-weight:400;color:var(--muted)}
+#characterBuilder .charGroup[open]>summary{color:var(--accent)}
+#characterBuilder .charContent{padding:0 0 10px}
+#characterBuilder .charLists summary{font-size:12px;padding:7px 1px;color:var(--muted)}
+#characterBuilder .charGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:7px}
+#characterBuilder .charGrid button{padding:0;overflow:hidden;background:#24202e;display:flex;flex-direction:column;align-items:center}
+#characterBuilder .charGrid button:hover:not(:disabled){border-color:var(--accent)}
+#characterBuilder .charPortrait{width:100%;aspect-ratio:1;background-image:url(data:image/jpeg;base64,@@PORTRAITS@@);background-size:600% 200%;background-repeat:no-repeat}
+#characterBuilder .charCaption{font-size:11px;line-height:1.15;min-height:29px;display:grid;place-items:center;padding:1px 3px 4px}

@@ -193,15 +193,48 @@ function renderCharacterControls(sec){
     const el=document.createElement(tag);
     el.className=cls; el.textContent=text; parent.appendChild(el); return el;
   };
-  const hint=text=>node('div',sec,'hint',text);
-  const buttons=()=>node('div',sec,'btns','');
+  // Keep navigation local to the builder, independent of the panel tabs.
+  let target=sec;
+  const groups=new Map();
+  const nav=node('div',sec,'charNav','');
+  const jump=node('select',nav,'','');
+  jump.id='charJump';
+  jump.setAttribute('aria-label','Jump to character controls');
+  jump.add(new Option('Jump to…',''));
+  const prefs=SETTINGS.characterGroups ||= {};
+  function remember(id,open){
+    if(prefs[id]===open) return;
+    prefs[id]=open; saveSettings();
+  }
+  function group(id,title,initial=false){
+    const d=node('details',sec,'charGroup','');
+    d.id='charGroup-'+id;
+    const summary=node('summary',d,'',title);
+    d.open=prefs[id] ?? initial;
+    d.ontoggle=()=>{ if(d.isConnected) remember(id,d.open); };
+    groups.set(id,d);
+    jump.add(new Option(title,id));
+    target=node('div',d,'charContent','');
+    return summary;
+  }
+  jump.onchange=()=>{
+    const d=groups.get(jump.value);
+    if(!d) return;
+    jump.value='';
+    d.open=true;
+    remember(d.id.slice(10),true);
+    d.firstElementChild.focus({preventScroll:true});
+    d.scrollIntoView({block:'start'});
+  };
+  const hint=text=>node('div',target,'hint',text);
+  const buttons=()=>node('div',target,'btns','');
   function button(row,id,text,click,disabled=false){
     const el=node('button',row,'',text);
     el.id=id; el.disabled=disabled; el.onclick=click;
     return el;
   }
   function choice(id,label,values,value,onchange,disabled=false){
-    const row=node('label',sec,'charChoice',label);
+    const row=node('label',target,'charChoice',label);
     const menu=node('select',row,'','');
     menu.id=id; menu.disabled=disabled;
     values.forEach((v,i)=>menu.add(new Option(v,String(i))));
@@ -219,25 +252,61 @@ function renderCharacterControls(sec){
     },l.lock);
   }
   if(bodies.length>1){
+    nav.remove();
     hint('This scene has several bodies. Edit them separately in Layers, or keep one Bone oracle to use the builder.');
     return;
   }
   const locked=parts.some(l=>l.lock);
-  choice('charCoven','Hooded coven',['Choose a villain…',...COVEN.map(d=>d[0])],0,v=>{
-    if(!v || (body && locked)) return;
-    flushPendingSave();
-    insertFigure(covenFigure(v-1));
-  },!!body && locked);
+  button(nav,'charFold','Collapse all',()=>{
+    for(const [id,d] of groups){ d.open=false; remember(id,false); }
+  });
+  const gallery=group('gallery','Choose a character',true);
+  node('small',gallery,'',String(COVEN.length+NIGHT_COURT.length));
+  const collections=[
+    ['Hooded coven',COVEN,covenFigure,'charCoven'],
+    ['Night court',NIGHT_COURT,nightCourtFigure,'charCourt']
+  ];
+  const tabs=node('div',target,'seg','');
+  const grid=node('div',target,'charGrid','');
+  function showCollection(index){
+    const [,entries,make]=collections[index];
+    grid.replaceChildren();
+    [...tabs.children].forEach((tab,i)=>{
+      tab.classList.toggle('on',i===index);
+      tab.setAttribute('aria-pressed',String(i===index));
+    });
+    entries.forEach(([name],i)=>{
+      const tile=button(grid,'charTile'+i,'',()=>{
+        if(body && locked) return;
+        flushPendingSave(); insertFigure(make(i));
+        document.getElementById(tile.id)?.focus({preventScroll:true});
+      },!!body && locked);
+      const image=node('span',tile,'charPortrait','');
+      image.style.backgroundPosition=(100*i/(entries.length-1))+'% '+(100*index)+'%';
+      node('span',tile,'charCaption',name);
+    });
+  }
+  collections.forEach(([label],i)=>button(tabs,'charCollection'+i,label,()=>{
+    SETTINGS.characterCollection=i; saveSettings(); showCollection(i);
+  }));
+  showCollection(SETTINGS.characterCollection===1?1:0);
+  // Both lists remain available for keyboard selection by name.
+  const lists=node('details',target,'charLists','');
+  node('summary',lists,'','Choose by name');
+  const galleryContent=target;
+  target=lists;
+  for(const [label,entries,make,id] of collections){
+    choice(id,label,['Choose…',...entries.map(d=>d[0])],0,v=>{
+      if(!v || (body && locked)) return;
+      flushPendingSave(); insertFigure(make(v-1));
+    },!!body && locked);
+  }
+  target=galleryContent;
   button(buttons(),'charExtreme','Randomise extreme villain',()=>{
     if(locked) return;
     flushPendingSave();
     insertFigure(extremeVillain(body?.st.p.seal));
   },locked);
-  choice('charCourt','Night court',['Choose a figure…',...NIGHT_COURT.map(d=>d[0])],0,v=>{
-    if(!v || (body && locked)) return;
-    flushPendingSave();
-    insertFigure(nightCourtFigure(v-1));
-  },!!body && locked);
   if(!body){
     hint('Add a figure over the current look. Your existing layers stay in place.');
     button(buttons(),'charAdd','Add character',()=>{
@@ -247,6 +316,7 @@ function renderCharacterControls(sec){
       insertFigure(fresh);
     });
   }else{
+    group('shape','Body & clothing',true);
     const top=buttons();
     button(top,'charRandom','Randomise character',()=>{
       flushPendingSave();
@@ -290,18 +360,19 @@ function renderCharacterControls(sec){
     if(body.st.p.cowl){
       parameter(body,'eyes','Gaze','charEyes');
       parameter(body,'regalia','Headdress','charRegalia');
-      parameter(body,'mutation','Mutation','charMutation');
       parameter(body,'cuirass','Armour','charArmour');
       parameter(body,'cape','Cape','charCape');
-      parameter(body,'familiar','Companion','charFamiliar');
-      parameter(body,'seal','Summoning circle','charSeal');
+      const shape=target;
+      group('transform','Transformation',body.st.p.ritual===3);
+      const transform=target;
+      parameter(body,'mutation','Mutation','charMutation');
       parameter(body,'ritual','Transform','charRitual');
       const mode=body.st.p.ritual;
       const timing=mode===3?['stage']:mode===1 || mode===2?['cycles']:[];
       if(mode>=2) parameter(body,'face','Behind hood','charFace');
       let syncPad;
       if(mode===3){
-        syncPad=revealPad(sec,body);
+        syncPad=revealPad(target,body);
         hint('Click Record drag, then draw on the pad. Release to loop the gesture. Drag again to pose manually.');
         button(buttons(),'charPlayXY','Set canvas X–Y to reveal + jaw',()=>{
           flushPendingSave();
@@ -314,6 +385,7 @@ function renderCharacterControls(sec){
       }else{
         button(buttons(),'charManual','Open transformation pad',()=>{
           flushPendingSave();
+          remember('transform',true);
           body.st.p.ritual=3; body.on=true;
           figureCommit(LAYERS,body);
           document.getElementById('revealPad')?.focus();
@@ -321,6 +393,10 @@ function renderCharacterControls(sec){
       }
       timing.push('maw');
       if(body.st.p.cape) timing.push('billow');
+      group('magic','Companions & spells');
+      const magic=target;
+      parameter(body,'familiar','Companion','charFamiliar');
+      parameter(body,'seal','Summoning circle','charSeal');
       if(body.st.p.familiar){
         parameter(body,'magic','Spell','charMagic');
         parameter(body,'trigger','Casting','charTrigger');
@@ -332,8 +408,10 @@ function renderCharacterControls(sec){
         const def=SCENES.boneOracle.params.find(d=>d[0]===key);
         const row=sliderRow(def,body.st.p,()=>{ cancelMorph(); if(key==='maw' || key==='stage') syncPad?.manual(); syncPad?.(); requestDraw(); saveHashSoon(); });
         row.querySelectorAll('input').forEach(el=>el.disabled=body.lock);
-        sec.appendChild(row);
+        const dest=key==='billow'?shape:['spell','casts'].includes(key)?magic:transform;
+        dest.appendChild(row);
       }
+      target=transform;
       const row=buttons();
       for(const [id,label,amount] of [['quiet','Lurking',0],['menace','Menacing',.55],['max','Over the top',1]]){
         button(row,'charDrama'+id,label,()=>{
@@ -356,6 +434,7 @@ function renderCharacterControls(sec){
         'The hood opens at the peak of each transformation. Choose the face behind it.',
         'Drag Manual reveal from the empty hood to the exposed face.',
         'Play audio to reveal the face on strong hits. Silence keeps the hood dark.'][mode]);
+      target=shape;
     }else parameter(body,'face','Head','charHead');
     parameter(body,'body','Body','charBody');
     if(wings.length<=1){
@@ -376,6 +455,7 @@ function renderCharacterControls(sec){
         }
       },!!wing?.lock || (!wing && body.lock && body.st.bg.mode!==2));
     }else hint('Edit overlapping wing pairs in Layers.');
+    group('arms','Arms & weapons');
     arms.forEach((arm,i)=>{
       const side=['Right','Left','Both'][arm.st.p.side];
       const row=buttons();
@@ -409,7 +489,8 @@ function renderCharacterControls(sec){
   }
   if(land.length<=1){
     const env=land[0];
-    const row=node('div',sec,'seg','');
+    group('terrain','Terrain');
+    const row=node('div',target,'seg','');
     ['No terrain','Caldera','Cathedral'].forEach((label,i)=>{
       const b=button(row,'charEnv'+i,label,()=>{
         flushPendingSave();
@@ -429,6 +510,7 @@ function renderCharacterControls(sec){
       b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on));
     });
   }
+  group('saved','Save & import');
   const msg=hint('Save stores a character in this browser. Export a file to use it elsewhere.');
   msg.id='charStatus'; msg.setAttribute('role','status');
   async function download(entries){
