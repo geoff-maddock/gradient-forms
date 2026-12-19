@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -341,6 +341,34 @@ setImmediate(async()=>{
     const posed=g.characterEntry('Posed',g.layers);
     const savedPose=g.parseCharacters(g.characterPack([posed]))[0].layers.find(l=>l.st.scene==='boneOracle').st.p;
     assert.deepEqual([savedPose.ritual,savedPose.stage,savedPose.maw],[3,.6,.6]);
+    const pathBody=()=>g.layers.find(l=>l.st.scene==='boneOracle').st;
+    const recorder=by('revealPad');
+    recorder.getBoundingClientRect=pad.getBoundingClientRect;
+    recorder.setPointerCapture=()=>{};
+    by('recordReveal').click();
+    for(const [type,x,y,t] of [['pointerdown',10,120,0],['pointermove',210,20,500],['pointermove',160,95,900],['pointerup',160,95,1000]]){
+      const event=new w.MouseEvent(type,{clientX:x,clientY:y,button:0,cancelable:true});
+      Object.defineProperty(event,'timeStamp',{value:t});
+      recorder.dispatchEvent(event);
+    }
+    const track=pathBody().revealTrack;
+    assert.equal(track.play,true);
+    assert.equal(track.points.length,192);
+    assert.ok(g.revealPose(track.points,.4375)[0]>.98);
+    assert.deepEqual([...g.revealPose(track.points,0)],[0,0]);
+    assert.deepEqual([...g.revealPose(track.points,1)],[0,0]);
+    assert.deepEqual([...g.revealPose(track.points,.875)],[.75,.25]);
+    assert.deepEqual(g.expandLook(g.compactLook(pathBody())).revealTrack,track);
+    const entryWithPath=g.characterEntry('Gesture',g.layers);
+    const loaded=g.parseCharacters(g.characterPack([entryWithPath]))[0].layers.find(l=>l.st.scene==='boneOracle');
+    assert.deepEqual(loaded.st.revealTrack,track);
+    by('undo').click();
+    assert.equal(pathBody().revealTrack,undefined);
+    by('redo').click();
+    by('playReveal').click();
+    assert.equal(pathBody().revealTrack.play,false);
+    by('clearReveal').click();
+    assert.equal(pathBody().revealTrack,undefined);
     canvas.getBoundingClientRect=rect;
     g.setMouseMode('off');
     g.selectVisualizer("flower",0); g.seqAdd(); g.stageAdd();

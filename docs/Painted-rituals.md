@@ -258,3 +258,11 @@ Choose a hooded figure and click **Open transformation pad** in **Layers → Cha
 The pad also accepts touch or arrow keys. Hold Shift with an arrow key for one-percent adjustments. Undo reverses a drag in one step. Save the character to keep both values. Select **Awaken** or **Unmask** to resume looping.
 
 The pad works independently of canvas input. **Set canvas X–Y to reveal + jaw** selects the body layer, switches mouse mode to X–Y and saves these two axes as the Bone oracle mapping. The wheel setting stays the same. Change or reset the mapping under **Look → Mouse over the image**.
+
+### Record a transformation
+
+In Manual mode, click **Record drag**, then press and drag across the transformation pad. Release to start looping the gesture. The recorded stroke replaces the previous path. Undo restores it. Recording captures the pad only.
+
+The first seven eighths of each layer cycle follow the gesture, including pauses. The final eighth eases back to the start. Layer timing controls playback in previews and exports. **Stop loop** returns to the manual sliders and **Play loop** resumes the path. A new manual pad drag stops playback but keeps the recording. **Clear path** removes it.
+
+Save the character or copy a look link to keep the path. Switching Transform away from Manual suspends playback.

@@ -65,14 +65,68 @@ function revealPad(sec,body){
   }
   sync();
   sliderReg.push({obj:p,id:'stage',r:pad,set:sync});
+  const st=body.st;
+  const row=document.createElement('div');
+  row.className='btns';
+  sec.appendChild(row);
+  let armed=false, samples=null;
+  function control(id,text,fn){
+    const b=document.createElement('button');
+    b.id=id; b.textContent=text; b.disabled=body.lock; b.onclick=fn;
+    row.appendChild(b);
+    return b;
+  }
+  const arm=control('recordReveal','Record drag',()=>{
+    armed=!armed;
+    arm.textContent=armed?'Cancel recording':'Record drag';
+    arm.setAttribute('aria-pressed',String(armed));
+    pad.classList.toggle('armed',armed);
+  });
+  const play=control('playReveal','',()=>{
+    flushPendingSave();
+    st.revealTrack.play=!st.revealTrack.play;
+    updateTrack(); requestDraw(); saveHash();
+  });
+  const clear=control('clearReveal','Clear path',()=>{
+    flushPendingSave();
+    delete st.revealTrack;
+    updateTrack(); requestDraw(); saveHash();
+  });
+  function trace(points){
+    pad.querySelector('svg')?.remove();
+    if(!points) return;
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 100 100');
+    svg.setAttribute('preserveAspectRatio','none');
+    const line=document.createElementNS(svg.namespaceURI,'polyline');
+    line.setAttribute('points',points.map(([x,y])=>100*x+','+100*(1-y)).join(' '));
+    svg.appendChild(line); pad.prepend(svg);
+  }
+  function updateTrack(){
+    const track=st.revealTrack;
+    play.hidden=clear.hidden=!track;
+    play.textContent=track?.play?'Stop loop':'Play loop';
+    trace(track && Array.from({length:track.points.length/2},(_,i)=>track.points.slice(2*i,2*i+2)));
+  }
+  updateTrack();
+  function manual(){
+    if(st.revealTrack?.play){ st.revealTrack.play=false; updateTrack(); }
+  }
+  sync.manual=manual;
   if(body.lock) return sync;
   let gesture=null, pointer=null;
   const current=()=>pad.isConnected && !body.lock && LAYERS.includes(body) ? body.st : null;
   function move(e){
     if(!gesture || e.pointerId!==pointer) return;
     const r=pad.getBoundingClientRect();
-    if(r.width && r.height) gesture.apply(st=>mouseXYApply(st,REVEAL_AXES,
-      (e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height));
+    if(r.width && r.height) gesture.apply(s=>{
+      mouseXYApply(s,REVEAL_AXES,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+      if(samples){
+        if(samples.length>=512) samples=samples.filter((_,i)=>i%2===0);
+        samples.push([e.timeStamp,p.stage,p.maw]);
+        trace(samples.map(([,x,y])=>[x,y]));
+      }
+    });
   }
   pad.addEventListener('pointerdown',e=>{
     if(e.button!==0 || gesture || !current()) return;
@@ -82,13 +136,22 @@ function revealPad(sec,body){
     flushPendingSave();
     cancelMorph();
     pointer=e.pointerId;
-    gesture=mouseGesture(body.st,false,saveHash,mouseRefresh,current);
+    gesture=mouseGesture(st,false,saveHash,mouseRefresh,current,()=>JSON.stringify([p,st.revealTrack]));
+    manual();
+    if(armed){ samples=[]; arm.textContent='Recording…'; }
     move(e);
   });
   pad.addEventListener('pointermove',move);
   function end(e){
     if(!gesture || pointer!==e.pointerId) return;
     const g=gesture;
+    if(samples){
+      if(e.type==='pointerup' && current() && samples.length>1){
+        samples.push([e.timeStamp,p.stage,p.maw]);
+        st.revealTrack={points:sampleRevealPath(samples),play:true};
+      }
+      samples=null; arm.click(); updateTrack(); requestDraw();
+    }
     gesture=null; pointer=null;
     g.end();
   }
@@ -98,6 +161,7 @@ function revealPad(sec,body){
     const delta={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,step],ArrowDown:[0,-step]}[e.key];
     if(!delta || !current()) return;
     e.preventDefault(); e.stopPropagation(); cancelMorph();
+    manual();
     mouseXYApply(body.st,REVEAL_AXES,p.stage+delta[0],1-p.maw-delta[1]);
     mouseRefresh(); saveHashSoon();
   };
@@ -232,8 +296,10 @@ function renderCharacterControls(sec){
       let syncPad;
       if(mode===3){
         syncPad=revealPad(sec,body);
+        hint('Click Record drag, then draw on the pad. Release to loop the gesture. Drag again to pose manually.');
         button(buttons(),'charPlayXY','Set canvas X–Y to reveal + jaw',()=>{
           flushPendingSave();
+          syncPad.manual(); saveHash();
           setActiveLayer(LAYERS.indexOf(body));
           SETTINGS.mouseXY.boneOracle=REVEAL_AXES.slice();
           setMouseMode('xy');
@@ -258,7 +324,7 @@ function renderCharacterControls(sec){
       }
       for(const key of [...timing,'drama','hover','hit']){
         const def=SCENES.boneOracle.params.find(d=>d[0]===key);
-        const row=sliderRow(def,body.st.p,()=>{ cancelMorph(); syncPad?.(); requestDraw(); saveHashSoon(); });
+        const row=sliderRow(def,body.st.p,()=>{ cancelMorph(); if(key==='maw' || key==='stage') syncPad?.manual(); syncPad?.(); requestDraw(); saveHashSoon(); });
         row.querySelectorAll('input').forEach(el=>el.disabled=body.lock);
         sec.appendChild(row);
       }
