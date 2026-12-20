@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 135 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 136 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -19,6 +19,8 @@ Use **Save project** to carry groups between sessions. Opening a project replace
 To contribute a how-to, add a title, search terms, ordered steps and an optional section title or control ID to HOW_TO in src/js/17a-guides.js. Optionally append an array of per-step destinations and a starter scene name. Use the exact visible control names and verify the destination in Compose.
 
 ## Layer studies
+
+Try **Echo press**, an eight-second 4∶5 poster. The cyan and vermilion type drift around a fixed black impression. Select a plate, change its name under the stack and press Enter. Clear the field and press Enter to restore the visualizer name. **Duplicate** puts an editable copy above the selection. Copies keep shared motion and matte inputs. Existing layers continue to use the original matte source.
 
 Search **Layer studies** in Browse. Choose **Compose** to edit the stack, with the foreground at the top. Use the checkboxes to audition a layer, or hold **S** on its row to see it alone.
 

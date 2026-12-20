@@ -40,7 +40,7 @@ function buildMatteControls(box,L){
     return;
   }
   LAYERS.forEach((l,i)=>{
-    if(l!==L && canSupplyMatte(l)) pick.add(new Option((i+1)+'. '+SCENES[l.st.scene].name,String(i)));
+    if(l!==L && canSupplyMatte(l)) pick.add(new Option((i+1)+'. '+layerLabel(l),String(i)));
   });
   pick.value=src ? String(LAYERS.indexOf(src)) : '';
   pick.onchange=()=>{

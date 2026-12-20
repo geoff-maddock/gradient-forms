@@ -280,6 +280,42 @@ setImmediate(async()=>{
       by('groupSave').click();
       assert.match(by('groupStatus').textContent,/Bone oracle/);
       by('groupDelete').click(); by('groupDelete').click();
+      loadNamed('Echo press');
+      g.setActiveLayer(2);
+      const renameLayer=name=>{
+        by('layerLabel').value=name;
+        by('layerLabel').dispatchEvent(new w.Event('input'));
+        by('layerRename').click();
+      };
+      renameLayer('  <em>Red ink</em>  ');
+      for(const el of [by('groupList'),by('sharedMotion'),w.document.querySelector('.lyr.on .ln b')]){
+        assert.ok(el.textContent.includes('<em>Red ink</em>'));
+        assert.equal(el.querySelector('em'),null);
+      }
+      assert.equal(g.parseProject(g.projectData()).current.layers[2].label,'<em>Red ink</em>');
+      by('layerDuplicate').click();
+      assert.equal(g.layers[3].label,'<em>Red ink</em> copy');
+      assert.notEqual(g.layers[3].st,g.layers[2].st);
+      assert.notEqual(g.layers[3].st.pal,g.layers[2].st.pal);
+      assert.notEqual(g.layers[3].track,g.layers[2].track);
+      assert.equal(g.layers[3].track.id,1);
+      by('undo').click();
+      assert.equal(g.layers.length,5);
+      by('redo').click();
+      assert.equal(g.layers.length,6);
+      g.setActiveLayer(3);
+      renameLayer('');
+      assert.ok(!g.layers[3].label);
+      loadNamed('Liquid type');
+      g.setActiveLayer(1);
+      renameLayer('Letter mask');
+      by('layerDuplicate').click();
+      assert.ok(!g.layers[2].matteId);
+      assert.equal(g.matteSource(g.layers[3],g.layers),g.layers[1]);
+      g.setActiveLayer(3);
+      assert.ok(by('matteSource').textContent.includes('Letter mask'));
+      by('layerDuplicate').click();
+      assert.equal(g.matteSource(g.layers[4],g.layers),g.layers[1]);
       loadNamed('Liquid type');
       g.setActiveLayer(2);
       assert.equal(by('matteSource').value,'1');

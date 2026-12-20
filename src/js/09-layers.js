@@ -34,6 +34,7 @@ const maskUses = (m, id) => m > 0 && (id !== 'mX' || m >= 4) && (id !== 'mSize' 
 function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false}, o || {}); }
 const BOTTOM = {blend:0, key:0};
 function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; if(l.track) o.track=cleanTrack(l.track);
+  if(typeof l.label==='string' && l.label.trim()) o.label=l.label.trim().slice(0,48);
   for(const k of ['matteId','matte']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
   if(o.matte){
     o.matteLuma=l.matteLuma===1?1:0;
@@ -588,6 +589,14 @@ const SCENE_DEFS = [
     {vis:'stormGround',...BOTTOM,g:{loop:12,grain:0},p:{moon:0,pool:1.6},pal:['#151131','#5b2b89','#e55b64','#ffc672','#fff9cd']},
     ...covenParts(0).map(l=>({...l,matteId:1,on:false})),
     {vis:'stormGround',...BOTTOM,matte:1,rate:2,p:{moon:.19,mx:0,my:.13,pool:.61,curl:1.7},pal:['#06071b','#122053','#117483','#72ffda','#f9ffd0']}]},
+  {name:'Echo press',aspect:.8,layers:[
+    {vis:'lines',label:'Paper',preset:2,...BOTTOM,g:{loop:8,grain:0},p:{mode:2,spacing:.025,duty:.13,scroll:0},pal:['#fff0cb','#f3dbb4']},
+    ...[['Cyan plate','#00c7dd',-.012,0],['Vermilion plate','#ff4128',.012,.5],['Black key','#16112a',0,.25]].map(([label,ink,x,phase],i)=>({
+      vis:'textMarquee',label,g:{grain:0},blend:3,key:0,bg:{mode:2},x,scale:1.1,
+      track:{id:1,dx:.025,dy:.013,roll:1.5,zoom:0,phase,depth:i===2?0:1},
+      p:{tsize:.23,rowGap:.29,scroll:1,alt:1,skew:.15,fill:2,lineW:.055,angle:.17,wordGap:.45,wave:.11,waveFreq:1},
+      txt:{str:'ECHO · '},pal:[ink,ink]})),
+    {vis:'registration',label:'Trim marks',...BOTTOM,g:{grain:0},bg:{mode:2},p:{rail:0,trace:0,target:.09,swatches:0,ticks:20},pal:['#191731','#201038']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -619,7 +628,7 @@ const STARTER_GROUPS = [
   ['Ritual armoury', ['The iron oath','Carrion moon','Censer rite','The forked tide','Astral key']],
   ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
   ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
-  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel']],
+  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
@@ -1250,6 +1259,53 @@ function layerAddSearch(box, ul, onPick = (vis, preset) => addLayer(vis, preset)
 }
 /* panel section */
 const lockTitle = l => l.lock ? 'Locked: Randomise leaves this layer alone (click to unlock)' : 'Lock: keep this layer when randomising';
+function layerLabel(l){
+  return l.label || SCENES[l.st.scene].name;
+}
+function copyLayerLabel(l){
+  const base=layerLabel(l).replace(/ copy( \d+)?$/,'').slice(0,36);
+  const names=new Set(LAYERS.map(layerLabel));
+  let candidate=base+' copy', i=2;
+  while(names.has(candidate)) candidate=base+' copy '+i++;
+  return candidate;
+}
+function layerActions(sec){
+  const current=LAYERS[ACTIVE];
+  const input=sec.querySelector('#layerLabel'), rename=sec.querySelector('#layerRename');
+  const duplicate=sec.querySelector('#layerDuplicate');
+  input.value=current.label || '';
+  input.placeholder=SCENES[current.st.scene].name;
+  const reset=()=>{ input.value=current.label || ''; rename.disabled=true; };
+  input.oninput=()=>{ rename.disabled=input.value.trim()===(current.label || ''); };
+  input.onkeydown=e=>{
+    if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); reset(); input.blur(); }
+  };
+  saveOnEnter(input,rename);
+  rename.onclick=()=>{
+    flushPendingSave();
+    const name=input.value.trim().slice(0,48);
+    if(name) current.label=name;
+    else delete current.label;
+    buildPanel(); saveHash();
+    document.getElementById('layerLabel').focus({preventScroll:true});
+  };
+  duplicate.onclick=()=>{
+    if(current.st.scene==='boneOracle' && LAYERS.some(l=>trackOwner(l,LAYERS)===current && l!==current) &&
+       !confirm('A second body will detach the linked wings and arms. Duplicate this body anyway?')) return;
+    flushPendingSave();
+    const copy=newLayer(clone(current.st),layerProps(current));
+    // A new source cannot take ownership of references to the original.
+    delete copy.matteId;
+    copy.label=copyLayerLabel(current);
+    const list=LAYERS.slice();
+    list.splice(ACTIVE+1,0,copy);
+    if(SOLO===current) SOLO=copy;
+    CUR_SCENE=-1;
+    setLayers(list,ACTIVE+1);
+    document.getElementById('layerDuplicate').focus({preventScroll:true});
+  };
+}
+
 function buildLayersSection(){
   const sec = section('Layers', true);
   buildCharacterSection();   // it has its own tab
@@ -1266,13 +1322,18 @@ function buildLayersSection(){
     rows.push(`<div class="lyr${i === ACTIVE ? ' on' : ''}${l.on ? '' : ' hid'}${l === SOLO ? ' solo' : ''}${l.lock ? ' locked' : ''}" data-i="${i}">
       <input type="checkbox" ${l.on ? 'checked' : ''} title="Show this layer" aria-label="Show layer ${i + 1}">
       <span class="lthumb${fx ? ' fx' : ''}"${th} title="Drag to reorder" aria-hidden="true">${fx ? 'FX' : ''}</span>
-      <span class="ln"><b>${i + 1}. ${esc(SCENES[st.scene].name)}</b><small>${esc(e ? e.name : 'Custom')} · ${esc(meta)}${st.mo && st.mo.on ? ' · motion' : ''}${i > 0 && linkSpec(l) ? ' · colours: ' + esc(linkLabel(l)) : ''}</small></span>
+      <span class="ln" title="${esc(layerLabel(l))}"><b>${i + 1}. ${esc(layerLabel(l))}</b><small>${l.label ? esc(SCENES[st.scene].name)+' · ' : ''}${esc(e ? e.name : 'Custom')} · ${esc(meta)}${st.mo && st.mo.on ? ' · motion' : ''}${i > 0 && linkSpec(l) ? ' · colours: ' + esc(linkLabel(l)) : ''}</small></span>
       <span class="lbtns"><button data-a="lock" class="${l.lock ? 'on' : ''}" aria-pressed="${l.lock ? 'true' : 'false'}" title="${lockTitle(l)}" aria-label="Lock layer ${i + 1}" ${N < 2 ? 'disabled' : ''}>${l.lock ? '🔒' : '🔓'}</button><button data-a="solo" class="${l === SOLO ? 'on' : ''}" aria-pressed="${l === SOLO ? 'true' : 'false'}" title="Solo: show only this layer (click to toggle, hold to peek)" aria-label="Solo layer ${i + 1}" ${N < 2 ? 'disabled' : ''}>S</button><button data-a="up" title="Move up" aria-label="Move up" ${i === N - 1 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move down" aria-label="Move down" ${i === 0 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove layer" aria-label="Remove layer" ${N < 2 ? 'disabled' : ''}>×</button></span>
       <input type="range" class="lop" min="0" max="1" step="0.01" value="${+l.opacity}" title="Opacity (double-click: 100%)" aria-label="Layer ${i + 1} opacity">
     </div>`);
   }
   sec.innerHTML = `
     <div class="layers">${rows.join('')}</div>
+    <div class="layerActions">
+      <input type="text" id="layerLabel" maxlength="48" aria-label="Selected layer name" title="Clear the name and choose Rename to restore the visualizer name">
+      <button id="layerRename" disabled>Rename</button>
+      <button id="layerDuplicate" title="Copy the selected layer directly above it">Duplicate</button>
+    </div>
     <div id="figurePlacement"></div>
     <details class="sub" id="sharedMotion"></details>
     <details class="sub" id="layerGroups"></details>
@@ -1290,13 +1351,14 @@ function buildLayersSection(){
     <div class="hint" id="scMsg">${N > 1
       ? `Everything below this section edits the highlighted layer; clicking a visualizer on the left swaps that layer. <kbd>L</kbd> selects the next layer. ${layerCostText()}`
       : 'Optional: add layers to stack visualizers into one scene, or load a starter scene.'}</div>`;
+  layerActions(sec);
   buildFigurePlacement();
   buildLayerGroups(sec.querySelector('#layerGroups'));
   buildSharedMotion(sec.querySelector('#sharedMotion'));
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;
     row.onclick = e=>{ if(e.target.closest('button,input')) return; setActiveLayer(i); };
-    row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-label', `Edit layer ${i + 1}: ${SCENES[LAYERS[i].st.scene].name}`);
+    row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-label', `Edit layer ${i + 1}: ${layerLabel(LAYERS[i])}`);
     row.onkeydown = e=>{ if(e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); setActiveLayer(i); const n = document.querySelector('.lyr.on'); if(n) n.focus(); };
     row.querySelector('input').onchange = e=>{ LAYERS[i].on = e.target.checked; row.classList.toggle('hid', !LAYERS[i].on); refreshCharacterControls(); saveHashSoon(); };
     row.querySelectorAll('button').forEach(b=>{ if(b.dataset.a !== 'solo' && b.dataset.a !== 'lock') b.onclick = ()=>{ const a = b.dataset.a; if(a === 'up') moveLayer(i, 1); else if(a === 'dn') moveLayer(i, -1); else removeLayer(i); }; });

@@ -621,3 +621,10 @@ body.live #walkthrough,#walkthrough[hidden]{display:none}
   #walkthrough button,.followGuide{min-height:40px}
 }
 .guideFocus:focus{outline:2px solid var(--accent);outline-offset:-2px}
+.layerActions{display:flex;align-items:center;gap:5px;margin:8px 0}
+.layerActions input{flex:1;min-width:0;width:0}
+.layerActions button{font-size:12px;padding:6px 8px}
+@media (pointer:coarse),(max-width:980px){
+  .layerActions input{font-size:16px}
+  .layerActions :is(input,button){min-height:42px}
+}
