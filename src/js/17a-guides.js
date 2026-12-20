@@ -2,7 +2,7 @@
 // Panel destinations are section titles. Prefix a control ID with # to focus it.
 const HOW_TO=[
   ['Change the loop length','speed duration seconds bpm tempo bars timing',[
-    'Open Look → Timing & output. Set Loop length (s) or Main loop (s) from 2 to 60 seconds. Every layer shares that duration.',
+    'Enter 2 to 60 seconds in Loop beside Play. Press Enter to apply or Escape to cancel. Try ½ for half the duration or 2× for twice the duration. Look → Timing & output edits the same loop.',
     'For music, open Tempo beside playback. Enter BPM and Bars, then choose Set loop. Four bars at 120 BPM give eight seconds.',
     'For a faster foreground, select an upper layer in Layers. Set Loops per main loop to 2. The background still plays once.'
   ],'Timing & output'],

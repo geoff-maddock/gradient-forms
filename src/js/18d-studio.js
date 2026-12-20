@@ -163,13 +163,64 @@ const compareFrame=studioEl('compareFrame');
 compareFrame.onpointerdown=e=>{ compareFrame.setPointerCapture(e.pointerId); studioEl('reference').hidden=false; };
 compareFrame.onkeydown=e=>{ if(e.key===' ' || e.key==='Enter') studioEl('reference').hidden=false; };
 compareFrame.onlostpointercapture=compareFrame.onkeyup=compareFrame.onblur=()=>studioEl('reference').hidden=true;
+// Display rounded seconds, but keep beat-derived timing exact until explicitly edited.
+const loopField=studioEl('loopSeconds'), halfLoop=studioEl('loopHalf'), doubleLoop=studioEl('loopDouble');
+const [, ,loopMin,loopMax]=LOOP_DEF;
+loopField.min=loopMin;
+loopField.max=loopMax;
+let editingLoop=null, shownLoop=null;
+function loopLocked(){
+  return !!(recording || seqPlay || (tlPlay && !tlPlay.cur));
+}
+function syncLoopControls(force=false){
+  const seconds=masterLoop(), locked=loopLocked();
+  if(editingLoop && (locked || editingLoop!==LAYERS[0].st.g)){ editingLoop=null; force=true; }
+  if(!editingLoop && (force || shownLoop!==seconds)){
+    loopField.value=String(+seconds.toFixed(3));
+    shownLoop=seconds;
+  }
+  if(loopField.disabled!==locked){
+    loopField.disabled=studioEl('barsApply').disabled=locked;
+    loopField.title=locked ? 'Stop playback of the sequence or select a timeline clip to edit timing' : 'Main loop length in seconds';
+  }
+  const halfDisabled=locked || seconds/2<loopMin, doubleDisabled=locked || seconds*2>loopMax;
+  if(halfLoop.disabled!==halfDisabled) halfLoop.disabled=halfDisabled;
+  if(doubleLoop.disabled!==doubleDisabled) doubleLoop.disabled=doubleDisabled;
+}
+function setLoopSeconds(seconds){
+  editingLoop=null;
+  if(!loopLocked() && Number.isFinite(seconds) && seconds>=loopMin && seconds<=loopMax && seconds!==masterLoop()){
+    flushPendingSave();
+    cancelMorph();
+    LAYERS[0].st.g.loop=seconds;
+    refreshSliders(); saveHash(); requestDraw();
+  }
+  syncLoopControls(true);
+}
+loopField.oninput=()=>{ editingLoop=LAYERS[0].st.g; };
+loopField.onchange=()=>{
+  if(editingLoop!==LAYERS[0].st.g){ syncLoopControls(true); return; }
+  const seconds=loopField.valueAsNumber;
+  if(!(seconds>=loopMin && seconds<=loopMax)) alertBox('Enter a loop between '+loopMin+' and '+loopMax+' seconds.');
+  setLoopSeconds(seconds);
+};
+loopField.onblur=()=>{ editingLoop=null; syncLoopControls(true); };
+loopField.onkeydown=e=>{
+  if(e.key==='Escape' || e.key==='Enter'){
+    e.preventDefault();
+    if(e.key==='Escape'){ editingLoop=null; syncLoopControls(true); }
+    else if(editingLoop) loopField.onchange();
+    loopField.blur();
+  }
+};
+halfLoop.onclick=()=>setLoopSeconds(masterLoop()/2);
+doubleLoop.onclick=()=>setLoopSeconds(masterLoop()*2);
 studioEl('barsApply').onclick=()=>{
   const bpm=+studioEl('bpm').value, bars=+studioEl('bars').value, seconds=240*bars/bpm;
-  const [, ,lo,hi]=GLOBAL.find(d=>d[0]==='loop');
-  if(!(bpm>=30 && bpm<=300 && bars>0 && seconds>=lo && seconds<=hi)){
-    alertBox('Choose 30–300 BPM and a loop between '+lo+' and '+hi+' seconds.'); return;
+  if(!(bpm>=30 && bpm<=300 && bars>0 && seconds>=loopMin && seconds<=loopMax)){
+    alertBox('Choose 30–300 BPM and a loop between '+loopMin+' and '+loopMax+' seconds.'); return;
   }
-  cancelMorph(); LAYERS[0].st.g.loop=seconds; buildPanel(); saveHash(); requestDraw();
+  setLoopSeconds(seconds);
 };
 
 function toggleBlackout(){

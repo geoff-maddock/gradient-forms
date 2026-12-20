@@ -427,6 +427,7 @@ function tick(now){
   scrub.value = phase; updateMotionMeters(phase);
   canvas.classList.toggle('transp', !layered() && isTransparent(S));
   trackFrame(rawDt, now, drew);
+  syncLoopControls();
   tc.textContent = statusText();
   if(stagePending>=0 && stageMode){
     const badge=document.getElementById('queueStatus'), slot=STAGE.slots[stagePending];
