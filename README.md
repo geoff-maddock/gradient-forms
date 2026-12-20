@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 93 visualizers, 15 layer effects and 72 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 94 visualizers, 18 layer effects and 78 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 **Made for:**
 - **DJs and VJs.** Every loop is seamless. Layer looks with blend modes, drive them from a mic or a track, and play them full screen or on a projector with MIDI control.
@@ -36,6 +36,23 @@ Search **print** in Browse. Each of these visualizers has six presets, six motio
 - **Guilloché engine** draws fine rosettes. Adjust Phase spread to open the weave or tighten it into a single band.
 - **Ribbon loom** alternates over and under at each crossing. Adjust Wave depth for movement and Satin sheen for highlights.
 - **Signal orchard** draws contour bands around moving clusters. Increase Ink spread to join neighbouring shapes or raise Paper gaps to separate the rings.
+
+## Pattern ink
+
+Open **Layers → Pattern ink** for flat-ink rooms in which every surface has its own pattern:
+- dashes that follow the form, leopard spots, wavy suit stripes, labyrinth worms, chevrons, blinds shadows and floating eyes
+- black silhouettes with glowing eyes
+- marks that boil like stop motion, and palettes that flip on the beat
+
+- **Pattern rooms** draws five original tableaux: an armchair, a night watcher, a window cat, a big coat, and a witch and ghost. No picture is needed.
+- **Pattern ink** is an effect layer that gives the same look to anything below it. Load **Your picture in pattern ink** and drop a photo into its cut-out.
+
+[docs/pattern-ink.md](docs/pattern-ink.md) covers the rest:
+- the workflow, from studying a reel with `tools/reel-study.sh` to exporting a 4:5 MP4
+- which controls carry which part of the look
+- how to add a room
+
+The rooms follow the techniques in [darren.computer](https://www.instagram.com/darren.computer/)'s reels, such as [tired of waiting](https://www.instagram.com/p/DhBXSpfJP0q/).
 
 ## Studio workflow
 
