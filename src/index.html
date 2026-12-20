@@ -40,6 +40,21 @@
       <button id="pinFrame" title="Capture the current preview as a reference">Pin</button><button id="compareFrame" disabled title="Hold to see the pinned frame">Compare</button>
       <span id="projectStatus" role="status"></span><span id="storageWarning" hidden role="alert"></span>
     </div>
+    <section id="walkthrough" aria-label="Follow along" hidden>
+      <div class="walkHeader">
+        <button id="walkFold" aria-expanded="true" aria-controls="walkBody"><span id="walkCount"></span> <strong id="walkTitle"></strong></button>
+        <button id="walkClose" aria-label="Close walkthrough">Close</button>
+      </div>
+      <div id="walkBody">
+        <p id="walkStep" aria-live="polite" aria-atomic="true"></p>
+        <div class="walkActions">
+          <button id="walkShow">Show control</button>
+          <button id="walkExample" hidden></button>
+          <button id="walkBack">Back</button>
+          <button id="walkNext" class="primary">Next</button>
+        </div>
+      </div>
+    </section>
     <div id="stage"><canvas id="c" role="img" aria-label="Animation preview"></canvas><canvas id="reference" hidden aria-label="Pinned reference"></canvas><div id="guides" hidden aria-hidden="true"></div><canvas id="ov" hidden aria-label="Overview of every visualizer: click a tile to open it, Escape to close"></canvas><div id="exTiles" hidden></div><div id="ovBar" hidden><div class="seg"><button data-m="all">All visualizers</button><button data-m="presets">Presets of this visualizer</button><button data-m="explore">Explore combinations</button><button data-m="scenes">Scenes</button></div><div id="ovScBar" hidden><input type="search" class="pfilter" id="ovScFilter" placeholder="Filter scenes…" aria-label="Filter scenes (the same filter as the Layers tab)"><span id="ovScCount" class="hint"></span></div><div id="exBar" hidden aria-label="Explore combinations"></div></div><div id="err"></div><div id="busy" hidden>Compiling shaders…</div>
       <div id="help" hidden role="dialog" aria-modal="true" aria-label="Gradient Forms help">
         <div class="card">
