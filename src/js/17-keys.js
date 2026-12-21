@@ -1,39 +1,71 @@
 /* every shortcut, grouped: the help overlay (? or the sidebar button) is built from this list */
+// @reference-start
 const K = (...keys) => keys.map(k => `<kbd>${k}</kbd>`).join(' ');   // fixed text only, no user input
 const SHORTCUTS = [
   ['Playback', [[K('Space'), 'Play / pause'], [K('O'), 'Overview: visualizers, presets, combinations or scenes'], [K('F'), 'Clean output (live): panels hidden, fullscreen'], [K('Esc'), 'Close Overview, a dialog or clean output']]],
   ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('/'), 'Search visualizers and presets'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")'], [K('⇧R'), 'Randomise every unlocked layer (lock layers with 🔓)']]],
-  ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧6'), 'Motion set 1–6'], [K('{', '}'), 'Previous / next motion set']]],
+  ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧0'), 'Motion set 1–10 when available'], [K('{', '}'), 'Previous / next motion set']]],
   ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer'], [K(',', '.'), 'Previous / next scene (the Layers tab\'s list, as filtered)']]],
   ['Stage', [[K('B'),'Fade to black or restore in Stage / Live'], [K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
   ['Edit', [[K('D'), 'Mouse over the image: off · drag · X–Y'], [K('⇧') + ' drag / scroll', 'Fine control (mouse mode)'], [K('Alt/⌥') + ' drag / scroll', 'Use the other mouse mode for that drag'], [K('Ctrl') + ' scroll', 'Zoom (mouse mode), like a trackpad pinch'], [K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
   ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video, GIF or PNG frames']]],
-  ['Help', [[K('?'), 'Open help and guides']]],
+  ['Timeline', [[K('Delete')+' / '+K('Backspace'), 'Remove selected clip with timeline focused'],[K('Esc'),'Leave lane, then deselect clip']]],
+  ['Help', [[K('K'),'Toggle shortcut reference'],[K('?'), 'Open help and guides']]],
 ];
+// A single key should find its binding, not every description containing that letter.
+function shortcutMatches(keys,description,query){
+  const q=query.toLowerCase().trim().replace(/\s*\+\s*/g,' ');
+  const k=keys.toLowerCase().replaceAll('⇧','shift ').replaceAll('ctrl/⌘','ctrl');
+  if(/^\d$/.test(q)) return k.includes('1 – 0');
+  if(q.length===1) return k.split(/\s+/).includes(q);
+  if(/^shift \d$/.test(q)) return k.includes('shift 1 – shift 0');
+  if(/^shift .$/.test(q)) return k.includes(q);
+  return q.replace(/^(cmd|command|⌘) /,'ctrl ').split(/\s+/).every(term=>
+    (k+' '+description.toLowerCase()).includes(term));
+}
+// @reference-end
 const helpEl = document.getElementById('help');
 function buildHelp(){
   helpEl.querySelector('.hgrid').innerHTML = SHORTCUTS.map(([g, items])=>`<section><h3>${esc(g)}</h3>${items.map(([k, d])=>`<div class="hk"><span>${k}</span><span>${esc(d)}</span></div>`).join('')}</section>`).join('');
 }
 let helpReturn;
 function setHelp(v,shortcuts=false){
-  if(v) helpReturn = document.activeElement;
+  if(v && helpEl.hidden) helpReturn = document.activeElement;
   helpEl.hidden = !v; modalFocus(helpEl, v);
   if(v){
+    helpEl.classList.toggle('keysOnly',shortcuts);
+    document.getElementById('helpKeys').setAttribute('aria-pressed',String(shortcuts));
+    document.getElementById('helpGuides').setAttribute('aria-pressed',String(!shortcuts));
+    document.getElementById('keyContext').textContent=stageMode ?
+      'Stage is on. Number keys fire slots and arrows step through them. Press G in the editor to leave Stage.' :
+      'Number keys load presets. Shortcuts pause while you type. A focused slider keeps its arrow keys. ⇧ means Shift.';
+    helpSearch.placeholder=shortcuts ? 'Find a key or action' : 'Search help, e.g. loop length or audio';
     buildHelp();
     buildGuides(shortcuts);
-    const focus=shortcuts ? document.querySelector('#shortcutGuide summary') : helpSearch;
+    const focus=shortcuts ? document.getElementById('helpKeys') : helpSearch;
     focus.focus({preventScroll:true});
   }
   else { const b=helpReturn?.isConnected ? helpReturn : document.getElementById('helpBtn'); b?.focus(); }
 }
-document.getElementById('helpBtn').onclick = ()=>setHelp(true,true);
+for(const id of ['helpBtn','quickKeys','helpKeys']) document.getElementById(id).onclick=()=>setHelp(true,true);
+document.getElementById('helpGuides').onclick=()=>setHelp(true);
+// The downloaded studio runs without a sibling help file.
+if(location.protocol==='file:'){
+  const link=document.getElementById('helpPage');
+  link.onclick=()=>{
+    if(link.protocol==='blob:') return;
+    const bytes=Uint8Array.from(atob('@@HELP_PAGE@@'),c=>c.charCodeAt(0));
+    link.href=URL.createObjectURL(new Blob([bytes],{type:'text/html;charset=utf-8'}));
+  };
+}
 document.getElementById('helpClose').onclick = ()=>setHelp(false);
 helpEl.addEventListener('click', e=>{ if(e.target === helpEl) setHelp(false); });
 function alertBox(msg){ errBox.style.display='block'; errBox.textContent=msg; setTimeout(()=>errBox.style.display='none', 4000); }
 
 window.addEventListener('keydown', e=>{
   if(document.querySelector('dialog[open]')) return;
-  if(!helpEl.hidden){ if(e.key === 'Escape' || (e.key === '?' && e.target!==helpSearch)){ e.preventDefault(); setHelp(false); } return; }
+  const quickKey=e.key.toLowerCase()==='k' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat;
+  if(!helpEl.hidden){ if(e.key === 'Escape' || (quickKey && e.target!==helpSearch) || (e.key === '?' && e.target!==helpSearch)){ e.preventDefault(); setHelp(false); } return; }
   if(!expEl.hidden){ if(e.key==='Escape' && !exportJob) closeExport(); return; }
   if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type!=='range' && document.activeElement.type!=='checkbox') return;
   // Space and Enter belong to the focused control (buttons, checkboxes, list items, section headers)
@@ -50,6 +82,7 @@ window.addEventListener('keydown', e=>{
     return;   // leave every other browser shortcut alone (Ctrl+S used to save a PNG too)
   }
   if(e.altKey) return;
+  if(quickKey){ e.preventDefault(); setHelp(true,true); return; }
   if(e.key === '?'){ e.preventDefault(); setHelp(true); return; }
   if(e.key === '/'){ e.preventDefault(); const b = document.getElementById('visSearch'); if(b && !b.offsetParent && !liveOn) studioEl('browse').click(); if(b && b.offsetParent){ b.focus(); b.select(); } return; }
   if(e.key.toLowerCase()==='b' && (stageMode || liveOn) && !e.repeat){ toggleBlackout(); return; }

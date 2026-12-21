@@ -8,6 +8,8 @@ Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane moti
 
 ## Help and reusable layers
 
+Press **K** or click **Keys** to look up a shortcut by key or action. Press **Esc** to return. Choose **Help → Help page** for a searchable, printable [Studio handbook](https://geoff-maddock.github.io/gradient-forms/help.html) in a separate tab. The build generates `dist/help.html` and embeds a copy in the offline studio.
+
 Choose **Help** next to the workspace selector or press **?** outside a text field. Start with the studio overview or search for a task such as “loop length”, “animated poster” or “split screen”. Choose **Follow along** to keep one step visible while editing. **Show control** locates the setting for that step. **Find** highlights an example scene, leaving your current work in place until you select it. Click the walkthrough title to collapse it. Instructions stay out of Live and exports. Escape closes help. **Guides** on the toolbar toggles framing marks.
 
 In **Compose → Layers → Reusable layers**, try **Marquee & marks**, **Pigment & embers** or **Winged pilgrim**. Choose **Insert on top** or **Above selected**. Undo removes the whole insertion.

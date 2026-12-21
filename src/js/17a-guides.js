@@ -1,6 +1,7 @@
 // Each guide has a question, search synonyms, steps and an optional destination.
 // Optional step destinations override the default. A final scene name adds a Find button.
 // Use section titles or #control IDs. Navigation never loads a scene automatically.
+// @reference-start
 const HOW_TO=[
   ['Change the loop length','speed duration seconds bpm tempo bars timing',[
     'Enter 2 to 60 seconds in Loop beside Play. Press Enter to apply or Escape to cancel. Try ½ for half the duration or 2× for twice the duration. Look → Timing & output edits the same loop.',
@@ -133,6 +134,7 @@ const HOW_TO=[
     'Change the copy’s palette and horizontal offset to reveal a fourth ink. Toggle the copy off and on to compare it with the original poster.'
   ],'Layers',['#layerLabel','#layerDuplicate','Layers'],'Echo press']
 ];
+// @reference-end
 const helpSearch=document.getElementById('helpSearch');
 function focusGuideControl(el){
   el.focus({preventScroll:true});
@@ -241,6 +243,21 @@ walkEl('Example').onclick=()=>{
   focusGuideControl(button);
 };
 function filterGuides(){
+  if(helpEl.classList.contains('keysOnly')){
+    const query=helpSearch.value.trim().toLowerCase();
+    let found=false;
+    for(const group of helpEl.querySelectorAll('.hgrid section')){
+      const title=group.querySelector('h3').textContent.toLowerCase();
+      for(const row of group.querySelectorAll('.hk')){
+        row.hidden=!shortcutMatches(row.firstChild.textContent,title+' '+row.lastChild.textContent,query);
+      }
+      group.hidden=!group.querySelector('.hk:not([hidden])');
+      if(!group.hidden) found=true;
+    }
+    document.getElementById('noGuides').hidden=found;
+    helpEl.querySelector('.helpTopics').scrollTop=0;
+    return;
+  }
   const words=helpSearch.value.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w && !['how','do','i','the','a','to','my'].includes(w));
   let count=0;
   for(const d of helpEl.querySelectorAll('.helpTopics>details')){
@@ -272,6 +289,9 @@ function buildGuides(shortcuts){
     }
   }
   for(const d of topics.querySelectorAll('details')) d.open=d.id===(shortcuts?'shortcutGuide':'helpOverview');
+  const keys=document.getElementById('shortcutGuide');
+  keys.hidden=false;
+  document.getElementById('noGuides').textContent=shortcuts ? 'No matching shortcuts.' : 'No matching guides. Try “layers”, “tempo” or “export”.';
   helpSearch.value='';
   filterGuides();
   if(shortcuts) document.getElementById('shortcutGuide').scrollIntoView({block:'start'});

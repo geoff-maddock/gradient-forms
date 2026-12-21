@@ -1,6 +1,23 @@
 // Optional integration test. Run with jsdom available on NODE_PATH, after npm run build.
 const {JSDOM}=require('jsdom'), fs=require('node:fs'), assert=require('node:assert/strict');
 const page=fs.readFileSync('dist/index.html','utf8');
+{
+  const manual=fs.readFileSync('dist/help.html','utf8');
+  assert.equal(Buffer.from(page.match(/atob\('([a-zA-Z0-9+/=]+)'\)/)[1],'base64').toString(),manual);
+  const ref=new JSDOM(manual,{runScripts:'outside-only'}).window;
+  const doc=ref.document;
+  ref.eval(doc.querySelector('script').textContent);
+  const field=doc.getElementById('filter');
+  field.value='K'; field.oninput();
+  assert.equal(doc.querySelectorAll('.row:not([hidden])').length,1);
+  field.value='loop length'; field.oninput();
+  assert.ok(doc.querySelector('details:not([hidden])'));
+  ref.onbeforeprint();
+  assert.equal(doc.querySelectorAll('details:not([open])').length,0);
+  ref.onafterprint();
+  assert.equal(doc.querySelectorAll('details[open]').length,0);
+  ref.close();
+}
 const dom=new JSDOM(page,{url:'https://studio.test/',runScripts:'outside-only',pretendToBeVisual:true});
 const w=dom.window;
 w.ResizeObserver=class {observe(){}};
@@ -57,6 +74,19 @@ setImmediate(async()=>{
       duration.querySelector('button').click();
       assert.ok(by('help').hidden);
       assert.equal(w.document.activeElement.parentElement.dataset.title,'Timing & output');
+      w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'k'}));
+      assert.ok(by('help').classList.contains('keysOnly'));
+      searchHelp('shift r');
+      const matches=by('help').querySelectorAll('.hk:not([hidden])');
+      assert.equal(matches.length,1);
+      assert.match(matches[0].textContent,/Randomise every/);
+      by('helpKeys').dispatchEvent(new w.KeyboardEvent('keydown',{key:'k',bubbles:true}));
+      assert.ok(by('help').hidden);
+      by('quickKeys').click();
+      by('helpGuides').click();
+      assert.ok(!by('help').classList.contains('keysOnly'));
+      assert.ok(by('helpOverview').open);
+      by('helpClose').click();
       by('helpBtn').click();
       assert.ok(by('shortcutGuide').open);
       w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'}));

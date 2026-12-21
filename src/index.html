@@ -27,13 +27,14 @@
     <div class="sub">Browse looks and layered scenes</div>
     <div class="visSearch"><input id="visSearch" type="search" placeholder="Search" aria-label="Search visualizers, presets and scenes (/)" title="Search visualizers, presets and scenes (/)" autocomplete="off" spellcheck="false"><kbd>/</kbd></div>
     <ul id="presets"></ul>
-    <div class="sub"><button id="helpBtn" class="linkish" title="Keyboard shortcuts (?)">Keyboard shortcuts <kbd>?</kbd></button></div>
+    <div class="sub"><button id="helpBtn" class="linkish" title="Keyboard shortcuts (K)">Keyboard shortcuts <kbd>K</kbd></button></div>
   </aside>
   <main>
     <div id="studioBar">
       <button id="browse" aria-controls="left" aria-expanded="true">Browse</button>
       <select id="workspace" aria-label="Workspace"><option value="explore">Explore</option><option value="compose">Compose</option><option value="perform">Perform</option></select>
       <button id="studioHelp" aria-haspopup="dialog" title="Help and how-to guides (?)">Help</button>
+      <button id="quickKeys" aria-haspopup="dialog" aria-keyshortcuts="k" title="Keyboard shortcuts (K)">Keys <kbd>K</kbd></button>
       <button id="openProject">Open project</button><input type="file" id="projectFile" accept=".json" hidden>
       <button id="saveProject" title="Download project with images, without audio or hardware settings">Save project</button>
       <button id="studioTools">Studio tools</button>
@@ -60,6 +61,10 @@
       <div id="help" hidden role="dialog" aria-modal="true" aria-label="Gradient Forms help">
         <div class="card">
           <div class="helpHeading"><h2>Gradient Forms help</h2><button id="helpClose">Close</button></div>
+          <div class="helpNav">
+            <button id="helpGuides">Guides</button><button id="helpKeys">Shortcuts</button>
+            <a id="helpPage" href="help.html" target="_blank" rel="noopener">Help page ↗</a>
+          </div>
           <input type="search" id="helpSearch" placeholder="Search help, e.g. loop length or audio" aria-label="Search help">
           <div class="helpTopics">
             <details id="helpOverview"><summary>Start here · How the studio works</summary>
@@ -68,7 +73,7 @@
               <p><b>Arrange</b> looks in Sequence for consecutive loops or Timeline for overlapping clips. <button id="timelineGuide" class="linkish">Read the timeline guide</button></p>
               <p><b>Perform</b> with the Live tab or export an animation. Save project keeps an editable copy.</p>
             </details>
-            <details id="shortcutGuide"><summary>Keyboard shortcuts</summary><div class="hgrid"></div></details>
+            <details id="shortcutGuide"><summary>Keyboard shortcuts</summary><p id="keyContext"></p><div class="hgrid"></div></details>
             <p id="noGuides" role="status" hidden>No matching guides. Try “layers”, “tempo” or “export”.</p>
           </div>
         </div>

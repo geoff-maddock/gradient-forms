@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gradient Forms · Studio handbook</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f1f3fa;--line:#363a47;--accent:#9af8da}
+body{margin:0;background:#11131a;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{width:min(1140px,92%);margin:auto;padding:32px 0 80px}
+header,nav,.row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:18px}
+strong,h3,small{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--accent)}
+h1{font-size:clamp(34px,6vw,66px);letter-spacing:-.055em;line-height:1.05;margin:36px 0 12px}
+p{max-width:70ch;color:#c1c7d9}
+a{color:var(--accent);text-underline-offset:4px;font-size:14px}
+input,button{font:inherit;background:#20232e;color:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line)}
+input{width:100%;max-width:600px;margin:8px 0}
+button,summary{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h2{margin:38px 0 12px;font-size:24px;letter-spacing:-.03em}
+#keys{columns:310px 3;column-gap:18px}
+article{break-inside:avoid;background:#1b1e27;border:1px solid var(--line);padding:16px;border-radius:12px;margin-bottom:16px}
+h3{margin:0 0 6px}
+.row{display:grid;grid-template-columns:34% 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+[hidden]{display:none!important}
+kbd{display:inline-block;font:600 12px/1.5 ui-monospace,monospace;border:1px solid #555c72;border-bottom-width:2px;border-radius:5px;padding:1px 5px;margin:2px 0}
+details{border-top:1px solid var(--line);padding:14px 0;break-inside:avoid}
+summary{font-weight:600}
+details[open] summary{color:var(--accent)}
+li{padding:4px 0 4px 6px;max-width:76ch}
+li::marker{color:var(--accent)}
+@media print{*{color:#111!important;background:white!important}nav,input,button,#result{display:none}main{width:auto;padding:0}body,.row{font-size:10pt}#keys{columns:2}h1{font-size:22pt}}
+</style>
+<main>
+<header><strong>Gradient Forms</strong><nav><a href="#shortcuts">Keyboard shortcuts</a><a href="#guides">How-to guides</a><button id="print">Print</button></nav></header>
+<h1>Studio handbook</h1>
+<p>Start in Browse and pick a scene. Choose Compose to select a layer, then open Look to change its colours, text or motion. Use Save project for an editable copy and Export for a finished loop.</p>
+<input type="search" id="filter" placeholder="Search keys and guides, e.g. Shift R, loop length, export" aria-label="Search keys and guides">
+<div id="result" role="status"></div>
+<section><h2 id="shortcuts">Keyboard shortcuts</h2>
+<p>In the studio, press <kbd>K</kbd> for the quick reference or <kbd>?</kbd> for guided help. Leave text fields first. Sliders keep their arrow keys. Stage mode takes over number keys, brackets and arrows. ⇧ means Shift and ⌘ means Command.</p>
+<div id="keys"></div></section>
+<section><h2 id="guides">How-to guides</h2><button id="expand">Expand all</button><div id="lessons"></div></section>
+</main>
+<script>
+@@HELP_DATA@@
+const by=id=>document.getElementById(id);
+function add(parent,tag,text){
+  const el=document.createElement(tag);
+  if(text) el.textContent=text;
+  parent.append(el);
+  return el;
+}
+for(const [name,items] of SHORTCUTS){
+  const group=add(by('keys'),'article');
+  add(group,'h3',name);
+  for(const [key,label] of items){
+    const row=add(group,'div');
+    row.className='row';
+    add(row,'span').innerHTML=key;
+    add(row,'span',label);
+    row.dataset.search=name+' '+label;
+  }
+}
+for(const [name,keywords,steps] of HOW_TO){
+  const entry=add(by('lessons'),'details');
+  add(entry,'summary',name);
+  const list=add(entry,'ol');
+  for(const step of steps) add(list,'li',step);
+  entry.dataset.search=[name,keywords,...steps].join(' ');
+}
+const guides=[...document.querySelectorAll('details')];
+by('filter').oninput=()=>{
+  const terms=by('filter').value.trim().toLowerCase().split(/\s+/);
+  let count=0;
+  for(const el of document.querySelectorAll('[data-search]')){
+    const s=el.dataset.search.toLowerCase();
+    el.hidden=el.matches('.row') ? !shortcutMatches(el.firstChild.textContent,s,by('filter').value) :
+      !terms.every(t=>s.includes(t));
+    if(!el.hidden) count++;
+  }
+  for(const group of document.querySelectorAll('article,section')) group.hidden=!group.querySelector('[data-search]:not([hidden])');
+  by('result').textContent=!count?'No matches. Try a key or a shorter phrase.':terms[0]?count+' results':'';
+};
+by('expand').onclick=()=>{
+  const open=guides.some(d=>!d.open);
+  guides.forEach(d=>d.open=open);
+  by('expand').textContent=open?'Collapse all':'Expand all';
+};
+let prior=[];
+window.onbeforeprint=()=>{prior=guides.map(d=>d.open);guides.forEach(d=>d.open=true);};
+window.onafterprint=()=>guides.forEach((d,i)=>d.open=prior[i]);
+by('print').onclick=()=>window.print();
+</script>
+</html>
