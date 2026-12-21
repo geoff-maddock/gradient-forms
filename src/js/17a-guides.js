@@ -22,6 +22,11 @@ const HOW_TO=[
     'Set Path playback to Forward. The spirals now travel with the orange shapes. Choose Reverse to send them the other way. Their own spin stays the same.',
     'Try Swing. The spirals move halfway around the orbit and return. Increase Cycles per loop to repeat that movement while the orange track keeps its original speed.'
   ],'Layers',['Layers','#trackPlayback','#trackPlayback'],'Counterform'],
+  ['Draw a custom motion path','freehand sketch route dots touch pencil swing relay bloom',[
+    'Open Relay bloom in Compose. Select Mint in Layers and expand Shared motion.',
+    'Choose Draw path and draw in the grid. Drag a dot to adjust a turn. The gold dot is the start. Choose Apply path to move all five shapes along your route.',
+    'Use Swing to return along the stroke or Reverse to follow the closed loop backwards. Stagger spreads the layers. Clear path restores Orbit. Undo brings back the drawing.'
+  ],'Layers',['Layers','#drawTrack','#trackPlayback'],'Relay bloom'],
   ['Stagger layers along a path','relay bloom shared motion orbit figure eight triangle clover sync timing',[
     'Open Relay bloom in Compose and select Mint in Layers. Expand Shared motion.',
     'Choose Clover or Triangle to change the route for all five colors. The frame stays still.',

@@ -645,3 +645,7 @@ body.live #walkthrough,#walkthrough[hidden]{display:none}
   .layerActions input{font-size:16px}
   .layerActions :is(input,button){min-height:42px}
 }
+.strokeEditor svg{display:block;width:100%;background:#101217;color:var(--accent);border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:crosshair;user-select:none}
+.strokeEditor circle{stroke:#101217;fill:#fff;cursor:grab}
+.strokeEditor circle:first-child{fill:#ffca55}
+.strokeEditor .btns{margin-top:6px}
