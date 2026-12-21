@@ -93,6 +93,13 @@ const VARIANTS = {
     {n:'Cupped tulip', p:{petals:7,petalLen:.8,petalWid:.32,petalThk:.2,cup:1.2,inner:0,sepals:0,center:0,headTilt:.3,nod:.5,nodCycles:2,thorns:0}, g:{palCycles:3}, pal:'blood', bg:'warm'},
     {n:'Spiral spin', p:{petals:21,inner:1,innerScale:.8,sepals:1,cup:-.3,spinCycles:3,stemWave:.6,stemFreq:2.5,swayCycles:3,thorns:0}, g:{palCycles:4}, pal:'vapor', bg:'deep'},
   ],
+  seashell:[
+    {n:'Ammonite', p:{expansion:1.7,whorls:6,tubeR:.32,aspect:.9,ribs:28,ribAmp:.14,septa:0,stripes:0,thk:.02,rock:0,tilt:1.1}, pal:'copper', bg:'paper'},
+    {n:'Conch', p:{expansion:2.4,whorls:7,spire:1.3,tubeR:.55,aspect:.85,tubeTilt:.5,lip:1,spines:9,spineLen:.28,spinePos:1.3,cords:14,cordAmp:.03,septa:0,stripes:0,bands:0,thk:.02,tilt:.75,turn:2.5,rock:.1}, pal:'candy', bg:'sky'},
+    {n:'Turret', p:{size:.7,expansion:1.35,whorls:10,spire:3.5,tubeR:.45,aspect:1,cords:6,cordAmp:.08,septa:0,stripes:0,bands:4,zigzag:1.2,tilt:.15,rock:0}, pal:'gold', bg:'warm'},
+    {n:'Murex', p:{size:.75,expansion:2.6,whorls:6,spire:1.2,tubeR:.48,aspect:1,spines:8,spineLen:.75,spinePos:.9,cords:12,cordAmp:.05,septa:0,stripes:0,bands:6,spineKick:.5,beats:4,tilt:.55,turn:1}, pal:'blood', bg:'black'},
+    {n:'Chambered', p:{cut:1,septa:16,thk:.025,stripes:0,spinCycles:0,turn:.3,tilt:1.45,rock:.2,rockCycles:1}, pal:'vapor', bg:'ink'},
+  ],
   stack:[
     {n:'Totem', p:{heads:4,spacing:.45,petals:8,petalLen:.3,petalWid:.25,cup:.6,flipCycles:0,spinCycles:2,phase:.6}, pal:'retro', bg:'white'},
     {n:'Solo flip', p:{heads:1,petals:24,petalLen:.7,petalWid:.12,flipCycles:2,spinCycles:0,center:.8}, pal:'ember', bg:'black'},

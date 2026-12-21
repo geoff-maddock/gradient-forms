@@ -142,6 +142,14 @@ const MOTION_DEFS = {
     'Petal swell | p.hole sin 2 .15; p.center swell 2 .2; m.hue sin 1 .06',
     'Kaleido bloom | m.kal hold 1 6; m.roll ramp 1 6.2832; p.cup sin 2 .2',
   ],
+  seashell:[
+    'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .12',
+    'Breathing lip | p.lip swell 1 .5',
+    'Rib ripple | p.ribAmp sin 2 .06; p.cordAmp sin 3 .04',
+    'Cut sweep | p.cut swell 1 .9',
+    'Unfurl | p.expansion sin 1 1.2; p.whorls sin 1 .8',
+    'Kick | m.zoom kick 4 .05; m.bright kick 4 .15; p.spineLen kick 4 .3',
+  ],
   stack:[
     'Accordion | p.spacing sin 2 .2',
     'Blooming | p.cup sin 1 .2; p.petalLen sin 1 .15 .25',
