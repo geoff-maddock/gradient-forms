@@ -28,6 +28,13 @@
   #presets li.hdr{cursor:default;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:12px 8px 4px}
   #presets li.hdr:hover{background:none}
   #libText{width:100%;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:11px ui-monospace,monospace;resize:vertical;margin:4px 0 0}
+  .typePicker{display:grid;grid-template-columns:auto minmax(0,1fr) 30px 30px;gap:5px;align-items:center}
+  .typePicker label{font-size:12px;color:var(--muted);margin-right:4px}
+  .typePicker select{width:100%;min-width:0}
+  .typePicker button{padding:0;font-size:20px;line-height:28px}
+  #tSample{font-size:26px;line-height:1.6;white-space:pre;overflow:hidden;text-overflow:ellipsis;text-align:center;background:#101217;border-radius:6px;margin:6px 0;max-height:1.6em}
+  #tBatch{font-size:12px;overflow-wrap:anywhere;margin:9px 0}
+  #tBatch input{vertical-align:middle}
   #tStr{width:100%;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 8px;font:14px ui-sans-serif,system-ui,sans-serif;resize:vertical;margin:4px 0 6px}
   #presets li small{color:var(--muted);font-size:10px;font-family:ui-monospace,monospace}
   main{display:flex;flex-direction:column;min-width:0;min-height:0}

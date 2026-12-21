@@ -111,9 +111,10 @@ function buildTextField(t, F){
   F = F || 150;
   const fam = TEXT_FONTS.includes(t.font) ? t.font : 'Anton';
   const font = `${FONT_WEIGHT[fam] || '400'} ${F}px "${fam}", "Arial Black", sans-serif`;
+  const requestedFamily = t.font;
   if(fam !== 'Arial Black' && document.fonts && !document.fonts.check(font) && !fontsRequested.has(font)){
     fontsRequested.add(font);
-    document.fonts.load(font).then(()=>{ for(const [k, v] of textCache){ if(k.includes('\u0001' + t.font + '\u0001')){ gl.deleteTexture(v.tex); textCache.delete(k); } } requestDraw(); }).catch(()=>{});
+    document.fonts.load(font).then(()=>{ for(const [k, v] of textCache){ if(k.includes('\u0001' + requestedFamily + '\u0001')){ gl.deleteTexture(v.tex); textCache.delete(k); } } requestDraw(); }).catch(()=>{});
   }
   const cv = document.createElement('canvas'), cx = cv.getContext('2d');
   cx.font = font;

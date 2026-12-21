@@ -72,6 +72,11 @@ const HOW_TO=[
     'Choose PNG for the current frame. For motion, open Export… and choose a format, size and frame rate. Start with a small preview.',
     'Check the downloaded loop at its start and end before rendering a larger version.'
   ],'#expBtn',['#saveProject','#expBtn','#expBtn']],
+  ['Try fonts across matching layers','type typography style words headline lettering echo press',[
+    'Open Echo press and select Vermilion plate under Layers. Switch to Look and open Text → Words.',
+    'Check Edit matching type together. The list names the other plates that will change. Replace ECHO with your headline.',
+    'Try Syne for wide lettering, Fraunces for rounded serifs or Silkscreen for pixels. Use the arrows beside Font to step through the styles. Uncheck the box to edit just one plate.'
+  ],'Text',['Layers','#tTogether','#tFont'],'Echo press'],
   ['Name and duplicate layers','copy clone rename offset ink poster echo press',[
     'Open Echo press in Compose. Select Vermilion plate in Layers, type Red ink below the stack and press Enter. Clear the field and press Enter to restore the visualizer name.',
     'Choose Duplicate. Red ink copy appears directly above Red ink and is selected. It shares the motion track, so the two impressions initially line up.',

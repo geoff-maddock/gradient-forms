@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -280,6 +280,49 @@ setImmediate(async()=>{
       by('groupSave').click();
       assert.match(by('groupStatus').textContent,/Bone oracle/);
       by('groupDelete').click(); by('groupDelete').click();
+      const textScenes=Object.keys(g.SCENES).filter(id=>g.SCENES[id].text);
+      assert.ok(textScenes.length>=13);
+      for(const id of textScenes){
+        g.selectVisualizer(id,0);
+        assert.equal(by('tFont').options.length,49,id);
+        assert.equal(by('tFont').value,g.state.text.font,id);
+      }
+      loadNamed('Echo press');
+      g.setActiveLayer(2);
+      assert.equal(by('tBatch').hidden,false);
+      assert.match(by('tTargets').textContent,/Cyan plate.*Black key/);
+      const inks=()=>g.layers.slice(1,4).map(l=>l.st.text);
+      const originalFonts=inks().map(t=>t.font);
+      const palettes=JSON.stringify(g.layers.map(l=>l.st.pal));
+      by('tTogether').click();
+      by('tFont').value='Syne';
+      by('tFont').dispatchEvent(new w.Event('change'));
+      assert.equal(by('tSample').style.fontWeight,'800');
+      assert.ok(inks().every(t=>t.font==='Syne'));
+      by('tNext').click();
+      assert.ok(inks().every(t=>t.font==='Manrope'));
+      by('tPrev').click();
+      by('tStr').value='PULSE';
+      by('tStr').dispatchEvent(new w.Event('input'));
+      assert.equal(by('tSample').textContent,'PULSE');
+      assert.ok(inks().every(t=>t.str==='PULSE' && t.font==='Syne'));
+      assert.equal(JSON.stringify(g.layers.map(l=>l.st.pal)),palettes);
+      assert.ok(g.parseProject(g.projectData()).current.layers.slice(1,4).every(l=>l.st.text.font==='Syne'));
+      by('undo').click();
+      assert.deepEqual(inks().map(t=>t.font),originalFonts);
+      by('redo').click();
+      g.setActiveLayer(1);
+      assert.equal(by('tTogether').checked,false);
+      by('tStr').value='SOLO';
+      by('tStr').dispatchEvent(new w.Event('input'));
+      g.setActiveLayer(2);
+      assert.equal(inks()[0].str,'SOLO');
+      assert.equal(by('tStr').value,'PULSE');
+      assert.doesNotMatch(by('tTargets').textContent,/Cyan plate/);
+      g.layers[3].st.text.useImage=1;
+      g.setActiveLayer(0);
+      g.setActiveLayer(2);
+      assert.ok(by('tBatch').hidden);
       loadNamed('Echo press');
       g.setActiveLayer(2);
       const renameLayer=name=>{

@@ -593,20 +593,64 @@ function buildBankSection(){
     });
   };
 }
+function showTypeSample(sec, font, str){
+  const sample = sec.querySelector('#tSample');
+  sample.style.fontFamily = '"'+font+'", "Arial Black", sans-serif';
+  sample.style.fontWeight = FONT_WEIGHT[font] || '400';
+  sample.textContent = str.trim() || 'Aa 0123';
+}
 function buildTextSection(){
   const sec = section('Text', true), img = +S.text.useImage === 1;
   sec.innerHTML = `<div class="seg" id="tSrc"><button data-v="0" class="${img ? '' : 'on'}">Words</button><button data-v="1" class="${img ? 'on' : ''}">Image</button></div>
     <div id="tWords" ${img ? 'hidden' : ''}><textarea id="tStr" rows="2" maxlength="80" spellcheck="false" aria-label="Text to show"></textarea>
-    <div class="erow"><label for="tFont">Font</label><select id="tFont">${TEXT_FONTS.map(f=>`<option>${f}</option>`).join('')}</select></div></div>
+    <div class="typePicker">
+      <label for="tFont">Font</label>
+      <select id="tFont">${Object.entries(TEXT_FONT_GROUPS).map(([group, fonts])=>
+        `<optgroup label="${esc(group)}">${fonts.map(f=>`<option>${esc(f)}</option>`).join('')}</optgroup>`).join('')}</select>
+      <button id="tPrev" aria-label="Previous font" title="Previous font">‹</button>
+      <button id="tNext" aria-label="Next font" title="Next font">›</button>
+    </div>
+    <div id="tSample" aria-hidden="true"></div>
+    <div id="tBatch" hidden>
+      <label><input type="checkbox" id="tTogether"> Edit matching type together</label>
+      <div class="hint" id="tTargets"></div>
+    </div></div>
     <div id="tImage" ${img ? '' : 'hidden'}><div class="btns"><button id="tPick">${S.text.image ? 'Change image…' : 'Choose image…'}</button><input type="file" id="tFile" accept="image/*" hidden></div>
       ${S.text.image ? `<img class="tthumb" src="${esc(S.text.image)}" alt="Current image">` : ''}
       <div class="hint" id="tImgMsg">A logo or picture instead of words: PNG with transparency works best; on solid backgrounds the shape is found by brightness (use Invert if it comes out reversed). Drop an image on the page to load it too. It's stored with the look, scaled to 256 px.</div></div>`;
   sec.querySelectorAll('#tSrc button').forEach(b=>b.onclick = ()=>{ cancelMorph(); S.text.useImage = +b.dataset.v; buildPanel(); saveHashSoon(); });
   const ta = sec.querySelector('#tStr'), fs = sec.querySelector('#tFont');
   ta.value = S.text.str; fs.value = S.text.font;
-  let tmr = null;
-  ta.oninput = ()=>{ clearTimeout(tmr); tmr = setTimeout(()=>{ cancelMorph(); S.text.str = ta.value || ' '; saveHashSoon(); }, 180); };
-  fs.onchange = ()=>{ cancelMorph(); S.text.font = fs.value; saveHashSoon(); };
+  const together = sec.querySelector('#tTogether'), batch = sec.querySelector('#tBatch');
+  // Freeze the selection while checked. Typing through another layer's text
+  // must never bring that layer into a batch without the user's knowledge.
+  let peers = [];
+  function refreshType(){
+    showTypeSample(sec,fs.value,ta.value);
+    if(together.checked) return;
+    peers = LAYERS.filter(l=>l.st!==S && !l.lock && l.st.text && !+l.st.text.useImage && l.st.text.str===S.text.str);
+    batch.hidden = !peers.length;
+    sec.querySelector('#tTargets').textContent = 'Also change words and font on '+
+      peers.map(l=>(LAYERS.indexOf(l)+1)+'. '+layerLabel(l)+(l.on?'':' (hidden)')).join(', ');
+  }
+  together.onchange = refreshType;
+  function editType(key,value){
+    cancelMorph();
+    S.text[key] = value;
+    if(together.checked) for(const l of peers) l.st.text[key] = value;
+    refreshType();
+    saveHashSoon();
+  }
+  // Update the model before a layer switch or project save. Only history is debounced.
+  ta.oninput = ()=>editType('str',ta.value || ' ');
+  fs.onchange = ()=>editType('font',fs.value);
+  function stepFont(delta){
+    fs.selectedIndex = (fs.selectedIndex + delta + fs.length) % fs.length;
+    fs.onchange();
+  }
+  sec.querySelector('#tPrev').onclick = ()=>stepFont(-1);
+  sec.querySelector('#tNext').onclick = ()=>stepFont(1);
+  refreshType();
   const file = sec.querySelector('#tFile');
   sec.querySelector('#tPick').onclick = ()=>file.click();
   file.onchange = async ()=>{ const f = file.files && file.files[0]; file.value = ''; if(f) await useImageFile(f); };
@@ -657,7 +701,10 @@ function buildImageSection(){
 function syncTextUI(){
   const ta = document.getElementById('tStr'), fs = document.getElementById('tFont');
   if(ta && document.activeElement !== ta) ta.value = S.text.str;
-  if(fs) fs.value = S.text.font;
+  if(fs){
+    fs.value = S.text.font;
+    showTypeSample(fs.closest('.sec'),fs.value,ta.value);
+  }
 }
 function sc_name(){ return SCENES[S.scene].name; }
 function copyText(txt, sel){ try{ navigator.clipboard.writeText(txt).then(()=>flash(sel,'Copied'), ()=>flash(sel,'Blocked')); }catch(e){ flash(sel,'Blocked'); } }
