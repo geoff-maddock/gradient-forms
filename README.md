@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 142 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 143 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -38,6 +38,7 @@ Try **Echo press**, an eight-second 4∶5 poster. The cyan and vermilion type dr
 
 Search **Layer studies** in Browse. Choose **Compose** to edit the stack, with the foreground at the top. Use the checkboxes to audition a layer, or hold **S** on its row to see it alone.
 
+- **Sun dial** repeats two animated stamps into 16 outer teeth and nine inner petals. Select **Outer teeth → Layer repeater** to switch between Ring, Grid and Spiral. Set 2–24 copies, spread, scale, turn per copy or alternating reflections. Array turns move the arrangement around its center. Copy turns rotate each piece in place. Both use whole turns per main loop. Copies share one live image and one animation phase. For separate timing, duplicate a layer instead.
 - **Counterform** sends ice-blue spirals and orange shapes around opposing orbits. Choose **Ice 1 → Shared motion → Path playback**. Forward follows the usual path, Reverse runs it backwards, and Swing travels halfway around and back with a smooth turnaround. Each layer keeps its own animation and phase offset. The diagram shows the selected layer’s route and the numbered members’ current offsets from their base positions. Scrub the main loop to inspect their timing.
 - **Relay bloom** moves five rotating shapes along a figure eight. Select **Mint** and open **Shared motion**. Try Orbit, Figure 8, Triangle or Clover. **Sync** nests the shapes by setting phase offsets to zero. **Stagger** spaces them evenly in time from the bottom of the stack up. Both leave individual strengths intact. Use Undo to restore custom offsets.
 - **Mirror press** pairs two moving fans with scrolling type. Select **Right fan** and open **Rotate & flip**. Each layer flips on its own axes before rotating around its center. Masks stay fixed to the frame. Linked wings and arms turn with the body. For a mirrored pair, duplicate the original, reverse its Offset X and rotation, and toggle Flip horizontal.

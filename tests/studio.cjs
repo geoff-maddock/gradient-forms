@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -299,6 +299,38 @@ setImmediate(async()=>{
       by('tStr').dispatchEvent(new w.Event('input'));
       assert.equal(g.layers[0].st.text.str,'&');
       assert.equal(g.layers[2].st.text.str,'ONE / TWO / ');
+      loadNamed('Sun dial');
+      g.setActiveLayer(1);
+      {
+        const get=()=>g.layers[1].repeater;
+        assert.equal(by('repeatMode').value,'ring');
+        assert.equal(get().count,16);
+        assert.equal(g.cleanRepeater({mode:'unknown'}),undefined);
+        assert.equal(g.cleanRepeater({mode:'grid',count:1000}).count,24);
+        assert.equal(g.cleanRepeater({mode:'grid',columns:-1}).columns,1);
+        for(const mode of ['ring','grid','spiral']){
+          choose('repeatMode',mode);
+          const start=Array.from(g.copyTransforms(get(),0));
+          assert.equal(start.length,64);
+          assert.ok(start.every(Number.isFinite));
+          assert.deepEqual(start,Array.from(g.copyTransforms(get(),1)));
+          assert.notDeepEqual(start,Array.from(g.copyTransforms(get(),.125)));
+          assert.equal(g.linkObject().L[1].repeater.mode,mode);
+          assert.equal(g.parseProject(g.projectData()).current.layers[1].repeater.mode,mode);
+        }
+        const grid=g.cleanRepeater({mode:'grid',columns:3,count:5});
+        const coords=g.copyTransforms(grid,0);
+        assert.equal(coords[12],-coords[16]);
+        by('layerRepeater').querySelector('input[type=checkbox]').click();
+        by('layerDuplicate').click();
+        assert.equal(g.layers[2].repeater.mirror,1);
+        assert.notEqual(g.layers[2].repeater,get());
+        choose('repeatMode','');
+        assert.equal(g.layers[2].repeater,undefined);
+        assert.equal(get().mode,'spiral');
+        by('undo').click();
+        assert.equal(g.layers[2].repeater.mode,'spiral');
+      }
       loadNamed('Mirror press');
       g.setActiveLayer(2);
       {
