@@ -42,6 +42,11 @@ const HOW_TO=[
     'Load a different scene. Select your group under Reusable layers and choose Insert on top or Above selected. Try the Marquee & marks starter for scrolling type.',
     'Each insertion is an independent copy. Undo removes the insertion. Use Save project to keep your groups between sessions.'
   ],'#layerGroups',['#groupName','#groupPick','#saveProject']],
+  ['Bend type with a moving layer','displacement map warp distortion field edges',[
+    'Open Pressure type and select Headline in Layers. Expand Displacement map. Current stays hidden while its moving light bends the letters.',
+    'Check Preview field. Gray leaves pixels in place. Light and dark move them in opposite directions. Uncheck it and adjust Horizontal and Vertical. Set both to zero to see the original.',
+    'Choose Clip for open edges, Mirror for reflections or Wrap to sample the opposite side. Select Current to edit the swirl without moving the frame.'
+  ],'Layers',['Layers','#previewField','#displaceSource'],'Pressure type'],
   ['Fill moving type with a texture','animated matte mask silhouette alpha luminance',[
     'Open Liquid type. In Layers, select layer 3, then expand Animated matte below the blend menu. The scrolling type on layer 2 reveals the texture on layer 3.',
     'Choose Alpha for transparent shapes or Luminance for bright areas. Try Invert matte and Edge softness. Uncheck the source layer to hide the original artwork while keeping its matte.',
@@ -201,6 +206,7 @@ walkEl('Show').onclick=()=>{
     '#playReveal':['Character builder','Record a drag first'],
     '#loopSeconds':['Sequence','Stop the sequence first'],
     'Text':['Layers','Select a text layer'],
+    '#previewField':['Layers','Select a layer with a displacement map'],
     '#matteSource':['Layers','Select the texture layer']
   })[target] || ['Layers','Check the current layer'];
   guideDestination(fallback);

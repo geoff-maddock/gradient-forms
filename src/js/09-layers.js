@@ -38,7 +38,11 @@ function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== und
   if(o.turn!==undefined) o.turn=Number.isFinite(o.turn)?Math.max(-180,Math.min(180,o.turn)):0;
   for(const k of ['flipX','flipY']) if(o[k]!==undefined) o[k]=o[k]===1?1:0;
   if(typeof l.label==='string' && l.label.trim()) o.label=l.label.trim().slice(0,48);
-  for(const k of ['matteId','matte']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
+  for(const k of ['matteId','matte','displace']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
+  if(o.displace){
+    for(const key of ['warpX','warpY']) o[key]=Number.isFinite(l[key])?Math.max(-.5,Math.min(.5,l[key])):0;
+    o.warpEdge=[0,1,2].includes(l.warpEdge)?l.warpEdge:1;
+  }
   if(o.matte){
     o.matteLuma=l.matteLuma===1?1:0;
     o.matteInvert=l.matteInvert===1?1:0;
@@ -657,6 +661,12 @@ const SCENE_DEFS = [
       repeater:{mode:'ring',count:9,spread:.32,size:.2,step:40,orbit:-1,spin:-1},
       p:{stamp:4,count:1,layout:0,size:.62,radius:0,jitter:0,pulse:.24,spin:1,weight:.82},pal:['#63ffdc','#529aff']},
     {vis:'registration',label:'Dial marks',...BOTTOM,bg:{mode:2},g:{grain:0},p:{rail:0,target:.086,trace:0,ticks:36,swatches:0},pal:['#ffe0a3','#e8ff94']}]},
+  {name:'Pressure type',aspect:.8,layers:[
+    {vis:'lines',label:'Night paper',preset:2,...BOTTOM,g:{loop:8,grain:0},p:{mode:2,spacing:.036,duty:.09,scroll:0},pal:['#100b20','#37203c']},
+    {vis:'stormGround',label:'Current',...BOTTOM,on:false,matteId:1,g:{grain:0},p:{moon:0,load:.05,weave:0,pool:1.7,focus:.04,curl:-1.9},pal:['#000000','#444444','#888888','#bbbbbb','#ffffff']},
+    {vis:'textMarquee',label:'Headline',...BOTTOM,bg:{mode:2},g:{grain:0},displace:1,warpX:.1,warpY:.05,warpEdge:1,
+      txt:{str:'PRESSURE / ',font:'Barlow Condensed'},p:{tsize:.28,rowGap:.2,scroll:1,alt:1,fill:2,skew:0,wordGap:.3,lineW:.045},pal:['#67ffdd','#ff541d','#ffee62']},
+    {vis:'registration',label:'Frame',...BOTTOM,bg:{mode:2},g:{grain:0},p:{rail:0,target:.04,trace:0,ticks:36,swatches:0},pal:['#ffe0a3','#e8ff94']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -689,7 +699,7 @@ const STARTER_GROUPS = [
   ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
   ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
   ['Type studies', ['Double bill','Subcarrier','Vesper tide']],
-  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press','Relay bloom','Mirror press','Counterform','Sun dial']],
+  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press','Relay bloom','Mirror press','Counterform','Sun dial','Pressure type']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
@@ -832,7 +842,9 @@ function sanitizeState(o){
 function setLayers(list, active){
   cancelMorph();
   const aspect = S ? S.aspect : .5625, res = S ? S.res : 1;
-  for(const l of list) if(l.matte && !matteSource(l,list)) delete l.matte;
+  for(const l of list) for(const key of ['matte','displace']){
+    if(l[key] && !matteSource(l,list,key)) delete l[key];
+  }
   LAYERS = list; ACTIVE = Math.max(0, Math.min(list.length - 1, active));
   if(SOLO && !list.includes(SOLO)) SOLO = null;
   for(const l of LAYERS){ l.st.aspect = aspect; l.st.res = res; }
@@ -953,6 +965,9 @@ precision highp float;
 out vec4 fragColor;
 uniform vec2 uRes, uOff; uniform sampler2D uBase, uLayer, uCoverage;
 uniform int uCapture, uChannel;
+uniform sampler2D uField;
+uniform vec2 uWarp;
+uniform int uWarpEdge;
 uniform float uFeather;
 float coverage(vec2 uv){
   vec2 v=texture(uCoverage,uv).rg;
@@ -1003,6 +1018,18 @@ void main(){
   float ab = uAlpha > .5 ? bt.a : 1.;               // backdrop alpha; the backdrop is premultiplied in alpha mode
   vec3 b = uAlpha > .5 ? bt.rgb/max(bt.a, .0001) : bt.rgb;
   vec2 local = st - .5;
+  float inFrame=1.;
+  if(uWarpEdge>=0){
+    // Coverage stores alpha and premultiplied luminance. Empty space is neutral.
+    vec2 field=texture(uField,st).rg;
+    float signedLight=2.*field.g-field.r;
+    if(uWarpEdge==3){fragColor=vec4(vec3(.5+.5*signedLight),1.);return;}
+    vec2 uv=st+signedLight*uWarp*min(uRes.x,uRes.y)/uRes;
+    if(uWarpEdge==1) uv=1.-abs(mod(uv,2.)-1.);
+    if(uWarpEdge==2) uv=fract(uv);
+    if(uWarpEdge==0 && (any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.))))) inFrame=0.;
+    local=uv-.5;
+  }
   if(any(notEqual(uTrack,vec4(0.,0.,1.,0.)))){
     vec2 p=(local-uTrack.xy*.5)*uRes;
     local=mat2(uTrack.z,-uTrack.w,uTrack.w,uTrack.z)*p/uRes;
@@ -1043,7 +1070,7 @@ void main(){
   float lum = dot(l, vec3(.299, .587, .114));
   float kl = uKinv > .5 ? 1. - lum : lum;
   float m = uKey > 0. && uCount==0 ? smoothstep(uKey - uSoft - .001, uKey + uSoft + .001, kl) : 1.;
-  float a = inside*m*la, mk = layerMask();
+  float a = inFrame*inside*m*la, mk = layerMask();
   if(uCapture==1){
     float alpha=clamp(a*mk*uOpacity,0.,1.);
     fragColor=vec4(alpha,alpha*clamp(lum,0.,1.),0.,1.);
@@ -1083,7 +1110,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uCoverage','uChannel','uCapture','uFeather','uRes','uOff','uTrack','uOrientation','uPivot','uCopies','uCount','uMirror','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uCoverage','uField','uWarp','uWarpEdge','uChannel','uCapture','uFeather','uRes','uOff','uTrack','uOrientation','uPivot','uCopies','uCount','uMirror','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 /* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
@@ -1120,7 +1147,7 @@ function layerOrientation(layer){
   const c=Math.cos(a), s=Math.sin(a), x=layer.flipX?-1:1, y=layer.flipY?-1:1;
   return [x*c,-y*s,x*s,y*c];
 }
-function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, coverage, pivot=L){
+function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, coverage, pivot=L, field=null, preview=false){
   const {pr, loc} = getCompositor(), w = viewW(), h = viewH();   // the whole frame, or an Overview tile's corner (VIEW)
   gl.useProgram(pr);
   gl.viewport(0, 0, w, h);
@@ -1128,6 +1155,10 @@ function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, cover
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D,coverage || layerFBs[0].tex);
   gl.uniform1i(loc.uCoverage,0);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,field || layerFBs[0].tex);
+  gl.uniform1i(loc.uField,3);
+  gl.uniform2f(loc.uWarp,L.warpX || 0,L.warpY || 0);
+  gl.uniform1i(loc.uWarpEdge,field ? (preview?3:L.warpEdge) : -1);
   gl.uniform1i(loc.uCapture,capture?1:0);
   gl.uniform1i(loc.uChannel,coverage ? (L.matteLuma?2:1)*(L.matteInvert?-1:1) : 0);
   gl.uniform1f(loc.uFeather,coverage ? L.matteBlur || 0 : 0);
@@ -1156,13 +1187,18 @@ function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, cover
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D,null);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,null);
 }
 // entry point used by the live view, PNG and every exporter; the result goes to OUT_FB (null = the canvas)
+function previewDisplacement(){
+  return !recording && !overviewOn && !xfade && !tlPlay && !VIEW && LAYERS[ACTIVE]?.displace &&
+    document.getElementById('previewField')?.checked && matteSource(LAYERS[ACTIVE],LAYERS,'displace');
+}
 function scenesInUse(){
   if(!layered()) return [S.scene];
-  const vis=soloLayers() || LAYERS.filter(l=>l.on);
-  return [...new Set(vis.flatMap(l=>[l,matteSource(l,LAYERS)].filter(Boolean).map(x=>x.st.scene)))];
+  const vis=previewDisplacement() ? [LAYERS[ACTIVE]] : soloLayers() || LAYERS.filter(l=>l.on);
+  return [...new Set(vis.flatMap(l=>[l,matteSource(l,LAYERS),matteSource(l,LAYERS,'displace')].filter(Boolean).map(x=>x.st.scene)))];
 }
 let TL_BLANK = false;   // a gap in the playing timeline (14d-timeline.js): draw() shows black
 let TL_OVER = [];       // clips on the timeline's blended lanes, bottom to top: {look: {layers, active, s}, ph, blend, op}
@@ -1238,7 +1274,8 @@ function drawStack(ph, now, over){
   }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
-  const vis = (!over && soloLayers()) || LAYERS.filter(l => l.on);   // Solo previews one layer (never in exports)
+  const preview=!over && previewDisplacement();
+  const vis = preview ? [LAYERS[ACTIVE]] : (!over && soloLayers()) || LAYERS.filter(l => l.on);   // Solo previews one layer (never in exports)
   if(!vis.length && over){   // nothing to lay over: the picture under it shows as it is
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, over.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, OUT_FB);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -1251,7 +1288,7 @@ function drawStack(ph, now, over){
   const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +l.st.g.grain || 0));
   grainOverride = 0;
   try{
-    function pass(L,k,capture,coverage){
+    function pass(L,k,capture,coverage,field=null){
 
       const fbk = !!SCENES[L.st.scene].feedback;
       if(fbk) feedbackBegin(L, w, h, now);   // before the layer's buffer is bound: it may clear its own
@@ -1263,24 +1300,32 @@ function drawStack(ph, now, over){
       LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
       try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now, parent?.st, wingDrift(L,LAYERS,ph))); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
-      const dst = capture ? coverageFBs[0] : k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
+      const dst = capture ? capture[0] : k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
       const keys = clipValues.get(L.st);
       const mixed = capture ? {...L,...keys} : keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
       const CL=parent ? {...mixed,x:parent.x,y:parent.y,scale:clipValues.get(parent.st)?.scale ?? parent.scale} : mixed;
       const owner=trackOwner(L,LAYERS);
-      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, owner.track, ph, capture, coverage, owner);   // the picture under a lane has its grain already
+      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, owner.track, ph, capture, coverage, owner, field, !!preview);   // the picture under a lane has its grain already
       if(!capture) base = dst ? dst.tex : null;
     }
-    let cached=null;
-    vis.forEach((L,k)=>{
-      const source=matteSource(L,LAYERS);
-      if(source && cached!==source){
-        ensureFBSet(coverageFBs,1,w,h);
-        pass(source,k,true,null);
-        cached=source;
+    // One capture suffices unless the target has two different input maps.
+    const cached=new Map();
+    function captureSource(src,k,buffers){
+      if(!src) return null;
+      if(cached.get(buffers)!==src){
+        ensureFBSet(buffers,1,w,h);
+        pass(src,k,buffers,null);
+        cached.set(buffers,src);
       }
-      pass(L,k,false,source && coverageFBs[0].tex);
+      return buffers[0].tex;
+    }
+    vis.forEach((L,k)=>{
+      const src=matteSource(L,LAYERS);
+      const map=(preview || L.warpX || L.warpY) && matteSource(L,LAYERS,'displace');
+      const coverage=captureSource(src,k,coverageFBs);
+      const field=captureSource(map,k,src && map!==src ? fieldFBs : coverageFBs);
+      pass(L,k,false,coverage,field);
     });
   } finally { grainOverride = keepGrain; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
 }
@@ -1516,6 +1561,7 @@ function buildLayersSection(){
     head.querySelector('select').onchange = e=>{ L.blend = +e.target.value; buildPanel(); saveHashSoon(); };
     box.appendChild(head);
     buildMatteControls(box,L);
+    buildDisplacement(box,L);
     for(const d of LAYER_DEFS){
       if(ACTIVE === 0 && ['rate'].includes(d[0])) continue;
       if(MASK_DETAIL.includes(d[0]) && !maskUses(Math.round(+L.mask || 0), d[0])) continue;   // only the mask settings this kind uses
