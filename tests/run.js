@@ -3707,7 +3707,7 @@ section('layer masks');
   ok(/MASK_DETAIL\.includes\(d\[0\]\) && !maskUses\(Math\.round\(\+L\.mask \|\| 0\), d\[0\]\)\) continue;/.test(ls) && /d\[0\] === 'mask' \? \(\)=>\{ buildPanel\(\); saveHashSoon\(\); \}/.test(ls), 'changing the mask kind redraws the panel with its settings');
   // the compositor
   const comp = script.slice(script.indexOf('const COMP_FS'), script.indexOf('let compProg'));
-  ok(/float layerMask\(\)\{/.test(comp) && /float a = inside\*m\*la, mk = layerMask\(\);/.test(comp) && /a \*= mk;/.test(comp), 'the compositor multiplies the layer by its mask, for every blend mode');
+  ok(/float layerMask\(\)\{/.test(comp) && /float a = inFrame\*inside\*m\*la, mk = layerMask\(\);/.test(comp) && /a \*= mk;/.test(comp), 'the compositor multiplies the layer by its mask, for every blend mode');
   ok(/k = mix\(1\., uBlend == 10 \? k : 1\. - k, mk\);/.test(comp), 'stencils and knockouts leave the stack alone outside their mask (transparent exports too)');
   ok(/float s = max\(uMSoft\*\.5, 3\.\/uRes\.y\)/.test(comp), 'a hard mask edge is still anti-aliased');
   const cl = fnSource('compositeLayer');

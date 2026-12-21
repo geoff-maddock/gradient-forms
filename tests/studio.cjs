@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={routedLayer,cleanRoutes,routeValue,cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={cleanTrack,strokeHandles,strokePoint,routedLayer,cleanRoutes,routeValue,cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -490,6 +490,36 @@ setImmediate(async()=>{
       assert.equal(g.matteSource(g.layers[1],g.layers),g.layers[2]);
       choose('matteSource','');
       assert.equal(g.layers[1].matte,undefined);
+      loadNamed('Pressure type');
+      g.setActiveLayer(2);
+      assert.equal(by('displaceSource').value,'1');
+      assert.equal(g.layers[1].on,false);
+      assert.ok(g.scenesInUse().includes('stormGround'));
+      assert.equal(g.matteSource(g.layers[1],g.layers,'displace'),null);
+      assert.ok(!by('displaceSource').querySelector('option[value="2"]'));
+      by('previewField').click();
+      assert.ok(!g.scenesInUse().includes('registration'));
+      by('previewField').click();
+      by('layerDisplace').querySelector('[data-k="2"]').click();
+      const axes=by('layerDisplace').querySelectorAll('input[type=range]');
+      axes[0].value='-.12'; axes[0].oninput();
+      axes[1].value='0'; axes[1].oninput();
+      layerAction(1,'up');
+      assert.equal(by('displaceSource').value,'2');
+      const warped=g.parseProject(JSON.parse(JSON.stringify(g.projectData()))).current.layers;
+      assert.equal(g.matteSource(warped[1],warped,'displace'),warped[2]);
+      assert.deepEqual([warped[1].warpX,warped[1].warpY,warped[1].warpEdge],[-.12,0,2]);
+      g.setActiveLayer(2);
+      assert.ok(by('displaceSource').disabled);
+      layerAction(2,'x');
+      assert.equal(g.layers[1].displace,undefined);
+      by('undo').click();
+      assert.equal(g.matteSource(g.layers[1],g.layers,'displace'),g.layers[2]);
+      g.setActiveLayer(1);
+      choose('displaceSource','');
+      assert.equal(g.layers[1].displace,undefined);
+      choose('displaceSource',0);
+      assert.equal(g.matteSource(g.layers[1],g.layers,'displace'),g.layers[0]);
       loadNamed('Counterform');
       g.setActiveLayer(4);
       {
@@ -597,6 +627,54 @@ setImmediate(async()=>{
       by('trackSpread').click();
       assert.deepEqual(phases(),[0,.2,.4,.6,.8]);
       assert.ok(!g.layers[0].track && !g.layers[6].track);
+      {
+        const editor=()=>{
+          by('drawTrack').click();
+          const svg=w.document.querySelector('.strokeDraft svg');
+          svg.getBoundingClientRect=()=>({left:0,top:0,width:230,height:140});
+          svg.setPointerCapture=()=>{};
+          return (kind,x,y,id=1)=>svg['onpointer'+kind]({button:0,clientX:x,clientY:y,pointerId:id});
+        };
+        const pen=editor();
+        pen('down',11,70); pen('move',15,70); pen('move',115,12);
+        pen('move',115,128,2); pen('up',219,70);
+        assert.ok(!by('applyTrack').disabled);
+        assert.equal(blooms()[0].path,'clover');
+        by('applyTrack').click();
+        assert.ok(blooms().every(t=>t.path==='drawn' && t.points.length===3));
+        assert.deepEqual(phases(),[0,.2,.4,.6,.8]);
+        const touch=editor();
+        touch('down',115,12); touch('up',115,128);
+        touch('down',115,128); touch('move',115,60); touch('cancel',115,60);
+        by('applyTrack').click();
+        assert.equal(blooms()[0].points[1][1],-1);
+        const t={...blooms()[0]};
+        for(const playback of ['forward','swing','reverse']){
+          choose('trackPlayback',playback);
+          const cur=blooms()[0];
+          assert.deepEqual(g.trackPose(cur,0),g.trackPose(cur,1));
+          const pos=g.trackPose(cur,.25);
+          const ref=g.trackPose(t,playback==='reverse' ? .75 : .25);
+          if(playback!=='swing') assert.ok(pos.every((v,i)=>Math.abs(v-ref[i])<1e-9));
+          else assert.ok(Math.abs(g.trackPose(cur,.5)[0]-t.dx)<1e-9);
+        }
+        assert.equal(g.strokePoint([[0,0],[.1,0],[1,0]],.5,true)[0],.5);
+        assert.ok(g.strokeHandles(Array.from({length:300},(_,i)=>[i/300,Math.sin(i)])).length<=32);
+        assert.equal(g.cleanTrack({...t,points:[[0,0],[0,0]]}).path,undefined);
+        assert.equal(g.cleanTrack({...t,points:[[0,0],[NaN,1]]}).path,undefined);
+        const saved=g.parseProject(g.projectData()).current.layers;
+        assert.deepEqual(saved[2].track.points,t.points);
+        assert.deepEqual(g.linkObject().L[2].track.points,t.points);
+        by('clearTrack').click();
+        assert.ok(blooms().every(t=>!t.path && !t.points));
+        by('undo').click();
+        assert.deepEqual(blooms()[0].points,t.points);
+        editor();
+        by('resetStroke').click();
+        assert.ok(by('applyTrack').disabled);
+        by('cancelTrack').click();
+        assert.deepEqual(blooms()[0].points,t.points);
+      }
       loadNamed('Tidal observatory');
       g.setActiveLayer(3);
       assert.equal(by('path-orbit').getAttribute('aria-pressed'),'true');

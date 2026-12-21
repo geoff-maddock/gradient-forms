@@ -20,6 +20,7 @@ function groupWarnings(layers,base){
   const notes=[];
   const all=base.concat(layers), bodies=all.filter(l=>l.st.scene==='boneOracle');
   if(layers.some(l=>l.matte && !matteSource(l,layers))) notes.push('Include the matte source or the inserted copy will be unmasked.');
+  if(layers.some(l=>l.displace && !matteSource(l,layers,'displace'))) notes.push('Include the displacement source or the inserted copy will be undistorted.');
   if(layers.some(linkSpec)) notes.push('Linked colours follow layer 1 of the destination.');
   if(bodies.length!==1 && all.some(l=>l.st.scene==='thornWings' ||
      (l.st.scene==='relicBearer' && l.st.p.attach && !l.st.p.solo)))

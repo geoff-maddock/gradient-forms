@@ -32,6 +32,12 @@ Search **Type studies** in Browse for three eight-second, 4∶5 posters. Select 
 - **Subcarrier** draws moving contours around a two-line Barlow Condensed title. Edit **Signal contours** and use Enter to set the line break. Toggle **Oscilloscope** to compare the title with and without the crossing trace.
 - **Vesper tide** sets Pirata One against a moving sky. Edit **Molten title** and adjust Drip length. The **Solar crown** layer controls the rotating marks around the moon.
 
+## Draw a motion path
+
+Select a layer in **Compose → Layers → Shared motion**. Choose **+ New motion track** if needed, then **Draw path**. Draw with a mouse, pen or finger in the grid. Drag a dot to reshape the stroke or choose **Start over**. **Apply path** changes the whole track in one undo step. **Cancel** discards the draft.
+
+The gold dot marks the start. Forward and Reverse join the last point to the first along the dashed segment. Swing eases to the end of the stroke and retraces it. The path uses distance along the normalized drawing, so pausing while drawing adds no delay. Adjust Horizontal and Vertical travel to change the width and height. **Edit path** revises the drawing and **Clear path** returns to Orbit.
+
 ## Layer modulation
 
 Choose **Compose → Layers → Layer modulation**. Pick opacity, scale, X or Y offset, or rotation and click **Add route**. Set From and To, use Invert to swap them, and adjust smoothing in seconds. Each parameter accepts one source. Assign the same source to several parameters for coordinated changes. Bypass restores the underlying value without losing the route. Clear removes it. Timeline keyframes take precedence over routes.
@@ -41,6 +47,8 @@ Try a four-cycle oscillator on Scale and an inverted four-cycle oscillator on Op
 ## Layer studies
 
 Open **Night shift** for a kinetic poster. The headline enters letter by letter and the lower line moves word by word. Select either layer, edit **Text → Letter spacing**, then open **Form & motion** in Letter reveal. Adjust **Path bend** and **Baseline offset** to shape the title. Under **Animation**, choose **Path** for Entrance, set the direction and stagger, and leave enough **Hold** to read the whole title. Bounce applies to Ease out.
+
+In **Pressure type**, select **Headline** and open **Layers → Displacement map**. The hidden **Current** layer bends only the scrolling text. Check **Preview field** to see its brightness, then uncheck it and try negative Horizontal or Vertical values to reverse the bend. Clip leaves gaps at the edges, Mirror reflects the image and Wrap brings it back from the opposite edge. Set both strengths to zero to bypass the map.
 
 Try **Echo press**, an eight-second 4∶5 poster. The cyan and vermilion type drift around a fixed black impression. Select a plate, change its name under the stack and press Enter. Clear the field and press Enter to restore the visualizer name. **Duplicate** puts an editable copy above the selection. Copies keep shared motion and matte inputs. Existing layers continue to use the original matte source.
 

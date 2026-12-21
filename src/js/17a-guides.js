@@ -27,6 +27,11 @@ const HOW_TO=[
     'Set Path playback to Forward. The spirals now travel with the orange shapes. Choose Reverse to send them the other way. Their own spin stays the same.',
     'Try Swing. The spirals move halfway around the orbit and return. Increase Cycles per loop to repeat that movement while the orange track keeps its original speed.'
   ],'Layers',['Layers','#trackPlayback','#trackPlayback'],'Counterform'],
+  ['Draw a custom motion path','freehand sketch route dots touch pencil swing relay bloom',[
+    'Open Relay bloom in Compose. Select Mint in Layers and expand Shared motion.',
+    'Choose Draw path and draw in the grid. Drag a dot to adjust a turn. The gold dot is the start. Choose Apply path to move all five shapes along your route.',
+    'Use Swing to return along the stroke or Reverse to follow the closed loop backwards. Stagger spreads the layers. Clear path restores Orbit. Undo brings back the drawing.'
+  ],'Layers',['Layers','#drawTrack','#trackPlayback'],'Relay bloom'],
   ['Stagger layers along a path','relay bloom shared motion orbit figure eight triangle clover sync timing',[
     'Open Relay bloom in Compose and select Mint in Layers. Expand Shared motion.',
     'Choose Clover or Triangle to change the route for all five colors. The frame stays still.',
@@ -52,6 +57,11 @@ const HOW_TO=[
     'In Form & motion, adjust Path bend and Baseline offset. Under Animation choose Path for Entrance. Set Timing to Letter or Word and try Smooth easing.',
     'Increase Hold for more reading time. Pair rightward travel with right to left Order so the farthest letters start first. Compare the opposite settings on Second line.'
   ],'Text',['Layers','#tStr','Form & motion'],'Night shift'],
+  ['Bend type with a moving layer','displacement map warp distortion field edges',[
+    'Open Pressure type and select Headline in Layers. Expand Displacement map. Current stays hidden while its moving light bends the letters.',
+    'Check Preview field. Gray leaves pixels in place. Light and dark move them in opposite directions. Uncheck it and adjust Horizontal and Vertical. Set both to zero to see the original.',
+    'Choose Clip for open edges, Mirror for reflections or Wrap to sample the opposite side. Select Current to edit the swirl without moving the frame.'
+  ],'Layers',['Layers','#previewField','#displaceSource'],'Pressure type'],
   ['Fill moving type with a texture','animated matte mask silhouette alpha luminance',[
     'Open Liquid type. In Layers, select layer 3, then expand Animated matte below the blend menu. The scrolling type on layer 2 reveals the texture on layer 3.',
     'Choose Alpha for transparent shapes or Luminance for bright areas. Try Invert matte and Edge softness. Uncheck the source layer to hide the original artwork while keeping its matte.',
@@ -211,6 +221,7 @@ walkEl('Show').onclick=()=>{
     '#playReveal':['Character builder','Record a drag first'],
     '#loopSeconds':['Sequence','Stop the sequence first'],
     'Text':['Layers','Select a text layer'],
+    '#previewField':['Layers','Select a layer with a displacement map'],
     '#matteSource':['Layers','Select the texture layer']
   })[target] || ['Layers','Check the current layer'];
   guideDestination(fallback);
