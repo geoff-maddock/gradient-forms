@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -299,6 +299,39 @@ setImmediate(async()=>{
       by('tStr').dispatchEvent(new w.Event('input'));
       assert.equal(g.layers[0].st.text.str,'&');
       assert.equal(g.layers[2].st.text.str,'ONE / TWO / ');
+      loadNamed('Mirror press');
+      g.setActiveLayer(2);
+      {
+        const panel=()=>by('orientation');
+        const flips=()=>panel().querySelectorAll('input[type=checkbox]');
+        assert.ok(flips()[0].checked && !flips()[1].checked);
+        const angle=panel().querySelector('input[type=range]');
+        angle.value='90'; angle.oninput();
+        const matrix=g.layerOrientation(g.layers[2]);
+        assert.deepEqual(Array.from(matrix,x=>Math.round(x)||0),[0,-1,-1,0]);
+        flips()[1].click();
+        by('layerDuplicate').click();
+        const saved=g.parseProject(g.projectData()).current.layers;
+        for(const i of [2,3]){
+          assert.equal(saved[i].turn,90);
+          assert.equal(saved[i].flipX,1);
+          assert.equal(saved[i].flipY,1);
+        }
+        flips()[0].click();
+        assert.equal(g.layers[3].flipX,0);
+        assert.equal(g.layers[2].flipX,1);
+        by('undo').click();
+        assert.equal(g.layers[3].flipX,1);
+      }
+      loadNamed('Signal pilgrim');
+      {
+        const wing=g.layers.findIndex(l=>l.st.scene==='thornWings');
+        g.setActiveLayer(wing);
+        const body=g.layers.find(l=>l.st.scene==='boneOracle');
+        by('orientation').querySelector('input[type=checkbox]').click();
+        assert.equal(body.flipX,1);
+        assert.equal(g.layers[wing].flipX,0);
+      }
       const textScenes=Object.keys(g.SCENES).filter(id=>g.SCENES[id].text);
       assert.ok(textScenes.length>=13);
       for(const id of textScenes){

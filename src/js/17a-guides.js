@@ -17,6 +17,11 @@ const HOW_TO=[
     'Choose Clover or Triangle to change the route for all five colors. The frame stays still.',
     'Choose Sync to nest the shapes, then Stagger to send them around the path at equal time intervals. Undo restores your previous phase offsets.'
   ],'Layers',['Layers','#path-clover','#trackSync'],'Relay bloom'],
+  ['Rotate or mirror a layer','flip horizontal vertical duplicate reflection symmetry angle mirror press',[
+    'Open Mirror press in Compose and select Right fan under Layers.',
+    'Open Rotate & flip. Toggle Flip horizontal to compare a reflection with a repeated shape. Try a different rotation, then double-click the Rotation label to return to zero.',
+    'For your own pair, duplicate a layer. Flip the copy horizontally and set Offset X to the opposite value. If the original is tilted, reverse the sign of the rotation too.'
+  ],'Layers',['Layers','#orientation','#layerDuplicate'],'Mirror press'],
   ['Move layers together','shared motion animation parallax track depth',[
     'Open Tidal observatory and select the fourth layer. Expand Shared motion under Layers. Use the checkboxes to add or remove layers from the track.',
     'Change Horizontal travel, Vertical travel, Zoom swing or Rotation for the whole track. Set Cycles per loop to repeat the movement.',
