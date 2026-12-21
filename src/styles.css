@@ -56,6 +56,13 @@
   #ovScBar .hint{white-space:nowrap;margin:0}
   #exBar button{padding:3px 9px;font-size:12px;white-space:nowrap}
   #exBar select{font-size:12px}
+  /* Explore recipes */
+  #recipeForm:not([hidden]),#recipeKeep{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 10px}
+  #recipeForm label{display:inline-flex;align-items:center;gap:4px}
+  #recipeSeed{width:10ch}
+  #recipeKeep{color:var(--muted)}
+  #recipeKeep label:has(option:checked:not([value="0"])){color:var(--accent)}
+  #exBar.recipeMode :is(#exRestart,#exRnd,.exBest,.exAmt,.exDir,#exGroup){display:none}
   .exCrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px}
   .exCrumbs button{font-size:11px!important;padding:2px 7px!important}
   .exCrumbs button.on{background:#2c3550;border-color:#6a7fc0;color:#fff}

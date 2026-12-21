@@ -435,7 +435,7 @@ function exLayersOf(c){
 }
 function exEntries(){
   const g = exStart();
-  return g.tiles.map((c, i) => g.pending && !(g.parent && i === 0) ? {wait: true, label: 'Choosing the best…'} : {look: c, label: exLabel(c), current: g.parent && i === 0});
+  return g.tiles.map((c, i) => g.pending && !(g.parent && i === 0) ? {wait: true, label: 'Choosing the best…'} : {look: c, label: g.recipe ? '#'+(i+1)+' · '+c.layers[3].st.text.str : exLabel(c), current: g.parent && i === 0});
 }
 EX.canScore = typeof gl !== 'undefined' && !!gl;
 // a candidate drawn small (two moments, and its base alone) and scored; null while a shader compiles
@@ -492,7 +492,9 @@ function exMsg(t){
   const m = exBar.querySelector('#exMsg'); if(!m) return;
   m.textContent = t; clearTimeout(exMsgTimer); exMsgTimer = setTimeout(()=>{ m.textContent = ''; }, 4000);
 }
+let syncRecipes;
 function exCrumbs(){
+  syncRecipes?.();
   const box = exBar.querySelector('#exCrumbs'); if(!box) return;
   const n = EX.gens.length, from = Math.max(0, n - 6);
   box.innerHTML = (from ? '<span class="exMore">…</span>' : '') + EX.gens.slice(from).map((g, k) => {
@@ -512,6 +514,13 @@ function exCrumbs(){
 }
 function buildExBar(){
   exBar.innerHTML = `<button id="exBack" title="The previous generation">← Back</button>
+    <label>Recipe <select id="exRecipe"><option value="">Free mix</option></select></label>
+    <form id="recipeForm" hidden>
+      <label>Seed <input type="number" min="0" max="999999" step="1" id="recipeSeed" required></label>
+      <label><input type="checkbox" id="recipeFigure"> Character</label>
+      <span id="recipeKeep" title="Keep a layer from a numbered tile in the next set">Lock from</span>
+      <button type="submit">Generate</button><button type="submit" id="recipeNext">Next seed</button>
+    </form>
     <button id="exRestart" title="Drop this chain and start again from a new set of combinations">Start over</button>
     <span id="exCrumbs" class="exCrumbs"></span>
     <span id="exBase" class="exBase" hidden></span>
@@ -521,6 +530,7 @@ function buildExBar(){
     <label class="exAmt" title="From small nudges to all-new combinations">Amount <input id="exAmt" type="range" min="0" max="1" step="0.05" aria-label="Randomise amount"></label>
     <label class="exBest" title="Make three times as many combinations and show the most striking, varied ones"><input id="exBest" type="checkbox"> Best picks</label>
     <span id="exMsg" class="exMsg" role="status"></span>`;
+  syncRecipes=buildRecipeControls();
   const dir = exBar.querySelector('#exDir'), grp = exBar.querySelector('#exGroup'), amt = exBar.querySelector('#exAmt');
   dir.value = EX.dir; grp.value = EX.group; amt.value = EX.amt; grp.hidden = EX.dir !== 'params';
   const best = exBar.querySelector('#exBest'); best.checked = EX.best; best.disabled = !EX.canScore;
@@ -554,7 +564,7 @@ function exSyncTiles(rects){
       ? `<form class="exSave"><input value="${nm}" maxlength="60" aria-label="Scene name"><button>Save</button><button type="button" data-a="cancel" aria-label="Cancel">×</button></form>`
       : `<div class="exActs"><button data-a="go" title="Explore combinations from this one (vary its ${esc(exDirLabel(EX.dir).toLowerCase())})">Explore from this</button><button data-a="open" title="Open it in the main view">Open</button><button data-a="save" title="Save it as one of your scenes">Save</button><button data-a="seq" title="Add it to the end of the sequence">+ Sequence</button><button data-a="stage" title="Add it to the stage">+ Stage</button></div>`;
     return `<div class="exTile${g.parent && i === 0 ? ' parent' : ''}${exSaving === i ? ' saving' : ''}" data-i="${i}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px">
-      <button class="exGo" data-a="go" aria-label="Explore from here: ${nm}" title="Explore from here (vary its ${esc(exDirLabel(EX.dir).toLowerCase())})"></button>${acts}</div>`;
+      <button class="exGo" data-a="${g.recipe?'open':'go'}" aria-label="${g.recipe?'Open recipe '+(i+1):'Explore from here'}: ${nm}" title="${g.recipe?'Open editable layers':'Explore from here (vary its '+esc(exDirLabel(EX.dir).toLowerCase())+')'}"></button>${acts}</div>`;
   }).join('');
   exTilesEl.querySelectorAll('.exTile').forEach(el => {
     const i = +el.dataset.i, c = g.tiles[i], t = rects[i];
@@ -562,7 +572,7 @@ function exSyncTiles(rects){
       const b = e.target.closest('button'); if(!b || b.type === 'submit' && b.closest('form')) return;
       const a = b.dataset.a;
       if(a === 'go'){ if(exExplore(i)) exRefresh(); }
-      else if(a === 'open'){ setOverview(false); CUR_SCENE = -1; const L = layersFromLook(c); if(L.length) setLayers(L, Math.min(L.length - 1, c.active|0)); }
+      else if(a === 'open'){ setOverview(false); CUR_SCENE = -1; const L = layersFromLook(c); if(L.length){ setLayers(L, Math.min(L.length - 1, c.active|0)); if(g.recipe) workspace('compose'); } }
       else if(a === 'save'){ exSaving = i; exLayoutKey = ''; exSyncTiles(rects); const inp = exTilesEl.querySelector('.exSave input'); if(inp){ inp.focus(); inp.select(); } }
       else if(a === 'cancel'){ exSaving = -1; exLayoutKey = ''; exSyncTiles(rects); }
       else if(a === 'seq'){ const ok = exToSeq(c); exMsg(`Added to the sequence (${SEQ.steps.length} step${SEQ.steps.length === 1 ? '' : 's'})${ok ? '.' : ', for this session only: this browser is blocking storage.'}`); }

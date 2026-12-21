@@ -13,6 +13,11 @@ const HOW_TO=[
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',
     'Select the new row. Try Screen for bright lines over a dark base, then lower Opacity. Toggle its checkbox to compare. Drag the thumbnail to reorder.'
   ],'Layers',['Layers','#lyAdd','#lyBlend'],'Phase loom'],
+  ['Generate a poster from a recipe','explore combinations composition seed lock background subject texture title character',[
+    'Press O for Overview, then choose Explore combinations. Pick Acid press for a scrolling print, Eclipse for a slow solar scene or Phase scope for neon contours.',
+    'Under Lock from, choose a tile number for each layer you want to keep. Try the background from #2 and type from #5. Next seed changes the other layers. Choose Vary to release a lock.',
+    'Check Character and Generate to swap in a figure. Open a tile to edit its four layers in Compose. To recreate a fresh set, use the same recipe, seed and Character setting with all locks on Vary.'
+  ],'#exRecipe',['#exRecipe','#exRecipe','Layers']],
   ['Repeat one layer in a pattern','array clones copies grid spiral ring mirror sun dial',[
     'Open Sun dial in Compose. Select Outer teeth in Layers. One stamp makes the whole orange ring.',
     'In Layer repeater, try Grid and change Columns. Choose Spiral to reveal Spiral turns. Reduce Copy scale to separate overlapping copies.',
@@ -150,6 +155,11 @@ function focusGuideControl(el){
 function guideDestination(target){
   if(!helpEl.hidden) setHelp(false);
   if(liveOn) setLive(false);
+  if(target==='#exRecipe'){
+    exShow('Choose a recipe to generate nine editable variations.');
+    focusGuideControl(document.getElementById('exRecipe'));
+    return true;
+  }
   if(overviewOn) setOverview(false);
   const bySection=title=>[...panel.querySelectorAll('details[data-title]')].find(d=>d.dataset.title===title);
   const byTarget=()=>target.startsWith('#') ? document.getElementById(target.slice(1)) : bySection(target);

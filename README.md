@@ -20,6 +20,12 @@ Use **Save project** to carry groups between sessions. Opening a project replace
 
 To contribute a how-to, add a title, search terms, ordered steps and an optional section title or control ID to HOW_TO in src/js/17a-guides.js. Optionally append an array of per-step destinations and a starter scene name. Use the exact visible control names and verify the destination in Compose.
 
+## Visual recipes
+
+Press **O → Explore combinations** and pick a recipe. **Acid press** pairs rotating stamps with a scrolling strip on a six-second loop. **Eclipse** combines a painted sky, a solar disc and an echo title over twelve seconds. **Phase scope** draws luminous curves behind contour lettering over eight seconds.
+
+Each seed produces nine numbered tiles. Choose a tile number under **Lock from** for each layer to keep, then press **Next seed**. Locked layers are identical across the next set, so their selectors show #1. Select **Vary** to unlock. With Subject unlocked, check **Character** and press **Generate** for a figure. Use the same recipe, seed and character choice with all locks released to replay the original set. Open a tile to edit its layers or save a project to preserve a custom mix.
+
 ## Typography
 
 In any text visualizer, open **Look → Text → Words**. Use the arrows beside **Font** to audition 49 choices in eight groups. Try Syne for a wide headline, Barlow Condensed for tight columns, Rubik Glitch for distressed lettering or Pirata One for gothic titles. The sample shows your words without the visualizer effects. Google Fonts needs a connection on first use. Arial Black uses the system font when installed.
