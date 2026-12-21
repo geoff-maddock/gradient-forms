@@ -102,6 +102,16 @@ const HOW_TO=[
     'For overlapping visuals, open Timeline beside playback. Select a lane, position the playhead and choose + Add current look. Higher lanes draw over lower ones.',
     'Use the ? button in Timeline for detailed editing instructions.'
   ],'Sequence',['Sequence','#tlBtn','#tlHelpB']],
+  ['Queue a scene on the beat','stage cue live midi bpm downbeat projector bar transition preview',[
+    'In Perform → Stage, add at least two looks. Choose Manual under Switch. Click a slot or fire a mapped MIDI pad to see the private preview. Take now switches immediately. Cancel leaves the output alone.',
+    'Choose Next beat or Next bar. Set BPM and press Downbeat now on the first beat of a four-beat bar. The countdown uses this clock. A scene still loading waits for another boundary.',
+    'Set the transition and seconds beside the destination slot. Right-click a slot, Take now or Cancel to learn a MIDI pad. Next loop follows the playing visual loop instead of BPM.'
+  ],'Stage',['#cueTiming','#cueTiming','Stage']],
+  ['Record and replay Stage changes','live performance set take timing replay save audio',[
+    'Open Perform → Stage → Record scene changes. Start with a settled look, then press Record. Fire slots in order. The take logs completed switches and their timing, including the starting scene.',
+    'Press Stop recording, then Replay. Firing a slot interrupts replay. Live input, knob moves and microphone audio are not recorded.',
+    'Use Save take for a separate JSON file. Load take restores those scene snapshots even if you have changed the slots. Choose Replay to run it.'
+  ],'#takeControls',['#takeControls','#takeReplay','#takeSave']],
   ['Perform full screen','vj projector live clean output stage',[
     'Choose Perform to reach the Live tab. Prepare Stage slots before the show if you want to switch looks.',
     'Press F outside a text field to show clean output. In Live, B fades to black and B restores the image.',

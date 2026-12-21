@@ -13,7 +13,18 @@ let STAGE = {slots: []};   // slot: {name, trans: 'cut' | 'morph' | a crossfade 
 let stageLocked = false;
 let stageMode = false;     // G: the number keys and [ ] fire slots instead of presets
 let stageAt = -1;          // the slot last fired (highlighted, and where [ ] step from)
-let stagePending = -1;     // a slot waiting for the loop to end (Wait for the loop)
+let stagePending = -1;
+let stageOrigin=0, stageDue=0, stageReady=false;
+let stageEvents=[], stageCapture=null, stageReplay=null;
+const STAGE_TIMING=['Immediate','Next loop','Next beat','Next bar (4 beats)','Manual'];
+function stageBoundary(now,origin,bpm,beats){
+  const period=60000*beats/bpm;
+  return origin+(Math.floor((now-origin)/period+1e-9)+1)*period;
+}
+function stageSchedule(now){
+  const mode=SETTINGS.stageQuant;
+  stageDue=mode===2 || mode===3 ? stageBoundary(now,stageOrigin,stageBpm(),mode===3?4:1) : Infinity;
+}
 
 // a stored or imported slot made safe: layers whose visualizer is gone are dropped, a slot with none left is skipped
 function sanitizeSlot(o){
@@ -60,6 +71,7 @@ function stageDup(i){
   const s = STAGE.slots[i]; if(!s || STAGE.slots.length >= STAGE_MAX) return false;
   STAGE.slots.splice(i + 1, 0, Object.assign(clone(s), {name: (s.name + ' copy').slice(0, 60)}));
   if(stageAt > i) stageAt++;
+  if(stagePending > i) stagePending++;
   saveStage();
   return true;
 }
@@ -88,14 +100,20 @@ function stageTransFor(slot, curLook){
   if(slot.trans === 'morph') return canMorph({look: curLook}, slot) ? 'morph' : 'fade';
   return XF_IDS.includes(slot.trans) ? slot.trans : 'fade';
 }
-// fire slot i: at once, or at the end of the loop with Wait for the loop on (while playing)
+// Keys, MIDI and mouse all pass through this switch.
 function stageFire(i, now){
   if(!STAGE.slots[i]) return false;
-  if(SETTINGS.stageQuant && playing && !recording && !now){ stagePending = i; stageShow(); return true; }
+  if(recording) return false;
+  stageReplay=null;
+  if(!now && (SETTINGS.stageQuant>=2 || (SETTINGS.stageQuant===1 && playing))){
+    stagePending=i; stageReady=false;
+    stageSchedule(performance.now()); stageShow(); return true;
+  }
   return stageGo(i);
 }
-function stageGo(i){
-  const slot = STAGE.slots[i]; if(!slot) return false;
+function stageGo(i,slot=STAGE.slots[i]){
+  if(!slot) return false;
+  const firedAt=performance.now(), firedPhase=phase;
   const how = stageTransFor(slot, lookOfNow()), ms = slot.dur*1000;
   if(tlPlay) tlStop(true);   // the stage takes over from a playing timeline
   seqPlay = null; stagePending = -1; stageAt = i;
@@ -113,6 +131,7 @@ function stageGo(i){
     finally{ histRestoring = false; }
     if(from) startXfade(from, how, ms); else cancelXfade();
   }
+  if(stageCapture!==null) storeStageEvent(slot,firedAt-stageCapture,firedPhase);
   stageShow();
   return true;
 }
@@ -123,7 +142,9 @@ function stageNext(d){
 }
 const stageStep = d => stageFire(stageNext(d));
 // the main loop just wrapped: a slot waiting for it goes now
-function stageOnLoop(){ if(stagePending >= 0){ const i = stagePending; stagePending = -1; stageGo(i); } }
+function stageOnLoop(){
+  if(stagePending>=0 && SETTINGS.stageQuant===1 && stageReady) stageGo(stagePending);
+}
 function setStageMode(v){
   stageMode = !!v;
   if(!stageMode) stagePending = -1;
@@ -147,7 +168,7 @@ document.getElementById('stage').appendChild(stageHint);
 function stageShow(){
   const n = STAGE.slots.length, cur = STAGE.slots[stageAt], wait = STAGE.slots[stagePending];
   stageHint.hidden = !stageMode;
-  if(wait && typeof prewarmQueue !== 'undefined') prewarmQueue.unshift(...wait.look.layers.map(l=>l.st.scene));
+  showStageCue(wait);
   if(stageMode) stageHint.innerHTML = `<b>Stage</b> ${n ? (cur ? `${stageAt + 1}/${n} · ${esc(cur.name)}` : `${n} slot${n === 1 ? '' : 's'}`) : 'no slots yet'}${wait ? ` · next: ${stagePending + 1} · ${esc(wait.name)} · ${esc(wait.trans)} <b id="queueStatus"></b>` : ''}<span>${K('1')}–${K('0')}${n > 10 ? ` ${K('⇧1')}–${K('⇧0')}` : ''} fire · ${K('[', ']')} step · ${K('G')} exit</span>`;
   panel.querySelectorAll('.stgSlot').forEach(r => { const i = +r.dataset.i; r.classList.toggle('on', i === stageAt); r.classList.toggle('wait', i === stagePending); });
 }
@@ -214,7 +235,7 @@ function buildStageSection(){
     <div class="hint">${n ? `<b>${n} of ${STAGE_MAX} slots.</b> Click a still, press its key in stage mode, or right-click it to learn a MIDI pad. A morph only works between looks of the same single visualizer; anything else crossfades. Firing during a transition carries on from what is on screen.` : 'Gather looks to play live: set one up, press <b>+ Add current look</b>, then fire it with a click, its number key in <b>Stage mode</b> (G), or a MIDI pad.'}</div>
     <div class="btns stgFiles">${n ? '<button id="stgSave">Save stage file</button>' : ''}<button id="stgLoad">Load stage file…</button><input type="file" id="stgFile" accept=".json,application/json" hidden>${n ? '<button id="stgToSeq" title="Replace the sequence with these looks, two loops each">Send to sequence</button>' : ''}${SEQ.steps.length ? '<button id="stgFromSeq" title="Replace the stage with the sequence\'s looks (the first 20)">Load sequence</button>' : ''}${n ? '<button id="stgClear">Clear</button>' : ''}</div>
     <div class="hint" id="stgMsg" hidden></div>`;
-  sec.insertBefore(sliderRow(['stageQuant', 'Wait for the loop', 0, 1, 1, 0, B], SETTINGS, saveSettings), sec.querySelector('.stgList'));
+  buildStageCue(sec);
   const msg = t=>{ const m = sec.querySelector('#stgMsg'); if(m){ m.hidden = !t; m.textContent = t || ''; } };
   sec.querySelector('#stgLock').onclick=()=>{ stageLocked=!stageLocked; buildPanel(); };
   if(stageLocked){
@@ -254,7 +275,7 @@ function buildStageSection(){
     name.onkeydown = e=>{ if(e.key === 'Enter') name.blur(); };
     row.querySelector('[data-a="trans"]').onchange = e=>{ STAGE.slots[i].trans = e.target.value; saveStage(); buildPanel(); };
     const dur = row.querySelector('[data-a="dur"]');
-    if(dur) dur.onchange = ()=>{ const v = +dur.value; STAGE.slots[i].dur = isFinite(v) && v > 0 ? Math.max(.1, Math.min(30, v)) : 2; dur.value = +STAGE.slots[i].dur.toFixed(2); saveStage(); };
+    if(dur) dur.onchange = ()=>{ const v = +dur.value; STAGE.slots[i].dur = isFinite(v) && v > 0 ? Math.max(.1, Math.min(30, v)) : 2; dur.value = +STAGE.slots[i].dur.toFixed(2); saveStage(); stageShow(); };
     row.querySelector('[data-a="upd"]').onclick = ()=>{ stageUpdate(i); buildPanel(); };
     row.querySelector('[data-a="dup"]').onclick = ()=>{ stageDup(i); buildPanel(); };
     row.querySelector('[data-a="x"]').onclick = ()=>{ stageDel(i); buildPanel(); };

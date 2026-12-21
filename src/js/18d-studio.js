@@ -107,6 +107,7 @@ function openProject(o){
   if(!confirm('Replace the current look, reusable layers, timeline, sequence, stage and flyer? Incoming project has '+p.clips.length+' clips, '+p.steps.length+' steps and '+p.slots.length+' slots.')) return 'Open cancelled.';
   if(overviewOn) setOverview(false);
   flushPendingSave(); setPlaying(false); cancelXfade(); cancelMorph();
+  stageReplay=stageCapture=null;
   tlStop(true); seqPlay=null; stageAt=stagePending=-1; tlSel=null; tlLane=null;
   TL={v:2, clips:p.clips, lanes:p.lanes}; tlHead=tlClamp(+o.head||0,0,tlLength());
   SEQ.steps=p.steps; SEQ.name=seqName(o.sequenceName); STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
@@ -215,6 +216,10 @@ loopField.onkeydown=e=>{
 };
 halfLoop.onclick=()=>setLoopSeconds(masterLoop()/2);
 doubleLoop.onclick=()=>setLoopSeconds(masterLoop()*2);
+studioEl('bpm').addEventListener('change',()=>{
+  if(document.getElementById('cueBpm')) document.getElementById('cueBpm').value=stageBpm();
+  stageSchedule(performance.now());
+});
 studioEl('barsApply').onclick=()=>{
   const bpm=+studioEl('bpm').value, bars=+studioEl('bars').value, seconds=240*bars/bpm;
   if(!(bpm>=30 && bpm<=300 && bars>0 && seconds>=loopMin && seconds<=loopMax)){

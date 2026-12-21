@@ -131,6 +131,14 @@
   /* Stage (#198): slots with a still to click, its key in the corner */
   .stgTop{margin-bottom:4px}
   #stgMode.on{background:var(--accent);color:#000}
+  .stageCue{display:grid;gap:7px;margin-top:8px;font-size:12px}
+  .stageCue label,#cueClock:not([hidden]){display:flex;align-items:center;gap:8px}
+  #cueTiming{flex:1}
+  #cueBpm{width:6em}
+  #cueMonitor:not([hidden]){display:grid;grid-template-columns:35% 1fr;align-items:center;gap:10px;padding:8px;border:1px solid var(--accent);border-radius:6px;overflow-wrap:anywhere}
+  #cueImage{width:100%;max-height:132px;object-fit:contain;transform:scaleY(-1);background:black}
+  #cueStatus{color:var(--accent);font-variant-numeric:tabular-nums;margin:4px 0}
+  .stageCue button{font-size:12px;padding:5px 7px}
   .stgList{display:flex;flex-direction:column;gap:4px;margin:6px 0}
   .stgSlot{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px;align-items:start;border:1px solid var(--line);border-radius:6px;padding:4px;background:#15171c}
   .stgSlot.on{border-color:#6a7fc0;background:#1d2233}

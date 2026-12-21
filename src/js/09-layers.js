@@ -1128,8 +1128,7 @@ function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
    context: the first incomplete half-float framebuffer switches everything to 8-bit. */
 let fbFloat = null;
 function fbHalfFloat(){ if(fbFloat === null) fbFloat = !!gl.getExtension('EXT_color_buffer_float'); return fbFloat; }
-function ensureFBSet(arr, n, w, h){
-  const float = fbHalfFloat();
+function ensureFBSet(arr, n, w, h, float=fbHalfFloat()){
   if(arr.length === n && arr[0].w === w && arr[0].h === h && arr[0].float === float) return;
   for(const f of arr){ gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.tex); }
   arr.length = 0;

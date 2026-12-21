@@ -6152,7 +6152,7 @@ section('stage');
       script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
       script.slice(script.indexOf('const STAGE_KEY'), script.indexOf('/* the on-screen hint')) +
       script.slice(script.indexOf('/* file and sequence */'), script.indexOf('/* stills for slots')) +
-      `;globalThis.G = {STAGE, SEQ, SETTINGS, sanitizeSlot, sanitizeSlots, stageAdd, stageUpdate, stageRename, stageDup, stageDel, stageMove, stageTransFor, stageFire, stageGo, stageNext, stageStep, stageOnLoop, stageKey, stageKeyName,
+      `;globalThis.G = {ready(){stageReady=true;}, stageBoundary, STAGE, SEQ, SETTINGS, sanitizeSlot, sanitizeSlots, stageAdd, stageUpdate, stageRename, stageDup, stageDel, stageMove, stageTransFor, stageFire, stageGo, stageNext, stageStep, stageOnLoop, stageKey, stageKeyName,
         stageImport, stageToSteps, stepsToSlots, stageFileText, lookOfNow, layersFromLook, canMorph, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, xfSnapshot, startXfade, stepXfade, cancelXfade, seqAdd, STAGE_MAX, XF_DEPTH,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get xfade(){ return xfade; }, get at(){ return stageAt; }, get pending(){ return stagePending; }, set at(v){ stageAt = v; }, set playing(v){ playing = v; }};`, c);
@@ -6230,9 +6230,15 @@ section('stage');
   use('flower', 1); G.stageGo(0); const fx = G.xfade; G.stageGo(1);
   ok(G.morph && G.xfade === fx, 'a morph fired during a transition morphs the incoming look while the transition carries on');
   // Wait for the loop to end
+  ok(G.stageBoundary(1050,1000,120,1)===1500 && G.stageBoundary(1500,1000,120,1)===2000, 'beat cues target the next beat relative to the downbeat');
+  ok(G.stageBoundary(2999,1000,120,4)===3000 && G.stageBoundary(3000,1000,120,4)===5000, 'bar cues target the next four-beat boundary');
+  ok(Math.abs(G.stageBoundary(200,0,140,1)-60000/140)<1e-8, 'fractional beat durations retain precision');
   G.cancelXfade(); G.SETTINGS.stageQuant = 1; G.playing = true; use('flower', 1);
   G.stageFire(2);
   ok(G.pending === 2 && G.S.scene === 'flower', 'with Wait for the loop on, a slot waits while playing');
+  G.stageOnLoop();
+  ok(G.pending===2, 'a loop cue waits if its shaders are still loading');
+  G.ready();
   G.stageOnLoop(); ok(G.pending === -1 && G.S.scene === 'petalVortex', 'and goes when the loop wraps');
   G.playing = false; G.stageFire(3); ok(G.pending === -1 && G.S.bank === 4, 'paused, it goes at once');
   G.SETTINGS.stageQuant = 0; G.playing = true; G.stageFire(0); ok(G.pending === -1 && G.at === 0, 'with it off, at once');
