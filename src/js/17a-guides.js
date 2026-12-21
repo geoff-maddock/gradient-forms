@@ -27,6 +27,11 @@ const HOW_TO=[
     'Set Path playback to Forward. The spirals now travel with the orange shapes. Choose Reverse to send them the other way. Their own spin stays the same.',
     'Try Swing. The spirals move halfway around the orbit and return. Increase Cycles per loop to repeat that movement while the orange track keeps its original speed.'
   ],'Layers',['Layers','#trackPlayback','#trackPlayback'],'Counterform'],
+  ['Move a camera through a scene','camera parallax foreground overlay focal point pan zoom rotation depth',[
+    'Open Glass harbour in Compose. Under Layers, expand Scene camera. Toggle Animate camera to compare the move with the original framing.',
+    'Select Near shore and adjust Layer depth. Use low values for distant layers. Choose Fixed overlay on a title or frame to hold it in place.',
+    'Set Focal X and Y to choose where the zoom and rotation centre. Check Frame proofs in Studio tools. If the background edges show, increase its Scale.'
+  ],'Layers',['#sceneCamera','Layers','#previewProofs'],'Glass harbour'],
   ['Draw a custom motion path','freehand sketch route dots touch pencil swing relay bloom',[
     'Open Relay bloom in Compose. Select Mint in Layers and expand Shared motion.',
     'Choose Draw path and draw in the grid. Drag a dot to adjust a turn. The gold dot is the start. Choose Apply path to move all five shapes along your route.',

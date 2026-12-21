@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={cleanTrack,strokeHandles,strokePoint,routedLayer,cleanRoutes,routeValue,cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={cameraPose,cleanCamera,cleanTrack,strokeHandles,strokePoint,routedLayer,cleanRoutes,routeValue,cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -490,7 +490,39 @@ setImmediate(async()=>{
       assert.equal(g.matteSource(g.layers[1],g.layers),g.layers[2]);
       choose('matteSource','');
       assert.equal(g.layers[1].matte,undefined);
+      loadNamed('Glass harbour');
+      {
+        const c=g.layers[0].camera, near=g.layers[3], frame=g.layers[4];
+        const pose=(l,t,w=420,h=420)=>Array.from(g.cameraPose(c,l,t,w,h));
+        assert.equal(by('cameraFixed').checked,true);
+        assert.deepEqual(pose(frame,.25),[0,0,1,0]);
+        assert.deepEqual(pose(near,0),pose(near,1));
+        for(const [w,h] of [[360,640],[640,360],[420,420],[336,420]]){
+          const [x,y,a,b]=pose(near,.5,w,h);
+          assert.ok(Math.abs(x+(a*c.focusX+b*c.focusY*h/w)/2-c.focusX/2)<1e-8);
+          assert.ok(Math.abs(y+(a*c.focusY-b*c.focusX*w/h)/2-c.focusY/2)<1e-8);
+        }
+        assert.ok(pose(near,.5)[2]<pose(g.layers[0],.5)[2]);
+        assert.equal(g.cleanCamera({cycles:45}).cycles,8);
+        by('cameraOn').click();
+        assert.deepEqual(pose(near,.25),[0,0,1,0]);
+        by('cameraOn').click();
+        g.setActiveLayer(3);
+        const depth=by('sceneCamera').querySelectorAll('input[type=range]');
+        depth[depth.length-1].value='1.23';
+        depth[depth.length-1].oninput();
+        by('cameraFixed').click();
+        const saved=g.parseProject(JSON.parse(JSON.stringify(g.projectData()))).current.layers;
+        assert.equal(saved[3].cameraFixed,true);
+        assert.equal(saved[3].cameraDepth,1.23);
+        assert.equal(saved[0].camera.focusX,c.focusX);
+        layerAction(0,'up');
+        assert.equal(g.layers[0].camera.panX,c.panX);
+        layerAction(0,'x');
+        assert.equal(g.layers[0].camera.panX,c.panX);
+      }
       loadNamed('Pressure type');
+      assert.equal(g.layers[0].camera,undefined);
       g.setActiveLayer(2);
       assert.equal(by('displaceSource').value,'1');
       assert.equal(g.layers[1].on,false);
