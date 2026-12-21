@@ -37,6 +37,12 @@ const R = ctx.R;
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
+{
+  const nVis = Object.values(R.SCENES).filter(s => s.kind !== 'fx').length;
+  const said = [...html.matchAll(/content="(\d+) looping visualizers/g)].map(m => +m[1]);
+  ok(said.length === 2 && said.every(n => n === nVis), 'the page description and link preview give the visualizer count (' + nVis + ')');
+  ok(/<title>Gradient Forms<\/title>\n<meta name="claude:search" content="[^"]{80,600}">/.test(html), 'the page carries a claude:search summary right after its title');
+}
 const globalIds = new Set(R.GLOBAL.map(d => d[0]));
 for (const id of R.VIS_ORDER) {
   const sc = R.SCENES[id], ids = new Set(sc.params.map(p => p[0]));
