@@ -242,6 +242,7 @@ let NOTE_REFRESH = null;
 document.addEventListener('input', ()=>{ if(NOTE_REFRESH) NOTE_REFRESH(); });
 setInterval(()=>{ if(NOTE_REFRESH) NOTE_REFRESH(); }, 400);   // and while a preset morphs, which moves values without input events
 function buildPanel(){
+  syncLoopControls();
   panel.innerHTML = '';
   sliderReg.length = 0;
   const sc = SCENES[S.scene];

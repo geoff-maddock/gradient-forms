@@ -593,3 +593,12 @@ body.live #mouseChip,body.live #mouseCross{display:none}
 #trackSelect{width:100%;margin:8px 0}
 .trackMember{display:flex;align-items:center;gap:6px;padding:8px 0;cursor:pointer}
 #matteSource{width:100%;margin:6px 0}
+
+#loopControls,#loopControls label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#loopControls label{font-size:12px;color:var(--muted);margin-right:3px}
+#loopSeconds{width:72px;padding:5px 3px;font-variant-numeric:tabular-nums}
+#loopControls button{min-width:32px;padding:4px}
+@media (pointer:coarse),(max-width:980px){
+  #loopSeconds{width:86px;font-size:16px}
+  #loopControls button,#loopSeconds{min-height:40px;min-width:40px}
+}
