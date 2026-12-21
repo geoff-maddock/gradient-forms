@@ -153,7 +153,8 @@ patternRoom: {
   glsl: INK_LIB + `
 // Pattern rooms: original tableaux in the flat-ink style. Each room is painted back to front from shapes
 // (signed distances, so every edge is antialiased); each shape is a region with a pattern from INK_LIB,
-// a ground colour and an ink colour: 0 ink, 1 paper, 2 accent, 3 the wall, 4 a shade of the ground.
+// a ground colour and an ink colour: 0 ink, 1 paper, 2 accent, 3 the wall, 4 a shade of the ground, 5 a shade
+// of the wall.
 // Silhouettes are solid ink with glowing eyes. Each boil step the marks shift and the edges wobble.
 // Seamless: boil steps, blinks, breaths and flips are whole numbers per loop, the light bands slide whole
 // bands, the wall drifts there and back whole times, steam and floating eyes turn whole cycles.
@@ -169,7 +170,7 @@ float dir(vec2 a, vec2 b){ return atan(b.y - a.y, b.x - a.x); }
 float sdHorn(vec2 p, vec2 a, vec2 b, vec2 c, vec2 d, float r){
   return min(min(sdTap(p, a, b, r, r*.72), sdTap(p, b, c, r*.72, r*.45)), sdTap(p, c, d, r*.45, r*.12));
 }
-vec3 rmInk(float i, float g){ int k = int(i + .5); return k == 4 ? mix(gC[int(g + .5)], gC[0], .42) : gC[k]; }
+vec3 rmInk(float i, float g){ int k = int(i + .5); return k == 5 ? mix(gC[3], gC[0], .55) : k == 4 ? mix(gC[int(g + .5)], gC[0], .42) : gC[k]; }
 // paint region r inside distance d (edges wobble with the boil)
 void lay(float d, Reg r, vec2 p){
   d += gWob;
@@ -181,6 +182,10 @@ void lay(float d, Reg r, vec2 p){
 void fill(float d, float c){ d += gWob; if(d < gPx) gCol = mix(gCol, rmInk(c, 0.), inkAA(d, gPx)); }
 // a thin line (an outline, a chair seam) in colour c
 void stroke(float d, float w, float c){ fill(abs(d) - w, c); }
+// fill with any colour; a triangle (corners anticlockwise); a letter z of half size s
+void fillC(float d, vec3 c){ d += gWob; if(d < gPx) gCol = mix(gCol, c, inkAA(d, gPx)); }
+float sdTri(vec2 p, vec2 a, vec2 b, vec2 c){ return max(max(sdLine(p, a, b), sdLine(p, b, c)), sdLine(p, c, a)); }
+float sdZ(vec2 p, vec2 c, float s){ return min(min(sdSeg(p, c + vec2(-s, s), c + vec2(s, s)), sdSeg(p, c + vec2(s, s), c - vec2(s, s))), sdSeg(p, c - vec2(s, s), c + vec2(s, -s))); }
 // a glowing eye: an almond at c, half width s, lid closing on a blink, with a halo
 void eye(vec2 p, vec2 c, float s, float tilt){
   vec2 q = rot(tilt)*(p - c); q.y /= max(gBlink, .08);
@@ -247,26 +252,64 @@ void roomArmchair(vec2 p){
   fill(min(head, horns) + .008*(vnoise3(vec3(f*55., 1.)) - .5), 0.);         // a bumpy, hand-cut edge
   eye(f, vec2(.055, .44), .019, .35); eye(f, vec2(.13, .44), .019, -.35);
 }
-// ---- Night watcher: a hooded figure with a staff in a dark room, eyes floating on the walls, an eye-patterned
-// bed in front
+// ---- Night watcher: a hooded figure leans on a crooked staff, its lantern swinging, and watches over a sleeper
+// in a nightcap; eyes float on the walls, falling stars streak past, z's drift up
 void roomWatcher(vec2 p){
-  gCol = gC[3]; lay(-1., reg(9., 0., .24, 3., 2., .4), p);                     // the wall of floating eyes
-  lay(sdLine(p, vec2(-.46, -1.), vec2(-.5, 1.)), reg(1., 1.52, .036, 3., 2., .75), p);   // the left wall, streaked
-  lay(-sdLine(p, vec2(.56, -1.), vec2(.6, 1.)), reg(1., 1.62, .034, 3., 2., .7), p);     // the right wall
-  lay(-sdLine(p, vec2(-1., -.2), vec2(1., -.3)), reg(8., 0., .03, 0., 2., .35), p);       // the floor
+  gCol = gC[3]; lay(-1., reg(9., 0., .24, 3., 2., .4), p);                                 // the back wall of floating eyes
+  for(int k = 0; k < 3; k++){                                                               // falling stars, a whole number of passes a loop
+    float fk = float(k), t = fract(uPhase*(1. + fk) + fk*.37);
+    vec2 h = vec2(.9 - fk*.42, 1.15 + fk*.1) - t*vec2(.95, 1.55);
+    fillC(sdTap(p, h, h + vec2(.2, .33), .007, .0005), mix(gC[2], gC[1], .3));
+  }
+  lay(sdLine(p, vec2(-.52, -1.), vec2(-.58, 1.)), reg(1., 1.52, .036, 3., 2., .75), p);  // the left wall, streaked
+  lay(-sdLine(p, vec2(-1., -.26), vec2(1., -.32)), reg(8., 0., .03, 5., 2., .3), p);       // the floor
+  fillC(length((p - vec2(.13, -.37))*vec2(1., 6.)) - .27, mix(gC[3], gC[0], .8));          // the watcher's shadow
+  // the staff, crooked, ending in a hook; the lantern swings from the hook a whole number of times a loop
+  float sw = .3*sin(T*floor(u_breaths + .5) + 1.);
+  vec2 s0 = vec2(.43, -.38), s1 = vec2(.4, .12), s2 = vec2(.44, .56), hc = vec2(.5, .56), hk = vec2(.56, .56);
+  fill(min(min(sdTap(p, s0, s1, .009, .012), sdTap(p, s1, s2, .012, .009)), max(abs(length(p - hc) - .06) - .009, hc.y - p.y)), 0.);
+  vec2 lc = hk + vec2(sin(sw), -cos(sw))*.14;
+  fill(sdSeg(p, hk, lc) - .003, 0.);
+  float lan = sdRBox(p, lc - vec2(sin(sw), -cos(sw))*.045, vec2(.032, .045), .012, -sw);
+  fillC(lan, mix(gC[2], gC[1], .35)); stroke(lan, .005, 0.);
+  fill(sdTri(p, lc + vec2(-.035, -.01), lc + vec2(.035, -.01), lc + vec2(0., .025)), 0.);
+  gCol += gC[2]*exp(-max(length(p - lc + vec2(0., .045)) - .03, 0.)/.09)*.4*u_eyeGlow;
+  // the robe: sloping shoulders, flaring to a ragged hem; the hood bows toward the sleeper
   vec2 f = p - vec2(0., gBr);
-  float robe = smin(sdTap(f, vec2(.16, -.3), vec2(.16, .3), .17, .09), length((f - vec2(.16, .4))*vec2(1., .8)) - .085, .05);
-  robe = smin(robe, sdTap(f, vec2(.16, .45), vec2(.15, .55), .07, .01), .03);   // the hood's peak
-  fill(sdSeg(p, vec2(.36, -.32), vec2(.36, .62)) - .008, 0.);                    // the staff, and its cross
-  fill(sdSeg(p, vec2(.32, .52), vec2(.4, .52)) - .007, 0.);
+  float hem = -.37 + .035*abs(fract(f.x*8. + .3) - .5)*2. + .012*vnoise3(vec3(f.x*20., 0., 3.));
+  float robe = max(max(-sdLine(f, vec2(-.14, -.4), vec2(.01, .24)), sdLine(f, vec2(.38, -.4), vec2(.25, .24))), max(f.y - .24, hem - f.y));
+  robe = smin(robe, length((f - vec2(.13, .19))*vec2(1., 1.7)) - .15, .05);
+  vec2 H = vec2(.07, .35);
+  float hood = smin(length((rot(.35)*(f - H))*vec2(1., .85)) - .1, sdTap(f, H + vec2(.04, .08), H + vec2(-.1, .05), .06, .008), .04);
+  robe = smin(robe, hood, .05);
+  robe = smin(robe, sdTap(f, vec2(.25, .16), vec2(.38, .05), .045, .06), .03);              // the sleeve, reaching for the staff
   fill(robe, 0.);
-  fill(sdSeg(p, vec2(.27, .1), vec2(.36, .12)) - .03, 0.);                       // the arm on the staff
-  eye(f, vec2(.135, .41), .014, .3); eye(f, vec2(.185, .41), .014, -.3);
-  // the bed: its top in perspective, then its front
-  float bed = max(max(-sdLine(p, vec2(-1., -.42), vec2(.5, -.52)), -sdLine(p, vec2(.5, -.52), vec2(.38, -1.))), -p.x - 1.);
-  lay(bed, reg(9., 0., .16, 0., 2., .75), p);
-  lay(max(bed, -sdLine(p, vec2(-1., -.72), vec2(.42, -.8))), reg(3., 0., .1, 0., 2., .9), p);
-  stroke(max(bed, -sdLine(p, vec2(-1., -.72), vec2(.42, -.8))), .004, 2.);
+  fillC(max(abs(robe) - .003, .2 - f.x), mix(gC[0], gC[2], .4));                            // lantern light along its right side
+  for(int k = 0; k < 3; k++){ float d = float(k)*.025; fill(sdTap(p, vec2(.37, .07 - d), vec2(.43, .065 - d), .011, .006), 0.); }   // bony fingers
+  eye(f, H + vec2(-.06, -.02), .013, .45); eye(f, H + vec2(-.018, -.035), .013, .25);
+  // the bed in perspective: a sheet, a pillow, the sleeper, an eye-patterned quilt over the edge
+  float bed = max(-sdLine(p, vec2(-1., -.47), vec2(.34, -.56)), -sdLine(p, vec2(.34, -.56), vec2(.46, -1.)));
+  float front = sdLine(p, vec2(-1., -.77), vec2(.42, -.83));
+  fillC(max(bed, front), mix(gC[1], gC[3], .55));                                          // the sheet
+  float pil = length((p - vec2(-.6, -.56))*vec2(1., 2.4)) - .17;
+  fill(pil, 1.); stroke(pil, .004, 0.);
+  vec2 hd = vec2(-.47, -.52);
+  float head = length(p - hd) - .065;
+  fill(head, 1.); stroke(head, .004, 0.);
+  for(int k = 0; k < 2; k++){ vec2 e = hd + vec2(-.024 + float(k)*.04, .0); stroke(max(length(p - e) - .015, p.y - e.y), .0025, 0.); }   // closed eyes
+  float cap = smin(sdTap(p, hd + vec2(.02, .05), hd + vec2(-.13, .1), .06, .025), sdTap(p, hd + vec2(-.13, .1), hd + vec2(-.2, .03), .025, .015), .02);
+  lay(max(cap, -(length(p - hd) - .05)), reg(7., 1.2, .035, 1., 2., .5), p); stroke(max(cap, -(length(p - hd) - .05)), .003, 0.);   // a striped nightcap
+  fill(length(p - hd - vec2(-.21, .015)) - .028, 2.);
+  float hang = (-.8 - .045*(p.x + 1.) + .025*abs(sin(p.x*16.))) - p.y;
+  float quilt = smin(max(max(bed, hang), -.42 - p.x), length((p - vec2(.0, -.56))*vec2(1., 4.)) - .38, .04);
+  lay(quilt, reg(9., 0., .16, 0., 2., .75), p); stroke(quilt, .004, 2.);
+  lay(max(max(bed, -front), -hang), reg(3., 0., .1, 0., 2., .9), p);                         // the bed's front
+  for(int k = 0; k < 3; k++){                                                                 // z's drift up, two waves a loop
+    float t = fract(uPhase*2. + float(k)/3.);
+    vec2 c = vec2(-.4 + t*.2 + .02*sin(t*9.), -.4 + t*.5);
+    float a = u_steam*sin(3.1416*t);
+    gCol = mix(gCol, gC[1], inkAA(sdZ(p, c, .012 + .022*t) - .004, gPx)*a);
+  }
 }
 // ---- Window cat: a cat seen from behind, watching a low sun through the window between dotted curtains
 void roomWindow(vec2 p){
@@ -296,51 +339,116 @@ void roomWindow(vec2 p){
   float cat = smin(smin(length((f - vec2(0., -.86))*vec2(1., .82)) - .32, length(f - vec2(0., -.44)) - .16, .08), ears, .03);
   lay(cat, reg(8., 0., .016, 0., 2., .12), p);
 }
-// ---- Big coat: a standing figure in a labyrinth-patterned coat, clawed hands, pale eyes, on a flat ground
+// ---- Big coat: a hulking figure lumbers toward you, collar up and hat pulled low, long arms swinging,
+// big clawed hands, pale eyes glancing about over a crooked grin
 void roomCoat(vec2 p){
   gCol = gC[3]; lay(-1., reg(8., 0., .03, 3., 0., .12), p);
-  vec2 f = p - vec2(0., gBr);
-  Reg coat = reg(5., 0., .05, 0., 1., .42);
-  lay(min(sdTap(p, vec2(-.2, -.3), vec2(-.3, -.98), .12, .095), sdTap(p, vec2(.2, -.3), vec2(.31, -.98), .12, .095)), coat, p);
-  float w = mix(.56, .44, smoothstep(-.45, .5, f.y));                              // the coat flares to its hem
-  float body = max(abs(f.x) - w, max(f.y - .5, -.45 - f.y)) - .04;
-  body = smin(body, sdRBox(f, vec2(0., .43), vec2(.44, .1), .14, 0.), .1);
+  float wk = sin(T*floor(u_breaths + .5));                                                   // the walk: whole steps a loop
+  vec2 f = p - vec2(.025*wk, gBr + .012*abs(wk));
+  fillC(length((p - vec2(0., -.95))*vec2(1., 5.)) - .52, mix(gC[3], gC[0], .3));             // its shadow
+  Reg pin = reg(7., 1.57, .05, 0., 1., .15), coat = reg(5., 0., .05, 0., 1., .42);
+  for(int s = 0; s < 2; s++){                                                                 // legs in pinstripes, and boots
+    float sg = float(s)*2. - 1., up = max(wk*sg, 0.);
+    vec2 hp = vec2(.17*sg, -.35), kn = vec2(.27*sg, -.64 + .04*up), ft = vec2(.31*sg, -.9 + .03*up);
+    lay(min(sdTap(f, hp, kn, .13, .11), sdTap(f, kn, ft, .11, .1)), pin, p);
+    fill(length((f - ft - vec2(.03*sg, -.035))*vec2(.8, 1.7)) - .1, 0.);
+  }
+  // the coat: a hunched back that rises past the shoulders, flaring to a ragged hem
+  float hem = -.5 - .06*(1. - abs(fract(f.x*2.6 + .25) - .5)*2.);
+  float body = max(max(-sdLine(f, vec2(-.52, -.6), vec2(-.4, .38)), sdLine(f, vec2(.52, -.6), vec2(.4, .38))), max(f.y - .38, hem - f.y));
+  body = smin(body, min(length((f - vec2(-.27, .36))*vec2(1., 1.3)) - .2, length((f - vec2(.27, .36))*vec2(1., 1.3)) - .2), .08);
+  body = smin(body, length((f - vec2(0., .38))*vec2(1., 1.5)) - .22, .06);
   lay(body, coat, p);
+  float pk = max(abs(f.x - .015 + .02*f.y) - .028, max(f.y - .36, hem + .01 - f.y));             // the coat's front, buttoned
+  fill(pk, 0.); stroke(pk, .003, 1.);
+  for(int k = 0; k < 3; k++) fill(length(f - vec2(.015 - .02*(.2 - float(k)*.22), .2 - float(k)*.22)) - .016, 1.);
+  for(int s = 0; s < 2; s++){                                                                 // long arms, swinging against the legs
+    float sg = float(s)*2. - 1.;
+    vec2 sh = vec2(.42*sg, .3), el = vec2(.57*sg, -.08), wr = vec2(.55*sg, -.46 - .05*wk*sg);
+    float sl = min(sdTap(f, sh, el, .13, .12), sdTap(f, el, wr, .12, .145));
+    lay(sl, coat, p); stroke(sl, .004, 3.);
+    float cuff = max(sl, length(f - wr) - .07);
+    fill(cuff, 0.); stroke(cuff, .003, 1.);
+    vec2 h = wr + vec2(0., -.1);
+    float hand = length((f - h)*vec2(1., .9)) - .085;
+    for(int k = 0; k < 4; k++){
+      float fk = float(k) - 1.5; vec2 b = h + vec2(fk*.045, -.04), m = b + vec2(fk*.025, -.1), t = m + vec2(-.02*sg - fk*.01, -.06);
+      hand = min(hand, min(sdTap(f, b, m, .024, .017), sdTap(f, m, t, .017, .004)));
+    }
+    hand = min(hand, sdTap(f, h + vec2(-.06*sg, .01), h + vec2(-.12*sg, -.07), .025, .006));   // the thumb
+    fill(hand, 0.);
+  }
+  float col = min(sdTri(f, vec2(-.25, .35), vec2(-.08, .37), vec2(-.18, .6)), sdTri(f, vec2(.08, .37), vec2(.25, .35), vec2(.18, .6)));
+  fill(col, 0.); stroke(col, .003, 1.);                                                       // the collar, turned up
+  fill(length(f - vec2(0., .45)) - .11, 0.);                                                  // head, hat and its band
+  fill(sdRBox(f, vec2(0., .535), vec2(.22, .02), .02, -.08), 0.);
+  float crown = sdRBox(f, vec2(.006, .62), vec2(.12, .08), .04, -.08);
+  fill(crown, 0.); fill(max(crown, abs(f.y - .57 - .008*f.x) - .013), 1.);
+  vec2 e1 = vec2(-.045, .47), e2 = vec2(.045, .47), gl = vec2(.012*clamp(sin(T)*3., -1., 1.), -.004);
+  eye(f, e1, .024, .15); eye(f, e2, .024, -.15);
+  if(gBlink > .5){ fill(length(f - e1 - gl) - .009, 0.); fill(length(f - e2 - gl) - .009, 0.); }   // pupils, glancing once a loop
+  vec2 q = rot(.12)*(f - vec2(0., .41));
+  float grin = max(length(q) - .065, -(length(q - vec2(0., .028)) - .07));
+  fillC(grin, gEye); fill(max(grin, abs(fract(q.x*48.) - .5)/48. - .0019), 0.);              // a crooked grin, teeth and gaps
+}
+// ---- Witch and ghost: a witch slumps in a wingback chair with her legs over the arm and a cup of tea, while a
+// horned ghost rises behind her, arms up, trying its very best
+void roomWitch(vec2 p){
+  gCol = gC[3]; lay(-1., reg(8., 0., .025, 3., 1., .1), p);                                 // the wall (stars when the lights go off)
+  lay(-sdLine(p, vec2(-1., -.42), vec2(1., -.36)), reg(2., 0., .1, 2., 0., .85), p);         // the floor, leopard spots
+  // the ghost: it bobs and leans in, waving its arms; its hem ripples
+  float nb = floor(u_breaths + .5), wv = sin(T*nb*2.);
+  vec2 g = p - vec2(.38, .03*sin(T*nb)); g.x += .14*g.y;
+  float hem = -.3 + .035*sin(g.x*22. - T*2.);
+  float ghost = smin(length(g - vec2(0., .42)) - .2, max(abs(g.x) - .2 - .08*clamp(.4 - g.y, 0., 1.), max(g.y - .42, hem - g.y)), .05);
+  ghost = smin(ghost, min(sdHorn(g, vec2(-.12, .55), vec2(-.22, .62), vec2(-.27, .75), vec2(-.22, .86), .045),
+                          sdHorn(g, vec2(.12, .55), vec2(.22, .62), vec2(.27, .75), vec2(.22, .86), .045)), .02);
   for(int s = 0; s < 2; s++){
     float sg = float(s)*2. - 1.;
-    vec2 sh = vec2(.44*sg, .42) + vec2(0., gBr), el = vec2(.6*sg, .02), wr = vec2(.62*sg, -.34);
-    lay(min(sdTap(p, sh, el, .13, .12), sdTap(p, el, wr, .12, .1)), coat, p);
-    fill(length(p - wr - vec2(0., -.08)) - .08, 0.);                            // the hand, and claws
-    for(int k = 0; k < 4; k++){ float fk = float(k); vec2 b = wr + vec2((fk - 1.5)*.04*sg, -.12); fill(sdTap(p, b, b + vec2(.02*sg*(fk - 1.5), -.1), .02, .004), 0.); }
+    vec2 a = vec2(.17*sg, .2), b = vec2(.34*sg, .36 + .02*wv*sg), c = vec2(.36*sg + .03*wv, .53);
+    float arm = min(sdTap(g, a, b, .07, .045), sdTap(g, b, c, .045, .03));
+    for(int k = 0; k < 3; k++){ float fk = float(k) - 1.; arm = min(arm, sdTap(g, c, c + vec2(fk*.035 + .01*sg, .05 - abs(fk)*.012), .02, .008)); }
+    ghost = smin(ghost, arm, .04);
   }
-  fill(length((f - vec2(0., .64))*vec2(1., .9)) - .13, 0.);                     // the hood
-  gEye = gC[1]; eye(f, vec2(-.045, .65), .026, .2); eye(f, vec2(.045, .65), .026, -.2);
-  fill(length(f - vec2(-.045, .65)) - .009, 0.); fill(length(f - vec2(.045, .65)) - .009, 0.);   // pupils
-}
-// ---- Witch and ghost: a witch in an outlined armchair, a horned ghost of dashes beside her, a leopard floor
-void roomWitch(vec2 p){
-  gCol = gC[3]; lay(-1., reg(8., 0., .025, 3., 1., .1), p);                     // the wall (stars when the lights go off)
-  lay(-sdLine(p, vec2(-1., -.38), vec2(1., -.3)), reg(2., 0., .1, 2., 0., .85), p);   // the floor, leopard spots
-  float chair = smin(sdRBox(p, vec2(-.42, -.06), vec2(.32, .3), .12, 0.), sdRBox(p, vec2(-.4, -.4), vec2(.4, .14), .06, 0.), .05);
-  fill(chair, 2.); stroke(chair, .005, 0.);
-  stroke(sdRBox(p, vec2(-.42, -.06), vec2(.24, .22), .1, 0.), .004, 0.);
-  Reg robe = reg(2., 0., .045, 0., 1., .8);
-  lay(smin(sdRBox(p, vec2(-.43, -.12), vec2(.15, .22), .08, 0.), sdTap(p, vec2(-.38, -.28), vec2(-.12, -.62), .1, .07), .05), robe, p);
-  lay(sdTap(p, vec2(-.12, -.62), vec2(-.1, -.95), .07, .05), robe, p);
-  lay(min(sdTap(p, vec2(-.54, .02), vec2(-.66, -.2), .065, .05), sdTap(p, vec2(-.66, -.2), vec2(-.56, -.3), .05, .045)), robe, p);   // an arm on the armrest
-  fill(length(p - vec2(-.55, -.31)) - .045, 0.);
-  fill(sdTap(p, vec2(-.1, -.95), vec2(.02, -.99), .05, .015), 0.);                // a pointed shoe
-  fill(length(p - vec2(-.43, .18)) - .08, 0.);                                 // head, brim, hat
-  fill(length((p - vec2(-.43, .24))*vec2(1., 6.)) - .2, 0.);
-  fill(max(sdTap(p, vec2(-.43, .24), vec2(-.36, .6), .11, .005), -p.y + .23), 0.);
-  // the ghost: columns of dashes, horns, red eyes; it sways
-  vec2 g = p - vec2(.32 + .02*sin(T), 0.);
-  float ghost = smin(length((g - vec2(0., .28))*vec2(1., .9)) - .2, sdRBox(g, vec2(0., -.2), vec2(.24, .5), .1, 0.), .1);
-  ghost = smin(ghost, min(sdHorn(g, vec2(-.1, .38), vec2(-.2, .48), vec2(-.24, .6), vec2(-.2, .7), .045),
-                          sdHorn(g, vec2(.1, .38), vec2(.2, .48), vec2(.24, .6), vec2(.2, .7), .045)), .02);
-  lay(ghost, reg(1., 1.57, .03, 3., 0., .75), p);
-  stroke(ghost, .003, 0.);
-  eye(g, vec2(-.065, .3), .03, .15); eye(g, vec2(.065, .3), .03, -.15);
+  lay(ghost, reg(1., 1.57, .03, 3., 0., .75), p); stroke(ghost, .003, 0.);
+  eye(g, vec2(-.07, .43), .032, .2); eye(g, vec2(.07, .43), .032, -.2);
+  fill(length((g - vec2(0., .31))*vec2(1.3, 1. - .25*wv)) - .04, 0.);                       // its mouth: boo
+  // the wingback chair
+  Reg ch = reg(1., 1.45, .032, 2., 0., .55);
+  float back = smin(sdRBox(p, vec2(-.24, 0.), vec2(.34, .32), .14, 0.), min(length(p - vec2(-.52, .25)) - .12, length(p - vec2(.04, .25)) - .12), .06);
+  lay(back, ch, p); stroke(back, .004, 0.); stroke(sdRBox(p, vec2(-.24, -.03), vec2(.21, .23), .1, 0.), .003, 0.);
+  float seat = sdRBox(p, vec2(-.24, -.36), vec2(.42, .1), .06, 0.);
+  ch.ang = .1; lay(seat, ch, p); stroke(seat, .004, 0.);
+  fill(min(sdTap(p, vec2(-.58, -.45), vec2(-.6, -.58), .025, .014), sdTap(p, vec2(.1, -.45), vec2(.12, -.58), .025, .014)), 0.);   // its feet
+  ch.ang = 1.57;
+  for(int s = 0; s < 2; s++){
+    float x = s == 0 ? -.62 : .14;
+    float arm = smin(sdRBox(p, vec2(x, -.3), vec2(.1, .15), .05, 0.), length(p - vec2(x, -.14)) - .11, .04);
+    lay(arm, ch, p); stroke(arm, .004, 0.); stroke(length(p - vec2(x, -.14)) - .05, .003, 0.);
+  }
+  // the witch: a spotted dress, striped stockings, pointed boots; one leg hooked over the arm, swinging
+  Reg dress = reg(2., 0., .045, 0., 1., .8), sock = reg(7., 0., .03, 0., 1., .5);
+  vec2 k1 = vec2(.15, -.09), a1 = vec2(.33 + .03*sin(T*nb), -.45), k2 = vec2(-.05, -.42), a2 = vec2(-.04, -.78);
+  sock.ang = dir(k2, a2) + 1.5708; lay(sdTap(p, k2, a2, .05, .04), sock, p);
+  fill(min(sdTap(p, a2, a2 + vec2(.11, -.035), .045, .01), sdTap(p, a2 + vec2(.11, -.035), a2 + vec2(.14, .0), .01, .004)), 0.);
+  lay(smin(sdTap(p, vec2(-.22, -.3), vec2(-.35, .04), .14, .1), sdTap(p, vec2(-.2, -.3), k1, .13, .08), .06), dress, p);
+  sock.ang = dir(k1, a1) + 1.5708; lay(sdTap(p, k1, a1, .055, .04), sock, p);
+  fill(min(sdTap(p, a1, a1 + vec2(.11, -.035), .045, .01), sdTap(p, a1 + vec2(.11, -.035), a1 + vec2(.14, .0), .01, .004)), 0.);
+  vec2 sh = vec2(-.41, .02), el = vec2(-.62, -.1), wr = vec2(-.66, -.3);                     // an arm over the chair's arm, holding tea
+  lay(min(sdTap(p, sh, el, .05, .045), sdTap(p, el, wr, .045, .035)), dress, p);
+  float cup = sdRBox(p, vec2(-.67, -.38), vec2(.04, .035), .012, 0.);
+  fill(cup, 1.); stroke(cup, .004, 0.); stroke(length(p - vec2(-.72, -.375)) - .018, .004, 0.);
+  fill(length(p - wr - vec2(0., -.03)) - .035, 0.);
+  steam(p, vec2(-.67, -.34));
+  vec2 hd = vec2(-.41, .17);                                                                  // head, hair, nose, hat
+  float hair = length(p - hd) - .075;
+  for(int k = 0; k < 4; k++){ float fk = float(k); vec2 r = hd + vec2(-.06 + fk*.04 - step(1.5, fk)*.0, .0); hair = min(hair, sdTap(p, r, r + vec2((fk - 1.5)*.025, -.22 + abs(fk - 1.5)*.03), .025, .006)); }
+  fill(hair, 0.);
+  fill(sdTap(p, hd + vec2(.055, -.035), hd + vec2(.17, -.07), .025, .004), 0.);
+  eye(p, hd + vec2(-.01, -.025), .019, .1); eye(p, hd + vec2(.045, -.025), .019, -.1);
+  fill(length((rot(.25)*(p - hd - vec2(0., .06)))*vec2(1., 6.)) - .2, 0.);
+  float cone = min(sdTap(p, hd + vec2(0., .07), hd + vec2(.05, .3), .095, .05), sdTap(p, hd + vec2(.05, .3), hd + vec2(.17, .34), .05, .006));
+  fill(cone, 0.); fill(max(cone, abs(p.y - hd.y - .115) - .018), 1.);
 }
 vec3 image(vec2 p){
   gPx = length(fwidth(p))*.7 + 1e-6;              // once, outside every branch
