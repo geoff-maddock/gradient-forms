@@ -1015,6 +1015,10 @@ const linkTests = (async () => {
     ok(!bad.length, `a tweaked look round-trips exactly (${h.length} chars)${bad.length ? ': differs in ' + bad.map(k => k + ' got ' + JSON.stringify(got[k]).slice(0, 160) + ' want ' + JSON.stringify(want[k]).slice(0, 160)).join('; ') : ''}`); }
   const legacy = btoa(unescape(encodeURIComponent(JSON.stringify(st))));
   ok(h.length < legacy.length * .4, `much shorter than the old format (${h.length} vs ${legacy.length})`);
+  H.set(st,[H.newLayer(st,{...H.BOTTOM,turn:90,flipY:1})],0);
+  c.location.hash='#'+await H.encodeHash(H.linkObject());
+  H.set(null,[],0);
+  ok(await H.loadHash() && H.LAYERS[0].turn===90 && H.LAYERS[0].flipY===1 && H.LAYERS[0].flipX===0, 'a single rotated layer keeps its orientation through a link');
   // layered scene through loadHash
   const a = look('streakTunnel'), b = look('textGlitch', 1); b.bg.mode = 2; b.text.str = 'RAVE';
   H.set(b, [H.newLayer(a, H.BOTTOM), H.newLayer(b, {blend: 11, key: 0, scale: 1.3, rate: 2, lock: true})], 1);

@@ -6,7 +6,7 @@
    ========================================================================== */
 const BLENDS = ['Normal','Add','Screen','Multiply','Overlay','Soft light','Difference','Exclusion','Lighten','Darken',
   'Stencil: show below through this','Knockout: cut this out of below','Colour dodge'];
-const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','rate','off','on','palLink','palTurn','mask','mPos','mX','mSize','mW','mSoft','mInv','lock'];
+const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','turn','flipX','flipY','rate','off','on','palLink','palTurn','mask','mPos','mX','mSize','mW','mSoft','mInv','lock'];
 const LAYER_DEFS = [
   ['opacity','Opacity',0,1,.01,1],
   ['key','Key out darks',0,1,.005,0],
@@ -31,9 +31,11 @@ const LAYER_DEFS = [
 const MASK_DETAIL = ['mPos','mX','mSize','mW','mSoft','mInv'];
 // which mask settings matter for a mask kind (top/bottom: the edge; band: centre and height; oval: all but the width; panel: all)
 const maskUses = (m, id) => m > 0 && (id !== 'mX' || m >= 4) && (id !== 'mSize' || m >= 3) && (id !== 'mW' || m === 5);
-function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false}, o || {}); }
+function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, turn:0, flipX:0, flipY:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false}, o || {}); }
 const BOTTOM = {blend:0, key:0};
 function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; if(l.track) o.track=cleanTrack(l.track);
+  if(o.turn!==undefined) o.turn=Number.isFinite(o.turn)?Math.max(-180,Math.min(180,o.turn)):0;
+  for(const k of ['flipX','flipY']) if(o[k]!==undefined) o[k]=o[k]===1?1:0;
   if(typeof l.label==='string' && l.label.trim()) o.label=l.label.trim().slice(0,48);
   for(const k of ['matteId','matte']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
   if(o.matte){
@@ -621,6 +623,17 @@ const SCENE_DEFS = [
       p:{stamp:4,count:12,layout:0,size:.095,radius:.215,jitter:0,pulse:.14,orbit:i%2?-1:1,spin:-1,weight:.36,hinge:.48,beats:2},
       pal:[ink,ink]})),
     {vis:'registration',label:'Frame',...BOTTOM,g:{grain:0},bg:{mode:2},p:{rail:0,target:.035,trace:0,ticks:30,swatches:5},pal:['#ffe6b4','#17edce','#ecff40','#ff4c39','#ed57ff']}]},
+  {name:'Mirror press',aspect:.8,layers:[
+    {vis:'lines',label:'Ivory stock',...BOTTOM,g:{loop:8,grain:0},p:{mode:2,spacing:.028,duty:.09,scroll:0},pal:['#fff0d2','#e7d3ae']},
+    ...[-1,1].map(side=>({
+      vis:'kineticStamps',label:side<0?'Left fan':'Right fan',...BOTTOM,bg:{mode:2},g:{grain:0},
+      x:side*.44,scale:.76,flipX:side>0?1:0,turn:side*22,
+      p:{stamp:3,layout:0,count:9,size:.29,radius:.34,jitter:0,pulse:.22,orbit:1,spin:-1,weight:.7,hinge:.75,beats:2,teeth:12},
+      pal:['#1d28a3','#6719c9','#ff3218']})),
+    ...[-1,1].map(side=>({
+      vis:'textMarquee',label:side>0?'Upper title':'Lower title',...BOTTOM,bg:{mode:2},g:{grain:0},y:side*.68,turn:side*6,scale:1.35,flipY:side<0?1:0,flipX:side<0?1:0,
+      mask:3,mPos:side*.68,mSize:.4,mSoft:0,txt:{str:'MIRROR / ',font:'Syne'},p:{tsize:.135,rowGap:1.5,scroll:1,fill:0,skew:0,wordGap:.24},pal:['#141024','#141024']})),
+    {vis:'registration',label:'Crop marks',...BOTTOM,bg:{mode:2},g:{grain:0},p:{rail:0,trace:0,target:0,ticks:18,swatches:3},pal:['#151228','#2524cf','#ff3726']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -653,7 +666,7 @@ const STARTER_GROUPS = [
   ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
   ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
   ['Type studies', ['Double bill','Subcarrier','Vesper tide']],
-  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press','Relay bloom']],
+  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press','Relay bloom','Mirror press']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
@@ -935,6 +948,8 @@ float matteAmount(vec2 uv){
   }
   return uChannel<0 ? 1.-a : a;
 }
+uniform vec4 uOrientation; // inverse local rotation and reflection, column major
+uniform vec2 uPivot;
 uniform vec4 uTrack; // translation and inverse rotation / scale
 uniform int uBlend, uFirst;
 uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr, uGrain, uTime, uAlpha;   // uAlpha: carry the stack's transparency (PNG-sequence export)
@@ -966,6 +981,11 @@ void main(){
   if(any(notEqual(uTrack,vec4(0.,0.,1.,0.)))){
     vec2 p=(local-uTrack.xy*.5)*uRes;
     local=mat2(uTrack.z,-uTrack.w,uTrack.w,uTrack.z)*p/uRes;
+  }
+  // Work in pixels so portrait and landscape frames preserve proportions.
+  if(any(notEqual(uOrientation,vec4(1.,0.,0.,1.)))){
+    vec2 p=(local-uPivot*.5)*uRes;
+    local=mat2(uOrientation.xy,uOrientation.zw)*p/uRes+uPivot*.5;
   }
   vec2 ls = (local - uOff*.5)/uScale + .5;
   float inside = step(0., ls.x)*step(ls.x, 1.)*step(0., ls.y)*step(ls.y, 1.);
@@ -1015,7 +1035,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uCoverage','uChannel','uCapture','uFeather','uRes','uOff','uTrack','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uCoverage','uChannel','uCapture','uFeather','uRes','uOff','uTrack','uOrientation','uPivot','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 /* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
@@ -1047,7 +1067,12 @@ function ensureFBSet(arr, n, w, h){
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
-function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, coverage){
+function layerOrientation(layer){
+  const a=(layer.turn || 0)*Math.PI/180;
+  const c=Math.cos(a), s=Math.sin(a), x=layer.flipX?-1:1, y=layer.flipY?-1:1;
+  return [x*c,-y*s,x*s,y*c];
+}
+function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, coverage, pivot=L){
   const {pr, loc} = getCompositor(), w = viewW(), h = viewH();   // the whole frame, or an Overview tile's corner (VIEW)
   gl.useProgram(pr);
   gl.viewport(0, 0, w, h);
@@ -1064,6 +1089,8 @@ function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, cover
   gl.uniform2f(loc.uRes, w, h);
   if(track) gl.uniform4f(loc.uTrack,...trackPose(track,ph));
   else gl.uniform4f(loc.uTrack,0,0,1,0);
+  gl.uniform4f(loc.uOrientation,...layerOrientation(pivot));
+  gl.uniform2f(loc.uPivot,+pivot.x || 0,+pivot.y || 0);
   gl.uniform2f(loc.uOff, +L.x || 0, +L.y || 0);
   gl.uniform1i(loc.uBlend, L.blend|0); gl.uniform1i(loc.uFirst, first ? 1 : 0);
   gl.uniform1f(loc.uOpacity, +L.opacity); gl.uniform1f(loc.uKey, +L.key); gl.uniform1f(loc.uSoft, +L.soft);
@@ -1152,7 +1179,8 @@ function wingDrift(layer, stack, ph){
 function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
-    if(!LAYERS[0]?.track && keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+    const layer=LAYERS[0];
+    if(!layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
@@ -1186,7 +1214,8 @@ function drawStack(ph, now, over){
       const keys = clipValues.get(L.st);
       const mixed = capture ? {...L,...keys} : keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
       const CL=parent ? {...mixed,x:parent.x,y:parent.y,scale:clipValues.get(parent.st)?.scale ?? parent.scale} : mixed;
-      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, trackOwner(L,LAYERS).track, ph, capture, coverage);   // the picture under a lane has its grain already
+      const owner=trackOwner(L,LAYERS);
+      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, owner.track, ph, capture, coverage, owner);   // the picture under a lane has its grain already
       if(!capture) base = dst ? dst.tex : null;
     }
     let cached=null;
@@ -1360,6 +1389,7 @@ function buildLayersSection(){
       <button id="layerDuplicate" title="Copy the selected layer directly above it">Duplicate</button>
     </div>
     <div id="figurePlacement"></div>
+    <details class="sub" id="orientation"><summary>Rotate &amp; flip</summary></details>
     <details class="sub" id="sharedMotion"></details>
     <details class="sub" id="layerGroups"></details>
     <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
@@ -1379,6 +1409,16 @@ function buildLayersSection(){
   layerActions(sec);
   buildFigurePlacement();
   buildLayerGroups(sec.querySelector('#layerGroups'));
+  const orientation=sec.querySelector('#orientation'), selected=LAYERS[ACTIVE];
+  const pivot=trackOwner(selected,LAYERS);
+  if(pivot!==selected){
+    const note=document.createElement('p');
+    note.className='hint'; note.textContent='This part follows the body. Rotate or flip the whole figure here.';
+    orientation.appendChild(note);
+  }
+  for(const def of [['turn','Rotation (°)',-180,180,1,0],['flipX','Flip horizontal',0,1,1,0,B],['flipY','Flip vertical',0,1,1,0,B]]){
+    orientation.appendChild(sliderRow(def,pivot,()=>{ requestDraw(); saveHashSoon(); }));
+  }
   buildSharedMotion(sec.querySelector('#sharedMotion'));
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;

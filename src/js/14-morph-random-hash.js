@@ -128,7 +128,7 @@ function randomiseAll(){
    browser can't compress. Old '#<base64 JSON>' links still open. Looks based on one of your own
    presets are stored relative to the visualizer's first preset, so links work in any browser. */
 let hashTimer = null, hashSeq = 0;
-const LAYER_DEFAULTS = {blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false};
+const LAYER_DEFAULTS = {blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, turn:0, flipX:0, flipY:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false};
 const round6 = v => typeof v === 'number' ? Number(v.toPrecision(6)) : v;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function diffFields(cur, base){
@@ -169,7 +169,7 @@ function expandLook(o){
   return sanitizeState(st);
 }
 function linkObject(){
-  if(!layered() && !LAYERS[0]?.track && !LAYERS[0]?.label) return compactLook(S);
+  if(!layered() && !LAYERS[0]?.track && !LAYERS[0]?.label && !LAYERS[0]?.turn && !LAYERS[0]?.flipX && !LAYERS[0]?.flipY) return compactLook(S);
   return {a: ACTIVE, L: LAYERS.map(l=>Object.assign(diffFields(layerProps(l), LAYER_DEFAULTS) || {}, {st: compactLook(l.st)}))};
 }
 const b64url = bytes => { let s = ''; for(const c of bytes) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
