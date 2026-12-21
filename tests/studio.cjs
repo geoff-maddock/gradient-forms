@@ -20,6 +20,11 @@ const page=fs.readFileSync('dist/index.html','utf8');
 }
 const dom=new JSDOM(page,{url:'https://studio.test/',runScripts:'outside-only',pretendToBeVisual:true});
 const w=dom.window;
+w.document.querySelector('script:not([type])').append(`
+window.cues={stageCueTick,parseStageTake,stageFire,runTarget,
+  get pending(){return stagePending},get bank(){return STAGE.slots},
+  get due(){return stageDue},get events(){return stageEvents},
+  get replay(){return stageReplay},set ready(v){stageReady=v}};`);
 w.ResizeObserver=class {observe(){}};
 w.requestAnimationFrame=fn=>{ w.nextFrame=fn; };
 // Exercise the export lifecycle with stub GPU calls. No pixel or shader assertions here.
@@ -1252,6 +1257,51 @@ setImmediate(async()=>{
     by('stgLock').click(); assert.equal(by('stgAdd').disabled,true);
     assert.equal(w.document.querySelector('.stgFire').disabled,false);
     by('stgLock').click();
+    {
+      const c=w.cues, i=c.bank.length-1;
+      g.selectVisualizer('petalVortex',0);
+      const initial=g.state.scene;
+      const mode=n=>{by('cueTiming').value=String(n);by('cueTiming').onchange();};
+      mode(4);
+      c.runTarget({t:'stage',i},{key:'note:1',press:true});
+      assert.equal(c.pending,i);
+      assert.equal(g.state.scene,initial);
+      assert.equal(by('cueMonitor').hidden,false);
+      by('cueCancel').click();
+      assert.equal(c.pending,-1);
+      by('takeRecord').click();
+      c.stageFire(i);
+      mode(2);
+      by('cueSync').click();
+      const due=c.due;
+      c.ready=false;
+      c.stageCueTick(due);
+      assert.equal(c.pending,i);
+      assert.ok(c.due>due);
+      c.ready=true;
+      c.stageCueTick(c.due-1);
+      assert.equal(c.pending,i);
+      c.stageCueTick(c.due);
+      assert.equal(c.pending,-1);
+      assert.equal(g.state.scene,c.bank[i].look.layers[c.bank[i].look.active].st.scene);
+      mode(3); c.stageFire(i);
+      by('cueGo').click();
+      by('takeRecord').click();
+      assert.equal(c.events.length,3);
+      const saved=JSON.parse(JSON.stringify({kind:'stage-take',v:1,events:c.events}));
+      assert.equal(c.parseStageTake(saved).length,3);
+      assert.ok(!('audio' in saved.events[1]));
+      assert.equal(c.events[1].dur,c.bank[i].dur);
+      assert.notEqual(c.events[1].look,c.bank[i].look);
+      saved.events[1].at=-1;
+      assert.throws(()=>c.parseStageTake(saved));
+      by('takeReplay').click();
+      assert.equal(g.state.scene,initial);
+      c.stageCueTick(c.replay.start+c.events[2].at+10);
+      assert.equal(c.replay,null);
+      assert.equal(g.state.scene,c.events[2].look.layers[c.events[2].look.active].st.scene);
+      mode(0);
+    }
     g.tlOpen(true);
     for(const [start,end,track,off] of [[0,4,0,0],[3,6,0,0],[2,5,1,0],[7,8,0,1]]){
       const c=g.tlAdd(); Object.assign(c,{start,end,track,off,trans:'fade'});

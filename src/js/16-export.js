@@ -122,6 +122,8 @@ let exportFocus, resumeAfterExport;
 function openExport(){
   studioEl("studioDrawer")?.remove();
   if(!expEl.hidden) return;
+  if(stageCapture!==null || stageReplay){ alertBox('Stop recording or replaying the Stage take before export.'); return; }
+  if(stagePending>=0){ stagePending=-1; stageShow(); }
   if(overviewOn) setOverview(false);
   flushPendingSave();
   exportFocus = document.activeElement;

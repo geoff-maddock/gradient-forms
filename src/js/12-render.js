@@ -403,8 +403,10 @@ function tick(now){
   let drew = false;
   if(recording){ requestAnimationFrame(tick); return; }
   stepTestBeat(now); stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
+  if(stagePending>=0) stageReady=stageIsReady(STAGE.slots[stagePending]);
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
   else if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
+  stageCueTick(now);
   if(!recording && glReady()){
     startsThisFrame = 0; simWork = SIM_FRAME_WORK;   // simulations' shared steps for this frame (09e-sim.js)
     pollPrograms();
@@ -431,13 +433,7 @@ function tick(now){
   trackFrame(rawDt, now, drew);
   syncLoopControls();
   tc.textContent = statusText();
-  if(stagePending>=0 && stageMode){
-    const badge=document.getElementById('queueStatus'), slot=STAGE.slots[stagePending];
-    if(badge && slot){
-      const ids=slot.look.layers.map(l=>l.st.scene);
-      badge.textContent=(ids.some(id=>progFailed[id])?'Shader error':ids.every(id=>progCache[id])?'Ready':'Loading')+' · '+((1-phase)*masterLoop()).toFixed(1)+'s';
-    }
-  }
+  if(stagePending>=0 && glReady()) stagePreviewStep(now);
   requestAnimationFrame(tick);
 }
 
