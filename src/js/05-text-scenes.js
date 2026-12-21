@@ -408,8 +408,18 @@ PRESETS.push(
 );
 
 /* fonts available to text visualizers (loaded from Google Fonts) */
-const TEXT_FONTS = ['Anton','Archivo Black','Bangers','Bebas Neue','Bungee','Creepster','Luckiest Guy','Monoton','Orbitron','Pacifico','Playfair Display','Press Start 2P','Rubik Mono One','Space Grotesk','Major Mono Display','Unbounded','Arial Black'];
-const FONT_WEIGHT = {'Orbitron':'900','Space Grotesk':'700','Playfair Display':'900','Unbounded':'800'};
+const TEXT_FONT_GROUPS = {
+  'Modern sans': ['Space Grotesk', 'Syne', 'Manrope', 'Outfit', 'Plus Jakarta Sans', 'Bricolage Grotesque', 'Archivo Black'],
+  'Poster & condensed': ['Anton', 'Bebas Neue', 'Oswald', 'Barlow Condensed', 'Big Shoulders Display', 'Fjalla One', 'Staatliches'],
+  'Futuristic': ['Unbounded', 'Orbitron', 'Audiowide', 'Michroma', 'Oxanium', 'Chakra Petch', 'Syncopate'],
+  'Mono & pixel': ['Space Mono', 'IBM Plex Mono', 'Major Mono Display', 'Rubik Mono One', 'Silkscreen', 'Press Start 2P', 'VT323'],
+  'Editorial & serif': ['Playfair Display', 'Bodoni Moda', 'Fraunces', 'DM Serif Display', 'Abril Fatface', 'Cinzel'],
+  'Graphic & stencil': ['Bungee', 'Monoton', 'Black Ops One', 'Rubik Glitch', 'Rubik Wet Paint', 'Bungee Shade', 'Dela Gothic One'],
+  'Hand & gothic': ['Pacifico', 'Permanent Marker', 'Bangers', 'Luckiest Guy', 'Creepster', 'Pirata One', 'UnifrakturCook'],
+  'System': ['Arial Black'],
+};
+const TEXT_FONTS = Object.values(TEXT_FONT_GROUPS).flat();
+const FONT_WEIGHT = {'Space Grotesk': '700', 'Syne': '800', 'Manrope': '800', 'Outfit': '900', 'Plus Jakarta Sans': '800', 'Bricolage Grotesque': '800', 'Oswald': '700', 'Barlow Condensed': '900', 'Big Shoulders Display': '900', 'Unbounded': '800', 'Orbitron': '900', 'Oxanium': '800', 'Chakra Petch': '700', 'Syncopate': '700', 'Space Mono': '700', 'IBM Plex Mono': '700', 'Silkscreen': '700', 'Playfair Display': '900', 'Bodoni Moda': '900', 'Fraunces': '900', 'Cinzel': '900', 'UnifrakturCook': '700'};
 const SAFE_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
 const TEXT_DEFAULT = {str:'TEXT', font:'Anton', track:.02, lineH:1, x:0, y:0, useImage:0, image:'', imgThresh:.5, imgInvert:0};   // image: a downscaled PNG data URL
 

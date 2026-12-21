@@ -7549,7 +7549,7 @@ section('text forms (#232)');
   ok(TF.filter(f => f !== 'Arial Black').every(f => fams.includes(f)) && fams.every(f => TF.includes(f)), 'every text font is loaded by the page, and every loaded font is in the menu');
   ok(TF[TF.length - 1] === 'Arial Black' && new Set(TF).size === TF.length, 'Arial Black (no download) stays last, no font twice');
   const wt = f => (link.match(new RegExp('family=' + f.replace(/ /g, '\\+') + ':wght@(\\d+)')) || [])[1];
-  ok(Object.keys(FW).length === 4 && Object.entries(FW).every(([f, w]) => wt(f) === w) && fams.filter(f => wt(f)).every(f => FW[f] === wt(f)), 'each font loaded at one weight is drawn at that weight (Unbounded 800)');
+  ok(FW.Unbounded === '800' && FW.Syne === '800' && FW.Fraunces === '900' && Object.entries(FW).every(([f, w]) => wt(f) === w) && fams.filter(f => wt(f)).every(f => FW[f] === wt(f)), 'each font loaded at one weight is drawn at that weight (Unbounded 800)');
   ok(R.BANKS.textDrip.some(p => p.txt.font === 'Creepster') && R.BANKS.textReveal.some(p => p.txt.font === 'Bangers') && R.BANKS.textReveal.some(p => p.txt.font === 'Luckiest Guy') && R.BANKS.textMarquee.some(p => p.txt.font === 'Unbounded'), 'presets show off the new fonts');
   // letter centres reach the shaders
   const N = vm.runInContext('TEXT_CHARS', ctx), LIB = vm.runInContext('TEXT_LIB', ctx);

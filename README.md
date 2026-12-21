@@ -18,6 +18,12 @@ Use **Save project** to carry groups between sessions. Opening a project replace
 
 To contribute a how-to, add a title, search terms, ordered steps and an optional section title or control ID to HOW_TO in src/js/17a-guides.js. Optionally append an array of per-step destinations and a starter scene name. Use the exact visible control names and verify the destination in Compose.
 
+## Typography
+
+In any text visualizer, open **Look → Text → Words**. Use the arrows beside **Font** to audition 49 choices in eight groups. Try Syne for a wide headline, Barlow Condensed for tight columns, Rubik Glitch for distressed lettering or Pirata One for gothic titles. The sample shows your words without the visualizer effects. Google Fonts needs a connection on first use. Arial Black uses the system font when installed.
+
+In **Echo press**, select an ink plate and check **Edit matching type together** before typing. This changes words and font on the listed layers with identical text, including hidden layers. Locked peers and image layers are skipped. Spacing, colors, placement and motion stay independent. Switching layers resets the checkbox.
+
 ## Layer studies
 
 Try **Echo press**, an eight-second 4∶5 poster. The cyan and vermilion type drift around a fixed black impression. Select a plate, change its name under the stack and press Enter. Clear the field and press Enter to restore the visualizer name. **Duplicate** puts an editable copy above the selection. Copies keep shared motion and matte inputs. Existing layers continue to use the original matte source.
