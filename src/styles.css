@@ -645,3 +645,7 @@ body.live #walkthrough,#walkthrough[hidden]{display:none}
   .layerActions input{font-size:16px}
   .layerActions :is(input,button){min-height:42px}
 }
+.layerRoute{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+.layerRoute select{width:100%}
+.layerRoute output{text-align:right;color:var(--accent);font-variant-numeric:tabular-nums}
+.layerRoute button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}

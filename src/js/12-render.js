@@ -426,6 +426,7 @@ function tick(now){
   scrub.setAttribute('aria-valuetext',(phase*masterLoop()).toFixed(2)+' seconds');
   scrub.value = phase; updateMotionMeters(phase);
   document.getElementById('sharedMotion')?.updatePlot?.(phase);
+  document.getElementById('layerRoutes')?.updateMeters?.(phase,now/1000);
   canvas.classList.toggle('transp', !layered() && isTransparent(S));
   trackFrame(rawDt, now, drew);
   syncLoopControls();

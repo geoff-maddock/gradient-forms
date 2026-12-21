@@ -32,6 +32,12 @@ Search **Type studies** in Browse for three eight-second, 4∶5 posters. Select 
 - **Subcarrier** draws moving contours around a two-line Barlow Condensed title. Edit **Signal contours** and use Enter to set the line break. Toggle **Oscilloscope** to compare the title with and without the crossing trace.
 - **Vesper tide** sets Pirata One against a moving sky. Edit **Molten title** and adjust Drip length. The **Solar crown** layer controls the rotating marks around the moon.
 
+## Layer modulation
+
+Choose **Compose → Layers → Layer modulation**. Pick opacity, scale, X or Y offset, or rotation and click **Add route**. Set From and To, use Invert to swap them, and adjust smoothing in seconds. Each parameter accepts one source. Assign the same source to several parameters for coordinated changes. Bypass restores the underlying value without losing the route. Clear removes it. Timeline keyframes take precedence over routes.
+
+Try a four-cycle oscillator on Scale and an inverted four-cycle oscillator on Opacity. Pointer X and Y respond to movement over the canvas. Bass, Mid, Treble, Level and Onset use the active audio input. Video and sequence exports use oscillators and optional baked audio bands. Unavailable inputs and pointer routes fall back to the base values during export.
+
 ## Layer studies
 
 In **Pressure type**, select **Headline** and open **Layers → Displacement map**. The hidden **Current** layer bends only the scrolling text. Check **Preview field** to see its brightness, then uncheck it and try negative Horizontal or Vertical values to reverse the bend. Clip leaves gaps at the edges, Mirror reflects the image and Wrap brings it back from the opposite edge. Set both strengths to zero to bypass the map.

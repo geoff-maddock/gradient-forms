@@ -35,6 +35,7 @@ function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06,
 const BOTTOM = {blend:0, key:0};
 function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; if(l.track) o.track=cleanTrack(l.track);
   if(l.repeater) o.repeater=cleanRepeater(l.repeater);
+  if(l.routes) o.routes=cleanRoutes(l.routes);
   if(o.turn!==undefined) o.turn=Number.isFinite(o.turn)?Math.max(-180,Math.min(180,o.turn)):0;
   for(const k of ['flipX','flipY']) if(o[k]!==undefined) o[k]=o[k]===1?1:0;
   if(typeof l.label==='string' && l.label.trim()) o.label=l.label.trim().slice(0,48);
@@ -1270,7 +1271,7 @@ function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
     const layer=LAYERS[0];
-    if(!layer?.repeater && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+    if(!layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
@@ -1302,11 +1303,14 @@ function drawStack(ph, now, over){
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = capture ? capture[0] : k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
+      // Sample into a transient layer before clip overrides and lane blending.
+      const owner=trackOwner(L,LAYERS), ownPivot=owner===L;
+      L=routedLayer(L,ph,now);
+      const pivot=ownPivot ? L : routedLayer(owner,ph,now);
       const keys = clipValues.get(L.st);
       const mixed = capture ? {...L,...keys} : keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
-      const CL=parent ? {...mixed,x:parent.x,y:parent.y,scale:clipValues.get(parent.st)?.scale ?? parent.scale} : mixed;
-      const owner=trackOwner(L,LAYERS);
-      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, owner.track, ph, capture, coverage, owner, field, !!preview);   // the picture under a lane has its grain already
+      const CL=parent ? {...mixed,x:pivot.x,y:pivot.y,scale:clipValues.get(parent.st)?.scale ?? pivot.scale} : mixed;
+      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, owner.track, ph, capture, coverage, pivot, field, !!preview);   // the picture under a lane has its grain already
       if(!capture) base = dst ? dst.tex : null;
     }
     // One capture suffices unless the target has two different input maps.
@@ -1490,6 +1494,7 @@ function buildLayersSection(){
     <div id="figurePlacement"></div>
     <details class="sub" id="orientation"><summary>Rotate &amp; flip</summary></details>
     <details class="sub" id="layerRepeater"></details>
+    <details class="sub" id="layerRoutes"></details>
     <details class="sub" id="sharedMotion"></details>
     <details class="sub" id="layerGroups"></details>
     <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
@@ -1520,6 +1525,7 @@ function buildLayersSection(){
     orientation.appendChild(sliderRow(def,pivot,()=>{ requestDraw(); saveHashSoon(); }));
   }
   buildRepeater(sec.querySelector('#layerRepeater'),pivot);
+  buildLayerRoutes(sec.querySelector('#layerRoutes'),selected);
   buildSharedMotion(sec.querySelector('#sharedMotion'));
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;
