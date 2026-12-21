@@ -280,6 +280,25 @@ setImmediate(async()=>{
       by('groupSave').click();
       assert.match(by('groupStatus').textContent,/Bone oracle/);
       by('groupDelete').click(); by('groupDelete').click();
+      for(const [name,fonts] of [
+        ['Double bill',['Bodoni Moda','Syne']],
+        ['Subcarrier',['Barlow Condensed']],
+        ['Vesper tide',['Pirata One']]
+      ]){
+        loadNamed(name);
+        assert.equal(g.state.aspect,.8);
+        assert.equal(g.layers[0].st.g.loop,8);
+        const saved=g.parseProject(g.projectData()).current.layers;
+        assert.deepEqual(Array.from(saved.filter(l=>l.st.text),l=>l.st.text.font),fonts);
+        assert.deepEqual(saved.map(l=>l.label),g.layers.map(l=>l.label));
+      }
+      loadNamed('Double bill');
+      g.setActiveLayer(2);
+      assert.ok(by('tBatch').hidden);
+      by('tStr').value='ONE / TWO / ';
+      by('tStr').dispatchEvent(new w.Event('input'));
+      assert.equal(g.layers[0].st.text.str,'&');
+      assert.equal(g.layers[2].st.text.str,'ONE / TWO / ');
       const textScenes=Object.keys(g.SCENES).filter(id=>g.SCENES[id].text);
       assert.ok(textScenes.length>=13);
       for(const id of textScenes){

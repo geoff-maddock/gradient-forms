@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 136 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 139 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -23,6 +23,14 @@ To contribute a how-to, add a title, search terms, ordered steps and an optional
 In any text visualizer, open **Look → Text → Words**. Use the arrows beside **Font** to audition 49 choices in eight groups. Try Syne for a wide headline, Barlow Condensed for tight columns, Rubik Glitch for distressed lettering or Pirata One for gothic titles. The sample shows your words without the visualizer effects. Google Fonts needs a connection on first use. Arial Black uses the system font when installed.
 
 In **Echo press**, select an ink plate and check **Edit matching type together** before typing. This changes words and font on the listed layers with identical text, including hidden layers. Locked peers and image layers are skipped. Spacing, colors, placement and motion stay independent. Switching layers resets the checkbox.
+
+## Type studies
+
+Search **Type studies** in Browse for three eight-second, 4∶5 posters. Select a named layer in Compose and open **Look → Text → Words** to change the lettering.
+
+- **Double bill** pairs a halftone Bodoni Moda ampersand with a scrolling Syne headline. Edit **Billing strip** to add a lineup. Use **Halftone ampersand** for a single initial or symbol.
+- **Subcarrier** draws moving contours around a two-line Barlow Condensed title. Edit **Signal contours** and use Enter to set the line break. Toggle **Oscilloscope** to compare the title with and without the crossing trace.
+- **Vesper tide** sets Pirata One against a moving sky. Edit **Molten title** and adjust Drip length. The **Solar crown** layer controls the rotating marks around the moon.
 
 ## Layer studies
 

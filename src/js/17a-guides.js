@@ -72,6 +72,11 @@ const HOW_TO=[
     'Choose PNG for the current frame. For motion, open Export… and choose a format, size and frame rate. Start with a small preview.',
     'Check the downloaded loop at its start and end before rendering a larger version.'
   ],'#expBtn',['#saveProject','#expBtn','#expBtn']],
+  ['Make a two-act poster','double bill lineup marquee type studies flyer ampersand',[
+    'Open Double bill in Compose. Select Billing strip under Layers, then switch to Look.',
+    'Under Text → Words, replace DOUBLE BILL with two names separated by a slash. Add a slash at the end so the last name stays separate when the line repeats.',
+    'Return to Layers and select Halftone ampersand. Switch to Look → Text and try a single initial in place of the ampersand. The billing strip keeps scrolling independently.'
+  ],'Text',['Layers','#tStr','Layers'],'Double bill'],
   ['Try fonts across matching layers','type typography style words headline lettering echo press',[
     'Open Echo press and select Vermilion plate under Layers. Switch to Look and open Text → Words.',
     'Check Edit matching type together. The list names the other plates that will change. Replace ECHO with your headline.',
