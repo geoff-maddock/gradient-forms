@@ -13,6 +13,8 @@ w.HTMLCanvasElement.prototype.getContext=kind=>kind==='webgl2'?gl:new Proxy({},{
 w.HTMLCanvasElement.prototype.toDataURL=()=> 'data:image/png;base64,AA==';
 w.HTMLElement.prototype.scrollIntoView=()=>{};
 w.confirm=()=>true;
+// Expose the recipe helpers in the same scope as the studio script.
+w.document.querySelector('script:not([type])').append('\nwindow.recipes={recipeLook,exValid,exCur,exSyncTiles};');
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
@@ -187,6 +189,55 @@ setImmediate(async()=>{
         el.value=String(v); el.dispatchEvent(new w.Event('change'));
       };
       const loadNamed=name=>g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      {
+        const json=JSON.stringify;
+        for(let id=0;id<3;id++){
+          const a=w.recipes.recipeLook(id,42,0), b=w.recipes.recipeLook(id,42,0,true);
+          assert.ok(w.recipes.exValid(a) && w.recipes.exValid(b));
+          assert.equal(json(a),json(w.recipes.recipeLook(id,42,0)));
+          assert.notEqual(json(a),json(w.recipes.recipeLook(id,43,0)));
+          assert.notEqual(a.layers[1].st.scene,'boneOracle');
+          assert.equal(b.layers[1].st.scene,'boneOracle');
+          for(const i of [0,2,3]) assert.equal(json(a.layers[i]),json(b.layers[i]));
+          for(const l of a.layers){
+            for(const [k,v] of Object.entries(l.st.p)){
+              const def=g.SCENES[l.st.scene].params.find(d=>d[0]===k);
+              assert.ok(def && v>=def[2] && v<=def[3],l.st.scene+' '+k+' '+v);
+            }
+          }
+        }
+        by('ovBtn').click();
+        w.document.querySelector('[data-m="explore"]').click();
+        choose('exRecipe',1);
+        const batch=w.recipes.exCur().tiles;
+        assert.equal(batch.length,9);
+        const pins=by('recipeKeep').querySelectorAll('select');
+        pins[0].value='2'; pins[0].onchange();
+        pins[3].value='4'; pins[3].onchange();
+        by('recipeFigure').click();
+        by('recipeNext').click();
+        const next=w.recipes.exCur().tiles;
+        assert.equal(by('recipeSeed').value,'2');
+        for(const c of next){
+          assert.equal(json(c.layers[0]),json(batch[1].layers[0]));
+          assert.equal(json(c.layers[3]),json(batch[3].layers[3]));
+          assert.equal(c.layers[1].st.scene,'boneOracle');
+        }
+        assert.notEqual(next[0].layers[0].st,next[1].layers[0].st);
+        by('exBack').click();
+        assert.equal(pins[0].value,'2');
+        assert.equal(by('recipeSeed').value,'1');
+        w.recipes.exSyncTiles(batch.map(()=>({x:0,y:0,w:160,h:200})));
+        w.document.querySelector('.exTile .exGo').click();
+        assert.equal(g.layers.length,4);
+        assert.equal(g.state.scene,'textEcho');
+        const saved=g.parseProject(JSON.parse(json(g.projectData()))).current.layers;
+        assert.equal(saved[3].st.text.str,batch[0].layers[3].st.text.str);
+        assert.equal(saved[0].st.g.loop,12);
+        const plan=g.exportPlan();
+        assert.equal(plan.perLoop,12*plan.fps);
+        assert.equal(plan.phaseAt(plan.perLoop),0);
+      }
       // The transport edits layer 1 even when an upper layer is active.
       loadNamed('Soft circuit');
       const seconds=by('loopSeconds');
