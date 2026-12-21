@@ -45,7 +45,7 @@ out vec4 o;
 uniform sampler2D uA, uB;
 uniform vec2 uRes;
 uniform float uK;
-uniform int uKind;
+uniform int uKind, uAlpha;   // uAlpha: a dip fades the picture's transparency too (PNG-sequence export)
 void main(){
   vec2 st = gl_FragCoord.xy/uRes;
   vec4 a = texture(uA, st), b = texture(uB, st);
@@ -61,7 +61,9 @@ void main(){
     float R = k*(length(vec2(uRes.x/uRes.y, 1.))*.5 + s);
     m = 1. - smoothstep(R - s, R, length(q));
   } else if(uKind == 4){                // dip: out to black, then in from it
-    o = k < .5 ? a*(1. - 2.*k) : b*(2.*k - 1.);
+    vec4 p = k < .5 ? a : b;
+    float f = abs(1. - 2.*k);
+    o = vec4(p.rgb*f, uAlpha == 1 ? p.a*f : p.a);
     return;
   } else m = k;                         // crossfade
   o = mix(a, b, clamp(m, 0., 1.));
@@ -89,18 +91,24 @@ function xfLevel(xf, inLook, out, d, ph, now){
     if(!xf.from.prev || !xfLevel(xf.from.prev, xf.from, set[0].fb, d + 1, ph, now)) xfDrawLook(xf.from, set[0].fb, xf.from.ph ?? ph, now);   // a timeline clip fading out keeps its own loop phase
     xfDrawLook(inLook, set[1].fb, ph, now);
   } finally { OUT_FB = out; }
-  if(!xfProg) xfProg = quadProgram(XF_FS, ['uA', 'uB', 'uRes', 'uK', 'uKind']);
+  xfMix(set[0].tex, set[1].tex, out, xf.kind, xf.k);
+  return true;
+}
+// blend picture a into picture b by transition `kind` at k (0 = all a .. 1 = all b), into buffer out
+function xfMix(a, b, out, kind, k){
+  const w = canvas.width, h = canvas.height;
+  if(!xfProg) xfProg = quadProgram(XF_FS, ['uA', 'uB', 'uRes', 'uK', 'uKind', 'uAlpha']);
   const {pr, loc} = xfProg;
   gl.bindFramebuffer(gl.FRAMEBUFFER, out);
   gl.useProgram(pr); gl.viewport(0, 0, w, h);
   bindQuad();
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, set[0].tex);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, set[1].tex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, a);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, b);
   gl.uniform1i(loc.uA, 1); gl.uniform1i(loc.uB, 2); gl.uniform2f(loc.uRes, w, h);
-  gl.uniform1f(loc.uK, Math.max(0, Math.min(1, +xf.k || 0))); gl.uniform1i(loc.uKind, Math.max(0, XF_IDS.indexOf(xf.kind)));
+  gl.uniform1f(loc.uK, Math.max(0, Math.min(1, +k || 0))); gl.uniform1i(loc.uKind, Math.max(0, XF_IDS.indexOf(kind)));
+  gl.uniform1i(loc.uAlpha, recording && recording.alpha ? 1 : 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE0);
-  return true;
 }

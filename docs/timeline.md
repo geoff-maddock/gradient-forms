@@ -22,7 +22,7 @@ Click the lane's name again, click ✕ in the header, or press `Esc` to go back 
 
 - **+ Add current look** adds the look on screen at the playhead, two of its loops long. It goes in the lane you're working in, or else the lowest lane with room.
 - Each lane's **+** button opens a picker for that lane. Choose **Current look**, or search for any visualizer or preset and pick it.
-- Drag a visualizer from the list on the left onto a lane. It lands where you drop it, snapped to nearby edges and the playhead (hold `Alt` to place it freely).
+- Drag a visualizer or a favourite from the list on the left onto a lane. It lands where you drop it, snapped to nearby edges and the playhead (hold `Alt` to place it freely).
 - A clip added over another one in the same lane transitions from it. One added in a different lane stacks on it.
 
 ## Arranging clips
@@ -41,7 +41,9 @@ Two clips in the same lane hand over where they overlap. The one that starts lat
 - Or select the incoming clip and use **Comes in with** in the header. That menu is greyed out when the clip doesn't overlap anything in its lane.
 - The transition lasts as long as the overlap. Drag either clip's edge to make it longer or shorter.
 - Clips in different lanes never transition: they stack (see the first section).
-- On lanes above the lowest one playing, transitions play as a crossfade for now; the kind you pick shows where that lane is the base.
+- Every kind works on every lane. On a lane above the lowest one playing, **Dip to black** dips to the lanes below instead, so they keep playing.
+
+A clip can also fade in and out by itself, where it doesn't overlap another clip in its lane. Point at the clip and drag the round handle at its top left or top right corner, or type the seconds in **Edit timing & keys…**. The lowest lane playing fades from and to black; a lane above it fades from and to the lanes below. **Split** leaves the fades on the outer ends.
 
 ## Loop lines
 
@@ -51,8 +53,8 @@ The thin dashed lines inside a clip mark where its look loops round, once per Lo
 
 A clip can change its opacity, scale or palette phase over time.
 
-- Select the clip and press **Edit timing & keys…** to set its start, length and offset, and to add keys. Each key has a time from the clip's start, a value and a curve (Linear, Smooth or Hold) that leads to the next key.
-- Keys show as small diamonds along the bottom of the clip. Click a diamond to open the editor on that key.
+- Select the clip and press **Edit timing & keys…** to set its start, length, offset and fades, and to add keys. Each key has a time from the clip's start, a value and a curve (Linear, Smooth or Hold) that leads to the next key.
+- Keys show as small diamonds along the bottom of the clip. Click a diamond (or `Tab` to it and press `Enter`) to open the editor on that key.
 
 ## Playing and editing
 
@@ -63,7 +65,7 @@ A clip can change its opacity, scale or palette phase over time.
 
 ## Exporting
 
-Play the timeline or move its playhead, then press Export: the timeline is selected for you. You can also choose **Timeline** in the Export dialog yourself. The export covers the whole timeline, black gaps included, with the same stacking, blends and transitions you see when it plays. Loop repeats don't apply to a timeline export.
+Play the timeline or move its playhead, then press Export: the timeline is selected for you. You can also choose **Timeline** in the Export dialog yourself. The export covers the whole timeline, black gaps included, with the same stacking, blends, transitions and fades you see when it plays. Loop repeats don't apply to a timeline export.
 
 ## Keyboard
 

@@ -244,7 +244,10 @@ function editClipTiming(c, focusKey){
   d.innerHTML=`<form><h2>Clip timing</h2>
     <div class="timingFields"><label>Start (s)<input type="number" min="0" step=".01" required value="${c.start}"></label>
     <label>Duration (s)<input type="number" min=".5" step=".01" required value="${tlTime(c.end-c.start)}"></label>
-    <label>Offset (s)<input type="number" min="0" max="3600" step=".01" required value="${c.off}"></label></div>
+    <label>Offset (s)<input type="number" min="0" max="3600" step=".01" required value="${c.off}"></label>
+    <label title="From the lanes below, or black on the lowest lane playing">Fade in (s)<input type="number" min="0" max="3600" step=".01" required value="${c.fadeIn}"></label>
+    <label title="To the lanes below, or black on the lowest lane playing">Fade out (s)<input type="number" min="0" max="3600" step=".01" required value="${c.fadeOut}"></label></div>
+    ${tlEdgeMet(c,'l') || tlEdgeMet(c,'r') ? '<p>Where this clip overlaps another on its lane, their transition plays instead of the fade.</p>' : ''}
     <h3>Active layer keyframes</h3><p>Time in seconds from the clip start. Each curve leads to the next key. Values hold outside the keys.</p>
     <div class="keyRows"></div><button type="button" class="addPoint">+ Key at playhead</button>
     <div class="btns end"><button type="button" class="cancelEdit">Cancel</button><button class="primary">Apply</button></div></form>`;
@@ -267,16 +270,17 @@ function editClipTiming(c, focusKey){
   d.querySelector('.cancelEdit').onclick=()=>d.close();
   form.onsubmit=e=>{
     e.preventDefault();
-    const [start,len,off]=[...form.querySelectorAll('.timingFields input')].map(el=>+el.value);
+    const [start,len,off,fadeIn,fadeOut]=[...form.querySelectorAll('.timingFields input')].map(el=>+el.value);
     if(start+len>TL_LONGEST){ alert('Clip must end within one hour.'); return; }
     c.start=start; c.end=tlTime(start+len); c.off=off;
+    c.fadeIn=tlTime(Math.min(fadeIn,len)); c.fadeOut=tlTime(Math.min(fadeOut,len));
     c.keys=cleanKeys([...rows.children].map(row=>{
       const [key,time,value,ease]=row.children;
       return {key:key.value,t:+time.value+off,v:+value.value,ease:ease.value};
     }));
     tlSort(); saveTl(); tlSeek(tlClamp(tlHead,c.start,c.end-.01)); tlRender(); d.close();
   };
-  d.onclose=()=>d.remove(); document.body.appendChild(d); d.showModal();
+  d.onclose=()=>{ d.remove(); tlDock?.focus({preventScroll:true}); }; document.body.appendChild(d); d.showModal();
 }
 
 // Fixed 10 ms windows keep modulation independent of the encoder frame rate.

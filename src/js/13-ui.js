@@ -740,6 +740,8 @@ function buildPresetList(){
   for(const f of favs){
     const li = document.createElement('li'), on = !!S && S.scene === f.sc && (S.bank|0) === f.i, d = PTHUMBS[f.key] || THUMBS[f.sc];
     li.dataset.fav = f.key;
+    li.draggable = true;   // onto a timeline lane, on this preset
+    li.ondragstart = e => { e.dataTransfer.setData('text/x-gf-vis', f.sc + ':' + f.i); e.dataTransfer.effectAllowed = 'copy'; };
     li.innerHTML = `<span class="thumb"${d ? ` style="background-image:url(${d})"` : ''}></span><span class="nm"><span>${esc(f.name)}</span><small>\u2605 ${esc(SCENES[f.sc].name)}</small></span>`;
     li.title = `${f.name} \u00b7 ${SCENES[f.sc].name} \u00b7 favourite`;
     li.classList.toggle('on', on);

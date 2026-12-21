@@ -167,13 +167,13 @@ async function startExport(){
   if(!glReady()){ setProgress(0, gl ? 'The graphics context is being restored; export again in a moment.' : 'WebGL2 is not available in this browser, so nothing can be exported.'); return; }
   const plan = exportPlan(), fmt = EXP.format;
   if(fmt==='mp4' && !hasWebCodecs) return;
-  const saved = {LAYERS, ACTIVE, S, TL, SEQ, tlPlay, TL_OVER, TL_BLANK, xfade, SOLO, moGain, moFade};
+  const saved = {LAYERS, ACTIVE, S, TL, SEQ, tlPlay, TL_OVER, TL_BLANK, TL_FADE, xfade, SOLO, moGain, moFade};
   const isolated = tlLook(lookOfNow());
   if(plan.timeline){ TL = clone(TL); tlPlay = {cur:null,out:null}; }
   if(plan.sequence) SEQ = clone(SEQ);
   LAYERS = isolated.layers; S = isolated.s; ACTIVE = isolated.active;
   SOLO = null;
-  TL_OVER = []; TL_BLANK = false;
+  TL_OVER = []; TL_BLANK = false; TL_FADE = 1;
   exportJob = {cancel:false, alpha: fmt === 'png'}; recording = exportJob; finishMotionFade();
   cancelXfade();   // sequence and timeline sampling supply their own transitions
   const go = expEl.querySelector('#eGo'), cancel = expEl.querySelector('#eCancel');
@@ -211,7 +211,7 @@ async function startExport(){
   }catch(e){ err = e; }
   grainOverride = null;
   canvas.width = sw; canvas.height = sh; phase = savedPhase;
-  ({LAYERS, ACTIVE, S, TL, SEQ, tlPlay, TL_OVER, TL_BLANK, xfade, SOLO, moGain, moFade} = saved);
+  ({LAYERS, ACTIVE, S, TL, SEQ, tlPlay, TL_OVER, TL_BLANK, TL_FADE, xfade, SOLO, moGain, moFade} = saved);
   const cancelled = exportJob.cancel, lost = !!exportJob.lost;
   exportJob = null; recording = null;
   resize();
