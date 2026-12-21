@@ -691,10 +691,14 @@ vec3 image(vec2 uv){
 }`
 },
 textReveal: {
+  groups:{mode:'Animation',exit:'Animation',timing:'Animation',easing:'Animation',order:'Animation',direction:'Animation',hold:'Animation',stagger:'Animation',dist:'Animation',bounce:'Animation'},
   name:'Letter reveal', kind:'2d', bg:true, text:true, section:'text',
   params:[
     ['tsize','Text size',.2,2,.01,.8],
-    ['mode','Entrance: rise · drop · pop · spin · slide · type',0,5,1,0,I], ['exit','Exit: reverse · onward',0,1,1,1,I],
+    ['mode','Entrance: rise · drop · pop · spin · slide · type · path',0,6,1,0,I], ['exit','Exit: reverse · onward',0,1,1,1,I],
+    ['timing','Timing: letter · word',0,1,1,0,I], ['easing','Easing: ease out · smooth · linear',0,2,1,0,I],
+    ['bend','Path bend',-2,2,.01,0], ['baseline','Baseline offset',-2,2,.01,0],
+    ['direction','Path direction: right · left',0,1,1,0,I],
     ['order','Order: left to right · right to left · centre out · random',0,3,1,0,I],
     ['reveals','Reveals / loop',1,4,1,1,I], ['hold','Hold',0,.9,.01,.4], ['stagger','Stagger',0,.95,.01,.6],
     ['dist','Travel',0,2,.01,.7], ['bounce','Bounce',0,1,.01,.4],
@@ -702,9 +706,19 @@ textReveal: {
     ['colorStep','Colour step per letter',0,1,.005,.08], ['colorShift','Colour (palette pos)',0,1,.005,0], ['glow','Glow',0,2,.01,.3],
   ],
   glsl: `
+uniform vec4 uWordIds[20];
+uniform float uWordCount;
+float rvWord(float k){
+  int i=int(clamp(k,0.,79.));
+  return uWordIds[i/4][i%4];
+}
 // when each letter goes: 0 first, 1 last
 float rvRank(float k){
   float n = max(uCharCount - 1., 1.);
+  if(u_timing > .5 && uWordCount > 0.){
+    k = rvWord(k);
+    n = max(uWordCount - 1., 1.);
+  }
   if(u_order < .5) return k/n;
   if(u_order < 1.5) return 1. - k/n;
   if(u_order < 2.5) return abs(k - n*.5)/max(n*.5, .5);
@@ -716,7 +730,10 @@ float rvState(float k){
   float pin = clamp((t/L - r*st)/span, 0., 1.), pout = clamp(((t - 1. + L)/L - r*st)/span, 0., 1.);
   return pout > 0. ? (u_exit > .5 ? pout : -pout) : pin - 1.;
 }
-float rvEase(float u){ float c = u_bounce*2.6, v = u - 1.; return 1. + (c + 1.)*v*v*v + c*v*v; }   // ease out, overshooting with Bounce
+float rvEase(float u){
+  if(u_easing > 1.5) return u;
+  if(u_easing > .5) return u*u*(3.-2.*u);
+  float c = u_bounce*2.6, v = u - 1.; return 1. + (c + 1.)*v*v*v + c*v*v; }   // ease out, overshooting with Bounce
 vec4 rvChar(float k){ return uChars[int(clamp(k, 0., ${TEXT_CHARS - 1}.))]; }
 void rvLetter(vec2 q, float k, float aa, inout vec3 col){
   if(k < 0. || k > uCharCount - .5) return;
@@ -730,11 +747,13 @@ void rvLetter(vec2 q, float k, float aa, inout vec3 col){
   else if(u_mode < 2.5) sc = sg < 0. ? ue : 1. + m*u_dist*1.5;    // pop: grow from nothing (onward: swell away)
   else if(u_mode < 3.5){ ang = sg*m*3.1416*max(u_dist, .25); sc = ue; }   // spin in
   else if(u_mode < 4.5){ off.x = -sg*u_dist*m; sh = -sg*m*.6; }   // slide in from the right, leaning into the move
-  else { a = step(.5, u); }                                       // type: each letter appears at once
+  else if(u_mode < 5.5){ a = step(.5, u); }   // type: each letter appears at once
+  else off.x = sg*u_dist*m*(u_direction > .5 ? -1. : 1.);
   sc = max(sc, .02);
   vec2 p = q - off - c;
   p.x -= p.y*sh;
   vec2 qk = c + rot(-ang)*p/sc;
+  if(u_mode > 5.5 && uCharCount <= ${TEXT_CHARS}. && abs(p.x) > ch.z*.5+.55) return;
   if(abs(textId(qk) - k) > .5) return;
   float d = textSD(qk)*sc;
   vec3 lc = pal(u_colorShift + k*u_colorStep + uPhase*uPalCycles);
@@ -746,8 +765,18 @@ vec3 image(vec2 uv){
   vec3 col = background(gl_FragCoord.xy/uRes);
   float s = uTextFit*u_tsize, aa = pxEm(u_tsize)*1.2;
   vec2 q = uv/s;
+  // Invert the curved baseline before sampling, including for the cursor.
+  float x = (q.x-uTextOff.x)*2./max(.01,uTextInk.x);
+  q.y -= u_baseline + u_bend*(.5-x*x);
   float idc = textId(q);
-  for(int j=-2; j<=2; j++) rvLetter(q, idc + float(j), aa, col);
+  bool moving = abs(fract(uPhase*u_reveals)-.5) > .5*u_hold;
+  if(moving && (u_mode > 5.5 || (u_timing > .5 && uWordCount > 0.))){
+    // A moving word can travel beyond the five nearest glyphs.
+    for(int i=0; i<80; i++){
+      if(float(i)>=uCharCount) break;
+      rvLetter(q,float(i),aa,col);
+    }
+  } else for(int j=-2; j<=2; j++) rvLetter(q, idc + float(j), aa, col);
   if(u_cursor > .5){
     // the cursor sits after the last letter showing: steady while letters move, blinking when they're still
     float kc = -1., busy = 0.;

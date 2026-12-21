@@ -158,6 +158,17 @@ function getTextField(t){
   while(textCache.size > 24){ const [k, v] = textCache.entries().next().value; gl.deleteTexture(v.tex); textCache.delete(k); }
   return e;
 }
+// Match buildTextField's non-space glyph IDs across all six lines.
+// Pack the editor's 80 characters into 20 vec4 uniforms.
+function revealWords(str){
+  const ids=new Float32Array(80);
+  let count=0, i=0;
+  for(const word of str.split('\n').slice(0,6).join(' ').match(/\S+/gu) || []){
+    for(const ch of word) ids[i++]=count;
+    count++;
+  }
+  return {ids,count};
+}
 function bindText(st, loc){
   const T = getTextField(st.text || TEXT_DEFAULT);
   gl.activeTexture(gl.TEXTURE0);
@@ -169,6 +180,11 @@ function bindText(st, loc){
   if(loc.uCharCount) gl.uniform1f(loc.uCharCount, T.chars);
   if(loc.uChars) gl.uniform4fv(loc.uChars, T.pos);
   const tx = st.text || TEXT_DEFAULT;
+  if(loc.uWordIds){
+    const words=T.words ||= revealWords(+tx.useImage && tx.image ? '' : String(tx.str || ''));
+    gl.uniform4fv(loc.uWordIds,words.ids);
+    gl.uniform1f(loc.uWordCount,words.count);
+  }
   if(loc.uTextOff) gl.uniform2f(loc.uTextOff, +tx.x || 0, +tx.y || 0);
   const ar = viewW()/viewH();
   if(loc.uTextFit) gl.uniform1f(loc.uTextFit, Math.min(.88*ar/(T.ink[0]/2), .62/(T.ink[1]/2)));

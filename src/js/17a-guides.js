@@ -47,6 +47,11 @@ const HOW_TO=[
     'Load a different scene. Select your group under Reusable layers and choose Insert on top or Above selected. Try the Marquee & marks starter for scrolling type.',
     'Each insertion is an independent copy. Undo removes the insertion. Use Save project to keep your groups between sessions.'
   ],'#layerGroups',['#groupName','#groupPick','#saveProject']],
+  ['Animate a title along a curve','kinetic typography letter reveal path poster word timing stagger easing baseline',[
+    'Open Night shift and select Headline in Layers. In Look → Text, enter your title and adjust Letter spacing. Use a line break for a second row on the same curve.',
+    'In Form & motion, adjust Path bend and Baseline offset. Under Animation choose Path for Entrance. Set Timing to Letter or Word and try Smooth easing.',
+    'Increase Hold for more reading time. Pair rightward travel with right to left Order so the farthest letters start first. Compare the opposite settings on Second line.'
+  ],'Text',['Layers','#tStr','Form & motion'],'Night shift'],
   ['Fill moving type with a texture','animated matte mask silhouette alpha luminance',[
     'Open Liquid type. In Layers, select layer 3, then expand Animated matte below the blend menu. The scrolling type on layer 2 reveals the texture on layer 3.',
     'Choose Alpha for transparent shapes or Luminance for bright areas. Try Invert matte and Edge softness. Uncheck the source layer to hide the original artwork while keeping its matte.',

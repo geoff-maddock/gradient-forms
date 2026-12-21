@@ -658,6 +658,15 @@ const SCENE_DEFS = [
       repeater:{mode:'ring',count:9,spread:.32,size:.2,step:40,orbit:-1,spin:-1},
       p:{stamp:4,count:1,layout:0,size:.62,radius:0,jitter:0,pulse:.24,spin:1,weight:.82},pal:['#63ffdc','#529aff']},
     {vis:'registration',label:'Dial marks',...BOTTOM,bg:{mode:2},g:{grain:0},p:{rail:0,target:.086,trace:0,ticks:36,swatches:0},pal:['#ffe0a3','#e8ff94']}]},
+  {name:'Night shift',aspect:.8,layers:[
+    {vis:'lines',label:'Midnight',preset:2,...BOTTOM,g:{loop:8,grain:0},p:{mode:2,spacing:.036,duty:.055,scroll:0},pal:['#0a0921','#221553']},
+    {vis:'kineticStamps',label:'Orbit',...BOTTOM,bg:{mode:2},g:{grain:0},p:{stamp:4,count:16,layout:0,size:.155,radius:.29,orbit:1,spin:-1,jitter:0,pulse:.25,hinge:.4},pal:['#ff3f20','#ff9564']},
+    {vis:'kineticStamps',label:'Iris',...BOTTOM,bg:{mode:2},g:{grain:0},p:{stamp:3,count:1,layout:0,size:.145,radius:0,spin:-1,jitter:0,pulse:.18,hinge:.42,teeth:12},pal:['#ffeccd','#b7ff3a']},
+    ...['NIGHT SHIFT','AFTER HOURS'].map((str,i)=>({
+      vis:'textReveal',label:i?'Second line':'Headline',...BOTTOM,y:i?-.51:.51,bg:{mode:2},g:{grain:0},
+      txt:{str,font:'Anton',track:.04},p:{tsize:.95,mode:6,timing:i,easing:1,bend:i?-1:1,direction:i,order:1-i,hold:.45,stagger:.48,dist:1.6,glow:0,colorStep:0},
+      pal:i?['#b7ff3a','#b7ff3a']:['#ffeccd','#ffeccd']})),
+    {vis:'registration',label:'Frame',...BOTTOM,bg:{mode:2},g:{grain:0},p:{rail:0,target:.04,trace:0,ticks:36,swatches:0},pal:['#ffe0a3','#e8ff94']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -690,7 +699,7 @@ const STARTER_GROUPS = [
   ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
   ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
   ['Type studies', ['Double bill','Subcarrier','Vesper tide']],
-  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press','Relay bloom','Mirror press','Counterform','Sun dial']],
+  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press','Relay bloom','Mirror press','Counterform','Sun dial','Night shift']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],

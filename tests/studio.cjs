@@ -331,6 +331,19 @@ setImmediate(async()=>{
         by('undo').click();
         assert.equal(g.layers[2].repeater.mode,'spiral');
       }
+      loadNamed('Night shift');
+      g.setActiveLayer(3);
+      assert.equal(g.state.p.mode,6);
+      assert.equal(g.state.p.timing,0);
+      w.document.querySelector('[aria-label="Timing"] button[data-k="1"]').click();
+      by('tStr').value='NIGHT SHIFT\nSIDE B';
+      by('tStr').oninput();
+      const poster=g.parseProject(JSON.parse(JSON.stringify(g.projectData()))).current.layers;
+      assert.equal(poster[3].st.text.str,'NIGHT SHIFT\nSIDE B');
+      assert.equal(poster[3].st.text.font,'Anton');
+      assert.equal(poster[3].st.p.timing,1);
+      assert.equal(poster[3].st.p.bend,1);
+      assert.equal(poster[4].st.p.bend,-1);
       loadNamed('Mirror press');
       g.setActiveLayer(2);
       {
