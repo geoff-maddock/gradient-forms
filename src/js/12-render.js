@@ -425,6 +425,7 @@ function tick(now){
   } else showCompiling(false, now);   // exports wait for their own shaders; a lost context has its own notice
   scrub.setAttribute('aria-valuetext',(phase*masterLoop()).toFixed(2)+' seconds');
   scrub.value = phase; updateMotionMeters(phase);
+  document.getElementById('sharedMotion')?.updatePlot?.(phase);
   canvas.classList.toggle('transp', !layered() && isTransparent(S));
   trackFrame(rawDt, now, drew);
   syncLoopControls();

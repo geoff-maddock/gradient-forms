@@ -445,6 +445,43 @@ setImmediate(async()=>{
       assert.equal(g.matteSource(g.layers[1],g.layers),g.layers[2]);
       choose('matteSource','');
       assert.equal(g.layers[1].matte,undefined);
+      loadNamed('Counterform');
+      g.workspace('compose'); g.setActiveLayer(4);
+      {
+        const inner=()=>g.layers.slice(4,7).map(l=>l.track);
+        const offsets=inner().map(t=>t.phase);
+        const original=JSON.stringify(g.layers.slice(1,4));
+        const spin=g.layers[4].st.p.spin;
+        assert.equal(by('trackPlayback').value,'reverse');
+        assert.equal(by('sharedMotion').querySelectorAll('.trackPlot circle').length,3);
+        const plot=by('sharedMotion').querySelector('.trackPlot .selected');
+        assert.equal(plot.querySelector('text').textContent,'5');
+        const start=plot.getAttribute('transform');
+        by('sharedMotion').updatePlot(.25,true);
+        assert.notEqual(plot.getAttribute('transform'),start);
+        for(const path of ['orbit','eight','triangle','clover']){
+          const t={...inner()[0],path,cycles:3};
+          const forward={...t,playback:'forward'};
+          const swing={...t,playback:'swing'};
+          const close=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-10);
+          assert.ok(close(g.trackPose(t,.12),g.trackPose(forward,.88)));
+          assert.ok(close(g.trackPose(swing,.12),g.trackPose(swing,.88)));
+          assert.ok(close(g.trackPose(swing,1/6),g.trackPose(forward,1/6)));
+          for(const mode of [forward,t,swing]) assert.deepEqual(g.trackPose(mode,0),g.trackPose(mode,1));
+        }
+        choose('trackPlayback','swing');
+        assert.ok(inner().every(t=>t.playback==='swing'));
+        assert.deepEqual(inner().map(t=>t.phase),offsets);
+        assert.equal(g.layers[4].st.p.spin,spin);
+        assert.equal(JSON.stringify(g.layers.slice(1,4)),original);
+        assert.equal(g.parseProject(g.projectData()).current.layers[5].track.playback,'swing');
+        by('undo').click();
+        assert.equal(by('trackPlayback').value,'reverse');
+        by('redo').click();
+        assert.equal(by('trackPlayback').value,'swing');
+        choose('trackPlayback','forward');
+        assert.ok(inner().every(t=>t.playback===undefined));
+      }
       loadNamed('Relay bloom');
       g.setActiveLayer(2);
       const blooms=()=>Array.from(g.layers.slice(1,6),l=>l.track);

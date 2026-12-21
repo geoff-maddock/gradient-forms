@@ -12,6 +12,11 @@ const HOW_TO=[
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',
     'Select the new row. Try Screen for bright lines over a dark base, then lower Opacity. Toggle its checkbox to compare. Drag the thumbnail to reorder.'
   ],'Layers',['Layers','#lyAdd','#lyBlend'],'Phase loom'],
+  ['Reverse or swing a motion track','direction counterform path playback pendulum orbit backwards',[
+    'Open Counterform in Compose. Select Ice 1 under Layers and open Shared motion. The numbered dots show travel from each layer’s base position.',
+    'Set Path playback to Forward. The spirals now travel with the orange shapes. Choose Reverse to send them the other way. Their own spin stays the same.',
+    'Try Swing. The spirals move halfway around the orbit and return. Increase Cycles per loop to repeat that movement while the orange track keeps its original speed.'
+  ],'Layers',['Layers','#trackPlayback','#trackPlayback'],'Counterform'],
   ['Stagger layers along a path','relay bloom shared motion orbit figure eight triangle clover sync timing',[
     'Open Relay bloom in Compose and select Mint in Layers. Expand Shared motion.',
     'Choose Clover or Triangle to change the route for all five colors. The frame stays still.',

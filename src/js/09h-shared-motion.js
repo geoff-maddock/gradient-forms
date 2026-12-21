@@ -33,6 +33,7 @@ const TRACK_ICONS=Object.keys(TRACK_PATHS).map(path=>{
 function cleanTrack(input){
   if(!Number.isSafeInteger(input?.id) || input.id<1 || input.id>1000000) return;
   const t={id:input.id};
+  if(input.playback==='reverse' || input.playback==='swing') t.playback=input.playback;
   if(typeof input.path==='string' && Object.hasOwn(TRACK_PATHS,input.path) && input.path!=='orbit') t.path=input.path;
   for(const [k,,lo,hi,step,initial] of [...TRACK_CONTROLS,...MEMBER_CONTROLS]){
     const v=Number.isFinite(input[k]) ? input[k] : initial;
@@ -41,7 +42,11 @@ function cleanTrack(input){
   return t;
 }
 function trackPose(t,ph){
-  const angle=2*Math.PI*((ph%1)*t.cycles+t.phase);
+  // Apply direction to the common clock before adding each member's offset.
+  const cycle=(ph%1)*t.cycles;
+  const travel=t.playback==='reverse' ? -cycle :
+    t.playback==='swing' ? .25*(1-Math.cos(2*Math.PI*cycle)) : cycle;
+  const angle=2*Math.PI*(travel+t.phase);
   const x=Math.sin(angle)*t.depth, y=Math.cos(angle)*t.depth;
   const turn=x*t.roll*Math.PI/180, scale=1+t.zoom*(t.depth+y);
   // Rotation and zoom retain their original rhythm when the path changes.
@@ -72,6 +77,43 @@ function separateTracks(incoming,stack){
     }
     track.id=ids.get(track.id);
   }
+}
+// Plot track displacement only. Layer placement and artwork stay in the main preview.
+function buildTrackPlot(box,members,owner){
+  const plot=document.createElement('div');
+  plot.className='trackPlot';
+  plot.innerHTML=`<svg viewBox="-120 -65 240 130" role="img" aria-label="Shared motion offsets by layer number">
+    <path d="M-115 0H115 M0 -60V60" stroke="currentColor" opacity=".2"/>
+    <polyline fill="none" stroke="currentColor" stroke-width="1.5" opacity=".8"/>
+  </svg>`;
+  const svg=plot.querySelector('svg'), route=svg.querySelector('polyline');
+  const dots=members.map(l=>{
+    const dot=document.createElementNS(svg.namespaceURI,'g');
+    dot.innerHTML='<circle r="9"/><text y="3.5" text-anchor="middle"></text><title></title>';
+    dot.querySelector('text').textContent=LAYERS.indexOf(l)+1;
+    dot.querySelector('title').textContent=layerLabel(l);
+    if(l===owner) dot.classList.add('selected');
+    svg.appendChild(dot);
+    return dot;
+  });
+  svg.appendChild(dots[members.indexOf(owner)]);
+  box.appendChild(plot);
+  let previous,scale;
+  function point(t,ph){
+    const [x,y]=trackPose(t,ph);
+    return (x*scale).toFixed(2)+','+(-y*scale).toFixed(2);
+  }
+  box.updatePlot=(ph,refresh=false)=>{
+    if(!refresh && (ph===previous || !box.open || box.closest('[hidden],details:not([open])'))) return;
+    if(refresh){
+      const t=owner.track, depth=Math.max(.01,...members.map(l=>l.track.depth));
+      scale=Math.min(104/Math.max(.01,Math.abs(t.dx)),50/Math.max(.01,Math.abs(t.dy)))/depth;
+      route.setAttribute('points',Array.from({length:129},(_,i)=>point(t,i/128/t.cycles)).join(' '));
+    }
+    members.forEach((l,i)=>dots[i].setAttribute('transform','translate('+point(l.track,ph)+')'));
+    previous=ph;
+  };
+  box.updatePlot(phase,true);
 }
 function buildSharedMotion(box){
   const owner=trackOwner(LAYERS[ACTIVE],LAYERS);
@@ -124,6 +166,20 @@ function buildSharedMotion(box){
     paths.appendChild(b);
   });
   box.appendChild(paths);
+  const playback=document.createElement('div');
+  playback.className='erow';
+  playback.innerHTML='<label for="trackPlayback">Path playback</label><select id="trackPlayback"><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="swing">Swing</option></select>';
+  const mode=playback.querySelector('select');
+  mode.value=current.playback || 'forward';
+  mode.onchange=()=>commit(()=>{
+    for(const l of LAYERS) if(l.track?.id===current.id){
+      if(mode.value==='forward') delete l.track.playback;
+      else l.track.playback=mode.value;
+    }
+  },'#trackPlayback');
+  box.appendChild(playback);
+  buildTrackPlot(box,members,owner);
+  hint('Numbers show layer offsets. The line traces the selected layer. Swing travels halfway around the path and back.');
   if(members.length>1){
     const timing=document.createElement('div');
     timing.className='btns';
@@ -139,7 +195,7 @@ function buildSharedMotion(box){
       const input=row.querySelector('input[type=range]');
       obj[def[0]]=+input.value;
       row.querySelector('.v').value=fmt(+input.value,def[4]);
-      update(); requestDraw(); saveHashSoon();
+      update(); box.updatePlot(phase,true); requestDraw(); saveHashSoon();
     });
     box.appendChild(row);
   }

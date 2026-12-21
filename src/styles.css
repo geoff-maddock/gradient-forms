@@ -602,6 +602,12 @@ body.live #mouseChip,body.live #mouseCross{display:none}
 .trackPaths button{padding:6px 1px;font-size:11px}
 .trackPaths svg{display:block;width:30px;height:30px;margin:0 auto 4px}
 .trackPaths button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.trackPlot{background:#101217;border:1px solid var(--line);border-radius:6px;color:var(--muted)}
+.trackPlot svg{display:block;width:100%;height:134px}
+.trackPlot circle{fill:#394151;stroke:currentColor}
+.trackPlot text{font:bold 10px system-ui;fill:#fff}
+.trackPlot .selected circle{fill:var(--accent);stroke:#fff}
+.trackPlot .selected text{fill:#101217}
 .trackMember{display:flex;align-items:center;gap:6px;padding:8px 0;cursor:pointer}
 #matteSource{width:100%;margin:6px 0}
 
