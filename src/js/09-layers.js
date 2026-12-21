@@ -597,6 +597,22 @@ const SCENE_DEFS = [
       p:{tsize:.23,rowGap:.29,scroll:1,alt:1,skew:.15,fill:2,lineW:.055,angle:.17,wordGap:.45,wave:.11,waveFreq:1},
       txt:{str:'ECHO · '},pal:[ink,ink]})),
     {vis:'registration',label:'Trim marks',...BOTTOM,g:{grain:0},bg:{mode:2},p:{rail:0,trace:0,target:.09,swatches:0,ticks:20},pal:['#191731','#201038']}]},
+  {name:'Double bill',aspect:.8,layers:[
+    {vis:'textHalftone',label:'Halftone ampersand',...BOTTOM,g:{loop:8,grain:0,palCycles:0},bg:{mode:0,c0:'#fff0cc',c1:'#fff0cc'},
+      txt:{str:'&',font:'Bodoni Moda'},p:{tsize:1.47,layers:2,shape:0,blend:1,cell:.028,waveAmp:.068,waveFreq:4,ripple:.5,misreg:1.1,rot:.42,gain:1.04,colorX:0},pal:['#ff5741','#3431fa','#3431fa']},
+    {vis:'kineticStamps',label:'Orbiting seals',...BOTTOM,bg:{mode:2},g:{grain:0},p:{stamp:3,layout:0,count:3,jitter:.06,pulse:.16,size:.145,radius:.69,orbit:1,spin:-2,teeth:14,cuts:18},pal:['#1521b3','#fe3b1a','#2023a1']},
+    {vis:'textMarquee',label:'Billing strip',...BOTTOM,bg:{mode:0,c0:'#151228',c1:'#151228'},g:{grain:0},mask:3,mSize:.155,mSoft:0,
+      txt:{str:'DOUBLE BILL  /  ',font:'Syne'},p:{tsize:.116,scroll:1,alt:0,fill:0,skew:0,wordGap:.38,rowGap:1},pal:['#ffefbd','#ffefbd']},
+    {vis:'registration',label:'Printer marks',...BOTTOM,bg:{mode:2},g:{grain:0},p:{rail:0,ticks:24,trace:0,target:.06,swatches:3},pal:['#151228','#2524cf','#ff3726']}]},
+  {name:'Subcarrier',aspect:.8,layers:[
+    {vis:'textTopo',label:'Signal contours',...BOTTOM,g:{loop:8,grain:0,palCycles:0},bg:{mode:0,c0:'#09131c',c1:'#09131c'},
+      txt:{str:'SUB\nCARRIER',font:'Barlow Condensed',lineH:.74},p:{tsize:.98,warp:.27,warpScale:1.35,spacing:.084,flow:1,index:4,reach:2,fade:.94,inside:0,lineW:.18,glow:0,fillShift:0},pal:['#dbff38','#3af3ce','#167ba0','#29417b']},
+    {vis:'lissajous',label:'Oscilloscope',blend:2,key:.06,g:{grain:0},p:{size:.69,stretch:1.07,lineW:.008,glow:.16},pal:['#020311','#ff3569','#ff7531']},
+    {vis:'registration',label:'Scope frame',...BOTTOM,bg:{mode:2},g:{grain:0},p:{rail:0,trace:.52,ticks:42,target:.07,swatches:0},pal:['#dbff38','#24eabb','#ff5651']}]},
+  {name:'Vesper tide',aspect:.8,layers:[
+    {vis:'stormGround',label:'Drowned sun',...BOTTOM,g:{loop:8,grain:0},p:{moon:.23,mx:0,my:.48,pool:1.4,curl:1.5},pal:['#090414','#1e0832','#311146','#70254e','#f74735']},
+    {vis:'kineticStamps',label:'Solar crown',...BOTTOM,bg:{mode:2},g:{grain:0},y:.48,p:{stamp:4,layout:0,radius:.335,count:18,jitter:0,pulse:.12,hinge:.26,size:.05,orbit:-1,spin:2,cuts:18},pal:['#ffdf8a','#e95831','#ffdf8a']},
+    {vis:'textDrip',label:'Molten title',y:-.12,...BOTTOM,bg:{mode:2},g:{grain:0},txt:{str:'Vesper',font:'Pirata One'},p:{tsize:.95,len:1.03,chance:.48,width:.038,goo:.032,wobble:.007,gloss:.56,colorY:.55},pal:['#ffe5a5','#ffbd74','#ef4f28','#8f112f']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -628,6 +644,7 @@ const STARTER_GROUPS = [
   ['Ritual armoury', ['The iron oath','Carrion moon','Censer rite','The forked tide','Astral key']],
   ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
   ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
+  ['Type studies', ['Double bill','Subcarrier','Vesper tide']],
   ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
