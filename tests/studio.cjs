@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={routedLayer,cleanRoutes,routeValue,cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -477,6 +477,51 @@ setImmediate(async()=>{
       assert.equal(g.matteSource(g.layers[1],g.layers),g.layers[2]);
       choose('matteSource','');
       assert.equal(g.layers[1].matte,undefined);
+      loadNamed('Counterform');
+      g.setActiveLayer(4);
+      {
+        const layer=()=>g.layers[4], route=k=>layer().routes[k];
+        const add=k=>{by('routeTarget').value=k;by('routeAdd').click();};
+        const rows=()=>by('layerRoutes').querySelectorAll('.layerRoute');
+        add('scale'); add('opacity');
+        rows()[1].querySelector('button').click();
+        const before=JSON.stringify(layer());
+        const low=g.routedLayer(layer(),0,0), high=g.routedLayer(layer(),.5,.5);
+        assert.equal(low.scale,.6);
+        assert.equal(high.scale,1);
+        assert.equal(low.opacity,1);
+        assert.equal(high.opacity,.25);
+        assert.equal(JSON.stringify(layer()),before);
+        const wave={...route('scale'),smooth:.3,cycles:4};
+        assert.equal(g.routeValue(wave,0,0),g.routeValue(wave,1,8));
+        assert.equal(g.parseProject(g.projectData()).current.layers[4].routes.opacity.from,1);
+        assert.equal(g.cleanRoutes({scale:{source:'unknown'}}),undefined);
+        assert.equal(g.cleanRoutes({x:{source:'wave',cycles:0,smooth:9}}).x.smooth,.5);
+        const source=rows()[0].querySelector('select');
+        source.value='pointerX'; source.onchange();
+        g.canvas.dispatchEvent(new w.MouseEvent('pointermove',{clientX:0,clientY:0}));
+        assert.equal(g.routedLayer(layer(),0,1).scale,.6);
+        g.job={};
+        assert.equal(g.routedLayer(layer(),0,1).scale,layer().scale);
+        const bass={source:'aBass',from:0,to:1,smooth:0};
+        assert.equal(g.routeValue(bass,0,1),undefined);
+        g.job={bands:{aBass:.8},routeBands:[{aBass:.8},{aBass:.2}],routeIndex:0};
+        assert.equal(g.routeValue(bass,0,1),.8);
+        assert.ok(g.routeValue({...bass,smooth:.1},0,1)<.8);
+        g.job=null;
+        rows()[0].querySelectorAll('button')[1].click();
+        assert.equal(g.routedLayer(layer(),0,2).scale,layer().scale);
+        rows()[0].querySelectorAll('button')[2].click();
+        assert.equal(route('scale'),undefined);
+        by('undo').click();
+        assert.ok(route('scale').bypass);
+        choose('repeatMode','ring');
+        const project=g.projectData();
+        assert.equal(g.openProject(project),'Project opened.');
+        assert.equal(layer().repeater.mode,'ring');
+        assert.equal(route('opacity').from,1);
+        assert.equal(g.linkObject().L[4].routes.scale.source,'pointerX');
+      }
       loadNamed('Counterform');
       g.workspace('compose'); g.setActiveLayer(4);
       {

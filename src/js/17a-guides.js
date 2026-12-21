@@ -17,6 +17,11 @@ const HOW_TO=[
     'In Layer repeater, try Grid and change Columns. Choose Spiral to reveal Spiral turns. Reduce Copy scale to separate overlapping copies.',
     'Set Array turns per loop to −1 to reverse the arrangement. Copy turns per loop spins each piece separately. Choose Off to return to the original layer.'
   ],'Layers',['Layers','#repeatMode','#layerRepeater'],'Sun dial'],
+  ['Pulse a layer or steer it with the pointer','modulation oscillator audio react bass pointer scale opacity smooth',[
+    'Open Counterform in Compose. Select Ice 1 in Layers and expand Layer modulation.',
+    'Choose Scale and click Add route. The oscillator changes the size once per loop. Try four cycles. Add an Opacity route with four cycles and choose Invert to fade as the spiral grows.',
+    'For live control, change the source to Pointer X and move across the canvas, or start audio and choose Bass. Bypass restores the base value. Clear removes the route.'
+  ],'Layers',['Layers','#routeTarget','#layerRoutes'],'Counterform'],
   ['Reverse or swing a motion track','direction counterform path playback pendulum orbit backwards',[
     'Open Counterform in Compose. Select Ice 1 under Layers and open Shared motion. The numbered dots show travel from each layer’s base position.',
     'Set Path playback to Forward. The spirals now travel with the orange shapes. Choose Reverse to send them the other way. Their own spin stays the same.',
