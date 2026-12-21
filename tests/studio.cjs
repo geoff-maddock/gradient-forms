@@ -412,8 +412,37 @@ setImmediate(async()=>{
       assert.equal(g.matteSource(g.layers[1],g.layers),g.layers[2]);
       choose('matteSource','');
       assert.equal(g.layers[1].matte,undefined);
+      loadNamed('Relay bloom');
+      g.setActiveLayer(2);
+      const blooms=()=>Array.from(g.layers.slice(1,6),l=>l.track);
+      const phases=()=>blooms().map(t=>t.phase);
+      assert.deepEqual(phases(),[0,.2,.4,.6,.8]);
+      assert.equal(by('path-eight').getAttribute('aria-pressed'),'true');
+      const poses=new Set();
+      for(const path of ['orbit','eight','triangle','clover']){
+        by('path-'+path).click();
+        assert.ok(blooms().every(t=>(t.path || 'orbit')===path));
+        const t=blooms()[0];
+        assert.deepEqual(g.trackPose(t,0),g.trackPose(t,1));
+        poses.add(JSON.stringify(g.trackPose(t,.125)));
+        assert.deepEqual(phases(),[0,.2,.4,.6,.8]);
+      }
+      assert.equal(poses.size,4);
+      assert.equal(g.parseProject(g.projectData()).current.layers[2].track.path,'clover');
+      by('trackSync').click();
+      assert.deepEqual(phases(),[0,0,0,0,0]);
+      by('undo').click();
+      assert.deepEqual(phases(),[0,.2,.4,.6,.8]);
+      by('redo').click();
+      by('trackSpread').click();
+      assert.deepEqual(phases(),[0,.2,.4,.6,.8]);
+      assert.ok(!g.layers[0].track && !g.layers[6].track);
       loadNamed('Tidal observatory');
       g.setActiveLayer(3);
+      assert.equal(by('path-orbit').getAttribute('aria-pressed'),'true');
+      by('trackSpread').click();
+      assert.equal(g.layers[0].track.depth,.16);
+      assert.equal(g.layers[3].track.phase,.75);
       const track=g.layers[3].track;
       assert.deepEqual(g.trackPose(track,0),g.trackPose(track,1));
       assert.notDeepEqual(g.trackPose(track,0),g.trackPose(track,.25));

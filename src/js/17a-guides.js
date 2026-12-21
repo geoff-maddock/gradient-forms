@@ -12,6 +12,11 @@ const HOW_TO=[
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',
     'Select the new row. Try Screen for bright lines over a dark base, then lower Opacity. Toggle its checkbox to compare. Drag the thumbnail to reorder.'
   ],'Layers',['Layers','#lyAdd','#lyBlend'],'Phase loom'],
+  ['Stagger layers along a path','relay bloom shared motion orbit figure eight triangle clover sync timing',[
+    'Open Relay bloom in Compose and select Mint in Layers. Expand Shared motion.',
+    'Choose Clover or Triangle to change the route for all five colors. The frame stays still.',
+    'Choose Sync to nest the shapes, then Stagger to send them around the path at equal time intervals. Undo restores your previous phase offsets.'
+  ],'Layers',['Layers','#path-clover','#trackSync'],'Relay bloom'],
   ['Move layers together','shared motion animation parallax track depth',[
     'Open Tidal observatory and select the fourth layer. Expand Shared motion under Layers. Use the checkboxes to add or remove layers from the track.',
     'Change Horizontal travel, Vertical travel, Zoom swing or Rotation for the whole track. Set Cycles per loop to repeat the movement.',
