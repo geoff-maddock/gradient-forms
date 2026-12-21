@@ -103,7 +103,7 @@ function buildSharedMotion(box){
       else delete l.track;
     });
     label.className='trackMember';
-    label.append(cb,' '+(i+1)+'. '+SCENES[l.st.scene].name+(l===owner?' · selected':l.track && !cb.checked?' · track '+l.track.id:''));
+    label.append(cb,' '+(i+1)+'. '+layerLabel(l)+(l===owner?' · selected':l.track && !cb.checked?' · track '+l.track.id:''));
     box.appendChild(label);
     if(cb.checked) for(const def of MEMBER_CONTROLS) control(def,l.track,()=>{});
   });

@@ -71,7 +71,12 @@ const HOW_TO=[
     'Choose Save project for editable work. Use Open project to restore the downloaded JSON, including the layer groups.',
     'Choose PNG for the current frame. For motion, open Export… and choose a format, size and frame rate. Start with a small preview.',
     'Check the downloaded loop at its start and end before rendering a larger version.'
-  ],'#expBtn',['#saveProject','#expBtn','#expBtn']]
+  ],'#expBtn',['#saveProject','#expBtn','#expBtn']],
+  ['Name and duplicate layers','copy clone rename offset ink poster echo press',[
+    'Open Echo press in Compose. Select Vermilion plate in Layers, type Red ink below the stack and press Enter. Clear the field and press Enter to restore the visualizer name.',
+    'Choose Duplicate. Red ink copy appears directly above Red ink and is selected. It shares the motion track, so the two impressions initially line up.',
+    'Change the copy’s palette and horizontal offset to reveal a fourth ink. Toggle the copy off and on to compare it with the original poster.'
+  ],'Layers',['#layerLabel','#layerDuplicate','Layers'],'Echo press']
 ];
 const helpSearch=document.getElementById('helpSearch');
 function focusGuideControl(el){

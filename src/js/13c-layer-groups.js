@@ -53,7 +53,7 @@ function buildLayerGroups(box){
     q('groupDelete').textContent='Delete';
     q('groupDelete').classList.remove('danger');
     status.textContent='';
-    q('groupInfo').textContent=additions.map(l=>SCENES[l.st.scene].name).join(' + ')+' '+groupWarnings(additions,LAYERS);
+    q('groupInfo').textContent=additions.map(l=>layerLabel(l)).join(' + ')+' '+groupWarnings(additions,LAYERS);
   }
   function refresh(index=0){
     pick.replaceChildren();
@@ -85,7 +85,7 @@ function buildLayerGroups(box){
   const checks=LAYERS.map((l,i)=>{
     const label=document.createElement('label'), input=document.createElement('input');
     input.type='checkbox'; input.checked=i===ACTIVE;
-    label.append(input,' '+(i+1)+'. '+SCENES[l.st.scene].name);
+    label.append(input,' '+(i+1)+'. '+layerLabel(l));
     q('groupList').prepend(label);
     return input;
   });
