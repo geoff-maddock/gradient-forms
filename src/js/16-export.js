@@ -323,7 +323,8 @@ function alphaExport(){
   const vis = layered() ? LAYERS.filter(l => l.on) : [{st: S, scale: 1, x: 0, y: 0, opacity: 1}];
   if(!vis.length) return {on: false, text: 'Frames are opaque.'};
   const b = vis[0], tr = isTransparent(b.st), framed = layered() && ((+b.scale || 1) < 1 || +b.x || +b.y || (+b.opacity) < 1 || !!b.matte || !!(b.displace && b.warpEdge===0 && (b.warpX || b.warpY)) || +b.key > 0 || +b.mask > 0);
-  if(tr || framed) return {on: true, text: 'Frames keep their transparency (straight alpha), so they drop onto anything in an editor.'};
+  const cam=LAYERS[0]?.camera;
+  if(tr || framed || (cam && !cam.paused && !(layered()?b:LAYERS[0]).cameraFixed)) return {on: true, text: 'Frames keep their transparency (straight alpha), so they drop onto anything in an editor.'};
   return {on: false, text: layered() ? 'Frames are opaque: for transparency, set the bottom layer\'s Background to Transparent.' : 'Frames are opaque: for transparency, set Background to Transparent.'};
 }
 const canvasPng = () => new Promise((res, rej)=>canvas.toBlob(b => b ? res(b) : rej(new Error('the browser could not encode a PNG frame.')), 'image/png'));

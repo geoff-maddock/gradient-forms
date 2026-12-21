@@ -35,6 +35,9 @@ function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06,
 const BOTTOM = {blend:0, key:0};
 function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; if(l.track) o.track=cleanTrack(l.track);
   if(l.repeater) o.repeater=cleanRepeater(l.repeater);
+  if(l.camera) o.camera=cleanCamera(l.camera);
+  if(Number.isFinite(l.cameraDepth)) o.cameraDepth=Math.min(2,Math.max(0,l.cameraDepth));
+  if(l.cameraFixed===true) o.cameraFixed=true;
   if(l.routes) o.routes=cleanRoutes(l.routes);
   if(o.turn!==undefined) o.turn=Number.isFinite(o.turn)?Math.max(-180,Math.min(180,o.turn)):0;
   for(const k of ['flipX','flipY']) if(o[k]!==undefined) o[k]=o[k]===1?1:0;
@@ -677,6 +680,15 @@ const SCENE_DEFS = [
     {vis:'textMarquee',label:'Headline',...BOTTOM,bg:{mode:2},g:{grain:0},displace:1,warpX:.1,warpY:.05,warpEdge:1,
       txt:{str:'PRESSURE / ',font:'Barlow Condensed'},p:{tsize:.28,rowGap:.2,scroll:1,alt:1,fill:2,skew:0,wordGap:.3,lineW:.045},pal:['#67ffdd','#ff541d','#ffee62']},
     {vis:'registration',label:'Frame',...BOTTOM,bg:{mode:2},g:{grain:0},p:{rail:0,target:.04,trace:0,ticks:36,swatches:0},pal:['#ffe0a3','#e8ff94']}]},
+  {name:'Glass harbour',aspect:1,layers:[
+    {vis:'stormGround',label:'Twilight',...BOTTOM,scale:1.14,cameraDepth:.14,g:{loop:8,grain:0},
+      camera:{panX:.16,panY:.036,zoom:.17,roll:3,focusX:-.18,focusY:.18},
+      p:{moon:0,pool:1.6,focus:.27,curl:-1.24},pal:['#0b0624','#291148','#aa2453','#fa623c','#ffdd96']},
+    {vis:'sunReliquary',label:'Beacon',preset:1,...BOTTOM,cameraDepth:.4,mo:0,bg:{mode:2},g:{grain:0},
+      p:{cy:.36,radius:.30,points:42,length:.17,chains:0,width:.006},pal:['#320c42','#da4326','#ff9d47','#ffec98']},
+    {vis:'drownedKeep',label:'Distant keep',preset:1,...BOTTOM,scale:1.26,cameraDepth:.8,g:{grain:0},p:{gate:.08,shore:-.32,height:.52,flock:13,water:1}},
+    {vis:'charnelBank',label:'Near shore',preset:1,...BOTTOM,scale:1.5,cameraDepth:1.65,g:{grain:0},p:{gap:.31,travel:.04,floorY:-1.14,rise:1.72}},
+    {vis:'registration',label:'Viewfinder',...BOTTOM,cameraFixed:true,g:{grain:0},bg:{mode:2},p:{rail:0,target:.042,trace:0,ticks:32,swatches:0},pal:['#ffe8a4','#ffc788']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -709,7 +721,7 @@ const STARTER_GROUPS = [
   ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
   ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
   ['Type studies', ['Double bill','Subcarrier','Vesper tide']],
-  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press','Relay bloom','Mirror press','Counterform','Sun dial','Night shift','Pressure type']],
+  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory','Liquid type','Night vessel','Echo press','Relay bloom','Mirror press','Counterform','Sun dial','Night shift','Pressure type','Glass harbour']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
@@ -855,6 +867,7 @@ function setLayers(list, active){
   for(const l of list) for(const key of ['matte','displace']){
     if(l[key] && !matteSource(l,list,key)) delete l[key];
   }
+  placeCamera(list,list.find(l=>l.camera)?.camera);
   LAYERS = list; ACTIVE = Math.max(0, Math.min(list.length - 1, active));
   if(SOLO && !list.includes(SOLO)) SOLO = null;
   for(const l of LAYERS){ l.st.aspect = aspect; l.st.res = res; }
@@ -935,7 +948,9 @@ function applyPanels(k, gap){
 }
 function removeLayer(i){
   if(LAYERS.length < 2) return;
+  const camera=LAYERS[0].camera;
   LAYERS.splice(i, 1);
+  placeCamera(LAYERS,camera);
   Object.assign(LAYERS[0], i === 0 ? BOTTOM : {});
   setLayers(LAYERS, ACTIVE > i || ACTIVE >= LAYERS.length ? ACTIVE - 1 : ACTIVE);
 }
@@ -1000,6 +1015,7 @@ uniform vec4 uOrientation; // inverse local rotation and reflection, column majo
 uniform vec2 uPivot;
 uniform vec4 uCopies[24]; // offset in short-edge units, inverse rotation and scale
 uniform int uCount, uMirror;
+uniform vec4 uCamera;
 uniform vec4 uTrack; // translation and inverse rotation / scale
 uniform int uBlend, uFirst;
 uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr, uGrain, uTime, uAlpha;   // uAlpha: carry the stack's transparency (PNG-sequence export)
@@ -1039,6 +1055,9 @@ void main(){
     if(uWarpEdge==2) uv=fract(uv);
     if(uWarpEdge==0 && (any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.))))) inFrame=0.;
     local=uv-.5;
+  }
+  if(any(notEqual(uCamera,vec4(0.,0.,1.,0.)))){
+    local=mat2(uCamera.z,-uCamera.w,uCamera.w,uCamera.z)*(local*uRes)/uRes+uCamera.xy;
   }
   if(any(notEqual(uTrack,vec4(0.,0.,1.,0.)))){
     vec2 p=(local-uTrack.xy*.5)*uRes;
@@ -1120,7 +1139,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uCoverage','uField','uWarp','uWarpEdge','uChannel','uCapture','uFeather','uRes','uOff','uTrack','uOrientation','uPivot','uCopies','uCount','uMirror','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uCoverage','uField','uWarp','uWarpEdge','uChannel','uCapture','uFeather','uRes','uOff','uCamera','uTrack','uOrientation','uPivot','uCopies','uCount','uMirror','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 /* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
@@ -1176,6 +1195,7 @@ function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, cover
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, baseTex || layerFBs[0].tex);
   gl.uniform1i(loc.uLayer, 1); gl.uniform1i(loc.uBase, 2);
   gl.uniform2f(loc.uRes, w, h);
+  gl.uniform4f(loc.uCamera,...cameraPose(LAYERS[0]?.camera,pivot,ph,w,h));
   if(track) gl.uniform4f(loc.uTrack,...trackPose(track,ph));
   else gl.uniform4f(loc.uTrack,0,0,1,0);
   gl.uniform4f(loc.uOrientation,...layerOrientation(pivot));
@@ -1280,7 +1300,7 @@ function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
     const layer=LAYERS[0];
-    if(!layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+    if(!layer?.camera && !layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
@@ -1504,6 +1524,7 @@ function buildLayersSection(){
     <details class="sub" id="orientation"><summary>Rotate &amp; flip</summary></details>
     <details class="sub" id="layerRepeater"></details>
     <details class="sub" id="layerRoutes"></details>
+    <details class="sub" id="sceneCamera"></details>
     <details class="sub" id="sharedMotion"></details>
     <details class="sub" id="layerGroups"></details>
     <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
@@ -1535,6 +1556,7 @@ function buildLayersSection(){
   }
   buildRepeater(sec.querySelector('#layerRepeater'),pivot);
   buildLayerRoutes(sec.querySelector('#layerRoutes'),selected);
+  buildCamera(sec.querySelector('#sceneCamera'),pivot);
   buildSharedMotion(sec.querySelector('#sharedMotion'));
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;

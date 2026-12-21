@@ -66,6 +66,7 @@ function buildLayerGroups(box){
   function insert(at){
     flushPendingSave();
     const list=LAYERS.slice();
+    placeCamera(additions,null);
     separateTracks(additions,list);
     remapMattes(additions,list);
     list.splice(at,0,...additions);

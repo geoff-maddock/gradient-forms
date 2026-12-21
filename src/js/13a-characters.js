@@ -25,6 +25,7 @@ function behindFigure(layer,front){
   }
 }
 function figureCommit(list, selected){
+  placeCamera(list,LAYERS[0]?.camera);
   CUR_SCENE=-1;
   setLayers(list, Math.max(0,list.indexOf(selected)));
   requestDraw();
