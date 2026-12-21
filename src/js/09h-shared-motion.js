@@ -11,9 +11,29 @@ const MEMBER_CONTROLS=[
   ['depth','Strength',0,2,.01,1],
   ['phase','Phase offset',0,1,.01,0]
 ];
+const TRACK_PATHS={orbit:'Orbit',eight:'Figure 8',triangle:'Triangle',clover:'Clover'};
+function trackPoint(path,a){
+  const x=Math.sin(a), y=Math.cos(a);
+  if(path==='eight') return [x,Math.sin(2*a)];
+  if(path==='triangle') return [(x-.25*Math.sin(2*a))/1.25,(y+.25*Math.cos(2*a))/1.25];
+  if(path==='clover'){
+    const radius=.62+.38*Math.cos(4*a);
+    return [x*radius,y*radius];
+  }
+  return [x,y];
+}
+// Draw the controls from the same normalized paths used by the compositor.
+const TRACK_ICONS=Object.keys(TRACK_PATHS).map(path=>{
+  const points=Array.from({length:64},(_,i)=>{
+    const [x,y]=trackPoint(path,2*Math.PI*i/64);
+    return Math.round(x*20)+','+Math.round(-y*20);
+  });
+  return '<svg viewBox="-23 -23 46 46" aria-hidden="true"><polygon fill="none" stroke="currentColor" stroke-width="2.5" points="'+points.join(' ')+'"/></svg>';
+});
 function cleanTrack(input){
   if(!Number.isSafeInteger(input?.id) || input.id<1 || input.id>1000000) return;
   const t={id:input.id};
+  if(typeof input.path==='string' && Object.hasOwn(TRACK_PATHS,input.path) && input.path!=='orbit') t.path=input.path;
   for(const [k,,lo,hi,step,initial] of [...TRACK_CONTROLS,...MEMBER_CONTROLS]){
     const v=Number.isFinite(input[k]) ? input[k] : initial;
     t[k]=Math.min(hi,Math.max(lo,step===1 ? Math.round(v) : v));
@@ -24,7 +44,10 @@ function trackPose(t,ph){
   const angle=2*Math.PI*((ph%1)*t.cycles+t.phase);
   const x=Math.sin(angle)*t.depth, y=Math.cos(angle)*t.depth;
   const turn=x*t.roll*Math.PI/180, scale=1+t.zoom*(t.depth+y);
-  return [x*t.dx,y*t.dy,Math.cos(turn)/scale,Math.sin(turn)/scale];
+  // Rotation and zoom retain their original rhythm when the path changes.
+  if(!t.path) return [x*t.dx,y*t.dy,Math.cos(turn)/scale,Math.sin(turn)/scale];
+  const [px,py]=trackPoint(t.path,angle);
+  return [px*t.depth*t.dx,py*t.depth*t.dy,Math.cos(turn)/scale,Math.sin(turn)/scale];
 }
 function trackOwner(layer,stack){
   if(layer.st.scene==='thornWings'){
@@ -61,12 +84,12 @@ function buildSharedMotion(box){
   for(const id of tracks.keys()) pick.add(new Option('Track '+id,String(id)));
   pick.add(new Option('+ New motion track','new'));
   pick.value=current ? String(current.id) : '';
-  function commit(update){
+  function commit(update,focus='select'){
     flushPendingSave(); cancelMorph(); update();
     buildPanel(); requestDraw(); saveHash();
     const next=document.getElementById('sharedMotion');
     next.open=true;
-    next.querySelector('select').focus({preventScroll:true});
+    next.querySelector(focus).focus({preventScroll:true});
   }
   pick.onchange=()=>commit(()=>{
     if(!pick.value) delete owner.track;
@@ -80,6 +103,36 @@ function buildSharedMotion(box){
   if(!current){
     hint('Create a track or join one to move layers together over the main loop.');
     return;
+  }
+  const members=LAYERS.filter(l=>l.track?.id===current.id && trackOwner(l,LAYERS)===l);
+  const paths=document.createElement('div');
+  paths.className='trackPaths';
+  paths.setAttribute('role','group');
+  paths.setAttribute('aria-label','Motion path');
+  Object.entries(TRACK_PATHS).forEach(([path,title],i)=>{
+    const b=document.createElement('button');
+    b.id='path-'+path;
+    b.setAttribute('aria-pressed',String(path===(current.path || 'orbit')));
+    b.innerHTML=TRACK_ICONS[i];
+    b.append(title);
+    b.onclick=()=>commit(()=>{
+      for(const l of LAYERS) if(l.track?.id===current.id){
+        if(path==='orbit') delete l.track.path;
+        else l.track.path=path;
+      }
+    },'#'+b.id);
+    paths.appendChild(b);
+  });
+  box.appendChild(paths);
+  if(members.length>1){
+    const timing=document.createElement('div');
+    timing.className='btns';
+    timing.innerHTML='<button id="trackSpread">Stagger</button><button id="trackSync">Sync</button>';
+    for(const b of timing.children) b.onclick=()=>commit(()=>{
+      members.forEach((l,i)=>{ l.track.phase=b.id==='trackSpread' ? i/members.length : 0; });
+    },'#'+b.id);
+    box.appendChild(timing);
+    hint('Stagger spaces layers evenly through one cycle, starting at the bottom. Sync resets their phase offsets to zero.');
   }
   function control(def,obj,update){
     const row=sliderRow(def,obj,()=>{

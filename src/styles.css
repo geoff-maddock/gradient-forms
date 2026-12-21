@@ -598,6 +598,10 @@ body.live #mouseChip,body.live #mouseCross{display:none}
 #help .helpTopics p{margin:0 4px 8px}
 #help .hgrid{grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr))}
 #trackSelect{width:100%;margin:8px 0}
+.trackPaths{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.trackPaths button{padding:6px 1px;font-size:11px}
+.trackPaths svg{display:block;width:30px;height:30px;margin:0 auto 4px}
+.trackPaths button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .trackMember{display:flex;align-items:center;gap:6px;padding:8px 0;cursor:pointer}
 #matteSource{width:100%;margin:6px 0}
 
