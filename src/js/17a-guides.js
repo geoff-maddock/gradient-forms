@@ -12,6 +12,11 @@ const HOW_TO=[
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',
     'Select the new row. Try Screen for bright lines over a dark base, then lower Opacity. Toggle its checkbox to compare. Drag the thumbnail to reorder.'
   ],'Layers',['Layers','#lyAdd','#lyBlend'],'Phase loom'],
+  ['Repeat one layer in a pattern','array clones copies grid spiral ring mirror sun dial',[
+    'Open Sun dial in Compose. Select Outer teeth in Layers. One stamp makes the whole orange ring.',
+    'In Layer repeater, try Grid and change Columns. Choose Spiral to reveal Spiral turns. Reduce Copy scale to separate overlapping copies.',
+    'Set Array turns per loop to −1 to reverse the arrangement. Copy turns per loop spins each piece separately. Choose Off to return to the original layer.'
+  ],'Layers',['Layers','#repeatMode','#layerRepeater'],'Sun dial'],
   ['Reverse or swing a motion track','direction counterform path playback pendulum orbit backwards',[
     'Open Counterform in Compose. Select Ice 1 under Layers and open Shared motion. The numbered dots show travel from each layer’s base position.',
     'Set Path playback to Forward. The spirals now travel with the orange shapes. Choose Reverse to send them the other way. Their own spin stays the same.',
