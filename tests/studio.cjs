@@ -65,6 +65,41 @@ setImmediate(async()=>{
       assert.ok(!by('help').hidden);
       searchHelp('reusable layers')[0].querySelector('button').click();
       assert.ok(by('layerGroups').open);
+      function follow(term){
+        by('studioHelp').click();
+        searchHelp(term)[0].querySelector('.followGuide').click();
+        assert.equal(by('walkthrough').hidden,false);
+        assert.equal(by('help').hidden,true);
+        assert.equal(by('walkCount').textContent,'1 / 3');
+      }
+      follow('loop length');
+      by('walkShow').click();
+      assert.equal(w.document.activeElement,by('loopSeconds'));
+      by('walkNext').click();
+      by('walkShow').click();
+      assert.ok(by('tempo').open);
+      assert.equal(w.document.activeElement,by('bpm'));
+      by('tempo').open=false;
+      by('walkFold').click();
+      assert.ok(by('walkBody').hidden);
+      by('walkFold').click();
+      assert.equal(by('walkCount').textContent,'2 / 3');
+      by('walkBack').click();
+      assert.ok(by('walkBack').disabled);
+      by('walkClose').click();
+      assert.equal(w.document.activeElement,by('studioHelp'));
+      follow('animated poster');
+      by('walkExample').click();
+      assert.equal(w.document.activeElement.textContent,'Phase loom');
+      assert.ok(w.document.activeElement.classList.contains('guideFocus'));
+      assert.equal(JSON.stringify(g.projectData()),before);
+      by('walkNext').click();
+      assert.ok(by('walkExample').hidden);
+      by('walkNext').click();
+      assert.equal(by('walkNext').textContent,'Done');
+      by('walkNext').click();
+      assert.ok(by('walkthrough').hidden);
+
       assert.equal(JSON.stringify(g.projectData()),before);
     }
     for(const mode of ['compose','perform','explore']) g.workspace(mode);
@@ -187,6 +222,17 @@ setImmediate(async()=>{
       assert.equal(g.layers[0].st.g.loop,480/127);
       by('bpm').value='120';
       loadNamed('Soft circuit');
+      by('studioHelp').click();
+      const posterGuide=[...by('help').querySelectorAll('.howTo')].find(d=>d.textContent.includes('Make an animated poster'));
+      posterGuide.querySelector('.followGuide').click();
+      by('walkNext').click();
+      g.setActiveLayer(2);
+      by('walkShow').click();
+      assert.equal(w.document.activeElement.parentElement.dataset.title,'Text');
+      assert.equal(by('walkCount').textContent,'2 / 3');
+      by('walkClose').click();
+      g.setActiveLayer(3);
+      g.workspace('compose');
       const groupChecks=()=>[...by('groupList').querySelectorAll('input')];
       groupChecks()[1].checked=true;
       const marquee=g.layers[2];

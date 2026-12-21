@@ -8,7 +8,7 @@ Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane moti
 
 ## Help and reusable layers
 
-Choose **Help** next to the workspace selector or press **?** outside a text field. Start with the studio overview or search for a task such as “loop length”, “animated poster” or “split screen”. Guide buttons take you to the controls. Escape closes help. **Guides** on the toolbar toggles framing marks.
+Choose **Help** next to the workspace selector or press **?** outside a text field. Start with the studio overview or search for a task such as “loop length”, “animated poster” or “split screen”. Choose **Follow along** to keep one step visible while editing. **Show control** locates the setting for that step. **Find** highlights an example scene, leaving your current work in place until you select it. Click the walkthrough title to collapse it. Instructions stay out of Live and exports. Escape closes help. **Guides** on the toolbar toggles framing marks.
 
 In **Compose → Layers → Reusable layers**, try **Marquee & marks**, **Pigment & embers** or **Winged pilgrim**. Choose **Insert on top** or **Above selected**. Undo removes the whole insertion.
 
@@ -16,7 +16,7 @@ To keep your own combination, expand **Save layers as a group**, check the rows,
 
 Use **Save project** to carry groups between sessions. Opening a project replaces the current group library. Deleting a group leaves inserted copies intact.
 
-To contribute a how-to, add a title, search terms, ordered steps and an optional section title or control ID to HOW_TO in src/js/17a-guides.js. Use the exact visible control names and verify the destination in Compose.
+To contribute a how-to, add a title, search terms, ordered steps and an optional section title or control ID to HOW_TO in src/js/17a-guides.js. Optionally append an array of per-step destinations and a starter scene name. Use the exact visible control names and verify the destination in Compose.
 
 ## Layer studies
 
