@@ -46,6 +46,8 @@ Try a four-cycle oscillator on Scale and an inverted four-cycle oscillator on Op
 
 ## Layer studies
 
+Open **Night shift** for a kinetic poster. The headline enters letter by letter and the lower line moves word by word. Select either layer, edit **Text → Letter spacing**, then open **Form & motion** in Letter reveal. Adjust **Path bend** and **Baseline offset** to shape the title. Under **Animation**, choose **Path** for Entrance, set the direction and stagger, and leave enough **Hold** to read the whole title. Bounce applies to Ease out.
+
 In **Pressure type**, select **Headline** and open **Layers → Displacement map**. The hidden **Current** layer bends only the scrolling text. Check **Preview field** to see its brightness, then uncheck it and try negative Horizontal or Vertical values to reverse the bend. Clip leaves gaps at the edges, Mirror reflects the image and Wrap brings it back from the opposite edge. Set both strengths to zero to bypass the map.
 
 Try **Echo press**, an eight-second 4∶5 poster. The cyan and vermilion type drift around a fixed black impression. Select a plate, change its name under the stack and press Enter. Clear the field and press Enter to restore the visualizer name. **Duplicate** puts an editable copy above the selection. Copies keep shared motion and matte inputs. Existing layers continue to use the original matte source.

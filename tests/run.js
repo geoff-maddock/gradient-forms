@@ -7576,6 +7576,8 @@ section('text forms (#232)');
   const c3 = {Math}; vm.createContext(c3);
   vm.runInContext(`const fract = x => x - Math.floor(x), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), max = Math.max, abs = Math.abs, uSeed = 0;
     function hash11(p){ p = fract(p*.1031 + uSeed*.0137); p *= p + 33.33; p *= p + p; return fract(p); }
+    var u_timing = 0, u_easing = 0, uWordCount = 0;
+    const rvWord = k => wordIds[k];
     var uPhase = 0, u_reveals = 1, u_hold = .4, u_stagger = .6, u_exit = 1, u_order = 0, uCharCount = 5, u_bounce = .4;
     ${js}
     globalThis.at = (o, ph) => { Object.assign(globalThis, o); uPhase = ph; return Array.from({length: uCharCount}, (_, k) => rvState(k)); };
@@ -7595,6 +7597,16 @@ section('text forms (#232)');
   ok(new Set(rnd.map(g => g.toFixed(3))).size > 3 && !mono(rnd), 'random order brings letters in at different times, not left to right or right to left');
   ok(c3.at(o, .9).some(g => g > 0) && c3.at(Object.assign({}, o, {u_exit: 0}), .9).every(g => g <= 0), 'exit onward carries on, exit reverse plays the entrance backwards');
   ok(Math.abs(c3.ease(.4, 0)) < 1e-9 && Math.abs(c3.ease(.4, 1) - 1) < 1e-9 && Math.max(...Array.from({length: 99}, (_, i) => c3.ease(.8, (i + 1)/100))) > 1.05 && Math.max(...Array.from({length: 99}, (_, i) => c3.ease(0, (i + 1)/100))) <= 1, 'the ease lands exactly, overshooting only with Bounce');
+  const words = vm.runInNewContext(fnSource('revealWords') + 'revealWords')('  UP   TO\nYOU!');
+  ok(words.count===3 && words.ids.slice(0,8).join() === '0,0,1,1,2,2,2,2', 'spaces and line breaks split words without consuming glyph IDs');
+  const byWord = {...o,u_timing:1,uCharCount:8,uWordCount:words.count,wordIds:words.ids};
+  const wave = c3.at(byWord,.105);
+  ok(wave[0]===wave[1] && wave[0]>wave[2] && wave[2]===wave[3] && wave[3]>wave[4] && wave[4]===wave[7], 'word timing moves each group together');
+  ok(c3.at({...byWord,u_order:1},.105)[7]===wave[0] && c3.at(byWord,.5).every(x=>x===0), 'word timing supports reverse order and a readable hold');
+  c3.u_easing=1;
+  ok(c3.ease(1,.25)===.15625, 'smooth easing uses a smoothstep curve');
+  c3.u_easing=2;
+  ok(c3.ease(1,.25)===.25, 'linear easing ignores bounce');
   ok(/for\(int j=-2; j<=2; j\+\+\) rvLetter\(q, idc \+ float\(j\), aa, col\);/.test(rv) && /if\(abs\(textId\(qk\) - k\) > \.5\) return;/.test(rv), 'each pixel tries its letter and two either side, each cut to its own letter');
   ok(/vec4 rvChar\(float k\)\{ return uChars\[int\(clamp\(k, 0\., 47\.\)\)\]; \}/.test(rv) && /vec2 qk = c \+ rot\(-ang\)\*p\/sc;/.test(rv) && /float d = textSD\(qk\)\*sc;/.test(rv), 'letters pop and spin about their own centres');
   ok(/float on = busy > \.5 \? 1\. : step\(\.5, fract\(fract\(uPhase\*u_reveals\)\*6\.\)\);/.test(rv), 'the cursor blinks only while no letter is moving');
