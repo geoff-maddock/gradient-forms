@@ -72,6 +72,11 @@ const HOW_TO=[
     'Choose PNG for the current frame. For motion, open Export… and choose a format, size and frame rate. Start with a small preview.',
     'Check the downloaded loop at its start and end before rendering a larger version.'
   ],'#expBtn',['#saveProject','#expBtn','#expBtn']],
+  ['Save a four-format proof sheet','contact sheet compare crop aspect ratios flyer margins PNG',[
+    'Pause on the frame you want to compare. Open Studio tools and scroll to Frame proofs.',
+    'Choose Preview four formats. Check the flyer margins and click a proof to use that shape. Previewing restarts feedback trails.',
+    'Choose Save sheet PNG to download the displayed stills together. If you changed your design, preview again before saving.'
+  ],'#studioTools',['#studioTools','#previewProofs','#saveProofs']],
   ['Make a two-act poster','double bill lineup marquee type studies flyer ampersand',[
     'Open Double bill in Compose. Select Billing strip under Layers, then switch to Look.',
     'Under Text → Words, replace DOUBLE BILL with two names separated by a slash. Add a slash at the end so the last name stays separate when the line repeats.',

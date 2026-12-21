@@ -309,10 +309,13 @@ function variationRng(seed){
   let state=seed>>>0;
   return ()=>{ state=(Math.imul(1664525,state)+1013904223)>>>0; return state/4294967296; };
 }
+// Keep the last complete set until its replacement is ready. A failed
+// shader or canvas allocation must not leave a partial sheet to download.
 function proofFrames(container){
   if(!glReady() || recording || overviewOn){ alertBox('Open a single WebGL preview before proofing.'); return; }
   const w=canvas.width,h=canvas.height,box=flyerBoxes, saved=LAYERS.map(l=>l.st.aspect);
-  container.replaceChildren();
+  const items=document.createDocumentFragment(), frames=[], filename=fileBase()+'-proofs.png';
+  const now=performance.now()/1000;
   try{
     const ids=scenesInUse().concat(xfScenes(),tlOverScenes());
     finishProgramsNow(ids);
@@ -321,21 +324,45 @@ function proofFrames(container){
       const ar=+option.value;
       for(const layer of LAYERS) layer.st.aspect=ar;
       canvas.width=Math.round(420*Math.min(1,ar)); canvas.height=Math.round(420/Math.max(1,ar));
-      draw(phase,performance.now()/1000);
+      draw(phase,now);
       const still=document.createElement('canvas');
       still.width=canvas.width; still.height=canvas.height;
       still.getContext('2d').drawImage(canvas,0,0);
       const item=document.createElement('button');
       const nearEdge=flyerActive() && flyerBoxes.some(b=>b.x<.05*canvas.width || b.y<.05*canvas.height || b.x+b.w>.95*canvas.width || b.y+b.h>.95*canvas.height);
-      item.append(still,option.textContent+(nearEdge?' · check margins':''));
+      const label=option.textContent+(nearEdge?' · check margins':'');
+      frames.push({still,label,nearEdge});
+      item.append(still,label);
       if(nearEdge) item.className='nearEdge';
       item.onclick=()=>{ aspectSel.value=option.value; aspectSel.onchange(); };
-      container.appendChild(item);
+      items.appendChild(item);
     }
+    container.replaceChildren(items);
+    return {frames,filename};
   }finally{
     LAYERS.forEach((l,i)=>l.st.aspect=saved[i]);
     canvas.width=w; canvas.height=h; flyerBoxes=box; flyerKey=''; requestDraw();
   }
+}
+function proofSheet(frames){
+  const sheet=document.createElement('canvas');
+  const gap=20, cell=460, row=500;
+  sheet.width=2*cell+3*gap;
+  sheet.height=Math.ceil(frames.length/2)*(row+gap)+gap;
+  const ctx=sheet.getContext('2d');
+  ctx.fillStyle='#101217';
+  ctx.fillRect(0,0,sheet.width,sheet.height);
+  ctx.textAlign='center';
+  ctx.font='bold 20px system-ui, sans-serif';
+  frames.forEach(({still,label,nearEdge},i)=>{
+    const x=gap+(i%2)*(cell+gap), y=gap+Math.floor(i/2)*(row+gap);
+    ctx.fillStyle='#20232b';
+    ctx.fillRect(x,y,cell,row);
+    ctx.drawImage(still,x+(cell-still.width)/2,y+(cell-still.height)/2);
+    ctx.fillStyle=nearEdge?'#ffbf79':'#f3f5fa';
+    ctx.fillText(label,x+cell/2,y+478);
+  });
+  return sheet;
 }
 studioEl('studioTools').onclick=()=>{
   const old=studioEl('studioDrawer');
@@ -355,7 +382,9 @@ studioEl('studioTools').onclick=()=>{
     <h2>Variations</h2><p>Four takes on the current layer using the same locks.</p>
     <label>Seed <input type="number" step="1" value="412" class="seed"></label>
     <div class="btns takes"></div>
-    <h2>Frame proofs</h2><button class="proof">Preview four formats</button>
+    <h2>Frame proofs</h2><button class="proof" id="previewProofs">Preview four formats</button>
+    <button id="saveProofs" disabled>Save sheet PNG</button>
+    <div class="hint" role="status" id="proofStatus"></div>
     <p>Click a proof to apply its format. Rendering proofs restarts trails.</p><div class="proofs"></div>`;
   document.body.appendChild(drawer);
   const q=s=>drawer.querySelector(s);
@@ -391,7 +420,35 @@ studioEl('studioTools').onclick=()=>{
     };
     q('.takes').appendChild(button);
   }
-  q('.proof').onclick=()=>proofFrames(q('.proofs'));
+  const preview=q('#previewProofs'), save=q('#saveProofs'), status=q('#proofStatus');
+  let proofs;
+  preview.onclick=()=>{
+    try{
+      const next=proofFrames(q('.proofs'));
+      if(!next) return;
+      proofs=next;
+      save.disabled=false;
+      status.textContent='Save the displayed proofs. Preview again after edits.';
+    }catch(e){
+      status.textContent='Preview failed. '+(proofs?'Previous proofs kept. ':'')+e.message;
+    }
+  };
+  save.onclick=async()=>{
+    if(!proofs || save.disabled) return;
+    preview.disabled=save.disabled=true;
+    status.textContent='Preparing sheet…';
+    try{
+      const sheet=proofSheet(proofs.frames);
+      const blob=await new Promise(resolve=>sheet.toBlob(resolve,'image/png'));
+      if(!blob) throw new Error('PNG encoding failed.');
+      const result=await saveFile(proofs.filename,blob);
+      status.textContent=result==='saved'?'Download requested.':result==='declined'?'Save cancelled.':'Could not save the sheet.';
+    }catch(e){
+      status.textContent='Could not save the sheet. '+e.message;
+    }finally{
+      preview.disabled=save.disabled=false;
+    }
+  };
 };
 
 // One opt-in local checkpoint. Keep the last good copy if storage is full.
