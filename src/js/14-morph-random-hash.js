@@ -169,7 +169,7 @@ function expandLook(o){
   return sanitizeState(st);
 }
 function linkObject(){
-  if(!layered()) return compactLook(S);
+  if(!layered() && !LAYERS[0]?.track) return compactLook(S);
   return {a: ACTIVE, L: LAYERS.map(l=>Object.assign(diffFields(layerProps(l), LAYER_DEFAULTS) || {}, {st: compactLook(l.st)}))};
 }
 const b64url = bytes => { let s = ''; for(const c of bytes) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };

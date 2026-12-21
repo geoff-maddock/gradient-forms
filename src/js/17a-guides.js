@@ -11,6 +11,11 @@ const HOW_TO=[
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',
     'Select the new row. Try Screen for bright lines over a dark base, then lower Opacity. Toggle its checkbox to compare. Drag the thumbnail to reorder.'
   ],'Layers'],
+  ['Move layers together','shared motion animation parallax track depth',[
+    'Open Tidal observatory and select the fourth layer. Expand Shared motion under Layers. Use the checkboxes to add or remove layers from the track.',
+    'Change Horizontal travel, Vertical travel, Zoom swing or Rotation for the whole track. Set Cycles per loop to repeat the movement.',
+    'Set a low Strength for distant layers and a higher one for foreground shapes. Change Phase offset to stagger the motion. For a separate movement, select a layer and choose + New motion track.'
+  ],'#sharedMotion'],
   ['Reuse layers in another scene','groups save copy paste import marquee typography',[
     'In Layers → Reusable layers, expand Save layers as a group. Check the layers you want, give the group a name and choose Save group.',
     'Load a different scene. Select your group under Reusable layers and choose Insert on top or Above selected. Try the Marquee & marks starter for scrolling type.',
@@ -67,7 +72,7 @@ function guideDestination(target){
   setHelp(false);
   if(liveOn) setLive(false);
   if(overviewOn) setOverview(false);
-  if(['Layers','Character builder','#layerGroups','#lyPanels'].includes(target)) workspace('compose');
+  if(['Layers','Character builder','#layerGroups','#lyPanels','#sharedMotion'].includes(target)) workspace('compose');
   else if(!target.startsWith('#')){
     setTab(tabOf(target));
     if(window.innerWidth<=980 && !document.body.classList.contains('hideBrowser')) studioEl('browse').click();

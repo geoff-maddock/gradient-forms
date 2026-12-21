@@ -33,7 +33,7 @@ const MASK_DETAIL = ['mPos','mX','mSize','mW','mSoft','mInv'];
 const maskUses = (m, id) => m > 0 && (id !== 'mX' || m >= 4) && (id !== 'mSize' || m >= 3) && (id !== 'mW' || m === 5);
 function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false}, o || {}); }
 const BOTTOM = {blend:0, key:0};
-function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; return o; }
+function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; if(l.track) o.track=cleanTrack(l.track); return o; }
 let LAYERS = [], ACTIVE = 0, CUR_SCENE = -1;
 const layered = ()=> LAYERS.length > 1;
 function masterLoop(){ return layered() ? +LAYERS[0].st.g.loop : +S.g.loop; }
@@ -561,6 +561,16 @@ const SCENE_DEFS = [
     {vis:'kineticStamps',...BOTTOM,bg:{mode:2},rate:2,p:{stamp:2,layout:0,radius:.25,size:.34,count:5,orbit:-1,spin:1,cuts:48},pal:['#130e33','#4114aa','#1a1043']},
     {vis:'textMarquee',...BOTTOM,bg:{mode:0,c0:'#160d34',c1:'#160d34'},mask:3,mSize:.19,mSoft:0,p:{tsize:.11,rowGap:.5,scroll:1,skew:.18,fill:0,wordGap:.6},txt:{str:'SOFT CIRCUIT · '},pal:['#fff0c1','#fff095']},
     {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:0,trace:0,ticks:18,target:0,swatches:0},pal:['#1a1043','#3923ac']}]},
+  {name:'Tidal observatory',aspect:1.7778,layers:[
+    {vis:'stormGround',...BOTTOM,g:{loop:8,grain:0},scale:1.15,track:{id:1,depth:.16,dx:.16,dy:.06,roll:3,zoom:.055},
+      p:{moon:.18,mx:-.42,my:.42,pool:1.6,focus:-.3,curl:-1.5},pal:['#070c29','#092f55','#167d95','#88efc7','#fff3b2']},
+    {vis:'lissajous',...BOTTOM,blend:2,key:.045,track:{id:1,depth:.52,dx:.16,dy:.06,roll:3,zoom:.055,phase:.08},
+      p:{size:.65,stretch:1.42,lineW:.008,glow:.32},pal:['#061329','#4dbfda','#fffec8']},
+    {vis:'kineticStamps',...BOTTOM,bg:{mode:2},track:{id:1,depth:.85,dx:.16,dy:.06,roll:3,zoom:.055},
+      p:{stamp:4,layout:0,count:10,radius:.57,size:.19,orbit:1,spin:-2,cuts:48},pal:['#101238','#fc4a32','#fff9bb']},
+    {vis:'kineticStamps',...BOTTOM,bg:{mode:2},track:{id:1,depth:1.45,dx:.16,dy:.06,roll:3,zoom:.055,phase:.12},
+      p:{stamp:3,layout:0,count:16,radius:1.26,size:.36,teeth:14,orbit:-1,spin:1,cuts:64},pal:['#030924','#091038','#261746']},
+    {vis:'registration',...BOTTOM,bg:{mode:2},p:{rail:0,trace:0,swatches:0,ticks:32,target:.06},pal:['#fff2bc','#bcecd3']}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -592,7 +602,7 @@ const STARTER_GROUPS = [
   ['Ritual armoury', ['The iron oath','Carrion moon','Censer rite','The forked tide','Astral key']],
   ['Paint workshop', ['Vesper host','Thorn reliquary','King of rust','Marsh lights','Enamel garden','Silver current']],
   ['Painted rituals', ['Choir of ashes','Pitch familiar','The watchers','Under a dead moon','Ossuary']],
-  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit']],
+  ['Layer studies', ['Signal pilgrim','Phase loom','Soft circuit','Tidal observatory']],
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
@@ -855,6 +865,7 @@ precision highp float;
 out vec4 fragColor;
 uniform sampler2D uBase, uLayer;
 uniform vec2 uRes, uOff;
+uniform vec4 uTrack; // translation and inverse rotation / scale
 uniform int uBlend, uFirst;
 uniform float uOpacity, uKey, uSoft, uKinv, uScale, uTr, uGrain, uTime, uAlpha;   // uAlpha: carry the stack's transparency (PNG-sequence export)
 uniform int uMask; uniform float uMPos, uMX, uMSize, uMW, uMSoft, uMInv;
@@ -881,7 +892,12 @@ void main(){
   vec4 bt = uFirst == 1 ? vec4(0.) : texture(uBase, st);
   float ab = uAlpha > .5 ? bt.a : 1.;               // backdrop alpha; the backdrop is premultiplied in alpha mode
   vec3 b = uAlpha > .5 ? bt.rgb/max(bt.a, .0001) : bt.rgb;
-  vec2 ls = (st - .5 - uOff*.5)/uScale + .5;
+  vec2 local = st - .5;
+  if(any(notEqual(uTrack,vec4(0.,0.,1.,0.)))){
+    vec2 p=(local-uTrack.xy*.5)*uRes;
+    local=mat2(uTrack.z,-uTrack.w,uTrack.w,uTrack.z)*p/uRes;
+  }
+  vec2 ls = (local - uOff*.5)/uScale + .5;
   float inside = step(0., ls.x)*step(ls.x, 1.)*step(0., ls.y)*step(ls.y, 1.);
   vec4 lt = texture(uLayer, clamp(ls, 0., 1.));
   float la = uTr > .5 ? lt.a : 1.;
@@ -923,7 +939,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uRes','uOff','uTrack','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 /* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
@@ -955,7 +971,7 @@ function ensureFBSet(arr, n, w, h){
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
-function compositeLayer(L, baseTex, first, grain, now){
+function compositeLayer(L, baseTex, first, grain, now, track, ph){
   const {pr, loc} = getCompositor(), w = viewW(), h = viewH();   // the whole frame, or an Overview tile's corner (VIEW)
   gl.useProgram(pr);
   gl.viewport(0, 0, w, h);
@@ -964,6 +980,8 @@ function compositeLayer(L, baseTex, first, grain, now){
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, baseTex || layerFBs[0].tex);
   gl.uniform1i(loc.uLayer, 1); gl.uniform1i(loc.uBase, 2);
   gl.uniform2f(loc.uRes, w, h);
+  if(track) gl.uniform4f(loc.uTrack,...trackPose(track,ph));
+  else gl.uniform4f(loc.uTrack,0,0,1,0);
   gl.uniform2f(loc.uOff, +L.x || 0, +L.y || 0);
   gl.uniform1i(loc.uBlend, L.blend|0); gl.uniform1i(loc.uFirst, first ? 1 : 0);
   gl.uniform1f(loc.uOpacity, +L.opacity); gl.uniform1f(loc.uKey, +L.key); gl.uniform1f(loc.uSoft, +L.soft);
@@ -1048,7 +1066,7 @@ function wingDrift(layer, stack, ph){
 function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
-    if(keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+    if(!LAYERS[0]?.track && keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
@@ -1081,7 +1099,7 @@ function drawStack(ph, now, over){
       const keys = clipValues.get(L.st);
       const mixed = keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
       const CL=parent ? {...mixed,x:parent.x,y:parent.y,scale:clipValues.get(parent.st)?.scale ?? parent.scale} : mixed;
-      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now);   // the picture under a lane has its grain already
+      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, trackOwner(L,LAYERS).track, ph);   // the picture under a lane has its grain already
       base = dst ? dst.tex : null;
     });
   } finally { grainOverride = keepGrain; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
@@ -1193,6 +1211,7 @@ function buildLayersSection(){
   sec.innerHTML = `
     <div class="layers">${rows.join('')}</div>
     <div id="figurePlacement"></div>
+    <details class="sub" id="sharedMotion"></details>
     <details class="sub" id="layerGroups"></details>
     <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
     <div class="btns"><button id="lyExplore" title="Open Overview's Explore combinations on this look: variations of these layers, or new combinations built on this visualizer as it is">Explore combinations from this</button></div>
@@ -1210,6 +1229,7 @@ function buildLayersSection(){
       : 'Optional: add layers to stack visualizers into one scene, or load a starter scene.'}</div>`;
   buildFigurePlacement();
   buildLayerGroups(sec.querySelector('#layerGroups'));
+  buildSharedMotion(sec.querySelector('#sharedMotion'));
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;
     row.onclick = e=>{ if(e.target.closest('button,input')) return; setActiveLayer(i); };
