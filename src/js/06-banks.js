@@ -376,7 +376,7 @@ const VARIANTS = {
     {n:'Glow outline', p:{mode:1, glow:1.2, width:1.5}, pal:'neon'},
   ],
   patternRoom:[
-    {n:'Night watcher', p:{room:1, light:0, steam:0, wallSpan:.12, eyeGlow:1}, pal:['#07070f','#d8d0e8','#ff2a3a','#ff3a2a','#1d1838','#241c44','#1a1530','#2a1f48'], bg:'black'},
+    {n:'Night watcher', p:{room:1, light:0, wallSpan:.12, eyeGlow:1}, pal:['#07070f','#d8d0e8','#ff2a3a','#ff3a2a','#1d1838','#241c44','#1a1530','#2a1f48'], bg:'black'},
     {n:'Window cat', p:{room:2, light:1, wallSpan:0}, pal:['#0d0605','#f3d5c0','#e8552a','#ffcf6a','#e8552a','#ef6a35','#e04a22','#f07a40'], bg:'black'},
     {n:'Big coat', p:{room:3, flips:8, flipMode:0, wallSpan:0, steps:96, eyeGlow:0}, pal:['#0d0503','#ff4a12','#ff4a12','#f2e6d8','#ff4a12','#ff4a12','#ff4a12','#ff4a12'], bg:'black'},
     {n:'Witch and ghost', p:{room:4, flips:4, flipMode:2, wallSpan:.2, eyeGlow:1.2}, pal:['#120806','#f6c9a8','#f4781e','#ff2a1a','#f26a1c','#f47a24','#ef5f18','#f58a30'], bg:'black'},
