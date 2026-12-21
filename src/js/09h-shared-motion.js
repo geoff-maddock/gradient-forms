@@ -33,6 +33,10 @@ const TRACK_ICONS=Object.keys(TRACK_PATHS).map(path=>{
 function cleanTrack(input){
   if(!Number.isSafeInteger(input?.id) || input.id<1 || input.id>1000000) return;
   const t={id:input.id};
+  if(input.path==='drawn'){
+    const points=cleanStroke(input.points);
+    if(points){ t.path='drawn'; t.points=points; }
+  }
   if(input.playback==='reverse' || input.playback==='swing') t.playback=input.playback;
   if(typeof input.path==='string' && Object.hasOwn(TRACK_PATHS,input.path) && input.path!=='orbit') t.path=input.path;
   for(const [k,,lo,hi,step,initial] of [...TRACK_CONTROLS,...MEMBER_CONTROLS]){
@@ -51,7 +55,13 @@ function trackPose(t,ph){
   const turn=x*t.roll*Math.PI/180, scale=1+t.zoom*(t.depth+y);
   // Rotation and zoom retain their original rhythm when the path changes.
   if(!t.path) return [x*t.dx,y*t.dy,Math.cos(turn)/scale,Math.sin(turn)/scale];
-  const [px,py]=trackPoint(t.path,angle);
+  let point;
+  if(t.path==='drawn'){
+    const open=t.playback==='swing';
+    const pos=open ? .5-.5*Math.cos(2*Math.PI*(cycle+t.phase)) : travel+t.phase;
+    point=strokePoint(t.points,open?pos:pos-Math.floor(pos),open);
+  }else point=trackPoint(t.path,angle);
+  const [px,py]=point;
   return [px*t.depth*t.dx,py*t.depth*t.dy,Math.cos(turn)/scale,Math.sin(turn)/scale];
 }
 function trackOwner(layer,stack){
@@ -159,6 +169,7 @@ function buildSharedMotion(box){
     b.append(title);
     b.onclick=()=>commit(()=>{
       for(const l of LAYERS) if(l.track?.id===current.id){
+        delete l.track.points;
         if(path==='orbit') delete l.track.path;
         else l.track.path=path;
       }
@@ -179,7 +190,9 @@ function buildSharedMotion(box){
   },'#trackPlayback');
   box.appendChild(playback);
   buildTrackPlot(box,members,owner);
-  hint('Numbers show layer offsets. The line traces the selected layer. Swing travels halfway around the path and back.');
+  buildStrokeEditor(box,current,commit);
+  if(current.points) hint('Forward and Reverse close the path. Swing follows the stroke to its end and back. Adjust Horizontal and Vertical travel to resize it.');
+  else hint('Numbers show layer offsets. The line traces the selected layer. Swing travels halfway around the path and back.');
   if(members.length>1){
     const timing=document.createElement('div');
     timing.className='btns';
