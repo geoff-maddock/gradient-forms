@@ -25,7 +25,7 @@ function startXfade(from, kind, durMs){
 }
 function cancelXfade(){ xfade = null; }
 // every scene a running transition draws, nested ones included
-function xfScenes(){ const out = []; for(let x = xfade; x; x = x.from.prev) out.push(...x.from.layers.filter(l => l.on).map(l => l.st.scene)); return out; }
+function xfScenes(){ const out = []; for(let x = xfade; x; x = x.from.prev) out.push(...x.from.layers.filter(l => l.on || l.matteId).map(l => l.st.scene)); return out; }
 // live timing, called once per animation frame; waits while either look's shaders are still compiling
 function stepXfade(now){
   if(!xfade || xfade.t0 === undefined) return;

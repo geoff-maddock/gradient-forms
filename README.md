@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 133 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 135 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -22,6 +22,7 @@ To contribute a how-to, add a title, search terms, ordered steps and an optional
 
 Search **Layer studies** in Browse. Choose **Compose** to edit the stack, with the foreground at the top. Use the checkboxes to audition a layer, or hold **S** on its row to see it alone.
 
+- **Liquid type** fills a scrolling marquee with a moving sky. **Night vessel** uses a hooded silhouette instead. Select layer 3 and open **Animated matte** below the blend menu. Alpha reads transparency and Luminance reads brightness. Invert swaps the revealed areas. Uncheck the source to hide its own artwork. Save both layers together when reusing the effect. Removing the source clears the matte. Effects and layers with their own mattes cannot be sources.
 - **Tidal observatory** moves a distant sky, luminous curve and rotating stamps at different depths under a fixed frame. Select the fourth layer and open **Shared motion**. Adjust travel, zoom and rotation for the track, then try different Strength and Phase offset settings for each member. Raise the background scale if its edges appear.
 - **Signal pilgrim** puts a small winged figure beside a rotating fan of combs and a luminous curve. In **Layers**, try **Place character → Left accent** or **Remove character**. Undo brings it back. Switching portraits in Character builder keeps the current placement. The landscape runs for 16 seconds while the curve cycles twice.
 - **Phase loom** weaves two curves over a fine grid. Set the upper curve’s blend from **Difference** to **Screen** to turn dark crossings into highlights. The half discs make three revolutions per loop.

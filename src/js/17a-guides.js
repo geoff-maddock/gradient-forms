@@ -21,6 +21,11 @@ const HOW_TO=[
     'Load a different scene. Select your group under Reusable layers and choose Insert on top or Above selected. Try the Marquee & marks starter for scrolling type.',
     'Each insertion is an independent copy. Undo removes the insertion. Use Save project to keep your groups between sessions.'
   ],'#layerGroups'],
+  ['Fill moving type with a texture','animated matte mask silhouette alpha luminance',[
+    'Open Liquid type. In Layers, select layer 3, then expand Animated matte below the blend menu. The scrolling type on layer 2 reveals the texture on layer 3.',
+    'Choose Alpha for transparent shapes or Luminance for bright areas. Try Invert matte and Edge softness. Uncheck the source layer to hide the original artwork while keeping its matte.',
+    'Edit the hidden Type marquee layer under Look → Text. When saving a reusable group, include both layers. Try Night vessel for the same effect with a hooded silhouette.'
+  ],'Layers'],
   ['Make an animated poster','type typography title text flyer design',[
     'Load Phase loom, choose Compose and expand Reusable layers. Select Starter · Marquee & marks and choose Insert on top.',
     'Select Type marquee in the layer stack. In Look → Text, replace the words. In Form & motion, adjust Scroll to set how many words pass per loop.',
