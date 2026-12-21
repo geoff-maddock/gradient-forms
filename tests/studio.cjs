@@ -16,7 +16,7 @@ w.confirm=()=>true;
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -37,14 +37,598 @@ setImmediate(async()=>{
     checkMenu(false);
     assert.equal(w.document.activeElement,by('more'));
     by('more').click(); by('reset').click(); checkMenu(false);
+    {
+      const before=JSON.stringify(g.projectData());
+      by('studioHelp').focus();
+      by('studioHelp').click();
+      assert.equal(w.document.activeElement,by('helpSearch'));
+      assert.ok(by('helpOverview').open);
+      function searchHelp(q){
+        by('helpSearch').value=q;
+        by('helpSearch').dispatchEvent(new w.Event('input'));
+        return [...by('help').querySelectorAll('.howTo:not([hidden])')];
+      }
+      assert.equal(searchHelp('unicorn xyz').length,0);
+      assert.equal(by('noGuides').hidden,false);
+      assert.ok(searchHelp('animated poster').length);
+      assert.ok(searchHelp('split screen').length);
+      const duration=searchHelp('How do I change my loop length?')[0];
+      assert.ok(duration);
+      duration.querySelector('button').click();
+      assert.ok(by('help').hidden);
+      assert.equal(w.document.activeElement.parentElement.dataset.title,'Timing & output');
+      by('helpBtn').click();
+      assert.ok(by('shortcutGuide').open);
+      w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'}));
+      assert.equal(w.document.activeElement.parentElement.dataset.title,'Timing & output');
+      w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'?'}));
+      assert.ok(!by('help').hidden);
+      searchHelp('reusable layers')[0].querySelector('button').click();
+      assert.ok(by('layerGroups').open);
+      assert.equal(JSON.stringify(g.projectData()),before);
+    }
     for(const mode of ['compose','perform','explore']) g.workspace(mode);
+    // Simulate delayed permission, context startup, a bass hit and failed playback.
+    {
+      const audio=g.AUDIO, requests=[];
+      const stream=()=>{
+        const track=new w.EventTarget();
+        track.stop=()=>{ track.stopped=true; };
+        return {track,getTracks:()=>[track]};
+      };
+      Object.defineProperty(w.navigator,'mediaDevices',{configurable:true,value:{
+        getUserMedia:()=>new Promise(resolve=>requests.push(resolve))
+      }});
+      const source=()=>({connect(){},disconnect(){}});
+      audio.ctx={sampleRate:48000,resume:async()=>{},createMediaStreamSource:source,createMediaElementSource:source,
+        createAnalyser:()=>({frequencyBinCount:1024,getByteFrequencyData:b=>b.fill(255,1,7),getByteTimeDomainData:b=>b.fill(128)})};
+      const late=stream(), live=stream();
+      by('auMic').click();
+      assert.equal(by('auStop').disabled,false);
+      by('auStop').click();
+      requests.shift()(late);
+      await new Promise(setImmediate);
+      assert.equal(late.track.stopped,true);
+      assert.equal(audio.analyser,null);
+      let resume;
+      audio.ctx.resume=()=>new Promise(resolve=>{resume=resolve;});
+      const first=g.audioStart(), interrupted=stream();
+      requests.shift()(interrupted);
+      await new Promise(setImmediate);
+      audio.ctx.resume=async()=>{};
+      const next=g.audioStart();
+      requests.shift()(live);
+      assert.equal(await next,true);
+      resume();
+      assert.equal(await first,false);
+      assert.equal(interrupted.track.stopped,true);
+      assert.equal(audio.stream,live);
+      g.audioStep(audio.last+100);
+      assert.ok(g.audioWave('aBass')>.9);
+      assert.equal(audio.hits,1);
+      live.track.dispatchEvent(new w.Event('ended'));
+      assert.equal(audio.analyser,null);
+      assert.equal(audio.hits+audio.bass+audio.onset,0);
+      assert.ok(audio.spec.every(x=>x===0));
+      const Audio=w.Audio;
+      let revoked;
+      w.Audio=class {pause(){} removeAttribute(){} async play(){throw Error('decode failed');}};
+      w.URL.createObjectURL=()=>'blob:test';
+      w.URL.revokeObjectURL=url=>{revoked=url;};
+      await assert.rejects(g.audioStart({}),/decode failed/);
+      assert.equal(revoked,'blob:test');
+      assert.equal(audio.src,null);
+      assert.equal(audio.pending,'');
+      audio.ctx=null;
+      w.Audio=Audio;
+      delete w.navigator.mediaDevices;
+      delete w.URL.createObjectURL;
+      delete w.URL.revokeObjectURL;
+    }
     for(const id of g.PICK_ORDER()){
       g.selectVisualizer(id,0);
       g.parseProject(g.projectData());
     }
+    // A single ink is valid for Contour lines. Empty palettes still fail.
+    g.selectVisualizer('fxContour',2);
+    const topo = g.projectData();
+    assert.deepEqual([...topo.look.layers[0].st.pal.stops],['#efe9dc']);
+    g.parseProject(topo);
+    topo.look.layers[0].st.pal.stops = [];
+    assert.throws(()=>g.parseProject(topo),/Invalid or unsupported/);
     for(let i=0;i<g.SCENE_DEFS.length;i++){
       g.loadScene(i); g.parseProject(g.projectData());
+      const entry=g.characterEntry(g.SCENE_DEFS[i].name,g.layers);
+      if(entry.layers.filter(l=>l.st.scene==='boneOracle').length===1){
+        const pack=JSON.parse(JSON.stringify(g.characterPack([entry])));
+        assert.equal(g.parseCharacters(pack)[0].layers.length,entry.layers.length,entry.name);
+      }
     }
+    {
+      // Build over a landscape, split the mirrored hands, then reuse the
+      // same figure in a different scene without replacing its weather.
+      const choose=(id,v)=>{
+        const el=by(id); assert.ok(el && !el.disabled,id);
+        el.value=String(v); el.dispatchEvent(new w.Event('change'));
+      };
+      const loadNamed=name=>g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      loadNamed('Soft circuit');
+      const groupChecks=()=>[...by('groupList').querySelectorAll('input')];
+      groupChecks()[1].checked=true;
+      const marquee=g.layers[2];
+      marquee.palLink=2; marquee.rate=3; marquee.off=.25;
+      by('groupName').value='Type strip';
+      by('groupSave').click();
+      assert.match(by('groupStatus').textContent,/layer 1/);
+      by('groupSave').click();
+      assert.match(by('groupStatus').textContent,/name/);
+      const data=JSON.parse(JSON.stringify(g.projectData()));
+      assert.equal(data.layerGroups.length,1);
+      const old={...data}; delete old.layerGroups;
+      assert.equal(g.parseProject(old).layerGroups.length,0);
+      assert.throws(()=>g.parseProject({...data,layerGroups:[{name:'Broken',layers:[]}]}));
+      assert.equal(g.openProject(data),'Project opened.');
+      loadNamed('Phase loom');
+      const dest=g.layers.slice(), loop=dest[0].st.g.loop;
+      g.setActiveLayer(1);
+      by('groupAbove').click();
+      assert.equal(g.layers.length,dest.length+2);
+      assert.equal(g.layers[4],dest[2]);
+      assert.equal(g.layers[2].st.scene,'textMarquee');
+      assert.equal(g.layers[3].st.scene,'registration');
+      assert.equal(g.layers[0].st.g.loop,loop);
+      assert.deepEqual([g.layers[2].mask,g.layers[2].rate,g.layers[2].off,g.layers[2].palLink],[3,3,.25,2]);
+      by('undo').click();
+      assert.equal(g.layers.length,dest.length);
+      by('groupInsert').click();
+      g.layers[4].st.text.str='New title';
+      by('groupInsert').click();
+      assert.equal(g.layers[6].st.text.str,marquee.st.text.str);
+      by('groupDelete').click(); by('groupDelete').click();
+      assert.equal(g.projectData().layerGroups.length,0);
+      assert.equal(g.layers.length,8);
+      for(let i=0;i<3;i++){
+        loadNamed('Phase loom');
+        by('groupPick').selectedIndex=i;
+        by('groupPick').dispatchEvent(new w.Event('change'));
+        by('groupInsert').click();
+        assert.equal(g.layers.length,6);
+        g.parseProject(g.projectData());
+      }
+      groupChecks().forEach((el,i)=>{ el.checked=i===1; });
+      by('groupName').value='Wings';
+      by('groupSave').click();
+      assert.match(by('groupStatus').textContent,/Bone oracle/);
+      by('groupDelete').click(); by('groupDelete').click();
+      loadNamed('Signal pilgrim'); g.workspace('compose');
+      const stack=by('figurePlacement').closest('details');
+      assert.equal(stack.nextElementSibling,by('characterBuilder').closest('details'));
+      const figure=()=>g.layers.filter(l=>['boneOracle','thornWings','relicBearer'].includes(l.st.scene));
+      const base=()=>g.layers.filter(l=>!figure().includes(l));
+      const originalBase=base();
+      const place=idx=>{
+        by('figurePlace').selectedIndex=idx;
+        by('figurePlace').dispatchEvent(new w.Event('change'));
+      };
+      place(1);
+      assert.ok(figure().every(l=>l.x===-.52 && l.scale===.46));
+      place(2);
+      assert.ok(figure().every(l=>l.x===0 && l.scale===1));
+      place(3);
+      assert.ok(figure().every(l=>l.x===.52 && l.scale===.46));
+      const toggleLock=()=>w.document.querySelector('.lyr[data-i="3"] [data-a="lock"]').click();
+      toggleLock();
+      assert.ok(by('figurePlace').disabled && by('figurePlacement').lastChild.disabled);
+      toggleLock();
+      by('figurePlacement').lastChild.click();
+      assert.equal(figure().length,0);
+      assert.deepEqual(g.layers,originalBase);
+      assert.equal(g.layers[0].st.g.loop,16);
+      by('undo').click();
+      assert.equal(figure().length,2);
+      assert.equal(figure()[0].x,.52);
+      choose('charCoven',6);
+      assert.equal(figure().length,3);
+      assert.ok(figure().every(l=>l.x===.52 && l.scale===.46 && l.y===-.14));
+      for(const name of ['Phase loom','Soft circuit']){
+        loadNamed(name);
+        assert.equal(figure().length,0);
+        assert.equal(by('figurePlace'),null);
+        assert.ok(g.layers.some(l=>l.rate>1));
+      }
+      loadNamed('Cinder lake'); g.workspace('compose');
+      assert.equal(by('characterBuilder').closest('details').hidden,false);
+      by('charAdd').click();
+      choose('charHead',6); choose('charBody',3); choose('charWings',3);
+      by('charSplit0').click();
+      choose('charGrip0',8); choose('charGrip1',7); choose('charAction1',1);
+      assert.deepEqual(Array.from(g.layers.filter(l=>l.st.scene==='relicBearer'),l=>l.st.p.side),[0,1]);
+      by('charName').value='<Orbit>'; by('charSave').click();
+      assert.equal(by('charSaved').selectedOptions[0].textContent,'<Orbit>');
+      const original=g.layers.find(l=>l.st.scene==='boneOracle');
+      original.lock=true;
+      const before=JSON.stringify(original.st);
+      by('charRandom').click();
+      assert.equal(JSON.stringify(original.st),before);
+      assert.equal(by('charLoad').disabled,true);
+      loadNamed('Violet conduit');
+      const scenery=()=>JSON.stringify(g.layers.filter(l=>['stormGround','underworld','phantomAir','fxPigment'].includes(l.st.scene)));
+      const world=scenery();
+      by('charLoad').click();
+      assert.equal(scenery(),world);
+      assert.equal(by('charHead').value,'6'); assert.equal(by('charBody').value,'3');
+      assert.equal(by('charWings').value,'3');
+      assert.equal(by('charGrip0').value,'8'); assert.equal(by('charGrip1').value,'7');
+      assert.equal(by('charAction1').value,'1');
+      by('charEnv2').click();
+      assert.equal(by('charEnv2').getAttribute('aria-pressed'),'true');
+      assert.equal(by('charGrip0').value,'8');
+      by('undo').click();
+      assert.equal(by('charEnv1').getAttribute('aria-pressed'),'true');
+      by('charPose').click();
+      assert.equal(by('moveFigure').getAttribute('aria-pressed'),'true');
+      g.setMouseMode('off');
+      by('charDelete').click(); assert.equal(by('charSaved'),null);
+      // Export through the builder and re-import without changing the look.
+      let download;
+      g.save=async(filename,blob)=>{
+        const reader=new w.FileReader();
+        download=await new Promise(resolve=>{
+          reader.onload=()=>resolve(JSON.parse(reader.result)); reader.readAsText(blob);
+        });
+        assert.equal(filename,'orbit.characters.json');
+        return 'saved';
+      };
+      by('charName').value='Orbit';
+      await by('charExport').onclick();
+      assert.equal(download.characters.length,1);
+      assert.deepEqual(download.characters[0].layers.map(l=>l.st.scene),
+        ['thornWings','boneOracle','relicBearer','relicBearer']);
+      const importPack=async pack=>{
+        const file=by('charFile');
+        Object.defineProperty(file,'files',{configurable:true,value:[{text:async()=>JSON.stringify(pack)}]});
+        await file.onchange();
+      };
+      const live=JSON.stringify(g.projectData().look);
+      await importPack(download);
+      await importPack(download);
+      assert.deepEqual(Array.from(by('charSaved').options,o=>o.textContent),['Orbit','Orbit (2)']);
+      assert.equal(JSON.stringify(g.projectData().look),live);
+      const bad=JSON.parse(JSON.stringify(download.characters[0]));
+      bad.layers[1].st.p.face=500;
+      await importPack({...download,characters:[download.characters[0],bad]});
+      assert.match(by('charStatus').textContent,/No characters/);
+      assert.equal(by('charSaved').options.length,2);
+      assert.throws(()=>g.parseCharacters(g.projectData()));
+      assert.throws(()=>g.parseCharacters({...download,v:2}));
+      const badLayer=JSON.parse(JSON.stringify(download));
+      badLayer.characters[0].layers[0].st.scene='stormGround';
+      assert.throws(()=>g.parseCharacters(badLayer));
+      loadNamed('Cinder lake'); by('charLoad').click();
+      assert.equal(by('charGrip0').value,'8');
+      assert.equal(by('charHead').value,'6');
+      const lake=scenery();
+      const moved=g.layers.find(l=>l.st.scene==='boneOracle');
+      moved.x=.52; moved.scale=1.4;
+      by('charFit').click();
+      assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+      assert.equal(moved.x,0);
+      assert.equal(moved.scale,1);
+      assert.equal(moved.st.g.zoom,Math.min(g.state.aspect,1)/1.16);
+      moved.lock=true;
+      g.workspace('compose');
+      assert.ok(by('charFit').disabled);
+      assert.ok(by('charTile0').disabled);
+      moved.lock=false;
+      g.workspace('compose');
+      const aspect=g.state.aspect;
+      g.state.aspect=.5625;
+      for(let sample=0;sample<24;sample++){
+        const parts=g.extremeVillain(0);
+        const body=parts.find(l=>l.st.scene==='boneOracle');
+        assert.ok(parts.every(l=>l.st.g.zoom===.5625/1.16));
+        if(body.st.p.mutation===2) assert.ok(!parts.some(l=>l.st.scene==='thornWings'));
+        if(body.st.p.mutation===3) assert.equal(body.st.p.regalia,3);
+        if(parts.some(l=>l.st.scene==='relicBearer')) assert.equal(body.st.p.familiar,2);
+      }
+      g.state.aspect=aspect;
+      by('charFold').click();
+      assert.equal(by('characterBuilder').querySelectorAll('.charGroup[open]').length,0);
+      choose('charJump','gallery');
+      assert.ok(by('charGroup-gallery').open);
+      assert.equal(by('characterBuilder').querySelectorAll('.charPortrait').length,6);
+      by('charCollection1').click();
+      assert.equal(by('charTile0').textContent,'Glass cantor');
+      by('charTile0').click();
+      assert.equal(by('charHead').value,'1');
+      assert.equal(by('charCollection1').getAttribute('aria-pressed'),'true');
+      assert.equal(by('charGroup-arms').open,false);
+      assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+      by('charCollection0').click();
+      by('charTile1').click();
+      assert.equal(by('charHood').value,'3');
+      choose('charJump','transform');
+      assert.ok(by('charGroup-transform').open);
+      choose('charMutation',2);
+      assert.ok(by('charGroup-transform').open);
+      assert.ok(by('charGroup-magic').contains(by('charFamiliar')));
+      assert.ok(by('charGroup-arms').contains(by('charGrip0')));
+      assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+      for(let i=1;i<=6;i++){
+        choose('charCourt',i);
+        assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+        const entry=g.characterEntry('Sample',g.layers);
+        assert.equal(g.parseCharacters(g.characterPack([entry])).length,1);
+        assert.equal(entry.layers.filter(l=>l.st.scene==='relicBearer').length,2);
+      }
+      assert.equal(by('charHead').value,'5');
+      by('undo').click();
+      assert.equal(by('charHead').value,'4');
+      for(let i=1;i<=6;i++){
+        choose('charCoven',i);
+        assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+        assert.equal(by('charHead'),null);
+        const entry=g.characterEntry('Hood',g.layers);
+        const copy=g.parseCharacters(g.characterPack([entry]))[0];
+        const body=copy.layers.find(l=>l.st.scene==='boneOracle');
+        assert.equal(+by('charHood').value,body.st.p.cowl);
+        assert.ok(g.shoulderPose(body.st,.25).lift>0);
+        assert.ok(g.shoulderPose(body.st,.75).lift<0);
+      }
+      choose('charCoven',1);
+      assert.equal(by('charEyes').value,'0');
+      choose('charMutation',3);
+      const maw=by('characterBuilder').querySelector('input[title^="Jaw extension"]');
+      maw.value='.73';
+      maw.oninput();
+      choose('charArmour',2);
+      choose('charCape',3);
+      const billow=()=>by('characterBuilder').querySelector('input[title^="Cape billow"]');
+      billow().value='.57';
+      billow().oninput();
+      choose('charFamiliar',2);
+      choose('charMagic',3);
+      choose('charTrigger',1);
+      choose('charRitual',2);
+      by('charBindBeat').click();
+      assert.equal(by('charRitual').value,'4');
+      assert.equal(by('charTrigger').value,'2');
+      const oracle=g.layers.find(l=>l.st.scene==='boneOracle').st;
+      const beforeBeat=JSON.stringify(g.projectData());
+      by('charTestBeat').click();
+      g.stepTestBeat(100);
+      assert.equal(g.figurePulse(oracle),1);
+      assert.equal(g.figurePulse({}),0);
+      g.stepTestBeat(200);
+      assert.ok(Math.abs(g.figurePulse(oracle)-Math.exp(-.7))<1e-6);
+      by('charTestCast').click();
+      g.stepTestBeat(300);
+      assert.equal(g.figurePulse(oracle),1);
+      g.stepTestBeat(1300);
+      assert.equal(g.figurePulse(oracle),0);
+      assert.equal(JSON.stringify(g.projectData()),beforeBeat);
+      by('undo').click();
+      assert.equal(by('charRitual').value,'2');
+      assert.equal(by('charTrigger').value,'1');
+      choose('charTrigger',2);
+      const rate=()=>by('characterBuilder').querySelector('input[title^="Casts / loop"]');
+      assert.equal(rate(),null);
+      choose('charTrigger',1);
+      rate().value='5';
+      rate().oninput();
+      const light=by('characterBuilder').querySelector('input[title^="Spell light"]');
+      light.value='.42';
+      light.oninput();
+      choose('charSeal',3);
+      choose('charRitual',4);
+      assert.ok(by('charFace'));
+      assert.equal(by('characterBuilder').querySelector('input[title^="Transformations / loop"]'),null);
+      choose('charRitual',2);
+      choose('charFace',5);
+      choose('charRitual',3);
+      const scrub=by('characterBuilder').querySelector('input[title^="Manual reveal"]');
+      scrub.value='.65';
+      scrub.oninput();
+      const revealed=g.characterEntry('Unmasked',g.layers);
+      const restoredBody=g.parseCharacters(g.characterPack([revealed]))[0].layers.find(l=>l.st.scene==='boneOracle');
+      assert.equal(restoredBody.st.p.familiar,2);
+      assert.equal(restoredBody.st.p.spell,.42);
+      assert.equal(restoredBody.st.p.mutation,3);
+      assert.equal(restoredBody.st.p.maw,.73);
+      assert.equal(restoredBody.st.p.cuirass,2);
+      assert.equal(restoredBody.st.p.cape,3);
+      assert.equal(restoredBody.st.p.billow,.57);
+      choose('charCape',0);
+      assert.equal(billow(),null);
+      assert.equal(by('charArmour').value,'2');
+      assert.equal(restoredBody.st.p.magic,3);
+      assert.equal(restoredBody.st.p.trigger,1);
+      assert.equal(restoredBody.st.p.casts,5);
+      choose('charFamiliar',0);
+      assert.equal(by('charMagic'),null);
+      assert.equal(by('charTrigger'),null);
+      assert.equal(rate(),null);
+      assert.equal(by('characterBuilder').querySelector('input[title^="Spell light"]'),null);
+      assert.equal(restoredBody.st.p.seal,3);
+      assert.equal(restoredBody.st.p.stage,.65);
+      assert.equal(restoredBody.st.p.face,5);
+      assert.equal(restoredBody.st.p.ritual,3);
+      choose('charRitual',0);
+      assert.equal(by('charFace'),null);
+      by('charDramamax').click();
+      assert.equal(by('charEyes').value,'3');
+      assert.equal(by('charRegalia').value,'1');
+      by('undo').click();
+      assert.equal(by('charEyes').value,'0');
+      choose('charHood',0);
+      assert.ok(by('charHead'));
+      by('charExtreme').click();
+      assert.deepEqual(JSON.parse(scenery()),JSON.parse(lake));
+      assert.ok([1,2].includes(+by('charSeal').value));
+      assert.equal(by('charRitual').value,'2');
+      assert.ok(+by('charRegalia').value>0);
+      assert.ok(+by('charMutation').value>0);
+      assert.ok(+by('charFamiliar').value>0);
+      assert.ok(+by('charArmour').value>0 && +by('charCape').value>0);
+      assert.equal(g.layers.find(l=>l.st.scene==='boneOracle').st.p.drama,1);
+      by('undo').click();
+      assert.ok(by('charHead'));
+    }
+    for(const name of ['Cinder lake','The hollow nave','Violet conduit']){
+      g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      const terrain=g.layers.find(l=>l.st.scene==='underworld');
+      const air=g.layers.filter(l=>l.st.scene==='phantomAir');
+      const settings=JSON.stringify(air.map(l=>l.st.p));
+      const next=1-terrain.st.p.realm;
+      terrain.st.p.realm=next;
+      assert.equal(g.openProject(JSON.parse(JSON.stringify(g.projectData()))),'Project opened.');
+      assert.equal(g.layers.find(l=>l.st.scene==='underworld').st.p.realm,next);
+      assert.equal(JSON.stringify(g.layers.filter(l=>l.st.scene==='phantomAir').map(l=>l.st.p)),settings);
+    }
+    for(const [name,face,items,action] of [
+      ['The chain warden',4,[6],1],['Keeper of embers',5,[7,8],0],['Moth invocation',6,[5],2]
+    ]){
+      g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      assert.equal(g.openProject(JSON.parse(JSON.stringify(g.projectData()))),'Project opened.');
+      const body=g.layers.find(l=>l.st.scene==='boneOracle');
+      assert.equal(body.st.p.face,face);
+      const arms=g.layers.filter(l=>l.st.scene==='relicBearer');
+      assert.deepEqual(Array.from(arms,l=>l.st.p.item),items);
+      for(const arm of arms){
+        assert.equal(arm.st.p.action,action);
+        assert.equal(g.shoulderParent(arm,g.layers),body);
+      }
+    }
+    for(const [index,name] of ['Marrow herald','Iron vesper','Coil keeper'].entries()){
+      g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name===name));
+      assert.equal(g.openProject(JSON.parse(JSON.stringify(g.projectData()))),'Project opened.');
+      const body=g.layers.find(l=>l.st.scene==='boneOracle');
+      assert.equal(body.st.p.body,index+1);
+      const arms=g.layers.filter(l=>l.st.scene==='relicBearer');
+      assert.ok(arms.length);
+      for(const arm of arms){
+        assert.equal(g.shoulderParent(arm,g.layers),body);
+        assert.equal(g.shoulderParent(arm,[arm]),null);
+        assert.equal(g.shoulderParent(arm,[...g.layers,body]),null);
+        arm.st.p.attach=0;
+        assert.equal(g.shoulderParent(arm,g.layers),null);
+        arm.st.p.attach=1;
+      }
+      body.st.mo.on=false;
+      Object.assign(body.st.p,{height:.35,size:.5,breath:.06});
+      const pose=g.shoulderPose(body.st,.25);
+      assert.equal(pose.height,.7);
+      assert.equal(pose.zoom,.5*body.st.g.zoom);
+      assert.equal(pose.breath,.12);
+    }
+    g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name==='The iron oath'));
+    g.setActiveLayer(2); g.setMouseMode('drag');
+    by('moveFigure').click();
+    assert.equal(by('moveFigure').getAttribute('aria-pressed'),'true');
+    const canvas=g.canvas, rect=canvas.getBoundingClientRect;
+    canvas.getBoundingClientRect=()=>({left:0,top:0,width:400,height:500});
+    canvas.setPointerCapture=()=>{};
+    const drag=()=>{
+      for(const [type,x,y] of [['pointerdown',200,250],['pointermove',240,200],['pointerup',240,200]])
+        canvas.dispatchEvent(new w.MouseEvent(type,{clientX:x,clientY:y,button:0,cancelable:true}));
+    };
+    drag();
+    for(const i of [2,3,4]){
+      assert.ok(Math.abs(g.layers[i].x-.2)<1e-6);
+      assert.ok(Math.abs(g.layers[i].y-.2)<1e-6);
+    }
+    assert.equal(g.layers[0].x,0);
+    canvas.dispatchEvent(new w.WheelEvent('wheel',{deltaY:-100,cancelable:true}));
+    assert.ok(g.layers[2].scale>1);
+    assert.equal(g.layers[2].scale,g.layers[3].scale);
+    g.layers[3].lock=true;
+    const x0=g.layers[2].x; drag(); assert.equal(g.layers[2].x,x0);
+    g.layers[3].lock=false;
+    const independent=g.layers[3].st.p.height;
+    by('linkShoulders').click();
+    assert.equal(g.layers[3].st.p.attach,1);
+    assert.equal(g.layers[4].st.p.attach,1);
+    assert.equal(by('fitShoulders'),null);
+    by('linkShoulders').click();
+    assert.equal(g.layers[3].st.p.attach,0);
+    assert.equal(g.layers[3].st.p.height,independent);
+    by('fitShoulders').click();
+    assert.equal(g.layers[4].st.p.height,g.layers[2].st.p.height-.30*g.layers[2].st.p.size);
+    g.parseProject(g.projectData());
+    g.loadScene(g.SCENE_DEFS.findIndex(d=>d.name==='The silk butcher'));
+    by('charManual').click();
+    assert.equal(by('charRitual').value,'3');
+    const torso=()=>g.layers.find(l=>l.st.scene==='boneOracle').st.p;
+    const beforePad=[torso().stage,torso().maw];
+    const pad=by('revealPad');
+    pad.getBoundingClientRect=()=>({left:10,top:20,width:200,height:100});
+    pad.setPointerCapture=()=>{};
+    for(const [type,x,y] of [['pointerdown',10,20],['pointermove',220,140],['pointermove',160,95],['pointerup',160,95]])
+      pad.dispatchEvent(new w.MouseEvent(type,{clientX:x,clientY:y,button:0,cancelable:true}));
+    assert.deepEqual([torso().stage,torso().maw],[.75,.25]);
+    assert.equal(pad.querySelector('output').textContent,'75% / 25%');
+    by('undo').click();
+    assert.deepEqual([torso().stage,torso().maw],beforePad);
+    by('revealPad').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',shiftKey:true,bubbles:true}));
+    assert.equal(torso().stage,.01);
+    by('charPlayXY').click();
+    assert.equal(by('mouseX').value,'stage');
+    assert.equal(by('mouseY').value,'maw');
+    drag();
+    assert.deepEqual([torso().stage,torso().maw],[.6,.6]);
+    assert.equal(by('revealPad').querySelector('output').textContent,'60% / 60%');
+    const posed=g.characterEntry('Posed',g.layers);
+    const savedPose=g.parseCharacters(g.characterPack([posed]))[0].layers.find(l=>l.st.scene==='boneOracle').st.p;
+    assert.deepEqual([savedPose.ritual,savedPose.stage,savedPose.maw],[3,.6,.6]);
+    const pathBody=()=>g.layers.find(l=>l.st.scene==='boneOracle').st;
+    const recorder=by('revealPad');
+    recorder.getBoundingClientRect=pad.getBoundingClientRect;
+    recorder.setPointerCapture=()=>{};
+    by('recordReveal').click();
+    for(const [type,x,y,t] of [['pointerdown',10,120,0],['pointermove',210,20,500],['pointermove',160,95,900],['pointerup',160,95,1000]]){
+      const event=new w.MouseEvent(type,{clientX:x,clientY:y,button:0,cancelable:true});
+      Object.defineProperty(event,'timeStamp',{value:t});
+      recorder.dispatchEvent(event);
+    }
+    const track=pathBody().revealTrack;
+    assert.equal(track.play,true);
+    assert.equal(track.points.length,192);
+    assert.ok(g.revealPose(track.points,.4375)[0]>.98);
+    assert.deepEqual([...g.revealPose(track.points,0)],[0,0]);
+    assert.deepEqual([...g.revealPose(track.points,1)],[0,0]);
+    assert.deepEqual([...g.revealPose(track.points,.875)],[.75,.25]);
+    assert.deepEqual(g.expandLook(g.compactLook(pathBody())).revealTrack,track);
+    const entryWithPath=g.characterEntry('Gesture',g.layers);
+    const loaded=g.parseCharacters(g.characterPack([entryWithPath]))[0].layers.find(l=>l.st.scene==='boneOracle');
+    assert.deepEqual(loaded.st.revealTrack,track);
+    const touch=(type,id,x,y)=>{
+      const event=new w.MouseEvent(type,{clientX:x,clientY:y,button:0,cancelable:true});
+      Object.defineProperty(event,'pointerId',{value:id});
+      recorder.dispatchEvent(event);
+    };
+    for(const end of ['pointercancel','lostpointercapture','pointerup']){
+      by('recordReveal').click();
+      touch('pointerdown',1,110,70);
+      touch('pointermove',2,210,20);
+      touch('pointerup',2,210,20);
+      assert.deepEqual([torso().stage,torso().maw],[.5,.5]);
+      assert.equal(by('clearReveal').disabled,true);
+      if(end!=='pointerup') touch('pointermove',1,210,20);
+      touch(end,1,110,70);
+      assert.deepEqual([torso().stage,torso().maw],[.75,.25]);
+      assert.equal(by('clearReveal').disabled,false);
+      assert.equal(pathBody().revealTrack,track);
+      assert.equal(track.play,true);
+    }
+    by('undo').click();
+    assert.equal(pathBody().revealTrack,undefined);
+    by('redo').click();
+    by('playReveal').click();
+    assert.equal(pathBody().revealTrack.play,false);
+    by('clearReveal').click();
+    assert.equal(pathBody().revealTrack,undefined);
+    canvas.getBoundingClientRect=rect;
+    g.setMouseMode('off');
     g.selectVisualizer("flower",0); g.seqAdd(); g.stageAdd();
     by('stgLock').click(); assert.equal(by('stgAdd').disabled,true);
     assert.equal(w.document.querySelector('.stgFire').disabled,false);

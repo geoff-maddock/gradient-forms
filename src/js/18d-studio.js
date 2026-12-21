@@ -2,6 +2,18 @@
 const studioEl = id=>document.getElementById(id);
 const DISCOVERY = {
   guilloche:'guilloche line engraving rosette print', ribbonLoom:'woven fabric textile satin print',
+  underworld:'volcano lava caldera bone cathedral skull arches landscape',
+  phantomAir:'spectral fog mist sparks embers magical energy ring atmosphere',
+  charnelBank:'skulls bones cliff rocks foreground ravine valley parallax',
+  drownedKeep:'cathedral city silhouette castle gothic water reflection ruins landscape',
+  sunReliquary:'halo filigree solar eclipse rays chains sun coronet ritual',
+  relicBearer:'armory armoury arms hand skeleton weapon sword scythe trident axe staff flail spear lantern summon strike fingers ritual',
+  vigil:'painted rituals procession cloaks spirits fire candle wax altar crowd',
+  stormGround:'painted rituals cloud sky moon canvas marbling',
+  thornWings:'painted rituals demon bat wings thorn veins moth butterfly feather angel',
+  boneOracle:'painted rituals skull demon horns teeth cloak raven helmet ram crown stag moth cyclops hood cowl villain evil coven',
+  watchBriar:'painted rituals eyes brambles pupil blink thorns',
+  forkFire:'painted rituals lightning fork storm electric sparks',
   kineticStamps:'motion graphics collage wings spiral curl lightning bolt gradient shards fan beat kick',
   registration:'motion graphics overlay frame reticle HUD crop marks swatches side rail glyphs',
   signalOrchard:'organic contour ink metaballs print',
@@ -47,29 +59,31 @@ function projectData(flush=true){
   if(flush) flushPendingSave();
   const flyer = clone(FLYER);
   for(const k of Object.keys(FLYER_PACK.images)) flyer.images[k] = flyerImageUrl(k) || '';
-  return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), aspect:S.aspect, res:S.res,
+  return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), layerGroups, aspect:S.aspect, res:S.res,
     sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, stage:STAGE.slots, flyer, output:EXP};
+}
+function parseProjectLook(input){
+  const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
+  check(Array.isArray(input?.layers) && input.layers.length);
+  for(const l of input.layers){
+    check(Object.hasOwn(SCENES,l?.st?.scene));
+    const p = l.st.pal;
+    check(Array.isArray(p?.stops) && p.stops.length >= 1 && p.stops.length <= 8 && p.stops.every(h=>typeof h==='string' && /^#[a-f0-9]{3}([a-f0-9]{3})?$/i.test(h)));
+    check(['a','b','c','d'].every(k=>Array.isArray(p[k]) && p[k].length===3 && p[k].every(Number.isFinite)));
+    check(Number.isFinite(l.st.g?.loop) && l.st.g.loop > 0);
+    if(l.st.text) check(typeof l.st.text.str === 'string');
+    check(['c0','c1'].every(k=>typeof l.st.bg?.[k]==='string'));
+    check(!l.st.mo || Array.isArray(l.st.mo.mods));
+  }
+  const layers = layersFromLook(input).map(l=>({...layerProps(l), st:l.st}));
+  return {layers, active:tlClamp(input.active|0,0,layers.length-1)};
 }
 function parseProject(o){
   const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
   check(o?.app === 'gradient-forms' && o.kind === 'project' && o.v === 1);
   check([.5625,.8,1,1.7778].includes(o.aspect) && [0,.5,.75,1,1.5,2].includes(o.res));
   check(Array.isArray(o.sequence) && Array.isArray(o.timeline?.clips) && Array.isArray(o.stage) && o.flyer);
-  const look = input=>{
-    check(Array.isArray(input?.layers) && input.layers.length);
-    for(const l of input.layers){
-      check(Object.hasOwn(SCENES,l?.st?.scene));
-      const p = l.st.pal;
-      check(Array.isArray(p?.stops) && p.stops.length >= 2 && p.stops.length <= 8 && p.stops.every(h=>typeof h==='string' && /^#[a-f0-9]{3}([a-f0-9]{3})?$/i.test(h)));
-      check(['a','b','c','d'].every(k=>Array.isArray(p[k]) && p[k].length===3 && p[k].every(Number.isFinite)));
-      check(Number.isFinite(l.st.g?.loop) && l.st.g.loop > 0);
-      if(l.st.text) check(typeof l.st.text.str === 'string');
-      check(['c0','c1'].every(k=>typeof l.st.bg?.[k]==='string'));
-      check(!l.st.mo || Array.isArray(l.st.mo.mods));
-    }
-    const layers = layersFromLook(input).map(l=>({...layerProps(l), st:l.st}));
-    return {layers, active:tlClamp(input.active|0,0,layers.length-1)};
-  };
+  const look = parseProjectLook;
   const current = look(o.look);
   const steps = o.sequence.map(s=>({look:look(s.look), name:String(s.name || 'Step'), loops:stepLoops(s), trans:STAGE_TRANS.includes(s.trans)?s.trans:'cut'}));
   const slots = sanitizeSlots(o.stage), clips = sanitizeClips(o.timeline.clips);
@@ -83,19 +97,20 @@ function parseProject(o){
     aa:AA_CHOICES.map(a=>a[0]), blur:BLUR_CHOICES.map(a=>a[0])};
   for(const [k,values] of Object.entries(options)) if(values.includes(o.output?.[k])) output[k]=o.output[k];
   for(const k of ['long','gifLong']) if(Number.isInteger(o.output?.[k]) && o.output[k]>=240 && o.output[k]<=3840) output[k]=o.output[k];
-  return {current, steps, slots, clips, lanes:sanitizeLanes(o.timeline.lanes,o.timeline.v), flyer:parseFlyer(o.flyer), output};
+  return {current, steps, slots, clips, layerGroups:parseLayerGroups(o.layerGroups), lanes:sanitizeLanes(o.timeline.lanes,o.timeline.v), flyer:parseFlyer(o.flyer), output};
 }
 function openProject(o){
   if(stageLocked) return 'Unlock Stage slots before replacing the project.';
   if(!expEl.hidden) return 'Close export to open a project.';
   let p;
   try{ p=parseProject(o); }catch(e){ return 'Cannot open project. Check its version, scenes and data.'; }
-  if(!confirm('Replace the current look, timeline, sequence, stage and flyer? Incoming project has '+p.clips.length+' clips, '+p.steps.length+' steps and '+p.slots.length+' slots.')) return 'Open cancelled.';
+  if(!confirm('Replace the current look, reusable layers, timeline, sequence, stage and flyer? Incoming project has '+p.clips.length+' clips, '+p.steps.length+' steps and '+p.slots.length+' slots.')) return 'Open cancelled.';
   if(overviewOn) setOverview(false);
   flushPendingSave(); setPlaying(false); cancelXfade(); cancelMorph();
   tlStop(true); seqPlay=null; stageAt=stagePending=-1; tlSel=null; tlLane=null;
   TL={v:2, clips:p.clips, lanes:p.lanes}; tlHead=tlClamp(+o.head||0,0,tlLength());
   SEQ.steps=p.steps; SEQ.name=seqName(o.sequenceName); STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
+  layerGroups=p.layerGroups;
   Object.assign(EXP,p.output);
   for(const k of Object.keys(GRADE)) GRADE[k]=tlClamp(+o.grade?.[k]||0,0,1);
   S.aspect=o.aspect; S.res=o.res; aspectSel.value=o.aspect; resSel.value=o.res;

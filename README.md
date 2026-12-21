@@ -4,7 +4,30 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 94 visualizers, 18 layer effects and 78 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 106 visualizers, 19 layer effects and 132 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+
+## Help and reusable layers
+
+Choose **Help** next to the workspace selector or press **?** outside a text field. Start with the studio overview or search for a task such as “loop length”, “animated poster” or “split screen”. Guide buttons take you to the controls. Escape closes help. **Guides** on the toolbar toggles framing marks.
+
+In **Compose → Layers → Reusable layers**, try **Marquee & marks**, **Pigment & embers** or **Winged pilgrim**. Choose **Insert on top** or **Above selected**. Undo removes the whole insertion.
+
+To keep your own combination, expand **Save layers as a group**, check the rows, enter a name and choose **Save group**. Load a different scene and insert it there. Each copy keeps the layer order, masks, blend settings, relative rates and offsets. Palette links follow the destination’s bottom layer. Effects process the layers below them. The destination sets the overall loop length.
+
+Use **Save project** to carry groups between sessions. Opening a project replaces the current group library. Deleting a group leaves inserted copies intact.
+
+To contribute a how-to, add a title, search terms, ordered steps and an optional section title or control ID to HOW_TO in src/js/17a-guides.js. Use the exact visible control names and verify the destination in Compose.
+
+## Layer studies
+
+Search **Layer studies** in Browse. Choose **Compose** to edit the stack, with the foreground at the top. Use the checkboxes to audition a layer, or hold **S** on its row to see it alone.
+
+- **Signal pilgrim** puts a small winged figure beside a rotating fan of combs and a luminous curve. In **Layers**, try **Place character → Left accent** or **Remove character**. Undo brings it back. Switching portraits in Character builder keeps the current placement. The landscape runs for 16 seconds while the curve cycles twice.
+- **Phase loom** weaves two curves over a fine grid. Set the upper curve’s blend from **Difference** to **Screen** to turn dark crossings into highlights. The half discs make three revolutions per loop.
+- **Soft circuit** uses a band mask to keep scrolling type readable over two moving stamp layers. Select **Type marquee**, switch to **Look** and replace the words. Adjust **Mask size** under **Layers** to widen the strip.
+
+Placement moves the body, wings and held objects together. Unlock the figure parts to edit them. Removal needs another visualizer to remain in the stack. Independent weapons in solo mode stay in place.
+
 
 **Made for:**
 - **DJs and VJs.** Every loop is seamless. Layer looks with blend modes, drive them from a mic or a track, and play them full screen or on a projector with MIDI control.
@@ -16,6 +39,48 @@ Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane moti
 [![The Overview grid: every visualizer and layer effect](site/visualizers.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
 Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes.
+
+## Dark revelations
+
+Search **Dark revelations** in Browse for three looping transformations. In **Layers → Character builder**, choose a hooded figure and set **Transform** to **Awaken**, **Unmask** or **Manual**. Try **Over the top** for a full crown and blazing eyes.
+
+## Hooded coven
+
+Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).
+
+## Character builder
+
+Open **Violet conduit**, then choose **Layers → Character builder**. Choose a **Night court** figure to replace just the character, or keep Violet conduit and split the pair of arms to give each hand its own grip and action. Save the figure by name, then try it in another scene. Use **Export figure** for a single character or **Export saved** to move your collection between browsers. See the [character guide](docs/Painted-rituals.md#character-builder).
+
+## Spectral realms
+
+Search **Spectral realms** for **Cinder lake**, **The hollow nave** and **Violet conduit**. Change Setting on Underworld to switch between volcanic terrain and a bone cathedral. Layer Phantom air behind or above the character for fog, embers and orbiting light. See [Spectral realms](docs/Painted-rituals.md#spectral-realms).
+
+## Ritual gestures
+
+Search **Ritual gestures** for **The chain warden**, **Keeper of embers** and **Moth invocation**. Select Relic bearer and try Action with different grips. Use Summon with an open hand for a floating light. See [Ritual gestures](docs/Painted-rituals.md#ritual-gestures) for controls.
+
+## Living armoury
+
+Search **Living armoury** and try **Marrow herald**, **Iron vesper** or **Coil keeper**. Select Bone oracle and change Body to swap the silhouette. Relic bearer arms follow the character while retaining their own weapons and gestures. See [moving a figure](docs/Painted-rituals.md#moving-a-figure).
+
+## Charnel landscapes
+
+Search **Charnel landscapes** for **Mouth of the pit**, **Basalt crossing** and **The last ember**. Select **Charnel bank** to reshape the valley in X–Y mode. Set Skull density to zero for bare rock. See the [foreground guide](docs/Painted-rituals.md#charnel-landscapes).
+
+## Night altarpieces
+
+Search **Night altarpieces** in Browse. Open **Moth cathedral**, select **Thorn wings** and change Wing to try bat, feather or moth. Select the upper **Sun reliquary** for the pendant or the lower one for the crown. Open **The drowned bell** to play the skyline with **Drowned keep** in X–Y mouse mode. The [scene guide](docs/Painted-rituals.md#night-altarpieces) covers all five compositions.
+
+## Ritual armoury
+
+Search **Ritual armoury** in Browse. Start with **The iron oath** for a crowned figure with two independently posed arms. In **Relic bearer**, change Grip to pick an implement or an open hand. Adjust Elbow out and Elbow bend for the pose, then Grip angle for the implement. Enable Weapon alone to lay it over another visualizer. In **Bone oracle**, change Head to a skull, helm, raven, ram, cyclops, stag or moth. See [Painted rituals](docs/Painted-rituals.md) for assembly and audio mappings.
+
+## Paint workshop
+
+Search **Paint workshop** in Browse. **Vesper host** places the paint effect under the candles and lightning. **King of rust** paints the entire stack. **Thorn reliquary** connects the eyes with vines, and **Marsh lights** layers two rows of candles in front of a distant procession. **Enamel garden** and **Silver current** apply the same finish to Flower and Liquid chrome.
+
+On any scene, choose Add layer → Effects → **Brush & pigment**. Use **Ivory miniature** to protect lettering and eyes or **Palette knife** for bolder marks. Move the effect below a layer to leave that layer sharp. Start with **Paint mix** at zero and bring it up to compare. [The workshop notes](docs/Painted-rituals.md) cover the presets, live performance controls and scene construction.
 
 ## Motion graphics
 

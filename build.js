@@ -33,7 +33,8 @@ function vendorBlocks() {
 function build() {
   const t0 = Date.now();
   const tpl = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
-  const css = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8');
+  const portraits = fs.readFileSync(path.join(SRC, 'characters.jpg')).toString('base64');
+  const css = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8').replace('@@PORTRAITS@@', portraits);
   const parts = fs.readdirSync(path.join(SRC, 'js')).filter(f => f.endsWith('.js')).sort();
   const js = parts.map(f => {
     const text = fs.readFileSync(path.join(SRC, 'js', f), 'utf8');

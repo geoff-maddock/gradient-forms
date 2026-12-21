@@ -32,6 +32,7 @@
     <div id="studioBar">
       <button id="browse" aria-controls="left" aria-expanded="true">Browse</button>
       <select id="workspace" aria-label="Workspace"><option value="explore">Explore</option><option value="compose">Compose</option><option value="perform">Perform</option></select>
+      <button id="studioHelp" aria-haspopup="dialog" title="Help and how-to guides (?)">Help</button>
       <button id="openProject">Open project</button><input type="file" id="projectFile" accept=".json" hidden>
       <button id="saveProject" title="Download project with images, without audio or hardware settings">Save project</button>
       <button id="studioTools">Studio tools</button>
@@ -40,7 +41,23 @@
       <span id="projectStatus" role="status"></span><span id="storageWarning" hidden role="alert"></span>
     </div>
     <div id="stage"><canvas id="c" role="img" aria-label="Animation preview"></canvas><canvas id="reference" hidden aria-label="Pinned reference"></canvas><div id="guides" hidden aria-hidden="true"></div><canvas id="ov" hidden aria-label="Overview of every visualizer: click a tile to open it, Escape to close"></canvas><div id="exTiles" hidden></div><div id="ovBar" hidden><div class="seg"><button data-m="all">All visualizers</button><button data-m="presets">Presets of this visualizer</button><button data-m="explore">Explore combinations</button><button data-m="scenes">Scenes</button></div><div id="ovScBar" hidden><input type="search" class="pfilter" id="ovScFilter" placeholder="Filter scenes…" aria-label="Filter scenes (the same filter as the Layers tab)"><span id="ovScCount" class="hint"></span></div><div id="exBar" hidden aria-label="Explore combinations"></div></div><div id="err"></div><div id="busy" hidden>Compiling shaders…</div>
-      <div id="help" hidden role="dialog" aria-modal="true" aria-label="Keyboard shortcuts"><div class="card"><h2>Keyboard shortcuts</h2><div class="hgrid"></div><div class="btns end"><button id="helpClose">Close</button></div></div></div>
+      <div id="help" hidden role="dialog" aria-modal="true" aria-label="Gradient Forms help">
+        <div class="card">
+          <div class="helpHeading"><h2>Gradient Forms help</h2><button id="helpClose">Close</button></div>
+          <input type="search" id="helpSearch" placeholder="Search help, e.g. loop length or audio" aria-label="Search help">
+          <div class="helpTopics">
+            <details id="helpOverview"><summary>Start here · How the studio works</summary>
+              <p><b>Explore</b> with Browse. A visualizer generates an image, a preset gives it a starting style and a scene combines several layers.</p>
+              <p><b>Compose</b> in Layers. Choose a layer, then use Look for its colours, motion and timing. Try the Layer studies scenes to see how parts fit together.</p>
+              <p><b>Arrange</b> looks in Sequence for consecutive loops or Timeline for overlapping clips. <button id="timelineGuide" class="linkish">Read the timeline guide</button></p>
+              <p><b>Perform</b> with the Live tab or export an animation. Save project keeps an editable copy.</p>
+            </details>
+            <details id="shortcutGuide"><summary>Keyboard shortcuts</summary><div class="hgrid"></div></details>
+            <p id="noGuides" role="status" hidden>No matching guides. Try “layers”, “tempo” or “export”.</p>
+          </div>
+        </div>
+      </div>
+
       <div id="exp" aria-modal="true" hidden role="dialog" aria-label="Export"><div class="card"><h2>Export video, GIF or frames</h2><div class="body"></div></div></div>
     </div>
     <div id="tlDock" hidden tabindex="-1" aria-label="Timeline"></div>

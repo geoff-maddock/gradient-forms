@@ -542,6 +542,54 @@ const MOTION_DEFS = {
     'Bounce | p.pulse sin 3 .13',
     'Thump | p.size kick 4 .08',
   ],
+  underworld:[
+    'Kindle | p.light aBass 1 .26','Valley | p.opening sin 1 .11','Surge | p.horizon sin 2 .046',
+    'Echo | p.height aMid 1 .08','Passage | p.travel sin 1 .09','Beacon | p.light aOnset 1 .39',
+  ],
+  phantomAir:[
+    'Conjure | p.power aOnset 1 .36','Smoke | p.fog aBass 1 .35','Flare | p.size aTreble 1 .24',
+    'Tide | p.level sin 1 .08','Orbit pulse | p.radius aBass 1 .065','Crosswind | p.wind sin 2 .19',
+  ],
+  charnelBank:[
+    'Ignition | p.light aOnset 1 .52','Subsidence | p.floorY aBass 1 -.12','Rift | p.gap sin 1 .09',
+    'Tremor | p.tilt aMid 1 .22','Upheaval | p.rise sin 2 .15','Drift | p.travel sin 1 .08',
+  ],
+  drownedKeep:[
+    'Window glow | p.windows aMid 1 .24','Rain | p.chop aTreble 1 .41','Flood | p.shore sin 1 .045',
+    'Dusk | p.mist sin 1 .17','Backwash | p.water sin 2 .14','Gust | p.wind sin 1 .22',
+  ],
+  sunReliquary:[
+    'Radiance | p.length aBass 1 .104; p.light aOnset 1 .39','Breath | p.radius sin 1 .054',
+    'Waver | p.angle sin 1 .036','Fade | p.eclipse sin 2 .14','Pendulum | p.sway sin 1 .15','Flares | p.length kick 4 .14',
+  ],
+  relicBearer:[
+    'Strike | p.splay aBass 1 .06; p.spark aOnset 1 .46','Brandish | p.pitch sin 2 .065',
+    'Reach | p.bend sin 1 .12','Prayer | p.spread aMid 1 .43','Glint | p.spark kick 4 .48','Guard | p.splay sin 1 .08',
+  ],
+  vigil:[
+    'Beat light | p.light aOnset 1 .27','Breeze | p.sway sin 2 .23','Rise | p.horizon sin 1 .065',
+    'Depth | p.depth sin 1 .22','Mist | p.mist aMid 1 .38','Arch | p.arc sin 1 .12',
+  ],
+  stormGround:[
+    'Bass light | p.pool aBass 1 .105','Wind | p.wind sin 2 .25','Eclipse | p.phase sin 1 .22',
+    'Turn | p.curl sin 1 .65','Wake | p.focus sin 1 .23','Clear | p.weave sin 2 .3',
+  ],
+  thornWings:[
+    'Bass lift | p.arch aBass 1 .085','Strain | p.span sin 2 .14','Fan | p.drop sin 1 .23',
+    'Unravel | p.tear sin 1 .27','Pulse | p.web kick 4 .2','Shiver | p.skew sin 4 .12',
+  ],
+  boneOracle:[
+    'Voice | p.jaw aMid 1 .21; p.fire aOnset 1 .25','Howl | p.jaw kick 4 .18','Raise | p.height sin 1 .1',
+    'Heat | p.fire sin 3 .21','Crown | p.flare sin 1 .12','Glaze | p.bone sin 1 .2',
+  ],
+  watchBriar:[
+    'Treble pupils | p.pupil aTreble 1 .265','Watch | p.gaze sin 1 .2','Orbit | p.angle sin 1 .08',
+    'Open | p.size kick 4 .04','Tangle | p.twigs sin 2 .27','Surround | p.radius sin 1 .17',
+  ],
+  forkFire:[
+    'Beat strike | p.charge aOnset 1 .95','Split | p.fork sin 1 .26','Swell | p.width sin 2 .012',
+    'Whip | p.bend sin 3 .1','Signal | p.charge kick 4 .62','Swing | p.tilt sin 1 .45',
+  ],
   kineticStamps:[
     'Open | p.radius sin 1 .23','Flex | p.hinge sin 2 .3','Heavy | p.weight sin 4 .25',
     'Flare | p.size kick 4 .17','Sweep | p.tilt sin 2 .08','Recolour | p.offset sin 1 .16',
@@ -822,6 +870,10 @@ const MOTION_DEFS = {
     'Colour drift | p.offset ramp 1 1',
     'Beat kick | m.zoom kick 4 .05',
   ],
+  fxPigment:[
+    'Pressure | p.relief aBass 1 .35','Stroke | p.angle sin 1 .1','Pool | p.wet sin 2 .28',
+    'Coarsen | p.size kick 4 .18','Scuff | p.dry aTreble 1 .4','Resolve | p.amount sin 1 .18',
+  ],
   fxDust:[
     'Reach pulse | p.amount sin 2 .4',
     'Original fade | p.under sin 1 .3',
@@ -1087,9 +1139,9 @@ function buildMotionSection(){
   for(const t of targets) (groups[t.group] || (groups[t.group] = [])).push(t);
   sec.innerHTML = `
     <div class="morphRow"><label class="tog"><input type="checkbox" id="moTog" ${mo.on ? 'checked' : ''}> Motion on</label></div>
-    <div class="audioRow"><div class="btns"><button id="auMic" class="${AUDIO.kind === 'mic' ? 'on' : ''}">Microphone</button><button id="auFile" class="${AUDIO.kind === 'file' ? 'on' : ''}">Audio file…</button><button id="auStop" ${audioActive() ? '' : 'disabled'}>Stop</button><input type="file" id="auIn" accept="audio/*" hidden></div>
+    <div class="audioRow"><div class="btns"><button id="auMic" class="${AUDIO.kind === 'mic' ? 'on' : ''}">Microphone</button><button id="auFile" class="${AUDIO.kind === 'file' ? 'on' : ''}">Audio file…</button><button id="auStop" ${AUDIO.pending || audioActive() ? '' : 'disabled'}>Stop</button><input type="file" id="auIn" accept="audio/*" hidden></div>
       <div class="aumeters" aria-hidden="true">${['bass','mid','treble','onset'].map(k=>`<span title="${k === 'onset' ? 'beat hits' : k}"><i data-b="${k}"></i></span>`).join('')}</div>
-      <div class="hint" id="auMsg">${audioActive() ? (AUDIO.kind === 'mic' ? 'Listening to the microphone.' : 'Playing your audio file (looped).') + ' Pick an <b>Audio: …</b> wave on any transform, or <a href="#" id="auPulse">add a bass pulse</a>.' : 'Drive motion from sound: start the microphone or an audio file, then pick an <b>Audio: …</b> wave on a transform. Live view only; exports keep the loop.'}</div></div>
+      <div class="hint" id="auMsg">${AUDIO.pending ? audioPendingMessage(AUDIO.pending) : audioActive() ? (AUDIO.kind === 'mic' ? 'Listening to the microphone.' : 'Playing your audio file (looped).') + ' Pick an <b>Audio: …</b> wave on any transform, or <a href="#" id="auPulse">add a bass pulse</a>.' : 'Drive motion from sound: start the microphone or an audio file, then pick an <b>Audio: …</b> wave on a transform. Live view only; exports keep the loop.'}</div></div>
     <div class="bank" id="moBank">${L.map((e, i)=>`<button data-i="${i}" class="${i === cur ? 'on' : ''}${e.user ? ' user' : ''}" title="${esc(e.name)}${keyFor(i) ? ' (shift + ' + keyFor(i) + ')' : ''}">${keyFor(i) ? `<kbd>⇧${keyFor(i)}</kbd>` : ''}<span>${esc(e.name)}</span></button>`).join('')}</div>
     <div class="moList${mo.on ? '' : ' paused'}" id="moList"></div>
     <select id="moAdd" aria-label="Add a transform"><option value="">+ Add a transform…</option>${Object.entries(groups).map(([g, ts])=>`<optgroup label="${esc(g)}">${ts.map(t=>`<option value="${t.tgt}">${esc(t.label)}</option>`).join('')}</optgroup>`).join('')}</select>
@@ -1122,11 +1174,23 @@ function buildMotionSection(){
     list.appendChild(row);
   });
   // audio input
-  const auMsg = t=>{ const m = sec.querySelector('#auMsg'); if(m) m.textContent = t; };
-  sec.querySelector('#auMic').onclick = async ()=>{ try{ await audioStartMic(); buildPanel(); }catch(e){ auMsg(e.message); } };
+  function audioPendingMessage(kind){
+    return kind === 'mic' ? 'Waiting for microphone access…' : 'Starting audio file…';
+  }
+  async function startInput(file){
+    sec.querySelector('#auStop').disabled = false;
+    sec.querySelector('#auMsg').textContent = audioPendingMessage(file ? 'file' : 'mic');
+    try{ if(await audioStart(file)) buildPanel(); }
+    catch(e){
+      buildPanel();
+      const msg = document.getElementById('auMsg');
+      if(msg) msg.textContent = e.message;
+    }
+  }
+  sec.querySelector('#auMic').onclick = ()=>startInput();
   const auIn = sec.querySelector('#auIn');
   sec.querySelector('#auFile').onclick = ()=>auIn.click();
-  auIn.onchange = async ()=>{ const f = auIn.files && auIn.files[0]; auIn.value = ''; if(!f) return; try{ await audioStartFile(f); buildPanel(); }catch(e){ auMsg('Couldn\u2019t play that file (' + (e.message || e) + ').'); } };
+  auIn.onchange = ()=>{ const f = auIn.files?.[0]; auIn.value = ''; if(f) startInput(f); };
   sec.querySelector('#auStop').onclick = ()=>{ audioStop(); buildPanel(); };
   const pulse = sec.querySelector('#auPulse');
   if(pulse) pulse.onclick = e=>{ e.preventDefault(); addAudioPulse(); buildPanel(); saveHashSoon(); };
