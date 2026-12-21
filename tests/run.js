@@ -5410,48 +5410,53 @@ section('seashell');
   ok(/Cut sweep \| p\.cut swell 1/.test(M) && /Unfurl \| p\.expansion sin 1/.test(M) && /p\.spineLen kick 4/.test(M), 'motion sets sweep the cut, unfurl the coil and kick the spines');
 }
 
-/* Mecha: an 80s-anime-style robot, built like Flower */
+/* Mecha: samurai armour drifting off a bare frame, built like Flower */
 section('mecha');
 {
   const sc = R.SCENES.mecha, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
   ok(sc && sc.kind === '3d' && sc.name === 'Mecha' && R.groupOf('mecha') === 'forms', 'a raymarched 3D form, listed with the 3D forms');
-  const ids = ['bulk', 'chestW', 'waist', 'legLen', 'armLen', 'shoulder', 'headStyle', 'antennae', 'canopy', 'pods', 'podCells', 'gun', 'wings', 'wingSweep',
-    'thrusters', 'thrust', 'crouch', 'stance', 'lean', 'aim', 'turn', 'walkCycles', 'stride', 'look', 'lookCycles', 'spinCycles', 'recoil', 'beats', 'panels'];
+  const ids = ['bulk', 'chestW', 'waist', 'legLen', 'armLen', 'shoulder', 'lames', 'skirt', 'skirtLen', 'flare', 'drift', 'mask', 'crest', 'blade', 'geta', 'halo', 'haloW', 'haloGap', 'drums',
+    'sash', 'seams', 'core', 'crouch', 'stance', 'lean', 'guard', 'turn', 'walkCycles', 'stride', 'look', 'lookCycles', 'spinCycles', 'haloCycles', 'wind', 'cut', 'beats', 'panels', 'ink'];
   for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
   ok(sc.params.length === ids.length, 'no other controls');
-  for (const id of ['headStyle', 'antennae', 'podCells', 'thrusters', 'walkCycles', 'lookCycles', 'spinCycles', 'beats'])
+  for (const id of ['lames', 'skirt', 'mask', 'drums', 'walkCycles', 'lookCycles', 'spinCycles', 'haloCycles', 'wind', 'beats'])
     ok(P(id)[4] === 1 && P(id)[6] === 'int' && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(gc), `${id} is a whole number, rounded in the shader`);
-  ok(P('headStyle')[1].split(':')[1].split('·').map(x => x.trim()).join() === 'visor,crest,horns,mono-eye' && P('headStyle')[3] === 3, 'four heads: a visor, a crest, horns, a mono-eye');
-  ok(P('antennae')[3] <= 4 && P('thrusters')[3] <= 4 && /for\(int i = 0; i < 4; i\+\+\)\{\n\s+if\(float\(i\) >= nt\) break;/.test(g) && /if\(float\(i\) >= na\) break;/.test(g), 'up to four antennae and four thrusters, looped no further than needed');
-  // seamless clocks
-  ok((gc.match(/\bT\b[^;,)]*/g) || []).sort().join('|') === 'T*17. + float(i|T*floor(u_lookCycles + .5|T*floor(u_lookCycles + .5|T*floor(u_spinCycles + .5|T*floor(u_walkCycles + .5', 'the march, the look and the spin run in whole cycles; the flames flicker 17 times a loop');
-  ok((gc.match(/uPhase[^;,)]*/g) || []).join('|') === 'uPhase*nb' && /float kick = nb > \.5 \? u_recoil\*exp\(-fract\(uPhase\*nb\)\*8\.\) : 0\.;/.test(g), 'shots land on whole beats, and none fire at 0 shots a loop');
-  // feet on the ground
-  ok(/float hipY = G \+ \.115 \+ u_legLen\*cos\(u_crouch\) \+ \.04\*u_stride\*abs\(sin\(w\)\);/.test(g) && /float a1 = c \+ lift, a2 = a1 - 2\.\*c - 1\.6\*lift;/.test(g) && /vec3 fp = p - \(A \+ vec3\(0\., -\.06, \.06\)\);/.test(g) && /mkBox\(fp, vec3\(bw\*1\.4, \.06, bw\*2\.5\)/.test(g), 'the shader\'s legs are the ones modelled here');
+  ok(P('mask')[1].split(':')[1].split('·').map(x => x.trim()).join() === 'kabuto,kitsune,oni,noh' && P('mask')[3] === 3, 'four masks: a kabuto, a fox, a demon and a noh face');
+  ok(/if\(ms < \.5\)\{/.test(g) && /else if\(ms < 1\.5\)\{/.test(g) && /else if\(ms < 2\.5\)\{/.test(g), 'each mask is built');
+  // seamless: every use of T is a whole number of turns a loop
+  const clocks = gc.match(/[^;,]*\bT\b[^;,]*/g) || [];
+  ok(clocks.length === 8 && clocks.every(c => /T\*floor\(u_(spinCycles|walkCycles|lookCycles|haloCycles|wind) \+ \.5\)|sin\(T \+ /.test(c)), 'the march, look, spin, ring and scarf run in whole cycles; the armour breathes once a loop');
+  ok((gc.match(/uPhase\*[^;,)]*/g) || []).join('|') === 'uPhase*nb|uPhase*uPalCycles' && /kick = nb > \.5 \? u_cut\*exp\(-ph\*5\.\)\*smoothstep\(0\., \.04, ph\) : 0\.;/.test(g) && /ph = fract\(uPhase\*nb\)/.test(g), 'cuts land on whole beats, and none fall at 0 cuts a loop');
+  // feet on the ground, on the geta's tooth
+  ok(/float hipY = G \+ \.116 \+ u_geta \+ u_legLen\*cos\(u_crouch\) \+ \.04\*u_stride\*abs\(sin\(w\)\);/.test(g) && /float a1 = c \+ lift, a2 = a1 - 2\.\*c - 1\.6\*lift;/.test(g)
+    && /vec3 fp = p - \(A \+ vec3\(0\., -\.06, \.05\)\);/.test(g) && /mkBox\(fp - vec3\(0\., -\.05 - u_geta\*\.5, -\.01\), vec3\(bw\*\.8, u_geta\*\.5 \+ \.006, \.022\)/.test(g), 'the shader\'s legs are the ones modelled here');
   let feet = true;
-  for (const legLen of [.6, 1.05, 1.6]) for (const c of [0, .25, .5, .9]) {
-    const L = legLen * .5, hipY = -1.25 + .115 + legLen * Math.cos(c), a1 = c, a2 = a1 - 2 * c;
-    const ankle = hipY - L * Math.cos(a1) - L * Math.cos(a2), sole = ankle - .06 - .06;
+  for (const legLen of [.6, 1.25, 1.8]) for (const c of [0, .2, .5, .9]) for (const geta of [0, .12, .35]) {
+    const L = legLen * .5, hipY = -1.25 + .116 + geta + legLen * Math.cos(c), a1 = c, a2 = a1 - 2 * c;
+    const ankle = hipY - L * Math.cos(a1) - L * Math.cos(a2), sole = ankle - .06 - (geta > .005 ? .05 + geta + .006 : .056);
     if (Math.abs(sole + 1.25) > .01) feet = false;
   }
-  ok(feet, 'standing feet rest on the ground at every leg length and crouch');
+  ok(feet, 'standing feet rest on the ground at every leg length, crouch and geta height');
   ok(/float liftA = u_stride\*max\(0\., sin\(w\)\), liftB = u_stride\*max\(0\., -sin\(w\)\);/.test(g), 'the march lifts one foot, then the other');
   // parts
-  ok(/sd = max\(sd, -max\(hole, hb\.z - \.03 - sp\.z\)\);/.test(g) && /float n = floor\(u_podCells \+ \.5\);/.test(g), 'missile pods are a grid of hatches cut into the front of the shoulder armour');
-  ok(/gun = s > 0\. \? 1\. : 0\.;/.test(g) && /mix\(\.12, 1\.25, u_aim\) - kick\*\.25/.test(g) && /mix\(ua \+ \.35, 1\.57, u_aim\) \+ kick\*\.45/.test(g), 'one arm raises the gun to aim and kicks back on each shot');
-  ok(/if\(kick > \.02\) mkU\(sdEllipsoid\(/.test(g), 'a muzzle flash on each shot');
-  ok(/wp\.xz = rot\(-u_wingSweep\)\*wp\.xz;/.test(g) && P('wingSweep')[3] <= 1, 'wings sweep back by turning, so their span stays the same and the distance stays exact');
-  ok(/if\(hs < 2\.5\)\{/.test(g) && /if\(hs > \.5 && hs < 1\.5\)/.test(g) && /if\(hs > 1\.5\)\{/.test(g) && /else \{\s+\/\/ mono-eye dome/.test(g), 'each head is built');
-  ok(/vec3 mkRes; float mkY;/.test(g) && /void mkU\(float d, float id\)\{ if\(d < mkRes\.x\) mkRes = vec3\(d, mkY, id\); \}/.test(g), 'each part carries its own palette step');
-  ok(['0.', '.15', '.33', '.66', '.9'].every(id => new RegExp(', ' + id.replace('.', '\\.') + '\\);').test(g)), 'armour, second armour, frame, lights and weapon each have a part');
-  ok(/float bb = mkBox\(q - vec3\(0\., -\.3, 0\.\), vec3\(1\.7, 1\.2, 1\.5\), 0\.\);/.test(g) && /if\(bb > \.3\) return vec3\(bb, 0\., 0\.\);/.test(g), 'a bounding box skips empty space');
+  // rot(-k) must carry the plate at angle k round to face +z, where the plate is drawn (GLSL rot(a)*v = (c x + s z, -s x + c z))
+  const turn = (a, x, z) => [Math.cos(a) * x + Math.sin(a) * z, -Math.sin(a) * x + Math.cos(a) * z];
+  ok(/vec2 r = rot\(-k\)\*pu\.xz;/.test(g) && [0, .9, 2.4, -1.7].every(k => { const v = turn(-k, Math.sin(k), Math.cos(k)); return Math.abs(v[0]) < 1e-9 && Math.abs(v[1] - 1) < 1e-9; }), 'the skirt is a full ring of plates, each folded onto the one drawn');
+  ok(/row = fract\(v\*floor\(u_lames \+ \.5\)\)/.test(g) && /row < \.24 \? \.34 : id/.test(g), 'plates are rows that overlap, with a line of lacing under each');
+  ok(/cyc \+= \.17\*step\(\.5, fract\(m\.y\/\.3\*u_panels\)\);/.test(g), 'colour bands show whatever the height colour is set to');
+  ok(/op = \.012 \+ fl\*\.13/.test(g) && /float fl = u_drift\*\(1\. \+ \.25\*sin\(T \+ 1\.\)\);/.test(g), 'the chest splits round the core as the armour drifts off');
+  ok(/mkRes\.z < \.17 && mkRes\.x < \.02/.test(g) && /mkRes\.z = \.7;/.test(g), 'cracks run through the armour alone, filled with gold');
+  ok(/ga = PI\*\(1\. - u_haloGap\)/.test(g) && /if\(nd > \.5\)\{/.test(g), 'the ring opens like a brush stroke, with drums around it when wanted');
+  ok(/#define CUSTOM_SHADE/.test(g) && /if\(u_ink <= 0\.\) return soft;/.test(g) && /soft = pal\(\(fr\*uFres \+ m\.y\*uCoord \+ m\.z\*uIdMix\)\*uPalScale \+ cyc\)/.test(g), 'with no ink it is shaded like Flower');
+  ok(!sc.custom && ['uLight', 'uAO', 'uSpec', 'uFres', 'uCoord', 'uIdMix', 'uPalScale', 'uPalCycles'].every(u => gc.includes(u)), 'the shared colour and light sliders all still work');
+  ok(/float bb = mkBox\(q - vec3\(0\., \.3, 0\.\), vec3\(2\.2, 1\.7, 1\.7\), 0\.\);/.test(g) && /if\(bb > \.3\) return vec3\(bb, 0\., 0\.\);/.test(g), 'a bounding box skips empty space');
   // presets and motion
   const B = R.BANKS.mecha, names = B.map(p => p.n || p.name), by = n => B[names.indexOf(n)].p;
-  ok(names.join() === 'Gunner,Siege,Interceptor,Scout,Commander,Overdrive', 'presets: a gunner, a siege walker, an interceptor, a scout, a commander and an overdrive');
-  ok(by('Siege').pods === 1 && by('Siege').gun === 0 && by('Interceptor').wings >= 1 && by('Interceptor').thrusters === 4 && by('Scout').headStyle === 3 && by('Scout').walkCycles >= 4 && by('Commander').headStyle === 2, 'a podded siege walker, a winged interceptor, a mono-eyed scout on the march, a horned commander');
-  ok(new Set(B.map(p => p.p.headStyle)).size >= 3, 'the presets show at least three heads');
+  ok(names.join() === 'Ronin,Kitsune,Raijin,Noh ghost,Kintsugi,Matsuri', 'presets: a ronin, a fox, a drummer, a noh ghost, a gold-mended warrior and a festival');
+  ok(by('Kitsune').mask === 1 && by('Raijin').mask === 2 && by('Raijin').drums >= 8 && by('Noh ghost').mask === 3 && by('Noh ghost').drift === 1 && by('Kintsugi').seams === 1, 'each preset shows what it is named for');
+  ok(new Set(B.map(p => p.p.mask)).size === 4, 'the presets show all four masks');
   const M = R.MOTION_DEFS.mecha.join('\n');
-  ok(/Volley \| p\.recoil kick 4/.test(M) && /Afterburner \| p\.thrust sin 4/.test(M) && /Wing flex \| p\.wingSweep sin 1/.test(M), 'motion sets fire volleys, light the afterburners and flex the wings');
+  ok(/Iai cut \| p\.cut kick 2/.test(M) && /Come apart \| p\.drift sin 1/.test(M) && /Mended in gold \| p\.seams sin 1/.test(M), 'motion sets draw the blade, float the armour off and mend it in gold');
 }
 
 /* Liquid chrome visualizer (#72) */

@@ -143,12 +143,12 @@ const MOTION_DEFS = {
     'Kaleido bloom | m.kal hold 1 6; m.roll ramp 1 6.2832; p.cup sin 2 .2',
   ],
   mecha:[
-    'Stomp | m.zoom kick 2 .04; g.elev sin 2 .05',
-    'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .12',
-    'Afterburner | p.thrust sin 4 .3; p.lean sin 1 .1',
-    'Volley | p.recoil kick 4 .4; m.bright kick 4 .2',
-    'Scan | p.look sin 1 .4; p.aim sin 2 .2',
-    'Wing flex | p.wingSweep sin 1 .3; p.wings sin 2 .2',
+    'Iai cut | p.cut kick 2 .5; m.zoom kick 2 .05',
+    'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .1',
+    'Come apart | p.drift sin 1 .5; p.core sin 1 .4',
+    'Thunder drums | p.halo kick 8 .12; m.bright kick 8 .2',
+    'Unfurl | p.flare sin 1 .35; p.sash sin 1 .3',
+    'Mended in gold | p.seams sin 1 .5; m.bright sin 2 .1',
   ],
   seashell:[
     'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .12',
