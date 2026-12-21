@@ -5362,6 +5362,54 @@ section('molten sculpture');
   ok(/Slow turn \| p\.turn ramp 1 6\.2832/.test(M) && /Melt \| p\.melt/.test(M) && /Light sweep \| p\.lightAngle ramp 1 6\.2832/.test(M), 'motion sets: a slow turn, a gentle melt, a light sweep, each a whole turn a loop');
 }
 
+/* Seashell: a log-spiral 3D form, grown like a real shell */
+section('seashell');
+{
+  const sc = R.SCENES.seashell, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '3d' && sc.name === 'Seashell' && R.groupOf('seashell') === 'forms', 'a raymarched 3D form, listed with the 3D forms');
+  const ids = ['size', 'expansion', 'whorls', 'spire', 'tubeR', 'aspect', 'tubeTilt', 'lip', 'thk', 'sinistral', 'ribs', 'ribAmp', 'cords', 'cordAmp', 'spines', 'spineLen', 'spinePos',
+    'septa', 'cut', 'stripes', 'bands', 'zigzag', 'turn', 'tilt', 'spinCycles', 'rock', 'rockCycles', 'ribCycles', 'spineKick', 'beats'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  ok(sc.params.length === ids.length, 'no other controls');
+  for (const id of ['ribs', 'cords', 'spines', 'septa', 'stripes', 'bands', 'spinCycles', 'rockCycles', 'ribCycles', 'beats'])
+    ok(P(id)[4] === 1 && P(id)[6] === 'int' && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(gc), `${id} is a whole number, rounded in the shader`);
+  ok(P('expansion')[2] > 1 && P('expansion')[3] >= 50, 'expansion runs from tight many-whorled coils to an ear-flat abalone');
+  // seamless clocks
+  ok((gc.match(/\bT\b[^;,)]*/g) || []).sort().join('|') === 'T*floor(u_ribCycles + .5|T*floor(u_rockCycles + .5|T*floor(u_spinCycles + .5', 'only the rib flow, the rock and the spin use the loop clock, each in whole cycles');
+  ok((gc.match(/uPhase[^;,)]*/g) || []).join('|') === 'uPhase*floor(u_beats + .5' && /shSpine = u_spineLen\*\(1\. \+ u_spineKick\*exp\(-bt\*7\.\)\)/.test(g), 'the spines pulse on whole beats a loop');
+  // the spiral
+  ok(/shB = log\(u_expansion\)\/TAU;/.test(g) && /float rc = shS\*exp\(shB\*th\), yc = -u_spire\*rc;/.test(g), 'a logarithmic spiral: each whorl is `expansion` times the last, and slides down the axis in proportion to its radius');
+  ok(/float re = max\(\(r - u_spire\*p\.y\)\/\(1\. \+ u_spire\*u_spire\), 1e-4\);/.test(g) && /float n0 = floor\(\(log\(re\/shS\)\/shB - phi\)\/TAU \+ \.5\);/.test(g) && /for\(int k = -2; k <= 2; k\+\+\)/.test(g), 'the shader\'s whorl search is the one modelled here');
+  const TAU = 2 * Math.PI, base = R.BANKS.seashell[0].p;
+  let miss = 0, n = 0;
+  for (const e of R.BANKS.seashell) {
+    const p = e.p, b = Math.log(p.expansion) / TAU, S = p.size, c = Math.cos(p.tubeTilt), sn = Math.sin(p.tubeTilt);
+    for (let th = -p.whorls * TAU; th <= 0; th += .07) for (let ps = 0; ps < TAU; ps += .4) {
+      const rc = S * Math.exp(b * th), rho = p.tubeR * rc * (1 + p.lip * Math.pow(Math.min(1, Math.max(0, (th + 2.4) / 2.4)), 2));
+      const ex = rho * p.aspect * Math.cos(ps) * .999, ey = rho * Math.sin(ps) * .999;
+      const r = rc + c * ex - sn * ey, y = -p.spire * rc + sn * ex + c * ey;
+      if (r <= 0) continue;
+      const phi = Math.atan2(Math.sin(th), Math.cos(th)), re = Math.max((r - p.spire * y) / (1 + p.spire * p.spire), 1e-4);
+      const n0 = Math.floor((Math.log(re / S) / b - phi) / TAU + .5);
+      n++; if (Math.abs(Math.round((th - phi) / TAU) - n0) > 2) miss++;
+    }
+  }
+  ok(n > 50000 && miss === 0, `every point on every preset's shell is found among the five whorls searched (${n} points)`);
+  ok(/c\.x = max\(c\.x, p\.z\);/.test(g) && /if\(th > PI\*\.6\) continue;/.test(g), 'the body whorl ends in a flat cut: the aperture');
+  ok(/max\(length\(p\) - shS\*exp\(-shB\*shLen\)\*\(1\. \+ u_tubeR\)\*2\., \.01\)/.test(g) && /min\(res\.x\/sqrt\(1\. \+ shB\*shB\*\(1\. \+ u_spire\*u_spire\)\), \.5\)/.test(g), 'where no whorl qualifies, rays step on by the distance to the tip, never hitting it and never leaping past the shell');
+  ok(/d = abs\(d \+ u_thk\*rc\) - u_thk\*rc;/.test(g) && /ncs > \.5 && th < -TAU\*\.3/.test(g), 'each whorl is hollow, with chamber walls in all but the open body chamber');
+  ok(/sdTaper\(p, base - dir\*\.08\*rk, base \+ dir\*shSpine\*rk/.test(g), 'spines are cones standing out of the tube');
+  ok(/float c = mix\(reach, 0\., u_cut\);/.test(g) && /res\.x = p\.z - c; res\.z = \.5;/.test(g), 'the cut away slices off the half facing the camera, showing the inside as another part');
+  ok(/if\(u_sinistral > \.5\) q\.z = -q\.z;/.test(g), 'shells can coil either way');
+  // presets and motion
+  const B = R.BANKS.seashell, names = B.map(p => p.n || p.name), by = n => B[names.indexOf(n)].p;
+  ok(names.join() === 'Nautilus,Ammonite,Conch,Turret,Murex,Chambered', 'presets: a nautilus, an ammonite, a conch, a turret shell, a murex and a chambered cutaway');
+  ok(by('Nautilus').spire === 0 && by('Nautilus').stripes > 0 && by('Ammonite').ribs > 20 && by('Turret').spire >= 3 && by('Murex').spines > 0 && by('Murex').spineLen >= .5 && by('Chambered').cut === 1 && by('Chambered').septa > 0, 'a flat striped nautilus, a ribbed ammonite, a tall turret, a spiny murex, a cut-open chambered nautilus');
+  ok(base.tilt > 1 && by('Chambered').tilt > 1, 'the nautiluses face the camera side on');
+  const M = R.MOTION_DEFS.seashell.join('\n');
+  ok(/Cut sweep \| p\.cut swell 1/.test(M) && /Unfurl \| p\.expansion sin 1/.test(M) && /p\.spineLen kick 4/.test(M), 'motion sets sweep the cut, unfurl the coil and kick the spines');
+}
+
 /* Liquid chrome visualizer (#72) */
 section('liquid chrome');
 {
