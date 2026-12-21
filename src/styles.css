@@ -653,3 +653,14 @@ body.live #walkthrough,#walkthrough[hidden]{display:none}
 .layerRoute select{width:100%}
 .layerRoute output{text-align:right;color:var(--accent);font-variant-numeric:tabular-nums}
 .layerRoute button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+
+#help .helpNav{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#help .helpNav a{margin-left:auto;color:var(--accent);font-size:13px}
+#help .helpNav [aria-pressed=true]{color:var(--accent);border-color:currentColor}
+#help.keysOnly .card{width:min(980px,100%);max-height:92dvh}
+#help.keysOnly .helpTopics>details:not(#shortcutGuide),#help.keysOnly #shortcutGuide summary,#help .hk[hidden]{display:none}
+#help.keysOnly .hgrid{display:block;columns:275px 3;column-gap:24px}
+#help.keysOnly .hgrid section{break-inside:avoid;padding-bottom:8px}
+#help .hk{grid-template-columns:minmax(78px,32%) 1fr;gap:10px;border-bottom:1px solid var(--line);padding:5px 0}
+#help .hk span:first-child{overflow-wrap:anywhere}
+#help #keyContext{font-size:12px;color:var(--muted);margin:4px 0 8px}

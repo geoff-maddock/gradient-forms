@@ -42,9 +42,14 @@ function build() {
     return text.replace(/^\/\* @inline (\S+) \*\/\n/gm, (_, lib) => inlineLib(lib));
   }).join('');
   for (const k of ['@@CSS@@\n', '@@JS@@\n', '@@VENDOR@@\n']) if (!tpl.includes(k)) throw new Error(`src/index.html is missing ${k.trim()}`);
-  const html = tpl.replace('@@CSS@@\n', () => css).replace('@@VENDOR@@\n', () => vendorBlocks()).replace('@@JS@@\n', () => js);
+  // Share the exact keyboard map and lessons with the standalone manual.
+  const data = [...js.matchAll(/^\/\/ @reference-start\n([\s\S]*?)^\/\/ @reference-end/gm)].map(m=>m[1]);
+  if(data.length!==2) throw new Error('Missing help data');
+  const manual = fs.readFileSync(path.join(SRC,'help.html'),'utf8').replace('@@HELP_DATA@@',()=>data.join('\n'));
+  const html = tpl.replace('@@CSS@@\n', () => css).replace('@@VENDOR@@\n', () => vendorBlocks()).replace('@@JS@@\n', () => js.replace('@@HELP_PAGE@@',Buffer.from(manual).toString('base64')));
   fs.mkdirSync(path.dirname(OUT), {recursive: true});
   fs.writeFileSync(OUT, html);
+  fs.writeFileSync(path.join(path.dirname(OUT),'help.html'),manual);
   console.log(`built dist/index.html: ${parts.length} parts, ${(html.length / 1024).toFixed(0)} KB, ${Date.now() - t0} ms`);
 }
 
