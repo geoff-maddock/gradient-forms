@@ -90,7 +90,9 @@ function fullscreenPass(P, w, h){
 function renderFrame(ph, now, o){
   if(recording && o.envelopes){
     const frames=o.envelopes;
-    recording.bands=frames[((Math.floor(now*100+1e-6)%frames.length)+frames.length)%frames.length];
+    recording.routeBands=frames;
+    recording.routeIndex=((Math.floor(now*100+1e-6)%frames.length)+frames.length)%frames.length;
+    recording.bands=frames[recording.routeIndex];
   }
   if(recording && o.w && (canvas.width !== o.w || canvas.height !== o.h)) throw new Error('Output size changed during export');
   const n = samplesFor(o && o.samples, o && o.shutter), shutter = (o && o.shutter) || 0;

@@ -32,6 +32,12 @@ Search **Type studies** in Browse for three eight-second, 4∶5 posters. Select 
 - **Subcarrier** draws moving contours around a two-line Barlow Condensed title. Edit **Signal contours** and use Enter to set the line break. Toggle **Oscilloscope** to compare the title with and without the crossing trace.
 - **Vesper tide** sets Pirata One against a moving sky. Edit **Molten title** and adjust Drip length. The **Solar crown** layer controls the rotating marks around the moon.
 
+## Layer modulation
+
+Choose **Compose → Layers → Layer modulation**. Pick opacity, scale, X or Y offset, or rotation and click **Add route**. Set From and To, use Invert to swap them, and adjust smoothing in seconds. Each parameter accepts one source. Assign the same source to several parameters for coordinated changes. Bypass restores the underlying value without losing the route. Clear removes it. Timeline keyframes take precedence over routes.
+
+Try a four-cycle oscillator on Scale and an inverted four-cycle oscillator on Opacity. Pointer X and Y respond to movement over the canvas. Bass, Mid, Treble, Level and Onset use the active audio input. Video and sequence exports use oscillators and optional baked audio bands. Unavailable inputs and pointer routes fall back to the base values during export.
+
 ## Layer studies
 
 Try **Echo press**, an eight-second 4∶5 poster. The cyan and vermilion type drift around a fixed black impression. Select a plate, change its name under the stack and press Enter. Clear the field and press Enter to restore the visualizer name. **Duplicate** puts an editable copy above the selection. Copies keep shared motion and matte inputs. Existing layers continue to use the original matte source.

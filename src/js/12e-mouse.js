@@ -133,6 +133,9 @@ canvas.addEventListener('pointerdown', e=>{
   canvas.style.cursor = mouseCursor();
 });
 canvas.addEventListener('pointermove', e=>{
+  if(!recording && !overviewOn && LAYERS.some(l=>l.routes && Object.values(l.routes).some(r=>!r.bypass && r.source.startsWith('pointer')))){
+    routePointer=mouseFrac(e); requestDraw();
+  }
   if(!mouseOn()) return;
   const f = mouseFrac(e);
   if(mouseG){
