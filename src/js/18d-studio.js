@@ -21,7 +21,7 @@ const DISCOVERY = {
   reactDiff:'organic science cells', slimeMould:'organic science trails',
   liquidChrome:'metal chrome portrait', sigil:'graphic logo emblem',
   cutup:'paper collage print', textHalftone:'paper print type',
-  lissajous:'line quiet scope', ferrofluid:'metal organic', seashell:'organic nature spiral shell', spectrum:'audio music',
+  lissajous:'line quiet scope', ferrofluid:'metal organic', mecha:'robot mech anime metal machine', seashell:'organic nature spiral shell', spectrum:'audio music',
   textRing:'type circular', textNeon:'type glow', strobe:'high energy flash'
 };
 function stopEditor(body){

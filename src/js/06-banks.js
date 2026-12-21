@@ -93,6 +93,13 @@ const VARIANTS = {
     {n:'Cupped tulip', p:{petals:7,petalLen:.8,petalWid:.32,petalThk:.2,cup:1.2,inner:0,sepals:0,center:0,headTilt:.3,nod:.5,nodCycles:2,thorns:0}, g:{palCycles:3}, pal:'blood', bg:'warm'},
     {n:'Spiral spin', p:{petals:21,inner:1,innerScale:.8,sepals:1,cup:-.3,spinCycles:3,stemWave:.6,stemFreq:2.5,swayCycles:3,thorns:0}, g:{palCycles:4}, pal:'vapor', bg:'deep'},
   ],
+  mecha:[
+    {n:'Siege', p:{bulk:1.5,chestW:1.3,legLen:.75,crouch:.45,stance:.7,pods:1,podCells:4,shoulder:1.6,gun:0,wings:0,thrusters:0,headStyle:3,antennae:0,canopy:0,walkCycles:1,stride:.2,aim:0,lean:.15,turn:.6}, pal:'gold', bg:'warm'},
+    {n:'Interceptor', p:{bulk:.8,legLen:1.3,wings:1.5,wingSweep:1,thrusters:4,thrust:1,lean:.35,headStyle:1,antennae:0,gun:1.3,aim:1,walkCycles:0,stride:0,recoil:.8,beats:8,turn:.8}, pal:'neon', bg:'ink'},
+    {n:'Scout', p:{headStyle:3,bulk:.7,legLen:1.4,armLen:.8,shoulder:.6,gun:0,wings:0,thrusters:1,thrust:.15,walkCycles:4,stride:.5,look:1.1,lookCycles:2,antennae:1,canopy:0,turn:.9}, pal:'forest', bg:'sky'},
+    {n:'Commander', p:{headStyle:2,antennae:4,shoulder:1.8,canopy:1.2,chestW:1.2,gun:1.6,recoil:.9,beats:8,aim:1,wings:.9,wingSweep:.3,walkCycles:1,stride:.2,turn:.35}, pal:'blood', bg:'black'},
+    {n:'Overdrive', p:{bulk:1.6,shoulder:2.2,armLen:1.6,legLen:.6,chestW:1.6,waist:.4,pods:1,podCells:6,wings:1.6,wingSweep:1,thrusters:4,thrust:1.2,spinCycles:1,beats:16,recoil:1,aim:1,crouch:.5,stance:.8,headStyle:2,antennae:4}, g:{zoom:.85}, pal:'vapor', bg:'deep'},
+  ],
   seashell:[
     {n:'Ammonite', p:{expansion:1.7,whorls:6,tubeR:.32,aspect:.9,ribs:28,ribAmp:.14,septa:0,stripes:0,thk:.02,rock:0,tilt:1.1}, pal:'copper', bg:'paper'},
     {n:'Conch', p:{expansion:2.4,whorls:7,spire:1.3,tubeR:.55,aspect:.85,tubeTilt:.5,lip:1,spines:9,spineLen:.28,spinePos:1.3,cords:14,cordAmp:.03,septa:0,stripes:0,bands:0,thk:.02,tilt:.75,turn:2.5,rock:.1}, pal:'candy', bg:'sky'},

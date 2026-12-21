@@ -142,6 +142,14 @@ const MOTION_DEFS = {
     'Petal swell | p.hole sin 2 .15; p.center swell 2 .2; m.hue sin 1 .06',
     'Kaleido bloom | m.kal hold 1 6; m.roll ramp 1 6.2832; p.cup sin 2 .2',
   ],
+  mecha:[
+    'Stomp | m.zoom kick 2 .04; g.elev sin 2 .05',
+    'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .12',
+    'Afterburner | p.thrust sin 4 .3; p.lean sin 1 .1',
+    'Volley | p.recoil kick 4 .4; m.bright kick 4 .2',
+    'Scan | p.look sin 1 .4; p.aim sin 2 .2',
+    'Wing flex | p.wingSweep sin 1 .3; p.wings sin 2 .2',
+  ],
   seashell:[
     'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .12',
     'Breathing lip | p.lip swell 1 .5',
