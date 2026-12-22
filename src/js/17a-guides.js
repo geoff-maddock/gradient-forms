@@ -13,8 +13,18 @@ const HOW_TO=[
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',
     'Select the new row. Try Screen for bright lines over a dark base, then lower Opacity. Toggle its checkbox to compare. Drag the thumbnail to reorder.'
   ],'Layers',['Layers','#lyAdd','#lyBlend'],'Phase loom'],
-  ['Generate a poster from a recipe','explore combinations composition seed lock background subject texture title character',[
-    'Press O for Overview, then choose Explore combinations. Pick Acid press for a scrolling print, Eclipse for a slow solar scene or Phase scope for neon contours.',
+  ['Build a robot','robot mech mecha machine kit parts legs body head arms pose swap randomise lock colours',[
+    'Choose Mech kit in Browse and load the preset closest to what you want. In Form & motion → Layout, set Legs, Body, Head, Right arm, Left arm and Back one at a time. Kit number changes the panels, hatches and proportions of the same parts.',
+    'Set the pose with Turn, Crouch, Stance width, Lean and Raise the arms. Steps / loop at 0 makes it stand still. Then change Hull width, Leg length and Limb bulk to give it a silhouette.',
+    'When you like the colours, open the arrow beside Randomise and keep Colour. Randomise then changes only the form. Press Ctrl+Z to go back, and Save new to keep one.'
+  ],'Form & motion',['Form & motion','Form & motion','#rnd'],'Kit box art'],
+  ['Put several robots in one scene','robot mech mecha squad team duplicate multiple machines cast group layers',[
+    'Set the robot’s Background to Transparent. In Layers, choose Duplicate, then change Offset X and Scale so the two stand apart. Smaller and paler reads as further away.',
+    'Select the copy and change its Kit number and one or two parts. Move Time offset so the robots don’t step together.',
+    'Set Layer colours to Match layer 1 to share a palette, or to one of the other links for a contrast. Every robot is drawn in full, so three or four is a sensible limit on a laptop.'
+  ],'Layers',['Background','Form & motion','Layers'],'Dust convoy'],
+  ['Generate a poster from a recipe','explore combinations robot mech mecha composition seed lock background subject texture title character',[
+    'Press O for Overview, then choose Explore combinations. Pick Acid press for a scrolling print, Eclipse for a slow solar scene, Phase scope for neon contours or Robot poster for a machine over a print.',
     'Under Lock from, choose a tile number for each layer you want to keep. Try the background from #2 and type from #5. Next seed changes the other layers. Choose Vary to release a lock.',
     'Check Character and Generate to swap in a figure. Open a tile to edit its four layers in Compose. To recreate a fresh set, use the same recipe, seed and Character setting with all locks on Vary.'
   ],'#exRecipe',['#exRecipe','#exRecipe','Layers']],
