@@ -1476,7 +1476,7 @@ if (M) {
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk', `nineteen effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxPull,fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk', `twenty effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -5416,6 +5416,26 @@ section('seashell');
   ok(base.tilt > 1 && by('Chambered').tilt > 1, 'the nautiluses face the camera side on');
   const M = R.MOTION_DEFS.seashell.join('\n');
   ok(/Cut sweep \| p\.cut swell 1/.test(M) && /Unfurl \| p\.expansion sin 1/.test(M) && /p\.spineLen kick 4/.test(M), 'motion sets sweep the cut, unfurl the coil and kick the spines');
+}
+
+/* Wreckage: grid wreck, splinters, taffy pull and the pixel pull effect */
+section('wreckage');
+{
+  const ids = ['gridWreck', 'splinters', 'taffy', 'fxPull'];
+  for (const id of ids) {
+    const sc = R.SCENES[id], gc = sc.glsl.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const d of sc.params) ok(new RegExp('u_' + d[0] + '\\b').test(gc), `${id}: ${d[0]} is used by the shader`);
+    // seamless: a clock is always times a rounded control
+    const clocks = (gc.match(/\buPhase\b.{0,34}/g) || []).concat(gc.match(/\bT\b.{0,34}/g) || []).filter(c => !/^uPhase(\)|;|, tt)/.test(c));
+    ok(clocks.every(c => /^(uPhase|T)\*(uPalCycles|floor\(u_\w+ \+ \.5\)|K\b|n\)\/n)/.test(c)), `${id}: everything runs a whole number of times a loop`);
+    for (const p of R.BANKS[id]) for (const k of Object.keys(p.p)) ok(sc.params.some(d => d[0] === k), `${id}: ${p.name} sets ${k}, which exists`);
+  }
+  const g = R.SCENES.splinters.glsl;
+  ok(/vid = K > \.5 \? mod\(c\.y, K\) : c\.y/.test(g), 'shards that fly repeat after as many cells as they travel, so the loop closes');
+  ok(/s = min\(len\/14\., r\*\.9\)/.test(R.SCENES.taffy.glsl), 'a dab moves less than a finger\'s width, so the smear never folds');
+  ok(R.SCENES.fxPull.kind === 'fx' && /if\(hit < \.5\) return base;/.test(R.SCENES.fxPull.glsl), 'the effect leaves the picture alone between its strips');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Wreckage');
+  ok(G && G.items.length === 6 && G.items.every(i => defs[i].layers.some(l => ids.includes(l.vis)) && defs[i].layers.every(l => l.label)), 'six scenes built from them, every layer named');
 }
 
 /* Guardian: a mirrored, lacquered face */
