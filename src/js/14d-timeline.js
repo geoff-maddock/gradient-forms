@@ -22,7 +22,7 @@
 const TL_KEY = 'gradientForms.timeline.v1', TL_MAX = 60, TL_TRACKS = 4, TL_MIN = .5, TL_LONGEST = 3600;
 const TL_TRANS = ['cut'].concat(XF_IDS);
 const TL_LANE_DEFAULT = 2;   // Screen: an upper lane starts like a layer added on top (09-layers.js)
-let TL = {v: 2, clips: [], lanes: [0, TL_LANE_DEFAULT, TL_LANE_DEFAULT, TL_LANE_DEFAULT]};   // lanes: each lane's blend (BLENDS index; V1 is the base, always Normal); clip: {name, start, end, off, track: lane 0 (V1) .. 3, trans: 'cut' | a crossfade kind, fadeIn, fadeOut: seconds, look: {active, layers}, still}
+let TL = {v: 2, clips: [], in: null, out: null, lanes: [0, TL_LANE_DEFAULT, TL_LANE_DEFAULT, TL_LANE_DEFAULT]};   // lanes: each lane's blend (BLENDS index; V1 is the base, always Normal); clip: {name, start, end, off, track: lane 0 (V1) .. 3, trans: 'cut' | a crossfade kind, fadeIn, fadeOut: seconds, look: {active, layers}, still}
 let tlPlay = null;      // while the timeline is on screen: {cur: the clip shown, out: {clip, look} fading out, back: your look from before}
 let tlHead = 0;         // the playhead, in seconds
 let tlSel = null;       // the selected clip
@@ -87,13 +87,34 @@ function sanitizeLanes(a, v){
   });
 }
 const sanitizeClips = list => (Array.isArray(list) ? list : []).map(sanitizeClip).filter(Boolean).slice(0, TL_MAX).sort((a, b) => a.start - b.start);
-try{ const o = JSON.parse(localStorage.getItem(TL_KEY) || 'null'); if(o){ TL.clips = sanitizeClips(o.clips); TL.lanes = sanitizeLanes(o.lanes, o.v); } }catch(e){}
-function saveTl(){ if(SETTINGS.autoProject) scheduleProject(); try{ localStorage.setItem(TL_KEY, JSON.stringify({v: 2, clips: TL.clips, lanes: TL.lanes})); return true; }catch(e){ storageWarning(); return false; } }
+try{ const o = JSON.parse(localStorage.getItem(TL_KEY) || 'null'); if(o){ TL.clips = sanitizeClips(o.clips); TL.lanes = sanitizeLanes(o.lanes, o.v); Object.assign(TL, cleanMarks(o)); } }catch(e){}
+function saveTl(){ if(SETTINGS.autoProject) scheduleProject(); try{ localStorage.setItem(TL_KEY, JSON.stringify({v: 2, clips: TL.clips, lanes: TL.lanes, in: TL.in, out: TL.out})); return true; }catch(e){ storageWarning(); return false; } }
 function tlSetLane(track, blend){
   if(!(track >= 1 && track < TL_TRACKS)) return false;
   TL.lanes[track] = tlClamp(blend|0, 0, BLENDS.length - 1);
   saveTl();
   return true;
+}
+// the In and Out markers (seconds, or null when not set), made safe: Out is always after In
+function cleanMarks(o){
+  const at = v => typeof v === 'number' && Number.isFinite(v) ? tlTime(tlClamp(v, 0, TL_LONGEST)) : null;
+  const a = at(o?.in), b = at(o?.out);
+  return a !== null && b !== null && b <= a ? {in: null, out: null} : {in: a, out: b};
+}
+// set a marker at time t (null clears it); one on the wrong side of the other clears the other
+function tlMark(which, t){
+  const v = t === null ? null : tlTime(tlClamp(t, 0, tlLength())), other = which === 'in' ? 'out' : 'in';
+  TL[which] = v;
+  if(v !== null && TL[other] !== null && (which === 'in' ? TL.out <= v : TL.in >= v)) TL[other] = null;
+  saveTl(); tlRender();
+}
+// the stretch an export covers: 'marks' (In to Out), 'clip' (the selected one) or the whole timeline; null if there's no such part
+function tlRange(part){
+  const len = tlLength(), c = TL.clips.includes(tlSel) ? tlSel : null;
+  if(part === 'clip') return c && {from: c.start, to: c.end};
+  if(part !== 'marks') return {from: 0, to: len};
+  const from = TL.in ?? 0, to = Math.min(TL.out ?? len, len);
+  return (TL.in !== null || TL.out !== null) && to > from ? {from, to} : null;
 }
 const tlLength = () => TL.clips.reduce((m, c) => Math.max(m, c.end), 0);
 // which of two clips draws on top: the higher lane, then the later start, then the later one in the list
@@ -318,6 +339,18 @@ function timelinePlan(fps, speed){
       return sample(same ? i + offset : i);
     }};
 }
+// frames [first, first + total) of a full export plan. Every frame is the full export's own, so a part matches the whole
+function cropPlan(plan, first, total){
+  return Object.assign({}, plan, {first, total, seconds: total/(plan.total/plan.seconds),
+    phaseAt: i => plan.phaseAt(first + i), sampleAt: plan.sampleAt && (offset => plan.sampleAt(offset))});
+}
+// the part of the timeline from `from` to `to` (seconds), as its frames in the full export
+function timelinePart(fps, speed, {from, to}){
+  const plan = timelinePlan(fps, speed), first = tlClamp(Math.round(from*fps/speed), 0, plan.total - 1);
+  const warm = Math.max(0, from - WARM_SECONDS*speed), use = TL.clips.filter(c => c.start < to && c.end > warm);
+  return Object.assign(cropPlan(plan, first, tlClamp(Math.round(to*fps/speed) - first, 1, plan.total - first)),
+    {scenes: plan.scenes.filter(id => use.some(c => c.look.layers.some(l => l.st.scene === id)))});
+}
 // a change to the look while the timeline is on screen goes into the clip on screen (called whenever the look is saved)
 function tlEdited(){
   if(!tlPlay || !tlPlay.cur || histRestoring) return;
@@ -442,6 +475,7 @@ function tlRender(){
       <span id="tlTime">${tlFmt(tlHead)} / ${tlFmt(len)}</span>
       <button id="tlAddB" ${full ? `disabled title="${TL_FULL}"` : `title="Adds the look as it is now at the playhead, ${tlLane !== null ? `in V${tlLane + 1}` : 'in the lowest lane with room'}"`}>+ Add current look${tlLane !== null ? ` to V${tlLane + 1}` : ''}</button>
       <button id="tlSplitB" ${canSplit ? '' : 'disabled'} title="${full ? TL_FULL : 'Cut the selected clip in two at the playhead'}">Split</button><button id="tlDupB" ${sel && !full ? '' : 'disabled'} title="${full ? TL_FULL : 'Copy the selected clip after itself'}">Duplicate</button><button id="tlDelB" ${sel ? '' : 'disabled'} title="Remove the selected clip (Delete)">Delete</button>
+      <button id="tlInB" ${n ? '' : 'disabled'} class="${TL.in !== null ? 'on' : ''}" title="Mark where an export starts, at the playhead (I)">In</button><button id="tlOutB" ${n ? '' : 'disabled'} class="${TL.out !== null ? 'on' : ''}" title="Mark where an export ends, at the playhead (O)">Out</button>${TL.in !== null || TL.out !== null ? '<button id="tlMarkX" title="Clear the In and Out markers (X)" aria-label="Clear the In and Out markers">✕</button>' : ''}
       ${sel ? `<label class="tlTransL" title="How the selected clip takes over from the clip it overlaps on its own lane">Comes in with <select id="tlTransB" ${tlZoneAt(sel) ? '' : 'disabled title="Only clips on the same lane overlap with a transition"'} aria-label="How the selected clip comes in">${tlTransOpts(sel)}</select></label>` : ''}
       ${sel ? '<button id="clipEdit" title="Start, length, offset, fades and keyframes (opacity, scale, palette phase)">Edit timing &amp; keys…</button>' : ''}
       ${tlLane !== null ? `<span class="tlCtx">Working in <b>V${tlLane + 1}</b>${tlLane ? ` · ${esc(BLENDS[TL.lanes[tlLane]].split(':')[0])}` : ' · the base'}<button id="tlLaneClear" title="Stop working in V${tlLane + 1}: back to the whole timeline (Esc)" aria-label="Stop working in V${tlLane + 1} (Esc)">✕</button></span>` : ''}
@@ -473,7 +507,10 @@ function tlRender(){
     const zs = zones.filter(z => z.inc.track === track).map(z => `<span class="tlZone" style="left:${z.s*pps}px;width:${(z.e - z.s)*pps}px" title="Transition: ${esc(xfLabel(z.inc.trans))} from ${esc(z.out.name)} to ${esc(z.inc.name)}, ${tlFmt(z.s)}–${tlFmt(z.e)}">${(z.e - z.s)*pps >= 48 ? `<button class="tlZoneB" data-i="${TL.clips.indexOf(z.inc)}" aria-label="${esc(xfLabel(z.inc.trans))} from ${esc(z.out.name)} to ${esc(z.inc.name)}, ${tlFmt(z.e - z.s)}. Click to change">${esc(xfLabel(z.inc.trans))}</button>` : ''}</span>`).join('');
     return `<div class="tlLane${TL.lanes[track] ? ' bl' : ''}${track === tlLane ? ' cur' : ''}" data-track="${track}">${blocks}${zs}</div>`;
   }).join('');
-  cv.innerHTML = `<div class="tlRuler">${ruler}</div>${lanes}<div class="tlPh" style="left:${tlHead*pps}px"></div><div class="tlDropMk" hidden></div>`;
+  const part = tlRange('marks');
+  const marks = (part ? `<div class="tlPart" style="left:${part.from*pps}px;width:${(part.to - part.from)*pps}px" title="Exports as In to out: ${tlFmt(part.from)}–${tlFmt(part.to)}"></div>` : '')
+    + ['in', 'out'].map(k => TL[k] === null ? '' : `<i class="tlMk ${k}" style="left:${TL[k]*pps}px"></i>`).join('');
+  cv.innerHTML = `<div class="tlRuler">${ruler}${marks}</div>${lanes}<div class="tlPh" style="left:${tlHead*pps}px"></div><div class="tlDropMk" hidden></div>`;
   const q = s => tlDock.querySelector(s);
   q('#tlPlayB').onclick = ()=>{ if(tlPlay && playing){ setPlaying(false); tlRender(); } else tlStart(); };
   q('#tlStopB').onclick = ()=>tlStop();
@@ -496,6 +533,9 @@ function tlRender(){
   q('#tlSplitB').onclick = ()=>{ tlSplit(tlSel, tlHead); tlRender(); };
   q('#tlDupB').onclick = ()=>{ tlDup(tlSel); tlRender(); };
   q('#tlDelB').onclick = ()=>tlDelSel();
+  q('#tlInB').onclick = ()=>tlMark('in', tlHead);
+  q('#tlOutB').onclick = ()=>tlMark('out', tlHead);
+  const mx = q('#tlMarkX'); if(mx) mx.onclick = tlMarksClear;
   if(sel) q('#clipEdit').onclick = ()=>editClipTiming(sel);
   const tr = q('#tlTransB'); if(tr) tr.onchange = ()=>{ if(tlSel){ tlSel.trans = tr.value; saveTl(); tlRender(); } };
   tlDock.querySelectorAll('.tlGut select').forEach(el => el.onchange = ()=>{ tlSetLane(+el.dataset.track, +el.value); if(tlPlay) tlShow(tlHead); tlRender(); });
@@ -555,6 +595,7 @@ function tlZonePop(c, anchor){
   sel.focus();
   return true;
 }
+function tlMarksClear(){ TL.in = TL.out = null; saveTl(); tlRender(); }
 function tlZoom(f){ SETTINGS.tlZoom = tlClamp(SETTINGS.tlZoom*f, 2, 120); saveSettings(); tlRender(); }
 function tlDelSel(){ if(!tlSel) return; tlDel(TL.clips.indexOf(tlSel)); if(tlPlay){ if(TL.clips.length) tlShow(tlHead); else tlStop(); } tlRender(); }
 // the playhead and time, every frame while playing (cheap: no rebuild); keeps the playhead in view
@@ -624,6 +665,13 @@ if(tlDock){
   tlDock.onkeydown = e=>{
     if(e.key === 'Escape' && !e.target.matches('input, select')){ e.preventDefault(); if(tlLane !== null){ tlFocusLane(null); tlDock.focus({preventScroll: true}); } else if(tlSel){ tlSel = null; tlRender(); } else return; e.stopPropagation(); return; }
     if((e.key === 'Delete' || e.key === 'Backspace') && tlSel && !e.target.matches('input, select')){ e.preventDefault(); e.stopPropagation(); tlDelSel(); }
+    // In, Out and clear, only while the timeline has the focus (O is Overview elsewhere)
+    const k = e.key.toLowerCase();
+    if('iox'.includes(k) && k.length === 1 && TL.clips.length && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.matches('input, select')){
+      e.preventDefault(); e.stopPropagation();
+      if(k === 'x') tlMarksClear(); else tlMark(k === 'i' ? 'in' : 'out', tlHead);
+      tlDock.focus({preventScroll: true});
+    }
   };
   tlBtn.onclick = ()=>tlOpen(tlDock.hidden);
   if(SETTINGS.tlOpen){ tlDock.hidden = false; tlBtn.classList.add('on'); tlBtn.setAttribute('aria-pressed', 'true'); tlRender(); }

@@ -97,7 +97,7 @@ function parseProject(o){
     aa:AA_CHOICES.map(a=>a[0]), blur:BLUR_CHOICES.map(a=>a[0])};
   for(const [k,values] of Object.entries(options)) if(values.includes(o.output?.[k])) output[k]=o.output[k];
   for(const k of ['long','gifLong']) if(Number.isInteger(o.output?.[k]) && o.output[k]>=240 && o.output[k]<=3840) output[k]=o.output[k];
-  return {current, steps, slots, clips, layerGroups:parseLayerGroups(o.layerGroups), lanes:sanitizeLanes(o.timeline.lanes,o.timeline.v), flyer:parseFlyer(o.flyer), output, gradients:o.gradients};
+  return {current, steps, slots, clips, layerGroups:parseLayerGroups(o.layerGroups), lanes:sanitizeLanes(o.timeline.lanes,o.timeline.v), marks:cleanMarks(o.timeline), flyer:parseFlyer(o.flyer), output, gradients:o.gradients};
 }
 function openProject(o){
   if(stageLocked) return 'Unlock Stage slots before replacing the project.';
@@ -109,7 +109,7 @@ function openProject(o){
   flushPendingSave(); setPlaying(false); cancelXfade(); cancelMorph();
   stageReplay=stageCapture=null;
   tlStop(true); seqPlay=null; stageAt=stagePending=-1; tlSel=null; tlLane=null;
-  TL={v:2, clips:p.clips, lanes:p.lanes}; tlHead=tlClamp(+o.head||0,0,tlLength());
+  TL={v:2, clips:p.clips, lanes:p.lanes, ...p.marks}; tlHead=tlClamp(+o.head||0,0,tlLength());
   SEQ.steps=p.steps; SEQ.name=seqName(o.sequenceName); STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
   layerGroups=p.layerGroups;
   const pals=mergePals(p.gradients); saveUserPals();   // added to yours, never replacing them

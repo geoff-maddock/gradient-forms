@@ -6486,7 +6486,7 @@ section('timeline');
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
       script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
       script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* the docked editor')) +
-      `;globalThis.G = {timelinePlan, cleanKeys, clipKeys, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
+      `;globalThis.G = {timelinePlan, timelinePart, tlRange, tlMark, cleanMarks, cleanKeys, clipKeys, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; }, get fade(){ return typeof TL_FADE === 'undefined' ? undefined : TL_FADE; }, tlFade: (...a) => typeof tlFade === 'function' ? tlFade(...a) : NaN,
         get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlZoneAt: (...a) => typeof tlZoneAt === 'function' ? tlZoneAt(...a) : undefined, tlAddVis: (...a) => typeof tlAddVis === 'function' ? tlAddVis(...a) : null, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
@@ -6508,8 +6508,33 @@ section('timeline');
       Object.assign(clip,{start,end,track,off,trans:'fade'});
     }
     t.TL.lanes[1]=2; t.tlSeek(3.5);
-    const renders=f.renders, p=t.timelinePlan(30,1);
+    let renders=f.renders; const p=t.timelinePlan(30,1);
     ok(p.total===240 && t.timelinePlan(30,2).total===120 && p.scenes.length===4,'timeline plan covers all lanes at target speed');
+    // part of a timeline (#304)
+    let sums = true, same = true;
+    for(const fps of [10,12,15,20,24,25,30,50,60]) for(const speed of [.5,.75,1,1.5,2,3,4,6]){
+      const whole = t.timelinePlan(fps,speed), part = t.timelinePart(fps,speed,{from:3.2,to:5.5});
+      if(part.total !== Math.round(5.5*fps/speed) - Math.round(3.2*fps/speed) || Math.abs(part.seconds - part.total/fps) > 1e-9) sums = false;
+      for(const i of [0, part.total >> 1, part.total - 1]){
+        const a = part.phaseAt(i), xa = JSON.stringify([f.G.xfade?.k, f.G.blank, f.G.over.map(o=>[o.ph,o.op])]);
+        const b = whole.phaseAt(part.first + i), xb = JSON.stringify([f.G.xfade?.k, f.G.blank, f.G.over.map(o=>[o.ph,o.op])]);
+        if(a !== b || xa !== xb) same = false;
+      }
+    }
+    ok(sums, 'a part has the frames and length of its range at every frame rate and speed');
+    ok(same, 'each of its frames is the full export\'s, blends and upper lanes included');
+    t.timelinePart(30,1,{from:3.5,to:4}).phaseAt(0);
+    ok(f.G.xfade && Math.abs(f.G.xfade.k - .5) < 1e-9, 'a part that starts halfway through a transition starts halfway through its blend');
+    ok(t.timelinePart(30,1,{from:0,to:1}).scenes.join() === 'flower' && t.timelinePart(30,1,{from:7,to:8}).scenes.length === 4, 'only the visualizers it needs are compiled, warm-up included');
+    ok(t.head===3.5 && f.renders===renders, 'sampling a part leaves the UI and playhead untouched');
+    ok(t.tlRange('marks') === null && t.tlRange('all').to === 8, 'no markers to begin with');
+    t.tlMark('in', 2); t.tlMark('out', 5);
+    ok(t.tlRange('marks').from === 2 && t.tlRange('marks').to === 5, 'In and Out make a range');
+    t.tlMark('in', 6);
+    ok(t.TL.in === 6 && t.TL.out === null && t.tlRange('marks').to === 8, 'In after Out clears Out, and the range runs to the end');
+    t.tlMark('in', null);
+    ok(JSON.stringify(t.cleanMarks({in:'2',out:NaN})) === '{"in":null,"out":null}' && JSON.stringify(t.cleanMarks({in:5,out:4})) === '{"in":null,"out":null}' && t.cleanMarks(undefined).in === null, 'missing or bad markers are not set');
+    p.phaseAt(0); renders=f.renders;
     for(let i=0;i<240;i++){
       const ph=p.phaseAt(i);
       ok(t.blank===(i>=180 && i<210) && t.over.length===(i>=60 && i<150?1:0),'timeline blank and overlay at frame '+i);
@@ -6859,7 +6884,7 @@ section('timeline');
     ok(/TL_FADE < 1/.test(fnSource('drawTlBase')) && /TL_BLANK, TL_FADE, xfade/.test(fnSource('startExport')) && /TL_FADE = 1;/.test(fnSource('startExport')) && /tlMixFBs\.length = tlDimFB\.length = /.test(script), 'the base dims while it fades; an export keeps and restores it; a lost context drops its buffers');
     ok((fnSource('buildPresetList').match(/li\.draggable = true;/g) || []).length === 2 && /setData\('text\/x-gf-vis', f\.sc \+ ':' \+ f\.i\)/.test(fnSource('buildPresetList')), 'favourites can be dragged onto a lane too, on their own preset');
     ok(/if\(TL\.clips\.length >= TL_MAX\)\{ const p = tlPopup\([^\n]*TL_FULL/.test(pk) && /if\(wasFull\) tlDock\.querySelector\('\.tlInfo'\)\.textContent = TL_FULL;/.test(r), 'a full timeline says so, in the picker and on a drop');
-    ok(/lanes:sanitizeLanes\(o\.timeline\.lanes,o\.timeline\.v\)/.test(fnSource('parseProject')) && /TL=\{v:2, clips:p\.clips, lanes:p\.lanes\};/.test(fnSource('openProject')) && /tlLane=null;/.test(fnSource('openProject')), 'an opened project migrates its lanes by its own version, and leaves any picked lane');
+    ok(/lanes:sanitizeLanes\(o\.timeline\.lanes,o\.timeline\.v\)/.test(fnSource('parseProject')) && /TL=\{v:2, clips:p\.clips, lanes:p\.lanes, \.\.\.p\.marks\};/.test(fnSource('openProject')) && /tlLane=null;/.test(fnSource('openProject')), 'an opened project migrates its lanes by its own version, and leaves any picked lane');
     const kd = script.slice(script.indexOf('tlDock.onkeydown = e=>{'), script.indexOf('tlBtn.onclick'));
     ok(/if\(e\.key === 'Escape' && !e\.target\.matches\('input, select'\)\)\{[^\n]*if\(tlLane !== null\)\{ tlFocusLane\(null\); tlDock\.focus\(\{preventScroll: true\}\); \} else if\(tlSel\)\{ tlSel = null; tlRender\(\); \} else return;[^\n]*e\.stopPropagation\(\);/.test(kd), 'Esc in the timeline leaves the lane first, then the clip, without reaching the page\'s own keys');
   }

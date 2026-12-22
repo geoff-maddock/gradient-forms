@@ -120,6 +120,44 @@ const CHECKS = {
     LAYERS.forEach(l => l.opacity = 0); is('all at zero', 0);
     return {fail, shot: RT.shot()};
   },
+  // part of a timeline or sequence: each frame is the full export's own frame, and the playhead stays where it was
+  async part(what){
+    const fail = [], keep = {...EXP}, tl = TL, seq = SEQ.steps, real = window.encodeVideo, save = window.saveFile; let frames = null;
+    window.saveFile = async () => 'saved';
+    window.encodeVideo = async plan => {   // the frames themselves instead of a video
+      const out = []; await warmFeedback(plan);
+      for(let i = 0; i < plan.total; i++){ if(exportJob.cancel) return null; renderFrame(plan.phaseAt(i), (plan.first + i)/plan.fps, plan); const px = new Uint8Array(plan.w*plan.h*4); gl.readPixels(0, 0, plan.w, plan.h, gl.RGBA, gl.UNSIGNED_BYTE, px); out.push(px); }
+      frames = out; return new Blob(['x']);
+    };
+    const look = (...defs) => { setLayers(defs.map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d})), 0); return lookOfNow(); };
+    const run = async o => { Object.assign(EXP, o); frames = null; grainOverride = null; await startExport(); return frames; };   // with grain, as a real export has
+    const compare = (whole, part, first, tol, name) => part.forEach((px, i) => { const d = RT.diff(px, whole[first + i]); if(!(d <= tol)) fail.push(`${name}: frame ${i} differs by ${d.toFixed(3)}`); });
+    try{
+      S.aspect = 1;
+      const a = look({vis: 'truchet'}), b = look({vis: 'tiles'}), c = look({vis: 'rays'}), t = look({vis: 'gradField'}, {vis: 'rays', blend: 2}, {vis: 'fxTrails'});
+      Object.assign(EXP, {format: 'webm', long: 120, fps: 12, speed: 1, repeats: 1, aa: 1, blur: 0, bake: false, sound: false});
+      if(what === 'timeline'){
+        const clip = (look, start, end, track, more) => sanitizeClip({look, start, end, track, trans: 'fade', off: 0, ...more});
+        TL = {v: 2, lanes: [0, 2, 2, 2], in: null, out: null, clips: [clip(a, 0, 2, 0), clip(b, 1, 3, 0, {off: .7, keys: [{key: 'scale', t: .7, v: 1}, {key: 'scale', t: 2.7, v: 2}]}), clip(c, 1.5, 4, 1, {fadeIn: 1}), clip(t, 3, 5, 0)]};
+        await RT.compile([...new Set(TL.clips.flatMap(x => x.look.layers.map(l => l.st.scene)))]);
+        tlSeek(.5); setPlaying(false); openExport(); if(EXP.tlPart !== 'all') fail.push('a part was chosen without markers');
+        const whole = await run({timeline: true, tlPart: 'all'});
+        TL.in = 1.5; TL.out = 2.5; compare(whole, await run({tlPart: 'marks'}), 18, 0, 'mid-transition');
+        if(frames.length !== 12) fail.push(`${frames.length} frames, not 12`);
+        TL.in = 3.75; TL.out = null; compare(whole, await run({tlPart: 'marks'}), 45, .5, 'trails');
+        tlSel = TL.clips[2]; const n = (await run({tlPart: 'clip'})).length; if(n !== 30) fail.push(`${n} frames for the clip, not 30`);
+        const go = startExport(); setTimeout(() => { if(exportJob) exportJob.cancel = true; }, 30); await go;
+        if(tlHead !== .5 || !tlPlay || recording) fail.push('the playhead moved to ' + tlHead);
+      } else {
+        SEQ.steps = [a, b, c].map((look, i) => ({look, name: 'S' + i, loops: 1, trans: i ? 'fade' : 'cut'}));
+        for(const s of SEQ.steps) s.look.layers.forEach(l => { l.st.g.loop = 1; });
+        openExport(); const whole = await run({timeline: false, seq: true, seqFrom: 0, seqTo: Infinity});
+        compare(whole, await run({seqFrom: 1, seqTo: 1}), 12, 0, 'step 2');
+        if(whole.length !== 36 || frames.length !== 12) fail.push(`${whole.length} and ${frames.length} frames, not 36 and 12`);
+      }
+    } finally { window.encodeVideo = real; window.saveFile = save; closeExport(); tlStop(); TL = tl; tlSel = null; SEQ.steps = seq; Object.assign(EXP, keep); saveTl(); saveSeq(); }
+    return {fail};
+  },
   // the benchmark times what it is asked to, names a shader that fails, stops when told, and puts the look back
   async benchmark(how){
     const fail = [], source = SCENES.pills.glsl, say = () => {};
@@ -253,6 +291,7 @@ async function plan(page){
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('hidden', ['layers']);
+  add('part', ['timeline', 'sequence']);
   add('files', ['gradients']);
   add('benchmark', ['run', 'stop']);
   add('boxes', [...(FULL ? all.boxed : ['Porthole', 'Blend panels', 'Split horizon']).map(n => 'scene: ' + n), ...Array.from({length: FULL ? 24 : 3}, (_, i) => 'random: ' + (i + 1))]);
