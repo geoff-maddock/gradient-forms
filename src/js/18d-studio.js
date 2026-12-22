@@ -285,18 +285,20 @@ function editClipTiming(c, focusKey){
 }
 
 // Fixed 10 ms windows keep modulation independent of the encoder frame rate.
-async function bakeBands(buffer){
+// At least `seconds` long: past the end of the file is silence. hits counts the beats so far.
+async function bakeBands(buffer, seconds=0){
   const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
   const rate=buffer.sampleRate, pole=f=>1-Math.exp(-2*Math.PI*f/rate);
   const low=pole(150), mid=pole(2000), high=pole(9000), dc=pole(20);
-  let a=0,b=0,c=0,d=0,last=0,beat=0,hit=-20;
+  let a=0,b=0,c=0,d=0,last=0,beat=0,hit=-20,hits=0;
+  const length=Math.max(buffer.length,Math.ceil(seconds*rate));
   const frames=[], peaks=[.025,.025,.025,.025], env=[0,0,0,0];
-  for(let i=0;i<Math.ceil(buffer.length*100/rate);i++){
-    const start=Math.floor(i*rate/100), end=Math.min(buffer.length,Math.floor((i+1)*rate/100));
+  for(let i=0;i<Math.ceil(length*100/rate);i++){
+    const start=Math.floor(i*rate/100), end=Math.min(length,Math.floor((i+1)*rate/100));
     const sum=[0,0,0,0];
     for(let j=start;j<end;j++){
       let x=0;
-      for(const channel of channels) x+=channel[j]/channels.length;
+      if(j<buffer.length) for(const channel of channels) x+=channel[j]/channels.length;
       a+=dc*(x-a); b+=low*(x-b); c+=mid*(x-c); d+=high*(x-d);
       sum[0]+=(b-a)**2; sum[1]+=(c-b)**2; sum[2]+=(d-c)**2; sum[3]+=x*x;
     }
@@ -307,9 +309,9 @@ async function bakeBands(buffer){
       env[k]+=(target-env[k])*(target>env[k] ? .33 : .058);
     }
     beat*=.932;
-    if(env[0]-last>.1 && i-hit>=12){ hit=i; beat=1; }
+    if(env[0]-last>.1 && i-hit>=12){ hit=i; beat=1; hits++; }
     last=env[0];
-    frames.push({aBass:env[0],aMid:env[1],aTreble:env[2],aLevel:env[3],aOnset:beat});
+    frames.push({aBass:env[0],aMid:env[1],aTreble:env[2],aLevel:env[3],aOnset:beat,hits});
     if(i%500===0){ await yieldUI(); if(exportJob.cancel) break; }
   }
   return frames;

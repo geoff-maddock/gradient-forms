@@ -88,12 +88,7 @@ function fullscreenPass(P, w, h){
    ph: loop phase; now: seconds (grain only); o.samples: sub-frames; o.shutter: fraction of a frame (0 = no blur);
    o.frame: one frame's length in loop phase (needed for blur). */
 function renderFrame(ph, now, o){
-  if(recording && o.envelopes){
-    const frames=o.envelopes;
-    recording.routeBands=frames;
-    recording.routeIndex=((Math.floor(now*100+1e-6)%frames.length)+frames.length)%frames.length;
-    recording.bands=frames[recording.routeIndex];
-  }
+  if(recording && o.envelopes) bakeFrame(now, o);   // the audio file at this moment (16a-soundtrack.js)
   if(recording && o.w && (canvas.width !== o.w || canvas.height !== o.h)) throw new Error('Output size changed during export');
   const n = samplesFor(o && o.samples, o && o.shutter), shutter = (o && o.shutter) || 0;
   if(n <= 1){ JITTER = [0, 0]; OUT_FB = null; draw(ph, now); return; }

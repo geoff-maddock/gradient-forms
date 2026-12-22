@@ -142,19 +142,20 @@ function loopSecondsNow(){
   return (LAYER_LOOP || masterLoop())/sp;
 }
 /* Strobe's kick from live audio, gated to the photosensitivity cap: a beat hit only passes when the
-   last one that passed is at least 1/cap seconds old. Silent in exports, so loops stay seamless. */
+   last one that passed is at least 1/cap seconds old. Silent in exports, so loops stay seamless, unless they bake an audio file. */
 const KICK = {hit: -1, pass: -1e9};
 function strobeKick(ep){
+  const minGap = +ep.safe > .5 ? 1/Math.max(.5, +ep.cap) : 0;
+  if(recording?.kick) return {on: 1, age: recording.kick(minGap, recording.audioTime)};   // an export with a file's motion baked in
   if(!audioActive() || recording) return {on: 0, age: 1e3};
   if(AUDIO.lastHit !== KICK.hit){
     KICK.hit = AUDIO.lastHit;
-    const gap = +ep.safe > .5 ? 1000/Math.max(.5, +ep.cap) : 0;
-    if(AUDIO.lastHit - KICK.pass >= gap) KICK.pass = AUDIO.lastHit;
+    if(AUDIO.lastHit - KICK.pass >= minGap*1000) KICK.pass = AUDIO.lastHit;
   }
   return {on: 1, age: (performance.now() - KICK.pass)/1000};
 }
-// how many beats live audio has hit so far, for scenes that cut on kicks (-1: no audio, or exporting, so loops stay seamless)
-function kickCount(){ return audioActive() && !recording ? AUDIO.hits : -1; }
+// how many beats live audio has hit so far, for scenes that cut on kicks (-1: no audio, or an export without it, so loops stay seamless)
+function kickCount(){ return recording ? recording.kicks ?? -1 : audioActive() ? AUDIO.hits : -1; }
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 // DRAW_BOX: only this part of the target needs drawing, [x, y, width, height] (09-layers.js). It goes round a scene's own
 // draw and its transparency merge, never round the passes that feed them (simulations, points, mip levels).
@@ -289,7 +290,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   f('uSingleTr', single ? 1 : 0); f('uOpaqueOut', single === 2 ? 1 : 0);
   if(sc.text) bindText(st, loc);
   if(sc.image) bindCutout(st, loc);
-  if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', audioActive() && !recording ? 1 : 0); }   // Spectrum: live audio, or its own loop in exports
+  if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', (recording ? recording.spec : audioActive()) ? 1 : 0); }   // Spectrum: live audio, an export's baked file, or its own loop
   if(sc.kind === 'fx') i1('uSrc', 4);
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
   if(sc.kicks) f('uKickN', kickCount());

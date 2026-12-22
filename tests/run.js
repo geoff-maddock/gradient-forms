@@ -1717,7 +1717,7 @@ section('spectrum');
   ok(['bars', 'gap', 'smooth', 'caps', 'height', 'colourBy'].every(id => sc.params.some(d => d[0] === id)) && opts(sc.params.find(d => d[0] === 'colourBy')).join() === 'frequency,height', 'bar count, gap, smoothing / fall-off, peak caps, height scale, colour by frequency or height');
   // live audio comes in through a texture; exports and silence use the synthetic loop
   ok(/uniform sampler2D uAudio;/.test(g) && /if\(uAudioOn > \.5\)/.test(g), 'reads live audio from the uAudio texture when it is on');
-  ok(/bindSpectrum\(loc\); f\('uAudioOn', audioActive\(\) && !recording \? 1 : 0\)/.test(fnSource('sceneUniforms')), 'live audio is off while recording, so exports use the seamless synthetic spectrum');
+  ok(/bindSpectrum\(loc\); f\('uAudioOn', \(recording \? recording\.spec : audioActive\(\)\) \? 1 : 0\)/.test(fnSource('sceneUniforms')), 'live audio is off while recording: exports use the baked file, or the seamless synthetic spectrum');
   const syn = g.slice(g.indexOf('float spSynth'), g.indexOf('vec2 spLevel'));
   ok(/cos\(t\*ev\)/.test(syn) && /sin\(t\*ev\)/.test(syn) && /fract\(ph\*bt\)/.test(syn) && /fract\(ph\*bt\*2\. \+ \.5\)/.test(syn), 'the synthetic spectrum loops: noise on a closed path, kicks and hats on whole beats');
   ok(/floor\(u_evolve \+ \.5\)/.test(syn) && /floor\(u_beats \+ \.5\)/.test(syn), 'evolve and beats are rounded');
@@ -7382,7 +7382,7 @@ section('specimen sheet and beat recut (#225)');
   ok(/if\(hash11\(now\*1\.37 \+ 5\.3\) < u_blackout\) col = vec3\(0\.\);/.test(fc), 'a share of steps black out');
   ok(/smoothstep\(t - \.12 - w, t - \.12 \+ w, l\) \+ \.5\*smoothstep\(t \+ \.12 - w, t \+ \.12 \+ w, l\)/.test(fc), '1-bit with grey has three levels');
   // kicks reach the shader live, never in exports
-  ok(/function kickCount\(\)\{ return audioActive\(\) && !recording \? AUDIO\.hits : -1; \}/.test(script) && /if\(sc\.kicks\) f\('uKickN', kickCount\(\)\);/.test(script), 'kick scenes get the live kick count, and none while exporting');
+  ok(/function kickCount\(\)\{ return recording \? recording\.kicks \?\? -1 : audioActive\(\) \? AUDIO\.hits : -1; \}/.test(script) && /if\(sc\.kicks\) f\('uKickN', kickCount\(\)\);/.test(script), 'kick scenes get the live kick count, and none while exporting');
   ok(/AUDIO\.lastHit = now; AUDIO\.hits\+\+; \}/.test(script), 'each detected beat counts one kick');
   // presets, motion sets and starters
   for (const id of ['specimen', 'fxRecut']) {

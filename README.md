@@ -197,7 +197,14 @@ The visualizer and scene lists then mark what is **medium** (2 to 6 ms a frame) 
 
 Save project downloads a versioned JSON file with the current look, resolved layer states, sequence, timeline, stage, flyer, inline pictures, finish and export settings. Open project validates and asks before replacing the current edit. Keep separate copies for different shows. Copy look link and preset library files cover narrower selections. Library and project files both carry your saved gradients. Opening one adds the gradients you don't have and never replaces yours; you can keep 24. Only the colours are saved, evenly spaced, and not uneven stop positions. Studio tools → Autosave keeps one optional local recovery copy. Large embedded images can exceed browser storage. If a warning appears, download a project before leaving.
 
-Audio files, MIDI mappings, hardware permissions and font files stay outside the project. Add the audio file again on another machine. Bake file motion samples bass, mid, treble, level and onset from the beginning of the looping file using 10 ms analysis windows. It drives existing Audio motion modules. This does not embed a soundtrack or reproduce the live spectrum texture, microphone or kick trigger. Live analysis and offline envelopes can differ.
+Audio files, MIDI mappings, hardware permissions and font files stay outside the project. Add the audio file again on another machine.
+
+With an audio file loaded in **Motion**, Export offers two things:
+
+- **Bake file motion** moves the export to the file. It covers the audio waves, layers that react to sound, scenes that count beats, Strobe (its flash cap still applies) and the Spectrum visualizer. It is worked out in 10 ms steps from the start of the file, so the result doesn't depend on the frame rate or on where the export starts. Levels can differ a little from what you see live.
+- **Include sound** puts the file in an MP4 or WebM, at its normal speed whatever the playback speed. MP4 uses AAC where the browser can encode it and Opus otherwise. WebM uses Opus. The sound ends with a quarter-second fade.
+
+**Start at** sets where in the file both begin: type minutes and seconds, or choose **Now playing**. Part of a timeline or sequence starts as far into the file as it is into the whole piece. If the export outlasts the file, it can repeat or fall silent. GIFs, PNG frames and real-time recordings have no sound, and the microphone is never exported.
 
 Reduce flashes mutes the Strobe scene and brightness modulation in preview only. Other visuals may flash. The preview starts paused when the system requests reduced motion.
 

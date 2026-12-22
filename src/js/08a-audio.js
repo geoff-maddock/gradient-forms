@@ -2,8 +2,9 @@
    Audio-reactive motion. The microphone or an audio file feeds an analyser;
    each frame the spectrum becomes bass / mids / treble / level envelopes (0–1,
    levelled automatically against recent peaks) and a "beat hit" pulse when the
-   bass jumps. Motion modules use them through the "Audio: …" waves. Live view
-   only: exports and PNGs see audio as silence, so loops stay seamless.
+   bass jumps. Motion modules use them through the "Audio: …" waves. Exports and
+   PNGs see audio as silence, so loops stay seamless, unless the export bakes the
+   file's motion (16a-soundtrack.js).
    ========================================================================== */
 const AUDIO_BANDS = {bass:[20, 150], mid:[150, 2000], treble:[2000, 9000]};
 const AUDIO_KEYS = ['bass', 'mid', 'treble', 'level'];
@@ -14,7 +15,7 @@ const audioActive = ()=> !!AUDIO.analyser;
 /* The Spectrum visualizer (#61) reads the analyser through a 256×4 texture, one row each:
    0 the spectrum (log frequency, 30 Hz–16 kHz), 1 the same with a slow fall-off, 2 peak caps
    (held, then falling), 3 the waveform (triggered on a rising zero crossing, so it stands still).
-   Without audio, and in exports, the shader draws its own looping spectrum instead. */
+   Without audio, and in exports that don't bake a file's motion, the shader draws its own looping spectrum instead. */
 const SPEC_W = 256, SPEC_LO = 30, SPEC_HI = 16000;
 Object.assign(AUDIO, {spec: new Uint8Array(SPEC_W*4), slow: new Float32Array(SPEC_W), peak: new Float32Array(SPEC_W), hold: new Float32Array(SPEC_W), wave: null, specDirty: true});
 // byte spectrum → W columns on a log-frequency axis (0–1); each column takes the loudest bin it covers
@@ -39,20 +40,23 @@ function triggerStart(wave){
   return 0;
 }
 // fall-off: rises at once, falls ~1.2 per second; caps hold half a second, then fall
-function spectrumStep(cols, dt){
-  const W = SPEC_W, s = AUDIO.spec;
+// A: where the rows are kept (the live ones, or an export's); wave: the byte waveform, read from the live analyser if not given
+function spectrumStep(cols, dt, A = AUDIO, wave){
+  const W = SPEC_W, s = A.spec;
   for(let j = 0; j < W; j++){
     const v = cols[j];
-    AUDIO.slow[j] = Math.max(v, AUDIO.slow[j] - dt*1.2);
-    if(v >= AUDIO.peak[j]){ AUDIO.peak[j] = v; AUDIO.hold[j] = .5; }
-    else if((AUDIO.hold[j] -= dt) < 0) AUDIO.peak[j] = Math.max(v, AUDIO.peak[j] - dt*.6);
-    s[j] = v*255; s[W + j] = AUDIO.slow[j]*255; s[2*W + j] = AUDIO.peak[j]*255;
+    A.slow[j] = Math.max(v, A.slow[j] - dt*1.2);
+    if(v >= A.peak[j]){ A.peak[j] = v; A.hold[j] = .5; }
+    else if((A.hold[j] -= dt) < 0) A.peak[j] = Math.max(v, A.peak[j] - dt*.6);
+    s[j] = v*255; s[W + j] = A.slow[j]*255; s[2*W + j] = A.peak[j]*255;
   }
   const an = AUDIO.analyser;
-  if(an && an.getByteTimeDomainData){
+  if(!wave && an && an.getByteTimeDomainData){
     if(!AUDIO.wave || AUDIO.wave.length !== an.fftSize) AUDIO.wave = new Uint8Array(an.fftSize);
-    an.getByteTimeDomainData(AUDIO.wave);
-    const w = AUDIO.wave, st = triggerStart(w), step = Math.max(1, Math.floor((w.length - st)/W/2));   // ~half the buffer after the trigger
+    an.getByteTimeDomainData(AUDIO.wave); wave = AUDIO.wave;
+  }
+  if(wave){
+    const w = wave, st = triggerStart(w), step = Math.max(1, Math.floor((w.length - st)/W/2));   // ~half the buffer after the trigger
     for(let j = 0; j < W; j++) s[3*W + j] = w[Math.min(w.length - 1, st + j*step)];
   }
   AUDIO.specDirty = true;
@@ -68,7 +72,7 @@ function bindSpectrum(loc){
     AUDIO.specDirty = true;
   }
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, specTex);
-  if(AUDIO.specDirty){ gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SPEC_W, 4, gl.RED, gl.UNSIGNED_BYTE, AUDIO.spec); AUDIO.specDirty = false; }
+  if(AUDIO.specDirty){ gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SPEC_W, 4, gl.RED, gl.UNSIGNED_BYTE, recording?.spec || AUDIO.spec); AUDIO.specDirty = false; }
   gl.uniform1i(loc.uAudio, 5);
   gl.activeTexture(gl.TEXTURE0);
 }

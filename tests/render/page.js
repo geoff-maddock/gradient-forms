@@ -48,5 +48,21 @@ window.RT = (() => {
     if(i < 0) throw new Error('no scene called ' + name);
     loadScene(i);
   }
-  return {hold, release, size, compile, frame, diff, maxDiff, spread, shot, vis, scene};
+  // a mono 16-bit WAV file from x(seconds), so exports can be checked against a sound we know
+  function wav(seconds, x, rate = 48000){
+    const n = Math.round(seconds*rate), b = new DataView(new ArrayBuffer(44 + n*2)), text = (at, s) => [...s].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0)));
+    text(0, 'RIFF'); b.setUint32(4, 36 + n*2, true); text(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+    b.setUint32(24, rate, true); b.setUint32(28, rate*2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); text(36, 'data'); b.setUint32(40, n*2, true);
+    for(let i = 0; i < n; i++) b.setInt16(44 + i*2, Math.max(-1, Math.min(1, x(i/rate)))*32767, true);
+    return new File([b.buffer], 'test.wav', {type: 'audio/wav'});
+  }
+  // a low thump at each of the times given
+  const thumps = times => t => times.reduce((s, at) => s + (t >= at && t < at + .12 ? Math.cos(2*Math.PI*70*(t - at))*Math.exp(-(t - at)*25)*.9 : 0), 0);
+  // when each thump starts in decoded sound: the first loud sample after a quiet stretch
+  function onsets(data, rate, level = .3){
+    const out = []; let last = -1e9;
+    for(let i = 0; i < data.length; i++) if(Math.abs(data[i]) > level){ if(i - last > rate*.2) out.push(i/rate); last = i; }
+    return out;
+  }
+  return {wav, thumps, onsets, hold, release, size, compile, frame, diff, maxDiff, spread, shot, vis, scene};
 })();

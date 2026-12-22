@@ -87,8 +87,8 @@ function buildExportDialog(){
       ${['marks', 'clip'].map(p => { const r = tlRange(p), name = p === 'marks' ? 'In to out' : 'Selected clip'; return `<option value="${p}" ${r ? '' : 'disabled'} ${r && EXP.tlPart === p ? 'selected' : ''}>${name}${r ? ` · ${tlFmt(r.from)}–${tlFmt(r.to)}` : p === 'marks' ? ' (set In or Out in the timeline)' : ' (none selected)'}</option>`; }).join('')}
     </select></div>` : ''}
     ${plan.sequence && SEQ.steps.length > 1 ? `<div class="erow"><label for="eFrom">Steps</label><span class="eSteps">${[['eFrom', 'First step', plan.from], ['eTo', 'Last step', plan.to]].map(([id, label, at]) => `<select id="${id}" aria-label="${label}">${SEQ.steps.map((s, i) => `<option value="${i}" ${i === at ? 'selected' : ''}>${i + 1} · ${esc(s.name)}</option>`).join('')}</select>`).join(' to ')}</span></div>` : ''}
-    ${AUDIO.file ? `<label><input type="checkbox" id="bake" ${EXP.bake?'checked':''}> Bake file motion from 0 s (bands and onset only)</label>` : ''}
-    <div class="hint">Live input and sound are excluded. ${SETTINGS.reduceFlash?'Preview flash reduction is off in exports.':''} ${flyerActive()?'Offline fonts may use fallback type.':''}</div>
+    ${soundRows(plan)}
+    <div class="hint">${soundNote()} ${SETTINGS.reduceFlash?'Preview flash reduction is off in exports.':''} ${flyerActive()?'Offline fonts may use fallback type.':''}</div>
     <div class="erow"><label for="eSize">Size</label><select id="eSize">${sizeOpts}</select></div>
     <div class="erow"><label for="eFps">Frame rate</label><select id="eFps">${fpsList.map(f=>`<option ${f===plan.fps?'selected':''}>${f}</option>`).join('')}</select></div>
     <div class="erow"><label for="eAA">Anti-aliasing</label><select id="eAA">${AA_CHOICES.map(([v, t])=>`<option value="${v}" ${v===EXP.aa?'selected':''}>${t}</option>`).join('')}</select></div>
@@ -112,7 +112,7 @@ function buildExportDialog(){
     <div class="btns end"><button id="eCancel">Close</button><button id="eGo" class="primary" ${noCodecs&&EXP.format==='mp4'?'disabled':''}>Export ${png ? 'PNG sequence' : EXP.format.toUpperCase()}</button></div>`;
   const q = s=>expEl.querySelector(s);
   expEl.querySelectorAll('#fmtSeg button').forEach(b=>{ b.classList.toggle('on', b.dataset.f===EXP.format); b.onclick=()=>{ if(exportJob) return; EXP.format=b.dataset.f; buildExportDialog(); }; });
-  if(q('#bake')) q('#bake').onchange=e=>EXP.bake=e.target.checked;
+  wireSoundRows(q);
   q('#eSize').onchange = e=>{ if(gif) EXP.gifLong=+e.target.value; else EXP.long=+e.target.value; buildExportDialog(); };
   q('#eFps').onchange = e=>{ if(gif) EXP.gifFps=+e.target.value; else EXP.fps=+e.target.value; buildExportDialog(); };
   if(q('#eSeq')) q('#eSeq').onchange = e=>{ EXP.seq = e.target.value === 'sequence'; EXP.timeline = e.target.value === 'timeline'; buildExportDialog(); };
@@ -194,7 +194,7 @@ async function startExport(){
   cancelXfade();   // sequence and timeline sampling supply their own transitions
   const go = expEl.querySelector('#eGo'), cancel = expEl.querySelector('#eCancel');
   go.disabled = true; cancel.textContent = 'Cancel';
-  expEl.querySelectorAll('select, input, #fmtSeg button').forEach(el=>el.disabled = true);
+  expEl.querySelectorAll('select, input, #fmtSeg button, #eAtNow').forEach(el=>el.disabled = true);
   const sw = canvas.width, sh = canvas.height, savedPhase = phase;
 
   const t0 = performance.now();
@@ -213,12 +213,8 @@ async function startExport(){
       const missing = ['art', ...Array.from({length:4},(_,i)=>['photo'+i,'logo'+i]).flat()].filter(k=>flyerImageUrl(k) && !flyerImg(flyerImageUrl(k)));
       if(missing.length) throw new Error('Missing flyer images · '+missing.join(', '));
     }
-    if(EXP.bake && AUDIO.file){
-      setProgress(0,'Analysing audio file…');
-      const buffer=await AUDIO.ctx.decodeAudioData(await AUDIO.file.arrayBuffer());
-      plan.envelopes=await bakeBands(buffer);
-      if(exportJob.cancel) throw new Error('Cancelled');
-    }
+    await prepareAudio(plan, fmt);
+    if(exportJob.cancel) throw new Error('Cancelled');
     canvas.width = plan.w; canvas.height = plan.h;
     if(fmt==='gif'){ grainOverride = 0; blob = await encodeGif(plan); }
     else if(fmt==='png'){ grainOverride = 0; blob = await encodePngSequence(plan); }   // grain would speckle the transparent areas
@@ -229,7 +225,7 @@ async function startExport(){
   canvas.width = sw; canvas.height = sh; phase = savedPhase;
   ({LAYERS, ACTIVE, S, TL, SEQ, tlPlay, TL_OVER, TL_BLANK, TL_FADE, xfade, SOLO, moGain, moFade} = saved);
   const cancelled = exportJob.cancel, lost = !!exportJob.lost;
-  exportJob = null; recording = null;
+  exportJob = null; recording = null; AUDIO.specDirty = true;
   resize();
   if(cancelled) err = null;
   if(lost){ setProgress(0, 'Export stopped: the graphics context was lost (a GPU reset or not enough graphics memory). Export again once the picture is back; a smaller size or fewer anti-aliasing samples uses less memory.'); }
@@ -248,7 +244,7 @@ async function startExport(){
     buildExportEstimate();
   }
   go.disabled = fmt==='mp4' && !hasWebCodecs; cancel.textContent = 'Close';
-  expEl.querySelectorAll('select, input, #fmtSeg button').forEach(el=>el.disabled = false);
+  expEl.querySelectorAll('select, input, #fmtSeg button, #eAtNow').forEach(el=>el.disabled = false);
 }
 
 // Trails need history: start them afresh, then render the end of the loop first, so frame 1 already
@@ -287,12 +283,14 @@ async function encodeVideo(plan, fmt){
   const target = new lib.ArrayBufferTarget();
   const video = fmt==='mp4' ? {codec:'avc', width:w, height:h, frameRate:fps}
                             : {codec: config.codec==='vp8' ? 'V_VP8' : 'V_VP9', width:w, height:h, frameRate:fps};
-  const muxer = new lib.Muxer(fmt==='mp4' ? {target, video, fastStart:'in-memory', firstTimestampBehavior:'offset'}
-                                          : {target, video, firstTimestampBehavior:'offset'});
+  if(plan.audio) setProgress(0, 'Preparing sound…');
+  const sound = plan.audio ? await openSound(plan, fmt, lib) : null, tracks = sound ? {target, video, audio: sound.track} : {target, video};
+  const muxer = new lib.Muxer(fmt==='mp4' ? {...tracks, fastStart:'in-memory', firstTimestampBehavior:'offset'}
+                                          : {...tracks, firstTimestampBehavior:'offset'});
   let encErr = null;
   const enc = new VideoEncoder({ output:(chunk, meta)=>muxer.addVideoChunk(chunk, meta), error:e=>{ encErr = e; } });
   try{
-    enc.configure(config);
+    enc.configure(config); sound?.start(muxer);
     const dur = 1e6/fps, gop = Math.max(1, Math.round(fps*2)), t0 = performance.now();
     await warmFeedback(plan);
     for(let i=0;i<total;i++){
@@ -301,13 +299,15 @@ async function encodeVideo(plan, fmt){
       renderFrame(plan.phaseAt(i), (plan.first + i)/fps, plan);
       const vf = new VideoFrame(canvas, {timestamp: Math.round(i*dur), duration: Math.round(dur), alpha:'discard'});
       try{ enc.encode(vf, {keyFrame: i % gop === 0}); }finally{ vf.close(); }
+      if(sound) await sound.upTo((i + 1)/fps, () => exportJob.cancel);
       while(enc.encodeQueueSize > 6 && !encErr && !exportJob.cancel) await new Promise(r=>setTimeout(r, 4));
       if(i % 3 === 0){ setProgress(i/total, `Rendering frame ${i+1} of ${total}${timeLeft(t0, i, total)}`); await yieldUI(); }
     }
     setProgress(1, 'Finishing…');
-    await enc.flush();
+    await enc.flush(); await sound?.finish();
     if(encErr) throw encErr;
-  }finally{ if(enc.state !== 'closed') enc.close(); }
+    if(exportJob.cancel) return null;
+  }finally{ if(enc.state !== 'closed') enc.close(); sound?.close(); }
   muxer.finalize();
   return new Blob([target.buffer], {type: fmt==='mp4' ? 'video/mp4' : 'video/webm'});
 }
