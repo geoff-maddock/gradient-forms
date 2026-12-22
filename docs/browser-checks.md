@@ -1,0 +1,44 @@
+# Browser and hardware checks
+
+What has been tried, and what still needs a person with a device ([#310](https://github.com/geoff-maddock/gradient-forms/issues/310)). Open an issue for each bug found and link it here.
+
+## Tried automatically
+
+Headless Chromium on Linux, with software WebGL2. `npm run test:render` and `npm run test:input` repeat these. They stand in for real devices, so a tick here doesn't close the matching line below.
+
+| What | How it was tried |
+| --- | --- |
+| First load, every shader, starter scenes | Drawn one by one; `--full` covers all of them |
+| WebM, GIF and PNG export | Size, frame count and length of a short file; cancelling one |
+| Sound in WebM and MP4 | Opus only: this Chromium has no AAC encoder |
+| No video encoder | MP4 is refused with a message, GIF still exports |
+| Project and gradient files | Saved, opened and compared |
+| Touch: drag and pinch in mouse mode | Emulated touch points; each gesture is one undo step |
+| Shift, Alt and Ctrl in mouse mode | Real key and mouse events |
+| Image picker, drag and drop, WebP conversion | Size and transparency of the result |
+| Microphone, audio file | Chrome's fake microphone; a generated tone |
+| MIDI learn, pickup, unplug, reconnect | A stand-in for the browser's MIDI, no controller |
+| Output window: open, close, reopen | A second window in headless mode, no projector |
+| Lost graphics context | Simulated |
+| Scene changes with audio, one minute | Memory, textures and time per frame stayed level |
+
+## Still needs a person
+
+Write the browser, version and device beside each line.
+
+- [ ] Safari on macOS and on iOS: first load, ten starter scenes with Mech yard, exports, project and library files, text and flyers with web fonts
+- [ ] Firefox on desktop: the same list
+- [ ] Chrome on Android: the same list
+- [ ] Chrome on Windows: the same list. Shaders compile through Direct3D there
+- [ ] MP4 with sound in Chrome or Safari, played in QuickTime, a phone and an editor. AAC adds a short delay at the start that the app measures and removes, and that has never run on a real AAC encoder
+- [ ] Pinch and drag in mouse mode on a phone and a tablet
+- [ ] A real microphone
+- [ ] A real MIDI controller: learn, pickup, unplug and reconnect
+- [ ] The output window full screen on a projector: close it and open it again
+- [ ] Thirty minutes of scene changes with audio on a real graphics card (`node tests/render/input.js --soak=1800` does it on the software renderer)
+- [ ] Sleep and wake, or a graphics driver reset
+- [ ] The benchmark on a real graphics card: Studio tools → Open benchmark
+
+## Supported browsers
+
+Only Chromium has been checked so far. The app needs WebGL2. MP4 and frame-by-frame WebM export also need WebCodecs. Other browsers are listed in the README once they have passed the list above.

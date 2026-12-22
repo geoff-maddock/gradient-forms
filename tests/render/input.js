@@ -1,0 +1,118 @@
+/* Real input in headless Chrome (#310): touch, modifier keys, the file picker, drag and drop, a microphone and
+   MIDI stand-in, the output window, files and a browser with no video encoder. It can't replace a phone, a
+   controller or another browser: docs/browser-checks.md lists what still needs those.
+   node tests/render/input.js [--only=touch] [--soak=60] (run node build.js first) */
+const path = require('path'), {chromium} = require('playwright-core');
+const PAGE = 'file://' + path.join(__dirname, '../../dist/index.html'), arg = n => (process.argv.find(a => a.startsWith(`--${n}=`)) || '').split('=')[1];
+const ONLY = arg('only') || '', SOAK = +(arg('soak') || 0);
+const assert = (ok, what) => { if(!ok) throw new Error(what); };
+const mouseLook = page => page.evaluate(() => { setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); SETTINGS.mouseMode = 'drag'; syncMouse(); });
+const middle = async page => { const b = await page.locator('canvas#c, #stage canvas').first().boundingBox(); return [b.x + b.width/2, b.y + b.height/2]; };
+const steps = page => page.evaluate(() => { flushPendingSave(); return histIdx; });
+const CHECKS = {
+  // one finger turns the form, two zoom it, and the pair is one undo step
+  async touch({page, cdp}){
+    await mouseLook(page); const [x, y] = await middle(page), was = await page.evaluate(() => ({...S.g})), n = await steps(page);
+    const send = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: pts.map(([x, y], id) => ({x, y, id}))});
+    await send('touchStart', [x, y]); await send('touchMove', [x + 40, y]); await send('touchEnd');
+    const turned = await page.evaluate(() => ({...S.g})); assert(turned.azim !== was.azim && turned.zoom === was.zoom, 'one finger did not turn the form');
+    assert(await steps(page) === n + 1, 'a one-finger drag is not one undo step');
+    await send('touchStart', [x - 30, y]); await send('touchStart', [x - 30, y], [x + 30, y]);
+    for(const d of [40, 50, 60]) await send('touchMove', [x - d, y], [x + d, y]);
+    await send('touchEnd'); const zoomed = await page.evaluate(() => ({...S.g}));
+    assert(zoomed.zoom > turned.zoom*1.3, `a pinch from 60 to 120 px zoomed from ${turned.zoom} to ${zoomed.zoom}`);
+    assert(await steps(page) === n + 2, 'a pinch is not one undo step');
+  },
+  async modifiers({page}){
+    const drag = async key => { await mouseLook(page); const [x, y] = await middle(page), a = await page.evaluate(() => S.g.azim); if(key) await page.keyboard.down(key); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, {steps: 4}); const mode = await page.evaluate(() => mouseGMode); await page.mouse.up(); if(key) await page.keyboard.up(key); return [Math.abs(await page.evaluate(() => S.g.azim) - a), mode]; };
+    const [plain] = await drag(), [fine] = await drag('Shift'), [, alt] = await drag('Alt');
+    assert(plain > 0 && Math.abs(fine/plain - .2) < .03, `Shift moves ${(fine/plain).toFixed(2)} as far, not a fifth`); assert(alt === 'xy', 'Alt did not switch the mode');
+    await mouseLook(page); const [x, y] = await middle(page), z = await page.evaluate(() => S.g.zoom); await page.mouse.move(x, y);
+    await page.keyboard.down('Control'); await page.mouse.wheel(0, -120); await page.keyboard.up('Control'); await page.waitForTimeout(100);
+    assert(await page.evaluate(() => S.g.zoom) > z, 'Ctrl and the wheel did not zoom');
+  },
+  async images({page}){
+    const png = Buffer.from((await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutout', preset: 0, blend: 0, key: 0})], 0); const c = document.createElement('canvas'); c.width = 1200; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f40'; x.fillRect(300, 0, 600, 600); return c.toDataURL(); })).split(',')[1], 'base64');
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => document.getElementById('iPick').click())]);
+    await chooser.setFiles({name: 'a.png', mimeType: 'image/png', buffer: png}); await page.waitForFunction(() => S.img);
+    const read = () => page.evaluate(async () => { const i = new Image(); i.src = S.img; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return {type: S.img.slice(5, 15), w: i.width, h: i.height, side: x.getImageData(20, 160, 1, 1).data[3], mid: x.getImageData(320, 160, 1, 1).data[3]}; });
+    const picked = await read(); assert(picked.type === 'image/webp' && picked.w === 640 && picked.h === 320 && picked.side === 0 && picked.mid === 255, 'the picked image became ' + JSON.stringify(picked));
+    await page.evaluate(b64 => { S.img = ''; const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'b.png', {type: 'image/png'}), d = new DataTransfer(); d.items.add(f); for(const t of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, {bubbles: true, cancelable: true, dataTransfer: d})); }, png.toString('base64'));
+    await page.waitForFunction(() => S.img); assert((await read()).type === 'image/webp', 'a dropped image was not converted');
+  },
+  // Chrome's fake microphone beeps once a second
+  async microphone({page}){
+    await page.evaluate(() => audioStart()); let top = 0; for(let i = 0; i < 25; i++){ await page.waitForTimeout(100); top = Math.max(top, await page.evaluate(() => AUDIO.level)); }
+    assert(top > .05, 'no level from the microphone'); assert(await page.evaluate(() => { const t = AUDIO.stream.getTracks(); audioStop(); return t.every(x => x.readyState === 'ended'); }), 'the microphone stayed on after Stop');
+  },
+  async audioFile({page}){
+    await page.addScriptTag({path: path.join(__dirname, 'page.js')});
+    await page.evaluate(() => audioStart(RT.wav(3, t => .7*Math.sin(2*Math.PI*90*t)))); let top = 0; for(let i = 0; i < 15; i++){ await page.waitForTimeout(100); top = Math.max(top, await page.evaluate(() => AUDIO.bass)); }
+    assert(top > .2, 'the file played with no bass'); await page.evaluate(() => audioStop());
+  },
+  // a stand-in for the browser's MIDI: learn a knob, pickup, unplug, plug back in
+  async midi({page}){
+    await page.evaluate(() => {
+      setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); const inputs = new Map(); window.fake = {inputs, onstatechange: null, plug(){ inputs.set('a', {name: 'Test pad', onmidimessage: null}); this.onstatechange?.(); }, unplug(){ inputs.clear(); this.onstatechange?.(); }, send(...d){ inputs.get('a')?.onmidimessage?.({data: d}); }};
+      Object.defineProperty(navigator, 'requestMIDIAccess', {configurable: true, value: async () => fake}); fake.plug(); SETTINGS.midi = [];
+    });
+    const r = await page.evaluate(async () => {
+      const out = [], d = SCENES.flower.params.find(p => !p[6]), [id, , lo, hi] = d, at = v => lo + (hi - lo)*v/127, near = v => Math.abs(S.p[id] - at(v)) <= d[4];
+      await connectMidi(); midiLearn = {target: {t: 'slider', scope: 'p', id, min: lo, max: hi, step: d[4], label: d[1]}, once: true};
+      fake.send(0xb0, 21, 10); if(SETTINGS.midi.length !== 1) out.push('the knob was not learnt');
+      SETTINGS.pickup = false; fake.send(0xb0, 21, 100); if(!near(100)) out.push('the knob does not move the slider');
+      SETTINGS.pickup = true; pickupState.clear(); fake.send(0xb0, 21, 20); if(!near(100)) out.push('pickup let the slider jump');
+      fake.send(0xb0, 21, 110); if(!near(110)) out.push('pickup did not take hold on passing the value');
+      fake.unplug(); if(midiInputs().length) out.push('an unplugged input is still listed'); draw(.3, 1);
+      fake.plug(); fake.send(0xb0, 21, 60); fake.send(0xb0, 21, 112); fake.send(0xb0, 21, 90); if(!near(90)) out.push('nothing after plugging back in'); return out;
+    });
+    assert(!r.length, r.join('; '));
+  },
+  async outputWindow({page}){
+    for(let i = 0; i < 2; i++){
+      const [pop] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { document.querySelector('.ptabs [data-tab=live]').click(); document.getElementById('outBtn').click(); })]);
+      await page.evaluate(() => { setLayers([layerFromDef({vis: 'truchet', preset: 0, blend: 0, key: 0})], 0); requestDraw(); });
+      await page.waitForFunction(() => { if(!outCtx) return false; const c = outCtx.canvas; if(!c.width) return false; const d = outCtx.getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for(let i = 0; i < d.length; i += 404){ lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo > 40; }, null, {timeout: 15000});
+      if(i) await page.evaluate(() => closeOutput()); else await pop.close();   // closed by its own button, then from the page
+      await page.waitForFunction(() => { mirrorOut(); return outWin === null; });
+    }
+  },
+  async files({page}){
+    const r = await page.evaluate(() => { loadScene(SCENE_DEFS.findIndex(s => s.name === 'Kit box art')); const want = JSON.stringify(lookOfNow()), file = JSON.stringify(projectData()); setLayers([layerFromDef({vis: 'tiles', preset: 0, blend: 0, key: 0})], 0); const msg = openProject(JSON.parse(file)); return {same: JSON.stringify(lookOfNow()) === want, msg: String(msg)}; });
+    assert(r.same, 'a project did not open as it was saved: ' + r.msg);
+  },
+  // a browser with no WebCodecs: the export dialog says so, and GIF still works
+  async noEncoder({context, page: first}){
+    await first.close(); const page = await context.newPage(); await page.addInitScript(() => { delete window.VideoEncoder; delete window.VideoFrame; }); await open(page);
+    const r = await page.evaluate(async () => { setLayers([layerFromDef({vis: 'tiles', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); S.aspect = 1; S.g.loop = 2; await waitForPrograms(['tiles']); let saved = null; window.saveFile = async (n, b) => { saved = b.size; return 'saved'; }; Object.assign(EXP, {format: 'mp4'}); openExport(); const text = expEl.textContent, off = expEl.querySelector('#eGo')?.disabled ?? [...expEl.querySelectorAll('button')].some(b => /^Export MP4/.test(b.textContent) && b.disabled); Object.assign(EXP, {format: 'gif', gifLong: 240, gifFps: 10}); closeExport(); openExport(); await startExport(); return {text, off, saved}; }).catch(e => ({error: e.message}));
+    await page.close(); assert(!r.error, r.error); assert(r.off, 'MP4 can be started without an encoder'); assert(r.saved > 1000, 'GIF did not export'); return (r.text.match(/[^.]*(WebCodecs|encod|Chrome)[^.]*\./i) || ['no message'])[0].trim().slice(0, 160);
+  },
+};
+// scene after scene with sound on: does memory or the time per frame keep growing?
+async function soak({page}, seconds){
+  await page.addScriptTag({path: path.join(__dirname, 'page.js')});
+  return page.evaluate(async seconds => {
+    audioStart(RT.wav(4, t => .5*Math.sin(2*Math.PI*(60 + 40*Math.sin(t))*t))); const names = ['Porthole', 'Truchet glow', 'Bubbles over Julia', 'Old film', 'Split horizon', 'Blend panels'], count = {}, marks = [];
+    for(const k of ['Texture', 'Framebuffer', 'Buffer', 'Program']){ count[k] = 0; const c = gl['create' + k].bind(gl), d = gl['delete' + k].bind(gl); gl['create' + k] = () => { count[k]++; return c(); }; gl['delete' + k] = x => { if(x) count[k]--; d(x); }; }
+    resize = () => {}; const t0 = performance.now(); let n = 0;
+    while(performance.now() - t0 < seconds*1000){ RT.hold(); loadScene(SCENE_DEFS.findIndex(s => s.name === names[n % names.length])); await RT.compile(scenesInUse()); RT.size(160, S.aspect); const a = performance.now(); for(let i = 0; i < 6; i++) RT.frame(i/6, n + i/30); const ms = (performance.now() - a)/6; n++; if(n % names.length === 0) marks.push({round: n/names.length, ms: +ms.toFixed(1), heap: Math.round(performance.memory.usedJSHeapSize/1e6), ...count}); await new Promise(r => setTimeout(r)); }
+    return marks;
+  }, seconds);
+}
+async function open(page){ await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); }
+(async () => {
+  let failed = 0; const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];
+  const run = async (name, fn) => {
+    const browser = await chromium.launch({executablePath: process.env.CHROME || undefined, args}), t = Date.now(); let timer;
+    try{
+      const context = await browser.newContext({viewport: {width: 1300, height: 850}, hasTouch: true}), page = await context.newPage(), errors = [];
+      page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); await open(page);   // opening a project asks first
+      const note = await Promise.race([fn({page, context, cdp: await context.newCDPSession(page)}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), 60000 + SOAK*1500); })]);
+      assert(!errors.length, 'page error: ' + errors[0]); console.log(`ok   ${name}  ${typeof note === 'object' ? '\n' + note.map(m => '     ' + JSON.stringify(m)).join('\n') : note || ''} (${((Date.now() - t)/1000).toFixed(1)} s)`);
+    }catch(e){ failed++; console.log(`FAIL ${name}: ${e.message.split('\n')[0].slice(0, 500)}`); }
+    finally{ clearTimeout(timer); await browser.close(); }
+  };
+  const list = Object.entries(CHECKS).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) list.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
+  await Promise.all(Array.from({length: 3}, async () => { for(let c; (c = list.shift());) await run(...c); }));
+  process.exitCode = failed ? 1 : 0;
+})();

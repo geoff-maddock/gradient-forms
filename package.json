@@ -7,6 +7,7 @@
     "build": "node build.js",
     "watch": "node build.js --watch",
     "test": "node build.js && node tests/run.js",
-    "test:render": "node build.js && node tests/render/run.js"
+    "test:render": "node build.js && node tests/render/run.js",
+    "test:input": "node build.js && node tests/render/input.js"
   }
 }
