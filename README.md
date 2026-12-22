@@ -220,6 +220,8 @@ npm test         # build, then check data, motion sets, scenes and the GIF encod
 
 Open `dist/index.html` straight in a browser (no server needed). Web fonts may fall back offline.
 
+`npm run test:render` draws the page in headless Chrome with software WebGL2. It checks that every shader compiles and draws, that loops close, that the picture comes back after a lost graphics context, and that short exports have the right size and length. Add `-- --full` for every starter scene, or `-- --only=mechkit` for one thing. It needs Playwright, once: `npm install --prefix tests/render && npx --prefix tests/render playwright-core install chromium`. Pull requests run the quick set and the full set runs nightly (`.github/workflows/render.yml`). Pictures of failures go to `tests/render/out/`.
+
 The optional integration test `node tests/studio.cjs` runs after the build with jsdom installed. It simulates the DOM and graphics calls, exercises project import, timeline export and cancellation, and does not validate actual pixels or codec output. The regular test suite has no external dependencies. See [the review](docs/visualizer-review.md) for the original roadmap and hardware verification scenarios.
 
 ## Layout
@@ -231,6 +233,7 @@ The optional integration test `node tests/studio.cjs` runs after the build with 
 - `src/vendor/`: third-party libraries bundled into the page (the MP4 and WebM muxers, MIT, with their licences). The build stores each one compressed in an inert block, and export unpacks it on first use, so export works offline.
 - `build.js`: the build script.
 - `tests/run.js`: checks that need no browser.
+- `tests/render/`: checks that draw in a browser.
 
 ## Adding things
 
