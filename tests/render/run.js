@@ -158,6 +158,87 @@ const CHECKS = {
     } finally { window.encodeVideo = real; window.saveFile = save; closeExport(); tlStop(); TL = tl; tlSel = null; SEQ.steps = seq; Object.assign(EXP, keep); saveTl(); saveSeq(); }
     return {fail};
   },
+  // motion baked from an audio file depends on the time in the file alone: not on the frame rate, or on where the export starts
+  async baked(){
+    const fail = [], times = [.4, 1, 1.5, 2.3, 3.1, 3.6, 4.4, 5.2, 5.9], thump = RT.thumps(times);
+    const buffer = await decodeAudioFile(RT.wav(6.5, t => thump(t) + .03*Math.sin(2*Math.PI*1000*t)));
+    try{
+      recording = {cancel: false}; exportJob = recording;
+      const envelopes = await bakeBands(buffer);
+      for(const fps of [24, 30, 60]){
+        recording = {cancel: false}; const hit = []; let last = 0;
+        for(let i = 0; i < 6.4*fps; i++){ bakeFrame(i/fps, {envelopes}); if(recording.kicks > last){ hit.push(i); last = recording.kicks; } }
+        const want = times.map(t => Math.ceil(t*fps - 1e-6));
+        if(hit.length !== want.length || hit.some((f, k) => f < want[k] || f > want[k] + 1)) fail.push(`${fps} fps: beats on frames ${hit}, expected ${want} or one later`);
+      }
+      const o = {envelopes, audioAt: 0, spectrum: spectrumBaker(buffer)}, p = {envelopes, audioAt: 4, spectrum: spectrumBaker(buffer)}; let worst = 0;
+      const whole = [], a = {cancel: false}, b = {cancel: false}, see = () => ({spec: recording.spec.slice(), at: JSON.stringify([recording.bands, recording.kicks, recording.kick(1/3, recording.audioTime)])});
+      recording = a; for(let i = 0; i < 180; i++){ bakeFrame(i/30, o); whole.push(see()); }
+      recording = b; for(let i = 0; i < 60; i++){ bakeFrame(i/30, p); const s = see(); worst = Math.max(worst, RT.maxDiff(s.spec, whole[120 + i].spec)); if(s.at !== whole[120 + i].at) fail.push('levels differ at frame ' + i); }
+      if(worst > 2) fail.push(`Spectrum differs by ${worst} of 255 when the export starts later`);
+      const before = b.spec.slice(); bakeFrame(59/30, p); if(RT.maxDiff(before, b.spec)) fail.push('a second sample of one frame differs');
+      const at = whole[31].spec, top = row => at.slice(row*SPEC_W, (row + 1)*SPEC_W), tone = Math.round(Math.log(1000/SPEC_LO)/Math.log(SPEC_HI/SPEC_LO)*SPEC_W);
+      for(const row of [0, 1, 2]) if(Math.max(...top(row).slice(tone - 4, tone + 5)) < 120) fail.push(`row ${row} does not show the 1 kHz tone`);
+      if(new Set(top(3)).size < 8) fail.push('row 3 has no waveform');
+      // an analyser hears the same tone at the same level
+      const ctx = new OfflineAudioContext(1, 48000, 48000), src = ctx.createBufferSource(), an = ctx.createAnalyser(), live = new Uint8Array(1024);
+      const tones = await decodeAudioFile(RT.wav(1, t => .1*Math.sin(2*Math.PI*1000*t))); src.buffer = tones; src.connect(an).connect(ctx.destination); src.start(); await ctx.startRendering();
+      an.smoothingTimeConstant = 0; an.getByteFrequencyData(live);
+      const steady = spectrumBaker(tones, false)(90), d = Math.abs(Math.max(...spectrumColumns(live, 48000, 2048, SPEC_W))*255 - Math.max(...steady.slice(0, SPEC_W)));
+      if(d > 4) fail.push(`the level is ${d.toFixed(1)} of 255 from an analyser's`);
+      // Spectrum draws the baked file, and its own loop without one
+      RT.vis('spectrum'); RT.size(200, 1); await RT.compile(['spectrum']);
+      recording = {cancel: false}; const own = RT.frame(.3); bakeFrame(1.03, o); const file = RT.frame(.3);
+      if(RT.diff(own, file) < 1) fail.push('Spectrum ignores the baked file');
+      // Strobe's cap: never closer together than the gap
+      const kick = bakedKick([10, 20, 30, 60, 90], 100, .5), seen = new Set(); for(let t = 0; t < 3; t += .01) seen.add(Math.round((t - kick(t))*100));
+      const pass = [...seen].filter(x => x >= 0).sort((x, y) => x - y); if(pass.some((x, i) => i && x - pass[i - 1] < 49)) fail.push('beats pass the flash cap: ' + pass);
+    } finally { recording = exportJob = null; }
+    return {fail, shot: RT.shot()};
+  },
+  // the soundtrack: a thump in the file and the frame that reacts to it are within one frame of each other
+  async sound(what){
+    const [fmt, source] = what.split(' '), fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, seq = SEQ.steps, realSave = saveFile, realFrame = renderFrame;
+    let got = null, beats = [], cancelAt = -1; window.saveFile = async (name, blob) => { got = blob; return 'saved'; };
+    window.renderFrame = (ph, now, o) => { bakeFrame(now, o); beats.push(recording.kicks); if(beats.length === cancelAt) exportJob.cancel = true; };   // only the timing matters here, so nothing is drawn
+    try{
+      const found = await soundCodec(fmt); if(!found) return {fail: [`no sound encoder for ${fmt}`]};
+      RT.vis('truchet'); S.aspect = 1; S.g.loop = 2; await RT.compile(['truchet']);
+      const look = lookOfNow(), times = [.5, 1.1, 1.75, 2.5, 3.3];
+      AUDIO.file = RT.wav(4, RT.thumps(times));
+      Object.assign(EXP, {format: fmt, long: 64, speed: 1, repeats: 1, mbps: 4, aa: 1, blur: 0, bake: true, sound: true, audioAt: 0, audioOnce: false});
+      if(source === 'timeline') TL = {v: 2, lanes: [0, 2, 2, 2], in: 1, out: 3, clips: [sanitizeClip({look, start: 0, end: 4, track: 0, trans: 'cut'})]};
+      SEQ.steps = [{look, name: 'one', loops: 1, trans: 'cut'}];
+      openExport();
+      Object.assign(EXP, {timeline: source === 'timeline', seq: source === 'sequence', tlPart: 'marks'});
+      const run = async o => { Object.assign(EXP, o); got = null; beats = []; await startExport(); if(!got) throw new Error(expEl.querySelector('#eStatus').textContent); return (await decodeAudioFile(got)); };
+      const start = source === 'timeline' ? 1 : 0;   // the marked part begins a second into the file
+      for(const fps of [24, 30, 60]){
+        const heard = await run({fps}), on = RT.onsets(heard.getChannelData(0), heard.sampleRate), want = times.map(t => t - start).filter(t => t > 0 && t < 2);
+        if(on.length !== want.length) fail.push(`${fps} fps: heard ${on.length} thumps, not ${want.length}`);
+        const flash = beats.map((n, i) => i && n > beats[i - 1] ? i/fps : -1).filter(t => t >= 0);
+        want.forEach((t, i) => {
+          if(Math.abs(on[i] - t) > .004) fail.push(`${fps} fps: a thump at ${t} is heard at ${on[i]?.toFixed(4)}`);
+          if(Math.abs(flash[i] - on[i]) > 1/fps + .001) fail.push(`${fps} fps: the flash at ${flash[i]?.toFixed(3)} is more than a frame from the sound at ${on[i]?.toFixed(3)}`);
+        });
+        if(Math.abs(heard.duration - 2) > .08) fail.push(`${fps} fps: ${heard.duration} s of sound, not 2`);
+      }
+      if(source === 'look'){
+        const later = await run({fps: 30, audioAt: 3}), on = RT.onsets(later.getChannelData(0), later.sampleRate);
+        if(on.length !== 2 || Math.abs(on[0] - .3) > .004 || Math.abs(on[1] - 1.5) > .004) fail.push('starting at 3 s and repeating, thumps are at ' + on.map(t => t.toFixed(3)));
+        const once = await run({audioOnce: true}), after = RT.onsets(once.getChannelData(0), once.sampleRate);
+        if(after.length !== 1 || beats[59] !== beats[20]) fail.push('the file repeats when it should fall silent');
+        AUDIO.file = RT.wav(1, t => .6*Math.sin(2*Math.PI*440*t)); const end = (await run({audioAt: 0, audioOnce: false})).getChannelData(0), level = t => Math.max(...end.slice(t*48000 - 200, t*48000).map(Math.abs));
+        if(level(1.5) < .4 || level(1.99) > .1) fail.push('no fade at the end');
+        const slow = await run({speed: 2}); if(Math.abs(slow.duration - 1) > .08) fail.push('at 2× the sound is ' + slow.duration + ' s, not 1');
+        got = null; beats = []; cancelAt = 20; await startExport(); cancelAt = -1;
+        if(got || recording || !/cancelled/i.test(expEl.querySelector('#eStatus').textContent)) fail.push('cancelling did not stop cleanly');
+        await run({speed: 1});
+        let silent = true; try{ await run({sound: false}); silent = false; }catch(e){} if(!silent) fail.push('there is sound with Include sound off');
+      }
+    } finally { window.saveFile = realSave; window.renderFrame = realFrame; closeExport(); AUDIO.file = file; TL = tl; SEQ.steps = seq; Object.assign(EXP, keep); }
+    return {fail};
+  },
   // the benchmark times what it is asked to, names a shader that fails, stops when told, and puts the look back
   async benchmark(how){
     const fail = [], source = SCENES.pills.glsl, say = () => {};
@@ -292,6 +373,8 @@ async function plan(page){
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('hidden', ['layers']);
   add('part', ['timeline', 'sequence']);
+  add('baked', ['audio']);
+  if(all.webm) add('sound', ['webm look', 'webm sequence', 'webm timeline', 'mp4 look']);
   add('files', ['gradients']);
   add('benchmark', ['run', 'stop']);
   add('boxes', [...(FULL ? all.boxed : ['Porthole', 'Blend panels', 'Split horizon']).map(n => 'scene: ' + n), ...Array.from({length: FULL ? 24 : 3}, (_, i) => 'random: ' + (i + 1))]);
