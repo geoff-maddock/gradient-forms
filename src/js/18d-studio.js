@@ -391,12 +391,15 @@ studioEl('studioTools').onclick=()=>{
     <h2>Variations</h2><p>Four takes on the current layer using the same locks.</p>
     <label>Seed <input type="number" step="1" value="412" class="seed"></label>
     <div class="btns takes"></div>
+    <h2>Benchmark</h2><p>Find out which visualizers and scenes are heavy on this computer.</p>
+    <button class="bench">Open benchmark</button>
     <h2>Frame proofs</h2><button class="proof" id="previewProofs">Preview four formats</button>
     <button id="saveProofs" disabled>Save sheet PNG</button>
     <div class="hint" role="status" id="proofStatus"></div>
     <p>Click a proof to apply its format. Rendering proofs restarts trails.</p><div class="proofs"></div>`;
   document.body.appendChild(drawer);
   const q=s=>drawer.querySelector(s);
+  q('.bench').onclick=()=>{ drawer.remove(); openBenchmark(); };
   q('.closeTools').onclick=()=>drawer.remove();
   q('.reduceFlash').onchange=e=>{ SETTINGS.reduceFlash=e.target.checked; saveSettings(); requestDraw(); };
   q('.autosave').onchange=e=>{ SETTINGS.autoProject=e.target.checked; saveSettings(); scheduleProject(); };

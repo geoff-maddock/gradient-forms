@@ -761,13 +761,13 @@ function buildPresetList(){
     li.dataset.sc = sc;
     li.draggable = true;   // onto a timeline lane (14d-timeline.js)
     li.ondragstart = e => { e.dataTransfer.setData('text/x-gf-vis', sc + ':' + pi); e.dataTransfer.effectAllowed = 'copy'; };
-    li.innerHTML = `<span class="thumb"${thumbStyle(sc)}></span><span class="nm"><span>${esc(SCENES[sc].name)}</span><small>${sub}</small></span>`;
-    li.title = `${SCENES[sc].name} \u00b7 ${SCENES[sc].kind === '3d' ? '3D' : '2D'} \u00b7 ${n} presets`;
+    li.innerHTML = `<span class="thumb"${thumbStyle(sc)}></span><span class="nm"><span>${esc(SCENES[sc].name)}</span><small>${sub}${costTag(visCost(sc))}</small></span>`;
+    li.title = `${SCENES[sc].name} \u00b7 ${SCENES[sc].kind === '3d' ? '3D' : '2D'} \u00b7 ${n} presets${costNote(visCost(sc))}`;
     li.classList.toggle('on', on);
     li.classList.toggle('inlayer', layered() && LAYERS.some(l=>l.st.scene===sc));
     // a real control for keyboards and screen readers: Tab to it, Enter or Space to open
     li.tabIndex = 0; li.setAttribute('role', 'button'); li.setAttribute('aria-pressed', on ? 'true' : 'false');
-    li.setAttribute('aria-label', m.preset >= 0 ? `${SCENES[sc].name}, preset ${names[m.preset]}` : `${SCENES[sc].name}, ${n} presets`);
+    li.setAttribute('aria-label', m.preset >= 0 ? `${SCENES[sc].name}, preset ${names[m.preset]}` : `${SCENES[sc].name}, ${n} presets${costNote(visCost(sc)).replace(' ·', ',')}`);
     li.onclick = ()=>selectVisualizer(sc, pi);
     li.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectVisualizer(sc, pi); const n = document.querySelector('#presets li.on'); if(n) n.focus(); } };
     ul.appendChild(li); shown++;
@@ -776,14 +776,14 @@ function buildPresetList(){
   const scn = sceneList(), hits = sceneMatches(visQuery, scn, groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav));
   if(hits.length){ const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = 'Scenes'; ul.appendChild(h); }
   for(const {i, group} of hits){
-    const e = scn[i], n = e.layers.length, base = e.layers[0].vis || e.layers[0].st.scene, on = i === CUR_SCENE;
+    const e = scn[i], n = e.layers.length, base = e.layers[0].vis || e.layers[0].st.scene, on = i === CUR_SCENE, cost = e.user ? '' : sceneCost(e.name);
     const li = document.createElement('li');
     li.dataset.scn = i;
-    li.innerHTML = `<span class="thumb"${thumbStyle(base)}></span><span class="nm"><span>${esc(e.name)}</span><small>${esc(group || 'Scene')} \u00b7 ${n} layers</small></span>`;
-    li.title = `${e.name} \u00b7 scene \u00b7 ${n} layers`;
+    li.innerHTML = `<span class="thumb"${thumbStyle(base)}></span><span class="nm"><span>${esc(e.name)}</span><small>${esc(group || 'Scene')} \u00b7 ${n} layers${costTag(cost)}</small></span>`;
+    li.title = `${e.name} \u00b7 scene \u00b7 ${n} layers${costNote(cost)}`;
     li.classList.toggle('on', on);
     li.tabIndex = 0; li.setAttribute('role', 'button'); li.setAttribute('aria-pressed', on ? 'true' : 'false');
-    li.setAttribute('aria-label', `Scene ${e.name}, ${n} layers`);
+    li.setAttribute('aria-label', `Scene ${e.name}, ${n} layers${costNote(cost).replace(' ·', ',')}`);
     li.onclick = ()=>loadScene(i);
     li.onkeydown = ev=>{ if(ev.key === 'Enter' || ev.key === ' '){ ev.preventDefault(); loadScene(i); const k = document.querySelector('#presets li.on[data-scn]'); if(k) k.focus(); } };
     ul.appendChild(li); shown++;

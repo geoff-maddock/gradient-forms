@@ -120,6 +120,30 @@ const CHECKS = {
     LAYERS.forEach(l => l.opacity = 0); is('all at zero', 0);
     return {fail, shot: RT.shot()};
   },
+  // the benchmark times what it is asked to, names a shader that fails, stops when told, and puts the look back
+  async benchmark(how){
+    const fail = [], source = SCENES.pills.glsl, say = () => {};
+    RT.scene('Porthole'); await RT.compile(scenesInUse()); setPlaying(false); phase = .3;
+    const before = JSON.stringify(LAYERS.map(l => l.st)), size = [canvas.width, canvas.height];
+    if(how === 'run'){
+      SCENES.pills.glsl = source.replace('float s = u_cell', 'float s = u_cell_broken');
+      const r = await runBenchmark({visualizers: ['truchet', 'pills', 'fxKaleido'], scenes: ['Porthole']}, say, {cancel: false});
+      SCENES.pills.glsl = source; delete progFailed.pills;
+      if(Object.keys(r.visualizers).join() !== 'truchet,fxKaleido') fail.push('measured ' + Object.keys(r.visualizers));
+      if(!(r.scenes.Porthole && r.scenes.Porthole.median > 0 && r.scenes.Porthole.p95 >= r.scenes.Porthole.median)) fail.push('no time for the scene');
+      if(!(r.visualizers.truchet && Number.isFinite(r.visualizers.truchet.compile))) fail.push('no compile time');
+      if(r.failed.length !== 1 || r.failed[0].name !== SCENES.pills.name || !/u_cell_broken/.test(r.failed[0].error)) fail.push('failures: ' + JSON.stringify(r.failed));
+      if(!r.complete || !r.gpu || !r.browser || r.size !== 960) fail.push('details missing');
+    } else {
+      const job = {cancel: false}, run = runBenchmark('all', say, job); setTimeout(() => { job.cancel = true; }, 1500);
+      const r = await run; if(r.complete || r.failed.length || Object.keys(r.visualizers).length > 60) fail.push('did not stop cleanly: ' + JSON.stringify(r.failed));
+    }
+    if(recording) fail.push('still recording');
+    if(JSON.stringify(LAYERS.map(l => l.st)) !== before || phase !== .3 || playing) fail.push('the look or playback changed');
+    if(canvas.width !== size[0] || canvas.height !== size[1]) fail.push('the size changed');
+    RT.size(160, S.aspect); if(RT.spread(RT.frame(.3)) < 4) fail.push('blank afterwards');
+    return {fail, shot: RT.shot()};
+  },
   // a transparent background: alpha from one pass is the alpha from drawing over black and over white
   async transparent(id){
     RT.vis(id); S.bg.mode = 2; RT.size(160, 1); await RT.compile([id]);
@@ -215,6 +239,7 @@ async function plan(page){
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('hidden', ['layers']);
+  add('benchmark', ['run', 'stop']);
   add('boxes', [...(FULL ? all.boxed : ['Porthole', 'Blend panels', 'Split horizon']).map(n => 'scene: ' + n), ...Array.from({length: FULL ? 24 : 3}, (_, i) => 'random: ' + (i + 1))]);
   add('transparent', FULL ? all.one : QUICK_TRANSPARENT.filter(id => all.one.includes(id)));
   return list;
