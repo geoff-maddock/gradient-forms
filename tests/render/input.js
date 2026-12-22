@@ -40,9 +40,11 @@ const CHECKS = {
     await page.evaluate(b64 => { S.img = ''; const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'b.png', {type: 'image/png'}), d = new DataTransfer(); d.items.add(f); for(const t of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, {bubbles: true, cancelable: true, dataTransfer: d})); }, png.toString('base64'));
     await page.waitForFunction(() => S.img); assert((await read()).type === 'image/webp', 'a dropped image was not converted');
   },
-  // Chrome's fake microphone beeps once a second
+  // Chrome's fake microphone beeps once a second. The app reads it once per frame, and a slow software renderer
+  // can draw so few frames that they all miss the beeps, so stop drawing and read it on a timer
   async microphone({page}){
-    await page.evaluate(() => audioStart()); let top = 0; for(let i = 0; i < 25; i++){ await page.waitForTimeout(100); top = Math.max(top, await page.evaluate(() => AUDIO.level)); }
+    await page.addScriptTag({path: path.join(__dirname, 'page.js')});
+    const top = await page.evaluate(async () => { RT.hold(); await audioStart(); let top = 0; for(const end = performance.now() + 10000; top <= .05 && performance.now() < end;){ await new Promise(r => setTimeout(r, 20)); audioStep(performance.now()); top = Math.max(top, AUDIO.level); } return top; });
     assert(top > .05, 'no level from the microphone'); assert(await page.evaluate(() => { const t = AUDIO.stream.getTracks(); audioStop(); return t.every(x => x.readyState === 'ended'); }), 'the microphone stayed on after Stop');
   },
   async audioFile({page}){
