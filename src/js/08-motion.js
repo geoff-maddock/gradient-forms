@@ -142,6 +142,14 @@ const MOTION_DEFS = {
     'Petal swell | p.hole sin 2 .15; p.center swell 2 .2; m.hue sin 1 .06',
     'Kaleido bloom | m.kal hold 1 6; m.roll ramp 1 6.2832; p.cup sin 2 .2',
   ],
+  mechkit:[
+    'Heavy march | m.zoom kick 4 .03; p.lean sin 2 .06',
+    'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .1',
+    'Open fire | p.recoil kick 8 .4; m.bright kick 8 .15',
+    'Take aim | p.aim sin 1 .4; p.look sin 2 .4',
+    'Strip the armour | p.shell sin 1 .6; p.shoulder sin 1 .5',
+    'Suspension | p.crouch sin 2 .3; p.stance sin 1 .15',
+  ],
   mecha:[
     'Iai cut | p.cut kick 2 .5; m.zoom kick 2 .05',
     'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .1',

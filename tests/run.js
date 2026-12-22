@@ -317,7 +317,7 @@ section('transparency');
   ok(single.every(id => R.SCENES[id].kind === '3d'), 'only 3D scenes take the one-pass path');
   ok(!c.T('petalVortex') && !c.T('wordWarp'), 'scenes with their own background keep the two-pass matte');
   ok(single.length >= 14, `most 3D scenes get one pass (${single.length})`);
-  for (const id of single) ok(!/background\(|SCENE_BG/.test(R.SCENES[id].glsl), `${id}: no scene code reads the background`);
+  for (const id of single) ok(/SCENE_BG_COVER/.test(R.SCENES[id].glsl) ? /gBgCover = /.test(R.SCENES[id].glsl) : !/background\(|SCENE_BG/.test(R.SCENES[id].glsl), `${id}: no scene code reads the background, or it says how much it hides`);
   ok(/uSingleTr/.test(script) && /cover = 1\./.test(script), 'MAIN3D tracks surface coverage for the one-pass matte');
 }
 
@@ -5410,6 +5410,41 @@ section('seashell');
   ok(/Cut sweep \| p\.cut swell 1/.test(M) && /Unfurl \| p\.expansion sin 1/.test(M) && /p\.spineLen kick 4/.test(M), 'motion sets sweep the cut, unfurl the coil and kick the spines');
 }
 
+/* Mech kit: robots put together from swappable parts */
+section('mech kit');
+{
+  const sc = R.SCENES.mechkit, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '3d' && sc.name === 'Mech kit' && R.groupOf('mechkit') === 'forms', 'a raymarched 3D form, listed with the 3D forms');
+  const opts = id => P(id)[1].split(':')[1].split('·').map(x => x.trim());
+  for (const [id, n] of [['legs', 4], ['body', 4], ['head', 4], ['armR', 5], ['armL', 5], ['back', 4]])
+    ok(opts(id).length === n && P(id)[2] === 0 && P(id)[3] === n - 1 && P(id)[6] === 'int' && new RegExp('u_' + id + ' ?\\+ \\.5|u_' + id + '( : u_armR)?\\) \\+ \\.5').test(gc), `${id}: ${n} parts to choose from, each with a name`);
+  ok(opts('armL').join() === opts('armR').join(), 'either arm takes any tool');
+  // seamless: every use of T is a whole number of turns a loop
+  const clocks = (gc.match(/[^;,]*\bT\b[^;,]*/g) || []);
+  ok(clocks.length >= 9 && clocks.every(c => /\bT\*(\d+\.|floor\(u_(spinCycles|walkCycles|lookCycles) \+ \.5\)|max\(1\.|uOrbit)/.test(c)), 'everything that moves runs in whole cycles per loop');
+  ok(/nb = floor\(u_beats \+ \.5\), ph = fract\(uPhase\*nb\)/.test(g) && /kick = nb > \.5 \?/.test(g), 'shots land on whole beats, and none fire at 0 shots a loop');
+  ok(/ang\*sign\(c\.y\)\*TAU\/\.075 \+ w\*4\./.test(g), 'tracks roll a whole number of links per loop');
+  // the knee: two bones reach the foot, whatever the pose
+  const bend = (hx, hy, fx, fy, l1, l2, b) => { let dx = fx - hx, dy = fy - hy; const D0 = Math.hypot(dx, dy), D = Math.min(D0, (l1 + l2) * .998); dx /= D0; dy /= D0;
+    const a = (l1 * l1 - l2 * l2 + D * D) / (2 * D), h = Math.sqrt(Math.max(l1 * l1 - a * a, 0)); return [hx + dx * a - dy * h * b, hy + dy * a + dx * h * b, D0]; };
+  let reach = true;
+  for (const L of [.4, 1, 1.8]) for (const c of [0, .35, 1]) for (const up of [0, .2 * L, .4 * L]) {
+    const l1 = L * .5, l2 = L * .52, hy = .08 + L * (1 - .42 * c), fy = .1 + up, [kx, ky, D0] = bend(0, hy, .02, fy, l1, l2, 1);
+    if (D0 < l1 + l2 && Math.abs(l2 - l1) < D0 && (Math.abs(Math.hypot(kx, ky - hy) - l1) > 1e-6 || Math.abs(Math.hypot(kx - .02, ky - fy) - l2) > 1e-6)) reach = false;
+  }
+  ok(reach && /float a = \(l1\*l1 - l2\*l2 \+ D\*D\)\/\(2\.\*D\);/.test(g), 'the knee keeps both bones their own length at every leg length, crouch and step');
+  ok(/i >= \(lt == 2 \? 4 : 2\)/.test(g) && !/abs\(q\.x\) \+ \.05/.test(g), 'each leg is drawn in its own pose (mirroring them made frames 20 times slower)');
+  ok(/for\(int i = 0; i < 8; i\+\+\)\{/.test(g) && (gc.match(/\bmap\(/g) || []).length <= 5, 'the model is copied into the shader only a few times');
+  // the unit number: every digit is a readable 3 x 5 numeral, all different
+  const F = g.match(/int\[10\]\(([^)]*)\)/)[1].split(',').map(Number);
+  ok(F.length === 10 && new Set(F).size === 10 && F.every(x => x > 0 && x < 32768) && P('kit')[2] === 0 && P('kit')[3] === 99, 'the kit number is painted on as two digits');
+  ok(!sc.custom && ['uLight', 'uAO', 'uSpec', 'uFres', 'uCoord', 'uIdMix', 'uPalScale', 'uPalCycles'].every(u => gc.includes(u)), 'the shared colour and light sliders all work');
+  const B = R.BANKS.mechkit, names = B.map(p => p.n || p.name);
+  ok(names.join() === 'Strider,Racer,Beetle,Crab,Monolith,Scrapyard', 'six builds');
+  for (const id of ['legs', 'body', 'head']) ok(new Set(B.map(p => p.p[id])).size === 4, `the builds show every choice of ${id}`);
+  ok(B.every(p => p.p.accent <= .7) && B.filter(p => p.p.accent <= .35).length >= 5, 'one colour leads and the second is rationed');
+}
+
 /* Mecha: samurai armour drifting off a bare frame, built like Flower */
 section('mecha');
 {
@@ -7154,6 +7189,22 @@ section('painted rituals');
     }
   }
   for(const w of ['aBass','aMid','aTreble','aOnset']) ok(waves.has(w),'choir routes '+w);
+}
+
+section('mech yard scenes');
+{
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []), yard = G.find(g => g.name === 'Mech yard');
+  ok(yard && yard.items.length === 6, 'six mech scenes in their own group');
+  const bots = l => l.vis === 'mechkit' || l.vis === 'mecha';
+  for (const i of yard ? yard.items : []) {
+    const s = defs[i], b = s.layers.filter(bots), others = s.layers.filter(l => !bots(l));
+    ok(b.length >= 2 && others.length >= 2, `${s.name}: several robots with other looks round them`);
+    ok(b.length <= 4, `${s.name}: no more than four raymarched robots at once`);
+    ok(!bots(s.layers[0]) && b.every(l => l.blend === 0 && !l.key && (l.mask === 5 || l.bg.mode === 2)), `${s.name}: robots are solid, cut out or held to a panel`);
+    ok(new Set(b.map(l => l.label)).size === b.length && s.layers.every(l => l.label), `${s.name}: every layer is named`);
+  }
+  ok(yard && ['Red sun duel', 'Squad cards', 'Neon patrol'].every(n => new Set(defs.find(d => d.name === n).layers.filter(bots).map(l => l.vis)).size === 2), 'three scenes mix Mech kit with Mecha');
+  ok(/SCENE_BG_COVER/.test(R.SCENES.mechkit.glsl) && /cover = gBgCover;/.test(script) && /gBgCover = u_shadow/.test(R.SCENES.mechkit.glsl), 'a transparent Mech kit layer keeps its shadow in one pass');
 }
 
 section('motion graphics');

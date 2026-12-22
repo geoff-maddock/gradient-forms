@@ -186,6 +186,9 @@ void main(){
   col = background(fc/uRes);
 #endif
   float cover = 0.;   // 1 where the ray hit a surface (the background can't show through)
+#ifdef SCENE_BG_COVER
+  cover = gBgCover;   // a scene whose background is the user's own, darkened by a cast shadow: how much of it the shadow hides
+#endif
   float t = max(0., dist-6.), hit = -1., minD = 1e9, tmax = dist + FAR;
 #ifdef SCENE_GLOW
   float glowAcc = 0.;
