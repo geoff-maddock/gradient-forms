@@ -1,0 +1,6 @@
+{
+  "name": "gradient-forms-render-tests",
+  "private": true,
+  "description": "Only npm run test:render needs this. The app and npm test have no dependencies.",
+  "dependencies": {"playwright-core": "1.65.2"}
+}
