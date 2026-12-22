@@ -190,8 +190,8 @@ function figurePulse(st){
 // modulation. Never overwrite the independent pose stored on the arm.
 function shoulderPose(parent, ph){
   const m=motionOffsets(parent,ph);
-  const p=motionApply(parent.p,SCENES.boneOracle.params,m.p);
-  const g=motionApply(parent.g,GLOBAL,m.g,true);
+  const p=motionApply(keyed(parent,'p'),SCENES.boneOracle.params,m.p);
+  const g=motionApply(keyed(parent,'g'),GLOBAL,m.g,true);
   return {zoom:g.zoom*p.size,height:p.height/p.size,breath:p.breath/p.size,lift:p.hover*Math.sin(ph*2*Math.PI)/p.size,hit:p.hit};
 }
 function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
@@ -201,7 +201,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   if(!P){ drawPending = true; return; }
   errBox.style.display='none';
   const sim = SCENES[st.scene].sim ? simPrepare(st, ph) : null;   // a simulation runs its own passes first (09e-sim.js)
-  const {pr, loc} = P, sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(st.g, GLOBAL, M.g, true), ep = motionApply(st.p, sc.params, M.p);
+  const {pr, loc} = P, sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(keyed(st, 'g'), GLOBAL, M.g, true), ep = motionApply(keyed(st, 'p'), sc.params, M.p);
   const fx = sc.kind === 'fx';   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
   if(fx){
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC);
@@ -276,7 +276,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   f('uLight', g.light); f('uAO', g.ao); f('uSpec', g.spec); f('uGlow', g.glow); f('uGrain', grainOverride ?? g.grain);
   f('uInvert', g.invert || 0); f('uZoom', g.zoom); f('uElev', g.elev); f('uAzim', g.azim); f('uOrbit', g.orbit);
   if(sc.cam){ f('uCamDist', sc.cam.dist); f('uFov', sc.cam.fov); v3('uTarget', sc.cam.target); }
-  i1('uBgMode', st.bg.mode); v3('uBg0', hex2rgb(st.bg.c0)); v3('uBg1', hex2rgb(st.bg.c1)); f('uBgShift', st.bg.shift); f('uBgCycles', st.bg.cycles);
+  i1('uBgMode', st.bg.mode); v3('uBg0', hex2rgb(st.bg.c0)); v3('uBg1', hex2rgb(st.bg.c1)); f('uBgShift', keyed(st, 'bg').shift); f('uBgCycles', st.bg.cycles);
   for(const p of sc.params) f('u_'+p[0], +ep[p[0]]);
   const keys = clipValues.get(st);
   if(SETTINGS.reduceFlash && !recording){

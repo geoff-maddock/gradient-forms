@@ -479,8 +479,8 @@ section('randomise all layers');
 {
   const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
   vm.createContext(c);
-  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + ['randomPalette', 'randomGroups', 'anyGroup', 'randomiseState', 'flushPendingSave', 'randomise', 'randomiseAll', 'histSnap', 'histRecord', 'histGo'].map(fnSource).join('') +
-    `\n;const rr = (a,b)=>a+Math.random()*(b-a); let flashed = '', saves = 0, morph = null, seqPlay = false, hashTimer = null; const HIST_MAX = 150; let hist = [], histIdx = -1, histRestoring = false;
+  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + ['randomPalette', 'randomGroups', 'anyGroup', 'randomiseState', 'flushPendingSave', 'randomise', 'randomiseAll', 'histSnap', 'histPush', 'histRecord', 'histGo'].map(fnSource).join('') + script.match(/const histText = .*/)[0] +
+    `\n;function histBase(){} function tlHist(){} function tlHistShow(){ return null; } const rr = (a,b)=>a+Math.random()*(b-a); let flashed = '', saves = 0, morph = null, seqPlay = false, hashTimer = null; const HIST_MAX = 150; let hist = [], histIdx = -1, histRestoring = false;
     function cancelMorph(){} function buildPanel(){} function buildPresetList(){} function resize(){} function syncUndoBtns(){} function saveHash(){ saves++; histRecord(); } function flash(sel, t){ flashed = t; } function clearTimeout(){}
     globalThis.Z = {pend(){ hashTimer = 1; }, get pending(){ return hashTimer; }, randomise, randomiseAll, histRecord, histGo, linkedPal, newLayer, layerProps, SETTINGS, stateFromEntry, BANKS, motionFromSet, BOTTOM,
       set(list, a){ LAYERS = list; ACTIVE = a; S = list[a].st; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get flashed(){ return flashed; }, get saves(){ return saves; }, get histLen(){ return hist.length; }};`, c);
@@ -1150,7 +1150,7 @@ section('mode settings');
   ok(/if\(mo\) return modeRow\(def, obj, onChange, mo\)/.test(fnSource('sliderRow')), 'sliderRow hands mode settings to modeRow');
   const mr = fnSource('modeRow');
   ok(/opts\.length <= 5/.test(mr) && /<select/.test(mr) && /role="group"/.test(mr) && /aria-pressed/.test(mr), 'short lists are buttons (a labelled group, pressed state), long ones a menu');
-  ok(/sliderReg\.push\(\{obj, id, set, row, def\}\)/.test(mr) && /if\(r\.set\) r\.set\(v\)/.test(fnSource('refreshSliders')), 'morphs, motion and MIDI keep the buttons in step');
+  ok(/sliderReg\.push\(\{obj, id, set, row, def\}\)/.test(mr) && /if\(r\.set\) r\.set\(v\)/.test(fnSource('showSlider')) && /showSlider\(r, /.test(fnSource('refreshSliders')), 'morphs, motion and MIDI keep the buttons in step');
   ok(/obj\[id\] = min \+ k/.test(mr), 'the value stays a whole number, so presets, links and motion are unchanged');
   ok(/ondblclick/.test(mr), 'double-click the label to reset it');
   ok(/r\.row === row/.test(fnSource('targetOf')) && /reg\.def\) return \{t: 'slider'.*step: 1/.test(fnSource('targetOf')), 'MIDI learn maps a mode row to a knob that steps through the modes');
@@ -6079,9 +6079,9 @@ section('control menu and MIDI badges');
   ok(/e\.pointerType !== 'touch'/.test(live) && /}, 550\);/.test(live) && /> 8\) cancelPress\(\)/.test(live) && /if\(swallowClick\)\{ swallowClick = false;/.test(live), 'a long-press opens it on touch screens (moving cancels), and the lifting tap does nothing');
   ok(/data-a="learn"/.test(live) && /data-a="forget" \$\{mapped\.length \? '' : 'disabled'\}/.test(live) && /data-a="reset" \$\{canReset \? '' : 'disabled'\}/.test(live), 'Learn MIDI, Forget MIDI (only when mapped) and Reset to preset (only when changed)');
   ok(/if\(midiState !== 'on'\) await connectMidi\(\);/.test(live) && /midiLearn = \{target: tg, once: true\};/.test(live), 'Learn connects MIDI first if needed, then learns just this control');
-  ok(/else if\(a === 'reset'\)\{ cancelMorph\(\); obj\[tg\.id\] = pv; refreshSliders\(\); requestDraw\(\); saveHashSoon\(\); \}/.test(live), 'Reset sets the value, redraws and saves it');
+  ok(/else if\(a === 'reset'\)\{ cancelMorph\(\); obj\[tg\.id\] = pv; keyDrag\(obj, tg\.id\); refreshSliders\(\); requestDraw\(\); saveHashSoon\(\); \}/.test(live), 'Reset sets the value, redraws and saves it');
   ok(/if\(e\.key === 'Escape'\)\{ e\.preventDefault\(\); closeCtlMenu\(\); return; \}/.test(live) && /r\.focus\(\)/.test(live) && /ArrowDown/.test(live), 'the menu works from the keyboard and returns focus to the control');
-  ok(/markMidi\(\);[^\n]*\n\}/.test(fnSource('buildPanel')) && /markMidi\(\);\n\}/.test(fnSource('buildPresetList')), 'badges are redrawn whenever the panel or the visualizer list is');
+  ok(/markMidi\(\);[^\n]*\n\s*refreshKeys\(\);[^\n]*\n\}/.test(fnSource('buildPanel')) && /markMidi\(\);\n\}/.test(fnSource('buildPresetList')), 'badges are redrawn whenever the panel or the visualizer list is');
   ok(/#bank button\.midiOn::after/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8')), 'the badge is styled');
 }
 
@@ -6480,13 +6480,13 @@ section('timeline');
     vm.runInContext(script.slice(0, cut) + morphKind +
       `;let histRestoring = false, morph = null, phase = 0, playing = false, recording = false;
       function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){ globalThis.panels++; } function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
-      function tlRender(){ globalThis.renders++; } function tlPlayhead(){} function requestDraw(){ globalThis.draws++; } function setTab(t){ globalThis.tab = t; }
+      function refreshKeys(){} let hist = [], histIdx = -1; function histRecord(){} function tlRender(){ globalThis.renders++; } function tlPlayhead(){} function requestDraw(){ globalThis.draws++; } function setTab(t){ globalThis.tab = t; }
       let stills = 0; function stageStill(){ return 'data:image/png;base64,' + (++stills); }
       const realSetLayers = setLayers; setLayers = function(list, a){ globalThis.histSeen = histRestoring; return realSetLayers(list, a); };
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
       script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
       script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* the docked editor')) +
-      `;globalThis.G = {timelinePlan, timelinePart, tlRange, tlMark, cleanMarks, cleanKeys, clipKeys, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
+      `;globalThis.G = {timelinePlan, timelinePart, tlRange, tlMark, cleanMarks, cleanKeys, clipKeys, keyInfo, keyTracks, animateClip, keyed, keyedLayer, keyName, layersFromLook, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; }, get fade(){ return typeof TL_FADE === 'undefined' ? undefined : TL_FADE; }, tlFade: (...a) => typeof tlFade === 'function' ? tlFade(...a) : NaN,
         get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlZoneAt: (...a) => typeof tlZoneAt === 'function' ? tlZoneAt(...a) : undefined, tlAddVis: (...a) => typeof tlAddVis === 'function' ? tlAddVis(...a) : null, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
@@ -6548,6 +6548,34 @@ section('timeline');
       ok(near(t.clipKeys(keys,.5).opacity,expected),'clip interpolation '+ease);
     }
     ok(t.cleanKeys([{key:'unknown',v:1,t:0},{key:'scale',v:NaN,t:0}]).length===0,'discard invalid keys');
+  }
+  // keyframes on any slider (#306)
+  {
+    const f=mkTl({}), t=f.G, F=R.SCENES.flower.params;
+    const smooth=F.find(d=>!d[6]), whole=F.find(d=>t.keyInfo('flower','p.'+d[0])?.whole);
+    ok(t.keyInfo('flower','p.'+smooth[0]).hold===false && whole && t.keyInfo('flower','p.'+whole[0]).hold===true,'continuous settings can curve, whole-number and on/off ones only hold');
+    ok(['g.loop','g.palCycles','g.orbit','layer.rate','bg.cycles','bg.mode','text.track','p.nope','zoom'].every(k=>t.keyInfo('flower',k)===null),'loop length, cycles per loop and text settings can\'t be keyed');
+    const bad=R.VIS_ORDER.flatMap(id=>[...(R.SCENES[id].sim?.keys||[]),...(R.SCENES[id].points?.keys||[])].filter(k=>t.keyInfo(id,'p.'+k)));
+    ok(!bad.length,'nor can settings that restart a simulation or rebuild points');
+    t.setLayers2(st('shell',0,4),st('flower',0,4)); t.LAYERS[0].keyId=7; t.LAYERS[1].keyId=9;
+    const c=t.tlAdd(), key='p.'+smooth[0], [lo,hi]=[smooth[2],smooth[3]];
+    const keys=[{key,layer:9,t:0,v:lo,ease:'linear'},{key,layer:9,t:4,v:hi+99,ease:'linear'},{key:'layer.x',layer:7,t:1,v:.5},{key:'p.'+whole[0],layer:9,t:0,v:whole[2]+.4,ease:'smooth'},{key,layer:8,t:0,v:lo},{key:'opacity',t:0,v:.5}];
+    c.keys=t.cleanKeys(keys,c.look);
+    ok(c.keys.length===5 && c.keys.find(k=>k.t===4).v===hi,'keys on a missing layer are dropped, and values keep to the slider\'s limits');
+    ok(c.keys.find(k=>k.key==='p.'+whole[0]).v===whole[2] && c.keys.find(k=>k.key==='p.'+whole[0]).ease==='hold','a whole-number key is rounded and holds');
+    const draw=(clip,at)=>{ const L=t.layersFromLook(clip.look); t.animateClip(clip,L,L[1].st,at); return L; };
+    const val=(clip,at)=>{ const L=draw(clip,at); return t.keyed(L.find(l=>l.keyId===9).st,'p')[smooth[0]]; };
+    ok(near(val(c,2),(lo+hi)/2) && t.keyedLayer(draw(c,2)[0]).x===.5,'halfway between two keys, on the right layers');
+    ok(draw(c,2)[1].st.p[smooth[0]]===c.look.layers[1].st.p[smooth[0]] && !JSON.stringify(c.look).includes('"keys"'),'the slider value underneath is untouched');
+    const swapped={...c,look:{active:0,layers:[c.look.layers[1],c.look.layers[0]]}};
+    ok(near(val(swapped,2),(lo+hi)/2),'reordering layers keeps each key on its layer');
+    const safe=t.sanitizeClip(JSON.parse(JSON.stringify(c)));
+    ok(JSON.stringify(safe.keys)===JSON.stringify(c.keys),'keys survive saving and opening');
+    const want=[1,2.5,3,3.9].map(at=>val(c,at)), b=t.tlSplit(c,2.5);
+    ok([1].every(at=>near(val(c,at),want[0])) && [2.5,3,3.9].every((at,i)=>near(val(b,at),want[i+1])),'a split keeps both halves on the same values');
+    const len=b.end-b.start, dup=t.tlDup(b);
+    ok(near(val(dup,dup.start+.5),val(b,b.start+.5)),'a duplicate plays the same values');
+    t.tlTrim(b,'l',3.2); ok(near(val(b,3.9),want[3]),'trimming the start leaves the rest in place');
   }
   // adding: at the playhead, in the lowest lane with room; the playhead moves to its end
   use('flower', 0, 6); const c0 = G.tlAdd();
@@ -6858,7 +6886,7 @@ section('timeline');
     ok(/<label class="tlTransL"[^>]*>Comes in with <select id="tlTransB" \$\{tlZoneAt\(sel\) \? '' : 'disabled title="Only clips on the same lane overlap with a transition"'\}/.test(r) && />Edit timing &amp; keys…<\/button>/.test(r), 'the selected clip\'s transition says what it is for (and when it can\'t apply); its editor says what it edits');
     const pdn = fnSource('tlPointerDown');
     ok(/if\(e\.target\.closest\('\.tlZoneB, \.tlKey'\)\) return;/.test(pdn) && /\.tlZoneB'\)\.forEach\(b => b\.onclick = \(\) => tlZonePop\(TL\.clips\[\+b\.dataset\.i\], b\)\)/.test(r) && /\.tlKey'\)\.forEach\(k => k\.onclick = \(\) => \{ const c = TL\.clips\[\+k\.closest\('\.tlBlk'\)\.dataset\.i\]; tlSel = c; editClipTiming\(c, c\.keys\[\+k\.dataset\.k\]\); \}\)/.test(r), 'clicking a transition label opens its picker; clicking a keyframe opens the editor at that key');
-    ok(/function editClipTiming\(c, focusKey\)/.test(script) && /if\(focusKey\)\{ const row = rows\.children\[\(c\.keys \|\| \[\]\)\.indexOf\(focusKey\)\];/.test(fnSource('editClipTiming')), 'the editor opens on the key that was clicked');
+    ok(/function editClipTiming\(c, focusKey\)/.test(script) && /if\(k===focusKey\)\{ row\.classList\.add\('focus'\);/.test(fnSource('editClipTiming')), 'the editor opens on the key that was clicked');
     ok(/const at = anchor && anchor\.getBoundingClientRect\(\);\s*const t0 = tlHead;[^\n]*\n\s*tlFocusLane\(track, false\);/.test(pk) && /const at = anchor && anchor\.getBoundingClientRect\(\);\s*tlSel = c; tlRender\(\);/.test(fnSource('tlZonePop')), 'popovers measure their button before the dock re-renders (else they open in the corner)');
     const zp = fnSource('tlZonePop');
     ok(/tlZoneAt\(c\)/.test(zp) && /sel\.onchange = \(\) => \{ c\.trans = sel\.value; saveTl\(\);/.test(zp) && /Drag either clip's edge to change it/.test(zp), 'the transition picker changes the kind and says how to change its length');

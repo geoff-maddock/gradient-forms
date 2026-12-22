@@ -158,6 +158,58 @@ const CHECKS = {
     } finally { window.encodeVideo = real; window.saveFile = save; closeExport(); tlStop(); TL = tl; tlSel = null; SEQ.steps = seq; Object.assign(EXP, keep); saveTl(); saveSeq(); }
     return {fail};
   },
+  // keyframes on any slider: preview and export draw the same frame, and a keyed value draws as the slider set there would
+  async keys(what){
+    const fail = [], keep = {...EXP}, tl = TL, real = window.encodeVideo, save = window.saveFile; let frames = null, size = null;
+    const px = () => { const p = new Uint8Array(canvas.width*canvas.height*4); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, p); return p; };
+    window.saveFile = async () => 'saved';
+    window.encodeVideo = async plan => { frames = []; size = [canvas.width, canvas.height]; for(let i = 0; i < plan.total; i++){ renderFrame(plan.phaseAt(i), i/plan.fps, plan); frames.push(px()); } return new Blob(['x']); };
+    try{
+      S.aspect = 1;
+      setLayers([layerFromDef({vis: 'tiles', preset: 0, blend: 0, key: 0}), layerFromDef({vis: 'truchet', preset: 0, blend: 2, key: 0, opacity: .8})], 1);
+      LAYERS.forEach(l => { l.st.mo.on = false; });
+      TL = {v: 2, lanes: [0, 2, 2, 2], in: null, out: null, clips: [sanitizeClip({look: lookOfNow(), start: 0, end: 4, track: 0, off: .3})]};
+      const def = SCENES.truchet.params.find(d => !d[6] && keyInfo('truchet', 'p.' + d[0])), id = def[0], mid = (def[2] + def[3])/2;
+      await RT.compile(['tiles', 'truchet']);
+      tlEditClip(TL.clips[0]); const c = tlPlay.cur, slider = (obj, id) => sliderReg.find(r => r.obj === obj && r.id === id);
+      const drag = (obj, id, ...values) => { const r = slider(obj, id).r; for(const v of values){ r.value = v; r.dispatchEvent(new Event('input', {bubbles: true})); } flushPendingSave(); };
+      tlSeek(1); keyMenuDo('key', {t: 'slider', scope: 'p', id}, S.p); drag(S.p, id, def[2]);
+      tlSeek(3); drag(S.p, id, mid, def[3]);
+      tlSeek(1.5); keyMenuDo('key', {t: 'slider', scope: 'layer', id: 'x'}, LAYERS[1]); drag(LAYERS[1], 'x', .4);
+      if(what === 'panel'){
+        const keys = () => JSON.stringify(tlPlay?.cur?.keys || null), one = c.keys.find(k => k.t === 1.8 && k.key === 'layer.x');
+        if(c.keys.length !== 3 || !one || one.v !== .4) fail.push('unexpected keys ' + keys());
+        tlSeek(2); const shown = +slider(S.p, id).r.value, row = slider(S.p, id).r.closest('.row');
+        if(Math.abs(shown - mid) > def[4] || !row.classList.contains('keyed')) fail.push(`the slider shows ${shown}, not ${mid}`);
+        // one drag is one step, there and back
+        const was = keys(), base = JSON.stringify(c.look); tlSeek(3); drag(S.p, id, mid, def[2] + def[4], def[2]);
+        const now = keys(); if(now === was) fail.push('the drag changed no key');
+        histGo(-1); if(keys() !== was) fail.push('one Undo did not take the drag back: ' + keys());
+        histGo(1); if(keys() !== now) fail.push('Redo did not bring it back'); histGo(-1);
+        if(tlPlay.cur !== c) fail.push('Undo left the clip');
+        // the timing editor lists each keyed control once and changes nothing by itself
+        editClipTiming(c, c.keys[0]); const dlg = document.querySelector('.timingDialog');
+        if(dlg.querySelectorAll('.keyTrack').length !== 2 || dlg.querySelectorAll('.keyRow').length !== 3) fail.push('the editor does not list the keys');
+        dlg.querySelector('form').requestSubmit(); if(keys() !== was) fail.push('applying the editor changed the keys: ' + keys());
+        // reordering keeps keys on their layer; deleting it drops them
+        setLayers([LAYERS[1], LAYERS[0]], 0); if(tlPlay.cur.keys.length !== 3) fail.push('reordering lost keys');
+        setLayers([LAYERS[1]], 0); if(tlPlay.cur.keys.length) fail.push('a deleted layer kept its keys');
+        histGo(-1); if(tlPlay.cur.keys.length !== 3) fail.push('Undo did not bring them back with the layer');
+        const own = JSON.stringify(tlPlay.back); tlStop(); if(JSON.stringify(lookOfNow()) !== own) fail.push('Stop did not bring back the look from before');
+      } else {
+        Object.assign(EXP, {format: 'webm', long: 120, fps: 10, speed: 1, repeats: 1, aa: 1, blur: 0, bake: false, sound: false, seq: false, timeline: true, tlPart: 'all'});
+        openExport(); EXP.timeline = true; grainOverride = null; await startExport();
+        const W = canvas.width, H = canvas.height;
+        const at = (t, change) => { tlShow(t); if(change) change(); [canvas.width, canvas.height] = size; renderFrame(phase, t, null); const p = px(); canvas.width = W; canvas.height = H; return p; };
+        for(const i of [5, 15, 20, 27, 38]){ const d = RT.diff(at(i/10), frames[i]); if(d > .01) fail.push(`preview and export differ by ${d.toFixed(3)} at ${i/10} s`); }
+        const v = keyValue(c.keys.filter(k => k.key === 'p.' + id), 2.3), x = keyValue(c.keys.filter(k => k.key === 'layer.x'), 2.3);
+        const plain = at(2, () => { clearClip(LAYERS); const l = LAYERS.find(l => l.st.scene === 'truchet'); l.st.p[id] = v; l.x = x; });
+        const d = RT.diff(plain, frames[20]); if(d > .01) fail.push(`a keyed value differs from the slider set there by ${d.toFixed(3)}`);
+        if(RT.diff(frames[8], frames[27]) < 1) fail.push('the keys move nothing');
+      }
+    } finally { window.encodeVideo = real; window.saveFile = save; closeExport(); document.querySelector('.timingDialog')?.close(); tlStop(); TL = tl; tlSel = null; Object.assign(EXP, keep); saveTl(); }
+    return {fail};
+  },
   // motion baked from an audio file depends on the time in the file alone: not on the frame rate, or on where the export starts
   async baked(){
     const fail = [], times = [.4, 1, 1.5, 2.3, 3.1, 3.6, 4.4, 5.2, 5.9], thump = RT.thumps(times);
@@ -373,6 +425,7 @@ async function plan(page){
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('hidden', ['layers']);
   add('part', ['timeline', 'sequence']);
+  add('keys', ['draw', 'panel']);
   add('baked', ['audio']);
   if(all.webm) add('sound', ['webm look', 'webm sequence', 'webm timeline', 'mp4 look']);
   add('files', ['gradients']);

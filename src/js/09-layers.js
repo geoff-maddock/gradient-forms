@@ -42,7 +42,7 @@ function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== und
   if(o.turn!==undefined) o.turn=Number.isFinite(o.turn)?Math.max(-180,Math.min(180,o.turn)):0;
   for(const k of ['flipX','flipY']) if(o[k]!==undefined) o[k]=o[k]===1?1:0;
   if(typeof l.label==='string' && l.label.trim()) o.label=l.label.trim().slice(0,48);
-  for(const k of ['matteId','matte','displace']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
+  for(const k of ['matteId','keyId','matte','displace']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
   if(o.displace){
     for(const key of ['warpX','warpY']) o[key]=Number.isFinite(l[key])?Math.max(-.5,Math.min(.5,l[key])):0;
     o.warpEdge=[0,1,2].includes(l.warpEdge)?l.warpEdge:1;
@@ -869,6 +869,7 @@ function setLayers(list, active){
   for(const l of list) for(const key of ['matte','displace']){
     if(l[key] && !matteSource(l,list,key)) delete l[key];
   }
+  list.forEach((l,i)=>{ if(l.keyId && list.findIndex(x=>x.keyId===l.keyId)<i) delete l.keyId; });   // a copy doesn't share the original's keyframes
   placeCamera(list,list.find(l=>l.camera)?.camera);
   LAYERS = list; ACTIVE = Math.max(0, Math.min(list.length - 1, active));
   if(SOLO && !list.includes(SOLO)) SOLO = null;
@@ -1352,12 +1353,17 @@ function drawTlOver(ph, now){
   return true;
 }
 // Animation is transient. Never save a sampled value back into a clip's base look.
-const clipValues = new WeakMap();
+const clipValues = new WeakMap(), keyValues = new WeakMap();   // st -> {opacity, scale, hue}, and st -> {p, g, bg, layer}: slider values from keyframes (14d-timeline.js)
+// a state's sliders in one group, and a layer's own settings, with the clip's keyframes in place
+const keyed = (st, scope) => { const k = keyValues.get(st)?.[scope]; return k ? Object.assign({}, st[scope], k) : st[scope]; };
+const keyedLayer = L => { const k = keyValues.get(L.st)?.layer; return k ? Object.assign({}, L, k) : L; };
 // the current look (one visualizer or the layer stack) into OUT_FB; over: lay it over a picture already drawn
 // ({fb, tex, blend, op}: its bottom layer blends with the lane's mode, at the clip's opacity)
 // A link only resolves with one unambiguous body in the current look.
 function shoulderParent(layer, stack){
-  if(layer.st.scene!=='relicBearer' || !layer.st.p.attach || layer.st.p.solo) return null;
+  if(layer.st.scene!=='relicBearer') return null;
+  const own=keyed(layer.st,'p');
+  if(!own.attach || own.solo) return null;
   const bodies=stack.filter(l=>l.st.scene==='boneOracle');
   return bodies.length===1 ? bodies[0] : null;
 }
@@ -1365,15 +1371,15 @@ function wingDrift(layer, stack, ph){
   if(layer.st.scene!=='thornWings') return 0;
   const bodies=stack.filter(l=>l.st.scene==='boneOracle');
   if(bodies.length!==1) return 0;
-  const body=bodies[0], phase=((ph*body.rate+body.off)%1+1)%1;
+  const body=keyedLayer(bodies[0]), phase=((ph*body.rate+body.off)%1+1)%1;
   const pose=shoulderPose(body.st,phase);
-  return pose.lift*pose.zoom*(clipValues.get(body.st)?.scale ?? body.scale)/(clipValues.get(layer.st)?.scale ?? layer.scale);
+  return pose.lift*pose.zoom*(clipValues.get(body.st)?.scale ?? body.scale)/(clipValues.get(layer.st)?.scale ?? keyedLayer(layer).scale);
 }
 function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
     const layer=LAYERS[0];
-    if(!layer?.camera && !layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+    if(!layer?.camera && !layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null && !keyValues.get(S)?.layer){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
@@ -1388,13 +1394,13 @@ function drawStack(ph, now, over){
   if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   let base = over ? over.tex : null;
   // grain once for the whole stack: the strongest Grain among the visible layers (GIF exports turn it off)
-  const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +l.st.g.grain || 0));
+  const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +keyed(l.st,'g').grain || 0));
   grainOverride = 0;
   try{
-    // a layer as it is composited: modulation first, then the clip's keyframes and the lane it is on
+    // a layer as it is composited: its keyed sliders, modulation, the clip's opacity and scale keys, then the lane it is on
     function placed(L,k,capture){
-      const parent=shoulderParent(L,LAYERS), owner=trackOwner(L,LAYERS), now1=routedLayer(L,ph,now);
-      const pivot=owner===L ? now1 : routedLayer(owner,ph,now);
+      const parent=shoulderParent(L,LAYERS), owner=trackOwner(L,LAYERS), now1=routedLayer(keyedLayer(L),ph,now);
+      const pivot=owner===L ? now1 : routedLayer(keyedLayer(owner),ph,now);
       const keys = clipValues.get(L.st);
       const mixed = capture ? {...now1,...keys} : keys ? {...now1, ...keys, opacity:(keys.opacity ?? now1.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : now1.blend} : over ? Object.assign({}, now1, {opacity: (+now1.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : now1;
       return {parent, owner, pivot, layer:parent ? {...mixed,x:pivot.x,y:pivot.y,scale:clipValues.get(parent.st)?.scale ?? pivot.scale} : mixed};
@@ -1409,7 +1415,7 @@ function drawStack(ph, now, over){
       if(fbk) feedbackBegin(L, w, h, now);   // before the layer's buffer is bound: it may clear its own
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
-      const clock=P.parent || L;
+      const clock=keyedLayer(P.parent || L);
       const r = Math.max(1, Math.round(+clock.rate || 1)), lp = ((ph*r + (+clock.off || 0)) % 1 + 1) % 1;
       FX_SRC = base;   // effect layers read the stack so far (null under the bottom layer: black)
       LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
@@ -1437,7 +1443,7 @@ function drawStack(ph, now, over){
       const P=placed(L,k,false), hidden=unseen(P,L);
       const shows=s=>s && (!hidden || keepsState(s)) ? s : null;   // a hidden layer needs no matte
       const src=shows(matteSource(L,LAYERS));
-      const map=shows((preview || L.warpX || L.warpY) && matteSource(L,LAYERS,'displace'));
+      const map=shows((preview || P.layer.warpX || P.layer.warpY) && matteSource(L,LAYERS,'displace'));
       const coverage=captureSource(src,k,coverageFBs);
       const field=captureSource(map,k,src && map!==src ? fieldFBs : coverageFBs);
       pass(L,k,false,coverage,field,P);
@@ -1563,7 +1569,7 @@ function layerActions(sec){
     flushPendingSave();
     const copy=newLayer(clone(current.st),layerProps(current));
     // A new source cannot take ownership of references to the original.
-    delete copy.matteId;
+    delete copy.matteId; delete copy.keyId;
     copy.label=copyLayerLabel(current);
     const list=LAYERS.slice();
     list.splice(ACTIVE+1,0,copy);

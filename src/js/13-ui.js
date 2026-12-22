@@ -41,7 +41,7 @@ function modeRow(def, obj, onChange, mo){
     if(seg) row.querySelectorAll('button').forEach(b=>{ const on = +b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     else row.querySelector('select').value = String(k);
   };
-  const pick = k => { cancelMorph(); obj[id] = min + k; set(obj[id]); onChange && onChange(); };
+  const pick = k => { cancelMorph(); obj[id] = min + k; set(obj[id]); keyDrag(obj, id); onChange && onChange(); };
   if(seg) row.querySelectorAll('button').forEach(b => b.onclick = ()=>pick(+b.dataset.k));
   else row.querySelector('select').onchange = e => pick(+e.target.value);
   row.querySelector('label').ondblclick = ()=>{ const v = resetValue(def, obj); if(v === null) return; pick(Math.round(v) - min); };
@@ -58,8 +58,8 @@ function sliderRow(def, obj, onChange){
     row.className='row chk';
     row.innerHTML = `<label for="${cid}" title="${tip}">${label}</label><input type="checkbox" id="${cid}">`;
     const cb = row.querySelector('input'); cb.checked = +obj[id] > .5;
-    cb.onchange = ()=>{ cancelMorph(); obj[id] = cb.checked?1:0; onChange&&onChange(); };
-    row.querySelector('label').ondblclick = ()=>{ const v = resetValue(def, obj); if(v === null) return; cancelMorph(); obj[id] = v > .5 ? 1 : 0; cb.checked = v > .5; onChange&&onChange(); };
+    cb.onchange = ()=>{ cancelMorph(); obj[id] = cb.checked?1:0; keyDrag(obj, id); onChange&&onChange(); };
+    row.querySelector('label').ondblclick = ()=>{ const v = resetValue(def, obj); if(v === null) return; cancelMorph(); obj[id] = v > .5 ? 1 : 0; cb.checked = v > .5; keyDrag(obj, id); onChange&&onChange(); };
     sliderReg.push({obj, id, cb});
     return row;
   }
@@ -67,13 +67,13 @@ function sliderRow(def, obj, onChange){
   row.innerHTML = `<label for="${cid}" title="${tip}">${label}</label><input type="range" id="${cid}" min="${min}" max="${max}" step="${step}" title="${tip}"><input class="v" type="text" aria-label="${esc(label)} value">`;
   const r = row.children[1], t = row.children[2];
   r.value = obj[id]; t.value = fmt(obj[id], step);
-  r.oninput = ()=>{ cancelMorph(); obj[id] = +r.value; t.value = fmt(r.value, step); onChange&&onChange(); };
+  r.oninput = ()=>{ cancelMorph(); obj[id] = +r.value; t.value = fmt(r.value, step); keyDrag(obj, id); onChange&&onChange(); };
   sliderReg.push({obj, id, r, t, step});
-  t.onchange = ()=>{ cancelMorph(); const v = parseFloat(t.value); if(!isNaN(v)){ obj[id]=v; r.value=v; } t.value = fmt(obj[id], step); onChange&&onChange(); };
+  t.onchange = ()=>{ cancelMorph(); const v = parseFloat(t.value); if(!isNaN(v)){ obj[id]=v; r.value=v; } t.value = fmt(obj[id], step); keyDrag(obj, id); onChange&&onChange(); };
   row.ondblclick = (e)=>{
     if(e.target === t) return;   // double-click in the number box selects its text as usual
     const v = resetValue(def, obj); if(v === null) return;
-    cancelMorph(); obj[id] = v; r.value = v; t.value = fmt(v, step); onChange&&onChange();
+    cancelMorph(); obj[id] = v; r.value = v; t.value = fmt(v, step); keyDrag(obj, id); onChange&&onChange();
   };
   return row;
 }
@@ -429,6 +429,7 @@ function buildPanel(){
   drawStrip();
   syncCollapseBtn();
   markMidi();   // the MIDI badges (18b-live.js)
+  refreshKeys();   // the keyframed ones (14f-keyframes.js)
 }
 /* library file: your presets, motion sets and scenes in one JSON file, for backup or another
    browser. Loading also opens a single look (Copy JSON) or a layered one (the link's contents). */
