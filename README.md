@@ -187,6 +187,12 @@ For **Next beat** or **Next bar**, set BPM and press **Downbeat now** on beat on
 
 Under **Record scene changes**, press **Record** before the first switch. Stop recording to replay the starting look and timed changes, or use **Save take** to keep a separate JSON file with scene snapshots, phases and transitions. **Load take** restores a take without replacing your slots. Firing a slot interrupts replay. Microphone audio and live control movements are excluded.
 
+## Benchmark
+
+**Studio tools → Open benchmark** times every visualizer's first preset and every starter scene at 960 pixels on the long edge. It uses the graphics card's own timer where the browser has one, and otherwise waits for a pixel to be read back, which is less exact. Shader compile time is listed apart from drawing. A shader that fails is named and the run carries on, and **Stop** keeps what was measured so far. An effect is timed over a plain gradient, since it can't be drawn alone.
+
+The visualizer and scene lists then mark what is **medium** (2 to 6 ms a frame) or **heavy** (6 ms or more) on that computer. The marks stay in that browser until you choose **Clear my marks**. To ship marks with the page, choose **Save results**, save the file as `src/benchmark.json` and rebuild. Results from a software renderer are never shipped as marks.
+
 ## Keeping work
 
 Save project downloads a versioned JSON file with the current look, resolved layer states, sequence, timeline, stage, flyer, inline pictures, finish and export settings. Open project validates and asks before replacing the current edit. Keep separate copies for different shows. Copy look link and preset library files cover narrower selections. Studio tools → Autosave keeps one optional local recovery copy. Large embedded images can exceed browser storage. If a warning appears, download a project before leaving.

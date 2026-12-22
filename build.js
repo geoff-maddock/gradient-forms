@@ -46,7 +46,9 @@ function build() {
   const data = [...js.matchAll(/^\/\/ @reference-start\n([\s\S]*?)^\/\/ @reference-end/gm)].map(m=>m[1]);
   if(data.length!==2) throw new Error('Missing help data');
   const manual = fs.readFileSync(path.join(SRC,'help.html'),'utf8').replace('@@HELP_DATA@@',()=>data.join('\n'));
-  const html = tpl.replace('@@CSS@@\n', () => css).replace('@@VENDOR@@\n', () => vendorBlocks()).replace('@@JS@@\n', () => js.replace('@@HELP_PAGE@@',Buffer.from(manual).toString('base64')));
+  // the benchmark run that ships with the page, if there is one (Studio tools → Benchmark → Save results)
+  const benchFile = path.join(SRC, 'benchmark.json'), bench = fs.existsSync(benchFile) ? JSON.stringify(JSON.parse(fs.readFileSync(benchFile, 'utf8'))).replace(/</g, '\\u003c') : 'null';
+  const html = tpl.replace('@@CSS@@\n', () => css).replace('@@VENDOR@@\n', () => vendorBlocks()).replace('@@JS@@\n', () => js.replace('@@HELP_PAGE@@',Buffer.from(manual).toString('base64')).replace("'@@BENCH@@'", () => bench));
   fs.mkdirSync(path.dirname(OUT), {recursive: true});
   fs.writeFileSync(OUT, html);
   fs.writeFileSync(path.join(path.dirname(OUT),'help.html'),manual);

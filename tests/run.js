@@ -7863,6 +7863,24 @@ section('pattern ink');
   ok(pic && pic.layers.map(l => l.vis).join() === 'cutout,fxPatternInk' && pic.layers[0].p.tint === 1, 'your picture: the cut-out, tinted dark, under Pattern ink');
 }
 
+/* the benchmark's sums and the marks in the lists (it runs for real in tests/render) */
+section('benchmark');
+{
+  const c = {Math, Number, Object, Infinity, String, JSON, localStorage: {getItem: () => null}};
+  vm.createContext(c);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/js/09m-cost.js'), 'utf8') + fnSource('benchStats') + ';Object.assign(globalThis, {costOf, costTag, softwareGpu}); globalThis.set = o => { BENCH = cleanBench(o); }; globalThis.vis = visCost; globalThis.scene = sceneCost;', c);
+  const s = c.benchStats([5, 1, 9, 3]);
+  ok(s.median === 4 && s.p95 === 9 && s.frames === 4, 'median and 95th percentile');
+  ok(c.costOf(1) === 'light' && c.costOf(2) === 'medium' && c.costOf(6) === 'heavy', 'light, medium and heavy');
+  ok(c.vis('flower') === '', 'nothing is marked before anything is measured');
+  c.set({app: 'gradient-forms', kind: 'benchmark', v: 1, visualizers: {flower: {median: 9}, tiles: {median: 'x'}, rays: {median: 1}}, scenes: {A: {median: 3}}});
+  ok(c.vis('flower') === 'heavy' && c.vis('tiles') === '' && c.scene('A') === 'medium' && c.vis('constructor') === '', 'a run marks what it measured, and skips bad numbers');
+  ok(/heavy<\/i>/.test(c.costTag('heavy')) && c.costTag('light') === '', 'the mark says heavy in words');
+  c.set({app: 'other'}); ok(c.vis('flower') === '', 'another file is not a run');
+  ok(c.softwareGpu('ANGLE (Google, Vulkan 1.3 (SwiftShader))') && !c.softwareGpu('ANGLE (Apple, Apple M2)'), 'a software renderer is told apart');
+  ok(!script.includes("'@@BENCH@@'"), 'the build fills in the committed run');
+}
+
 /* drawing only the part of a layer that shows (the pixels are compared in tests/render) */
 section('layer boxes');
 {

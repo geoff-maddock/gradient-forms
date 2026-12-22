@@ -1770,6 +1770,7 @@ function renderSceneGroups(box){
   if(!box) return;
   const scn = sceneList(), q = SC_FILTER.trim().toLowerCase(), mem = SETTINGS.sections || {};
   const groups = groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav);
+  const cost = i => scn[i].user ? '' : sceneCost(scn[i].name);   // measured by the benchmark (09m-cost.js)
   box.innerHTML = '';
   groups.forEach((G, gi)=>{
     const items = G.items.filter(i=>sceneFilterHit(scn[i], q));   // the same rule as Overview's Scenes mode
@@ -1780,7 +1781,7 @@ function renderSceneGroups(box){
     const ui = groups.filter(x=>x.kind === 'user'), uk = ui.indexOf(G);
     d.innerHTML = `<summary><span>${esc(G.name)} <small>${q ? items.length + ' of ' : ''}${G.items.length}</small></span>${user ? `<span class="scgBtns">
       <button data-g="up" title="Move this group up" aria-label="Move ${esc(G.name)} up" ${uk === 0 ? 'disabled' : ''}>↑</button><button data-g="dn" title="Move this group down" aria-label="Move ${esc(G.name)} down" ${uk === ui.length - 1 ? 'disabled' : ''}>↓</button><button data-g="ren" title="Rename this group" aria-label="Rename ${esc(G.name)}">✎</button>${G.name === MY_GROUP && G.items.length ? '' : `<button data-g="del" title="Delete this group (its scenes move to ${MY_GROUP})" aria-label="Delete ${esc(G.name)}">×</button>`}</span>` : ''}</summary>
-      <div class="bank">${items.map(i=>`<button data-i="${i}"${user ? ` data-u="${i - SCENE_DEFS.length}"` : ''} class="${i === CUR_SCENE ? 'on' : ''}${scn[i].user ? ' user' : ''}" title="${esc(scn[i].name)} (${scn[i].layers.length} layers)${user ? ' · drag to move' : ''}"><span>${esc(scn[i].name)}</span></button>`).join('')}${user && !items.length ? '<span class="hint scDrop">Empty: drag scenes here, or save one into it.</span>' : ''}</div>`;
+      <div class="bank">${items.map(i=>`<button data-i="${i}"${user ? ` data-u="${i - SCENE_DEFS.length}"` : ''} class="${i === CUR_SCENE ? 'on' : ''}${scn[i].user ? ' user' : ''}" title="${esc(scn[i].name)} (${scn[i].layers.length} layers)${costNote(cost(i))}${user ? ' · drag to move' : ''}"><span>${esc(scn[i].name)}${costTag(cost(i))}</span></button>`).join('')}${user && !items.length ? '<span class="hint scDrop">Empty: drag scenes here, or save one into it.</span>' : ''}</div>`;
     d.querySelector('summary').addEventListener('click', e=>{
       if(e.target.closest('.scgBtns')){ e.preventDefault(); return; }
       setTimeout(()=>{ if(q) return; (SETTINGS.sections || (SETTINGS.sections = {}))[key] = d.open; saveSettings(); }, 0);
