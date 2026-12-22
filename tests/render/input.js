@@ -40,14 +40,16 @@ const CHECKS = {
     await page.evaluate(b64 => { S.img = ''; const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'b.png', {type: 'image/png'}), d = new DataTransfer(); d.items.add(f); for(const t of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, {bubbles: true, cancelable: true, dataTransfer: d})); }, png.toString('base64'));
     await page.waitForFunction(() => S.img); assert((await read()).type === 'image/webp', 'a dropped image was not converted');
   },
-  // Chrome's fake microphone beeps once a second
+  // Chrome's fake microphone beeps once a second. The app reads it once per frame, and a slow software renderer
+  // can draw so few frames that they all miss the beeps, so stop drawing and read it on a timer
   async microphone({page}){
-    await page.evaluate(() => audioStart()); let top = 0; for(let i = 0; i < 25; i++){ await page.waitForTimeout(100); top = Math.max(top, await page.evaluate(() => AUDIO.level)); }
+    await page.addScriptTag({path: path.join(__dirname, 'page.js')});
+    const top = await page.evaluate(async () => { RT.hold(); await audioStart(); let top = 0; for(const end = performance.now() + 10000; top <= .05 && performance.now() < end;){ await new Promise(r => setTimeout(r, 20)); audioStep(performance.now()); top = Math.max(top, AUDIO.level); } return top; });
     assert(top > .05, 'no level from the microphone'); assert(await page.evaluate(() => { const t = AUDIO.stream.getTracks(); audioStop(); return t.every(x => x.readyState === 'ended'); }), 'the microphone stayed on after Stop');
   },
   async audioFile({page}){
     await page.addScriptTag({path: path.join(__dirname, 'page.js')});
-    await page.evaluate(() => audioStart(RT.wav(3, t => .7*Math.sin(2*Math.PI*90*t)))); let top = 0; for(let i = 0; i < 15; i++){ await page.waitForTimeout(100); top = Math.max(top, await page.evaluate(() => AUDIO.bass)); }
+    await page.evaluate(() => audioStart(RT.wav(3, t => .7*Math.sin(2*Math.PI*90*t)))); let top = 0; for(let i = 0; i < 200 && top <= .2; i++){ await page.waitForTimeout(100); top = Math.max(top, await page.evaluate(() => AUDIO.bass)); }
     assert(top > .2, 'the file played with no bass'); await page.evaluate(() => audioStop());
   },
   // a stand-in for the browser's MIDI: learn a knob, pickup, unplug, plug back in
@@ -100,7 +102,10 @@ async function soak({page}, seconds){
     return marks;
   }, seconds);
 }
-async function open(page){ await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); }
+// No list thumbnails or shaders made ahead in the background, from before the first frame: in the software renderer each heavy 3D
+// form takes seconds, and the queue of them starves the page of frames. These checks are about input, not drawing.
+const quiet = () => document.addEventListener('DOMContentLoaded', () => { window.thumbStep = () => false; window.prewarmStep = () => {}; });
+async function open(page){ await page.addInitScript(quiet); await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); }
 (async () => {
   let failed = 0; const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];
   const run = async (name, fn) => {
@@ -108,7 +113,7 @@ async function open(page){ await page.route(/^https?:/, r => r.abort()); await p
     try{
       const context = await browser.newContext({viewport: {width: 1300, height: 850}, hasTouch: true}), page = await context.newPage(), errors = [];
       page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); await open(page);   // opening a project asks first
-      const note = await Promise.race([fn({page, context, cdp: await context.newCDPSession(page)}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), 60000 + SOAK*1500); })]);
+      const note = await Promise.race([fn({page, context, cdp: await context.newCDPSession(page)}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), 150000 + SOAK*1500); })]);
       assert(!errors.length, 'page error: ' + errors[0]); console.log(`ok   ${name}  ${typeof note === 'object' ? '\n' + note.map(m => '     ' + JSON.stringify(m)).join('\n') : note || ''} (${((Date.now() - t)/1000).toFixed(1)} s)`);
     }catch(e){ failed++; console.log(`FAIL ${name}: ${e.message.split('\n')[0].slice(0, 500)}`); }
     finally{ clearTimeout(timer); await browser.close(); }
