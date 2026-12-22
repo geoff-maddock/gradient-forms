@@ -115,10 +115,10 @@ section('library');
   const store = {};
   const c2 = {console, performance, localStorage: {getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; }}, document: {}, window: {}};
   vm.createContext(c2);
-  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + grab('function openLibraryText', 'function syncTextUI') +
+  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + grab('function openLibraryText', 'function syncTextUI') + grab('/* Gradient presets: a swatch grid', 'function palPresetsUI(') +
     `\n;let histRestoring = false, morph = null, tlPlay = null; function cancelMorph(){}\n` + grab('const SEQ_KEY', '/* panel section */\nfunction buildSequenceSection') +
     `\n;let calls = []; function buildPresetList(){} function buildPanel(){} setLayers = function(list, a){ calls.push({n:list.length, active:a, scenes:list.map(l=>l.st.scene)}); };
-    globalThis.T = {openLibraryText, get SEQ_LIB(){ return SEQ_LIB; }, SEQ, get USER(){ return USER; }, get USER_MO(){ return USER_MO; }, get USER_SCN(){ return USER_SCN; }, calls, stateFromEntry, BANKS};`, c2);
+    globalThis.T = {openLibraryText, get SEQ_LIB(){ return SEQ_LIB; }, SEQ, get USER(){ return USER; }, get USER_MO(){ return USER_MO; }, get USER_SCN(){ return USER_SCN; }, get PALS(){ return USER_PALS; }, mergePals, calls, stateFromEntry, BANKS};`, c2);
   const T = c2.T, st = (v, i) => T.stateFromEntry(T.BANKS[v][i], i);
   const lib = {kind: 'library', v: 1, presets: {flower: [{name: 'Mine', p: {petals: 20}}], nope: [{name: 'x', p: {}}]},
     motions: {flower: [{name: 'Sway', mods: [{tgt: 'p.petals', wave: 'sin', cyc: 1, amt: .1, ph: 0, on: true}]}]},
@@ -127,7 +127,15 @@ section('library');
   ok(/^Added 1 preset, 1 motion set, 1 scene and 1 sequence\./.test(T.openLibraryText(JSON.stringify(lib))), 'library merge adds valid entries, sequences too');
   ok(/^Added 0 presets, 0 motion sets, 0 scenes and 0 sequences/.test(T.openLibraryText(JSON.stringify(lib))), 'library merge skips exact duplicates');
   ok(!('nope' in T.USER) && T.USER_SCN.length === 1 && T.SEQ_LIB.length === 1 && T.SEQ_LIB[0].name === 'Set A', 'library merge drops unknown visualizers, empty scenes and sequences with nothing left');
-  ok(Object.keys(store).length === 4 && JSON.parse(store['gradientForms.savedSequences.v1']).list.length === 1, 'library merge saves presets, motion sets, scenes and sequences');
+  ok(Object.keys(store).length === 5 && JSON.parse(store['gradientForms.savedSequences.v1']).list.length === 1, 'library merge saves presets, motion sets, scenes, sequences and gradients');
+  // saved gradients (#308)
+  const gl8 = {kind: 'library', v: 1, gradients: [{n: 'Dusk', stops: ['#102030', '#ffeecc']}, {n: 'dup', stops: ['#102030', '#FFEECC']}, {n: 'bad', stops: ['red', '#000000']}, {n: 'one', stops: ['#000000']},
+    {n: 'nine', stops: Array(9).fill('#000000')}, null, 'junk', {n: 'Dusk', stops: ['#000000', '#123456']}, {stops: ['#000001', '#000002']}]};
+  ok(/ Added 3 saved gradients\.$/.test(T.openLibraryText(JSON.stringify(gl8))) && T.PALS.map(u => u.n).join() === 'Dusk,Dusk (2),Saved', 'gradients are added, a used name gets a number, and malformed ones and repeats are skipped');
+  ok(!/gradient/.test(T.openLibraryText(JSON.stringify(gl8))) && T.PALS.length === 3 && JSON.parse(store['gradientForms.userPals.v1']).length === 3, 'the same file adds nothing the second time');
+  const many = {kind: 'library', v: 1, gradients: Array.from({length: 30}, (_, i) => ({n: 'G' + i, stops: ['#ffffff', '#0000' + (i + 16).toString(16)]}))};
+  ok(/Added 21 saved gradients\. 9 gradients didn't fit: you can keep 24\./.test(T.openLibraryText(JSON.stringify(many))) && T.PALS[0].n === 'Dusk', 'over the limit it says how many didn\'t fit, and keeps yours');
+  ok(/^Added 0 presets/.test(T.openLibraryText('{"kind":"library","v":1,"gradients":{"a":1}}')), 'a gradients field of the wrong kind is ignored');
   const seqFile = {app: 'gradient-forms', kind: 'sequence', v: 1, name: 'From a file', steps: [{name: 'two', loops: 3, trans: 'cut', look: {active: 0, layers: [{st: st('flower', 1)}]}}]};
   ok(/^Added "From a file" \(1 step\) to your saved sequences\. It is open now\./.test(T.openLibraryText(JSON.stringify(seqFile))) && T.SEQ.name === 'From a file' && T.SEQ.steps.length === 1, 'a sequence file opened from the library is added, and opened when the sequence is empty');
   ok(/not valid JSON/.test(T.openLibraryText('{bad')), 'invalid JSON is reported');
@@ -980,7 +988,7 @@ section('saved sequences (#228)');
   ok(/confirmDelete\(del, /.test(bs) && /saveOnEnter\(nameIn, save\)/.test(bs) && /o\.kind !== 'sequence'/.test(bs), 'delete asks first, Enter saves, and only sequence files load');
   ok(/open, changed/.test(bs) && /value="\$\{esc\(SEQ\.name\)\}"/.test(bs) && /\$\{esc\(e\.name\)\}/.test(bs), 'the open sequence is marked (and whether it has changed), and names are escaped');
   ok(/SEQ\.steps = \[\]; SEQ\.name = ''/.test(bs) && /SEQ\.steps = stageToSteps\(STAGE\.slots\); SEQ\.name = ''/.test(script), 'Clear and Stage → Send to sequence start an unnamed sequence');
-  ok(/sequences:SEQ_LIB\}/.test(fnSource('buildLibrarySection')), 'the library file carries the saved sequences');
+  ok(/sequences:SEQ_LIB, gradients:USER_PALS\}/.test(fnSource('buildLibrarySection')), 'the library file carries the saved sequences and gradients');
 }
 
 /* 18. short share links (async, so run after the synchronous checks) */

@@ -144,6 +144,20 @@ const CHECKS = {
     RT.size(160, S.aspect); if(RT.spread(RT.frame(.3)) < 4) fail.push('blank afterwards');
     return {fail, shot: RT.shot()};
   },
+  // saved gradients travel in library and project files, and files from before they did still open
+  async files(){
+    const fail = [], keep = USER_PALS, ask = window.confirm; window.confirm = () => true;
+    try{
+      USER_PALS = [{n: 'Dusk', stops: ['#102030', '#ffeecc']}];
+      const file = JSON.parse(JSON.stringify(projectData())), old = JSON.parse(JSON.stringify(file)); delete old.gradients;
+      if(openProject(old) !== 'Project opened.' || USER_PALS.length !== 1) fail.push('an older project');
+      if(openProject(file) !== 'Project opened.' || USER_PALS.length !== 1) fail.push('the same project twice');
+      USER_PALS = [];
+      if(!/Added 1 saved gradient\./.test(openProject(file)) || USER_PALS[0]?.n !== 'Dusk') fail.push('gradients did not come back');
+      if(openProject({...file, gradients: [{n: 'x', stops: ['red']}, 4]}) !== 'Project opened.' || USER_PALS.length !== 1) fail.push('a malformed gradient');
+    }finally{ window.confirm = ask; USER_PALS = keep; saveUserPals(); }
+    return {fail};
+  },
   // a transparent background: alpha from one pass is the alpha from drawing over black and over white
   async transparent(id){
     RT.vis(id); S.bg.mode = 2; RT.size(160, 1); await RT.compile([id]);
@@ -239,6 +253,7 @@ async function plan(page){
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('hidden', ['layers']);
+  add('files', ['gradients']);
   add('benchmark', ['run', 'stop']);
   add('boxes', [...(FULL ? all.boxed : ['Porthole', 'Blend panels', 'Split horizon']).map(n => 'scene: ' + n), ...Array.from({length: FULL ? 24 : 3}, (_, i) => 'random: ' + (i + 1))]);
   add('transparent', FULL ? all.one : QUICK_TRANSPARENT.filter(id => all.one.includes(id)));

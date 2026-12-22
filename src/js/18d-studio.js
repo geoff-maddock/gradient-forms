@@ -60,7 +60,7 @@ function projectData(flush=true){
   const flyer = clone(FLYER);
   for(const k of Object.keys(FLYER_PACK.images)) flyer.images[k] = flyerImageUrl(k) || '';
   return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), layerGroups, aspect:S.aspect, res:S.res,
-    sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, stage:STAGE.slots, flyer, output:EXP};
+    sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, stage:STAGE.slots, flyer, output:EXP, gradients:USER_PALS};
 }
 function parseProjectLook(input){
   const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
@@ -97,7 +97,7 @@ function parseProject(o){
     aa:AA_CHOICES.map(a=>a[0]), blur:BLUR_CHOICES.map(a=>a[0])};
   for(const [k,values] of Object.entries(options)) if(values.includes(o.output?.[k])) output[k]=o.output[k];
   for(const k of ['long','gifLong']) if(Number.isInteger(o.output?.[k]) && o.output[k]>=240 && o.output[k]<=3840) output[k]=o.output[k];
-  return {current, steps, slots, clips, layerGroups:parseLayerGroups(o.layerGroups), lanes:sanitizeLanes(o.timeline.lanes,o.timeline.v), flyer:parseFlyer(o.flyer), output};
+  return {current, steps, slots, clips, layerGroups:parseLayerGroups(o.layerGroups), lanes:sanitizeLanes(o.timeline.lanes,o.timeline.v), flyer:parseFlyer(o.flyer), output, gradients:o.gradients};
 }
 function openProject(o){
   if(stageLocked) return 'Unlock Stage slots before replacing the project.';
@@ -112,6 +112,7 @@ function openProject(o){
   TL={v:2, clips:p.clips, lanes:p.lanes}; tlHead=tlClamp(+o.head||0,0,tlLength());
   SEQ.steps=p.steps; SEQ.name=seqName(o.sequenceName); STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
   layerGroups=p.layerGroups;
+  const pals=mergePals(p.gradients); saveUserPals();   // added to yours, never replacing them
   Object.assign(EXP,p.output);
   for(const k of Object.keys(GRADE)) GRADE[k]=tlClamp(+o.grade?.[k]||0,0,1);
   S.aspect=o.aspect; S.res=o.res; aspectSel.value=o.aspect; resSel.value=o.res;
@@ -119,7 +120,7 @@ function openProject(o){
   setLayers(layersFromLook(p.current),p.current.active);
   studioEl('storageWarning').hidden=true;
   saveStage(); saveTl(); saveSeq(); saveFlyer(); stageShow(); tlRender(); requestDraw();
-  return 'Project opened.';
+  return 'Project opened.'+palsNote(pals);
 }
 studioEl('saveProject').onclick = async ()=>{
   const data = JSON.stringify(projectData(),(k,v)=>k==='still'?'':v);
