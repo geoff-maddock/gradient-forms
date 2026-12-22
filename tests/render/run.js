@@ -69,6 +69,57 @@ const CHECKS = {
     if(known) return {fail: jumps ? [] : ['no longer jumps: take it out of KNOWN_JUMPS in tests/render/exempt.js'], note: 'known jump: ' + known, shot};
     return {fail: jumps ? [`the loop jumps: ${seam.toFixed(2)} at the seam, ${beside.toFixed(2)} beside it`] : [], note: steps.map(s => s.toFixed(2)).join(' ') + (cut ? ' (cuts on beats)' : ''), shot};
   },
+  // drawing only the part of each layer that shows (LAYER_BOXES) gives the picture that drawing all of it gives
+  async boxes(name){
+    const [kind, arg] = name.split(': '), fail = [], phases = [.13, .47, .81]; let saved = 0;
+    const same = what => {
+      for(const ph of phases) for(const aa of [0, 1]){
+        const pics = [false, true].map(on => { LAYER_BOXES = on; resetFeedback(); JITTER = aa ? [.375, .125] : [0, 0]; try{ RT.frame(ph, 1); return RT.frame(ph, 1.03); } finally { LAYER_BOXES = true; JITTER = [0, 0]; } });
+        const d = RT.maxDiff(...pics); if(d > 2) fail.push(`${what} differs by up to ${d} at phase ${ph}`);
+      }
+    };
+    const area = () => { let part = 0; const d = drawBoxed; window.drawBoxed = () => { part += DRAW_BOX ? DRAW_BOX[2]*DRAW_BOX[3]/viewW()/viewH() : 1; d(); }; try{ RT.frame(.4, 1); } finally { window.drawBoxed = d; } return part; };
+    const share = () => { LAYER_BOXES = false; let all; try{ all = area(); } finally { LAYER_BOXES = true; } return 1 - area()/all; };
+    if(kind === 'scene'){
+      RT.scene(arg); await RT.compile(scenesInUse());
+      for(const ar of [.5625, .8, 1, 1.7778]){ RT.size(144, ar); same(arg + ' at ' + ar); }
+      saved = share();
+    } else {
+      const rnd = variationRng(+arg*7919 + 3), pick = a => a[Math.floor(rnd()*a.length)], span = (a, b) => a + (b - a)*rnd();
+      for(let n = 0; n < 6; n++){
+        const defs = Array.from({length: 3}, (_, k) => ({vis: k ? pick(['flower', 'truchet', 'kineticStamps', 'fxKaleido', 'fxTrails', 'sigil', 'attractors', 'portal']) : 'petalVortex', preset: 0,
+          blend: pick([0, 0, 2, 3, 6, 10, 11]), key: 0, opacity: pick([1, .6, 1, 0]), scale: span(.3, 1.8), x: span(-.7, .7), y: span(-.7, .7), turn: pick([0, span(-180, 180)]), flipX: pick([0, 1]), flipY: pick([0, 1]),
+          mask: Math.floor(span(0, 6)), mPos: span(-.6, .6), mX: span(-.6, .6), mSize: span(.1, 1.2), mW: span(.1, 1.2), mSoft: span(0, .5), mInv: rnd() < .2 ? 1 : 0}));
+        const list = defs.map(layerFromDef), last = list[2], mid = list[1];
+        if(rnd() < .5) mid.st.bg.mode = 2;
+        if(rnd() < .4) last.repeater = cleanRepeater({mode: pick(['ring', 'grid', 'spiral']), count: 5, size: span(.2, .8), orbit: 1, step: span(-60, 60), mirror: pick([0, 1])});
+        if(rnd() < .4) mid.track = last.track = cleanTrack({id: 1, dx: span(-.5, .5), dy: span(-.5, .5), zoom: span(0, .5), roll: span(-80, 80)});
+        if(rnd() < .4) list[0].camera = cleanCamera({panX: span(-.5, .5), zoom: span(0, 1), roll: span(-80, 80), focusX: span(-1, 1)});
+        if(rnd() < .4) mid.routes = cleanRoutes({x: {source: 'wave'}, turn: {source: 'wave', from: -90, to: 90}, opacity: {source: 'wave', from: 0, to: 1}});
+        const how = rnd(); mid.matteId = 5;
+        if(how < .3) Object.assign(last, {matte: 5, matteLuma: pick([0, 1]), matteInvert: pick([0, 1]), matteBlur: .02});
+        else if(how < .5) Object.assign(last, {displace: 5, warpX: .2, warpY: -.1, warpEdge: pick([0, 1, 2])});
+        const desc = list.map(l => l.st.scene + ' mask ' + l.mask + ' opacity ' + l.opacity).join(', ');
+        setLayers(list, 0); RT.size(144, pick([.5625, 1, 1.7778])); await RT.compile(scenesInUse());
+        same(`stack ${n} (${desc})`); saved += share()/6;
+      }
+    }
+    return {fail, note: (saved*100).toFixed(0) + '% less drawing', shot: RT.shot()};
+  },
+  // a layer at zero opacity, by its slider, a keyframe or its lane, isn't drawn at all
+  async hidden(){
+    const fail = [], count = () => { let n = 0; const d = drawSceneRaw; window.drawSceneRaw = (...a) => { n++; return d(...a); }; try{ RT.frame(.3); } finally { window.drawSceneRaw = d; } return n; };
+    const is = (what, want) => { const n = count(); if(n !== want) fail.push(`${what}: ${n} scene draws, not ${want}`); };
+    setLayers([{vis: 'petalVortex', preset: 0, blend: 0}, {vis: 'truchet', preset: 0, blend: 0}, {vis: 'flower', preset: 0, blend: 0}].map(layerFromDef), 0);
+    RT.size(120, 1); await RT.compile(scenesInUse());
+    is('all three', 3);
+    LAYERS[1].opacity = 0; is('slider at zero', 2); LAYERS[1].opacity = 1;
+    clipValues.set(LAYERS[1].st, {opacity: 0}); is('keyframe at zero', 2); clipValues.delete(LAYERS[1].st);
+    LAYERS[1].routes = cleanRoutes({opacity: {source: 'wave', from: 0, to: 0}}); is('modulated to zero', 2); delete LAYERS[1].routes;
+    Object.assign(LAYERS[1], {mask: 5, mX: 1.9, mW: .2, mSize: .2}); is('mask outside the frame', 2);
+    LAYERS.forEach(l => l.opacity = 0); is('all at zero', 0);
+    return {fail, shot: RT.shot()};
+  },
   // a transparent background: alpha from one pass is the alpha from drawing over black and over white
   async transparent(id){
     RT.vis(id); S.bg.mode = 2; RT.size(160, 1); await RT.compile([id]);
@@ -151,6 +202,7 @@ async function plan(page){
   const all = await page.evaluate(() => ({
     vis: Object.keys(SCENES), scenes: SCENE_DEFS.map(s => s.name),
     loops: Object.keys(SCENES).filter(id => !SCENES[id].feedback), one: Object.keys(SCENES).filter(singlePassTransparency),
+    boxed: SCENE_DEFS.filter(s => s.layers.some(l => l.mask || l.scale || l.x || l.y)).map(s => s.name),
     webm: hasWebCodecs}));
   for(const id of [...QUICK_LOOPS, ...QUICK_TRANSPARENT, ...Object.keys(KNOWN_JUMPS)]) if(!all.vis.includes(id)) throw new Error('tests/render names a visualizer that is gone: ' + id);
   for(const n of [...QUICK_SCENES]) if(!all.scenes.includes(n)) throw new Error('tests/render names a scene that is gone: ' + n);
@@ -162,6 +214,8 @@ async function plan(page){
   add('draws', all.vis);   // every shader compiles, in both sets
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
+  add('hidden', ['layers']);
+  add('boxes', [...(FULL ? all.boxed : ['Porthole', 'Blend panels', 'Split horizon']).map(n => 'scene: ' + n), ...Array.from({length: FULL ? 24 : 3}, (_, i) => 'random: ' + (i + 1))]);
   add('transparent', FULL ? all.one : QUICK_TRANSPARENT.filter(id => all.one.includes(id)));
   return list;
 }

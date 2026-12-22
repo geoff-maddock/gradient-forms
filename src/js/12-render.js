@@ -156,6 +156,14 @@ function strobeKick(ep){
 // how many beats live audio has hit so far, for scenes that cut on kicks (-1: no audio, or exporting, so loops stay seamless)
 function kickCount(){ return audioActive() && !recording ? AUDIO.hits : -1; }
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
+// DRAW_BOX: only this part of the target needs drawing, [x, y, width, height] (09-layers.js). It goes round a scene's own
+// draw and its transparency merge, never round the passes that feed them (simulations, points, mip levels).
+let DRAW_BOX = null;
+function drawBoxed(){
+  if(DRAW_BOX){ gl.enable(gl.SCISSOR_TEST); gl.scissor(...DRAW_BOX); }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if(DRAW_BOX) gl.disable(gl.SCISSOR_TEST);
+}
 // st: the state to draw (a layer, an Overview tile or the current look); nothing here reads the global S
 // Audition just one figure. Keep the same sample for its body and both arms.
 let testBeat=null;
@@ -235,7 +243,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
     i1('uSimA', 6); i1('uSimB', 7); f('uSimMix', sim.mix); if(loc.uSimSize) gl.uniform2f(loc.uSimSize, sim.w, sim.h);
   }
   if(pts){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, pts); gl.activeTexture(gl.TEXTURE0); i1('uPts', 7); }   // the points, drawn
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  drawBoxed();
   if(sim || pts){ for(const u of [gl.TEXTURE6, gl.TEXTURE7]){ gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); }
   if(fx){   // unbound before that buffer is drawn into again; plain filtering back, since its mip levels go stale
     gl.activeTexture(gl.TEXTURE4);
@@ -328,7 +336,7 @@ function drawScene(st, ph, now, parent, wingLift=0){
   gl.uniform1i(loc.uA, 1); gl.uniform1i(loc.uB, 2); gl.uniform2f(loc.uRes, w, h);
   // the final image is flattened only while recording video / GIF (a PNG keeps its alpha; layers keep theirs for compositing)
   gl.uniform1f(loc.uOpaque, opaque ? 1 : 0);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  drawBoxed();
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
   gl.activeTexture(gl.TEXTURE0);
