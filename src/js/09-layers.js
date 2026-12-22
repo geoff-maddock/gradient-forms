@@ -691,6 +691,7 @@ const SCENE_DEFS = [
     {vis:'registration',label:'Viewfinder',...BOTTOM,cameraFixed:true,g:{grain:0},bg:{mode:2},p:{rail:0,target:.042,trace:0,ticks:32,swatches:0},pal:['#ffe8a4','#ffc788']}]},
   ...mechScenes(),
   ...shellScenes(),
+  ...guardianScenes(),
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -703,6 +704,7 @@ function sceneList(){ return SCENE_DEFS.concat(USER_SCN.map(u=>Object.assign({},
 const STARTER_GROUPS = [
   ['Shell collection', ['Specimen plate', 'Night tide pool', 'Cutaway spiral']],
   ['Mech yard', ['Dust convoy', 'Red sun duel', 'Turnaround sheet', 'Kit box art', 'Squad cards', 'Neon patrol']],
+  ['Guardians', ['Lamp warden', 'Mirror temple', 'Signal loss', 'Idol poster', 'Three wardens']],
   ['Type', ['Neon over vortex', 'Type window', 'Synth sphere', 'Rave stack', 'Glitch fringe']],
   ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
     'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],

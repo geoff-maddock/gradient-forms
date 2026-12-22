@@ -142,6 +142,14 @@ const MOTION_DEFS = {
     'Petal swell | p.hole sin 2 .15; p.center swell 2 .2; m.hue sin 1 .06',
     'Kaleido bloom | m.kal hold 1 6; m.roll ramp 1 6.2832; p.cup sin 2 .2',
   ],
+  guardian:[
+    'Awake | p.lids sin 1 .25; p.pupil sin 2 .2',
+    'Change face | p.morph sin 1 .9',
+    'Roar | p.jaw kick 4 .5; m.zoom kick 4 .04',
+    'Temper | p.mood sin 1 .7; p.brow sin 2 .3',
+    'Mane | p.bladeLen sin 2 .3; p.ruffle sin 1 .4',
+    'Headlights | p.eyeGlow kick 4 .8; m.bright kick 4 .1',
+  ],
   mechkit:[
     'Heavy march | m.zoom kick 4 .03; p.lean sin 2 .06',
     'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .1',
