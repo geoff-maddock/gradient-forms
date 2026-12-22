@@ -51,9 +51,16 @@ The thin dashed lines inside a clip mark where its look loops round, once per Lo
 
 ## Keyframes
 
-A clip can change its opacity, scale or palette phase over time.
+A clip can change almost any slider over time, on any of its layers.
 
-- Select the clip and press **Edit timing & keys…** to set its start, length, offset and fades, and to add keys. Each key has a time from the clip's start, a value and a curve (Linear, Smooth or Hold) that leads to the next key.
+- Click the clip to put it on screen, move the playhead, then right-click a slider and choose **Add keyframe** (long-press it on a touch screen). A yellow diamond marks each slider that has keys.
+- Move the playhead and drag the slider again: that adds a key there, or changes the one already there. Playback pauses while you do it. Undo takes back one drag at a time.
+- Right-click it again to remove the key at the playhead, or all of its keys.
+- Whole-number, choice and on/off settings jump from one key to the next. Loop length, cycles per loop, text and picture settings, and the settings that restart a simulation can't be keyed.
+- Keys take the place of the slider's own value. Motion and modulation still move it from there. While a slider has keys, a preset or a MIDI knob only changes the value underneath.
+- Keys stay with their layer when you reorder layers, and go when you delete it.
+
+- Select the clip and press **Edit timing & keys…** to set its start, length, offset and fades, and to edit keys, grouped by the slider they move. You can also add keys for the active layer's opacity, scale and palette phase there. Each key has a time from the clip's start, a value and a curve (Linear, Smooth or Hold) that leads to the next key.
 - Keys show as small diamonds along the bottom of the clip. Click a diamond (or `Tab` to it and press `Enter`) to open the editor on that key.
 
 ## Playing and editing

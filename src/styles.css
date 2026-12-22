@@ -536,8 +536,11 @@ body.blackout #guides,body.blackout #reference,body.blackout #ov{visibility:hidd
 .tlHelpDlg li{margin:2px 0}
 .tlHelpDlg kbd{font-size:11px;padding:1px 5px}
 .tlHelpDlg .tlHelpMore{color:var(--muted);margin-top:14px}
-.timingFields,.keyRows>div{display:grid;gap:6px;grid-template-columns:repeat(3,1fr);margin:8px 0}
-.keyRows>div{grid-template-columns:1.5fr 1fr 1fr 1.2fr auto}
+.timingFields,.keyRow{display:grid;gap:6px;grid-template-columns:repeat(3,1fr);margin:8px 0}
+.keyRow{grid-template-columns:1fr 1fr 1.2fr auto;margin:4px 0}
+.keyTrack{margin:10px 0}.keyTrack header{display:flex;justify-content:space-between;align-items:center;font-size:12px}
+.keyRows{max-height:40vh;overflow:auto}
+.row.keyed>label::before{content:'◆ ';color:#ffd36a}
 .timingDialog input,.timingDialog select{min-width:0;width:100%}
 .timingDialog p{color:#adb4c4}
 #studioDrawer{position:fixed;z-index:9;right:0;top:0;width:min(330px,95vw);max-height:100dvh;overflow:auto;background:var(--panel);border:1px solid var(--line);box-shadow:-10px 0 32px #0006;padding:18px}

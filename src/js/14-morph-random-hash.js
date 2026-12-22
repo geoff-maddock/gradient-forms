@@ -28,13 +28,13 @@ function stepMorph(now){
     morph = null; buildPanel(); saveHash();
   }
 }
+function showSlider(r, v){
+  if(r.set) r.set(v);   // a mode row (buttons or a menu)
+  else if(r.cb) r.cb.checked = +v > .5;
+  else { r.r.value = v; r.t.value = fmt(v, r.step); }
+}
 function refreshSliders(){
-  for(const r of sliderReg){
-    const v = r.obj[r.id];
-    if(r.set) r.set(v);   // a mode row (buttons or a menu)
-    else if(r.cb) r.cb.checked = +v > .5;
-    else { r.r.value = v; r.t.value = fmt(v, r.step); }
-  }
+  for(const r of sliderReg) showSlider(r, keyedNow(r.obj, r.id) ?? r.obj[r.id]);
   const pr = document.getElementById('morphProg');
   if(pr) pr.style.width = morph ? (100*Math.min(1, (performance.now() - morph.t0)/morph.dur)).toFixed(1) + '%' : '0';
 }
@@ -244,16 +244,20 @@ function saveHashSoon(){ clearTimeout(hashTimer); hashTimer = setTimeout(()=>{ h
    Aspect and resolution are view settings, so they are left out. */
 const HIST_MAX = 150;
 let hist = [], histIdx = -1, histRestoring = false;
+const histText = o => JSON.stringify(o, (k, v)=> k === 'aspect' || k === 'res' ? undefined : v);
 function histSnap(){
-  const o = {scene:CUR_SCENE, active:ACTIVE, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:l.st}))};
-  return JSON.stringify(o, (k, v)=> k === 'aspect' || k === 'res' ? undefined : v);
+  return histText({tl:tlHist(), scene:CUR_SCENE, active:ACTIVE, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:l.st}))});   // tl: the timeline clip on screen and its keyframes (14d-timeline.js)
 }
-function histRecord(){
-  if(histRestoring || morph || seqPlay || !LAYERS.length) return;   // a playing sequence isn't an edit
-  const s = histSnap(); if(s === hist[histIdx]) return;
+function histPush(s){
   hist = hist.slice(0, histIdx + 1); hist.push(s);
   if(hist.length > HIST_MAX) hist.shift();
   histIdx = hist.length - 1;
+}
+function histRecord(){
+  if(histRestoring || morph || seqPlay || !LAYERS.length) return;   // a playing sequence isn't an edit
+  histBase();
+  const s = histSnap(); if(s === hist[histIdx]) return;
+  histPush(s);
   syncUndoBtns();
 }
 function histGo(d){
@@ -264,7 +268,11 @@ function histGo(d){
   const list = o.layers.map(l=>{ const st = sanitizeState(l.st); return st ? newLayer(st, layerProps(l)) : null; }).filter(Boolean);
   if(!list.length) return false;
   histIdx = j; histRestoring = true;
-  try{ CUR_SCENE = o.scene; setLayers(list, o.active); }
+  try{
+    const clip = tlHistShow(o.tl);
+    CUR_SCENE = o.scene; setLayers(list, o.active);
+    if(clip) tlHistDone(clip, o.tl.keys);
+  }
   finally{ histRestoring = false; }
   syncUndoBtns();
   return true;

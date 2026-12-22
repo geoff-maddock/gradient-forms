@@ -205,7 +205,7 @@ function openCtlMenu(tg, el, x, y){
   ctlMenu.innerHTML = `<div class="ctlHead">${esc(tg.label)}${mapped.length ? ` · ${esc(mapped.map(x => midiName(x.key)).join(', '))}` : ''}</div>
     <button role="menuitem" data-a="learn">${mapped.length ? 'Learn MIDI again' : 'Learn MIDI'}</button>
     <button role="menuitem" data-a="forget" ${mapped.length ? '' : 'disabled'}>Forget MIDI</button>
-    <button role="menuitem" data-a="reset" ${canReset ? '' : 'disabled'} title="${tg.t === 'slider' ? (tg.scope === 'layer' ? 'Back to the layer default' : 'Back to the value in the preset as saved') : 'Only sliders and switches have a value to reset'}">${tg.scope === 'layer' ? 'Reset to default' : 'Reset to preset'}</button>`;
+    <button role="menuitem" data-a="reset" ${canReset ? '' : 'disabled'} title="${tg.t === 'slider' ? (tg.scope === 'layer' ? 'Back to the layer default' : 'Back to the value in the preset as saved') : 'Only sliders and switches have a value to reset'}">${tg.scope === 'layer' ? 'Reset to default' : 'Reset to preset'}</button>${keyMenu(tg, obj)}`;
   ctlMenu._return = el.closest('button, input, li, [tabindex]') || null;
   ctlMenu.hidden = false;
   const w = ctlMenu.offsetWidth, h = ctlMenu.offsetHeight;
@@ -216,7 +216,8 @@ function openCtlMenu(tg, el, x, y){
     closeCtlMenu();
     const a = b.dataset.a;
     if(a === 'forget'){ SETTINGS.midi = forgetMidi(SETTINGS.midi, tg); saveSettings(); buildPanel(); buildPresetList(); learnHint(`Forgot MIDI for ${tg.label}`, 1500); }
-    else if(a === 'reset'){ cancelMorph(); obj[tg.id] = pv; refreshSliders(); requestDraw(); saveHashSoon(); }
+    else if(a === 'reset'){ cancelMorph(); obj[tg.id] = pv; keyDrag(obj, tg.id); refreshSliders(); requestDraw(); saveHashSoon(); }
+    else if(a.startsWith('key')) keyMenuDo(a, tg, obj);
     else if(a === 'learn'){
       if(midiState !== 'on') await connectMidi();   // this click is the gesture the browser asks for
       if(midiState !== 'on'){ learnHint(midiState === 'unsupported' ? 'This browser has no Web MIDI (Chrome and Edge have it).' : 'MIDI was blocked: open the HTML file on its own to use it.', 3500); return; }

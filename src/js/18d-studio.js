@@ -249,25 +249,47 @@ function editClipTiming(c, focusKey){
     <label title="From the lanes below, or black on the lowest lane playing">Fade in (s)<input type="number" min="0" max="3600" step=".01" required value="${c.fadeIn}"></label>
     <label title="To the lanes below, or black on the lowest lane playing">Fade out (s)<input type="number" min="0" max="3600" step=".01" required value="${c.fadeOut}"></label></div>
     ${tlEdgeMet(c,'l') || tlEdgeMet(c,'r') ? '<p>Where this clip overlaps another on its lane, their transition plays instead of the fade.</p>' : ''}
-    <h3>Active layer keyframes</h3><p>Time in seconds from the clip start. Each curve leads to the next key. Values hold outside the keys.</p>
-    <div class="keyRows"></div><button type="button" class="addPoint">+ Key at playhead</button>
+    <h3>Keyframes</h3><p>Time in seconds from the clip start. Each curve leads to the next key. Values hold outside the keys. To key any other slider, put this clip on screen, right-click the slider and choose <b>Add keyframe</b>.</p>
+    <div class="keyRows"></div><div class="btns"><select class="addWhat" aria-label="Active layer property"><option value="opacity">Opacity</option><option value="scale">Scale</option><option value="hue">Palette phase</option></select><button type="button" class="addPoint">+ Key at playhead</button></div>
     <div class="btns end"><button type="button" class="cancelEdit">Cancel</button><button class="primary">Apply</button></div></form>`;
   const form=d.querySelector('form'), rows=d.querySelector('.keyRows');
-  function add(k){
-    const row=document.createElement('div');
-    row.innerHTML=`<select aria-label="Property"><option value="opacity">Opacity</option><option value="scale">Scale</option><option value="hue">Palette phase</option></select>
-      <input aria-label="Time" type="number" required step=".01" value="${tlTime(k.t-c.off)}">
-      <input aria-label="Value" type="number" required step=".01" value="${k.v}">
-      <select aria-label="Curve"><option value="linear">Linear</option><option value="smooth">Smooth</option><option value="hold">Hold</option></select>
-      <button type="button" aria-label="Remove key">×</button>`;
-    const [prop,time,value,ease,remove]=row.children;
-    prop.value=k.key; ease.value=k.ease;
-    prop.onchange=()=>{ [value.min,value.max]=keyLimits[prop.value]; };
-    prop.onchange(); remove.onclick=()=>row.remove(); rows.appendChild(row);
+  // one group per keyed control, with a line for each of its keys
+  const shown=new Map(), at=()=>tlClamp(tlHead,c.start,c.end)-c.start+c.off;
+  function group(k){
+    const id=(k.layer||'')+':'+k.key;
+    if(shown.has(id)) return shown.get(id);
+    const layer=c.look.layers.find(l=>l.keyId===k.layer), info=k.layer ? keyInfo(layer.st.scene,k.key) : null;
+    const [min,max]=info ? [info.min,info.max] : keyLimits[k.key], name=esc(keyName(c,k));
+    const box=document.createElement('section');
+    box.className='keyTrack';
+    box.innerHTML=`<header><strong>${name}</strong><button type="button" aria-label="Add a ${name} key at the playhead">+ Key</button></header>`;
+    const g={box, add(k){
+      const row=document.createElement('div');
+      row.className='keyRow';
+      row.innerHTML=`<input aria-label="${name}: time" type="number" required step=".01" value="${tlTime(k.t-c.off)}">
+        <input aria-label="${name}: value" type="number" required min="${min}" max="${max}" step="${info?.whole ? 1 : 'any'}" value="${+k.v.toFixed(4)}">
+        <select aria-label="${name}: curve"${info?.hold ? ' disabled title="This setting can only hold"' : ''}><option value="linear">Linear</option><option value="smooth">Smooth</option><option value="hold">Hold</option></select>
+        <button type="button" aria-label="Remove this ${name} key">×</button>`;
+      const [,,ease,remove]=row.children;
+      ease.value=k.ease;
+      remove.onclick=()=>{ row.remove(); if(!box.querySelector('.keyRow')){ box.remove(); shown.delete(id); } };
+      row.readKey=()=>({key:k.key,layer:k.layer,t:+row.children[0].value+(+form.querySelectorAll('.timingFields input')[2].value),v:+row.children[1].value,ease:ease.value});
+      box.appendChild(row);
+      return row;
+    }};
+    box.querySelector('header button').onclick=()=>{
+      const keys=[...box.querySelectorAll('.keyRow')].map(r=>r.readKey()).sort((a,b)=>a.t-b.t);
+      g.add({key:k.key,layer:k.layer,t:at(),v:keyValue(keys,at()),ease:keys[keys.length-1].ease}).children[1].focus();
+    };
+    shown.set(id,g); rows.appendChild(box);
+    return g;
   }
-  for(const k of c.keys||[]) add(k);
-  if(focusKey){ const row = rows.children[(c.keys || []).indexOf(focusKey)]; if(row){ row.classList.add('focus'); setTimeout(()=>{ row.scrollIntoView({block:'nearest'}); row.children[2].focus(); }); } }
-  d.querySelector('.addPoint').onclick=()=>add({t:tlClamp(tlHead,c.start,c.end)-c.start+c.off,key:'opacity',v:1,ease:'smooth'});
+  const add=k=>group(k).add(k);
+  for(const k of c.keys||[]){
+    const row=add(k);
+    if(k===focusKey){ row.classList.add('focus'); setTimeout(()=>{ row.scrollIntoView({block:'nearest'}); row.children[1].focus(); }); }
+  }
+  d.querySelector('.addPoint').onclick=()=>{ const key=d.querySelector('.addWhat').value; add({t:at(),key,v:key==='hue'?0:1,ease:'smooth'}); };
   d.querySelector('.cancelEdit').onclick=()=>d.close();
   form.onsubmit=e=>{
     e.preventDefault();
@@ -275,10 +297,10 @@ function editClipTiming(c, focusKey){
     if(start+len>TL_LONGEST){ alert('Clip must end within one hour.'); return; }
     c.start=start; c.end=tlTime(start+len); c.off=off;
     c.fadeIn=tlTime(Math.min(fadeIn,len)); c.fadeOut=tlTime(Math.min(fadeOut,len));
-    c.keys=cleanKeys([...rows.children].map(row=>{
-      const [key,time,value,ease]=row.children;
-      return {key:key.value,t:+time.value+off,v:+value.value,ease:ease.value};
-    }));
+    const live=tlPlay && tlPlay.cur===c;
+    if(live) histBase();
+    c.keys=cleanKeys([...rows.querySelectorAll('.keyRow')].map(row=>row.readKey()),c.look);
+    if(live) histRecord();
     tlSort(); saveTl(); tlSeek(tlClamp(tlHead,c.start,c.end-.01)); tlRender(); d.close();
   };
   d.onclose=()=>{ d.remove(); tlDock?.focus({preventScroll:true}); }; document.body.appendChild(d); d.showModal();

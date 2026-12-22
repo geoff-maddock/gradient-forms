@@ -34,27 +34,90 @@ const tlTime = v => Math.round(v*100)/100;   // times are kept to a hundredth of
 const tlClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 // a stored clip made safe: layers whose visualizer is gone are dropped, a clip with none left is skipped
 const keyLimits = {opacity:[0,1],scale:[.1,3],hue:[-1,1]};
-function cleanKeys(list){
+/* Keys come in two kinds. opacity, scale and hue (keyLimits) act on the active layer, after its modulation. All
+   others name a layer by its keyId and one of its sliders ('p.twist', 'g.zoom', 'bg.shift', 'layer.x'); they stand
+   in for the slider's value, so motion and modulation still move it from there. */
+const KEY_LAYER_DEFS = LAYER_DEFS.filter(d => d[0] !== 'rate').concat([
+  ['turn','Rotation (°)',-180,180,1,0], ['flipX','Flip horizontal',0,1,1,0,B], ['flipY','Flip vertical',0,1,1,0,B],
+  ['matteLuma','Matte channel: Alpha · Luminance',0,1,1,0,I], ['matteInvert','Invert matte',0,1,1,0,B], ['matteBlur','Matte edge softness',0,.025,.001,0],
+  ['warpX','Displacement: horizontal',-.5,.5,.005,0], ['warpY','Displacement: vertical',-.5,.5,.005,0], ['warpEdge','Displacement edges: Clip · Mirror · Wrap',0,2,1,1,I]]);
+// a slider that keys can move: {label, min, max, step, hold: it can only hold}, or null
+function keyInfo(scene, key){
+  const sc = SCENES[scene]; if(!sc || typeof key !== 'string') return null;
+  const at = key.indexOf('.'), scope = key.slice(0, at), id = key.slice(at + 1);
+  const d = scope === 'bg' ? (id === 'shift' ? ['shift','Background palette offset',0,1,.005] : null)
+    : (scope === 'p' ? sc.params : scope === 'g' ? GLOBAL : scope === 'layer' ? KEY_LAYER_DEFS : []).find(d => d[0] === id);
+  if(!d || (scope === 'g' && id === 'loop')) return null;
+  const kind = morphKind(d);
+  if(d[6] === I && kind === 'lerp') return null;   // cycles per loop: a change would jump mid-loop
+  if(scope === 'p' && (sc.sim?.keys.includes(id) || sc.points?.keys.includes(id))) return null;   // these restart the simulation or rebuild the points
+  if(scope === 'g' && id === 'seed' && (sc.sim || sc.points)) return null;
+  return {label: d[1], min: d[2], max: d[3], step: d[4], hold: kind !== 'lerp', whole: d[6] === I || d[6] === B};
+}
+function newKeyId(layers){
+  let id; do id = 1 + Math.floor(Math.random()*2**31); while(layers.some(l => l.keyId === id));
+  return id;
+}
+// look: the clip's; without it, or without the layer a key names, only the first kind is kept
+function cleanKeys(list, look){
   if(!Array.isArray(list)) return [];
-  return list.filter(k=>k && Object.hasOwn(keyLimits,k.key) && Number.isFinite(k.t) && Number.isFinite(k.v))
-    .map(k=>({key:k.key,t:tlTime(tlClamp(k.t,0,TL_LONGEST*2)),v:tlClamp(k.v,...keyLimits[k.key]),
-      ease:['hold','linear','smooth'].includes(k.ease)?k.ease:'linear'})).sort((a,b)=>a.t-b.t);
+  const out = [];
+  for(const k of list){
+    if(!k || !Number.isFinite(k.t) || !Number.isFinite(k.v)) continue;
+    const t = tlTime(tlClamp(k.t, 0, TL_LONGEST*2)), ease = ['hold','linear','smooth'].includes(k.ease) ? k.ease : 'linear';
+    if(Object.hasOwn(keyLimits, k.key)){ out.push({key: k.key, t, v: tlClamp(k.v, ...keyLimits[k.key]), ease}); continue; }
+    const layer = k.layer && look?.layers.find(l => l.keyId === k.layer), d = layer && keyInfo(layer.st.scene, k.key);
+    if(!d) continue;
+    const v = tlClamp(k.v, d.min, d.max);
+    out.push({key: k.key, layer: k.layer, t, v: d.whole ? Math.round(v) : v, ease: d.hold ? 'hold' : ease});
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+// one control's value at time t: held outside its keys
+function keyValue(points, t){
+  const i = points.findIndex(p => p.t > t);
+  if(i <= 0) return points[i === 0 ? 0 : points.length - 1].v;
+  const a = points[i-1], b = points[i], k = (t - a.t)/(b.t - a.t);
+  return a.v + (b.v - a.v)*(a.ease === 'hold' ? 0 : a.ease === 'smooth' ? k*k*(3 - 2*k) : k);
 }
 function clipKeys(keys,t){
   const values={};
   for(const key of Object.keys(keyLimits)){
     const points=keys.filter(k=>k.key===key);
-    if(!points.length) continue;
-    const i=points.findIndex(p=>p.t>t);
-    if(i<=0){ values[key]=points[i===0?0:points.length-1].v; continue; }
-    const a=points[i-1], b=points[i], k=(t-a.t)/(b.t-a.t);
-    values[key]=a.v+(b.v-a.v)*(a.ease==='hold'?0:a.ease==='smooth'?k*k*(3-2*k):k);
+    if(points.length) values[key]=keyValue(points,t);
   }
   return values;
 }
-function animateClip(c,st,t){
-  if(!c?.keys?.length){ clipValues.delete(st); return; }
-  clipValues.set(st,clipKeys(c.keys,t-c.start+c.off));
+// the keys of each control, in the order they first appear: [{key, layer, points}]
+function keyTracks(keys){
+  const tracks = new Map();
+  for(const k of keys || []){
+    const id = (k.layer || '') + ':' + k.key;
+    if(!tracks.has(id)) tracks.set(id, {key: k.key, layer: k.layer, points: []});
+    tracks.get(id).points.push(k);
+  }
+  return [...tracks.values()];
+}
+function clearClip(layers){ for(const l of layers){ clipValues.delete(l.st); keyValues.delete(l.st); } }
+// put clip c's keyframes at timeline time t on its layers, as drawn; st: the active layer's state
+function animateClip(c, layers, st, t){
+  clearClip(layers);
+  if(!c?.keys?.length) return;
+  const at = t - c.start + c.off;
+  clipValues.set(st, clipKeys(c.keys, at));
+  for(const {key, layer, points} of keyTracks(c.keys)){
+    const l = layer && layers.find(l => l.keyId === layer); if(!l) continue;
+    const dot = key.indexOf('.'), scope = key.slice(0, dot);
+    const all = keyValues.get(l.st) || {};
+    (all[scope] ||= {})[key.slice(dot + 1)] = keyValue(points, at);
+    keyValues.set(l.st, all);
+  }
+}
+// a key's control in words, with its layer when the look has several
+function keyName(c, k){
+  if(!k.layer) return TL_KEY_NAMES[k.key];
+  const i = c.look.layers.findIndex(l => l.keyId === k.layer), d = i < 0 ? null : keyInfo(c.look.layers[i].st.scene, k.key);
+  return (c.look.layers.length > 1 ? `Layer ${i + 1} · ` : '') + (d ? d.label.split(':')[0] : k.key);
 }
 function sanitizeClip(o){
   if(!o || typeof o !== 'object' || !o.look || !Array.isArray(o.look.layers)) return null;
@@ -66,7 +129,7 @@ function sanitizeClip(o){
   const f = +o.off, fade = v => isFinite(+v) ? tlTime(tlClamp(+v, 0, end - start)) : 0;
   return {
     name: (typeof o.name === 'string' && o.name.trim() ? o.name.trim() : describeLook(look)).slice(0, 60),
-    start, end, keys:cleanKeys(o.keys),
+    start, end, keys:cleanKeys(o.keys, look),
     off: isFinite(f) ? tlTime(tlClamp(f, 0, TL_LONGEST)) : 0,
     track: tlClamp(o.track|0, 0, TL_TRACKS - 1),
     trans: TL_TRANS.includes(o.trans) ? o.trans : 'fade',
@@ -311,12 +374,13 @@ function tlShow(t, quiet){
     xfade = {from: tlPlay.out.look, kind: a.inc.trans, k: a.k};
   } else { tlPlay.out = null; xfade = null; }
   TL_OVER = tlOver(t, a.track).map(o => {
-    const ready = x => { const look = tlDrawable(x.clip.look); animateClip(x.clip,look.s,t); return {look, ph:x.ph, op:x.op}; };
+    const ready = x => { const look = tlDrawable(x.clip.look); animateClip(x.clip,look.layers,look.s,t); return {look, ph:x.ph, op:x.op}; };
     return Object.assign(ready(o), {blend:TL.lanes[o.clip.track]}, o.from ? {from:ready(o.from), kind:o.kind, k:o.k} : null);
   });
   TL_FADE = tlBaseFade(a, t);
-  animateClip(a.inc,S,t);
-  if(a.out) animateClip(a.out,tlPlay.out.look.s,t);
+  animateClip(a.inc,LAYERS,S,t);
+  if(a.out) animateClip(a.out,tlPlay.out.look.layers,tlPlay.out.look.s,t);
+  if(!quiet) refreshKeys();   // keyed sliders follow the playhead
   a.over = TL_OVER;
   requestDraw();   // a paused frame redraws only when asked: a gap or a lane's blend isn't part of the look
   return a;
@@ -356,10 +420,32 @@ function tlEdited(){
   if(!tlPlay || !tlPlay.cur || histRestoring) return;
   tlPlay.cur.look = lookOfNow(); tlPlay.cur.still = stageStill();
   if(tlPlay.cur.keys?.length){
-    for(const l of LAYERS) clipValues.delete(l.st);
-    animateClip(tlPlay.cur,S,tlHead);
+    tlPlay.cur.keys = cleanKeys(tlPlay.cur.keys, tlPlay.cur.look);   // a deleted layer takes its keys with it
+    animateClip(tlPlay.cur,LAYERS,S,tlHead); refreshKeys();
   }
   saveTl(); tlRender();
+}
+
+/* Undo while a clip is on screen covers its look and its keyframes. Each step knows its clip, and the first change to
+   a clip also records the clip as it was. Clip ids last until the page is reloaded, as Undo does. */
+const tlIds = new WeakMap(); let tlNextId = 1;
+const tlClipId = c => tlIds.get(c) || (tlIds.set(c, tlNextId++), tlIds.get(c));
+const tlHist = () => tlPlay && tlPlay.cur ? {clip: tlClipId(tlPlay.cur), keys: tlPlay.cur.keys || []} : undefined;
+const histOfClip = () => /^\{"tl":\{"clip":(\d+),/.exec(hist[histIdx] || '')?.[1];   // the clip the last step belongs to
+function histBase(){
+  const tl = tlHist(); if(!tl || histRestoring || +histOfClip() === tl.clip) return;
+  histPush(histText({tl, scene: -1, active: tlPlay.cur.look.active, layers: tlPlay.cur.look.layers}));
+}
+// an undo step is on its way: put its clip on screen, or your own look for a step made there
+function tlHistShow(tl){
+  const c = tl && TL.clips.find(c => tlClipId(c) === tl.clip);
+  if(!c){ if(tlPlay) tlStop(true); return null; }
+  if(!tlPlay || tlPlay.cur !== c) tlEditClip(c);
+  return c;
+}
+function tlHistDone(c, keys){
+  c.look = lookOfNow(); c.still = stageStill(); c.keys = cleanKeys(keys, c.look);
+  animateClip(c, LAYERS, S, tlHead); refreshKeys(); saveTl(); tlRender(); requestDraw();
 }
 
 /* playing */
@@ -371,7 +457,7 @@ function tlEditClip(c){
   if(!tlPlay) tlEngage();
   if(!(tlHead >= c.start && tlHead < c.end)) tlHead = c.start;
   tlPlay.cur = c; tlPlay.out = null; xfade = null; TL_BLANK = false; TL_OVER = []; TL_FADE = 1;
-  tlApply(c.look); animateClip(c,S,tlHead); phase = clipPhase(c, tlHead); requestDraw();
+  tlApply(c.look); animateClip(c,LAYERS,S,tlHead); refreshKeys(); phase = clipPhase(c, tlHead); requestDraw();
   tlPlayhead(); setTab('look'); tlRender();
   return true;
 }
@@ -397,10 +483,11 @@ function tlStart(){
 // stop showing the timeline; your look from before comes back unless keep (something else is taking over the screen)
 function tlStop(keep){
   if(!tlPlay) return;
-  for(const l of LAYERS) clipValues.delete(l.st);
+  clearClip(LAYERS);
   const back = tlPlay.back;
   tlPlay = null; xfade = null; TL_BLANK = false; TL_OVER = []; TL_FADE = 1;
-  if(!keep && back) tlApply(back);
+  if(!keep && back){ tlApply(back); if(histOfClip()) histRecord(); }   // Undo steps after this belong to your own look again
+  refreshKeys();
   requestDraw();
   tlRender();
 }
@@ -477,7 +564,7 @@ function tlRender(){
       <button id="tlSplitB" ${canSplit ? '' : 'disabled'} title="${full ? TL_FULL : 'Cut the selected clip in two at the playhead'}">Split</button><button id="tlDupB" ${sel && !full ? '' : 'disabled'} title="${full ? TL_FULL : 'Copy the selected clip after itself'}">Duplicate</button><button id="tlDelB" ${sel ? '' : 'disabled'} title="Remove the selected clip (Delete)">Delete</button>
       <button id="tlInB" ${n ? '' : 'disabled'} class="${TL.in !== null ? 'on' : ''}" title="Mark where an export starts, at the playhead (I)">In</button><button id="tlOutB" ${n ? '' : 'disabled'} class="${TL.out !== null ? 'on' : ''}" title="Mark where an export ends, at the playhead (O)">Out</button>${TL.in !== null || TL.out !== null ? '<button id="tlMarkX" title="Clear the In and Out markers (X)" aria-label="Clear the In and Out markers">✕</button>' : ''}
       ${sel ? `<label class="tlTransL" title="How the selected clip takes over from the clip it overlaps on its own lane">Comes in with <select id="tlTransB" ${tlZoneAt(sel) ? '' : 'disabled title="Only clips on the same lane overlap with a transition"'} aria-label="How the selected clip comes in">${tlTransOpts(sel)}</select></label>` : ''}
-      ${sel ? '<button id="clipEdit" title="Start, length, offset, fades and keyframes (opacity, scale, palette phase)">Edit timing &amp; keys…</button>' : ''}
+      ${sel ? '<button id="clipEdit" title="Start, length, offset, fades and keyframes">Edit timing &amp; keys…</button>' : ''}
       ${tlLane !== null ? `<span class="tlCtx">Working in <b>V${tlLane + 1}</b>${tlLane ? ` · ${esc(BLENDS[TL.lanes[tlLane]].split(':')[0])}` : ' · the base'}<button id="tlLaneClear" title="Stop working in V${tlLane + 1}: back to the whole timeline (Esc)" aria-label="Stop working in V${tlLane + 1} (Esc)">✕</button></span>` : ''}
       <span class="tlInfo">${info}</span>
       <label class="tlSnapL" title="Snap to clip edges, the playhead and loop ends (hold Alt while dragging to place freely)"><input type="checkbox" id="tlSnapB" ${SETTINGS.tlSnap ? 'checked' : ''}> Snap</label>
@@ -502,7 +589,7 @@ function tlRender(){
       const L = stepLoopSec(c)*pps, first = ((tlLoopMarks(c, c.start, c.end + stepLoopSec(c))[0] || c.start) - c.start)*pps;
       return `<div class="tlBlk${c === sel ? ' sel' : ''}${on && tlPlay.cur === c ? ' on' : ''}" data-i="${i}" style="left:${c.start*pps}px;width:${Math.max(4, (c.end - c.start)*pps)}px" title="${esc(c.name)} · ${tlFmt(c.start)}–${tlFmt(c.end)} · thin dashed lines: where its loop repeats (every ${tlFmt(stepLoopSec(c))})${c.keys?.length ? ' · diamonds: its keyframes (click one to edit)' : ''}">
         <span class="tlBlkTh"${c.still ? ` style="background-image:url(${c.still})"` : ''}></span><span class="tlBlkN">${esc(c.name)}</span>
-        <span class="tlLoops" style="background-size:${L}px 100%;background-position:${first}px 0"></span>${(c.keys || []).map((k, j) => `<button class="tlKey" data-k="${j}" style="left:${tlClamp((k.t - c.off)*pps, 4, Math.max(4, (c.end - c.start)*pps - 4))}px" title="${TL_KEY_NAMES[k.key]} ${k.v} at ${tlFmt(Math.max(0, k.t - c.off))} into the clip: click to edit" aria-label="${esc(c.name)}: ${TL_KEY_NAMES[k.key]} ${k.v} at ${tlFmt(Math.max(0, k.t - c.off))}. Edit"></button>`).join('')}${tlFadeMarks(c, pps)}<i class="tlH l"></i><i class="tlH r"></i></div>`;
+        <span class="tlLoops" style="background-size:${L}px 100%;background-position:${first}px 0"></span>${(c.keys || []).map((k, j) => `<button class="tlKey" data-k="${j}" style="left:${tlClamp((k.t - c.off)*pps, 4, Math.max(4, (c.end - c.start)*pps - 4))}px" title="${esc(keyName(c, k))} ${+k.v.toFixed(3)} at ${tlFmt(Math.max(0, k.t - c.off))} into the clip: click to edit" aria-label="${esc(c.name)}: ${esc(keyName(c, k))} ${+k.v.toFixed(3)} at ${tlFmt(Math.max(0, k.t - c.off))}. Edit"></button>`).join('')}${tlFadeMarks(c, pps)}<i class="tlH l"></i><i class="tlH r"></i></div>`;
     }).join('');
     const zs = zones.filter(z => z.inc.track === track).map(z => `<span class="tlZone" style="left:${z.s*pps}px;width:${(z.e - z.s)*pps}px" title="Transition: ${esc(xfLabel(z.inc.trans))} from ${esc(z.out.name)} to ${esc(z.inc.name)}, ${tlFmt(z.s)}–${tlFmt(z.e)}">${(z.e - z.s)*pps >= 48 ? `<button class="tlZoneB" data-i="${TL.clips.indexOf(z.inc)}" aria-label="${esc(xfLabel(z.inc.trans))} from ${esc(z.out.name)} to ${esc(z.inc.name)}, ${tlFmt(z.e - z.s)}. Click to change">${esc(xfLabel(z.inc.trans))}</button>` : ''}</span>`).join('');
     return `<div class="tlLane${TL.lanes[track] ? ' bl' : ''}${track === tlLane ? ' cur' : ''}" data-track="${track}">${blocks}${zs}</div>`;
