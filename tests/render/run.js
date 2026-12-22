@@ -210,6 +210,26 @@ const CHECKS = {
     } finally { window.encodeVideo = real; window.saveFile = save; closeExport(); document.querySelector('.timingDialog')?.close(); tlStop(); TL = tl; tlSel = null; Object.assign(EXP, keep); saveTl(); }
     return {fail};
   },
+  // twenty Robot poster results: no robot is blank, cut off by the frame or standing in the title bar
+  async posters(id0){
+    const [shape, half] = id0.split(' '), fail = [], id = EX_RECIPES.findIndex(r => r.name === 'Robot poster'), sheet = document.createElement('canvas'), ar = {tall: .5625, wide: 1.7778}[shape];
+    RT.size(shape === 'tall' ? 160 : 220, ar); const w = canvas.width, h = canvas.height, x = sheet.getContext('2d'); sheet.width = w*5; sheet.height = h*2;
+    await RT.compile(['shape', 'lines', 'mechkit', 'texture', 'textReveal']);
+    const one = recipeLook(id, 5, 2), J = JSON.stringify, kept = recipeLook(id, 6, 2, false, [null, one.layers[1], null, null]);
+    if(J(one) !== J(recipeLook(id, 5, 2)) || J(one) === J(recipeLook(id, 6, 2)) || J(kept.layers[1]) !== J(one.layers[1])) fail.push('a seed does not repeat, or a locked robot changed');
+    for(let i = half === 'b' ? 10 : 0, end = i + 10; i < end; i++){
+      const look = recipeLook(id, 1 + Math.floor(i/9), i % 9); setLayers(layersFromLook(look), 3); for(const l of LAYERS) l.st.aspect = ar; RT.size(Math.max(w, h), ar);
+      RT.frame(.4); x.drawImage(canvas, (i % 5)*w, Math.floor(i % 10/5)*h);
+      LAYERS.forEach((l, k) => { l.on = k === 1; }); LAYERS[1].st.p.shadow = 0;   // the robot alone, on black
+      for(const ph of [.1, .6]){
+        const px = RT.frame(ph); let x0 = w, x1 = -1, y0 = h, y1 = -1, n = 0;
+        for(let y = 0; y < h; y++) for(let c = 0; c < w; c++){ const at = (y*w + c)*4; if(px[at] + px[at+1] + px[at+2] > 24){ n++; x0 = Math.min(x0, c); x1 = Math.max(x1, c); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+        if(n < w*h*(shape === 'tall' ? .06 : .02)) fail.push(`#${i + 1}: only ${n} pixels of robot`);
+        else if(x0 < 2 || x1 > w - 3 || y1 > h - 3 || y0 < h*.16) fail.push(`#${i + 1} at ${ph}: cropped (${x0}-${x1} of ${w}, ${y0}-${y1} of ${h})`);
+      }
+    }
+    return {fail, shot: sheet.toDataURL()};
+  },
   // motion baked from an audio file depends on the time in the file alone: not on the frame rate, or on where the export starts
   async baked(){
     const fail = [], times = [.4, 1, 1.5, 2.3, 3.1, 3.6, 4.4, 5.2, 5.9], thump = RT.thumps(times);
@@ -426,6 +446,7 @@ async function plan(page){
   add('hidden', ['layers']);
   add('part', ['timeline', 'sequence']);
   add('keys', ['draw', 'panel']);
+  add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
   add('baked', ['audio']);
   if(all.webm) add('sound', ['webm look', 'webm sequence', 'webm timeline', 'mp4 look']);
   add('files', ['gradients']);

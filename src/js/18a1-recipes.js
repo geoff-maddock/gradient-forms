@@ -7,7 +7,21 @@ const EX_RECIPES=[
   {name:'Eclipse',loop:12,words:['Vesper','Nocturne','Solstice','Afterglow'],fonts:['Cinzel','Pirata One','Bodoni Moda'],
     inks:[['#100925','#572152','#ff5924','#ffea9b'],['#070e21','#114356','#21948e','#fff4bb'],['#16071b','#502664','#ec5181','#fff1cd']]},
   {name:'Phase scope',loop:8,words:['PHASE','SIGNAL','PULSE','SINE'],fonts:['Orbitron','Unbounded','Space Grotesk'],
-    inks:[['#06071e','#282368','#35fede','#e3ff58'],['#0b0d1d','#222852','#ff3fa1','#6bffff'],['#070d13','#173c39','#9eff37','#fff3d1']]}
+    inks:[['#06071e','#282368','#35fede','#e3ff58'],['#0b0d1d','#222852','#ff3fa1','#6bffff'],['#070d13','#173c39','#9eff37','#fff3d1']]},
+  {name:'Robot poster',loop:8,words:['FIELD UNIT','IRON GAIT','DAY SHIFT','LOADER'],fonts:['Anton','Archivo Black','Big Shoulders Display'],
+    inks:[['#ffd23f','#ff8a3a','#2456c8','#1b1a2e'],['#f3e6cb','#e0b98c','#1f6f78','#241a1e'],['#ff8fae','#ff4f7d','#2b3fd6','#170f2b'],['#7fe0d0','#25a99c','#f2643d','#10222b']]}
+];
+// Robots for the poster: parts, pose and framing that stand clear of each other and of the frame's edges.
+// size and y place the robot; every one is checked at 9:16, 1:1 and 16:9 in tests/render (robotPoster).
+const POSTER_BOTS=[
+  {size:.86,y:.1,p:{legs:0,body:0,head:0,armR:2,armL:1,back:0,turn:-.55,aim:.75}},
+  {size:1,y:.1,p:{legs:0,body:3,head:1,armR:1,armL:4,back:1,turn:.5,aim:.5}},
+  {size:.95,y:.1,p:{legs:1,body:1,head:2,armR:3,armL:0,back:3,turn:-.5,aim:.6}},
+  {size:.95,y:.1,p:{legs:1,body:2,head:3,armR:1,armL:1,back:0,turn:.6,aim:.45}},
+  {size:.74,y:.08,p:{legs:2,body:2,head:0,armR:0,armL:0,back:3,turn:.55,aim:.5}},
+  {size:.74,y:.08,p:{legs:2,body:1,head:1,armR:2,armL:0,back:0,turn:-.45,aim:.55}},
+  {size:.92,y:.08,p:{legs:3,body:0,head:1,armR:1,armL:3,back:1,turn:-.6,aim:.6}},
+  {size:.92,y:.08,p:{legs:3,body:3,head:2,armR:4,armL:1,back:2,turn:.5,aim:.5}}
 ];
 function recipeLook(id,seed,index,figure=false,locks=[]){
   const recipe=EX_RECIPES[id];
@@ -33,6 +47,18 @@ function recipeLook(id,seed,index,figure=false,locks=[]){
     texture.p.vignette=.6;texture.p.leaks=.18;
     type={vis:'textEcho',txt,y:-.52,bg:clear,pal:[paper,paper,mid,ink],
       p:{tsize:.88,copies:pick([4,6,9]),spacing:.04,angle:-1.57,flow:1,front:1,frontShift:.75,fade:.85,wave:.04,glow:.3}};
+  }else if(id===3){
+    const bot=pick(POSTER_BOTS);
+    ground=pick([
+      {vis:'shape',bg:{mode:0,c0:paper,c1:mid},p:{shape:3,sides:pick([9,12]),size:1.5,inner:.3,cy:.1,spin:0,pulse:0,repeat:0,outline:0,round:0,colStep:0},pal:[mid,mid]},
+      {vis:'shape',bg:{mode:0,c0:paper,c1:paper},p:{shape:0,size:.5,cy:.16,spin:0,pulse:.03,repeat:0,outline:0,colStep:0},pal:[mid,mid]},
+      {...lines,p:{...lines.p,mode:pick([0,2]),spacing:pick([.05,.09]),duty:.4,angle:pick([0,.785])}}]);
+    subject={vis:'mechkit',bg:clear,y:bot.y,scale:bot.size,g:{zoom:1,orbit:0,elev:.04},pal:[accent,mid,paper,ink,'#fff2c9',mid],
+      p:{hullW:1,hullH:1,hullD:1,legLen:1,limb:1,armLen:.95,shoulder:.8+rnd()*.5,...bot.p,kit:Math.floor(rnd()*100),angular:rnd(),asym:rnd()*.35,
+        walkCycles:pick([1,2]),stride:.35,spinCycles:0,look:.35,lean:.04,shadow:.35,paint:rnd()*.8}};
+    texture.blend=4; texture.p.halftone=.45; texture.p.dotScale=pick([5,7]); texture.p.scratches=0; texture.p.vignette=0;
+    type={vis:'textReveal',txt,y:-.8,mask:3,mPos:-.8,mSize:.24,mSoft:0,bg:{mode:0,c0:ink,c1:ink},pal:[paper,paper],
+      p:{tsize:.55,mode:6,hold:.75,stagger:.3,glow:0,colorStep:0,fill:0}};
   }else{
     ground=lines;
     subject={vis:'lissajous',bg:clear,p:{mode:pick([0,2,3]),a:pick([3,5,7,9]),b:pick([2,4,6]),phaseCycles:pick([-2,1,2]),

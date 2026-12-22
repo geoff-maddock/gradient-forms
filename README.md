@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 109 visualizers, 19 layer effects and 152 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 109 visualizers, 19 layer effects and 155 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -22,7 +22,7 @@ To contribute a how-to, add a title, search terms, ordered steps and an optional
 
 ## Visual recipes
 
-Press **O → Explore combinations** and pick a recipe. **Acid press** pairs rotating stamps with a scrolling strip on a six-second loop. **Eclipse** combines a painted sky, a solar disc and an echo title over twelve seconds. **Phase scope** draws luminous curves behind contour lettering over eight seconds.
+Press **O → Explore combinations** and pick a recipe. **Acid press** pairs rotating stamps with a scrolling strip on a six-second loop. **Eclipse** combines a painted sky, a solar disc and an echo title over twelve seconds. **Phase scope** draws luminous curves behind contour lettering over eight seconds. **Robot poster** stands a machine built from Mech kit parts in front of a printed ground.
 
 Each seed produces nine numbered tiles. Choose a tile number under **Lock from** for each layer to keep, then press **Next seed**. Locked layers are identical across the next set, so their selectors show #1. Select **Vary** to unlock. With Subject unlocked, check **Character** and press **Generate** for a figure. Use the same recipe, seed and character choice with all locks released to replay the original set. Open a tile to edit its layers or save a project to preserve a custom mix.
 
@@ -95,6 +95,8 @@ Search **Dark revelations** in Browse for three looping transformations. In **La
 ## Hooded coven
 
 Search **Mech yard** in Browse for six scenes that put several robots in one picture: a painted convoy, a duel, a drafting sheet, a kit box, four cards and a neon street. Every robot is its own layer, so select one in **Layers** to swap its parts, change its **Kit number** or move it. Several raymarched robots at once are heavy; lower the preview resolution if playback stutters.
+
+Search **Shell collection** in Browse for three scenes built around the Seashell form: a collector's plate, a tide pool at night and a cutaway spiral with type running round it.
 
 Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).
 

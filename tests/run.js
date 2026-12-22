@@ -7924,6 +7924,16 @@ section('pattern ink');
   ok(pic && pic.layers.map(l => l.vis).join() === 'cutout,fxPatternInk' && pic.layers[0].p.tint === 1, 'your picture: the cut-out, tinted dark, under Pattern ink');
 }
 
+/* robots and shells (#311) */
+section('robots and shells');
+{
+  const guides = vm.runInNewContext(script.slice(script.indexOf('const HOW_TO=['), script.indexOf('// @reference-end', script.indexOf('const HOW_TO=['))) + ';HOW_TO', {});
+  for(const word of ['robot', 'mech', 'mecha']) ok(['Build a robot', 'Put several robots in one scene'].every(t => guides.some(([title, keys]) => title === t && (title + ' ' + keys).toLowerCase().split(/\W+/).includes(word))), `both robot guides answer a search for ${word}`);
+  const grp = R.STARTER_GROUPS.find(g => g[0] === 'Shell collection'), defs = grp[1].map(n => R.SCENE_DEFS.find(d => d.name === n));
+  ok(defs.length === 3 && defs.every(d => d && d.layers.some(l => l.vis === 'seashell')), 'three Seashell starters, in their own group');
+  ok(fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8').includes(`${R.SCENE_DEFS.length} starter scenes`), 'the README counts every starter scene');
+}
+
 /* the benchmark's sums and the marks in the lists (it runs for real in tests/render) */
 section('benchmark');
 {
