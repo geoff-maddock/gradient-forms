@@ -93,6 +93,13 @@ const VARIANTS = {
     {n:'Cupped tulip', p:{petals:7,petalLen:.8,petalWid:.32,petalThk:.2,cup:1.2,inner:0,sepals:0,center:0,headTilt:.3,nod:.5,nodCycles:2,thorns:0}, g:{palCycles:3}, pal:'blood', bg:'warm'},
     {n:'Spiral spin', p:{petals:21,inner:1,innerScale:.8,sepals:1,cup:-.3,spinCycles:3,stemWave:.6,stemFreq:2.5,swayCycles:3,thorns:0}, g:{palCycles:4}, pal:'vapor', bg:'deep'},
   ],
+  mecha:[
+    {n:'Kitsune', p:{mask:1,crest:1.3,bulk:.95,waist:.4,legLen:1.4,shoulder:1.1,skirt:9,skirtLen:.55,flare:.75,geta:.22,halo:.75,haloGap:.35,haloCycles:-1,sash:1.6,wind:3,blade:.9,guard:.85,turn:.45,seams:0,cut:.6,beats:4,ink:.6}, g:{fres:.25}, pal:['#fff4f0','#ff2e6e','#120c26','#5a2dff','#26e6d0','#ffd9f2'], bg:'deep'},
+    {n:'Raijin', p:{mask:2,crest:1.5,bulk:1.5,chestW:1.2,waist:.8,legLen:1,shoulder:1.6,lames:4,skirt:6,flare:.8,crouch:.45,stance:1,geta:.06,halo:1.15,haloW:.6,haloGap:0,drums:9,haloCycles:1,sash:.7,blade:0,core:1.6,cut:.8,beats:8,seams:.2,turn:-.2}, pal:['#e9dcc0','#1f6f78','#0e1424','#a3262a','#f2b233','#ffffff'], bg:'navy'},
+    {n:'Noh ghost', p:{mask:3,crest:1.1,bulk:.95,waist:.35,legLen:1.45,shoulder:1.3,lames:7,skirt:12,skirtLen:.9,flare:.35,drift:1,blade:0,geta:.3,halo:1.1,haloW:.5,haloGap:.5,sash:1.8,wind:1,look:.15,seams:0,core:1.8,stance:.1,crouch:0,cut:0,beats:0,turn:.35,ink:.35}, g:{fres:.35,light:.35}, pal:['#fbfaf6','#a9b8c9','#1d2430','#6f86a3','#e9d7a4','#dfe8ee'], bg:'ice'},
+    {n:'Kintsugi', p:{mask:0,crest:1.6,seams:1,drift:.5,shoulder:1.5,lames:3,skirt:5,skirtLen:.5,flare:.6,halo:1,haloW:1.4,haloGap:.05,sash:0,core:1.8,blade:1.2,guard:0,turn:.5,ink:.3}, g:{fres:.2,light:.6,spec:.6}, pal:['#22222b','#34343f','#0c0c11','#5c4314','#f0b93a','#fff0bd'], bg:'black'},
+    {n:'Matsuri', p:{mask:1,crest:2,bulk:1.2,chestW:1.3,waist:.3,legLen:1.35,armLen:1.2,shoulder:2,lames:8,skirt:14,skirtLen:.7,flare:1.1,drift:.6,geta:.3,halo:1.4,haloW:1.8,haloGap:.2,haloCycles:2,drums:12,sash:1.8,wind:5,blade:1.3,guard:.9,cut:1,beats:16,spinCycles:1,walkCycles:4,stride:.5,crouch:.4,stance:.8,panels:3,seams:.5}, g:{zoom:.8,coord:.3}, pal:['#ff4d6d','#ffd23f','#2b1055','#00c2d1','#ff8a1e','#fff6e0'], bg:'cobalt'},
+  ],
   seashell:[
     {n:'Ammonite', p:{expansion:1.7,whorls:6,tubeR:.32,aspect:.9,ribs:28,ribAmp:.14,septa:0,stripes:0,thk:.02,rock:0,tilt:1.1}, pal:'copper', bg:'paper'},
     {n:'Conch', p:{expansion:2.4,whorls:7,spire:1.3,tubeR:.55,aspect:.85,tubeTilt:.5,lip:1,spines:9,spineLen:.28,spinePos:1.3,cords:14,cordAmp:.03,septa:0,stripes:0,bands:0,thk:.02,tilt:.75,turn:2.5,rock:.1}, pal:'candy', bg:'sky'},

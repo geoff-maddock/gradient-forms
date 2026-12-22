@@ -142,6 +142,14 @@ const MOTION_DEFS = {
     'Petal swell | p.hole sin 2 .15; p.center swell 2 .2; m.hue sin 1 .06',
     'Kaleido bloom | m.kal hold 1 6; m.roll ramp 1 6.2832; p.cup sin 2 .2',
   ],
+  mecha:[
+    'Iai cut | p.cut kick 2 .5; m.zoom kick 2 .05',
+    'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .1',
+    'Come apart | p.drift sin 1 .5; p.core sin 1 .4',
+    'Thunder drums | p.halo kick 8 .12; m.bright kick 8 .2',
+    'Unfurl | p.flare sin 1 .35; p.sash sin 1 .3',
+    'Mended in gold | p.seams sin 1 .5; m.bright sin 2 .1',
+  ],
   seashell:[
     'Orbit | m.orbit ramp 1 6.2832; g.elev sin 2 .12',
     'Breathing lip | p.lip swell 1 .5',

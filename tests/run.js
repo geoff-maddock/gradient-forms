@@ -5410,6 +5410,55 @@ section('seashell');
   ok(/Cut sweep \| p\.cut swell 1/.test(M) && /Unfurl \| p\.expansion sin 1/.test(M) && /p\.spineLen kick 4/.test(M), 'motion sets sweep the cut, unfurl the coil and kick the spines');
 }
 
+/* Mecha: samurai armour drifting off a bare frame, built like Flower */
+section('mecha');
+{
+  const sc = R.SCENES.mecha, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc && sc.kind === '3d' && sc.name === 'Mecha' && R.groupOf('mecha') === 'forms', 'a raymarched 3D form, listed with the 3D forms');
+  const ids = ['bulk', 'chestW', 'waist', 'legLen', 'armLen', 'shoulder', 'lames', 'skirt', 'skirtLen', 'flare', 'drift', 'mask', 'crest', 'blade', 'geta', 'halo', 'haloW', 'haloGap', 'drums',
+    'sash', 'seams', 'core', 'crouch', 'stance', 'lean', 'guard', 'turn', 'walkCycles', 'stride', 'look', 'lookCycles', 'spinCycles', 'haloCycles', 'wind', 'cut', 'beats', 'panels', 'ink'];
+  for (const id of ids) ok(!!P(id) && new RegExp('u_' + id + '\\b').test(gc), `has a ${id} control, used by the shader`);
+  ok(sc.params.length === ids.length, 'no other controls');
+  for (const id of ['lames', 'skirt', 'mask', 'drums', 'walkCycles', 'lookCycles', 'spinCycles', 'haloCycles', 'wind', 'beats'])
+    ok(P(id)[4] === 1 && P(id)[6] === 'int' && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(gc), `${id} is a whole number, rounded in the shader`);
+  ok(P('mask')[1].split(':')[1].split('·').map(x => x.trim()).join() === 'kabuto,kitsune,oni,noh' && P('mask')[3] === 3, 'four masks: a kabuto, a fox, a demon and a noh face');
+  ok(/if\(ms < \.5\)\{/.test(g) && /else if\(ms < 1\.5\)\{/.test(g) && /else if\(ms < 2\.5\)\{/.test(g), 'each mask is built');
+  // seamless: every use of T is a whole number of turns a loop
+  const clocks = gc.match(/[^;,]*\bT\b[^;,]*/g) || [];
+  ok(clocks.length === 8 && clocks.every(c => /T\*floor\(u_(spinCycles|walkCycles|lookCycles|haloCycles|wind) \+ \.5\)|sin\(T \+ /.test(c)), 'the march, look, spin, ring and scarf run in whole cycles; the armour breathes once a loop');
+  ok((gc.match(/uPhase\*[^;,)]*/g) || []).join('|') === 'uPhase*nb|uPhase*uPalCycles' && /kick = nb > \.5 \? u_cut\*exp\(-ph\*5\.\)\*smoothstep\(0\., \.04, ph\) : 0\.;/.test(g) && /ph = fract\(uPhase\*nb\)/.test(g), 'cuts land on whole beats, and none fall at 0 cuts a loop');
+  // feet on the ground, on the geta's tooth
+  ok(/float hipY = G \+ \.116 \+ u_geta \+ u_legLen\*cos\(u_crouch\) \+ \.04\*u_stride\*abs\(sin\(w\)\);/.test(g) && /float a1 = c \+ lift, a2 = a1 - 2\.\*c - 1\.6\*lift;/.test(g)
+    && /vec3 fp = p - \(A \+ vec3\(0\., -\.06, \.05\)\);/.test(g) && /mkBox\(fp - vec3\(0\., -\.05 - u_geta\*\.5, -\.01\), vec3\(bw\*\.8, u_geta\*\.5 \+ \.006, \.022\)/.test(g), 'the shader\'s legs are the ones modelled here');
+  let feet = true;
+  for (const legLen of [.6, 1.25, 1.8]) for (const c of [0, .2, .5, .9]) for (const geta of [0, .12, .35]) {
+    const L = legLen * .5, hipY = -1.25 + .116 + geta + legLen * Math.cos(c), a1 = c, a2 = a1 - 2 * c;
+    const ankle = hipY - L * Math.cos(a1) - L * Math.cos(a2), sole = ankle - .06 - (geta > .005 ? .05 + geta + .006 : .056);
+    if (Math.abs(sole + 1.25) > .01) feet = false;
+  }
+  ok(feet, 'standing feet rest on the ground at every leg length, crouch and geta height');
+  ok(/float liftA = u_stride\*max\(0\., sin\(w\)\), liftB = u_stride\*max\(0\., -sin\(w\)\);/.test(g), 'the march lifts one foot, then the other');
+  // parts
+  // rot(-k) must carry the plate at angle k round to face +z, where the plate is drawn (GLSL rot(a)*v = (c x + s z, -s x + c z))
+  const turn = (a, x, z) => [Math.cos(a) * x + Math.sin(a) * z, -Math.sin(a) * x + Math.cos(a) * z];
+  ok(/vec2 r = rot\(-k\)\*pu\.xz;/.test(g) && [0, .9, 2.4, -1.7].every(k => { const v = turn(-k, Math.sin(k), Math.cos(k)); return Math.abs(v[0]) < 1e-9 && Math.abs(v[1] - 1) < 1e-9; }), 'the skirt is a full ring of plates, each folded onto the one drawn');
+  ok(/row = fract\(v\*floor\(u_lames \+ \.5\)\)/.test(g) && /row < \.24 \? \.34 : id/.test(g), 'plates are rows that overlap, with a line of lacing under each');
+  ok(/cyc \+= \.17\*step\(\.5, fract\(m\.y\/\.3\*u_panels\)\);/.test(g), 'colour bands show whatever the height colour is set to');
+  ok(/op = \.012 \+ fl\*\.13/.test(g) && /float fl = u_drift\*\(1\. \+ \.25\*sin\(T \+ 1\.\)\);/.test(g), 'the chest splits round the core as the armour drifts off');
+  ok(/mkRes\.z < \.17 && mkRes\.x < \.02/.test(g) && /mkRes\.z = \.7;/.test(g), 'cracks run through the armour alone, filled with gold');
+  ok(/ga = PI\*\(1\. - u_haloGap\)/.test(g) && /if\(nd > \.5\)\{/.test(g), 'the ring opens like a brush stroke, with drums around it when wanted');
+  ok(/#define CUSTOM_SHADE/.test(g) && /if\(u_ink <= 0\.\) return soft;/.test(g) && /soft = pal\(\(fr\*uFres \+ m\.y\*uCoord \+ m\.z\*uIdMix\)\*uPalScale \+ cyc\)/.test(g), 'with no ink it is shaded like Flower');
+  ok(!sc.custom && ['uLight', 'uAO', 'uSpec', 'uFres', 'uCoord', 'uIdMix', 'uPalScale', 'uPalCycles'].every(u => gc.includes(u)), 'the shared colour and light sliders all still work');
+  ok(/float bb = mkBox\(q - vec3\(0\., \.3, 0\.\), vec3\(2\.2, 1\.7, 1\.7\), 0\.\);/.test(g) && /if\(bb > \.3\) return vec3\(bb, 0\., 0\.\);/.test(g), 'a bounding box skips empty space');
+  // presets and motion
+  const B = R.BANKS.mecha, names = B.map(p => p.n || p.name), by = n => B[names.indexOf(n)].p;
+  ok(names.join() === 'Ronin,Kitsune,Raijin,Noh ghost,Kintsugi,Matsuri', 'presets: a ronin, a fox, a drummer, a noh ghost, a gold-mended warrior and a festival');
+  ok(by('Kitsune').mask === 1 && by('Raijin').mask === 2 && by('Raijin').drums >= 8 && by('Noh ghost').mask === 3 && by('Noh ghost').drift === 1 && by('Kintsugi').seams === 1, 'each preset shows what it is named for');
+  ok(new Set(B.map(p => p.p.mask)).size === 4, 'the presets show all four masks');
+  const M = R.MOTION_DEFS.mecha.join('\n');
+  ok(/Iai cut \| p\.cut kick 2/.test(M) && /Come apart \| p\.drift sin 1/.test(M) && /Mended in gold \| p\.seams sin 1/.test(M), 'motion sets draw the blade, float the armour off and mend it in gold');
+}
+
 /* Liquid chrome visualizer (#72) */
 section('liquid chrome');
 {
