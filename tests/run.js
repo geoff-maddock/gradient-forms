@@ -317,7 +317,7 @@ section('transparency');
   ok(single.every(id => R.SCENES[id].kind === '3d'), 'only 3D scenes take the one-pass path');
   ok(!c.T('petalVortex') && !c.T('wordWarp'), 'scenes with their own background keep the two-pass matte');
   ok(single.length >= 14, `most 3D scenes get one pass (${single.length})`);
-  for (const id of single) ok(!/background\(|SCENE_BG/.test(R.SCENES[id].glsl), `${id}: no scene code reads the background`);
+  for (const id of single) ok(/SCENE_BG_COVER/.test(R.SCENES[id].glsl) ? /gBgCover = /.test(R.SCENES[id].glsl) : !/background\(|SCENE_BG/.test(R.SCENES[id].glsl), `${id}: no scene code reads the background, or it says how much it hides`);
   ok(/uSingleTr/.test(script) && /cover = 1\./.test(script), 'MAIN3D tracks surface coverage for the one-pass matte');
 }
 
@@ -7189,6 +7189,22 @@ section('painted rituals');
     }
   }
   for(const w of ['aBass','aMid','aTreble','aOnset']) ok(waves.has(w),'choir routes '+w);
+}
+
+section('mech yard scenes');
+{
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []), yard = G.find(g => g.name === 'Mech yard');
+  ok(yard && yard.items.length === 6, 'six mech scenes in their own group');
+  const bots = l => l.vis === 'mechkit' || l.vis === 'mecha';
+  for (const i of yard ? yard.items : []) {
+    const s = defs[i], b = s.layers.filter(bots), others = s.layers.filter(l => !bots(l));
+    ok(b.length >= 2 && others.length >= 2, `${s.name}: several robots with other looks round them`);
+    ok(b.length <= 4, `${s.name}: no more than four raymarched robots at once`);
+    ok(!bots(s.layers[0]) && b.every(l => l.blend === 0 && !l.key && (l.mask === 5 || l.bg.mode === 2)), `${s.name}: robots are solid, cut out or held to a panel`);
+    ok(new Set(b.map(l => l.label)).size === b.length && s.layers.every(l => l.label), `${s.name}: every layer is named`);
+  }
+  ok(yard && ['Red sun duel', 'Squad cards', 'Neon patrol'].every(n => new Set(defs.find(d => d.name === n).layers.filter(bots).map(l => l.vis)).size === 2), 'three scenes mix Mech kit with Mecha');
+  ok(/SCENE_BG_COVER/.test(R.SCENES.mechkit.glsl) && /cover = gBgCover;/.test(script) && /gBgCover = u_shadow/.test(R.SCENES.mechkit.glsl), 'a transparent Mech kit layer keeps its shadow in one pass');
 }
 
 section('motion graphics');

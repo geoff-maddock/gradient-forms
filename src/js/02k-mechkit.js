@@ -30,6 +30,8 @@ SCENES.mechkit = {
   glsl: `
 #define CUSTOM_SHADE
 #define SCENE_BG
+#define SCENE_BG_COVER
+float gBgCover = 0.;                                                                                       // set by the ground shadow, so a transparent layer needs one pass
 #define MK_GROUND -1.15
 // the nearest part: distance, id, and (for drawing on its faces) its own coordinates, half size and seed
 vec3 mR, mP, mB, mHP, mHB; float mS, mHS, mKit;
@@ -381,7 +383,8 @@ vec3 sceneBackground(vec2 uv, vec3 rd){
     if(s < .02 || t > 2.8) break;
     t += clamp(d*.9, .025, .6);
   }
-  return c*(1. - u_shadow*.55*(1. - smoothstep(.1, .6, s))*smoothstep(2.6, 1.8, length(g.xz)));
+  gBgCover = u_shadow*.55*(1. - smoothstep(.1, .6, s))*smoothstep(2.6, 1.8, length(g.xz));
+  return c*(1. - gBgCover);
 }
 float digit(int n, vec2 c){                                                                                // a 3 x 5 numeral, c in 0..1
   const int F[10] = int[10](31599, 11415, 29671, 29647, 23497, 31183, 31215, 29257, 31727, 31695);

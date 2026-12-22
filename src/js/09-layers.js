@@ -689,6 +689,7 @@ const SCENE_DEFS = [
     {vis:'drownedKeep',label:'Distant keep',preset:1,...BOTTOM,scale:1.26,cameraDepth:.8,g:{grain:0},p:{gate:.08,shore:-.32,height:.52,flock:13,water:1}},
     {vis:'charnelBank',label:'Near shore',preset:1,...BOTTOM,scale:1.5,cameraDepth:1.65,g:{grain:0},p:{gap:.31,travel:.04,floorY:-1.14,rise:1.72}},
     {vis:'registration',label:'Viewfinder',...BOTTOM,cameraFixed:true,g:{grain:0},bg:{mode:2},p:{rail:0,target:.042,trace:0,ticks:32,swatches:0},pal:['#ffe8a4','#ffc788']}]},
+  ...mechScenes(),
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -699,6 +700,7 @@ function sceneList(){ return SCENE_DEFS.concat(USER_SCN.map(u=>Object.assign({},
    scene keeps its group; the order of the groups is kept in this browser); starters you star show in
    Favourites at the top. groupScenes and moveUserScene are pure, so the tests can run them. */
 const STARTER_GROUPS = [
+  ['Mech yard', ['Dust convoy', 'Red sun duel', 'Turnaround sheet', 'Kit box art', 'Squad cards', 'Neon patrol']],
   ['Type', ['Neon over vortex', 'Type window', 'Synth sphere', 'Rave stack', 'Glitch fringe']],
   ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
     'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],

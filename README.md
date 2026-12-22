@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 109 visualizers, 19 layer effects and 146 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 109 visualizers, 19 layer effects and 152 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -93,6 +93,8 @@ Open **Overview** on the site to see this grid live. Click any tile to open it, 
 Search **Dark revelations** in Browse for three looping transformations. In **Layers → Character builder**, choose a hooded figure and set **Transform** to **Awaken**, **Unmask** or **Manual**. Try **Over the top** for a full crown and blazing eyes.
 
 ## Hooded coven
+
+Search **Mech yard** in Browse for six scenes that put several robots in one picture: a painted convoy, a duel, a drafting sheet, a kit box, four cards and a neon street. Every robot is its own layer, so select one in **Layers** to swap its parts, change its **Kit number** or move it. Several raymarched robots at once are heavy; lower the preview resolution if playback stutters.
 
 Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).
 
