@@ -1232,8 +1232,9 @@ function scenesInUse(){
   return [...new Set(vis.flatMap(l=>[l,matteSource(l,LAYERS),matteSource(l,LAYERS,'displace')].filter(Boolean).map(x=>x.st.scene)))];
 }
 let TL_BLANK = false;   // a gap in the playing timeline (14d-timeline.js): draw() shows black
-let TL_OVER = [];       // clips on the timeline's blended lanes, bottom to top: {look: {layers, active, s}, ph, blend, op}
-const tlOverScenes = () => [].concat(...TL_OVER.map(o => o.look.layers.filter(l => l.on || l.matteId).map(l => l.st.scene)));
+let TL_FADE = 1;        // how far the timeline's base clip has faded in (1: fully; 0: black)
+let TL_OVER = [];       // clips on the timeline's blended lanes, bottom to top: {look: {layers, active, s}, ph, blend, op}, and in a transition from: {look, ph, op}, kind, k
+const tlOverScenes = () => [].concat(...TL_OVER.flatMap(o => o.from ? [o.from, o] : [o]).map(o => o.look.layers.filter(l => l.on || l.matteId).map(l => l.st.scene)));
 function draw(ph, now){
   if(!scenesReady(scenesInUse().concat(xfScenes(), tlOverScenes()))) return;   // keep the last picture until every shader is compiled
   const finish = (!TL_BLANK || TL_OVER.length) && !VIEW && (GRADE.black || GRADE.shoulder || GRADE.dither);
@@ -1245,8 +1246,7 @@ function draw(ph, now){
   try{
     if(!TL_OVER.length || !drawTlOver(ph, now)){
       if(TL_BLANK){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
-      if(xfade) drawXfade(ph, now);   // a transition between two looks
-      else drawStack(ph, now);
+      drawTlBase(ph, now);
     }
   }finally{
     if(finish){ OUT_FB = target; gl.bindFramebuffer(gl.FRAMEBUFFER,target); }
@@ -1254,26 +1254,47 @@ function draw(ph, now){
   if(finish) drawGrade();
   drawFlyerOverlay(ph);   // the show's type on top (12c-flyer-overlay.js)
 }
+// the timeline's base, dimmed towards black while its clip fades in or out (TL_FADE)
+const tlDimFB = [];
+function drawTlBase(ph, now){
+  const out = OUT_FB;
+  if(TL_FADE < 1) ensureFBSet(tlDimFB, 1, canvas.width, canvas.height);
+  const dim = TL_FADE < 1 ? tlDimFB[0] : null;
+  if(dim) OUT_FB = dim.fb;
+  try{
+    if(xfade) drawXfade(ph, now);   // a transition between two looks
+    else drawStack(ph, now);
+  } finally { OUT_FB = out; }
+  if(dim) xfMix(dim.tex, dim.tex, out, 'dip', (1 - TL_FADE)/2);   // a dip on its way out: the picture, darker
+}
 // the timeline's blended lanes: the picture under them goes into a buffer, then each lane's clip is laid over it
-// with the lane's blend mode, its bottom layer taking the blend and every layer the clip's opacity
-const tlFBs = [];
+// with the lane's blend mode, its bottom layer taking the blend. A lane in a transition is drawn twice, once with
+// the clip going out laid over the picture below and once with the one coming in, and the transition blends the two:
+// so every kind works there, and the lanes below never show through half way. A clip fading in or out blends the
+// picture without it into the picture with it
+const tlFBs = [], tlMixFBs = [];
 function drawTlOver(ph, now){
   const w = canvas.width, h = canvas.height, out = OUT_FB;
   ensureFBSet(tlFBs, 2, w, h);
   if(!tlFBs[0] || !tlFBs[1]) return false;
+  if(TL_OVER.some(o => o.from || o.op < 1)) ensureFBSet(tlMixFBs, 2, w, h);
   try{
     OUT_FB = tlFBs[0].fb;
     if(TL_BLANK){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
-    else if(xfade) drawXfade(ph, now);
-    else drawStack(ph, now);
+    else drawTlBase(ph, now);
     let base = tlFBs[0];
     TL_OVER.forEach((o, i)=>{
-      const dst = i === TL_OVER.length - 1 ? null : tlFBs[(i + 1) % 2];
-      OUT_FB = dst ? dst.fb : out;
-      const keep = {L: LAYERS, A: ACTIVE, S};
-      LAYERS = o.look.layers; ACTIVE = o.look.active; S = o.look.s;
-      try{ drawStack(o.ph, now, {fb: base.fb, tex: base.tex, blend: o.blend, op: o.op}); }
-      finally{ LAYERS = keep.L; ACTIVE = keep.A; S = keep.S; }
+      const dst = i === TL_OVER.length - 1 ? null : tlFBs[(i + 1) % 2], to = dst ? dst.fb : out;
+      const lay = (c, fb, op) => {
+        const keep = {L: LAYERS, A: ACTIVE, S};
+        OUT_FB = fb; LAYERS = c.look.layers; ACTIVE = c.look.active; S = c.look.s;
+        try{ drawStack(c.ph, now, {fb: base.fb, tex: base.tex, blend: o.blend, op}); }
+        finally{ LAYERS = keep.L; ACTIVE = keep.A; S = keep.S; }
+      };
+      const [m0, m1] = tlMixFBs;
+      if(o.from && m0 && m1){ lay(o.from, m0.fb, o.from.op); lay(o, m1.fb, o.op); xfMix(m0.tex, m1.tex, to, o.kind, o.k); }
+      else if(o.op < 1 && m1){ lay(o, m1.fb, 1); xfMix(base.tex, m1.tex, to, 'fade', o.op); }
+      else lay(o, to, o.op);
       base = dst;
     });
   } finally { OUT_FB = out; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
@@ -1441,7 +1462,7 @@ function layerAddSearch(box, ul, onPick = (vis, preset) => addLayer(vis, preset)
   box.onkeydown = e => {
     if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); if(ul.hidden) render(); else if(hits.length){ hi = (hi + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; mark(); } }
     else if(e.key === 'Enter'){ e.preventDefault(); const h = hits[hi]; if(!ul.hidden && h) onPick(h.vis, h.preset); }
-    else if(e.key === 'Escape'){ e.preventDefault(); if(box.value){ box.value = ''; render(); } else { show(false); box.blur(); } }
+    else if(e.key === 'Escape'){ e.preventDefault(); if(box.value){ e.stopPropagation(); box.value = ''; render(); } else { show(false); box.blur(); } }
   };
 }
 /* panel section */
