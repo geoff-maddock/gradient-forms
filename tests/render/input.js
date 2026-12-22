@@ -72,7 +72,8 @@ const CHECKS = {
     for(let i = 0; i < 2; i++){
       const [pop] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { document.querySelector('.ptabs [data-tab=live]').click(); document.getElementById('outBtn').click(); })]);
       await page.evaluate(() => { setLayers([layerFromDef({vis: 'truchet', preset: 0, blend: 0, key: 0})], 0); requestDraw(); });
-      await page.waitForFunction(() => { if(!outCtx) return false; const c = outCtx.canvas; if(!c.width) return false; const d = outCtx.getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for(let i = 0; i < d.length; i += 404){ lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo > 40; }, null, {timeout: 15000});
+      // long, because in the software renderer a list thumbnail of a heavy 3D form can hold the page up for 20 s
+      await page.waitForFunction(() => { if(!outCtx) return false; const c = outCtx.canvas; if(!c.width) return false; const d = outCtx.getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for(let i = 0; i < d.length; i += 404){ lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo > 40; }, null, {timeout: 90000});
       if(i) await page.evaluate(() => closeOutput()); else await pop.close();   // closed by its own button, then from the page
       await page.waitForFunction(() => { mirrorOut(); return outWin === null; });
     }
