@@ -151,7 +151,24 @@ const palJS = t => palSample(effectivePal(S), S.g.stopSoft, t);   // the current
 const UPAL_KEY = 'gradientForms.userPals.v1', UPAL_MAX = 24;
 let USER_PALS = [];
 try{ USER_PALS = JSON.parse(localStorage.getItem(UPAL_KEY) || '[]') || []; if(!Array.isArray(USER_PALS)) USER_PALS = []; }catch(e){ USER_PALS = []; }
-USER_PALS = USER_PALS.filter(u => u && Array.isArray(u.stops) && u.stops.length >= 2 && u.stops.every(s => /^#[0-9a-f]{6}$/i.test(s)));
+// a stored gradient made safe, or null: 2 to 8 six-digit hex colours. Only the colours are kept, evenly spaced
+const cleanPal = u => u && Array.isArray(u.stops) && u.stops.length >= 2 && u.stops.length <= 8 && u.stops.every(s => typeof s === 'string' && /^#[0-9a-f]{6}$/i.test(s))
+  ? {n: (typeof u.n === 'string' && u.n.trim() || 'Saved').slice(0, 60), stops: u.stops.slice()} : null;
+USER_PALS = USER_PALS.map(cleanPal).filter(Boolean);
+// add gradients from a file: the same colours are skipped, a name already used gets " (2)", and none of yours are replaced
+function mergePals(list){
+  let added = 0, full = 0;
+  for(const raw of (Array.isArray(list) ? list : [])){
+    const u = cleanPal(raw); if(!u || USER_PALS.some(x => stopsKey(x.stops) === stopsKey(u.stops))) continue;
+    if(USER_PALS.length >= UPAL_MAX){ full++; continue; }
+    const base = u.n; for(let k = 2; USER_PALS.some(x => x.n === u.n); k++) u.n = `${base} (${k})`;
+    USER_PALS.push(u); added++;
+  }
+  return {added, full};
+}
+// what a merge did, for the message after opening a file ('' when there is nothing to say)
+const palsNote = r => (r.added ? ` Added ${r.added} saved gradient${r.added === 1 ? '' : 's'}.` : '') +
+  (r.full ? ` ${r.full} gradient${r.full === 1 ? '' : 's'} didn't fit: you can keep ${UPAL_MAX}.` : '');
 function saveUserPals(){ try{ localStorage.setItem(UPAL_KEY, JSON.stringify(USER_PALS)); return true; }catch(e){ return false; } }
 const stopsKey = stops => stops.map(s => String(s).toLowerCase()).join();
 const gradCss = stops => `linear-gradient(90deg, ${stops.concat(stops[0]).join(', ')})`;   // cyclic: it ends where it starts
@@ -420,10 +437,10 @@ function buildLibrarySection(){
   const nP = Object.values(USER).reduce((a, l)=>a + (l ? l.length : 0), 0), nM = Object.values(USER_MO).reduce((a, l)=>a + (l ? l.length : 0), 0);
   sec.innerHTML = `<div class="btns"><button id="libSave">Save library file</button><button id="libLoad">Load file…</button><button id="libPasteTog">Paste…</button><input type="file" id="libFile" accept=".json,application/json" hidden></div>
     <div id="libPaste" hidden><textarea id="libText" rows="4" spellcheck="false" placeholder="Paste a library file's contents, or a look from Copy JSON" aria-label="Library or look JSON"></textarea><div class="btns"><button id="libOpen" class="primary">Open pasted JSON</button></div></div>
-    <div class="hint" id="libMsg">You have ${nP} saved preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${USER_SCN.length} scene${USER_SCN.length === 1 ? '' : 's'} and ${SEQ_LIB.length} sequence${SEQ_LIB.length === 1 ? '' : 's'}, kept only in this browser. Save them to a file to back them up or move them. <b>Load file…</b> (or drop a .json file anywhere on the page) adds a library to yours, skipping exact duplicates, or opens a look saved with <b>Copy JSON</b> or adds a sequence file. <b>Paste…</b> does the same with pasted text.</div>`;
+    <div class="hint" id="libMsg">You have ${nP} saved preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${USER_SCN.length} scene${USER_SCN.length === 1 ? '' : 's'}, ${SEQ_LIB.length} sequence${SEQ_LIB.length === 1 ? '' : 's'} and ${USER_PALS.length} gradient${USER_PALS.length === 1 ? '' : 's'}, kept only in this browser. Save them to a file to back them up or move them. <b>Load file…</b> (or drop a .json file anywhere on the page) adds a library to yours, skipping exact duplicates, or opens a look saved with <b>Copy JSON</b> or adds a sequence file. <b>Paste…</b> does the same with pasted text. Favourites, scene groups, saved characters, MIDI mappings and settings aren't in the file.</div>`;
   const msg = t=>{ const m = sec.querySelector('#libMsg'); if(m) m.textContent = t; };
   sec.querySelector('#libSave').onclick = async ()=>{
-    const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN, sequences:SEQ_LIB};
+    const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN, sequences:SEQ_LIB, gradients:USER_PALS};
     const res = await saveFile('gradient-forms-library.json', new Blob([JSON.stringify(lib, null, 1)], {type:'application/json'}));
     msg(res === 'saved' ? 'Saved gradient-forms-library.json.' : res === 'declined' ? 'Save cancelled.' : 'The library file could not be saved.');
   };
@@ -467,9 +484,10 @@ function openLibraryText(text){
     for(const [scn, list] of Object.entries(o.motions || {})) if(SCENES[scn]) nM += addAll(USER_MO[scn] || (USER_MO[scn] = []), list, e=>isEntry(e) && Array.isArray(e.mods));
     nS = addAll(USER_SCN, o.scenes, e=>isEntry(e) && Array.isArray(e.layers) && e.layers.some(l=>l && l.st && SCENES[l.st.scene]));
     const nQ = seqLibMerge(o.sequences).added;
-    const stored = saveUser() & saveUserMo() & saveUserScn() & saveSeqLib();
+    const pals = mergePals(o.gradients);
+    const stored = saveUserPals() & saveUser() & saveUserMo() & saveUserScn() & saveSeqLib();
     buildPresetList(); buildPanel();
-    return `Added ${nP} preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${nS} scene${nS === 1 ? '' : 's'} and ${nQ} sequence${nQ === 1 ? '' : 's'}.` + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
+    return `Added ${nP} preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${nS} scene${nS === 1 ? '' : 's'} and ${nQ} sequence${nQ === 1 ? '' : 's'}.` + palsNote(pals) + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
   }
   if(o.kind === 'sequence'){ const t = seqImport(o); buildPanel(); return t; }
   if(o.v === 2 && Array.isArray(o.layers)){
