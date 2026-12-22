@@ -704,7 +704,7 @@ function sceneList(){ return SCENE_DEFS.concat(USER_SCN.map(u=>Object.assign({},
 const STARTER_GROUPS = [
   ['Shell collection', ['Specimen plate', 'Night tide pool', 'Cutaway spiral']],
   ['Mech yard', ['Dust convoy', 'Red sun duel', 'Turnaround sheet', 'Kit box art', 'Squad cards', 'Neon patrol']],
-  ['Guardians', ['Lamp warden', 'Mirror temple', 'Signal loss', 'Idol poster', 'Three wardens']],
+  ['Guardians', ['Lamp warden', 'Mirror temple', 'Signal loss', 'Idol poster', 'Three wardens', 'Changing of the guard', 'Inner sanctum']],
   ['Type', ['Neon over vortex', 'Type window', 'Synth sphere', 'Rave stack', 'Glitch fringe']],
   ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
     'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],

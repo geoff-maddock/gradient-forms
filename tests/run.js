@@ -5425,21 +5425,22 @@ section('guardian');
   ok(sc.kind === '3d' && sc.name === 'Guardian' && R.groupOf('guardian') === 'forms', 'a raymarched 3D form, listed with the 3D forms');
   for (const d of sc.params) ok(new RegExp('u_' + d[0] + '\\b').test(gc), `${d[0]} is used by the shader`);
   const opts = id => P(id)[1].split(':')[1].split('·').map(x => x.trim());
-  for (const [id, n] of [['eyes', 4], ['muzzle', 5], ['muzzleB', 5], ['crown', 4], ['crownB', 4], ['pattern', 4]]) ok(opts(id).length === n && P(id)[3] - P(id)[2] === n - 1 && P(id)[6] === 'int', `${id}: ${n} named choices`);
+  for (const [id, n] of [['eyes', 4], ['eyesB', 4], ['change', 4], ['muzzle', 5], ['muzzleB', 5], ['crown', 4], ['crownB', 4], ['pattern', 4]]) ok(opts(id).length === n && P(id)[3] - P(id)[2] === n - 1 && P(id)[6] === 'int', `${id}: ${n} named choices`);
   ok(opts('muzzle').join() === opts('muzzleB').join() && opts('crown').join() === opts('crownB').join(), 'face B picks from the same parts as face A');
   // seamless: every clock is a whole number of turns or beats a loop
-  const clocks = gc.match(/\bT\*.{0,40}/g) || [];
-  ok(clocks.length === 6 && clocks.length === (gc.match(/\bT\b/g) || []).length && clocks.every(c => /^T\*(max\(1\., )?floor\(u_(lookCycles|swayCycles|breathCycles|morphCycles) \+ \.5\)/.test(c)), 'morph, breath, gaze and sway run in whole cycles per loop');
-  ok((gc.match(/uPhase\*[^;,]*/g) || []).every(c => /^uPhase\*(uPalCycles|floor\(u_(blinks|beats) \+ \.5\))/.test(c)), 'blinks and bites land on whole beats');
+  const clocks = gc.match(/\bT\b.{0,40}/g) || [];
+  ok(clocks.length >= 7 && clocks.every(c => /^T(\*(max\(1\., )?floor\(u_(lookCycles|swayCycles|breathCycles|twistCycles) \+ \.5\)|\*o\)|\*2\.;|\)\*g\.xy)/.test(c)), 'twist, breath, gaze and sway run in whole cycles per loop');
+  ok((gc.match(/uPhase\*[^;,]*/g) || []).every(c => /^uPhase\*(uPalCycles|ch\)|floor\(u_(blinks|beats) \+ \.5\))/.test(c)) && /ch = floor\(u_changes \+ \.5\)/.test(g) && /o = floor\(u_opens \+ \.5\)/.test(g), 'changes, openings, blinks and bites come a whole number of times a loop');
   ok(/if\(u_blinks > \.5\)/.test(g), 'no blinks at 0 blinks a loop');
   ok(!/SCENE_BG|background\(/.test(g), 'a transparent face needs one pass');
   ok(!sc.custom && gc.includes('uLight') && gc.includes('uSpec') && gc.includes('uPalCycles'), 'light, highlight and palette cycling work');
   const B = R.BANKS.guardian;
   ok(B.map(p => p.name).join() === 'Sentinel,Frog king,One eye,Night tusker,Bubblegum idol,Many faces', 'six faces');
   ok(new Set(B.map(p => p.p.muzzle)).size >= 4 && new Set(B.map(p => p.p.eyes)).size === 3, 'the faces show most mouths, and one, two and three eyes');
-  ok(B.filter(p => p.p.morph > 0).map(p => p.name).join() === 'Many faces', 'one of them changes face');
+  ok(B.filter(p => p.p.changes > 0).map(p => p.p.change).join() === '2,3' && B.some(p => p.p.open > 0) && B.some(p => p.p.twist) && B.some(p => p.p.squash > 0), 'between them the presets show the transforms');
+  ok(['Transform'].every(x => ['change', 'faces', 'open', 'twist'].every(id => sc.groups[id] === x)) && /'Transform', 'Animation'/.test(script), 'the transforms have a panel group of their own');
   const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Guardians');
-  ok(G && G.items.length === 5 && G.items.every(i => defs[i].layers.some(l => l.vis === 'guardian') && defs[i].layers.every(l => l.label)), 'five scenes built round it, every layer named');
+  ok(G && G.items.length === 7 && G.items.every(i => defs[i].layers.some(l => l.vis === 'guardian') && defs[i].layers.every(l => l.label)), 'seven scenes built round it, every layer named');
 }
 
 /* Mech kit: robots put together from swappable parts */

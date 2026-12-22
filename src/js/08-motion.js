@@ -146,9 +146,9 @@ const MOTION_DEFS = {
     'Awake | p.lids sin 1 .25; p.pupil sin 2 .2',
     'Change face | p.morph sin 1 .9',
     'Roar | p.jaw kick 4 .5; m.zoom kick 4 .04',
-    'Temper | p.mood sin 1 .7; p.brow sin 2 .3',
+    'Wring | p.twist sin 1 .8; p.squash sin 2 .3',
+    'Peel open | p.open sin 1 .7; p.eyeGlow sin 1 .4',
     'Mane | p.bladeLen sin 2 .3; p.ruffle sin 1 .4',
-    'Headlights | p.eyeGlow kick 4 .8; m.bright kick 4 .1',
   ],
   mechkit:[
     'Heavy march | m.zoom kick 4 .03; p.lean sin 2 .06',
