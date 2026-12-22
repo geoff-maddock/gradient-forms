@@ -235,6 +235,8 @@ npm test         # build, then check data, motion sets, scenes and the GIF encod
 
 Open `dist/index.html` straight in a browser (no server needed). Web fonts may fall back offline.
 
+`npm run test:input` tries touch, modifier keys, image files, a stand-in microphone and MIDI controller, the output window and a browser with no video encoder. [Browser and hardware checks](docs/browser-checks.md) lists what has been tried and what still needs a real device. So far only Chromium has been checked.
+
 `npm run test:render` draws the page in headless Chrome with software WebGL2. It checks that every shader compiles and draws, that loops close, that the picture comes back after a lost graphics context, and that short exports have the right size and length. Add `-- --full` for every starter scene, or `-- --only=mechkit` for one thing. It needs Playwright, once: `npm install --prefix tests/render && npx --prefix tests/render playwright-core install chromium`. Pull requests run the quick set and the full set runs nightly (`.github/workflows/render.yml`). Pictures of failures go to `tests/render/out/`.
 
 The optional integration test `node tests/studio.cjs` runs after the build with jsdom installed. It simulates the DOM and graphics calls, exercises project import, timeline export and cancellation, and does not validate actual pixels or codec output. The regular test suite has no external dependencies. See [the review](docs/visualizer-review.md) for the original roadmap and hardware verification scenarios.
