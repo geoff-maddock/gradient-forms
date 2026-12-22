@@ -1,4 +1,5 @@
-# Draws the page in headless Chrome with software WebGL2 (tests/render/). It never blocks a deploy.
+# Draws the page in headless Chrome with software WebGL2 (tests/render/). It never blocks a deploy;
+# pages.yml draws every visualizer itself before it deploys.
 #
 # Pull requests run the quick set. Every night, and from the Run workflow button, the full set runs in four parts.
 name: Render tests

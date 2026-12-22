@@ -223,7 +223,7 @@ Reduce flashes mutes the Strobe scene and brightness modulation in preview only.
 
 ## The live site
 
-The live site is GitHub Pages, deployed by `.github/workflows/pages.yml`. Every push to `main` runs `npm test` and, if it passes, publishes the fresh `dist/index.html`. Pull requests run the same build and tests but don't deploy. The site has no show pack (`show-pack.json` stays out of the repo), so flyers there start without default pictures. Files in `site/` (the link-preview image and the README pictures) are copied beside the page when it deploys.
+The live site is GitHub Pages, deployed by `.github/workflows/pages.yml`. Every push to `main` runs `npm test` and draws every visualizer in headless Chrome (`npm run test:render -- --only=draws`). If both pass, it publishes the fresh `dist/index.html`. Pull requests run the same build and tests but don't deploy. The site has no show pack (`show-pack.json` stays out of the repo), so flyers there start without default pictures. Files in `site/` (the link-preview image and the README pictures) are copied beside the page when it deploys.
 
 ## Flyers
 

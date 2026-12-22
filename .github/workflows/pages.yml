@@ -1,8 +1,9 @@
 # Builds Gradient Forms and serves it on GitHub Pages:
 # https://geoff-maddock.github.io/gradient-forms/
 #
-# Every push to main runs the tests and, if they pass, deploys dist/index.html.
-# Pull requests run the same build and tests but never deploy.
+# Every push to main runs the tests and draws every visualizer in headless Chrome; if both pass, it
+# deploys dist/index.html. Pull requests run the same build and tests but never deploy, and draw the
+# visualizers in render.yml.
 name: Pages
 
 on:
@@ -37,9 +38,25 @@ jobs:
         with:
           path: dist
 
+  # A shader that doesn't compile, or draws one flat colour, stops the deploy (tests/render/).
+  visualizers:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tests/render
+      - run: npx --prefix tests/render playwright-core install --with-deps chromium
+      - run: npm run test:render -- --only=draws
+
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, visualizers]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
