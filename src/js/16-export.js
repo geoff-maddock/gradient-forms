@@ -35,7 +35,7 @@ function loadScript(src){
   return scriptLoads[src];
 }
 const hasWebCodecs = typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
-const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global', aa:1, blur:0, seq:false };   // anti-aliasing / motion blur are opt-in: each multiplies render time
+const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global', aa:1, blur:0, seq:false, sound:true, soundEnd:'repeat' };   // anti-aliasing / motion blur are opt-in: each multiplies render time
 const expEl = document.getElementById('exp');
 const yieldUI = ()=>new Promise(r=>setTimeout(r, 0));
 const even = v => Math.max(2, Math.round(v/2)*2);
@@ -78,8 +78,9 @@ function buildExportDialog(){
       ${SEQ.steps.length ? `<option value="sequence" ${plan.sequence?'selected':''}>Sequence · ${SEQ.steps.length} steps</option>` : ''}
       ${TL.clips.length ? `<option value="timeline" ${plan.timeline?'selected':''}>Timeline · ${TL.clips.length} clips</option>` : ''}
     </select></div>
-    ${AUDIO.file ? `<label><input type="checkbox" id="bake" ${EXP.bake?'checked':''}> Bake file motion from 0 s (bands and onset only)</label>` : ''}
-    <div class="hint">Live input and sound are excluded. ${SETTINGS.reduceFlash?'Preview flash reduction is off in exports.':''} ${flyerActive()?'Offline fonts may use fallback type.':''}</div>
+    ${AUDIO.file ? `<div><label><input type="checkbox" id="bake" ${EXP.bake?'checked':''}> Bake file motion from 0 s (bands and onset only)</label></div>` : ''}
+    ${AUDIO.file && SOUND_CODECS[EXP.format] ? `<div><label><input type="checkbox" id="eSound" ${EXP.sound?'checked':''}> Include soundtrack from 0 s</label></div>${plan.seconds > AUDIO.el?.duration + .05 ? `<div class="erow"><label for="eSoundEnd">When the track ends</label><select id="eSoundEnd"><option value="repeat">Repeat it</option><option value="silence" ${EXP.soundEnd==='silence'?'selected':''}>Leave silence</option></select></div>` : ''}<div class="hint warn" id="eSoundNote" hidden></div>` : ''}
+    <div class="hint">${!SOUND_CODECS[EXP.format] ? 'Live input and sound are excluded.' : AUDIO.file ? 'Live input is excluded.' : 'Live input is excluded. For sound, load an audio file under Motion first.'} ${SETTINGS.reduceFlash?'Preview flash reduction is off in exports.':''} ${flyerActive()?'Offline fonts may use fallback type.':''}</div>
     <div class="erow"><label for="eSize">Size</label><select id="eSize">${sizeOpts}</select></div>
     <div class="erow"><label for="eFps">Frame rate</label><select id="eFps">${fpsList.map(f=>`<option ${f===plan.fps?'selected':''}>${f}</option>`).join('')}</select></div>
     <div class="erow"><label for="eAA">Anti-aliasing</label><select id="eAA">${AA_CHOICES.map(([v, t])=>`<option value="${v}" ${v===EXP.aa?'selected':''}>${t}</option>`).join('')}</select></div>
@@ -104,6 +105,12 @@ function buildExportDialog(){
   const q = s=>expEl.querySelector(s);
   expEl.querySelectorAll('#fmtSeg button').forEach(b=>{ b.classList.toggle('on', b.dataset.f===EXP.format); b.onclick=()=>{ if(exportJob) return; EXP.format=b.dataset.f; buildExportDialog(); }; });
   if(q('#bake')) q('#bake').onchange=e=>EXP.bake=e.target.checked;
+  if(q('#eSound')){
+    const note = q('#eSoundNote'), show = async ()=>{ const text = EXP.sound ? await soundNote(EXP.format) : ''; note.textContent = EXP.sound ? text : ''; note.hidden = !note.textContent; };
+    q('#eSound').onchange = e=>{ EXP.sound = e.target.checked; show(); };
+    show();
+    if(q('#eSoundEnd')) q('#eSoundEnd').onchange = e=>{ EXP.soundEnd = e.target.value; };
+  }
   q('#eSize').onchange = e=>{ if(gif) EXP.gifLong=+e.target.value; else EXP.long=+e.target.value; buildExportDialog(); };
   q('#eFps').onchange = e=>{ if(gif) EXP.gifFps=+e.target.value; else EXP.fps=+e.target.value; buildExportDialog(); };
   if(q('#eSeq')) q('#eSeq').onchange = e=>{ EXP.seq = e.target.value === 'sequence'; EXP.timeline = e.target.value === 'timeline'; buildExportDialog(); };
@@ -197,10 +204,15 @@ async function startExport(){
       const missing = ['art', ...Array.from({length:4},(_,i)=>['photo'+i,'logo'+i]).flat()].filter(k=>flyerImageUrl(k) && !flyerImg(flyerImageUrl(k)));
       if(missing.length) throw new Error('Missing flyer images · '+missing.join(', '));
     }
-    if(EXP.bake && AUDIO.file){
-      setProgress(0,'Analysing audio file…');
-      const buffer=await AUDIO.ctx.decodeAudioData(await AUDIO.file.arrayBuffer());
-      plan.envelopes=await bakeBands(buffer);
+    const withSound = soundWanted(fmt);
+    if(withSound && hasWebCodecs && !(plan.soundCodec = await soundCodec(fmt))) throw new Error(await soundNote(fmt));
+    if(withSound || (EXP.bake && AUDIO.file)){
+      setProgress(0,'Reading audio file…');
+      const track = await decodeTrack(AUDIO.file), once = withSound && EXP.soundEnd === 'silence' && plan.seconds > track.duration;
+      if(exportJob.cancel) throw new Error('Cancelled');
+      if(EXP.bake){ setProgress(0,'Analysing audio file…'); plan.envelopes = await bakeBands(track); if(once) plan.envelopes = silenceAfter(plan.envelopes, plan.seconds); }
+      if(exportJob.cancel) throw new Error('Cancelled');
+      if(withSound) plan.sound = await renderSound(track, plan.seconds, !once);
       if(exportJob.cancel) throw new Error('Cancelled');
     }
     canvas.width = plan.w; canvas.height = plan.h;
@@ -262,12 +274,14 @@ async function encodeVideo(plan, fmt){
   const target = new lib.ArrayBufferTarget();
   const video = fmt==='mp4' ? {codec:'avc', width:w, height:h, frameRate:fps}
                             : {codec: config.codec==='vp8' ? 'V_VP8' : 'V_VP9', width:w, height:h, frameRate:fps};
-  const muxer = new lib.Muxer(fmt==='mp4' ? {target, video, fastStart:'in-memory', firstTimestampBehavior:'offset'}
-                                          : {target, video, firstTimestampBehavior:'offset'});
-  let encErr = null;
+  const audio = plan.sound ? {audio: {codec:plan.soundCodec.mux, numberOfChannels:2, sampleRate:SOUND_RATE}} : {};
+  const muxer = new lib.Muxer(fmt==='mp4' ? {target, video, ...audio, fastStart:'in-memory', firstTimestampBehavior:'offset'}
+                                          : {target, video, ...audio, firstTimestampBehavior:'offset'});
+  let encErr = null, snd = null;
   const enc = new VideoEncoder({ output:(chunk, meta)=>muxer.addVideoChunk(chunk, meta), error:e=>{ encErr = e; } });
   try{
     enc.configure(config);
+    if(plan.sound) snd = soundEncoder(plan.sound, plan.soundCodec.config, (chunk, meta)=>muxer.addAudioChunk(chunk, meta));
     const dur = 1e6/fps, gop = Math.max(1, Math.round(fps*2)), t0 = performance.now();
     await warmFeedback(plan);
     for(let i=0;i<total;i++){
@@ -276,13 +290,15 @@ async function encodeVideo(plan, fmt){
       renderFrame(plan.phaseAt(i), i/fps, plan);
       const vf = new VideoFrame(canvas, {timestamp: Math.round(i*dur), duration: Math.round(dur), alpha:'discard'});
       try{ enc.encode(vf, {keyFrame: i % gop === 0}); }finally{ vf.close(); }
+      if(snd) snd.feed((i + 1)/fps);
       while(enc.encodeQueueSize > 6 && !encErr && !exportJob.cancel) await new Promise(r=>setTimeout(r, 4));
       if(i % 3 === 0){ setProgress(i/total, `Rendering frame ${i+1} of ${total}${timeLeft(t0, i, total)}`); await yieldUI(); }
     }
     setProgress(1, 'Finishing…');
     await enc.flush();
     if(encErr) throw encErr;
-  }finally{ if(enc.state !== 'closed') enc.close(); }
+    if(snd) await snd.finish();
+  }finally{ if(enc.state !== 'closed') enc.close(); if(snd) snd.close(); }
   muxer.finalize();
   return new Blob([target.buffer], {type: fmt==='mp4' ? 'video/mp4' : 'video/webm'});
 }
@@ -345,23 +361,31 @@ async function encodePngSequence(plan){
   return zip.end();
 }
 
-// fallback for browsers without WebCodecs: real-time MediaRecorder, paced at the target frame rate
+// fallback for browsers without WebCodecs: real-time MediaRecorder, paced at the target frame rate,
+// or by the audio clock when there is a soundtrack (late frames are dropped, so the sound stays in step)
 async function recordRealtime(plan){
   await warmFeedback(plan);
+  if(plan.sound) await AUDIO.ctx.resume();
   if(exportJob.cancel) return null;
   return new Promise((resolve, reject)=>{
     if(!canvas.captureStream || !window.MediaRecorder) return reject(new Error('this browser cannot record video.'));
     const {fps, perLoop, total} = plan;
     const stream = canvas.captureStream(0), track = stream.getVideoTracks()[0];
-    const mime = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+    let src = null, clock = 0;
+    if(plan.sound){
+      const out = AUDIO.ctx.createMediaStreamDestination();
+      src = AUDIO.ctx.createBufferSource(); src.buffer = plan.sound; src.connect(out);
+      stream.addTrack(out.stream.getAudioTracks()[0]);
+    }
+    const mime = [...(src ? ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus'] : []), 'video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
     let mr;
     try{ mr = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond: EXP.mbps*1e6}); }
     catch(e){ stream.getTracks().forEach(t=>t.stop()); reject(e); return; }
     const chunks = []; mr.ondataavailable = e=>e.data.size && chunks.push(e.data);
-    const release = ()=>stream.getTracks().forEach(t=>t.stop());
+    const release = ()=>{ stream.getTracks().forEach(t=>t.stop()); if(src) src.disconnect(); };
     mr.onerror = e=>{ release(); reject(e.error); };
     mr.onstop = ()=>{ release(); resolve(exportJob && exportJob.cancel ? null : new Blob(chunks, {type:'video/webm'})); };
-    try{ mr.start(); }catch(e){ release(); reject(e); return; }
+    try{ mr.start(); if(src){ src.start(); clock = AUDIO.ctx.currentTime; } }catch(e){ release(); reject(e); return; }
     let i = 0;
     const step = ()=>{
       if(mr.state === 'inactive') return;
@@ -369,7 +393,11 @@ async function recordRealtime(plan){
       if(i >= total || !exportJob || exportJob.cancel){ mr.stop(); return; }
       renderFrame(plan.phaseAt(i), i/fps, plan); track.requestFrame && track.requestFrame();
       setProgress(i/total, `Recording frame ${i+1} of ${total} (real time)`);
-      i++; setTimeout(step, 1000/fps);
+      if(src){
+        const t = AUDIO.ctx.currentTime - clock;
+        i = Math.max(i + 1, Math.min(total, Math.floor(t*fps)));
+        setTimeout(step, Math.max(0, (i/fps - t)*1000));
+      } else { i++; setTimeout(step, 1000/fps); }
       }catch(e){ release(); reject(e); }
     };
     step();

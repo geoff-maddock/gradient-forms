@@ -106,7 +106,8 @@ const HOW_TO=[
   ['Make a layer react to music','audio file mic bass pulse beat sound',[
     'Select a layer and open Look → Motion. Choose Audio file or Microphone. For a microphone, allow access in the browser.',
     'Choose add a bass pulse to drive zoom and brightness, or pick an Audio wave on a transform. Adjust the amount while listening.',
-    'Stop releases the input. Save project keeps the motion settings but does not embed the audio file.'
+    'Stop releases the input. Save project keeps the motion settings but does not embed the audio file.',
+    'To export with the music, load an audio file and open Export…. MP4 and WebM include it from the beginning. Tick Bake file motion so the picture follows the same track.'
   ],'Motion',['Motion','Motion','#auStop']],
   ['Sequence looks or edit a timeline','clips tracks transitions lanes arrange',[
     'For a playlist, open Sequence and choose + Add current look. Load another look and repeat. Each step lasts its Loop seconds multiplied by its loop count.',

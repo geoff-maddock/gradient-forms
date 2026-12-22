@@ -93,7 +93,7 @@ function parseProject(o){
   const output = {};
   const options = {format:['mp4','webm','gif','png'], fps:[24,25,30,50,60], gifFps:[10,12,15,20,25,30],
     speed:[.5,.75,1,1.5,2,3,4,6], gifSpeed:[.5,.75,1,1.5,2,3,4,6], repeats:[1,2,3,4,6,8],
-    mbps:[4,8,16,24,40,60], dither:['ordered','diffuse','none'], palette:['global','local'],
+    mbps:[4,8,16,24,40,60], dither:['ordered','diffuse','none'], palette:['global','local'], sound:[true,false], soundEnd:['repeat','silence'],
     aa:AA_CHOICES.map(a=>a[0]), blur:BLUR_CHOICES.map(a=>a[0])};
   for(const [k,values] of Object.entries(options)) if(values.includes(o.output?.[k])) output[k]=o.output[k];
   for(const k of ['long','gifLong']) if(Number.isInteger(o.output?.[k]) && o.output[k]>=240 && o.output[k]<=3840) output[k]=o.output[k];
@@ -289,7 +289,7 @@ async function bakeBands(buffer){
   const rate=buffer.sampleRate, pole=f=>1-Math.exp(-2*Math.PI*f/rate);
   const low=pole(150), mid=pole(2000), high=pole(9000), dc=pole(20);
   let a=0,b=0,c=0,d=0,last=0,beat=0,hit=-20;
-  const frames=[], peaks=[.025,.025,.025,.025], env=[0,0,0,0];
+  const frames=Object.assign([],{seconds:buffer.length/rate}), peaks=[.025,.025,.025,.025], env=[0,0,0,0];
   for(let i=0;i<Math.ceil(buffer.length*100/rate);i++){
     const start=Math.floor(i*rate/100), end=Math.min(buffer.length,Math.floor((i+1)*rate/100));
     const sum=[0,0,0,0];

@@ -725,6 +725,48 @@ section('shortcuts');
   ok(/id="helpBtn"/.test(html) && !/<kbd>space<\/kbd> play\/pause/.test(html), 'the sidebar has a shortcuts button instead of the dense list');
 }
 
+/* 22b. the soundtrack in MP4 / WebM exports (stub encoder) */
+section('soundtrack export');
+const soundtrackDone = (async () => {
+  const seen = [], c = {console, Float32Array, Math, EXP: {sound: true}, AUDIO: {file: {}}, hasWebCodecs: true};
+  c.window = c;
+  c.AudioData = class { constructor(o) { Object.assign(this, o); } close() {} };
+  c.AudioEncoder = class {
+    static async isConfigSupported(k) { return {supported: c.can.includes(k.codec)}; }
+    constructor(o) { this.o = o; this.state = 'unconfigured'; }
+    configure() { this.state = 'configured'; } encode(d) { seen.push(d); if (c.fail) this.o.error(new Error('boom')); }
+    async flush() {} close() { this.state = 'closed'; }
+  };
+  vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const SOUND_RATE'), script.indexOf('Export: MP4 / WebM via')).replace(/\/\* =+\s*$/, '') + ';globalThis.T = {soundWanted, soundCodec, soundNote, soundEncoder, silenceAfter};', c);
+  const T = c.T;
+  ok(T.soundWanted('mp4') && T.soundWanted('webm') && !T.soundWanted('gif') && !T.soundWanted('png'), 'only MP4 and WebM carry the soundtrack');
+  c.EXP.sound = false; ok(!T.soundWanted('mp4'), 'unticking the soundtrack leaves it out'); c.EXP.sound = true;
+  c.can = ['mp4a.40.2', 'opus']; ok((await T.soundCodec('mp4')).mux === 'aac' && await T.soundNote('mp4') === '', 'MP4 prefers AAC');
+  c.can = ['opus']; ok((await T.soundCodec('mp4')).mux === 'opus' && /Opus/.test(await T.soundNote('mp4')), 'without an AAC encoder MP4 falls back to Opus and says so');
+  ok((await T.soundCodec('webm')).mux === 'A_OPUS', 'WebM uses Opus');
+  c.can = []; ok(await T.soundCodec('mp4') === null && /cannot encode sound/.test(await T.soundNote('mp4')), 'no encoder is reported, not dropped in silence');
+  const n = 48000 + 123, L = Float32Array.from({length: n}, (_, i) => i / n), R = L.map(v => -v);
+  const snd = {length: n, getChannelData: k => k ? R : L}, e = T.soundEncoder(snd, {}, () => {});
+  for (let i = 0; i < 24; i++) e.feed((i + 1) / 24);
+  const fed = seen.reduce((s, d) => s + d.numberOfFrames, 0);
+  await e.finish();
+  let at = 0, good = true;
+  for (const d of seen) { good = good && d.timestamp === Math.round(at * 1e6 / 48000) && d.data[0] === L[at] && d.data[d.numberOfFrames] === R[at]; at += d.numberOfFrames; }
+  ok(fed === 48000 && at === n && good, 'every sample is encoded once, in order, level with the frames, in both channels');
+  c.fail = true; const bad = T.soundEncoder(snd, {}, () => {}); let msg = '';
+  try { bad.feed(.1); await bad.finish(); } catch (x) { msg = x.message; }
+  ok(/sound encoding failed \(boom\)/.test(msg), 'an encoder error fails the export');
+  const once = T.silenceAfter([{aBass: 1}, {aBass: 1}], 1);
+  ok(once.length === 101 && once[1].aBass === 1 && once.slice(2).every(f => f.aBass === 0 && f.aOnset === 0), 'a track that plays once leaves the baked motion quiet after it');
+  // the baked bands wrap at the track's exact length, as the looping sound does
+  const rf = fnSource('renderFrame').replace(/if\(recording && o\.w[\s\S]*$/, '}'), r = {recording: {}};
+  vm.createContext(r); vm.runInContext(rf + ';globalThis.F = renderFrame;', r);
+  const env = Object.assign(Array.from({length: 251}, (_, i) => i), {seconds: 2.505});
+  r.F(0, 2.505 * 100 + .5, {envelopes: env}); ok(r.recording.routeIndex === 50, 'after 100 repeats of a 2.505 s track the baked motion is still in step');
+  r.F(0, -.1, {envelopes: env}); ok(r.recording.routeIndex === 240, 'the trail warm-up reads the end of the track');
+})().catch(e => ok(false, 'soundtrack export: ' + e.stack));
+
 /* 23. audio-reactive motion (synthetic spectra) */
 section('audio');
 {
@@ -7863,7 +7905,7 @@ section('pattern ink');
   ok(pic && pic.layers.map(l => l.vis).join() === 'cutout,fxPatternInk' && pic.layers[0].p.tint === 1, 'your picture: the cut-out, tinted dark, under Pattern ink');
 }
 
-Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
+Promise.all([linkTests, vendorTests, zipTests, soundtrackDone]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
 });

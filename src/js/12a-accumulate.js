@@ -91,7 +91,9 @@ function renderFrame(ph, now, o){
   if(recording && o.envelopes){
     const frames=o.envelopes;
     recording.routeBands=frames;
-    recording.routeIndex=((Math.floor(now*100+1e-6)%frames.length)+frames.length)%frames.length;
+    // wrap at the track's exact length (a last partial window would drift from the looping soundtrack)
+    const len=frames.seconds || frames.length/100, at=((now%len)+len)%len;
+    recording.routeIndex=Math.min(frames.length-1,Math.floor(at*100+1e-6));
     recording.bands=frames[recording.routeIndex];
   }
   if(recording && o.w && (canvas.width !== o.w || canvas.height !== o.h)) throw new Error('Output size changed during export');
