@@ -50,9 +50,13 @@ function exportPlan(){
   const perLoop = Math.max(2, Math.round(loopSec*fps));
   const repeats = EXP.format==='gif' || EXP.format==='png' ? 1 : EXP.repeats;   // a frame sequence is one loop; the editor repeats it
   // samples / shutter / frame drive renderFrame(): anti-aliasing and motion blur; phaseAt maps a frame to a loop phase
-  const base = {fps, perLoop, total: perLoop*repeats, seconds: perLoop*repeats/fps, samples: EXP.aa, shutter: EXP.blur, frame: 1/perLoop, phaseAt: i => (i % perLoop)/perLoop, ...exportSize()};
-  if(EXP.timeline && TL.clips.length) return Object.assign(base, timelinePlan(fps, EXP.format==='gif' ? EXP.gifSpeed : EXP.speed));
-  if(EXP.seq && SEQ.steps.length) return Object.assign(base, seqExportPlan(fps, EXP.format==='gif' ? EXP.gifSpeed : EXP.speed), {sequence: true});   // the whole sequence
+  const base = {fps, perLoop, total: perLoop*repeats, seconds: perLoop*repeats/fps, samples: EXP.aa, shutter: EXP.blur, frame: 1/perLoop, phaseAt: i => (i % perLoop)/perLoop, first: 0, ...exportSize()};   // first: where frame 0 falls in the whole piece, when only a part is exported
+  const speed = EXP.format==='gif' ? EXP.gifSpeed : EXP.speed;
+  if(EXP.timeline && TL.clips.length){
+    const part = EXP.tlPart === 'marks' || EXP.tlPart === 'clip' ? tlRange(EXP.tlPart) : null;
+    return Object.assign(base, part ? timelinePart(fps, speed, part) : timelinePlan(fps, speed), {part});
+  }
+  if(EXP.seq && SEQ.steps.length) return Object.assign(base, seqPart(fps, speed, EXP.seqFrom, EXP.seqTo), {sequence: true});
   return base;
 }
 const gifBytesPerPx = {ordered:.5, diffuse:.55, none:.32};
@@ -78,6 +82,11 @@ function buildExportDialog(){
       ${SEQ.steps.length ? `<option value="sequence" ${plan.sequence?'selected':''}>Sequence · ${SEQ.steps.length} steps</option>` : ''}
       ${TL.clips.length ? `<option value="timeline" ${plan.timeline?'selected':''}>Timeline · ${TL.clips.length} clips</option>` : ''}
     </select></div>
+    ${plan.timeline ? `<div class="erow"><label for="ePart">Part</label><select id="ePart">
+      <option value="all">Whole timeline</option>
+      ${['marks', 'clip'].map(p => { const r = tlRange(p), name = p === 'marks' ? 'In to out' : 'Selected clip'; return `<option value="${p}" ${r ? '' : 'disabled'} ${r && EXP.tlPart === p ? 'selected' : ''}>${name}${r ? ` · ${tlFmt(r.from)}–${tlFmt(r.to)}` : p === 'marks' ? ' (set In or Out in the timeline)' : ' (none selected)'}</option>`; }).join('')}
+    </select></div>` : ''}
+    ${plan.sequence && SEQ.steps.length > 1 ? `<div class="erow"><label for="eFrom">Steps</label><span class="eSteps">${[['eFrom', 'First step', plan.from], ['eTo', 'Last step', plan.to]].map(([id, label, at]) => `<select id="${id}" aria-label="${label}">${SEQ.steps.map((s, i) => `<option value="${i}" ${i === at ? 'selected' : ''}>${i + 1} · ${esc(s.name)}</option>`).join('')}</select>`).join(' to ')}</span></div>` : ''}
     ${AUDIO.file ? `<label><input type="checkbox" id="bake" ${EXP.bake?'checked':''}> Bake file motion from 0 s (bands and onset only)</label>` : ''}
     <div class="hint">Live input and sound are excluded. ${SETTINGS.reduceFlash?'Preview flash reduction is off in exports.':''} ${flyerActive()?'Offline fonts may use fallback type.':''}</div>
     <div class="erow"><label for="eSize">Size</label><select id="eSize">${sizeOpts}</select></div>
@@ -107,6 +116,12 @@ function buildExportDialog(){
   q('#eSize').onchange = e=>{ if(gif) EXP.gifLong=+e.target.value; else EXP.long=+e.target.value; buildExportDialog(); };
   q('#eFps').onchange = e=>{ if(gif) EXP.gifFps=+e.target.value; else EXP.fps=+e.target.value; buildExportDialog(); };
   if(q('#eSeq')) q('#eSeq').onchange = e=>{ EXP.seq = e.target.value === 'sequence'; EXP.timeline = e.target.value === 'timeline'; buildExportDialog(); };
+  if(q('#ePart')) q('#ePart').onchange = e=>{ EXP.tlPart = e.target.value; buildExportDialog(); };
+  if(q('#eFrom')) for(const id of ['eFrom', 'eTo']) q('#' + id).onchange = e=>{
+    const v = +e.target.value;
+    if(id === 'eFrom'){ EXP.seqFrom = v; EXP.seqTo = Math.max(v, plan.to); } else { EXP.seqTo = v; EXP.seqFrom = Math.min(v, plan.from); }
+    buildExportDialog();
+  };
   q('#eAA').onchange = e=>{ EXP.aa = +e.target.value; buildExportDialog(); };
   q('#eBlur').onchange = e=>{ EXP.blur = +e.target.value; buildExportDialog(); };
   q('#eSpeed').onchange = e=>{ if(gif) EXP.gifSpeed=+e.target.value; else EXP.speed=+e.target.value; buildExportDialog(); };
@@ -131,6 +146,7 @@ function openExport(){
   setPlaying(false);
   EXP.timeline = !!tlPlay;
   EXP.seq = !!seqPlay && !tlPlay;
+  EXP.tlPart = tlRange('marks') ? 'marks' : 'all'; EXP.seqFrom = 0; EXP.seqTo = Infinity;   // markers are there to be exported
   buildExportDialog();
   expEl.hidden = false;
   modalFocus(expEl, true);
@@ -222,7 +238,7 @@ async function startExport(){
   else {
     const secs = ((performance.now()-t0)/1000).toFixed(1);
     setProgress(1, `Done: ${fmtBytes(blob.size)} in ${secs} s. Saving…`);
-    const name = `${plan.timeline ? 'timeline' : plan.sequence ? 'sequence-' + SEQ.steps.length + '-steps' : fileBase()}-${plan.w}x${plan.h}-${plan.fps}fps${fmt === 'png' ? '-png.zip' : '.' + fmt}`;
+    const name = `${plan.timeline ? 'timeline' + (plan.part ? `-${plan.part.from}-${plan.part.to}s` : '') : plan.sequence ? plan.total < plan.whole ? `sequence-steps-${plan.from + 1}-to-${plan.to + 1}` : 'sequence-' + SEQ.steps.length + '-steps' : fileBase()}-${plan.w}x${plan.h}-${plan.fps}fps${fmt === 'png' ? '-png.zip' : '.' + fmt}`;
     const res = await saveFile(name, blob).catch(()=> 'error');
     if(fmt==='gif') gifBytesPerPx[EXP.dither] = blob.size/(plan.w*plan.h*plan.total);
     if(fmt==='png') pngBytesPerPx[alphaExport().on ? 'alpha' : 'opaque'] = blob.size/(plan.w*plan.h*plan.total);
@@ -236,11 +252,20 @@ async function startExport(){
 }
 
 // Trails need history: start them afresh, then render the end of the loop first, so frame 1 already
-// has the trails it would have had coming round from the last frame (a sequence export just starts afresh)
+// has the trails it would have had coming round from the last frame (a whole sequence or timeline just starts afresh)
 async function warmFeedback(plan){
   resetFeedback();
+  if(plan.first > 0 && plan.scenes.some(id => SCENES[id] && SCENES[id].feedback)){   // a part: draw what comes just before it
+    const n = Math.min(plan.first, Math.ceil(plan.fps*WARM_SECONDS));
+    for(let k = n; k >= 1; k--){
+      if(exportJob.cancel) return;
+      if(k % 4 === 0){ setProgress(0, 'Preparing trails… '+(n-k)+' / '+n); await yieldUI(); }
+      renderFrame(plan.phaseAt(-k), (plan.first - k)/plan.fps, plan);
+    }
+    return;
+  }
   if(plan.timeline || plan.sequence || !layered() || !LAYERS.some(l => l.on && SCENES[l.st.scene] && SCENES[l.st.scene].feedback)) return;
-  const n = Math.min(plan.perLoop, Math.ceil(plan.fps*6));
+  const n = Math.min(plan.perLoop, Math.ceil(plan.fps*WARM_SECONDS));
   for(let k = n; k >= 1; k--){
     if(exportJob.cancel) return;
     if(k % 4 === 0){ setProgress(0, 'Preparing trails… '+(n-k)+' / '+n); await yieldUI(); }
@@ -273,7 +298,7 @@ async function encodeVideo(plan, fmt){
     for(let i=0;i<total;i++){
       if(exportJob.cancel) return null;
       if(encErr) throw encErr;
-      renderFrame(plan.phaseAt(i), i/fps, plan);
+      renderFrame(plan.phaseAt(i), (plan.first + i)/fps, plan);
       const vf = new VideoFrame(canvas, {timestamp: Math.round(i*dur), duration: Math.round(dur), alpha:'discard'});
       try{ enc.encode(vf, {keyFrame: i % gop === 0}); }finally{ vf.close(); }
       while(enc.encodeQueueSize > 6 && !encErr && !exportJob.cancel) await new Promise(r=>setTimeout(r, 4));
@@ -290,7 +315,7 @@ async function encodeVideo(plan, fmt){
 async function encodeGif(plan){
   const {w, h, fps, perLoop, total} = plan;
   const px = new Uint8Array(w*h*4);
-  const grab = (i)=>{ renderFrame(plan.phaseAt(i), i/fps, plan); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  const grab = (i)=>{ renderFrame(plan.phaseAt(i), (plan.first + i)/fps, plan); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   let gPal = null, gLut = null;
   if(EXP.palette === 'global'){
     setProgress(0, 'Building palette…');
@@ -367,7 +392,7 @@ async function recordRealtime(plan){
       if(mr.state === 'inactive') return;
       try{
       if(i >= total || !exportJob || exportJob.cancel){ mr.stop(); return; }
-      renderFrame(plan.phaseAt(i), i/fps, plan); track.requestFrame && track.requestFrame();
+      renderFrame(plan.phaseAt(i), (plan.first + i)/fps, plan); track.requestFrame && track.requestFrame();
       setProgress(i/total, `Recording frame ${i+1} of ${total} (real time)`);
       i++; setTimeout(step, 1000/fps);
       }catch(e){ release(); reject(e); }

@@ -201,6 +201,18 @@ function seqExportPlan(fps, speed){
   return plan;
 }
 
+const WARM_SECONDS = 6;   // exports draw this much of what comes before their first frame, so trails have their history
+// steps a to b of the sequence, as their frames in the full export (so step a still comes in from the step before it)
+function seqPart(fps, speed, a, b){
+  const plan = seqExportPlan(fps, speed), last = plan.segs.length - 1;
+  const from = Math.max(0, Math.min(last, a|0)), to = Math.max(from, Math.min(last, b ?? last));
+  if(from === 0 && to === last) return Object.assign(plan, {from, to, whole: plan.total});
+  const first = plan.segs[from].start;
+  let warm = from; while(warm > 0 && first - plan.segs[warm].start < WARM_SECONDS*fps) warm--;
+  const scenes = SEQ.steps.slice(Math.max(0, warm - 1), to + 1).flatMap(s => s.look.layers.map(l => l.st.scene));
+  return Object.assign(cropPlan(plan, first, plan.segs[to].start + plan.segs[to].n - first), {from, to, whole: plan.total, scenes: plan.scenes.filter(id => scenes.includes(id))});
+}
+
 /* saved sequences (#228): named copies of the working sequence, kept in this browser, in sequence files and in the library file */
 const SEQ_LIB_KEY = 'gradientForms.savedSequences.v1', SEQ_LIB_MAX = 40;
 let SEQ_LIB = [];   // [{name, saved: ISO time, steps}]

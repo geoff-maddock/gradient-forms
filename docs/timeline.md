@@ -67,10 +67,13 @@ A clip can change its opacity, scale or palette phase over time.
 
 Play the timeline or move its playhead, then press Export: the timeline is selected for you. You can also choose **Timeline** in the Export dialog yourself. The export covers the whole timeline, black gaps included, with the same stacking, blends, transitions and fades you see when it plays. Loop repeats don't apply to a timeline export.
 
+To export only part of it, move the playhead and press **In** and **Out** in the header. The marked stretch is shaded on the ruler, and Export then offers **In to out** first. **Selected clip** covers the time that clip plays, with everything on the other lanes. Each frame is the same as in a full export, transitions and keyframes included. Trails get up to six seconds of the picture before the start, so a longer trail can differ slightly. The markers are saved with the timeline and in project files.
+
 ## Keyboard
 
 - `Esc`: leave the lane you're working in, then deselect the clip.
 - `Delete` or `Backspace`: remove the selected clip.
+- `I` and `O`: mark In and Out at the playhead. `X`: clear them.
 - `Alt` while dragging a clip or a visualizer: place it without snapping.
 - `Ctrl/⌘` + mouse wheel over the lanes: zoom.
 - `?` (outside the timeline): every other keyboard shortcut.

@@ -9,7 +9,7 @@ const SHORTCUTS = [
   ['Stage', [[K('B'),'Fade to black or restore in Stage / Live'], [K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
   ['Edit', [[K('D'), 'Mouse over the image: off · drag · X–Y'], [K('⇧') + ' drag / scroll', 'Fine control (mouse mode)'], [K('Alt/⌥') + ' drag / scroll', 'Use the other mouse mode for that drag'], [K('Ctrl') + ' scroll', 'Zoom (mouse mode), like a trackpad pinch'], [K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
   ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video, GIF or PNG frames']]],
-  ['Timeline', [[K('Delete')+' / '+K('Backspace'), 'Remove selected clip with timeline focused'],[K('Esc'),'Leave lane, then deselect clip']]],
+  ['Timeline', [[K('Delete')+' / '+K('Backspace'), 'Remove selected clip with timeline focused'],[K('I')+' / '+K('O'), 'Mark In / Out for a partial export, with timeline focused'],[K('X'), 'Clear the In and Out markers, with timeline focused'],[K('Esc'),'Leave lane, then deselect clip']]],
   ['Help', [[K('K'),'Toggle shortcut reference'],[K('?'), 'Open help and guides']]],
 ];
 // A single key should find its binding, not every description containing that letter.

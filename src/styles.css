@@ -297,6 +297,13 @@
   .tlCv{position:relative;min-height:100%;user-select:none;touch-action:none}
   .tlRuler{position:relative;height:20px;border-bottom:1px solid var(--line);background:#121419;cursor:col-resize}
   .tlRuler span{position:absolute;top:0;bottom:0;padding-left:3px;border-left:1px solid #333a45;color:var(--muted);font-size:10px;line-height:20px;white-space:nowrap}
+  .tlPart{position:absolute;top:0;bottom:0;background:rgba(255,211,106,.16);pointer-events:none}
+  .tlRuler .tlMk{position:absolute;top:0;bottom:0;width:0;border-left:2px solid #ffd36a;pointer-events:none}
+  .tlMk::after{content:'';position:absolute;top:0;border:4px solid transparent;border-top-color:#ffd36a}
+  .tlMk.in::after{left:-2px;border-left-color:#ffd36a}
+  .tlMk.out::after{right:0;border-right-color:#ffd36a}
+  .eSteps{display:flex;gap:6px;align-items:center;min-width:0}
+  .eSteps select{min-width:0;flex:1}
   .tlLane{position:relative;height:34px;border-bottom:1px solid #1d2026;box-sizing:border-box}
   .tlLane:nth-child(odd){background:rgba(255,255,255,.018)}
   .tlLane.bl{background:rgba(120,140,255,.05)}
