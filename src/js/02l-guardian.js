@@ -9,19 +9,21 @@ SCENES.guardian = {
   cam:{dist:5, fov:4.05, target:[0,0,0]},
   params:[
     ['eyes','Eyes: one · two · three · four',1,4,1,2,I], ['muzzle','Mouth: beak · trunk · tusks · grin · breathing mask',0,4,1,0,I], ['crown','Crown: none · horns · crest · ears',0,3,1,1,I], ['face','Face number',0,99,1,7,I],
-    ['morph','Morph into face B',0,1,.01,0], ['muzzleB','Face B mouth: beak · trunk · tusks · grin · breathing mask',0,4,1,3,I], ['crownB','Face B crown: none · horns · crest · ears',0,3,1,2,I], ['faceB','Face B number',0,99,1,23,I],
+    ['faces','Faces in the chain: A, B, then more by number',2,4,1,2,I], ['changes','Times round the faces / loop',0,4,1,0,I], ['change','How it changes: melt · wave · retract · turning slabs',0,3,1,0,I], ['hold','Time held on each face',0,.9,.01,.45],
+    ['morph','Blend by hand into face B',0,1,.01,0], ['eyesB','Face B eyes: one · two · three · four',1,4,1,2,I], ['muzzleB','Face B mouth: beak · trunk · tusks · grin · breathing mask',0,4,1,3,I], ['crownB','Face B crown: none · horns · crest · ears',0,3,1,2,I], ['faceB','Face B number',0,99,1,23,I],
     ['headW','Head width',.6,1.6,.01,1], ['headH','Head height',.6,1.6,.01,1], ['vary','Face number changes the shape',0,1.5,.01,.8], ['hard','Soft to armoured',0,1,.01,.45], ['join','Smooth joins',0,1,.01,.5],
     ['eyeSize','Eye size',.5,1.7,.01,1], ['eyeSep','Eye spacing',.6,1.6,.01,1], ['eyeY','Eye height',-.4,.5,.01,.1], ['rim','Eye rims',0,2,.01,1], ['lids','Heavy lids',0,.9,.01,.3], ['mood','Mood: sad · angry',-1,1,.01,.45], ['brow','Brow',0,2,.01,1],
     ['cheek','Cheeks',0,2,.01,1], ['muzzleSize','Mouth size',.5,1.7,.01,1], ['jaw','Mouth open',0,1,.01,.35], ['crownSize','Crown size',.4,2,.01,1],
     ['mane','Mane rings',0,3,1,2,I], ['blades','Blades per ring',8,40,1,18,I], ['bladeLen','Blade length',.3,1.6,.01,.8], ['pods','Side lamps',0,2,1,1,I],
     ['pupil','Pupil size',.1,.9,.01,.42], ['look','Gaze',0,1,.01,.5], ['lookCycles','Gaze cycles / loop',0,6,1,1,I], ['blinks','Blinks / loop',0,8,1,2,I],
-    ['morphCycles','Morphs / loop',1,4,1,1,I], ['breath','Breathing',0,1,.01,.4], ['breathCycles','Breaths / loop',1,8,1,2,I], ['sway','Head sway',0,1,.01,.35], ['swayCycles','Sway cycles / loop',1,4,1,1,I],
+    ['open','Open the head',0,1,.01,0], ['opens','Openings / loop (0: held open)',0,8,1,1,I], ['twist','Twist',-1,1,.01,0], ['twistCycles','Twist cycles / loop',1,6,1,1,I], ['squash','Squash on the beat',0,1,.01,0],
+    ['breath','Breathing',0,1,.01,.4], ['breathCycles','Breaths / loop',1,8,1,2,I], ['sway','Head sway',0,1,.01,.35], ['swayCycles','Sway cycles / loop',1,4,1,1,I],
     ['bite','Bite',0,1,.01,0], ['beats','Bites / loop',1,16,1,4,I], ['ruffle','Mane ruffle',0,1,.01,.4],
     ['seams','Seams',0,1,.01,.55], ['folds','Folds',0,1,.01,.35], ['vents','Vents',0,1,.01,.4], ['bolts','Bolts',0,1,.01,.6], ['pattern','Paint: plain · spots · stripes · veins',0,3,1,1,I], ['patternAmt','Paint amount',0,1,.01,.4],
     ['lacquer','Lacquer',0,1.5,.01,1], ['sub','Light through the skin',0,1,.01,.35], ['rimLight','Coloured rim light',0,2,.01,.9], ['eyeGlow','Eye glow',0,2,.01,.15], ['deep','Dark hollows',0,1.5,.01,1],
   ],
   groups:{eyes:'Layout', muzzle:'Layout', crown:'Layout', face:'Layout', mane:'Layout', blades:'Layout', pods:'Layout',
-    morph:'Animation', muzzleB:'Animation', crownB:'Animation', faceB:'Animation', look:'Animation', breath:'Animation', sway:'Animation', ruffle:'Animation', bite:'Beat', beats:'Beat',
+    faces:'Transform', changes:'Transform', change:'Transform', hold:'Transform', morph:'Transform', eyesB:'Transform', open:'Transform', opens:'Transform', twist:'Transform', twistCycles:'Transform', squash:'Beat', muzzleB:'Transform', crownB:'Transform', faceB:'Transform', look:'Animation', breath:'Animation', sway:'Animation', ruffle:'Animation', bite:'Beat', beats:'Beat',
     headW:'Shape', headH:'Shape', vary:'Shape', hard:'Shape', join:'Shape', eyeSize:'Shape', eyeSep:'Shape', eyeY:'Shape', rim:'Shape', lids:'Shape', mood:'Shape', brow:'Shape', cheek:'Shape', muzzleSize:'Shape', jaw:'Shape', crownSize:'Shape', bladeLen:'Shape', pupil:'Shape',
     seams:'Details', bolts:'Details', folds:'Details', vents:'Details', pattern:'Details', patternAmt:'Details',
     lacquer:'Colour & shading', sub:'Colour & shading', rimLight:'Colour & shading', eyeGlow:'Colour & shading', deep:'Colour & shading'},
@@ -34,6 +36,36 @@ vec3 gR;                       // distance, coordinate, id of the nearest part s
 vec3 gEye; float gEyeR = 0.;   // on an eye: the point from its centre, turned with the gaze, and its radius
 vec3 gQ; float gSide, gK, gW, gBite;
 float gV[8];                   // this face's own proportions, -1 to 1
+/* Changing face. The chain is face A, face B, then up to two more worked out from face B's number. gGo runs 0 to 1 while
+   one face becomes the next; each way of changing turns it into gW, how far this point has got:
+   melt: everywhere at once. wave: a glowing front spreads from the middle. retract: parts fold away, swap and come
+   back out. slabs: the head is cut into slabs that each make a full turn and come round as the next face. */
+bool gReady = false, gMove = false, gLit = false;   // gLit: shading now, so distances are the true ones
+ int gHow, gMa, gMb, gCa, gCb; float gGo, gForm, gTuck, gOpen, gCut, gFront, gEa, gEb, gSq, gVa[8], gVb[8];
+float slabGo(float j){ return smoothstep(0., 1., clamp(gGo*1.7 - j*.14, 0., 1.)); }
+void faceOf(int k, out float seed, out int m, out int c, out float e){
+  int B = int(u_faceB + .5);
+  if(k == 0){ seed = floor(u_face + .5); m = int(u_muzzle + .5); c = int(u_crown + .5); e = floor(u_eyes + .5); }
+  else { seed = float(B + (k - 1)*31); m = (int(u_muzzleB + .5) + (k - 1)*2) % 5; c = (int(u_crownB + .5) + k - 1) % 4; e = float(1 + (int(u_eyesB + .5) - 1 + (k - 1)*(1 + B % 3)) % 4); }
+}
+void setup(){
+  int n = int(u_faces + .5), k = 0; float ch = floor(u_changes + .5);
+  gHow = int(u_change + .5); gGo = clamp(u_morph, 0., 1.);
+  if(ch > .5){ float s = fract(uPhase*ch)*float(n); k = min(int(s), n - 1); gGo = clamp((fract(s) - u_hold)/(1. - u_hold), 0., 1.); }
+  if(gGo > .9995){ k = (k + 1) % n; gGo = 0.; }
+  float sa, sb; faceOf(k, sa, gMa, gCa, gEa); faceOf((k + 1) % n, sb, gMb, gCb, gEb);
+  for(int i = 0; i < 8; i++){ gVa[i] = u_vary*(2.*hash11(sa*7.13 + float(i)*3.7) - 1.); gVb[i] = u_vary*(2.*hash11(sb*7.13 + float(i)*3.7) - 1.); }
+  gMove = gGo > .0005; gW = 0.; gTuck = 0.;
+  float x = smoothstep(0., 1., gGo);
+  if(gHow == 0) gW = x;
+  gFront = -.2 + 2.9*x;
+  gForm = smoothstep(.3, .7, gGo);
+  if(gHow == 2){ gW = step(.5, gGo); gTuck = gMove ? smoothstep(0., .42, .5 - abs(gGo - .5)) : 0.; }
+  float f = fract(uPhase*floor(u_beats + .5)); gBite = exp(-f*5.)*smoothstep(0., .04, f);
+  gSq = u_squash*.34*exp(-f*4.)*cos(f*16.)*smoothstep(1., .7, f)*smoothstep(0., .03, f);
+  float o = floor(u_opens + .5); gOpen = u_open*(o < .5 ? 1. : smoothstep(.25, .75, .5 - .5*cos(T*o)));
+  gReady = true;
+}
 void hard(float d, float id){ if(d < gR.x) gR = vec3(d, 0., id); }
 void soft(float d, float id, float k){ k *= gK; float o = gR.x; gR.x = k > .001 ? smin(o, d, k) : min(o, d); if(d < o) gR.z = id; }
 void carve(float d, float k){ float h = clamp(.5 - .5*(gR.x + d)/k, 0., 1.); gR.x = mix(gR.x, -d, h) + k*h*(1. - h); if(-d > gR.x - k*.35) gR.z = .526; }
@@ -53,7 +85,7 @@ float curl(vec3 p, float R, float a0, float a1, float r0, float r1){
 }
 /* the mouths. p is from the middle of the mouth, x already mirrored */
 void mouth(vec3 p, int k, float open){
-  float s = u_muzzleSize*(1. + .18*gV[4]);
+  float s = u_muzzleSize*(1. + .18*gV[4])*(1. - .6*gTuck);
   if(length(p - (k == 1 ? vec3(0., -.35, .1) : vec3(0.))) - (k == 1 ? 1. : .85)*s > gR.x) return;           // too far off to matter
   p /= s; float R0 = gR.x, id0 = gR.z; vec3 keep = gR; gR.x /= s;
   if(k == 0){                                                                                              // beak: a hooked upper half over a smaller lower one
@@ -158,18 +190,11 @@ void eyeAt(vec3 p, vec3 c, float r, float tilt, float n){
   // lids: a shell round the ball, open between two leaning planes
   float bl = 0.;
   if(u_blinks > .5){ float f = fract(uPhase*floor(u_blinks + .5) + .37); bl = smoothstep(.09, .03, abs(f - .5)); }
+  bl = max(bl, smoothstep(.3, .9, gTuck));
   float up = mix(.95 - 1.15*u_lids, -.35, bl), lo = mix(-.72 + .3*u_lids, -.35, bl);
   vec3 l = q; l.xy = rot(-tilt)*l.xy;
   float sh = sd - r*1.09, cutU = (l.y - up*r)*.9 - .12*(l.z - r*.5), cutL = (lo*r - l.y)*.9;
   hard(max(sh, max(-cutU, -l.z)), .003); hard(max(sh, max(-cutL, -l.z)), .178);   // ids of their own, so the shading knows a lid
-}
-// once a pixel: which face this is, on its way from A to B
-bool gReady = false;
-void setup(){
-  float x = u_morph*(.5 - .5*cos(T*floor(u_morphCycles + .5))); gW = u_morph > .001 ? smoothstep(.12, .88, x) : 0.;
-  for(int i = 0; i < 8; i++) gV[i] = u_vary*(2.*mix(hash11(floor(u_face + .5)*7.13 + float(i)*3.7), hash11(floor(u_faceB + .5)*7.13 + float(i)*3.7), gW) - 1.);
-  float f = fract(uPhase*floor(u_beats + .5)); gBite = exp(-f*5.)*smoothstep(0., .04, f) ;
-  gReady = true;
 }
 vec3 map(vec3 p){
   if(!gReady) setup();
@@ -177,8 +202,25 @@ vec3 map(vec3 p){
   float bd = max(length(p.xy) - 2.6, abs(p.z + .3) - 1.9); if(bd > .25) return vec3(bd, 0., 0.);
   float sw = T*floor(u_swayCycles + .5), br = u_breath*sin(T*floor(u_breathCycles + .5));
   p.xz = rot(u_sway*.32*sin(sw))*p.xz; p.yz = rot(u_sway*.12*sin(sw*2. + .6))*p.yz;
+  // one part of the head has got as far as gW; slabs also turn, and end in a cut
+  float slab = -1e9, near = 1e9; vec3 w0 = p; gCut = 0.;
+  if(gMove && gHow == 1) gW = smoothstep(.16, -.16, length(p.xy - vec2(0., -.05)) - gFront);
+  if(gMove && gHow == 3){
+    float h = .44, j = clamp(floor((p.y + 1.32)/h), 0., 5.), go = slabGo(j), y = p.y + 1.32 - (j + .5)*h;
+    gW = step(.5, go);
+    float bd = (y > 0. && j < 5.) || (y <= 0. && j > 0.) ? h*.5 - abs(y) : 1e9;
+    float other = slabGo(clamp(j + sign(y), 0., 5.)), mv = max(sin(PI*go), sin(PI*other));
+    if(mv > .002 && bd < 1e8){ slab = .016*mv - bd; near = bd + .03; }                                      // a cut between slabs while either turns
+    vec3 c = p - vec3(0., 0., -.36); c.xz = rot((mod(j, 2.) < .5 ? 1. : -1.)*TAU*go)*c.xz; p = c + vec3(0., 0., -.36);
+  }
+  float form = gHow == 2 ? gForm : gW;                                                                     // retract swaps its parts in a moment, but its shape and eyes take longer
+  if(gMove || gW > 0.) for(int i = 0; i < 8; i++) gV[i] = mix(gVa[i], gVb[i], form); else for(int i = 0; i < 8; i++) gV[i] = gVa[i];
+  if(u_twist != 0.){ vec3 c = p - vec3(0., 0., -.36); c.xz = rot(u_twist*1.5*c.y*(cos(T*floor(u_twistCycles + .5))))*c.xz; p = c + vec3(0., 0., -.36); }
+  p.y = (p.y + 1.)/(1. - gSq) - 1.; p.xz *= 1. - gSq*.45;                                                  // squash down on to the chin, and bulge
   gSide = p.x < 0. ? -1. : 1.;
   float sa = .025*(1. - u_hard); p.x = sqrt(p.x*p.x + sa*sa) - sa*.6;
+  vec3 pw = p; pw.xz = w0.xz; pw.x = abs(pw.x);                                                            // lamps and mane stay behind, and don't turn with the slabs
+  if(gOpen > .001){ vec3 c = p - vec3(1.02, 0., -.75); c.xz = rot(-gOpen*1.15)*c.xz; p = c + vec3(1.02 - gOpen*.12, 0., -.75); }   // the head opens on hinges behind the ears
   gK = u_join*2.; gQ = p;
   float W = u_headW*(1. + .16*gV[0]), H = u_headH*(1. + .14*gV[1]);
   vec3 q = p; q.y -= .02*br;
@@ -187,12 +229,13 @@ vec3 map(vec3 p){
   soft(shell(q - vec3(0., .72*H, -.12), vec3(.36*W, .42, .46)), .175, .06);
   float ch = u_cheek*(1. + .3*gV[2]);
   if(ch > .02) soft(shell(q - vec3(.5*W, -.3, .08 + .02*br), vec3(.3, .26, .3)*(.55 + .45*ch)), .35, .1);
-  int ne = int(u_eyes + .5);
-  float er = .235*u_eyeSize*(1. + .2*gV[3])*(ne == 1 ? 1.65 : ne == 4 ? .82 : 1.), ey = u_eyeY + .05*gV[5], ex = .4*u_eyeSep*(1. + .13*gV[7])*sqrt(W);
+  // eyes by weight, so one can split in two and a third can grow
+  float one = mix(step(gEa, 1.5), step(gEb, 1.5), form), tri = mix(step(2.5, gEa), step(2.5, gEb), form), quad = mix(step(3.5, gEa), step(3.5, gEb), form);
+  float er = .235*u_eyeSize*(1. + .2*gV[3])*(1. + .65*one - .18*quad), ey = u_eyeY + .05*gV[5], ex = .4*u_eyeSep*(1. + .13*gV[7])*sqrt(W)*(1. - one);
   float md = u_mood*.55;
-  vec3 e0 = ne == 1 ? vec3(0., ey + .06, .2) : vec3(ex, ey, .16);
+  vec3 e0 = vec3(ex, ey + .06*one, .16 + .04*one);
   if(u_brow > .02){
-    vec3 a = vec3(ne == 1 ? 0. : .07, ey + er*1.25 - md*.16, .43), b = vec3(ex + er*1.35, ey + er*(1.45 - .2*float(ne == 1)) + md*.24, .1), m = (a + b)*.5 + vec3(0., .09*(1. - abs(md)), .06);
+    vec3 a = vec3(.07*(1. - one), ey + er*1.25 - md*.16, .43), b = vec3(ex + er*1.35, ey + er*(1.45 - .2*one) + md*.24, .1), m = (a + b)*.5 + vec3(0., .09*(1. - abs(md)), .06);
     float w = .085*u_brow, d = smin(sdTaper(q, a, m, w*.9, w*1.15), sdTaper(q, m, b, w*1.15, w*.45), .05);
     soft(d, .175, .045);
   }
@@ -203,21 +246,36 @@ vec3 map(vec3 p){
   }
   // sockets, then everything that sits in or on the shells
   carve(length(q - e0 - vec3(0., 0., .12)) - er*1.28, .06);
-  if(ne >= 3) carve(length(q - vec3(0., ey + er*1.75 + .16, .33)) - er*.8, .05);
+  if(tri > .05) carve(length(q - vec3(0., ey + er*1.75 + .16, .33)) - er*.8*tri, .05*tri);
   float jw = clamp(u_jaw + .06*br + gBite*u_bite*.8, 0., 1.);
-  vec3 mp = q - vec3(0., -.38 - .06*gV[4] - .1*float(ne == 1), .26);
-  int ma = int(u_muzzle + .5), mb = int(u_muzzleB + .5);
+  vec3 mp = q - vec3(0., -.38 - .06*gV[4] - .1*one, .26 - .62*gTuck);
+  int ma = gMa, mb = gMb;
   if(ma == mb || gW < .002) mouth(mp, ma, jw);
   else if(gW > .998) mouth(mp, mb, jw);
-  else { vec3 o = gR; mouth(mp, ma, jw); vec3 a = gR; gR = o; mouth(mp, mb, jw); gR = vec3(mix(a.x, gR.x, gW), 0., gW < .5 ? a.z : gR.z); }   // half way, one mouth melts into the other
-  int ca = int(u_crown + .5), cb = int(u_crownB + .5);
+  else { vec3 o = gR; mouth(mp, ma, jw); vec3 a = gR; gR = o; mouth(mp, mb, jw); gR = vec3(mix(a.x, gR.x, gW), 0., a.x + (gW - .5)*.5 < gR.x ? a.z : gR.z); }   // half way, one mouth melts into the other
+  int ca = gCa, cb = gCb; vec3 q0 = q; q.y += .75*gTuck; q.z += .35*gTuck;
   if(ca == cb || gW < .002) crown(q, ca);
   else if(gW > .998) crown(q, cb);
-  else { vec3 o = gR; crown(q, ca); vec3 a = gR; gR = o; crown(q, cb); gR = vec3(mix(a.x, gR.x, gW), 0., gW < .5 ? a.z : gR.z); }
-  eyeAt(q, e0, er, ne == 1 ? 0. : md, 0.);
-  if(ne >= 3) eyeAt(q, vec3(0., ey + er*1.75 + .16, .24), er*.6, 0., 1.);
-  if(ne == 4) eyeAt(q, vec3(ex*1.72, ey - er*1.5, -.04), er*.62, md, 1.);
+  else { vec3 o = gR; crown(q, ca); vec3 a = gR; gR = o; crown(q, cb); gR = vec3(mix(a.x, gR.x, gW), 0., a.x + (gW - .5)*.5 < gR.x ? a.z : gR.z); }
+  q = q0;
+  eyeAt(q, e0, er, md*(1. - one), 0.);
+  if(tri > .05) eyeAt(q, vec3(0., ey + er*1.75 + .16, .24 - .1*(1. - tri)), er*.6*tri, 0., 1.);
+  if(quad > .05) eyeAt(q, vec3(ex*1.72, ey - er*1.5, -.04), er*.62*quad, md, 1.);
+  // the open head: each half is cut along the middle and hollow, round one large eye
+  if(gOpen > .001){
+    float cut = max(-p.x, .74 - length((p - vec3(0., .02, -.32))*vec3(1., .86, 1.)));
+    if(cut > gR.x){ gR = vec3(cut, 0., .72); gEyeR = 0.; }
+    vec3 c = vec3(pw.x, pw.y, pw.z) - vec3(0., .02, -.34); float s = .3 + .12*gOpen, rr = length(c.xy);
+    vec3 g = c; g.xy = rot(T)*g.xy; float an = atan(g.y, g.x), n = TAU/12.; an = mod(an, n) - n*.5;
+    hard(box(vec3(rr*cos(an) - s*1.42, rr*sin(an), c.z + .02), vec3(.05, .045, .06), .012), .877);          // a toothed ring turning round it
+    hard(length(vec2(rr - s*1.28, c.z + .02)) - .05, .35);
+    hard((length(c - vec3(0., 0., -.24)) - .5)*.9, .526);
+    eyeAt(vec3(c.x, c.y, c.z), vec3(0., 0., .08*gOpen), s, 0., 0.);
+  }
+  if(slab > gR.x){ gR = vec3(slab, 0., .72); gEyeR = 0.; }
+  float head = gR.x; p = pw;
   // side lamps
+  p.x -= .25*gOpen; p.z += .5*gTuck;
   int np = int(u_pods + .5);
   for(int i = 0; i < 2; i++){
     if(i >= np || length(p.xy - vec2(.95*W, -.14)) - .85 > gR.x) break;
@@ -227,15 +285,16 @@ vec3 map(vec3 p){
     hard((length(vec2(r - .185, z + .02)) - .022)*s, .526);
     float ld = (sdEllipsoid(vec3(c.xy/s, z - .3), vec3(.135, .135, .07)))*s; hard(ld, .71);
   }
+  p = pw;
   // the mane: rings of blades, each set between the last one's and further back
   int nm = p.z + .1 - .62*u_bladeLen - .16*u_ruffle > gR.x ? 0 : int(u_mane + .5); float nb = floor(u_blades + .5), st = TAU/nb, a = atan(p.x, p.y), rr = length(p.xy);
   for(int j = 0; j < 3; j++){
     if(j >= nm) break;
-    float f = float(j), r0 = .72 + .36*f, L = u_bladeLen*(.62 + .1*f), off = mod(f, 2.)*.5, id = floor(a/st + off + .5) - off;
+    float f = float(j), r0 = .72 + .36*f, L = u_bladeLen*(.62 + .1*f)*(1. - .55*gTuck), off = mod(f, 2.)*.5, id = floor(a/st + off + .5) - off;
     float z0 = -.42 - .24*f;
     for(int k = -1; k < 2; k += 2){
       float g = id + (k < 0 ? 0. : (a/st > id ? 1. : -1.)), la = a - g*st, rf = u_ruffle*(.16*sin(T*floor(u_breathCycles + .5) - f*1.1 + abs(g)*1.3));
-      vec3 e = vec3(rr*sin(la), rr*cos(la) - r0*mix(1., H, .5), p.z - z0); e.yz = rot(-.42 + rf)*e.yz;
+      vec3 e = vec3(rr*sin(la), rr*cos(la) - r0*mix(1., H, .5), p.z - z0); e.yz = rot(-.42 + rf - .5*gTuck + .35*gOpen)*e.yz;
       float w = st*(r0 + L*.4)*.56, u = clamp(e.y/L, 0., 1.);
       e.z -= .16*u*u; float ln = 1. + .22*sin(g*2.4 + 1.);
       float ex = e.x/(1.12 - .62*u);                                                                        // drawn to a point, with a rib down it
@@ -245,6 +304,10 @@ vec3 map(vec3 p){
       hard(d*.6, u > .72 ? .35 : j == 1 ? .175 : 0.);
     }
   }
+  if(gR.x < head) gQ = pw;
+  if(gLit) return gR;
+  if(near < gR.x) gR.x = near;                                                                             // never step past a slab into the next one
+  gR.x *= (1. - abs(gSq))*(1. - .3*abs(u_twist))*(gMove && gHow == 1 ? .8 : 1.);
   return gR;
 }
 float sceneGlowFall(){ return 9.; }
@@ -272,8 +335,10 @@ vec3 eyeCol(vec3 e, float r, vec3 rd, vec3 n, float cyc, vec3 L){
   return mix(iris, white, smoothstep(ir - .015, ir + .02, d))*(q.z > 0. ? 1. : .5);
 }
 vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
+  gLit = true;
   vec3 q = gQ, e = gEye; float id = m.z, er = gEyeR, cyc = uPhase*uPalCycles, side = gSide;                 // read before map runs again
-  bool eye = abs(id - .702) < .002 && er > 0., lamp = abs(id - .71) < .002, dark = abs(id - .526) < .002, ivory = abs(id - .877) < .002, paint = !eye && !lamp && !dark && !ivory;
+  float front = gFront;
+  bool core = abs(id - .72) < .002, eye = abs(id - .702) < .002 && er > 0., lamp = abs(id - .71) < .002, dark = abs(id - .526) < .002, ivory = abs(id - .877) < .002, paint = !eye && !lamp && !dark && !ivory && !core;
   vec3 L = normalize(vec3(-.35, .8, .62)), base = eye ? vec3(0.) : pal((lamp ? .702 : id) + cyc);
   // light held off by nearby shells
   float ao = 1., sh = 1.;
@@ -305,6 +370,7 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   }
   vec3 ca = mix(vec3(1.), pal(.702 + cyc), .55*min(u_rimLight, 1.)), cb = mix(vec3(1.), pal(.35 + cyc), .55*min(u_rimLight, 1.));
   if(eye) base = eyeCol(e, er, rd, n, cyc, L);
+  if(core) base = pal(.35 + cyc)*(.3 + .7*smoothstep(.35, .65, fract(length(q.xz + vec2(0., .36))*7.)))*(.75 + .25*smoothstep(.4, .6, fract(q.y*9.)));   // what the cuts show: layers, like a sliced onion
   if(ivory) base = mix(base, vec3(.96, .92, .84), .35);
   if(dark) base *= .35;
   float dif = clamp(dot(n, L), 0., 1.), wrap = clamp(dot(n, L)*.6 + .4, 0., 1.), fr = pow(1. - clamp(dot(n, -rd), 0., 1.), 5.);
@@ -322,6 +388,8 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   // coloured light from behind, one hue a side
   float edge = pow(1. - clamp(dot(n, -rd), 0., 1.), 2.6), sx = n.x*side;
   col += mix(ca, cb, smoothstep(-.35, .35, sx))*mix(pal(.702 + cyc), pal(.35 + cyc), smoothstep(-.35, .35, sx))*edge*u_rimLight*.75*mix(.25, 1., ao)*(eye ? .3 : 1.);
+  if(core) col += pal(.702 + cyc)*.3*smoothstep(.75, .2, length(q.xz + vec2(0., .36)));
+  if(gMove && gHow == 1){ float g = length(q.xy - vec2(0., -.05)) - front; col += pal(.702 + cyc)*(1.6*exp(-g*g*900.) + .35*exp(-g*g*60.)); }   // the wave's bright edge
   if(lamp) col += pal(.702 + cyc)*(.55 + .5*clamp(dot(n, -rd), 0., 1.));
   if(eye) col += pal(.702 + cyc)*u_eyeGlow*.5*smoothstep(.75, .2, length(e.xy)/er);
   col = mix(col, col*exp(-max(0., -p.z - .35)*1.1*u_deep), 1.);                                              // the mane falls away into the dark

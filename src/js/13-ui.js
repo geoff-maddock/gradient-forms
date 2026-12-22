@@ -507,7 +507,7 @@ function openLibraryText(text){
 }
 /* Long slider lists are grouped by their labels (a scene can override with groups:{id:'Group'}),
    each group a collapsible sub-section, with a filter box on top. */
-const PARAM_GROUPS = ['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Carving', 'Gems & light', 'Wall', 'Lens 1', 'Lens 2', 'Lens 3', 'Lens 4', 'Lens 5', 'Lens 6', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'];
+const PARAM_GROUPS = ['Shape', 'Layout', 'Details', 'Lips', 'Paint', 'Ink', 'Carving', 'Gems & light', 'Wall', 'Lens 1', 'Lens 2', 'Lens 3', 'Lens 4', 'Lens 5', 'Lens 6', 'Transform', 'Animation', 'Beat', 'Glow & effects', 'Colour & shading'];
 const GROUP_RULES = [
   ['Beat', /beat|kick|flash|pop on|strike/],
   ['Colour & shading', /colou?r|palette pos/],

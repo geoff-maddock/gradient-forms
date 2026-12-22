@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 110 visualizers, 19 layer effects and 160 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 110 visualizers, 19 layer effects and 162 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -98,7 +98,16 @@ Search **Mech yard** in Browse for six scenes that put several robots in one pic
 
 Search **Shell collection** in Browse for three scenes built around the Seashell form: a collector's plate, a tide pool at night and a cutaway spiral with type running round it.
 
-**Guardian** is a glossy face that fills the frame. Pick one to four eyes, a mouth (beak, trunk, tusks, grin or breathing mask) and a crown, then change the **Face number** for new proportions. **Soft to armoured** goes from moulded vinyl to cut plates, **Mood** tilts the brow and lids, and **Lacquer** sets the shine. Raise **Morph into face B** and the face turns into a second one, with its own mouth, crown and number, and back again within the loop. Search **Guardians** for five scenes built round it: a machine portrait, a mirrored tunnel, a broken signal, a gig poster and three panels.
+**Guardian** is a glossy face that fills the frame. Pick one to four eyes, a mouth (beak, trunk, tusks, grin or breathing mask) and a crown, then change the **Face number** for new proportions. **Soft to armoured** goes from moulded vinyl to cut plates, **Mood** tilts the brow and lids, and **Lacquer** sets the shine. Search **Guardians** for seven scenes built round it.
+
+Guardian can also transform; the controls are under **Transform**:
+
+- **Times round the faces / loop** turns the face into others and back to the start each loop. **Faces in the chain** sets how many. Face B has its own eyes, mouth, crown and number; a third and fourth are worked out from B's number. **Time held on each face** sets how quick each change is.
+- **How it changes:** *melt* blends one face into the next, and one eye splits into two. *Wave* sweeps the new face out from the middle behind a ring of light. *Retract* folds the parts away and brings new ones out. *Turning slabs* cuts the head into slabs that spin round to the next face.
+- **Open the head** swings the two halves apart round a giant eye inside.
+- **Twist** wrings the head, and **Squash on the beat** flattens it on each beat.
+
+At 0 times round, use **Blend by hand into face B**, or key it in the timeline.
 
 Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).
 
