@@ -1477,7 +1477,7 @@ section('effect layers');
   const lib = script.slice(script.indexOf('const FX_LIB'), script.indexOf('const isFx'));
   ok(/uniform sampler2D uSrc/.test(lib) && /1\. - abs\(1\. - mod\(st, 2\.\)\)/.test(lib), 'effects sample the stack, mirrored outside the frame so warps show no edge');
   ok(/sc\.kind==='fx'\) return PRELUDE \+ uni \+ FX_LIB/.test(fnSource('buildSource')), 'effect shaders get the stack sampler');
-  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
+  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
   const raw = fnSource('drawSceneRaw');
   ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /gl\.activeTexture\(gl\.TEXTURE4\);\n[^\n]*\n\s*gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
@@ -6805,7 +6805,7 @@ section('timeline');
   ok(/if\(!TL_OVER\.length \|\| !drawTlOver\(ph, now\)\)[\s\S]*drawGrade\(\);\s*drawFlyerOverlay\(ph\);/.test(fnSource('draw')) && /tlOverScenes\(\)\)\)\) return;/.test(fnSource('draw')), 'draw() lays the blended lanes over the picture, once their shaders are ready');
   const tov = fnSource('drawTlOver'), dst = fnSource('drawStack');
   ok(/if\(TL_BLANK\)\{[^\n]*\}\s*else drawTlBase\(ph, now\);/.test(tov) && /drawStack\(c\.ph, now, \{fb: base\.fb, tex: base\.tex, blend: o\.blend, op\}\)/.test(tov) && /tlFBs\[\(i \+ 1\) % 2\]/.test(tov), 'the picture under the lanes (black in a gap) is drawn first, then each lane over it, in turn');
-  ok(/let base = over \? over\.tex : null;/.test(dst) && /Object\.assign\(\{\}, L, \{opacity: \(\+L\.opacity\)\*over\.op\}, k === 0 \? \{blend: over\.blend\} : null\)/.test(dst) && /compositeLayer\(CL, base, k === 0 && !over,/.test(dst) && /if\(!over && !layered\(\)\)/.test(dst), 'a lane\'s clip blends its bottom layer with the lane\'s mode, every layer at the clip\'s opacity');
+  ok(/let base = over \? over\.tex : null;/.test(dst) && /Object\.assign\(\{\}, now1, \{opacity: \(\+now1\.opacity\)\*over\.op\}, k === 0 \? \{blend: over\.blend\} : null\)/.test(dst) && /compositeLayer\(P\.layer, base, k === 0 && !over,/.test(dst) && /if\(!over && !layered\(\)\)/.test(dst), 'a lane\'s clip blends its bottom layer with the lane\'s mode, every layer at the clip\'s opacity');
   {
     const r = fnSource('tlRender');
     ok(/<button class="tlLaneB" data-lane="\$\{tr\}" aria-pressed="\$\{tr === tlLane \? 'true' : 'false'\}"[^>]*>V\$\{tr \+ 1\}<\/button>/.test(r), 'each lane\'s label is a button that picks the lane, and says when it is picked');
@@ -7861,6 +7861,22 @@ section('pattern ink');
   ok(defs.slice(0, 5).every((d, i) => d.layers.length === 1 && d.layers[0].vis === 'patternRoom' && d.layers[0].preset === i), 'five rooms, one preset each');
   const pic = defs[5];
   ok(pic && pic.layers.map(l => l.vis).join() === 'cutout,fxPatternInk' && pic.layers[0].p.tint === 1, 'your picture: the cut-out, tinted dark, under Pattern ink');
+}
+
+/* drawing only the part of a layer that shows (the pixels are compared in tests/render) */
+section('layer boxes');
+{
+  const c = {Math, Infinity, isFx: () => false};
+  vm.createContext(c);
+  vm.runInContext(['cameraPose', 'trackPoint', 'trackPose', 'layerOrientation', 'maskRect', 'layerBox'].map(fnSource).join('') + ';globalThis.box = (L, w = 400, h = 400) => layerBox(L, L, null, null, 0, w, h);', c);
+  const L = o => Object.assign({st: {scene: 'flower'}, x: 0, y: 0, scale: 1}, o), at = (o, w, h) => [...(c.box(L(o), w, h) || [])].join();
+  ok(at({}) === '0,0,400,400', 'an unmasked layer is drawn in full');
+  ok(at({mask: 5, mX: 0, mPos: 0, mW: 1, mSize: 1, mSoft: 0}) === '95,95,210,210', 'a panel is drawn inside its edges, with a little to spare');
+  ok(at({mask: 5, mW: 1, mSize: 1, mInv: 1}) === '0,0,400,400', 'an inverted mask needs the whole frame');
+  ok(at({mask: 5, mX: 2, mW: .2, mSize: .2}) === '', 'a mask outside the frame needs nothing');
+  ok(at({scale: 2}) === '98,98,204,204', 'a layer enlarged past the frame is drawn only where it shows');
+  ok(at({x: 2.2}) === '', 'a layer moved out of the frame needs nothing');
+  ok(/if\(DRAW_BOX\) gl\.disable\(gl\.SCISSOR_TEST\)/.test(fnSource('drawBoxed')), 'the scissor never outlives the draw it is for');
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

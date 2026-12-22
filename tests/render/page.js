@@ -15,7 +15,8 @@ window.RT = (() => {
   }
   // one frame at phase ph as RGBA bytes
   function frame(ph, now = 0){
-    draw(((ph % 1) + 1) % 1, now);
+    simExact = true;   // a simulation steps all the way to this frame, as an export does
+    try{ draw(((ph % 1) + 1) % 1, now); } finally { simExact = false; }
     const px = new Uint8Array(canvas.width*canvas.height*4);
     gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
     const e = gl.getError();

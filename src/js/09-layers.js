@@ -1177,6 +1177,57 @@ function layerOrientation(layer){
   const c=Math.cos(a), s=Math.sin(a), x=layer.flipX?-1:1, y=layer.flipY?-1:1;
   return [x*c,-y*s,x*s,y*c];
 }
+/* Which part of a layer's own picture can reach the frame (#298): its mask's rectangle, or the whole frame, taken
+   back through the compositor's moves (COMP_FS: camera, shared motion, turn, copies, offset and scale). Drawing is
+   held to that box. L: the layer as composited, with keyframes and modulation applied; pivot: whose turn and copies
+   apply. Returns [x, y, width, height] in pixels, or null when no part of it shows. */
+let LAYER_BOXES = true;   // off: draw every layer in full (the render tests compare the two)
+function maskRect(L, w, h){
+  const m = Math.round(+L.mask || 0), full = [0, 0, w, h];
+  if(!m || +L.mInv > .5) return full;
+  const y = +L.mPos || 0, x = +L.mX || 0, size = L.mSize === undefined ? .6 : +L.mSize, s = Math.max((L.mSoft === undefined ? .05 : +L.mSoft)*.5, 3/h);   // the shader's soft edge
+  let x0 = -1, x1 = 1, y0 = -1, y1 = 1;
+  if(m === 1) y0 = y - s;
+  else if(m === 2) y1 = y + s;
+  else if(m === 3){ y0 = y - size*.5 - s; y1 = y + size*.5 + s; }
+  else if(m === 4){ const rx = .78*(size + s)*h/w; x0 = x*h/w - rx; x1 = x*h/w + rx; y0 = y - size - s; y1 = y + size + s; }
+  else { const mw = (L.mW === undefined ? 1 : +L.mW)*.5 + 2*s; x0 = x - mw; x1 = x + mw; y0 = y - size*.5 - 2*s; y1 = y + size*.5 + 2*s; }
+  const px = (v, n) => Math.max(0, Math.min(n, (v*.5 + .5)*n));
+  return [px(x0, w), px(y0, h), px(x1, w), px(y1, h)];
+}
+function layerBox(L, pivot, track, camera, ph, w, h){
+  const [rx0, ry0, rx1, ry1] = maskRect(L, w, h);
+  if(rx1 <= rx0 || ry1 <= ry0) return null;
+  const cam = cameraPose(camera, pivot, ph, w, h), t = track ? trackPose(track, ph) : [0, 0, 1, 0], o = layerOrientation(pivot);
+  const px = (+pivot.x || 0)*.5, py = (+pivot.y || 0)*.5, ox = (+L.x || 0)*.5, oy = (+L.y || 0)*.5, scale = Math.max(.05, +L.scale || 1);
+  const copies = pivot.repeater ? copyTransforms(pivot.repeater, ph) : null, n = copies ? copies.length/4 : 1, short = Math.min(w, h);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for(let i = 0; i < n; i++){
+    let a0 = Infinity, b0 = Infinity, a1 = -Infinity, b1 = -Infinity;
+    for(const [fx, fy] of [[rx0, ry0], [rx1, ry0], [rx0, ry1], [rx1, ry1]]){   // every step is affine, so the corners are enough
+      let x = fx - w*.5, y = fy - h*.5;
+      [x, y] = [cam[2]*x + cam[3]*y + cam[0]*w, cam[2]*y - cam[3]*x + cam[1]*h];
+      x -= t[0]*.5*w; y -= t[1]*.5*h;
+      [x, y] = [t[2]*x + t[3]*y, t[2]*y - t[3]*x];
+      x -= px*w; y -= py*h;
+      [x, y] = [o[0]*x + o[2]*y, o[1]*x + o[3]*y];
+      if(copies){
+        const c = copies[4*i + 2], s = copies[4*i + 3];
+        x -= copies[4*i]*short; y -= copies[4*i + 1]*short;
+        [x, y] = [c*x + s*y, c*y - s*x];
+        if(pivot.repeater.mirror && i % 2) x = -x;
+      }
+      x = (x + (px - ox)*w)/scale + w*.5; y = (y + (py - oy)*h)/scale + h*.5;
+      a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y);
+    }
+    if(a1 < 0 || b1 < 0 || a0 > w || b0 > h) continue;   // this copy is out of sight
+    x0 = Math.min(x0, a0); x1 = Math.max(x1, a1); y0 = Math.min(y0, b0); y1 = Math.max(y1, b1);
+  }
+  if(!(x1 >= x0)) return null;
+  // two pixels more on each side for the texture filter
+  x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(w, Math.ceil(x1) + 2); y1 = Math.min(h, Math.ceil(y1) + 2);
+  return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null;
+}
 function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, coverage, pivot=L, field=null, preview=false){
   const {pr, loc} = getCompositor(), w = viewW(), h = viewH();   // the whole frame, or an Overview tile's corner (VIEW)
   gl.useProgram(pr);
@@ -1340,28 +1391,35 @@ function drawStack(ph, now, over){
   const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +l.st.g.grain || 0));
   grainOverride = 0;
   try{
-    function pass(L,k,capture,coverage,field=null){
-
+    // a layer as it is composited: modulation first, then the clip's keyframes and the lane it is on
+    function placed(L,k,capture){
+      const parent=shoulderParent(L,LAYERS), owner=trackOwner(L,LAYERS), now1=routedLayer(L,ph,now);
+      const pivot=owner===L ? now1 : routedLayer(owner,ph,now);
+      const keys = clipValues.get(L.st);
+      const mixed = capture ? {...now1,...keys} : keys ? {...now1, ...keys, opacity:(keys.opacity ?? now1.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : now1.blend} : over ? Object.assign({}, now1, {opacity: (+now1.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : now1;
+      return {parent, owner, pivot, layer:parent ? {...mixed,x:pivot.x,y:pivot.y,scale:clipValues.get(parent.st)?.scale ?? pivot.scale} : mixed};
+    }
+    // Trails and simulations move on each frame, so they are always drawn
+    const keepsState = l => !!(SCENES[l.st.scene].feedback || SCENES[l.st.scene].sim);
+    const unseen = (P,L) => LAYER_BOXES && !preview && !(P.layer.opacity > 0) && !keepsState(L);
+    function pass(L,k,capture,coverage,field,P){
       const fbk = !!SCENES[L.st.scene].feedback;
+      // no box for Trails (its next frame reads all of this one) or a displaced layer (it can be read from anywhere)
+      const box = !LAYER_BOXES || fbk || field || preview ? undefined : unseen(P,L) ? null : layerBox(P.layer,P.pivot,P.owner.track,LAYERS[0]?.camera,ph,w,h);
       if(fbk) feedbackBegin(L, w, h, now);   // before the layer's buffer is bound: it may clear its own
       gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
-      const parent=shoulderParent(L,LAYERS), clock=parent || L;
+      const clock=P.parent || L;
       const r = Math.max(1, Math.round(+clock.rate || 1)), lp = ((ph*r + (+clock.off || 0)) % 1 + 1) % 1;
       FX_SRC = base;   // effect layers read the stack so far (null under the bottom layer: black)
       LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
-      try{ withLinkedPal(L, ()=>drawScene(L.st, lp, now, parent?.st, wingDrift(L,LAYERS,ph))); } finally { FX_SRC = null; FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
+      DRAW_BOX = box && box[2]*box[3] < w*h ? box : null;
+      try{ if(box !== null || keepsState(L)) withLinkedPal(L, ()=>drawScene(L.st, lp, now, P.parent?.st, wingDrift(L,LAYERS,ph))); }
+      finally { DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = capture ? capture[0] : k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
-      // Sample into a transient layer before clip overrides and lane blending.
-      const owner=trackOwner(L,LAYERS), ownPivot=owner===L;
-      L=routedLayer(L,ph,now);
-      const pivot=ownPivot ? L : routedLayer(owner,ph,now);
-      const keys = clipValues.get(L.st);
-      const mixed = capture ? {...L,...keys} : keys ? {...L, ...keys, opacity:(keys.opacity ?? L.opacity)*(over ? over.op : 1), blend:over && k===0 ? over.blend : L.blend} : over ? Object.assign({}, L, {opacity: (+L.opacity)*over.op}, k === 0 ? {blend: over.blend} : null) : L;
-      const CL=parent ? {...mixed,x:pivot.x,y:pivot.y,scale:clipValues.get(parent.st)?.scale ?? pivot.scale} : mixed;
-      compositeLayer(CL, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, owner.track, ph, capture, coverage, pivot, field, !!preview);   // the picture under a lane has its grain already
+      compositeLayer(P.layer, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, P.owner.track, ph, capture, coverage, P.pivot, field, !!preview);   // the picture under a lane has its grain already
       if(!capture) base = dst ? dst.tex : null;
     }
     // One capture suffices unless the target has two different input maps.
@@ -1370,17 +1428,19 @@ function drawStack(ph, now, over){
       if(!src) return null;
       if(cached.get(buffers)!==src){
         ensureFBSet(buffers,1,w,h);
-        pass(src,k,buffers,null);
+        pass(src,k,buffers,null,null,placed(src,k,true));
         cached.set(buffers,src);
       }
       return buffers[0].tex;
     }
     vis.forEach((L,k)=>{
-      const src=matteSource(L,LAYERS);
-      const map=(preview || L.warpX || L.warpY) && matteSource(L,LAYERS,'displace');
+      const P=placed(L,k,false), hidden=unseen(P,L);
+      const shows=s=>s && (!hidden || keepsState(s)) ? s : null;   // a hidden layer needs no matte
+      const src=shows(matteSource(L,LAYERS));
+      const map=shows((preview || L.warpX || L.warpY) && matteSource(L,LAYERS,'displace'));
       const coverage=captureSource(src,k,coverageFBs);
       const field=captureSource(map,k,src && map!==src ? fieldFBs : coverageFBs);
-      pass(L,k,false,coverage,field);
+      pass(L,k,false,coverage,field,P);
     });
   } finally { grainOverride = keepGrain; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
 }
