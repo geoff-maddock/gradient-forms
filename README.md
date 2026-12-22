@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 109 visualizers, 19 layer effects and 155 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 110 visualizers, 19 layer effects and 160 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -97,6 +97,8 @@ Search **Dark revelations** in Browse for three looping transformations. In **La
 Search **Mech yard** in Browse for six scenes that put several robots in one picture: a painted convoy, a duel, a drafting sheet, a kit box, four cards and a neon street. Every robot is its own layer, so select one in **Layers** to swap its parts, change its **Kit number** or move it. Several raymarched robots at once are heavy; lower the preview resolution if playback stutters.
 
 Search **Shell collection** in Browse for three scenes built around the Seashell form: a collector's plate, a tide pool at night and a cutaway spiral with type running round it.
+
+**Guardian** is a glossy face that fills the frame. Pick one to four eyes, a mouth (beak, trunk, tusks, grin or breathing mask) and a crown, then change the **Face number** for new proportions. **Soft to armoured** goes from moulded vinyl to cut plates, **Mood** tilts the brow and lids, and **Lacquer** sets the shine. Raise **Morph into face B** and the face turns into a second one, with its own mouth, crown and number, and back again within the loop. Search **Guardians** for five scenes built round it: a machine portrait, a mirrored tunnel, a broken signal, a gig poster and three panels.
 
 Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).
 

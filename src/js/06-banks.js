@@ -93,6 +93,13 @@ const VARIANTS = {
     {n:'Cupped tulip', p:{petals:7,petalLen:.8,petalWid:.32,petalThk:.2,cup:1.2,inner:0,sepals:0,center:0,headTilt:.3,nod:.5,nodCycles:2,thorns:0}, g:{palCycles:3}, pal:'blood', bg:'warm'},
     {n:'Spiral spin', p:{petals:21,inner:1,innerScale:.8,sepals:1,cup:-.3,spinCycles:3,stemWave:.6,stemFreq:2.5,swayCycles:3,thorns:0}, g:{palCycles:4}, pal:'vapor', bg:'deep'},
   ],
+  guardian:[
+    {n:'Frog king', p:{muzzle:3,crown:0,face:12,eyeSep:1.35,eyeSize:1.15,eyeY:.34,lids:.12,mood:-.1,brow:.5,cheek:1.3,muzzleSize:1.25,jaw:.3,headW:1.12,headH:.9,hard:.15,join:.9,mane:2,blades:16,bladeLen:1.1,pods:2,pattern:1,patternAmt:.5,seams:.3,folds:.8,vents:0,look:.8}, pal:['#4fb52c','#d8ec5a','#ff8a1f','#16240f','#ff6a13','#fff6d8'], bg:'deep'},
+    {n:'One eye', p:{eyes:1,muzzle:4,crown:3,face:31,rim:1.5,lids:.18,mood:0,brow:1.2,hard:.75,join:.25,mane:3,blades:24,bladeLen:.9,pods:2,pattern:0,seams:.9,folds:0,vents:1,bolts:1,eyeGlow:.4}, pal:['#d9a531','#7fb6c4','#d8344f','#1a1512','#2fb7c9','#f4ead2'], bg:'black'},
+    {n:'Night tusker', p:{muzzle:2,crown:1,face:55,mood:.9,lids:.45,brow:1.5,jaw:.6,crownSize:1.3,hard:.3,join:.7,mane:3,blades:14,bladeLen:1.2,pods:0,pattern:3,patternAmt:.35,rimLight:1.6,eyeGlow:.7,deep:1.3,bite:.5,beats:4}, pal:['#5a2f8f','#c84a86','#ff5a3c','#120818','#ffb52e','#f5dfe8'], bg:'black'},
+    {n:'Bubblegum idol', p:{eyes:3,muzzle:3,crown:3,face:64,headH:1.1,lids:.2,mood:.15,brow:.8,cheek:1.6,muzzleSize:1.05,jaw:.55,hard:0,join:1,mane:2,blades:10,bladeLen:.8,pods:0,pattern:2,patternAmt:.2,seams:0,folds:1,vents:0,bolts:0,sub:.8}, pal:['#f58fc0','#ffd3e6','#7a5cff','#3a1030','#27b9e8','#fffaf2'], bg:'lilac'},
+    {n:'Many faces', p:{muzzle:0,crown:1,face:7,morph:1,muzzleB:2,crownB:3,faceB:71,hard:.35,join:.7,mane:2,blades:20,pattern:2,patternAmt:.4,vary:1.1,mood:.5}, pal:['#e4572e','#f2c14e','#17bebb','#1b1420','#76e05a','#fff1d6'], bg:'navy'},
+  ],
   mechkit:[
     {n:'Racer', p:{legs:0,body:0,head:1,armR:3,armL:4,back:1,kit:21,hullW:.95,hullH:1.05,legLen:1.45,limb:.85,taper:1.2,armLen:1.05,shoulder:1.2,angular:1,shell:1,asym:0,cables:0,aerials:2,panels:.75,greeble:.35,wear:.05,crouch:.15,stance:.5,aim:.6,turn:.55,accent:.15,ink:.55,paint:.15,beats:8}, pal:['#f3f4f6','#2b3a8f','#ff2d55','#1b1d24','#3df0ff','#aab2bd'], bg:'lilac'},
     {n:'Beetle', p:{legs:0,body:2,head:2,armR:2,armL:1,back:0,kit:3,hullW:1.15,hullH:1.1,legLen:.75,limb:1.5,taper:.9,armLen:.9,shoulder:1.1,angular:0,shell:1,asym:.1,cables:4,aerials:1,panels:.35,greeble:.3,marks:.8,wear:.6,crouch:.3,stance:.5,aim:.5,turn:-.5,walkCycles:2,accent:.12,ink:.35,paint:1,beats:2}, pal:['#e9e4d4','#c25a2e','#d8322a','#3b3a36','#7fd0c0','#8d8a80'], bg:'ice'},

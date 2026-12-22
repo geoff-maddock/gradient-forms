@@ -5418,6 +5418,30 @@ section('seashell');
   ok(/Cut sweep \| p\.cut swell 1/.test(M) && /Unfurl \| p\.expansion sin 1/.test(M) && /p\.spineLen kick 4/.test(M), 'motion sets sweep the cut, unfurl the coil and kick the spines');
 }
 
+/* Guardian: a mirrored, lacquered face */
+section('guardian');
+{
+  const sc = R.SCENES.guardian, g = sc.glsl, gc = g.replace(/\/\/.*$/gm, ''), P = id => sc.params.find(d => d[0] === id);
+  ok(sc.kind === '3d' && sc.name === 'Guardian' && R.groupOf('guardian') === 'forms', 'a raymarched 3D form, listed with the 3D forms');
+  for (const d of sc.params) ok(new RegExp('u_' + d[0] + '\\b').test(gc), `${d[0]} is used by the shader`);
+  const opts = id => P(id)[1].split(':')[1].split('·').map(x => x.trim());
+  for (const [id, n] of [['eyes', 4], ['muzzle', 5], ['muzzleB', 5], ['crown', 4], ['crownB', 4], ['pattern', 4]]) ok(opts(id).length === n && P(id)[3] - P(id)[2] === n - 1 && P(id)[6] === 'int', `${id}: ${n} named choices`);
+  ok(opts('muzzle').join() === opts('muzzleB').join() && opts('crown').join() === opts('crownB').join(), 'face B picks from the same parts as face A');
+  // seamless: every clock is a whole number of turns or beats a loop
+  const clocks = gc.match(/\bT\*.{0,40}/g) || [];
+  ok(clocks.length === 6 && clocks.length === (gc.match(/\bT\b/g) || []).length && clocks.every(c => /^T\*(max\(1\., )?floor\(u_(lookCycles|swayCycles|breathCycles|morphCycles) \+ \.5\)/.test(c)), 'morph, breath, gaze and sway run in whole cycles per loop');
+  ok((gc.match(/uPhase\*[^;,]*/g) || []).every(c => /^uPhase\*(uPalCycles|floor\(u_(blinks|beats) \+ \.5\))/.test(c)), 'blinks and bites land on whole beats');
+  ok(/if\(u_blinks > \.5\)/.test(g), 'no blinks at 0 blinks a loop');
+  ok(!/SCENE_BG|background\(/.test(g), 'a transparent face needs one pass');
+  ok(!sc.custom && gc.includes('uLight') && gc.includes('uSpec') && gc.includes('uPalCycles'), 'light, highlight and palette cycling work');
+  const B = R.BANKS.guardian;
+  ok(B.map(p => p.name).join() === 'Sentinel,Frog king,One eye,Night tusker,Bubblegum idol,Many faces', 'six faces');
+  ok(new Set(B.map(p => p.p.muzzle)).size >= 4 && new Set(B.map(p => p.p.eyes)).size === 3, 'the faces show most mouths, and one, two and three eyes');
+  ok(B.filter(p => p.p.morph > 0).map(p => p.name).join() === 'Many faces', 'one of them changes face');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Guardians');
+  ok(G && G.items.length === 5 && G.items.every(i => defs[i].layers.some(l => l.vis === 'guardian') && defs[i].layers.every(l => l.label)), 'five scenes built round it, every layer named');
+}
+
 /* Mech kit: robots put together from swappable parts */
 section('mech kit');
 {
