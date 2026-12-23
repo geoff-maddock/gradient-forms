@@ -716,3 +716,7 @@ body.live #walkthrough,#walkthrough[hidden]{display:none}
 #help .hk{grid-template-columns:minmax(78px,32%) 1fr;gap:10px;border-bottom:1px solid var(--line);padding:5px 0}
 #help .hk span:first-child{overflow-wrap:anywhere}
 #help #keyContext{font-size:12px;color:var(--muted);margin:4px 0 8px}
+#drawPad{position:absolute;z-index:4;cursor:crosshair;touch-action:none;outline:1px dashed var(--accent)}
+#drawPad[hidden]{display:none}
+#drawPad polyline{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1px #000)}
+#drawNote{position:absolute;margin:8px;padding:3px 8px;border-radius:10px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;pointer-events:none;white-space:nowrap;z-index:5}

@@ -66,7 +66,7 @@ function setLayerOn(l,on){
 /* Lettering is fitted to the frame, and these visualizers lay themselves out across it, so they keep a point's place
    without help; moving them would crop them. */
 const HOLDS_FRAME=new Set(['registration','ribbons','spectrum','texture','dripCurtain','portal','gradientGlass','charnelBank','vigil']);
-const holdsFrame=scene=>!!SCENES[scene].text || HOLDS_FRAME.has(scene);
+const holdsFrame=scene=>!!SCENES[scene].text && !SCENES[scene].textFor || HOLDS_FRAME.has(scene);   // textFor: a brush that can stamp letters, along strokes like any other
 /* How far to shift the picture a layer draws, in half frame heights. layer and pivot are as saved, before any
    adjustment, keyframe or modulation, so moving a layer still moves it. The shift never exceeds the difference between
    the two frames' widths: going wider the whole reference picture stays in the frame, and going narrower

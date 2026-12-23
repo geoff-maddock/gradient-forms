@@ -31,10 +31,10 @@ function strokePoint(points,t,open){
   return [a[0]+mix*(b[0]-a[0]),a[1]+mix*(b[1]-a[1])];
 }
 // Keep corners when reducing dense pointer events to editable handles.
-function strokeHandles(points){
+function strokeHandles(points, tolerance=.035){
   const keep=[0,points.length-1];
   while(keep.length<32){
-    let best=.035,at=-1,insert;
+    let best=tolerance,at=-1,insert;
     for(let k=1;k<keep.length;k++){
       const a=points[keep[k-1]], b=points[keep[k]], dx=b[0]-a[0],dy=b[1]-a[1];
       for(let j=keep[k-1]+1;j<keep[k];j++){
@@ -48,6 +48,52 @@ function strokeHandles(points){
     keep.splice(insert,0,at);
   }
   return keep.map(i=>points[i]);
+}
+/* Strokes drawn on the canvas for the Gradient brush (12f-draw-brush.js): up to four, each kept as its handles in half
+   scene units (the frame is 2 units high), so -1..1 reaches past the edges of a wide frame. */
+const DRAWN_MAX=4;
+function cleanDrawn(list){
+  if(!Array.isArray(list)) return;
+  const out=list.slice(0,DRAWN_MAX).map(cleanStroke).filter(Boolean);
+  if(out.length) return out;
+}
+// A smooth curve through the handles (centripetal Catmull-Rom, which never loops back on itself), as
+// DRAWN_N points spaced evenly along it, in scene units.
+function drawnSamples(points){
+  const fine=[], at=i=>i<0 ? points[0].map((v,k)=>2*v-points[1][k]) : i>=points.length ? points.at(-1).map((v,k)=>2*v-points.at(-2)[k]) : points[i];
+  for(let i=0;i<points.length-1;i++){
+    const p=[at(i-1),at(i),at(i+1),at(i+2)], t=[0];
+    for(let k=1;k<4;k++) t.push(t[k-1]+Math.max(1e-4,Math.sqrt(Math.hypot(p[k][0]-p[k-1][0],p[k][1]-p[k-1][1]))));
+    for(let s=0;s<16;s++){
+      const u=t[1]+(t[2]-t[1])*s/16, mix=(a,b,ta,tb)=>a.map((v,k)=>(v*(tb-u)+b[k]*(u-ta))/(tb-ta));
+      const a1=mix(p[0],p[1],t[0],t[1]),a2=mix(p[1],p[2],t[1],t[2]),a3=mix(p[2],p[3],t[2],t[3]);
+      fine.push(mix(mix(a1,a2,t[0],t[2]),mix(a2,a3,t[1],t[3]),t[1],t[2]));
+    }
+  }
+  fine.push(points.at(-1));
+  return Array.from({length:DRAWN_N},(_,i)=>strokePoint(fine,i/(DRAWN_N-1),true).map(v=>2*v));
+}
+// What the shader reads: four strokes (a shorter list repeats) and the most each moves per unit along it.
+const DRAWN_STANDIN=[[[-.32,-.2],[-.2,.12],[-.04,.26],[.06,.08],[-.04,-.1],[-.12,.06],[.04,.24],[.22,.1],[.34,-.18]]];   // before anything is drawn: a loose loop
+const drawnCache=new WeakMap();
+function drawnUniforms(list){
+  list ||= DRAWN_STANDIN;
+  let u=drawnCache.get(list);
+  if(!u){
+    const paths=list.map(drawnSamples), path=new Float32Array(DRAWN_MAX*DRAWN_N*2), speed=new Float32Array(DRAWN_MAX);
+    for(let j=0;j<DRAWN_MAX;j++){
+      const p=paths[j%paths.length];
+      path.set(p.flat(),j*DRAWN_N*2);
+      speed[j]=(DRAWN_N-1)*1.001*Math.max(...p.slice(1).map((v,i)=>Math.hypot(v[0]-p[i][0],v[1]-p[i][1])));
+    }
+    drawnCache.set(list,u={path,speed});
+  }
+  return u;
+}
+function bindDrawn(st,loc){
+  const u=drawnUniforms(st.drawn);
+  gl.uniform4fv(loc.uDrawn,u.path);
+  if(loc.uDrawnV) gl.uniform4fv(loc.uDrawnV,u.speed);
 }
 function buildStrokeEditor(box,current,commit){
   const editor=document.createElement('div');

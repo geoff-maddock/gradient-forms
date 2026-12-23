@@ -2734,7 +2734,7 @@ section('gradBrush');
   const sc = R.SCENES.gradBrush, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
   const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
   ok(opts(P('brush')).join() === 'square gradient,ring disc,linear,checker,sunburst,zebra,soft tube,letters or picture' && opts(P('symmetry')).join() === 'off,left/right,top/bottom,both', 'eight brushes; mirror off, left/right, top/bottom or both');
-  ok(opts(P('path')).join() === 'free curves,zigzag,star,coil,wave,knot,burst' && P('path')[5] === 0, 'paths: free curves (the default) or a zigzag, star, coil, wave, knot or burst');
+  ok(opts(P('path')).join() === 'free curves,zigzag,star,coil,wave,knot,burst,drawn' && P('path')[5] === 0, 'paths: free curves (the default), a zigzag, star, coil, wave, knot, burst or your own drawing');
   ok(opts(P('draw')).join() === 'painted,draw on and wipe' && opts(P('pattern')).join() === 'plain,dots,squares' && sc.bg === true && R.groupOf('gradBrush') === 'graphic', 'painted or drawn on and wiped; a plain, dotted or squared ground; listed under Graphic & glyph');
   for (const id of ['brush', 'path', 'shuffle', 'strokes', 'stamps', 'curl', 'drift', 'draw', 'drawCycles', 'symmetry', 'speed', 'checks', 'pattern', 'waveSpeed', 'flow']) {
     ok(P(id)[4] === 1 && P(id)[6] === 'int', `${id} is a whole number`);
@@ -2828,6 +2828,36 @@ section('letter brush');
   ok(type.length === 2 && type.some(l => l.p.letters === 1) && type.some(l => l.p.letters === 0) && type.every(l => R.TEXT_FONTS === undefined || R.TEXT_FONTS.includes(l.txt.font)), 'two starters show it: one letter as a stamp, and a word spelled along the stroke');
 }
 
+section('drawn strokes');
+{
+  const c = vm.createContext({Math, Number, Array, Float32Array, WeakMap, JSON, SCENES: R.SCENES, motionApply: x => x});
+  vm.runInContext('const DRAWN_N = ' + /DRAWN_N = (\d+)/.exec(script)[1] + ';' + fs.readFileSync(path.join(ROOT, 'src/js/09h1-drawn-paths.js'), 'utf8') + fnSource('addDrawnStroke') + fnSource('dropDrawnStroke') +
+    ';globalThis.D = {cleanDrawn, drawnSamples, drawnUniforms, DRAWN_N, DRAWN_MAX, DRAWN_STANDIN, addDrawnStroke, dropDrawnStroke};', c);
+  const D = c.D, J = JSON.stringify, wave = Array.from({length: 300}, (_, i) => [-1.6 + 3.2*i/299, .7*Math.sin(i/20)]);
+  // what a link or a file may carry
+  ok(D.cleanDrawn('x') === undefined && D.cleanDrawn([[[0, 0]], [[NaN, 1], [0, 0]], 7]) === undefined && D.cleanDrawn(Array(9).fill([[0, 0], [5, .12345]])).length === 4 && J(D.cleanDrawn([[[0, 0], [5, .12345]]])) === '[[[0,0],[1,0.123]]]', 'broken strokes are dropped, points are clamped and rounded, four strokes at most');
+  // drawing: the first stroke turns the look over to drawn strokes; each adds one, up to four
+  const st = {p: {path: 2, wander: .55, spread: .35, sway: .15, len: .45, stamps: 48, strokes: 3, draw: 0}};
+  ok(D.addDrawnStroke(st, wave) && J(st.p) === J({path: 7, wander: 1, spread: 0, sway: 0, len: 1, stamps: 120, strokes: 1, draw: 1}), 'the first stroke lies where it was drawn and replays over the loop');
+  st.p.draw = 0; st.p.wander = .8;
+  for (let i = 0; i < 3; i++) ok(D.addDrawnStroke(st, wave), 'another stroke');
+  ok(!D.addDrawnStroke(st, wave) && st.drawn.length === 4 && st.p.strokes === 4 && st.p.draw === 0 && st.p.wander === .8, 'a fifth is refused, and later strokes leave the settings alone');
+  ok(st.drawn.every(s => s.length <= 32) && J(st.drawn).length < 2200, `four busy strokes stay short in a link (${J(st.drawn).length} characters before packing)`);
+  const s = D.drawnSamples(st.drawn[0]), gaps = s.slice(1).map((v, i) => Math.hypot(v[0] - s[i][0], v[1] - s[i][1]));
+  ok(s.length === D.DRAWN_N && Math.hypot(s[0][0] - wave[0][0], s[0][1] - wave[0][1]) < .003 && Math.hypot(s.at(-1)[0] - wave[299][0], s.at(-1)[1] - wave[299][1]) < .003, 'a stroke starts and ends where it was drawn');
+  ok(Math.max(...s.map(v => Math.min(...wave.map(w => Math.hypot(v[0] - w[0], v[1] - w[1]))))) < .03, 'and keeps close to the line in between');
+  ok(Math.min(...gaps) > .7*Math.max(...gaps), 'its points are evenly spaced, so stamps are too');
+  const u = D.drawnUniforms(st.drawn); ok(gaps.every(x => x*(D.DRAWN_N - 1) <= u.speed[0]) && u === D.drawnUniforms(st.drawn), 'no part of it is faster than the top speed the shader skips stamps by; worked out once');
+  ok(D.drawnUniforms(undefined).path.some(v => v) && D.cleanDrawn(D.DRAWN_STANDIN).length === 1, 'something shows before anything is drawn');
+  D.dropDrawnStroke(st); ok(st.drawn.length === 3 && st.p.strokes === 3, 'remove the last'); D.dropDrawnStroke(st, true); ok(!('drawn' in st), 'clear');
+  for (const id of ['gradBrush', 'gradBlend']) ok(R.SCENES[id].drawn === true && R.BANKS[id].every(e => (e.p.path ?? 0) < 7), `${id}: can be drawn on; no preset is`);
+  // a look carries it: presets of your own, links, the sanitizer, morphs
+  ok(/if\(st\.drawn\) o\.d = st\.drawn;/.test(script) && /if\(o\.d\) st\.drawn = o\.d;/.test(script) && /drawn:S\.drawn \? clone\(S\.drawn\) : undefined/.test(script) && /cleanDrawn\(o\.drawn\)/.test(fnSource('sanitizeState')), 'links, saved presets and files carry the strokes, cleaned on the way in');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Brush studies');
+  const own = G.items.map(i => defs[i].layers[0]).filter(l => l.drawn);
+  ok(own.length === 2 && own.every(l => l.p.path === 7 && l.p.strokes === l.drawn.length && J(D.cleanDrawn(l.drawn)) === J(l.drawn)), 'two starters show drawn strokes');
+}
+
 section('gradient blends');
 {
   const sb = R.SCENES.gradBrush, sc = R.SCENES.gradBlend, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
@@ -2880,9 +2910,9 @@ section('gradient blends');
   const top = (pth, cu) => { const n = cu + 3; return [0, Math.hypot(2, 2.8*cu), 2*n*Math.sqrt(1.2304 - .96*Math.cos(PI/n)), 1.2 + .38*(cu + 1)*TAU, Math.hypot(2, .6*PI*cu), TAU*Math.hypot(2, (2*cu + 1)/3)][pth]; };
   for (const pth of [1, 2, 3, 4, 5]) for (let cu = 1; cu <= 6; cu++) { const q = pts(pth, cu); ok(q.every((v, i) => !i || Math.hypot(v[0] - q[i - 1][0], v[1] - q[i - 1][1])*N <= top(pth, cu)*1.0001), `path ${pth}, curl ${cu}: never faster than its top speed`); }
   // the set path sways whole cycles and keeps free curves as they were
-  ok(/gbTurn = gbSway\(j\);/.test(g) && /if\(gbPth > \.5\) return gbC \+ u_wander\*gbTurn\*gbShape\(gbPth, t\*u_len, gbCu, gbJ\);/.test(g) && /float a = u_sway\*sin\(T\*floor\(u_drift \+ \.5\) \+ j\*1\.7\);/.test(g) && /return mat2\(cos\(a\), sin\(a\), -sin\(a\), cos\(a\)\);/.test(g),
+  ok(/gbTurn = gbSway\(j\);/.test(g) && /vec2 s = gbC \+ u_wander\*gbTurn\*gbShape\(gbPth, t\*u_len, gbCu, gbJ\);/.test(g) && /float a = u_sway\*sin\(T\*floor\(u_drift \+ \.5\) \+ j\*1\.7\);/.test(g) && /return mat2\(cos\(a\), sin\(a\), -sin\(a\), cos\(a\)\);/.test(g),
     'a set path is scaled by the reach, cut to the stroke length and swayed by whole drift cycles per loop');
-  ok(g.indexOf('if(gbPth > .5) return') > 0 && g.indexOf('if(gbPth > .5) return') < g.indexOf('return gbC + u_wander*sin(gbF*('), 'path 0 still draws the free Lissajous curves');
+  ok(g.indexOf('if(gbPth > .5){') > 0 && g.indexOf('if(gbPth > .5){') < g.indexOf('return gbC + u_wander*sin(gbF*('), 'path 0 still draws the free Lissajous curves');
   // soft tube: colour runs along the stroke, light falls from one side
   ok(/if\(br > 5\.5\)\{/.test(g) && /col = pal\(off - ph\)\*\(\.62 \+ \.38\*max\(dot\(N, L\), 0\.\)\);/.test(g) && /L = normalize\(vec3\(cos\(u_light\), sin\(u_light\), 1\.\)\)/.test(g),
     'soft tube: the colour comes from the stroke position (ph), not the radius, shaded by a light from one side');
@@ -8143,7 +8173,7 @@ section('layer boxes');
 {
   const c = {Math, Infinity, isFx: () => false};
   vm.createContext(c);
-  vm.runInContext(['cameraPose', 'trackPoint', 'trackPose', 'layerOrientation', 'maskRect', 'layerBox'].map(fnSource).join('') + ';globalThis.box = (L, w = 400, h = 400) => layerBox(L, L, null, null, 0, w, h);', c);
+  vm.runInContext(['cameraPose', 'trackPoint', 'trackPose', 'layerOrientation', 'maskRect', 'layerUnmap', 'layerBox'].map(fnSource).join('') + ';globalThis.box = (L, w = 400, h = 400) => layerBox(L, L, null, null, 0, w, h);', c);
   const L = o => Object.assign({st: {scene: 'flower'}, x: 0, y: 0, scale: 1}, o), at = (o, w, h) => [...(c.box(L(o), w, h) || [])].join();
   ok(at({}) === '0,0,400,400', 'an unmasked layer is drawn in full');
   ok(at({mask: 5, mX: 0, mPos: 0, mW: 1, mSize: 1, mSoft: 0}) === '95,95,210,210', 'a panel is drawn inside its edges, with a little to spare');

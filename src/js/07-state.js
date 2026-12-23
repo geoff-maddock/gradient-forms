@@ -65,6 +65,7 @@ function stateFromEntry(pr, bankIdx){
     p:Object.assign(defaultsFor(pr.scene), clone(pr.p)),
     g:Object.assign(globalDefaults(), clone(pr.g)),
     pal, bg:Object.assign({mode:0,c0:'#000000',c1:'#000000',shift:0,cycles:1}, clone(pr.bg)),
+    drawn:SCENES[pr.scene].drawn ? cleanDrawn(pr.drawn) : undefined,   // strokes drawn on the canvas (09h1-drawn-paths.js)
     aspect:S?S.aspect:0.5625, res:S?S.res:1 };
 }
 

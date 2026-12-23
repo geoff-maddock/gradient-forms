@@ -137,6 +137,7 @@ function morphBlendInto(from, to, k){
     stops: Array.from({length:N}, (_,i)=>{ const ca = palSample(from.pal, from.g.stopSoft, i/N), cb = palSample(to.pal, to.g.stopSoft, i/N); return rgb2hex(ca.map((v,j)=>v + (cb[j]-v)*k)); })};
   Object.assign(S.bg, {mode: k < .5 ? from.bg.mode : to.bg.mode, c0:mixHex(from.bg.c0, to.bg.c0, k), c1:mixHex(from.bg.c1, to.bg.c1, k),
     shift: lerp(from.bg.shift||0, to.bg.shift||0), cycles: lerp(from.bg.cycles||0, to.bg.cycles||0)});
+  const drawn = k < .5 ? from.drawn : to.drawn; if(drawn) S.drawn = drawn; else delete S.drawn;
   if(to.text){ const nt = k < .5 ? from.text : to.text; if(nt && JSON.stringify(S.text) !== JSON.stringify(nt)) S.text = clone(nt); }
 }
 

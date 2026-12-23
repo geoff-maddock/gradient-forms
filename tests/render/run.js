@@ -154,16 +154,17 @@ const CHECKS = {
         return out;
       };
       const stacks = {
-        plain: [{vis: 'flower'}], points: [{vis: 'attractors'}], solid: [{vis: 'sunReliquary'}],
+        plain: [{vis: 'flower'}], points: [{vis: 'attractors'}], solid: [{vis: 'sunReliquary'}], brush: [{vis: 'gradBrush', p: {pattern: 0, rings: 1}}],
         placed: [{vis: 'sigil'}, {vis: 'flower', blend: 6, x: .2, y: -.15, scale: .9, turn: 35, flipX: 1}, {vis: 'flower', preset: 1, blend: 2, x: -.1, scale: 1.4}],
       };
+      // the brush has a sharp edge at these points, so half a pixel of rounding shows more: up to 9.4, and 40 or more when it doesn't follow
       let moved = 0;
       for(const [name, defs] of Object.entries(stacks)) for(const [hold, from] of shapes) for(const [x, y] of [[.35, .2], [-.3, -.25]]){
         setLayers(defs.map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d, g: {grain: 0}})), 0); await RT.compile(scenesInUse());
         LAYERS[0].camera = cleanCamera({paused: true, focusX: x, focusY: y, hold});
         const want = patch(from, x, y);
         for(const [to, ar] of shapes){
-          const got = patch(ar, x, y), d = RT.diff(got, want); if(d > 7) fail.push(`${name}: a point at ${x}, ${y} in ${hold} is off by ${d.toFixed(1)} in ${to}`);
+          const got = patch(ar, x, y), d = RT.diff(got, want); if(d > (name === 'brush' ? 12 : 7)) fail.push(`${name}: a point at ${x}, ${y} in ${hold} is off by ${d.toFixed(1)} in ${to}`);
           delete LAYERS[0].camera.hold; const loose = RT.diff(patch(ar, x, y), want); LAYERS[0].camera.hold = hold; moved = Math.max(moved, loose);
         }
       }
@@ -288,6 +289,44 @@ const CHECKS = {
       await useImageFile(new File([await new Promise(r => cv.toBlob(r))], 'logo.png', {type: 'image/png'})); if(S.p.brush !== 7 || !S.text.useImage) fail.push('a dropped picture is not the stamp');
       RT.frame(.2); await new Promise(r => setTimeout(r, 300)); const logo = RT.frame(.2); if(RT.spread(logo) < 3) fail.push('the picture does not show');
       RT.vis('gradBrush'); S.p.brush = 7; S.text.str = ' '; RT.size(200, 1); RT.frame(.2);   // blank text draws nothing, and no error
+    } else if(what === 'drawn'){
+      set({brush: 1, size: .06, path: 0}); S.aspect = 1; setLayers([layerFromDef({vis: 'truchet', preset: 0, blend: 0}), LAYERS[0]], 1);
+      Object.assign(LAYERS[1], {scale: .8, x: .1, y: -.1, turn: 30, flipX: 1}); S.g.zoom = 1.2; saveHash();
+      const steps = histIdx, was = JSON.stringify(S.p), at = (type, x, y) => { const r = canvas.getBoundingClientRect(); drawPad.dispatchEvent(new PointerEvent(type, {pointerId: 1, button: 0, bubbles: true, clientX: r.left + x*r.width, clientY: r.top + y*r.height})); };
+      drawPad.setPointerCapture = () => {};
+      const stroke = (...pts) => { at('pointerdown', ...pts[0]); for(let i = 1; i < pts.length; i++) for(let k = 1; k <= 20; k++) at('pointermove', ...[0, 1].map(c => pts[i - 1][c] + (pts[i][c] - pts[i - 1][c])*k/20)); at('pointerup', ...pts.at(-1)); };
+      at('pointerdown', .5, .5); at('pointerup', .6, .6); if(S.drawn) fail.push('it draws before drawing is on');
+      buildPanel(); document.getElementById('drawOn').click(); if(drawPad.hasAttribute('hidden')) fail.push('no drawing surface');
+      const line = [[.3, .35], [.6, .3], [.65, .65]]; stroke(...line);
+      if(S.drawn?.length !== 1 || S.p.path !== 7 || S.p.strokes !== 1 || histIdx !== steps + 1) fail.push('one stroke is not one step: ' + JSON.stringify([S.drawn, histIdx - steps]));
+      // the paint lies under the pointer's line, through the layer's scale, offset, turn, flip and zoom
+      S.p.draw = 0; S.p.pattern = 0; LAYERS[0].on = false; RT.size(240, 1); await RT.compile(scenesInUse());
+      const paint = RT.frame(.2); S.p.size = .001; const none = RT.frame(.2); S.p.size = .06; const on = (x, y) => { const i = (Math.round((1 - y)*240)*240 + Math.round(x*240))*4; return Math.abs(paint[i] - none[i]) + Math.abs(paint[i + 1] - none[i + 1]) + Math.abs(paint[i + 2] - none[i + 2]) > 20; };
+      if(![[.31, .348], [.45, .325], [.59, .302], [.626, .48], [.648, .64]].every(p => on(...p)) || [[.3, .5], [.5, .5], [.75, .4]].some(p => on(...p))) fail.push('the paint is not where the line was drawn');
+      // a focal point held from another format, and a layer placed for this format alone, move the picture: the line lands under the pointer still
+      { const keep = clone(S.drawn), L = LAYERS[1], ends = () => { const f = drawnMapper(L, 0); return [f({x: .3, y: .35}), f({x: .65, y: .65})].flat(); }, at0 = ends();
+        L.formats = {'1:1': {x: -.3, y: .2, scale: .5}}; const own = ends(); delete L.formats;
+        LAYERS[0].camera = cleanCamera({paused: true, focusX: .6, focusY: .4, hold: '9:16'});
+        const w = canvas.width, h = canvas.height, sh = focalShift(L, L, LAYERS[0].camera, w, h), held = ends(); if(!(Math.hypot(...sh) > .05)) fail.push('the focal point does not move the brush');
+        if([own, held].some(v => Math.hypot(...v.map((n, i) => n - at0[i])) < .05)) fail.push('drawing ignores the focal point or the layout of this format');
+        S.drawn = undefined; delete S.drawn; S.p.size = .06; stroke(...line); S.p.draw = 0; S.p.pattern = 0; RT.size(240, 1);
+        paint.set(RT.frame(.2)); S.p.size = .001; none.set(RT.frame(.2)); S.p.size = .06;
+        if(![[.31, .348], [.45, .325], [.59, .302], [.626, .48], [.648, .64]].every(p => on(...p))) fail.push('with a focal point held, the paint is not where the line was drawn');
+        delete LAYERS[0].camera; S.drawn = keep; }
+      LAYERS[0].on = true; saveHash(); stroke([.2, .8], [.8, .8]); at('pointerdown', .5, .5); at('pointerup', .5, .5);
+      if(S.drawn.length !== 2) fail.push(`${S.drawn.length} strokes, not 2`);
+      const two = JSON.stringify(S.drawn), link = await decodeHash(await encodeHash(linkObject())), back = expandLook(link.L[1].st);
+      if(JSON.stringify(back.drawn) !== two) fail.push('a link loses the strokes');
+      if(JSON.stringify(layersFromLook(JSON.parse(JSON.stringify(lookOfNow())))[1].st.drawn) !== two) fail.push('a saved scene loses the strokes');
+      loadBank(2, {instant: true}); if(JSON.stringify(S.drawn) !== two || S.p.path === 7) fail.push('another preset loses the strokes, or shows them'); histGo(-1);
+      histGo(-1); if(S.drawn?.length !== 1 || drawPad.hasAttribute('hidden')) fail.push('Undo does not take back one stroke, or ends the drawing'); histGo(1); if(JSON.stringify(S.drawn) !== two) fail.push('Redo does not bring it back');
+      window.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); if(!drawPad.hasAttribute('hidden')) fail.push('Escape does not finish');
+      setDrawing(true); setOverview(true); if(!drawPad.hasAttribute('hidden')) fail.push('the drawing surface covers Overview'); setOverview(false);
+      document.getElementById('drawClear').click(); if(S.drawn) fail.push('Clear leaves strokes');
+      // drawn on and wiped away: empty at the seam, whole in the middle, the same either side of it; and mirrored strokes may cross the middle
+      set({path: 7, strokes: 1, draw: 1, size: .1, wander: 1}); S.drawn = cleanDrawn([[[-.4, .2], [.4, .2]]]); RT.size(200, 1); const seam = RT.frame(0), mid = RT.frame(.5); S.p.size = .001; const bare = RT.frame(.5);
+      if(RT.maxDiff(seam, bare) > 200 && RT.diff(seam, bare) > .1) fail.push('the loop does not start empty'); if(RT.diff(mid, bare) < 2) fail.push('the stroke does not show in the middle of the loop');
+      set({path: 7, strokes: 1, draw: 0, size: .1, wander: 1, symmetry: 1}); S.drawn = cleanDrawn([[[-.4, .2], [-.05, .2]]]); const left = RT.frame(.3); set({path: 7, strokes: 1, draw: 0, size: .001, wander: 1, symmetry: 1}); if(RT.diff(left, RT.frame(.3)) < 1) fail.push('mirrored, a stroke on the left does not show');
     }
     return {fail, shot: RT.shot()};
   },
@@ -680,7 +719,7 @@ async function plan(page){
   add('formats', ['focal', 'layers']);
   add('detailBuffers', ['layers']);
   add('detail', FULL ? all.sized : QUICK_DETAIL);
-  add('brush', ['erase', 'letters']);
+  add('brush', ['erase', 'letters', 'drawn']);
   add('part', ['timeline', 'sequence']);
   add('keys', ['draw', 'panel']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);

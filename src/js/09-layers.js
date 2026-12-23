@@ -713,7 +713,7 @@ const STARTER_GROUPS = [
   ['Mech yard', ['Dust convoy', 'Red sun duel', 'Turnaround sheet', 'Kit box art', 'Squad cards', 'Neon patrol']],
   ['Guardians', ['Lamp warden', 'Mirror temple', 'Signal loss', 'Idol poster', 'Three wardens', 'Changing of the guard', 'Inner sanctum']],
   ['Wreckage', ['Glitch totem', 'Shard gate', 'Liquid on wire', 'Dragged portrait', 'Wreck sheet', 'Square burst']],
-  ['Brush studies', ['Rubbed out', 'Punched rings', 'Letter ribbon', 'Rolling word']],
+  ['Brush studies', ['Rubbed out', 'Punched rings', 'Letter ribbon', 'Rolling word', 'Drawn flower', 'Loose scrawl']],
   ['Type', ['Neon over vortex', 'Type window', 'Synth sphere', 'Rave stack', 'Glitch fringe']],
   ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
     'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],
@@ -819,6 +819,7 @@ function layerFromDef(d){
   st.aspect = S.aspect; st.res = S.res;
   st.mo = d.mo != null ? motionFromSet(d.vis, d.mo, true) : motionFromSet(d.vis, 0, false);
   if(d.txt && st.text) Object.assign(st.text, d.txt);
+  if(d.drawn) st.drawn = cleanDrawn(d.drawn);
   if(d.p) Object.assign(st.p, d.p);
   if(d.g) Object.assign(st.g, d.g);
   if(d.pal) st.pal = Object.assign({}, st.pal, {mode:1, stops:d.pal.slice()});
@@ -867,6 +868,8 @@ function sanitizeState(o){
   }
   // a cut-out's picture: only an inline base64 image (links and files carry it), never a URL or markup
   if(SCENES[o.scene].image){ if(typeof o.img !== 'string' || (o.img && !SAFE_IMAGE.test(o.img))) o.img = ''; } else delete o.img;
+  const drawn = SCENES[o.scene].drawn && cleanDrawn(o.drawn);   // strokes drawn on the canvas
+  if(drawn) o.drawn = drawn; else delete o.drawn;
   o.bank = Math.max(0, Math.min(o.bank, bankList(o.scene).length - 1));
   o.pal = Object.assign({mode:0, a:[.5,.5,.5], b:[.5,.5,.5], c:[1,1,1], d:[0,.33,.67], stops:['#ff0000','#00ff00','#0000ff']}, o.pal || {});
   const pos = o.pal.positions;
@@ -1220,29 +1223,36 @@ function maskRect(L, w, h){
   const px = (v, n) => Math.max(0, Math.min(n, (v*.5 + .5)*n));
   return [px(x0, w), px(y0, h), px(x1, w), px(y1, h)];
 }
+// a point of the frame (pixels) in the layer's own picture, for each of its copies: map(x, y, copy) → [x, y]
+function layerUnmap(L, pivot, track, camera, ph, w, h){
+  const cam = cameraPose(camera, pivot, ph, w, h), t = track ? trackPose(track, ph) : [0, 0, 1, 0], o = layerOrientation(pivot);
+  const px = (+pivot.x || 0)*.5, py = (+pivot.y || 0)*.5, ox = (+L.x || 0)*.5, oy = (+L.y || 0)*.5, scale = Math.max(.05, +L.scale || 1);
+  const copies = pivot.repeater ? copyTransforms(pivot.repeater, ph) : null, short = Math.min(w, h);
+  return {n: copies ? copies.length/4 : 1, map(fx, fy, i){
+    let x = fx - w*.5, y = fy - h*.5;
+    [x, y] = [cam[2]*x + cam[3]*y + cam[0]*w, cam[2]*y - cam[3]*x + cam[1]*h];
+    x -= t[0]*.5*w; y -= t[1]*.5*h;
+    [x, y] = [t[2]*x + t[3]*y, t[2]*y - t[3]*x];
+    x -= px*w; y -= py*h;
+    [x, y] = [o[0]*x + o[2]*y, o[1]*x + o[3]*y];
+    if(copies){
+      const c = copies[4*i + 2], s = copies[4*i + 3];
+      x -= copies[4*i]*short; y -= copies[4*i + 1]*short;
+      [x, y] = [c*x + s*y, c*y - s*x];
+      if(pivot.repeater.mirror && i % 2) x = -x;
+    }
+    return [(x + (px - ox)*w)/scale + w*.5, (y + (py - oy)*h)/scale + h*.5];
+  }};
+}
 function layerBox(L, pivot, track, camera, ph, w, h){
   const [rx0, ry0, rx1, ry1] = maskRect(L, w, h);
   if(rx1 <= rx0 || ry1 <= ry0) return null;
-  const cam = cameraPose(camera, pivot, ph, w, h), t = track ? trackPose(track, ph) : [0, 0, 1, 0], o = layerOrientation(pivot);
-  const px = (+pivot.x || 0)*.5, py = (+pivot.y || 0)*.5, ox = (+L.x || 0)*.5, oy = (+L.y || 0)*.5, scale = Math.max(.05, +L.scale || 1);
-  const copies = pivot.repeater ? copyTransforms(pivot.repeater, ph) : null, n = copies ? copies.length/4 : 1, short = Math.min(w, h);
+  const {n, map} = layerUnmap(L, pivot, track, camera, ph, w, h);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for(let i = 0; i < n; i++){
     let a0 = Infinity, b0 = Infinity, a1 = -Infinity, b1 = -Infinity;
     for(const [fx, fy] of [[rx0, ry0], [rx1, ry0], [rx0, ry1], [rx1, ry1]]){   // every step is affine, so the corners are enough
-      let x = fx - w*.5, y = fy - h*.5;
-      [x, y] = [cam[2]*x + cam[3]*y + cam[0]*w, cam[2]*y - cam[3]*x + cam[1]*h];
-      x -= t[0]*.5*w; y -= t[1]*.5*h;
-      [x, y] = [t[2]*x + t[3]*y, t[2]*y - t[3]*x];
-      x -= px*w; y -= py*h;
-      [x, y] = [o[0]*x + o[2]*y, o[1]*x + o[3]*y];
-      if(copies){
-        const c = copies[4*i + 2], s = copies[4*i + 3];
-        x -= copies[4*i]*short; y -= copies[4*i + 1]*short;
-        [x, y] = [c*x + s*y, c*y - s*x];
-        if(pivot.repeater.mirror && i % 2) x = -x;
-      }
-      x = (x + (px - ox)*w)/scale + w*.5; y = (y + (py - oy)*h)/scale + h*.5;
+      const [x, y] = map(fx, fy, i);
       a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y);
     }
     if(a1 < 0 || b1 < 0 || a0 > w || b0 > h) continue;   // this copy is out of sight
