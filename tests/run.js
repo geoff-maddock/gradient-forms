@@ -2737,7 +2737,7 @@ section('gradBrush');
   }
   ok(P('strokes')[3] <= 4 && /for\(int jj = 3; jj >= 0; jj--\)/.test(g) && P('stamps')[3] <= 160 && /for\(int c = 19; c >= 0; c--\)/.test(g) && /int lo = c\*8, hi = min\(lo \+ 7, int\(S\) - 1\);/.test(g) && /t = i\/max\(S - 1\., 1\.\);/.test(g), 'the loops cover every stroke and stamp the sliders allow');
   // stamps are composited front to back: the last stroke's last stamp on top, stopping once covered
-  ok(/float w = \(1\. - a\)\*cv;/.test(g) && /a \+= w;/.test(g) && /if\(a > \.995\) break;/.test(g) && /return bgDone\(vec4\(acc, 0\.\) \+ col\*\(1\. - a\)\);/.test(g), 'stamps are laid front to back (later stamps on top), antialiased, over the ground');
+  ok(/float w = \(1\. - a\)\*cv;/.test(g) && /a \+= w;/.test(g) && /if\(a > \.995\) break;/.test(g) && /return bgDone\(vec4\(acc, 0\.\) \+ col\*\(1\. - a \+ cut\)\);/.test(g), 'stamps are laid front to back (later stamps on top), antialiased, over the ground');
   const comp = covers => { let a = 0, out = []; for (const c of covers) { const w = (1 - a) * c; out.push(w); a += w; } return {a, out}; };
   const c1 = comp([1, 1]), c2 = comp([.5, .5]);
   ok(c1.out[0] === 1 && c1.out[1] === 0 && Math.abs(c2.a - .75) < 1e-12 && Math.abs(c2.out[0] - .5) < 1e-12, 'a full stamp hides everything under it; half-covered edges stack like paint');
@@ -2761,7 +2761,7 @@ section('gradBrush');
   // compositions: a new seed for each, back to the first at the loop's end
   const compIdx = (ph, n) => ((Math.floor(ph * n) % n) + n) % n;
   ok(/float sh = floor\(u_shuffle \+ \.5\), ci = mod\(floor\(uPhase\*sh\), sh\)\*31\.7;/.test(g) && /hash11\(j\*7\.13 \+ 1\. \+ ci\)/.test(g) && compIdx(1, 3) === compIdx(0, 3) && compIdx(.5, 3) === 1 && compIdx(.99, 4) === 3, 'compositions cut to a new set of strokes and come back to the first at the loop\'s end');
-  ok(/bool isEye = u_eye > \.001 && ii == int\(S\) - 1;/.test(g) && /\(isEye \? u_eye : 1\.\)/.test(g) && /1\. - smoothstep\(\.28, \.34, k\)/.test(g), 'an eye (rings round a dark pupil) ends each stroke when switched on');
+  ok(/bool isEye = !rub && u_eye > \.001 && ii == int\(S\) - 1;/.test(g) && /\(rub \? u_eraseSize : isEye \? u_eye : 1\.\)/.test(g) && /1\. - smoothstep\(\.28, \.34, k\)/.test(g), 'an eye (rings round a dark pupil) ends each stroke when switched on');
   const taper = (t, tp) => 1 - tp * Math.pow(Math.abs(2 * t - 1), 2);
   ok(/u_size\*\(1\. - u_taper\*pow\(abs\(2\.\*tt - 1\.\), 2\.\)\)/.test(g) && /float tt = burst \? \.5\*bu\.y : t;/.test(g) && taper(.5, .3) === 1 && Math.abs(taper(0, .3) - .7) < 1e-12 && taper(1, .3) === taper(0, .3), 'strokes taper evenly toward both ends');
   ok(/sin\(dot\(id\*u_patSize, vec2\(1\., \.6\)\)\*u_waveK - T\*floor\(u_waveSpeed \+ \.5\)\)/.test(g), 'the ground\'s pattern moves in waves, whole cycles per loop');
@@ -2775,6 +2775,30 @@ section('gradBrush');
   const win = R.SCENE_DEFS.find(s => s.name === 'Collage window');
   ok(win && win.layers.length === 2 && B[win.layers[0].preset].p.brush === 4 && B[win.layers[1].preset].p.brush === 5 && B[win.layers[1].preset].bg.mode === 2, 'the Collage window scene lays transparent zebra ribbons over a sunburst');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'gradBrush')), 'a starter scene uses the Gradient brush');
+}
+
+section('brush erasers');
+{
+  for (const id of ['gradBrush', 'gradBlend']) {
+    const sc = R.SCENES[id], P = k => sc.params.find(d => d[0] === k);
+    ok(P('erase')[5] === 0 && P('erase')[1].split(':')[1].split('·').length === 4, `${id}: no erasers unless you ask for them; none, top, every other or all but the first`);
+    ok(R.BANKS[id].every(e => e.p.erase === undefined || e.p.erase === 0), `${id}: the presets paint as they always did`);
+    ok(P('erase')[6] === 'int' && P('eraseGap')[6] === 'int' && P('eraseGap')[2] === 1, `${id}: whole numbers`);
+    ok(['erase', 'eraseSize', 'eraseRing', 'eraseGap'].every(k => sc.groups[k] === 'Eraser'), `${id}: the eraser controls sit together`);
+  }
+  const g = R.SCENES.gradBrush.glsl;
+  ok(/bool rub = j > \.5 && \(er > 2\.5 \|\| \(er > 1\.5 \? mod\(j, 2\.\) > \.5 : er > \.5 && j > NS - 1\.5\)\);/.test(g), 'which strokes erase');
+  const rubs = (er, n) => [0, 1, 2, 3].filter(j => j < n && j > .5 && (er > 2.5 || (er > 1.5 ? j % 2 > .5 : er > .5 && j > n - 1.5))).join('');
+  ok(rubs(0, 4) === '' && rubs(1, 4) === '3' && rubs(2, 4) === '13' && rubs(3, 4) === '123' && [1, 2, 3].every(er => rubs(er, 1) === ''), 'none, the top one, every other or all but the first; a lone stroke always paints');
+  ok(/cut \+= w; a \+= w;/.test(g) && /return bgDone\(vec4\(acc, 0\.\) \+ col\*\(1\. - a \+ cut\)\);/.test(g), 'what an eraser covers shows the ground, and counts as background for transparency');
+  // front to back: [coverage, eraser?] of each stamp, top first; returns paint laid and ground showing
+  const lay = list => { let a = 0, cut = 0, paint = 0; for (const [c, rub] of list) { const w = (1 - a)*c; if (rub) cut += w; else paint += w; a += w; } return [paint, 1 - a + cut]; };
+  ok(lay([[1, true], [1, false]]).join() === '0,1', 'an eraser over paint: bare ground');
+  ok(lay([[1, false], [1, true], [1, false]]).join() === '1,0', 'paint over an eraser covers the cut again');
+  ok([[.3, .7], [.5, 1]].every(([x, y]) => { const [p, b] = lay([[x, true], [y, false]]); return Math.abs(p + b - 1) < 1e-12; }), 'at a soft edge paint and ground still add up to one');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Brush studies');
+  const erasers = G.items.map(i => defs[i]).filter(d => d.layers.some(l => l.p && l.p.erase > 0));
+  ok(erasers.length === 2 && erasers.some(d => d.layers.length > 1 && d.layers[1].bg.mode === 2 && d.layers[1].p.eraseRing > 0), 'two starters show erasers, one cutting rings through to the layer below');
 }
 
 section('gradient blends');

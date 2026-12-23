@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 20 layer effects and 168 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 20 layer effects and 170 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -110,6 +110,8 @@ Guardian can also transform; the controls are under **Transform**:
 - **Twist** wrings the head, and **Squash on the beat** flattens it on each beat.
 
 At 0 times round, use **Blend by hand into face B**, or key it in the timeline.
+
+In **Gradient brush** and **Gradient blends**, the **Eraser** controls turn some strokes into erasers that cut through the strokes below them. Pick the top stroke, every other stroke or all but the first, then set the eraser's size. **Eraser hollow** cuts rings instead of holes, and **Erase with one stamp in every** spaces them out along the stroke. On a transparent background the layer below shows through the cuts. Search **Brush studies** in Browse for examples.
 
 Search **Wreckage** in Browse for six glitch collages. They are built from three visualizers and an effect:
 
