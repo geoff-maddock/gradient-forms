@@ -2337,7 +2337,7 @@ vec3 image(vec2 p){
 truchet: {
   name:'Truchet tiles', kind:'2d', bg:true,
   params:[
-    ['style','Style: quarter arcs · diagonals · triangles · multi-scale',0,3,1,0,I],
+    ['style','Style: quarter arcs · diagonals · triangles · multi-scale · multi-scale, joined',0,4,1,0,I],
     ['scale','Tile size',.03,.6,.005,.12], ['lineW','Line width (share of tile; gap on triangles)',.01,.5,.005,.14],
     ['fill','Fill alternate regions',0,1,1,0,B], ['fillPos','Fill colour (palette pos)',0,1,.005,.5],
     ['subdiv','Multi-scale: subdivide chance',0,1,.01,.45], ['depth','Multi-scale: levels',1,3,1,2,I],
@@ -2347,12 +2347,15 @@ truchet: {
     ['spin','Rotate turns / loop',-4,4,1,0,I], ['drift','Drift (tiles / loop)',-8,8,1,0,I],
     ['colSpan','Colour span along paths (palette)',0,2,.01,.5], ['flow','Colour flow cycles / loop',-8,8,1,1,I],
     ['offset','Colour offset (palette pos)',0,1,.005,0], ['glow','Glow',0,2,.01,0],
+    ['tint','Joined: tint per level (palette)',0,1,.005,0],
   ],
   groups:{onBeat:'Beat', beats:'Beat', flipDur:'Animation', flips:'Animation', fillPos:'Colour & shading', colSpan:'Colour & shading'},
+  // the joined style has fixed line proportions and flat colours, so these do nothing there
+  hides: p => Math.round(p.style) === 4 ? ['lineW', 'colSpan', 'flow'] : ['tint'],
   glsl: `
 // Truchet tiles: a grid of tiles, each in one of two orientations, whose marks join into continuous
 // paths. Quarter arcs (winding paths), diagonals (a maze), half-square triangles, or multi-scale
-// (tiles that subdivide into four, each level swapping the fill colours). Each tile flips with an
+// (tiles that subdivide into four, each level swapping the fill colours), plain or joined across sizes. Each tile flips with an
 // animated quarter turn at its own moment (or on a beat), there and back, and the number of flips
 // per loop is even, so every tile is back where it started when the loop wraps. Alternate regions
 // can be filled (two-coloured, consistent across tiles), and colour runs along the paths: it repeats
@@ -2378,10 +2381,62 @@ float tcDiag(vec2 g, vec2 cell, out float sp){
   sp = t + .5;
   return length(aq - vec2(t)) - u_lineW*.5;
 }
+// Multi-scale, joined: Christopher Carlson's winged tiles. The paths are a third of a tile wide and each
+// smaller level swaps the two colours, so every colour change on a tile's edge falls at a third of it, at
+// any size. Each tile also draws discs past its edge (its "wings"), over larger neighbours: ground, a third
+// of a tile in radius, at its corners, and path, a sixth, at the middles of its edges.
+// Drifting moves a whole number of tiles, so there the layout repeats after that many.
+vec2 tcWrap(vec2 c, float k){ float n = abs(floor(u_drift + .5))*exp2(k); return n < .5 ? c : vec2(mod(c.x, n), c.y); }
+bool tcSplit(vec2 c, float k){ return k < floor(u_depth + .5) && hash12(c*1.31 + k*17.7 + 5.3) < u_subdiv; }
+// is cell c of level k drawn as one tile: everything it sits in is split, and it isn't
+bool tcIsTile(vec2 c, float k){
+  c = tcWrap(c, k);
+  if(tcSplit(c, k)) return false;
+  for(int i = 0; i < 3; i++){
+    if(k < .5) break;
+    k -= 1.; c = floor(c*.5);
+    if(!tcSplit(c, k)) return false;
+  }
+  return true;
+}
+// distance to the two arcs' bands round the corners (-.5, -.5) and (.5, .5)
+float tcBands(vec2 q){ return min(abs(length(q - .5) - .5), abs(length(q + .5) - .5)) - 1./6.; }
+// distance to the path colour (negative inside) at g, in the largest tiles' units; lvl: the level on top there
+float tcJoined(vec2 g, out float lvl){
+  vec2 c = floor(g); float k = 0., s = 1.;
+  for(int i = 0; i < 3; i++){ if(!tcSplit(tcWrap(c, k), k)) break; k += 1.; s *= .5; c = floor(g/s); }
+  vec2 q = g/s - c - .5, id = tcWrap(c, k);
+  if(hash12(id + k*31.7 + 1.7) > .5) q.x = -q.x;
+  // a flip swells the arcs until they fill all but the corner discs, then parts them the other way. All
+  // three shapes measure the same along the edges, so a turning tile stays joined to its neighbours
+  float a = tcFlip(hash12(id*1.73 + k*13.1 + 9.2)), full = 1./3. - length(abs(q) - .5);
+  if(a > .5) q.x = -q.x;
+  float d = mix(tcBands(q), full, 1. - abs(1. - 2.*a))*s;
+  if(mod(k, 2.) > .5) d = -d;
+  lvl = k;
+  for(int i = 0; i < 3; i++){                // the wings of smaller tiles next to this one, smallest on top
+    k += 1.; s *= .5;
+    if(k > floor(u_depth + .5)) break;
+    vec2 gk = g/s, ck = floor(gk), cn = floor(gk + .5), side = 2.*(cn - ck) - 1.;
+    bool nx = tcIsTile(ck + vec2(side.x, 0.), k), ny = tcIsTile(ck + vec2(0., side.y), k);
+    float gd = 1e9, pd = 1e9;                // ground and path discs
+    if(nx || ny || tcIsTile(ck + side, k)) gd = length(gk - cn) - 1./3.;
+    if(nx) pd = length(gk - vec2(cn.x, ck.y + .5)) - 1./6.;
+    if(ny) pd = min(pd, length(gk - vec2(ck.x + .5, cn.y)) - 1./6.);
+    if(min(gd, pd) < 0.) lvl = k;
+    d = mod(k, 2.) > .5 ? max(min(d, gd*s), -pd*s) : min(max(d, -gd*s), pd*s);
+  }
+  return d;
+}
 vec3 image(vec2 p){
   float px = length(fwidth(p))*.7 + 1e-6;   // once, outside every branch
   float st = floor(u_style + .5);
   vec2 g = rot(u_angle + T*floor(u_spin + .5))*p/u_scale + vec2(uPhase*floor(u_drift + .5), 0.);
+  if(st > 3.5){                             // multi-scale, joined: two flat colours
+    float lv, dj = tcJoined(g, lv), pj = px/u_scale, cyc = uPhase*uPalCycles;
+    vec3 ground = u_fill > .5 ? pal(u_fillPos + cyc) : background(gl_FragCoord.xy/uRes), path = pal(u_offset + u_tint*lv + cyc);
+    return mix(ground + path*u_glow*.3*exp(-max(dj, 0.)*10.), path, 1. - smoothstep(-pj, pj, dj));   // the glow stays off the paths
+  }
   vec2 cell = floor(g), q = fract(g) - .5;
   float size = 1., lvl = 0.;
   if(st > 2.5){                             // multi-scale: split into quarters, up to three times
