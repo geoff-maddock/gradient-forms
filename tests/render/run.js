@@ -72,6 +72,13 @@ const CHECKS = {
   // Truchet tiles, multi-scale joined: paths run on over every tile edge, still or mid-flip, and loops close
   async truchet(name){
     const fail = []; RT.vis('truchet'); RT.size(320, 1); await RT.compile(['truchet']);
+    if(name === 'clear'){   // over a transparent background, one pass gives what two passes give
+      RT.vis('truchet', BANKS.truchet.findIndex(b => b.name === 'Winged neon')); S.bg.mode = 2; RT.size(160, 1);
+      const one = RT.frame(.3), shot = RT.shot(); let two; singlePassCache.truchet = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.truchet; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
+      if(!one.some((v, i) => i % 4 === 3 && v < 250)) fail.push('nothing is see-through');
+      return {fail, note: 'differs by ' + d.toFixed(2), shot};
+    }
     // 80 px a tile, so edges at every level fall between two pixels; black paths on white
     Object.assign(S.p, {scale: .5, angle: 0, spin: 0, drift: 0, fill: 1, fillPos: .5, offset: 0, tint: 0, glow: 0, colSpan: 0, flow: 0, lineW: 1/3, onBeat: 0, flipDur: 1});
     Object.assign(S.pal, {mode: 1, stops: ['#000000', '#ffffff']}); S.g.stopSoft = 0; S.g.zoom = 1; S.g.palCycles = 0; S.g.grain = 0;
@@ -471,7 +478,7 @@ async function plan(page){
   add('draws', all.vis);   // every shader compiles, in both sets
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
-  add('truchet', ['edges', 'loops']);
+  add('truchet', ['edges', 'loops', 'clear']);
   add('hidden', ['layers']);
   add('part', ['timeline', 'sequence']);
   add('keys', ['draw', 'panel']);

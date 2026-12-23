@@ -2446,8 +2446,9 @@ vec3 image(vec2 p){
   vec2 g = rot(u_angle + T*floor(u_spin + .5))*p/u_scale + vec2(uPhase*floor(u_drift + .5), 0.);
   if(st > 3.5){                             // multi-scale, joined: two flat colours
     float lv, dj = tcJoined(g, lv), pj = px/u_scale, cyc = uPhase*uPalCycles;
-    vec3 ground = u_fill > .5 ? pal(u_fillPos + cyc) : background(gl_FragCoord.xy/uRes), path = pal(u_offset + u_tint*lv + cyc);
-    return mix(ground + path*u_glow*.3*exp(-max(dj, 0.)*10.), path, 1. - smoothstep(-pj, pj, dj));   // the glow stays off the paths
+    vec4 ground = u_fill > .5 ? vec4(pal(u_fillPos + cyc), 0.) : vec4(background(gl_FragCoord.xy/uRes), 1.);
+    vec3 path = pal(u_offset + u_tint*lv + cyc);
+    return bgDone(bgOver(ground + vec4(path*u_glow*.3*exp(-max(dj, 0.)*10.), 0.), path, 1. - smoothstep(-pj, pj, dj)));   // the glow stays off the paths
   }
   vec2 cell = floor(g), q = fract(g) - .5;
   float size = 1., lvl = 0.;
