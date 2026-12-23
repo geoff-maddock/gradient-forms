@@ -2370,7 +2370,7 @@ section('flyers');
   ok(/if\(!flyerActive\(\) \|\| VIEW\) return;/.test(ov), 'the overlay skips Overview tiles and thumbnails');
   ok(/bindFramebuffer\(gl\.FRAMEBUFFER, OUT_FB\)/.test(ov) && /blendFunc\(gl\.ONE, gl\.ONE_MINUS_SRC_ALPHA\)/.test(ov) && /UNPACK_PREMULTIPLY_ALPHA_WEBGL, true/.test(ov) && /UNPACK_FLIP_Y_WEBGL, false/.test(ov), 'it goes over OUT_FB as premultiplied alpha and resets the unpack flags');
   ok(/key !== flyerKey/.test(ov), 'the 2D layout is redrawn only when the phase, size, details or fonts change');
-  ok(/await flyerFontsOrTimeout\(/.test(fnSource('startExport')), 'exports wait (briefly) for the flyer fonts');
+  ok(/await checkFonts\(needs, FONT_WAIT_MS\)/.test(fnSource('startExport')) && /flyerLetters\(/.test(fnSource('fontNeeds')), 'exports wait (briefly) for the flyer fonts');
   const boot = script.slice(script.indexOf('/* boot'));
   ok(/if\(!fromLink && FLYER\.on\) applyFlyerLook\(FLYER\.look\)/.test(boot) && !/S\.aspect = \.8/.test(boot), 'a fresh visit opens Gradient Forms as usual; someone who was making a flyer comes back to their look');
   ok(R.FLYER.on === false, 'the flyer is off until a look is picked');
@@ -2737,7 +2737,7 @@ section('gradBrush');
   }
   ok(P('strokes')[3] <= 4 && /for\(int jj = 3; jj >= 0; jj--\)/.test(g) && P('stamps')[3] <= 160 && /for\(int c = 19; c >= 0; c--\)/.test(g) && /int lo = c\*8, hi = min\(lo \+ 7, int\(S\) - 1\);/.test(g) && /t = i\/max\(S - 1\., 1\.\);/.test(g), 'the loops cover every stroke and stamp the sliders allow');
   // stamps are composited front to back: the last stroke's last stamp on top, stopping once covered
-  ok(/float w = \(1\. - a\)\*cv;/.test(g) && /a \+= w;/.test(g) && /if\(a > \.995\) break;/.test(g) && /return bgDone\(vec4\(acc, 0\.\) \+ col\*\(1\. - a\)\);/.test(g), 'stamps are laid front to back (later stamps on top), antialiased, over the ground');
+  ok(/float w = \(1\. - a\)\*cv;/.test(g) && /a \+= w;/.test(g) && /if\(a > \.995\) break;/.test(g) && /return bgDone\(vec4\(acc, 0\.\) \+ col\*\(1\. - a \+ cut\)\);/.test(g), 'stamps are laid front to back (later stamps on top), antialiased, over the ground');
   const comp = covers => { let a = 0, out = []; for (const c of covers) { const w = (1 - a) * c; out.push(w); a += w; } return {a, out}; };
   const c1 = comp([1, 1]), c2 = comp([.5, .5]);
   ok(c1.out[0] === 1 && c1.out[1] === 0 && Math.abs(c2.a - .75) < 1e-12 && Math.abs(c2.out[0] - .5) < 1e-12, 'a full stamp hides everything under it; half-covered edges stack like paint');
@@ -2761,7 +2761,7 @@ section('gradBrush');
   // compositions: a new seed for each, back to the first at the loop's end
   const compIdx = (ph, n) => ((Math.floor(ph * n) % n) + n) % n;
   ok(/float sh = floor\(u_shuffle \+ \.5\), ci = mod\(floor\(uPhase\*sh\), sh\)\*31\.7;/.test(g) && /hash11\(j\*7\.13 \+ 1\. \+ ci\)/.test(g) && compIdx(1, 3) === compIdx(0, 3) && compIdx(.5, 3) === 1 && compIdx(.99, 4) === 3, 'compositions cut to a new set of strokes and come back to the first at the loop\'s end');
-  ok(/bool isEye = u_eye > \.001 && ii == int\(S\) - 1;/.test(g) && /\(isEye \? u_eye : 1\.\)/.test(g) && /1\. - smoothstep\(\.28, \.34, k\)/.test(g), 'an eye (rings round a dark pupil) ends each stroke when switched on');
+  ok(/bool isEye = !rub && u_eye > \.001 && ii == int\(S\) - 1;/.test(g) && /\(rub \? u_eraseSize : isEye \? u_eye : 1\.\)/.test(g) && /1\. - smoothstep\(\.28, \.34, k\)/.test(g), 'an eye (rings round a dark pupil) ends each stroke when switched on');
   const taper = (t, tp) => 1 - tp * Math.pow(Math.abs(2 * t - 1), 2);
   ok(/u_size\*\(1\. - u_taper\*pow\(abs\(2\.\*tt - 1\.\), 2\.\)\)/.test(g) && /float tt = burst \? \.5\*bu\.y : t;/.test(g) && taper(.5, .3) === 1 && Math.abs(taper(0, .3) - .7) < 1e-12 && taper(1, .3) === taper(0, .3), 'strokes taper evenly toward both ends');
   ok(/sin\(dot\(id\*u_patSize, vec2\(1\., \.6\)\)\*u_waveK - T\*floor\(u_waveSpeed \+ \.5\)\)/.test(g), 'the ground\'s pattern moves in waves, whole cycles per loop');
@@ -2775,6 +2775,30 @@ section('gradBrush');
   const win = R.SCENE_DEFS.find(s => s.name === 'Collage window');
   ok(win && win.layers.length === 2 && B[win.layers[0].preset].p.brush === 4 && B[win.layers[1].preset].p.brush === 5 && B[win.layers[1].preset].bg.mode === 2, 'the Collage window scene lays transparent zebra ribbons over a sunburst');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'gradBrush')), 'a starter scene uses the Gradient brush');
+}
+
+section('brush erasers');
+{
+  for (const id of ['gradBrush', 'gradBlend']) {
+    const sc = R.SCENES[id], P = k => sc.params.find(d => d[0] === k);
+    ok(P('erase')[5] === 0 && P('erase')[1].split(':')[1].split('·').length === 4, `${id}: no erasers unless you ask for them; none, top, every other or all but the first`);
+    ok(R.BANKS[id].every(e => e.p.erase === undefined || e.p.erase === 0), `${id}: the presets paint as they always did`);
+    ok(P('erase')[6] === 'int' && P('eraseGap')[6] === 'int' && P('eraseGap')[2] === 1, `${id}: whole numbers`);
+    ok(['erase', 'eraseSize', 'eraseRing', 'eraseGap'].every(k => sc.groups[k] === 'Eraser'), `${id}: the eraser controls sit together`);
+  }
+  const g = R.SCENES.gradBrush.glsl;
+  ok(/bool rub = j > \.5 && \(er > 2\.5 \|\| \(er > 1\.5 \? mod\(j, 2\.\) > \.5 : er > \.5 && j > NS - 1\.5\)\);/.test(g), 'which strokes erase');
+  const rubs = (er, n) => [0, 1, 2, 3].filter(j => j < n && j > .5 && (er > 2.5 || (er > 1.5 ? j % 2 > .5 : er > .5 && j > n - 1.5))).join('');
+  ok(rubs(0, 4) === '' && rubs(1, 4) === '3' && rubs(2, 4) === '13' && rubs(3, 4) === '123' && [1, 2, 3].every(er => rubs(er, 1) === ''), 'none, the top one, every other or all but the first; a lone stroke always paints');
+  ok(/cut \+= w; a \+= w;/.test(g) && /return bgDone\(vec4\(acc, 0\.\) \+ col\*\(1\. - a \+ cut\)\);/.test(g), 'what an eraser covers shows the ground, and counts as background for transparency');
+  // front to back: [coverage, eraser?] of each stamp, top first; returns paint laid and ground showing
+  const lay = list => { let a = 0, cut = 0, paint = 0; for (const [c, rub] of list) { const w = (1 - a)*c; if (rub) cut += w; else paint += w; a += w; } return [paint, 1 - a + cut]; };
+  ok(lay([[1, true], [1, false]]).join() === '0,1', 'an eraser over paint: bare ground');
+  ok(lay([[1, false], [1, true], [1, false]]).join() === '1,0', 'paint over an eraser covers the cut again');
+  ok([[.3, .7], [.5, 1]].every(([x, y]) => { const [p, b] = lay([[x, true], [y, false]]); return Math.abs(p + b - 1) < 1e-12; }), 'at a soft edge paint and ground still add up to one');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Brush studies');
+  const erasers = G.items.map(i => defs[i]).filter(d => d.layers.some(l => l.p && l.p.erase > 0));
+  ok(erasers.length === 2 && erasers.some(d => d.layers.length > 1 && d.layers[1].bg.mode === 2 && d.layers[1].p.eraseRing > 0), 'two starters show erasers, one cutting rings through to the layer below');
 }
 
 section('gradient blends');
@@ -6497,6 +6521,84 @@ section('stage');
   ok(/const slot = el\.closest\('\.stgSlot \.stgFire'\);\s*if\(slot\)\{ const i = \+slot\.closest\('\.stgSlot'\)\.dataset\.i; return \{t: 'stage', i, label: `Stage slot \$\{i \+ 1\}`\}; \}/.test(fnSource('targetOf')), 'right-clicking a slot\'s still offers Learn MIDI for that slot (labelled by number, so renaming keeps the mapping)');
 }
 
+section('tempo');
+{
+  const src = script.slice(script.indexOf('const TEMPO_MIN'), script.indexOf('/* what the controls show'));
+  const c = {console, SETTINGS: {}, recording: false, seqPlay: null, tlPlay: null, morph: null, stageReplay: null, phase: 0, midiAccess: null, saves: 0, els: {bars: {value: '4'}}};
+  c.document = {getElementById: id => c.els[id]}; c.performance = performance; c.expEl = {hidden: true}; c.LAYERS = [{st: {g: {loop: 12}}}];
+  c.LOOP_DEF = ['loop', '', 2, 60]; c.refreshSliders = c.requestDraw = () => {}; c.saveHashSoon = () => { c.saves++; }; c.onMidi = d => { c.other = d; };
+  vm.createContext(c);
+  vm.runInContext(`let stagePending = -1, stageOrigin = 0, stageDue = 0, stageBeat = null;` + fnSource('stageBpm') + fnSource('stageBoundary') + fnSource('stageSchedule') + fnSource('stageRetime') + src + fnSource('tempoRound') + `TEMPO.shown = 120;
+    globalThis.T = {TEMPO, CLOCK, tapFit, tempoSet, tempoTap, tempoDownbeat, tempoBeats, tempoArriving, clockMessage, clockReset, midiMessage, tempoFollowed, tempoRate, stageSchedule,
+      get due(){ return stageDue; }, get origin(){ return stageOrigin; }, set pending(v){ stagePending = v; }};`, c);
+  const T = c.T, near = (a, b, d) => Math.abs(a - b) <= d;
+  // a repeatable random number in -1..1
+  let seed = 7; const rnd = () => { seed = (seed*16807) % 2147483647; return seed/1073741823.5 - 1; };
+  const frac = x => x - Math.round(x), taps = (bpm, n, off = () => 0, t0 = 5000) => Array.from({length: n}, (_, i) => t0 + i*60000/bpm + off(i));
+  // tapping
+  for(const bpm of [62, 90, 127.4, 174, 290]) ok(near(T.tapFit(taps(bpm, 8)).bpm, bpm, .01), `eight steady taps at ${bpm} BPM give it back`);
+  ok(near(T.tapFit(taps(128, 8, () => rnd()*12)).bpm, 128, 1), 'and within 1 BPM when each is up to 12 ms off');
+  ok(near(T.tapFit(taps(120, 8, i => i === 4 ? 180 : 0)).bpm, 120, .01), 'one tap far off the beat is left out');
+  ok(near(T.tapFit(taps(120, 9).filter((_, i) => i !== 3)).bpm, 120, .01), 'a missed tap counts as two beats');
+  ok(T.tapFit(taps(120, 2)) === null && T.tapFit(taps(400, 8)) === null, 'two taps are too few, and a tempo over 300 is refused');
+  taps(100, 8, undefined, 10000).forEach(T.tempoTap);
+  ok(near(T.TEMPO.bpm, 100, .01) && T.TEMPO.source === 'tap' && near(frac(T.tempoBeats(10000)), 0, 1e-6), 'tapping sets the tempo, and beats fall on the taps');
+  T.tempoTap(14300); ok(T.TEMPO.taps.length === 8, 'a bounce is ignored');
+  T.tempoTap(17000); ok(T.TEMPO.taps.length === 1 && near(T.TEMPO.bpm, 100, .01), 'after two seconds the count starts again, keeping the tempo until there are enough taps');
+  // downbeat and typed changes
+  T.tempoDownbeat(20100); ok(T.origin === 20100 && near(T.TEMPO.bpm, 100, .01), 'Downbeat marks beat one and keeps the tempo');
+  c.SETTINGS.stageQuant = 3; T.pending = 0; T.stageSchedule(20200);
+  ok(near(T.due, 20100 + 2400, 1e-6), 'a cue waits for the next bar');
+  T.tempoSet(120, 'typed', 20700); ok(near(T.tempoBeats(20700), 1, 1e-6) && near(T.due, 20700 + 1500, 1e-6), 'a new tempo carries the beat on, and the waiting cue stays on beat four');
+  ok(!T.tempoSet(20, 'typed', 1) && !T.tempoSet(301, 'typed', 1) && T.TEMPO.bpm === 120, 'tempos outside 30–300 are refused');
+  T.pending = -1;
+  // a jittery 128 BPM clock for ten minutes: every bar cue lands on the true bar
+  const per = 60000/128/24, t0 = 100000, clock = (from, n, p, start = 0, j = 4) => { for(let i = 0; i < n; i++) T.clockMessage([0xf8], from + (start + i)*p + rnd()*j); };
+  T.clockReset(); T.clockMessage([0xfa], t0 - 5);
+  let worst = 0, off = 0, seen = 0;
+  for(let i = 0; i < 24*128*10; i++){
+    T.clockMessage([0xf8], t0 + i*per + rnd()*4);
+    if(i < 48) continue;
+    off = Math.max(off, Math.abs(T.TEMPO.bpm - 128));
+    if(i % 96 === 50){ T.pending = 0; T.stageSchedule(t0 + i*per); }
+    if(i % 96 === 94){ const bar = (T.due - t0)/(per*96); worst = Math.max(worst, Math.abs(frac(bar))*per*96); seen++; T.pending = -1; }
+  }
+  ok(seen > 300 && worst < 4, `ten minutes of a 128 BPM clock with ±4 ms jitter: ${seen} bar cues, all within ${worst.toFixed(1)} ms of the bar`);
+  ok(off < .6 && T.TEMPO.source === 'midi', `the tempo stays within ${off.toFixed(2)} BPM of 128`);
+  // drop out, then come back part-way
+  const end = t0 + 24*128*10*per;
+  ok(T.tempoArriving(end + 100) && !T.tempoArriving(end + 700), 'the clock is shown as stopped half a second after the last message');
+  const held = T.TEMPO.bpm, b0 = T.tempoBeats(end); ok(near(held, 128, .3) && near(T.tempoBeats(end + 60000) - b0, 128, .3), 'without a clock the last tempo carries on');
+  let last = T.tempoBeats(end + 5000), jump = 0; for(let i = 0; i < 480; i++){ const t = end + 5000 + 7 + i*per; T.clockMessage([0xf8], t); const b = T.tempoBeats(t); if(i) jump = Math.max(jump, Math.abs(b - last - 1/24)); last = b; }
+  ok(jump < .01, 'a clock that comes back is joined without a jump in the beat');
+  // a new tempo, late messages, start / stop / continue / song position
+  const p2 = 60000/96/24; let at = end + 5007 + 480*per; clock(at, 480, p2, 0, 2); ok(near(T.TEMPO.bpm, 96, .5), 'a jump in tempo is followed'); at += 480*p2;
+  const late = [0, 0, 0, 90, 70, 45, 20, 0]; let swing = 0; late.forEach((d, i) => { T.clockMessage([0xf8], at + i*p2 + d); swing = Math.max(swing, Math.abs(T.TEMPO.bpm - 96)); }); ok(swing < 2, 'a few late messages barely move it'); at += 8*p2;
+  clock(at, 240, p2, 0, 0); at += 240*p2;
+  T.clockMessage([0xfc], at); clock(at, 30, p2, 0, 0); at += 30*p2;
+  T.clockMessage([0xf2, 4, 0], at); T.clockMessage([0xfb], at); clock(at, 1, p2, 0, 0);
+  ok(near(T.tempoBeats(at), 1, .02), 'Continue picks up at the song position: four sixteenths in is beat two');
+  T.clockMessage([0xfa], at + p2/2); clock(at + p2, 1, p2, 0, 0); ok(near(T.tempoBeats(at + p2), 0, .02), 'Start is beat one at once');
+  clock(at + 2*p2, 40, p2, 0, 0); T.tempoDownbeat(at + 30*p2 + 3); clock(at + 42*p2, 24, p2, 0, 0); ok(near(frac(T.tempoBeats(at + 30*p2)/4), 0, .01), 'Downbeat moves the bar, on the nearest clock tick');
+  T.tempoTap(at + 66*p2); ok(T.TEMPO.source === 'midi' && /MIDI clock/.test(T.TEMPO.note), 'tapping leaves a running clock alone, and says so');
+  // which input
+  const a = {id: '1', name: 'Mixer'}, b = {id: '2', name: 'Pads'}; c.midiAccess = {inputs: new Map([['1', a], ['2', b]])}; T.clockReset();
+  c.SETTINGS.clockIn = {id: 'old', name: 'Mixer'}; T.midiMessage(b, {data: [0xf8], timeStamp: 5}); T.midiMessage(a, {data: [0xf8], timeStamp: 6});
+  ok(T.CLOCK.n === 1 && !c.other, 'only the chosen input sets the clock (found by name if its id changed), and clock messages never reach MIDI learn');
+  T.midiMessage(b, {data: [0x90, 1, 1]}); ok(c.other, 'notes and knobs still do');
+  c.SETTINGS.clockIn = null; T.midiMessage(a, {data: [0xf8], timeStamp: 7}); ok(T.CLOCK.n === 1, 'with Clock from off, a clock is ignored');
+  // loops follow only when asked
+  T.tempoSet(120, 'typed', 0); ok(c.LAYERS[0].st.g.loop === 12 && T.tempoRate(0) === 1, 'loops keep their own length unless asked');
+  c.SETTINGS.loopFollow = true; T.tempoFollowed(true); ok(c.LAYERS[0].st.g.loop === 8 && c.saves === 1, 'four bars at 120 BPM is an eight-second loop');
+  T.tempoSet(300, 'typed', 0); c.els.bars.value = '1'; T.tempoFollowed(true); ok(c.LAYERS[0].st.g.loop >= 2, 'a loop never goes below the shortest allowed'); c.els.bars.value = '4';
+  T.tempoSet(120, 'typed', 0); T.tempoDownbeat(0); c.phase = .1; let slow = 0; for(let t = 0; t < 30000; t += 16){ const r = T.tempoRate(t); slow = Math.max(slow, Math.abs(r - 1)); c.phase = (c.phase + .016*r/8) % 1; }
+  ok(slow <= .1 + 1e-9 && near(frac((c.phase*16 - T.tempoBeats(30000))/4), 0, .01), 'the loop\'s bars drift onto the beat, a tenth faster or slower at most');
+  c.stageReplay = {}; ok(T.tempoRate(100) === 1, 'a replayed take keeps its own timing'); c.stageReplay = null;
+  c.tlPlay = {}; ok(T.tempoRate(100) === 1, 'a timeline keeps its own timing');
+  const kd = script.slice(script.indexOf("window.addEventListener('keydown'"));
+  ok(/e\.key === 'p' \|\| e\.key === 'P'\)\{ if\(!e\.repeat\)/.test(kd) && /K\('P'\), 'Tap the tempo/.test(script), 'P taps, and the shortcuts list says so');
+}
+
 {
   section('upper-layer loop length');
   // in a layered look only the bottom layer's loop counts, so an upper layer's Loop length row sets that one
@@ -8048,6 +8150,44 @@ section('format layout');
   ok(Math.abs(at({x: 1, scale: .1}, 160, 90)[0]) <= 16/9 - .5625 + 1e-9, 'the shift stops at the difference between the frames');
   ok(['fxBloom', 'textNeon', 'spectrum'].every(scene => J(at({st: {scene}}, 160, 90)) === '[0,0]') && J(at({cameraFixed: true}, 160, 90)) === '[0,0]', 'effects, lettering and overlays stay');
   ok(J(at({mask: 5, mX: -.5, mW: .8, mSize: 2}, 160, 90)) === '[0,0]' && at({mask: 5, mX: .5, mW: 1, mSize: 2}, 160, 90)[0] !== 0, 'only the panel under the point follows it');
+}
+
+/* fonts inside the page (what they look like is checked in tests/render) */
+section('fonts');
+{
+  const FONT_LIMIT = 400*1024;   // what the normal build may spend on fonts, licences included
+  const dir = path.join(ROOT, 'src/fonts'), {families} = JSON.parse(fs.readFileSync(path.join(dir, 'fonts.json'), 'utf8'));
+  const TF = vm.runInContext('TEXT_FONTS', ctx), FW = vm.runInContext('FONT_WEIGHT', ctx), core = Object.keys(families).filter(f => families[f].core);
+  const block = h => { const i = h.indexOf('<!-- fonts: bundled'); return i < 0 ? '' : h.slice(i, h.indexOf('</style>', i)); };
+  const faces = h => [...block(h).matchAll(/@font-face\{font-family:"([^"]+)";font-weight:(\d+);src:url\(data:font\/woff2;base64,([A-Za-z0-9+/=]+)\)/g)].map(m => ({name: m[1], weight: m[2], data: m[3]}));
+  ok(TF.filter(f => f !== 'Arial Black').every(f => families[f]) && Object.keys(families).every(f => TF.includes(f)), 'src/fonts has every font in the menu, and no others');
+  for (const [name, f] of Object.entries(families)) {
+    ok(f.weight === (FW[name] || '400'), `${name}: embedded at the weight it is drawn in`);
+    const lic = path.join(dir, f.file + '.LICENSE'), text = fs.existsSync(lic) ? fs.readFileSync(lic, 'utf8') : '';
+    ok(f.license === 'OFL-1.1' ? /SIL OPEN FONT LICENSE/i.test(text) : f.license === 'Apache-2.0' && /Apache License/.test(text), `${name}: has its licence file (${f.license})`);
+    ok(f.subsets.includes('latin') && f.subsets.every(s => { const b = path.join(dir, `${f.file}-${s}.woff2`); return fs.existsSync(b) && fs.readFileSync(b).toString('latin1', 0, 4) === 'wOF2'; }), `${name}: has its font files`);
+  }
+  const got = faces(html);
+  ok(got.map(f => f.name).sort().join() === core.sort().join(), 'the normal build holds the core fonts, once each');
+  ok(got.every(f => Buffer.from(f.data, 'base64').equals(fs.readFileSync(path.join(dir, families[f.name].file + '-latin.woff2')))), 'each is its Latin file, unchanged');
+  ok(block(html).length <= FONT_LIMIT, `the fonts add ${(block(html).length/1024).toFixed(0)} KB, within ${FONT_LIMIT/1024}`);
+  ok(html.indexOf('<!-- fonts: bundled') > html.indexOf('fonts.googleapis.com/css2'), 'they come after the Google Fonts link, so they win where both have a letter');
+  const notice = h => { const b = block(h); return b.slice(0, b.indexOf('-->')); };
+  const carries = (h, names) => names.every(n => notice(h).split('\n').some(l => l === n || l.startsWith(n + ': '))) && /SIL OPEN FONT LICENSE/.test(notice(h)) && /Apache License/.test(notice(h));
+  ok(carries(html, core), 'their licences travel with them');
+  ok(Object.keys(R.FLYER_FONTS).every(f => core.includes(f)), 'every flyer font is a core font');
+  const c = {document: {}}; vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const EMBEDDED_FONTS'), script.indexOf('const FONT_WAIT_MS')) + ';globalThis.F = {EMBEDDED_FONTS, FONT_NEAR};', c);
+  ok([...c.F.EMBEDDED_FONTS].sort().join() === core.join(), 'the page knows which fonts it holds');
+  ok(TF.filter(f => !core.includes(f)).every(f => core.includes(c.F.FONT_NEAR[f])) && Object.keys(c.F.FONT_NEAR).every(f => TF.includes(f) && !core.includes(f)), 'every other font has a close one among them');
+  // the offline build
+  const os = require('os'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'offline-')), file = path.join(tmp, 'offline.html');
+  try {
+    require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'build.js'), '--fonts=all', '--out=' + file]);
+    const all = fs.readFileSync(file, 'utf8'), want = Object.entries(families).flatMap(([n, f]) => f.subsets.map(() => n));
+    ok(faces(all).map(f => f.name).sort().join() === want.sort().join(), '--fonts=all holds every script of every font');
+    ok(carries(all, Object.keys(families)) && !/<link[^>]+fonts\.g/.test(all), '--fonts=all carries every licence and asks Google Fonts for nothing');
+  } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

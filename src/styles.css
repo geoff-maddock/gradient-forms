@@ -141,7 +141,10 @@
   .stageCue{display:grid;gap:7px;margin-top:8px;font-size:12px}
   .stageCue label,#cueClock:not([hidden]){display:flex;align-items:center;gap:8px}
   #cueTiming{flex:1}
+  #cueClock{flex-wrap:wrap}
   #cueBpm{width:6em}
+  #cueTempo{color:var(--muted);font-variant-numeric:tabular-nums}
+  .clockIn{display:flex;align-items:center;gap:6px;font-size:12px}
   #cueMonitor:not([hidden]){display:grid;grid-template-columns:35% 1fr;align-items:center;gap:10px;padding:8px;border:1px solid var(--accent);border-radius:6px;overflow-wrap:anywhere}
   #cueImage{width:100%;max-height:132px;object-fit:contain;transform:scaleY(-1);background:black}
   #cueStatus{color:var(--accent);font-variant-numeric:tabular-nums;margin:4px 0}
@@ -258,6 +261,8 @@
   .mprog div{transition:none}
   .btns.end{justify-content:flex-end;margin-top:12px}
   .hint.warn{color:#ffb38a}
+  .fontGaps button{font-size:11px;padding:2px 8px;margin-left:4px;white-space:nowrap}
+  .fontGaps div+div{margin-top:4px}
   button.primary{background:#2c3550;border-color:#4a5a88}
   button:disabled,select:disabled{opacity:.5;cursor:default}
   #busy{position:absolute;left:28px;top:28px;padding:4px 10px;border-radius:999px;background:rgba(14,15,18,.78);color:var(--muted);font-size:11px;pointer-events:none;z-index:3}
@@ -493,6 +498,12 @@ body.live #stage{padding:0;background:#000;cursor:none}
 #storageWarning{color:#ffc479}
 #tempo summary,.positions summary{cursor:pointer;padding:6px}
 #tempo input{width:62px;margin-right:5px}
+#tempo input[type=checkbox]{width:auto}
+#tempo button{margin-right:5px}
+#tempoStatus{display:inline-block;font-variant-numeric:tabular-nums}
+.beatDots{display:inline-flex;gap:4px;margin:0 8px}
+.beatDots i{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.beatDots[data-beat='0'] i:nth-child(1),.beatDots[data-beat='1'] i:nth-child(2),.beatDots[data-beat='2'] i:nth-child(3),.beatDots[data-beat='3'] i:nth-child(4){background:var(--accent)}
 .positions label{display:grid;grid-template-columns:22px 1fr 50px;gap:6px;align-items:center;margin:5px 0}
 .positions output{text-align:right;font-variant-numeric:tabular-nums}
 #guides,#reference{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:2}

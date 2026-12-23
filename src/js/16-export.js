@@ -88,7 +88,8 @@ function buildExportDialog(){
     </select></div>` : ''}
     ${plan.sequence && SEQ.steps.length > 1 ? `<div class="erow"><label for="eFrom">Steps</label><span class="eSteps">${[['eFrom', 'First step', plan.from], ['eTo', 'Last step', plan.to]].map(([id, label, at]) => `<select id="${id}" aria-label="${label}">${SEQ.steps.map((s, i) => `<option value="${i}" ${i === at ? 'selected' : ''}>${i + 1} · ${esc(s.name)}</option>`).join('')}</select>`).join(' to ')}</span></div>` : ''}
     ${soundRows(plan)}
-    <div class="hint">${soundNote()} ${SETTINGS.reduceFlash?'Preview flash reduction is off in exports.':''} ${flyerActive()?'Offline fonts may use fallback type.':''}</div>
+    <div class="hint">${soundNote()} ${SETTINGS.reduceFlash?'Preview flash reduction is off in exports.':''}</div>
+    <div class="hint warn fontGaps" id="eFonts" role="status" hidden></div>
     <div class="erow"><label for="eSize">Size</label><select id="eSize">${sizeOpts}</select></div>
     <div class="erow"><label for="eFps">Frame rate</label><select id="eFps">${fpsList.map(f=>`<option ${f===plan.fps?'selected':''}>${f}</option>`).join('')}</select></div>
     <div class="erow"><label for="eAA">Anti-aliasing</label><select id="eAA">${AA_CHOICES.map(([v, t])=>`<option value="${v}" ${v===EXP.aa?'selected':''}>${t}</option>`).join('')}</select></div>
@@ -129,8 +130,18 @@ function buildExportDialog(){
     q('#eDither').onchange=e=>{EXP.dither=e.target.value; buildExportDialog();}; q('#ePal').onchange=e=>{EXP.palette=e.target.value; buildExportDialog();}; }
   else if(!png){ q('#eRep').onchange=e=>{EXP.repeats=+e.target.value; buildExportDialog();}; q('#eBit').onchange=e=>{EXP.mbps=+e.target.value; buildExportDialog();}; }
   if(q('#eRep') && (plan.timeline || plan.sequence)) q('#eRep').parentElement.hidden = true;
+  showExportFonts(plan);
   q('#eGo').onclick = startExport;
   q('#eCancel').onclick = ()=>{ if(exportJob){ exportJob.cancel = true; } else closeExport(); };
+}
+// fonts the export would have to do without, and the closest one that is inside the page
+let exportFontsAt = 0;
+async function showExportFonts(plan, found){
+  const at = ++exportFontsAt, {needs, swap} = fontNeeds(plan), gaps = found || await checkFonts(needs, FONT_WAIT_MS), el = expEl.querySelector('#eFonts');
+  if(at !== exportFontsAt || exportJob || expEl.hidden || !el) return;
+  fontsTold = gapKey(gaps);
+  el.hidden = !gaps.length; el.innerHTML = gaps.map(g => gapHtml(g, swap.has(g.fam))).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = ()=>{ if(exportJob) return; swapFont(b.dataset.from, b.dataset.to, plan); buildExportDialog(); });
 }
 function buildExportEstimate(){ /* status text survives; estimate recomputed on next rebuild */ }
 let exportFocus, resumeAfterExport;
@@ -194,22 +205,28 @@ async function startExport(){
   cancelXfade();   // sequence and timeline sampling supply their own transitions
   const go = expEl.querySelector('#eGo'), cancel = expEl.querySelector('#eCancel');
   go.disabled = true; cancel.textContent = 'Cancel';
-  expEl.querySelectorAll('select, input, #fmtSeg button, #eAtNow').forEach(el=>el.disabled = true);
+  expEl.querySelectorAll('select, input, #fmtSeg button, #eAtNow, #eFonts button').forEach(el=>el.disabled = true);
   const sw = canvas.width, sh = canvas.height, savedPhase = phase;
 
   const t0 = performance.now();
-  let blob = null, err = null;
+  let blob = null, err = null, gaps = null;
   try{
     const need = plan.scenes || scenesInUse();
     if(need.some(id => !progCache[id] && !progFailed[id])){ setProgress(0, 'Compiling shaders…'); await waitForPrograms(need); }
     if(exportJob.cancel) throw new Error('Cancelled');
     const failed = need.find(id => !progCache[id]);
     if(failed) throw new Error((SCENES[failed]?.name || failed) + ' · ' + (progFailed[failed] || 'Shader unavailable'));
-    if(flyerActive()) await flyerFontsOrTimeout(4000);   // the flyer's web fonts, so frame 1 isn't set in a fallback
+    const {needs} = fontNeeds(plan);
+    if(needs.size){
+      setProgress(0, 'Loading fonts…');
+      const missing = await checkFonts(needs, FONT_WAIT_MS);
+      if(exportJob.cancel) throw new Error('Cancelled');
+      if(missing.length && gapKey(missing) !== fontsTold){ gaps = missing; throw new Error('Missing fonts'); }
+      holdFonts(missing.filter(g => g.late).map(g => g.fam));
+    }
     if(flyerActive()) await flyerImagesOrTimeout(4000);   // ...and its logos and photos
     if(exportJob.cancel) throw new Error('Cancelled');
     if(flyerActive()){
-      if(document.fonts?.status==='loading') throw new Error('Fonts are still loading. Retry after they finish.');
       const missing = ['art', ...Array.from({length:4},(_,i)=>['photo'+i,'logo'+i]).flat()].filter(k=>flyerImageUrl(k) && !flyerImg(flyerImageUrl(k)));
       if(missing.length) throw new Error('Missing flyer images · '+missing.join(', '));
     }
@@ -226,9 +243,14 @@ async function startExport(){
   ({LAYERS, ACTIVE, S, TL, SEQ, tlPlay, TL_OVER, TL_BLANK, TL_FADE, xfade, SOLO, moGain, moFade} = saved);
   const cancelled = exportJob.cancel, lost = !!exportJob.lost;
   exportJob = null; recording = null; AUDIO.specDirty = true;
+  holdFonts([]);
   resize();
   if(cancelled) err = null;
   if(lost){ setProgress(0, 'Export stopped: the graphics context was lost (a GPU reset or not enough graphics memory). Export again once the picture is back; a smaller size or fewer anti-aliasing samples uses less memory.'); }
+  else if(gaps){
+    setProgress(0, 'Not exported yet: a font is missing. Choose another above, or export again to go ahead without it.');
+    showExportFonts(plan, gaps);
+  }
   else if(err){ setProgress(0, 'Export failed: ' + (err.message || err)); }
   else if(cancelled || !blob){ setProgress(0, 'Export cancelled.'); }
   else {
@@ -244,7 +266,7 @@ async function startExport(){
     buildExportEstimate();
   }
   go.disabled = fmt==='mp4' && !hasWebCodecs; cancel.textContent = 'Close';
-  expEl.querySelectorAll('select, input, #fmtSeg button, #eAtNow').forEach(el=>el.disabled = false);
+  expEl.querySelectorAll('select, input, #fmtSeg button, #eAtNow, #eFonts button').forEach(el=>el.disabled = false);
 }
 
 // Trails need history: start them afresh, then render the end of the loop first, so frame 1 already

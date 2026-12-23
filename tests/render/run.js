@@ -173,6 +173,21 @@ const CHECKS = {
     LAYERS.forEach(l => l.opacity = 0); is('all at zero', 0);
     return {fail, shot: RT.shot()};
   },
+  // the Gradient brush's extras, against pictures worked out another way
+  async brush(what){
+    const fail = [], set = (p, clear) => { RT.vis('gradBrush'); RT.size(200, 1); Object.assign(S.p, {brush: 6, path: 4, strokes: 2, stamps: 160, size: .2, taper: 0, wander: .7, len: 1, spread: 0, sway: 0, symmetry: 0, eye: 0, pattern: 0, shuffle: 1, ...p}); S.bg.mode = clear ? 2 : 0; S.g.grain = 0; };
+    await RT.compile(['gradBrush']);
+    if(what === 'erase'){   // an eraser as wide as the stroke under it, on the same path, leaves nothing but the ground
+      set({}); const paint = RT.frame(.2), painted = RT.spread(paint);
+      set({erase: 1, eraseSize: 1.1}); const bare = RT.frame(.2);
+      set({size: .02, wander: 0, erase: 1, eraseSize: 2}); const ground = RT.frame(.2);
+      if(painted < 5) fail.push('the strokes are blank'); if(RT.maxDiff(bare, ground) > 1) fail.push('the eraser leaves something of the stroke');
+      set({erase: 1, eraseSize: .5}, true); const cut = RT.frame(.2); set({}, true); const whole = RT.frame(.2); let holes = 0, extra = 0;
+      for(let i = 3; i < cut.length; i += 4){ if(whole[i] > 250 && cut[i] < 5) holes++; if(cut[i] > whole[i] + 1) extra++; }
+      if(holes < 300 || extra) fail.push(`${holes} clear pixels cut, ${extra} added, on a transparent background`);
+    }
+    return {fail, shot: RT.shot()};
+  },
   // part of a timeline or sequence: each frame is the full export's own frame, and the playhead stays where it was
   async part(what){
     const fail = [], keep = {...EXP}, tl = TL, seq = SEQ.steps, real = window.encodeVideo, save = window.saveFile; let frames = null;
@@ -402,6 +417,66 @@ const CHECKS = {
     }finally{ window.confirm = ask; USER_PALS = keep; saveUserPals(); }
     return {fail};
   },
+  // fonts with the network off: the ones in the page draw, and the ones that aren't are named before an export
+  async fonts(what){
+    const fail = [], keep = {...EXP}, realSave = saveFile, realFrame = renderFrame, el = q => expEl.querySelector(q);
+    let saved = 0, frames = []; window.saveFile = async () => { saved++; return 'saved'; };
+    const text = font => { RT.vis('textReveal'); S.aspect = 1; S.g.loop = 2; Object.assign(S.text, {str: 'Quiz', font, useImage: 0}); };
+    const field = () => { const t = getTextField(S.text); return t.ink.map(v => v.toFixed(4)).join(); };
+    const settle = async f => { for(let i = 0; i < 600 && !f(); i++) await new Promise(r => setTimeout(r, 20)); if(!f()) throw new Error('waited too long for ' + f); };
+    try{
+      Object.assign(EXP, {format: 'gif', gifLong: 48, gifFps: 10, gifSpeed: 1, aa: 1, blur: 0, seq: false, timeline: false});
+      if(what === 'embedded'){
+        const inPage = new Set(EMBEDDED_FONTS), none = new Map();
+        for(const d of SCENE_DEFS){
+          RT.scene(d.name); const {needs} = fontNeeds();
+          for(const g of await checkFonts(needs, 5000)) if(inPage.has(g.fam)) fail.push(`${d.name}: ${gapText(g)}`); else none.set(g.fam, d.name);
+        }
+        for(let i = 0; i < FLYER_LOOKS.length; i++){
+          applyFlyerLook(i); FLYER.on = true; const {needs} = fontNeeds(); if(!needs.size) fail.push(FLYER_LOOKS[i].name + ': no type found');
+          for(const g of await checkFonts(needs, 5000)) fail.push(`${FLYER_LOOKS[i].name}: ${gapText(g)}`);
+        }
+        FLYER.on = false;
+        text('Anton'); await loadFont('Anton', 'Quiz'); const real = field(); holdFonts(['Anton']); const plain = field(); holdFonts([]);
+        if(real === plain) fail.push('Anton is drawn as the system font');
+        if(field() !== real) fail.push('Anton is not drawn again after an export without it');
+        return {fail, note: 'not in the page: ' + [...none.keys()].join(', ')};
+      }
+      await RT.compile(['textReveal']);
+      if(what === 'missing'){
+        text('Pacifico'); await RT.compile(scenesInUse()); buildPanel();
+        await settle(() => !document.getElementById('tFontNote').hidden);
+        if(!/Pacifico/.test(document.getElementById('tFontNote').textContent)) fail.push('the Text panel says: ' + document.getElementById('tFontNote').textContent);
+        openExport(); await startExport();   // before the dialog has had time to say so
+        if(saved || !/not exported yet/i.test(el('#eStatus').textContent)) fail.push('it exported without a word: ' + el('#eStatus').textContent);
+        await settle(() => !el('#eFonts').hidden);
+        await startExport(); if(saved !== 1) fail.push('it did not go ahead when asked again: ' + el('#eStatus').textContent);
+        const b = el('#eFonts button'); if(!b) fail.push('no replacement offered');
+        else { b.click(); await new Promise(r => setTimeout(r, 300)); if(S.text.font !== 'Luckiest Guy' || !el('#eFonts').hidden) fail.push(`after the swap the font is ${S.text.font}`); }
+        await startExport(); if(saved !== 2) fail.push('it did not export with the replacement: ' + el('#eStatus').textContent);
+        S.text.str = 'Łódź'; const [g] = await checkFonts(fontNeeds().needs, 3000); if(!g || g.all || g.letters.join('') !== 'Łź') fail.push('letters outside the font: ' + JSON.stringify(g));
+        closeExport(); fontsTold = '[]'; savePNG(); await new Promise(r => setTimeout(r, 200)); if(saved !== 2) fail.push('a PNG was saved without a word');
+        savePNG(); await settle(() => saved === 3);
+      } else {
+        // a font that arrives halfway through: the export keeps to the one it started with, and the preview then changes
+        const face = new FontFace('Permanent Marker', getComputedStyle(document.body) && [...document.styleSheets].flatMap(s => { try{ return [...s.cssRules]; }catch(e){ return []; } }).find(r => r.style?.getPropertyValue('font-family').includes('Bangers')).style.getPropertyValue('src'));
+        const load = document.fonts.load.bind(document.fonts), check = document.fonts.check.bind(document.fonts); let arrive;
+        const slow = new Promise(r => { arrive = async () => { document.fonts.add(face); await face.load(); r(); }; });
+        document.fonts.load = (f, t) => /Permanent/.test(f) ? slow : load(f, t); document.fonts.check = (f, t) => /Permanent/.test(f) ? false : check(f, t);
+        try{
+          text('Permanent Marker'); const before = field();
+          openExport(); await startExport(); if(saved || !/still loading/.test(el('#eFonts').textContent)) fail.push('a font still loading: ' + el('#eFonts').textContent + el('#eStatus').textContent);
+          let n = 0; window.renderFrame = (...a) => { if(++n === 8) arrive(); realFrame(...a); frames.push(field()); };
+          await startExport(); window.renderFrame = realFrame;
+          if(saved !== 1 || frames.length < 20) fail.push(`${frames.length} frames, ${saved} saved: ${el('#eStatus').textContent}`);
+          if(!document.fonts.has(face) || face.status !== 'loaded') fail.push('the font never arrived');
+          if(frames.some(f => f !== before)) fail.push('the type changed during the export');
+          if(field() === before) fail.push('the preview kept the stand-in');
+        } finally { delete document.fonts.load; delete document.fonts.check; document.fonts.delete(face); }
+      }
+    } finally { window.saveFile = realSave; window.renderFrame = realFrame; FLYER.on = false; closeExport(); Object.assign(EXP, keep); }
+    return {fail, shot: RT.shot()};
+  },
   // a transparent background: alpha from one pass is the alpha from drawing over black and over white
   async transparent(id){
     RT.vis(id); S.bg.mode = 2; RT.size(160, 1); await RT.compile([id]);
@@ -498,12 +573,14 @@ async function plan(page){
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('hidden', ['layers']);
   add('formats', ['focal', 'layers']);
+  add('brush', ['erase']);
   add('part', ['timeline', 'sequence']);
   add('keys', ['draw', 'panel']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
   add('baked', ['audio']);
   if(all.webm) add('sound', ['webm look', 'webm sequence', 'webm timeline', 'mp4 look']);
   add('files', ['gradients']);
+  add('fonts', ['embedded', 'missing', 'late']);
   add('benchmark', ['run', 'stop']);
   add('boxes', [...(FULL ? all.boxed : ['Porthole', 'Blend panels', 'Split horizon']).map(n => 'scene: ' + n), ...Array.from({length: FULL ? 24 : 3}, (_, i) => 'random: ' + (i + 1))]);
   add('transparent', FULL ? all.one : QUICK_TRANSPARENT.filter(id => all.one.includes(id)));
