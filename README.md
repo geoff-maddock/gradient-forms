@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 20 layer effects and 168 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 20 layer effects and 170 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -28,7 +28,9 @@ Each seed produces nine numbered tiles. Choose a tile number under **Lock from**
 
 ## Typography
 
-In any text visualizer, open **Look → Text → Words**. Use the arrows beside **Font** to audition 49 choices in eight groups. Try Syne for a wide headline, Barlow Condensed for tight columns, Rubik Glitch for distressed lettering or Pirata One for gothic titles. The sample shows your words without the visualizer effects. Google Fonts needs a connection on first use. Arial Black uses the system font when installed.
+In any text visualizer, open **Look → Text → Words**. Use the arrows beside **Font** to audition 49 choices in eight groups. Try Syne for a wide headline, Barlow Condensed for tight columns, Rubik Glitch for distressed lettering or Pirata One for gothic titles. The sample shows your words without the visualizer effects. Seventeen of the fonts are inside the page and work offline: the ones the flyer looks use, plus Syne, Barlow Condensed and Pirata One. The rest, and letters outside Western European languages, come from Google Fonts and need a connection. Without one, the menu marks those fonts **(online)**. Arial Black uses the system font when installed.
+
+If a font or some of its letters can't be drawn, a note under the sample says so and offers the closest font that is inside the page. The export dialog does the same for everything in the export. An export that would use a stand-in font stops and tells you first; export again to go ahead anyway. A PNG does the same.
 
 In **Echo press**, select an ink plate and check **Edit matching type together** before typing. This changes words and font on the listed layers with identical text, including hidden layers. Locked peers and image layers are skipped. Spacing, colors, placement and motion stay independent. Switching layers resets the checkbox.
 
@@ -112,6 +114,8 @@ Guardian can also transform; the controls are under **Transform**:
 - **Twist** wrings the head, and **Squash on the beat** flattens it on each beat.
 
 At 0 times round, use **Blend by hand into face B**, or key it in the timeline.
+
+In **Gradient brush** and **Gradient blends**, the **Eraser** controls turn some strokes into erasers that cut through the strokes below them. Pick the top stroke, every other stroke or all but the first, then set the eraser's size. **Eraser hollow** cuts rings instead of holes, and **Erase with one stamp in every** spaces them out along the stroke. On a transparent background the layer below shows through the cuts. Search **Brush studies** in Browse for examples.
 
 Search **Wreckage** in Browse for six glitch collages. They are built from three visualizers and an effect:
 
@@ -207,7 +211,11 @@ The rooms follow the techniques in [darren.computer](https://www.instagram.com/d
 
 In **Perform → Stage**, set **Switch** to **Manual** to audition a slot privately. Pick the destination transition and duration beside the slot. Click a slot, use a number key in Stage mode or trigger a learned MIDI pad. **Take now** fires immediately and **Cancel** clears the cue. Right-click either button to map it to MIDI.
 
-For **Next beat** or **Next bar**, set BPM and press **Downbeat now** on beat one. This is a free-running four-beat clock. It does not analyse sound. A cue whose shaders are still loading waits for the next boundary. **Next loop** follows the visual loop while playing and fires immediately when paused. **Immediate** keeps the original behaviour.
+For **Next beat** or **Next bar**, set the tempo and press **Downbeat now** (⇧P) on beat one. Type the BPM, or press **Tap** (P) along with the music, three times or more. A pause of two seconds starts the count again. Tap and Downbeat can be mapped to MIDI pads. This is a free-running four-beat clock. It does not analyse sound. A cue whose shaders are still loading waits for the next boundary. **Next loop** follows the visual loop while playing and fires immediately when paused. **Immediate** keeps the original behaviour.
+
+To follow DJ software or a drum machine, press **Connect MIDI** in the Live section and choose the device under **Clock from**. Its Start message sets beat one. If you connect part-way through a song, press **Downbeat now** once. If the clock stops or the device is unplugged, the last tempo carries on. The Tempo status says where the tempo comes from and whether the clock is still arriving.
+
+Only cues follow the tempo at first. Tick **Loop follows tempo** under **Tempo** to keep the main loop at the number of bars set there. The loop then speeds up or slows down by at most a tenth until its bars meet the beat, so the picture never jumps. It has no effect while a sequence or timeline plays. Strobe's flash cap still applies.
 
 Under **Record scene changes**, press **Record** before the first switch. Stop recording to replay the starting look and timed changes, or use **Save take** to keep a separate JSON file with scene snapshots, phases and transitions. **Load take** restores a take without replacing your slots. Firing a slot interrupts replay. Microphone audio and live control movements are excluded.
 
@@ -252,10 +260,14 @@ No dependencies beyond Node 18+.
 ```bash
 npm run build    # src/ → dist/index.html
 npm run watch    # rebuild on every change in src/
+npm run build:offline   # the same page with every font inside, in dist/offline.html
 npm test         # build, then check data, motion sets, scenes and the GIF encoder
 ```
 
-Open `dist/index.html` straight in a browser (no server needed). Web fonts may fall back offline.
+Open `dist/index.html` straight in a browser (no server needed). There are two builds:
+
+- `npm run build` writes `dist/index.html`, the one on the live site. It holds the Latin letters of 17 core fonts (about 400 KB, the limit `npm test` checks) and loads the others from Google Fonts.
+- `npm run build:offline` (`node build.js --fonts=all`) writes `dist/offline.html`, about 6.4 MB. It holds every script of all 48 fonts and never contacts Google Fonts.
 
 `npm run test:input` tries touch, modifier keys, image files, a stand-in microphone and MIDI controller, the output window and a browser with no video encoder. [Browser and hardware checks](docs/browser-checks.md) lists what has been tried and what still needs a real device. So far only Chromium has been checked.
 
@@ -270,6 +282,7 @@ The optional integration test `node tests/studio.cjs` runs after the build with 
 - `src/js/NN-*.js`: the script, in parts concatenated in name order into one `<script>`. They share one scope, so order matters: data first (shaders, scenes, presets, banks), then state, motion, layers, rendering, UI, export, keys and boot last.
 - `src/lib/gif-encoder.js`: the GIF encoder. `16-export.js` pulls it in with `/* @inline lib/gif-encoder.js */`, and the tests `require` it directly.
 - `src/vendor/`: third-party libraries bundled into the page (the MP4 and WebM muxers, MIT, with their licences). The build stores each one compressed in an inert block, and export unpacks it on first use, so export works offline.
+- `src/fonts/`: the web fonts as Google publishes them, each with its licence (SIL Open Font License or Apache 2.0). `fonts.json` marks the core ones. `node tools/fetch-fonts.js` refreshes the folder from npm, and needs running after you add a font to the link in `src/index.html`. The build puts the licences in the page with the fonts.
 - `build.js`: the build script.
 - `tests/run.js`: checks that need no browser.
 - `tests/render/`: checks that draw in a browser.

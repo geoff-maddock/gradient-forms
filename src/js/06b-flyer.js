@@ -28,7 +28,7 @@ const FLYER_FIELDS = [
   ['date','Date'], ['venue','Venue · city'], ['times','Times'], ['details','Entry details'], ['tickets','Tickets'],
   ['tagline','Tagline'], ['banner','Banner'], ['badge','Badge (a big word, then small ones)'],
 ];
-// fonts the layouts use: all are in the page's Google Fonts link, with system fallbacks
+// fonts the layouts use: all are inside the page (core in src/fonts/fonts.json), with system fallbacks
 const FLYER_FONTS = {'Rubik Mono One':'400', 'Space Grotesk':'700', 'Bungee':'400', 'Archivo Black':'400', 'Anton':'400', 'Press Start 2P':'400',
   'Bebas Neue':'400', 'Monoton':'400', 'Orbitron':'900', 'Playfair Display':'900', 'Unbounded':'800', 'Bangers':'400', 'Luckiest Guy':'400', 'Creepster':'400'};
 const FLYER_MONO = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace';
@@ -41,7 +41,7 @@ function fhash(i, salt){ return ffract(Math.sin((i + 1)*127.1 + (salt || 0)*311.
 const fclamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function ffont(fam, size){
   if(fam === 'mono') return `700 ${Math.max(1, size).toFixed(1)}px ${FLYER_MONO}`;
-  return `${FLYER_FONTS[fam] || '400'} ${Math.max(1, size).toFixed(1)}px "${fam}", "Arial Black", Impact, sans-serif`;
+  return `${FLYER_FONTS[fam] || '400'} ${Math.max(1, size).toFixed(1)}px ${FONTS_OUT.has(fam) ? '' : `"${fam}", `}"Arial Black", Impact, sans-serif`;
 }
 function ftrack(ctx, px){ if('letterSpacing' in ctx) ctx.letterSpacing = (px || 0).toFixed(1) + 'px'; }
 // set the font, shrinking it until the text fits maxW; returns the size used

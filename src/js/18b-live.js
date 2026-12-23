@@ -82,7 +82,7 @@ async function connectMidi(){
   if(!navigator.requestMIDIAccess){ midiState = 'unsupported'; return; }
   try{
     midiAccess = await navigator.requestMIDIAccess();
-    const hook = ()=>{ for(const inp of midiAccess.inputs.values()) inp.onmidimessage = e=>onMidi(e.data); };
+    const hook = ()=>{ for(const inp of midiAccess.inputs.values()) inp.onmidimessage = e=>midiMessage(inp, e); };   // clock messages go to the tempo (14c2-tempo.js)
     hook(); midiAccess.onstatechange = ()=>{ hook(); if(panel.querySelector('#midiState')) buildPanel(); };
     midiState = 'on';
   }catch(e){ midiState = 'denied'; }
@@ -294,7 +294,7 @@ function buildLiveSection(){
     <div class="btns"><button id="blackout" aria-pressed="${canvas.style.opacity==='0'}">Fade to black / restore</button><label><input id="pickup" type="checkbox" ${SETTINGS.pickup?'checked':''}> MIDI pickup</label></div>
     <div class="hint" id="outMsg">${outOpen ? 'The output window mirrors the canvas at its own size. Drag it to the projector and double-click it (or press F there) for fullscreen.' : 'An output window mirrors the canvas for a projector or second screen while the controls stay here.'}</div>
     <div class="hint" style="margin-top:8px"><b>MIDI</b> · <span id="midiState">${esc(stateText)}</span> <span id="midiLast">${midiLast ? 'Last: ' + esc(midiLast) : ''}</span></div>
-    <div class="btns">${midiState === 'on' ? '' : '<button id="midiConnect">Connect MIDI</button>'}<button id="midiLearn" class="${midiLearn ? 'on' : ''}" ${midiState === 'on' ? '' : 'disabled'}>${midiLearn ? 'Done learning' : 'MIDI learn'}</button></div>
+    <div class="btns">${midiState === 'on' ? '' : '<button id="midiConnect">Connect MIDI</button>'}<button id="midiLearn" class="${midiLearn ? 'on' : ''}" ${midiState === 'on' ? '' : 'disabled'}>${midiLearn ? 'Done learning' : 'MIDI learn'}</button>${midiState === 'on' ? clockRow() : ''}</div>
     <div class="hint" id="midiLearnMsg">${midiLearn ? (midiLearn.target ? `Now move a knob or hit a pad for: ${esc(midiLearn.target.label)}` : 'Click a slider, a preset, a visualizer or a button, then move a knob or hit a pad.') : 'Learn: click a control, then move a knob (sliders) or hit a pad (presets, visualizers, buttons such as Pause or Randomise).'}</div>
     ${SETTINGS.midi.length ? `<div class="midiMap">${SETTINGS.midi.map((x, i)=>`<div class="midiRow"><span>${esc(midiName(x.key))}</span><span>→ ${esc(x.target.label || x.target.id || '')}</span><button id="midiX${i}" data-i="${i}" title="Remove this mapping" aria-label="Remove mapping ${i + 1}">×</button></div>`).join('')}</div>
     <div class="btns"><button id="midiClear">Clear mappings</button></div>` : ''}`;
@@ -307,6 +307,7 @@ function buildLiveSection(){
     if(r === 'open') buildPanel();
     else sec.querySelector('#outMsg').textContent = r === 'blocked' ? 'The browser blocked the window. Allow pop-ups for this page, or open the HTML file on its own.' : 'The window opened but this embedded page can\'t draw into it. Open the HTML file on its own for an output window.';
   };
+  wireClockRow(sec);
   const mc = sec.querySelector('#midiConnect'); if(mc) mc.onclick = async ()=>{ await connectMidi(); buildPanel(); };
   sec.querySelector('#midiLearn').onclick = ()=>{ midiLearn = midiLearn ? null : {target: null}; clearLearnMark(); buildPanel(); };
   sec.querySelectorAll('.midiRow button').forEach(b => b.onclick = ()=>{ SETTINGS.midi.splice(+b.dataset.i, 1); saveSettings(); buildPanel(); });

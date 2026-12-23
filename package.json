@@ -5,6 +5,7 @@
   "description": "Seamless looping WebGL2 visualizers with presets, motion sets, layers and video/GIF export, built into one HTML file.",
   "scripts": {
     "build": "node build.js",
+    "build:offline": "node build.js --fonts=all",
     "watch": "node build.js --watch",
     "test": "node build.js && node tests/run.js",
     "test:render": "node build.js && node tests/render/run.js",
