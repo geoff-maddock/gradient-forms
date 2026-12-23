@@ -34,6 +34,8 @@ float mkBox(vec3 p, vec3 b, float r){ vec3 q = abs(p) - b + r; return length(max
 vec3 mkP;      // the last part's own coordinates, so cracks stay put on moving armour
 vec3 mkRes, mkHit; float mkY, mkS, mkV;   // mkS: the scale parts are drawn at; mkV: how far along the last limb
 void mkU(float d, float id){ d *= mkS; if(d < mkRes.x){ mkRes = vec3(d, mkY, id); mkHit = mkP; } }
+// skip what lies wholly inside a bound that is further than the nearest part so far: it could not be the nearest
+bool mkFar(float bound){ return bound*mkS > mkRes.x; }
 // armour hung along a -> b and hinged about x: half width w.x across, half depth w.y front to back, tapering from w0 at a to w1 at b
 float mkLimb(vec3 p, vec3 a, vec3 b, vec2 w0, vec2 w1, float r){
   vec3 ax = b - a; float L = max(length(ax), 1e-3); ax /= L;
@@ -58,6 +60,8 @@ void mkLeg(vec3 p, float s, float hipY, float lift, float fl){
   float a1 = c + lift, a2 = a1 - 2.*c - 1.6*lift;
   vec3 K = H + L*vec3(s*u_stance*.24, -cos(a1), sin(a1));
   vec3 A = K + L*vec3(s*u_stance*.2, -cos(a2), sin(a2));
+  float pad = bw*(1.6 + 1.3*u_flare) + fl*.09 + .02;
+  if(mkFar(min(min(sdTaper(p, H, K, pad, pad), sdTaper(p, K, A, pad, pad)), length(p - A) - bw*2.7 - .2 - u_geta))) return;
   mkP = p;
   mkU(sdTaper(p, H, K, bw*.75, bw*.45), .34);                                                              // the bare frame
   mkU(sdTaper(p, K, A, bw*.45, bw*.3), .34);
@@ -78,19 +82,24 @@ void mkArm(vec3 p, float s, vec3 S, float ua, float fa, float out1, float raise,
   float L = u_armLen*.42, bw = .078*u_bulk;
   vec3 E = S + L*normalize(vec3(s*out1, -cos(ua), sin(ua)));
   vec3 W = E + L*normalize(vec3(s*out1*.6, -cos(fa), sin(fa))), fd = normalize(W - E);
-  mkP = p;
-  mkU(sdTaper(p, S, E, bw*.7, bw*.5), .34);
-  mkU(sdTaper(p, E, W, bw*.5, bw*.4), .34);
-  mkU(length(p - E) - bw*.72, .7);
-  vec3 off = vec3(s*fl*.05, 0., 0.);
-  float sl = mkLimb(p, mix(E, W, .16) + off, mix(E, W, .92) + off, vec2(bw*.75, bw*.8), vec2(bw*(.9 + u_flare*.55), bw*(.95 + u_flare*1.1)), .02);
-  mkU(sl, mkV > .84 ? .16 : (abs(mkV - .3) < .035 || abs(mkV - .5) < .035 ? .34 : 0.));                     // forearm, bound with cord and flared like a sleeve
-  mkP = p;
-  mkU(sdEllipsoid(p - W - fd*.045, vec3(bw*.62)), .34);                                                    // fist
+  float pad = bw*(1.4 + 1.2*u_flare) + fl*.06 + .05;
+  if(!mkFar(min(sdTaper(p, S, E, pad, pad), sdTaper(p, E, W, pad, pad)))){
+    mkP = p;
+    mkU(sdTaper(p, S, E, bw*.7, bw*.5), .34);
+    mkU(sdTaper(p, E, W, bw*.5, bw*.4), .34);
+    mkU(length(p - E) - bw*.72, .7);
+    vec3 off = vec3(s*fl*.05, 0., 0.);
+    float sl = mkLimb(p, mix(E, W, .16) + off, mix(E, W, .92) + off, vec2(bw*.75, bw*.8), vec2(bw*(.9 + u_flare*.55), bw*(.95 + u_flare*1.1)), .02);
+    mkU(sl, mkV > .84 ? .16 : (abs(mkV - .3) < .035 || abs(mkV - .5) < .035 ? .34 : 0.));                     // forearm, bound with cord and flared like a sleeve
+    mkP = p;
+    mkU(sdEllipsoid(p - W - fd*.045, vec3(bw*.62)), .34);                                                    // fist
+  }
   if(s > 0. && u_blade > 0.){
     vec3 bd = normalize(mix(vec3(.44, -.86, .3), vec3(.3, .95, .1), raise)), e = normalize(cross(vec3(0., 0., 1.), bd));
     vec3 d = p - W - fd*.05;
-    float len = u_blade*.95, x = dot(d, bd), z = dot(d, cross(bd, e)), y = dot(d, e) - .11*x*x/max(len, .3);
+    float len = u_blade*.95, bow = .11*(len + .1)*(len + .1)/max(len, .3) + .08;
+    if(mkFar(sdTaper(d, -.2*bd, (len + .1)*bd, bow, bow))) return;
+    float x = dot(d, bd), z = dot(d, cross(bd, e)), y = dot(d, e) - .11*x*x/max(len, .3);
     mkP = vec3(x, y, z);
     mkU(length(vec3(x - clamp(x, -.2, .06), y, z)) - .017, fract(x*22.) < .4 ? .7 : .34);                 // wrapped hilt
     mkU(max(length(vec2(y, z)) - .055, abs(x - .075) - .007), .7);                                         // guard
@@ -101,6 +110,7 @@ void mkArm(vec3 p, float s, vec3 S, float ua, float fa, float out1, float raise,
   }
 }
 void mkHead(vec3 h, float fl){
+  if(mkFar(length(h) - .3 - .32*u_crest - fl*.06)) return;
   float ms = floor(u_mask + .5), sx = abs(h.x); vec3 m = vec3(sx, h.yz);
   mkP = h;
   mkU(sdTaper(h, vec3(0., -.17, -.02), vec3(0., -.02, -.01), .028, .03), .34);                            // neck
@@ -178,8 +188,6 @@ vec3 map(vec3 p){
   vec3 pu = q - vec3(0., hipY, 0.);
   pu.yz = rot(u_lean + .03*u_stride*sin(w*2.))*pu.yz;
   float cw = .2*u_chestW*u_bulk, ch = .17, cd = .13*u_bulk, wr = .13*u_bulk*(.45 + .55*u_waist);
-  mkLeg(q, -1., hipY, liftA, fl);
-  mkLeg(q, 1., hipY, liftB, fl);
   // the skirt: a ring of plates around the waist
   float ns = floor(u_skirt + .5);
   if(ns > .5){
@@ -209,21 +217,24 @@ vec3 map(vec3 p){
   // the ring behind the head, with drums set around it
   vec3 hc = pu - vec3(0., .66, -cd - .16 - fl*.08);
   if(u_halo > .02){
-    float R = u_halo*.72; hc.xy = rot(T*floor(u_haloCycles + .5))*hc.xy;
-    float an = atan(hc.x, -hc.y), ga = PI*(1. - u_haloGap);                                                 // the opening starts out at the top
-    float th = u_haloW*(.012 + .03*(.5 + .5*sin(an*.5 + .4)));                                             // a loaded brush, running dry
-    float ac = clamp(an, -ga, ga);
-    vec2 on = R*vec2(sin(ac), -cos(ac));
-    vec2 dd = hc.xy - on; float ring = abs(an) < ga ? abs(length(hc.xy) - R) : length(dd);
-    mkP = hc;
-    mkU((length(vec2(max(ring - th + .01, 0.), hc.z)) - .01)*.8, .18);
-    float nd = floor(u_drums + .5);
-    if(nd > .5){
-      float sec = TAU/nd, k = floor(an/sec + .5)*sec, rr = min(.085, R*sin(min(sec*.5, 1.5))*.8)*(1. + .35*kick);
-      vec2 c = R*vec2(sin(k), -cos(k)); float dr = length(hc.xy - c);
-      mkP = vec3(hc.xy - c, hc.z);
-      vec2 e = abs(vec2(dr - .012*(1. - pow(min(abs(hc.z)/.05, 1.), 2.)), hc.z)) - vec2(rr, .05);
-      mkU((length(max(e, 0.)) + min(max(e.x, e.y), 0.) - .004)*.85, dr > rr*.86 ? .7 : (dr < rr*.3 ? .16 : 0.));
+    float R = u_halo*.72;
+    if(!mkFar(max(length(hc.xy) - R - .14, abs(hc.z) - .08))){
+      hc.xy = rot(T*floor(u_haloCycles + .5))*hc.xy;
+      float an = atan(hc.x, -hc.y), ga = PI*(1. - u_haloGap);                                                 // the opening starts out at the top
+      float th = u_haloW*(.012 + .03*(.5 + .5*sin(an*.5 + .4)));                                             // a loaded brush, running dry
+      float ac = clamp(an, -ga, ga);
+      vec2 on = R*vec2(sin(ac), -cos(ac));
+      vec2 dd = hc.xy - on; float ring = abs(an) < ga ? abs(length(hc.xy) - R) : length(dd);
+      mkP = hc;
+      mkU((length(vec2(max(ring - th + .01, 0.), hc.z)) - .01)*.8, .18);
+      float nd = floor(u_drums + .5);
+      if(nd > .5){
+        float sec = TAU/nd, k = floor(an/sec + .5)*sec, rr = min(.085, R*sin(min(sec*.5, 1.5))*.8)*(1. + .35*kick);
+        vec2 c = R*vec2(sin(k), -cos(k)); float dr = length(hc.xy - c);
+        mkP = vec3(hc.xy - c, hc.z);
+        vec2 e = abs(vec2(dr - .012*(1. - pow(min(abs(hc.z)/.05, 1.), 2.)), hc.z)) - vec2(rr, .05);
+        mkU((length(max(e, 0.)) + min(max(e.x, e.y), 0.) - .004)*.85, dr > rr*.86 ? .7 : (dr < rr*.3 ? .16 : 0.));
+      }
     }
   }
   // the scarf: a collar and two tails in the wind
@@ -232,6 +243,7 @@ vec3 map(vec3 p){
     vec3 k = pu - vec3(0., .62, -.01);
     mkU((length(vec2(length(k.xz*vec2(1., 1.1)) - .085, k.y*.8)) - .036 - .006*sin(atan(k.x, k.z)*5.))*.75, .18);
     for(int i = 0; i < 2; i++){
+      if(mkFar(length(pu - vec3(-.04, .62, -.09)) - 1.1*u_sash - .3)) break;
       float fi = float(i), len = u_sash*(1. - .25*fi);
       vec3 s = pu - vec3(-.04, .62, -.09); s.xz = rot(.45 + fi*.3)*s.xz;
       float u = -s.x, v = clamp(u/len, 0., 1.), a = T*floor(u_wind + .5) - u*6.5 + fi*1.9;
@@ -254,6 +266,8 @@ vec3 map(vec3 p){
       mkPlate(l, .42 + .25*u_flare + (s > 0. ? raise*.5 : 0.) + .04*sin(T + s), .3*so, .1*so, .135*so, 1.1, .16);
     }
   }
+  mkLeg(q, -1., hipY, liftA, fl);
+  mkLeg(q, 1., hipY, liftB, fl);
   // the scabbard, slung at the left hip
   if(u_blade > 0.){
     mkP = pu;

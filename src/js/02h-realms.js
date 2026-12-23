@@ -12,7 +12,7 @@ SCENES.underworld={
   glsl:TEMPERA+`
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec3 ink=dye(0.), slate=dye(.2), rust=dye(.4), gold=dye(.6), sun=dye(.8);
   float aspect=uRes.x/uRes.y;
   vec2 p=mix(uv,drag(uv+u_seed*.03)-u_seed*.03,.42);
@@ -36,7 +36,7 @@ vec3 image(vec2 uv){
       rock+=rust*dry*max(0.,stone+.12);
       rock=mix(rock,gold,flow*exp(-cut*64.));
       rock=mix(rock,sun,flow*cover(abs(edge+.017)-.012)*exp(-slope*5.));
-      col=mix(col,rock,cover(edge));
+      col=bgOver(col,rock,cover(edge));
     }
     // Perspective compresses the molten channels at the lake's far edge.
     if(y<0.){
@@ -48,7 +48,7 @@ vec3 image(vec2 uv){
       vec3 lake=mix(ink,rust,.34*dry+.28);
       lake=mix(lake,gold,pulse*exp(-lava*14.));
       lake=mix(lake,sun,pulse*(1.-smoothstep(.025-aa,.025+aa,lava)));
-      col=mix(col,lake,cover(y));
+      col=bgOver(col,lake,cover(y));
     }
   }else{
     for(int i=0;i<5;i++){
@@ -77,11 +77,11 @@ vec3 image(vec2 uv){
       stone=mix(stone,ink,cover(carve*size));
       stone=mix(stone,sun,pulse*cover((socket+.018)*size));
       stone=mix(stone,rust,.25*(1.-z));
-      col=mix(col,ink,cover(edge-.009));
-      col=mix(col,stone,cover(edge));
+      col=bgOver(col,ink,cover(edge-.009));
+      col=bgOver(col,stone,cover(edge));
     }
   }
-  return col;
+  return bgDone(col);
 }`
 };
 
@@ -98,7 +98,7 @@ SCENES.phantomAir={
   glsl:TEMPERA+`
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec3 mist=dye(.2), light=dye(.4), coal=dye(.6), flash=dye(.8);
   if(u_fog>0.){
     vec2 v=uv*vec2(.33,.86);
@@ -106,7 +106,7 @@ vec3 image(vec2 uv){
     float fold=nib(v+gust);
     float fog=nib(v*1.5+vec2(-gust.x,fold*.42+gust.y));
     float h=(uv.y-u_level-.33*fold)/u_spread;
-    col=mix(col,mix(mist,light,smoothstep(-.1,.36,fog)),u_fog*exp(-h*h)*smoothstep(-.42,.18,fog));
+    col=bgOver(col,mix(mist,light,smoothstep(-.1,.36,fog)),u_fog*exp(-h*h)*smoothstep(-.42,.18,fog));
   }
   if(u_power>0.){
     vec2 q=uv-vec2(0,u_cy);
@@ -120,7 +120,7 @@ vec3 image(vec2 uv){
       float pass=.5+.5*cos(phase+k);
       fire+=pass*pass*(cover(d-.006)+.49*exp(-d*39.));
     }
-    col=mix(col,mix(light,flash,smoothstep(.4,1.4,fire)),min(1.,fire*u_power));
+    col=bgOver(col,mix(light,flash,smoothstep(.4,1.4,fire)),min(1.,fire*u_power));
   }
   if(u_embers>0.){
     for(int j=1;j<=3;j++){
@@ -136,9 +136,9 @@ vec3 image(vec2 uv){
       float d=length(q*vec2(1.,.52))/(8.-z);
       float w=u_size*(.26+.24*z)*(.5+.6*h.z)*(.72+.28*sin(T*4.+h.y*TAU));
       float glow=cover(d-w)+.47*exp(-d*67.);
-      col=mix(col,mix(coal,flash,h.y),min(1.,glow)*(1.-smoothstep(.34,.5,max(abs(fract(field.x)-.5),abs(fract(field.y)-.5)))));
+      col=bgOver(col,mix(coal,flash,h.y),min(1.,glow)*(1.-smoothstep(.34,.5,max(abs(fract(field.x)-.5),abs(fract(field.y)-.5)))));
     }
   }
-  return col;
+  return bgDone(col);
 }`
 };

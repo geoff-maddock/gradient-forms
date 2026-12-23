@@ -59,15 +59,15 @@ vec3 image(vec2 uv){
   sky+=u_load*smoothstep(.89,1.14,rake)*.16;
   sky+=u_load*vec3(.105,.093,.08)*smoothstep(.43,.5,abs(fract(p.y*19.)-.5))*grit(p*8.);
   sky+=u_weave*(tooth(uv)-.5)*.3;
-  vec3 col=mix(background(gl_FragCoord.xy/uRes),sky,u_opacity);
+  vec4 col=bgOver(vec4(background(gl_FragCoord.xy/uRes), 1.),sky,u_opacity);
   if(u_moon>0.){
     vec2 m=uv-vec2(u_mx*uRes.x/uRes.y,u_my);
     m+=.018*u_rough*vec2(nib(m*3.),nib(m.yx*3.));
     float d=length(m)-u_moon;
     vec3 paint=mix(dye(.01),dye(.8),cover(u_moon-length(m-vec2(-1.8,.8)*u_moon*u_phase)));
-    col=mix(col,paint,cover(d));
+    col=bgOver(col,paint,cover(d));
   }
-  return col;
+  return bgDone(col);
 }`
   },
   thornWings:{
@@ -85,13 +85,13 @@ vec3 image(vec2 uv){
 uniform float uFigureLift;
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   uv.y-=uFigureLift;
   float side=sign(uv.x), t=T*u_beats+side*u_skew;
   vec2 p=drag(uv);
   p=vec2(abs(p.x),p.y-u_root);
   float x=p.x/u_span;
-  if(x<.04 || x>2.45) return col;
+  if(x<.04 || x>2.45) return bgDone(col);
   float bend=u_lift*sin(t-u_lag*x)*x;
   float peak=u_arch+.38*u_lift*sin(t-.38*u_lag);
   float knuckle=.52+.035*cos(t);
@@ -127,8 +127,8 @@ vec3 image(vec2 uv){
         vane=mix(vane,light,.23*u_veins*smoothstep(.28,.48,barb));
         vane=mix(vane,light,u_veins*cover(abs(cell)/count-.0025));
         vane=mix(vane,dye(.61),u_pattern*smoothstep(.68,.97,progress));
-        col=mix(col,dark,cover(d-.006)*u_web);
-        col=mix(col,vane,cover(d)*u_web);
+        col=bgOver(col,dark,cover(d-.006)*u_web);
+        col=bgOver(col,vane,cover(d)*u_web);
       }
     }else{
       float scallop=.07*sin(PI*fract(s*u_ribs));
@@ -143,12 +143,12 @@ vec3 image(vec2 uv){
       velvet=mix(velvet,dye(.43),cover(eye-.134)*u_pattern);
       velvet=mix(velvet,dark,cover(eye-.085)*u_pattern);
       velvet=mix(velvet,light,cover(length(vec2(s-.617,t-.321))-.022)*u_pattern);
-      col=mix(col,dark,cover(boundary-.014));
-      col=mix(col,velvet,cover(boundary)*u_web);
+      col=bgOver(col,dark,cover(boundary-.014));
+      col=bgOver(col,velvet,cover(boundary)*u_web);
     }
     float spar=max(abs(down)-.023*(1.-.67*s),max(-s,s-1.));
-    col=mix(col,dark,cover(spar-.007));
-    return mix(col,mix(quill,light,gritVal),cover(spar));
+    col=bgOver(col,dark,cover(spar-.007));
+    return bgDone(bgOver(col,mix(quill,light,gritVal),cover(spar)));
   }
   float mainRib=1.;
   // The arm and membrane share an elbow. Each finger bends away from
@@ -172,18 +172,18 @@ vec3 image(vec2 uv){
     vec3 skin=mix(dark,dye(.28),blood*(1.-.8*r/reach));
     skin=mix(skin,dye(.41),u_veins*.74*cover(abs(line-.54)-.076)*(1.-r/reach));
     skin+=gritVal*.045;
-    col=mix(col,skin,u_web*cover(r-tail));
+    col=bgOver(col,skin,u_web*cover(r-tail));
   }
   if(f>-.04 && f<1.04){
     float d=max(bone-.011*(1.-r/reach),r-reach);
-    col=mix(col,dark,cover(d-.008));
-    col=mix(col,mix(dye(.38),light,gritVal*.62),cover(d));
+    col=bgOver(col,dark,cover(d-.008));
+    col=bgOver(col,mix(dye(.38),light,gritVal*.62),cover(d));
   }
   float crest=max(abs(angle-.18)*r*.65-.023*(1.-r),r-u_drop);
   float d=min(mainRib,crest);
   d=min(d,stroke(vec2(x,p.y),vec2(knuckle,peak),vec2(knuckle-.044,peak+.128),.033,.001));
-  col=mix(col,dark,cover(d-.014));
-  return mix(col,mix(dye(.34),light,smoothstep(.24,.79,gritVal)),cover(d));
+  col=bgOver(col,dark,cover(d-.014));
+  return bgDone(bgOver(col,mix(dye(.34),light,smoothstep(.24,.79,gritVal)),cover(d)));
 }`
   },
   boneOracle:{
@@ -223,7 +223,7 @@ vec3 image(vec2 uv){
     glsl:TEMPERA+`
 uniform float uHitPulse;
 // Work in torso space so the sprites follow hover, scale and mouse poses.
-vec3 conjure(vec3 col,vec2 p,vec3 ink,vec3 bone,vec3 flame,float power){
+vec4 conjure(vec4 col,vec2 p,vec3 ink,vec3 bone,vec3 flame,float power){
   float side=sign(p.x);
   float beat=3.*T+side*.62;
   float surge=clamp(.5-.5*cos(beat)+u_hit*uHitPulse,0.,1.);
@@ -287,9 +287,9 @@ vec3 conjure(vec3 col,vec2 p,vec3 ink,vec3 bone,vec3 flame,float power){
   }
   float grain=nib(q*2.);
   d+=grain*.016;
-  col=mix(col,ink,cover(d-.018));
-  col=mix(col,bone*(.88+.46*grain),cover(d));
-  col=mix(col,ink,cover(detail)*cover(d));
+  col=bgOver(col,ink,cover(d-.018));
+  col=bgOver(col,bone*(.88+.46*grain),cover(d));
+  col=bgOver(col,ink,cover(detail)*cover(d));
   // A flaring diamond and three sparks rise from each local emitter.
   float pulse=1.;
   if(u_trigger==1.) pulse=smoothstep(.02,.93,.5-.5*cos(T*u_casts));
@@ -339,9 +339,9 @@ vec3 conjure(vec3 col,vec2 p,vec3 ink,vec3 bone,vec3 flame,float power){
       field=min(field,length(v)-.091);
       shine=field+.047;
     }
-    col=mix(col,ink,glow*cover(field-.029));
-    col=mix(col,flame,glow*cover(field));
-    return col+glow*(bone*cover(shine)+flame*.63*exp(-16.*max(field,0.))*(1.-.86*cover(field-.029)*(1.-cover(field))));
+    col=bgOver(col,ink,glow*cover(field-.029));
+    col=bgOver(col,flame,glow*cover(field));
+    return col + vec4(glow*(bone*cover(shine)+flame*.63*exp(-16.*max(field,0.))*(1.-.86*cover(field-.029)*(1.-cover(field)))), 0.);
   }
   float spark=abs(source.x)+.53*abs(source.y)-.065*surge;
   for(int i=0;i<3;i++){
@@ -353,13 +353,13 @@ vec3 conjure(vec3 col,vec2 p,vec3 ink,vec3 bone,vec3 flame,float power){
   if(u_familiar==3.){
     float ring=abs(length(source)-.105-.021*surge)-.009;
     spark=min(spark,ring);
-    col=mix(col,ink,glow*cover(spark-.025));
+    col=bgOver(col,ink,glow*cover(spark-.025));
   }
-  return col+glow*(flame*exp(-13.*max(spark,0.))*(.5+surge)+bone*cover(spark));
+  return col + vec4(glow*(flame*exp(-13.*max(spark,0.))*(.5+surge)+bone*cover(spark)), 0.);
 }
 
 // Evaluate only the exposed head. Covered hoods skip the skull and mask.
-vec3 oracleHead(vec2 face,vec3 col,vec3 black,vec3 ash,vec3 ivory,vec3 ember,float dry,float toothy){
+vec4 oracleHead(vec2 face,vec4 col,vec3 black,vec3 ash,vec3 ivory,vec3 ember,float dry,float toothy){
   vec2 p=face;
   float side=sign(p.x);
   // Leave the cranium broad as the near cheek and sockets turn.
@@ -389,8 +389,8 @@ vec3 oracleHead(vec2 face,vec3 col,vec3 black,vec3 ash,vec3 ivory,vec3 ember,flo
   bone=mix(bone,ivory*(.68+.54*toothy),cover(dent));
   float eye=length(socket*vec2(1.,.85));
   bone+=ember*u_fire*(1.6*cover(eye-.019)+.68*exp(-eye*43.));
-  vec3 backing=u_cowl>.5?black:col;
-  vec3 head=mix(mix(backing,black,cover(mask-.009)),bone,cover(mask));
+  vec4 backing=u_cowl>.5?vec4(black,0.):col;
+  vec4 head=bgOver(bgOver(backing,black,cover(mask-.009)),bone,cover(mask));
   if(u_face>.5){
     // The sockets and forehead stay in the same head frame as the crown.
     vec2 r=vec2(abs(face.x),face.y);
@@ -472,21 +472,21 @@ vec3 oracleHead(vec2 face,vec3 col,vec3 black,vec3 ash,vec3 ivory,vec3 ember,flo
       gaze=oval(rot(.34)*(p-vec2(.136,.04)),vec2(.074,.121));
       plate+=ivory*.36*dry*cover(abs(sin(91.*r.y+17.*r.x))-.34);
     }
-    head=mix(backing,black,cover(edgeD-.009));
-    head=mix(head,plate,cover(edgeD));
+    head=bgOver(backing,black,cover(edgeD-.009));
+    head=bgOver(head,plate,cover(edgeD));
     vec3 trim=mix(ash,ivory,clamp(u_bone*(lit+.64*cover(ridge)),0.,1.));
-    head=mix(head,trim,cover(part));
-    head=mix(head,black,cover(gaze-.007));
+    head=bgOver(head,trim,cover(part));
+    head=bgOver(head,black,cover(gaze-.007));
     float halo=length(p-vec2(.112,.004));
-    head+=ember*u_fire*(1.3*cover(gaze)+.54*exp(-halo*21.));
-    head+=ivory*u_fire*.83*cover(halo-.008);
+    head.rgb+=ember*u_fire*(1.3*cover(gaze)+.54*exp(-halo*21.));
+    head.rgb+=ivory*u_fire*.83*cover(halo-.008);
     if(u_face==4.){
       vec2 iris=face-vec2(.1*u_yaw+.042*sin(T),.062);
-      head=mix(head,black,cover(oval(iris,vec2(.021,.078))));
-      head=mix(head,ivory,cover(length(iris-vec2(.025,.032))-.015));
+      head=bgOver(head,black,cover(oval(iris,vec2(.021,.078))));
+      head=bgOver(head,ivory,cover(length(iris-vec2(.025,.032))-.015));
     }else if(u_face==6.){
       vec2 cells=fract(p*82.)-.5;
-      head=mix(head,black,.68*cover(gaze)*smoothstep(.28,.48,length(cells)));
+      head=bgOver(head,black,.68*cover(gaze)*smoothstep(.28,.48,length(cells)));
     }
   }
   return head;
@@ -495,7 +495,7 @@ vec3 oracleHead(vec2 face,vec3 col,vec3 black,vec3 ash,vec3 ivory,vec3 ember,flo
 vec3 image(vec2 uv){
   uv.y-=u_hover*sin(T);
   hair=1./(uZoom*uRes.y*u_size);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec2 base=(uv-vec2(0,u_height+u_breath*sin(T*2.)))/u_size;
   float toothy=tooth(base), dry=toothy+.65*nib(base*2.);
   vec3 black=dye(0.), ash=dye(.22), ivory=dye(.62), ember=dye(.82);
@@ -567,7 +567,7 @@ vec3 image(vec2 uv){
       cloth=mix(black,ash,.3+.5*dry)+ivory*(.16+.48*cover(edge*.05-.004))*dry*max(0.,1.-u*u);
       cloth+=ember*.7*cover(abs(abs(u)-.51)*w-.007);
     }
-    col=mix(col,cloth,cover(coat)*u_cloak);
+    col=bgOver(col,cloth,cover(coat)*u_cloak);
   }
   vec2 p=rot(u_turn*sin(T))*drag(base*1.7)/1.7;
   vec2 face=p;
@@ -579,7 +579,7 @@ vec3 image(vec2 uv){
     float x=.122+u_flare*(h+.26*sin(PI*h))-.046*sin(h*TAU);
     float w=.059*pow(1.-h,.78);
     float band=.17*sin(79.*h+13.*p.x)+.63*dry+.22;
-    col=mix(col,mix(black,ivory,clamp(band+.32*sign(x-p.x),0.,1.)),cover(abs(p.x-x)-w));
+    col=bgOver(col,mix(black,ivory,clamp(band+.32*sign(x-p.x),0.,1.)),cover(abs(p.x-x)-w));
   }
   // The ram's external coils remain visible even when its face is hidden.
   if(u_face==3.){
@@ -590,9 +590,9 @@ vec3 image(vec2 uv){
     float rr=(.13+.24*u_crest)*(.19+.72*s);
     float ring=abs(length(v)-rr)-.012-.065*s;
     float notch=.35+.24*sin(theta*32.+length(v)*16.)+.37*dry;
-    col=mix(col,mix(black,ivory,notch*u_bone),cover(ring));
+    col=bgOver(col,mix(black,ivory,notch*u_bone),cover(ring));
   }
-  vec3 head=col;
+  vec4 head=col;
   if(u_cowl<.5) head=oracleHead(face,col,black,ash,ivory,ember,dry,toothy);
   if(u_cowl>.5){
     // Face, hood and ornaments share the head's turn. The outer hem lags
@@ -639,7 +639,7 @@ vec3 image(vec2 uv){
     if(y<-.42) shell=max(shell,(falloff-.42)*.49-x);
     float blink=smoothstep(.03,.31,progress);
     float blaze=blink*max(0.,power*(1.+excess));
-    vec3 textile=black;
+    vec4 textile = vec4(black, 0.);
     if(shell<hair){
       float arch=.178-.42*x-2.6*x*x;
       float hollow=max(y-arch,max(x-.19-.04*sin(10.*y),-y-.303+.81*x));
@@ -647,21 +647,21 @@ vec3 image(vec2 uv){
       float trim=abs(shell+.017)-.007;
       float pleat=.5+.5*sin(63.*(hoodX+.13*y+.22*t)+2.7*weave+.5*fold);
       float gloss=(.22+.78*dry)*(.48*pleat+.25*fold+.34);
-      textile=mix(black,ash,clamp(gloss+.18*sideH,0.,1.));
-      textile+=ivory*(.04+.23*u_silk)*gloss*gloss;
-      textile=mix(textile,ivory*(.45+.54*dry),cover(min(rim,trim))*(.47+.45*excess));
+      textile=vec4(mix(black,ash,clamp(gloss+.18*sideH,0.,1.)), 0.);
+      textile.rgb+=ivory*(.04+.23*u_silk)*gloss*gloss;
+      textile=bgOver(textile,ivory*(.45+.54*dry),cover(min(rim,trim))*(.47+.45*excess));
       // Embroidered lozenges on the two stole panels, narrow at the neck.
       float band=x-.145-.29*falloff-.018*sin(y*12.+T+sideH);
       float stitch=abs(fract((y+.36)*7.)-.5);
       float brocade=min(abs(abs(band)-.061)-.005,abs(abs(band)+.093*stitch-.038)-.006);
-      if(y<-.38) textile=mix(textile,ivory*(.55+.42*dry),cover(brocade)*adorn);
+      if(y<-.38) textile=bgOver(textile,ivory*(.55+.42*dry),cover(brocade)*adorn);
       if(u_cowl==3. && y>.19){
         vec2 sigil=vec2(x,y-.34);
         float mark=min(abs(length(sigil)-.079)-.009,abs(sigil.x)-.007);
         mark=min(mark,max(abs(y-.236)-.007,x-.061));
-        textile=mix(textile,ivory,cover(mark)*adorn);
+        textile=bgOver(textile,ivory,cover(mark)*adorn);
       }
-      textile=mix(textile,black*.25,cover(hollow));
+      textile=bgOver(textile,black*.25,cover(hollow));
       float socketD=1.;
       if(u_eyes==1.) socketD=oval(rot(-.29)*(vec2(x,y)-vec2(.078,.006)),vec2(.05,.009+.008*excess));
       if(u_eyes==2.){
@@ -676,8 +676,8 @@ vec3 image(vec2 uv){
         }
       }
       socketD+=.056*(1.-blink);
-      textile+=ember*blaze*(cover(socketD)+.62*exp(-max(socketD,0.)*31.));
-      textile=mix(textile,ivory,cover(socketD+.007)*min(1.,blaze*.7));
+      textile.rgb+=ember*blaze*(cover(socketD)+.62*exp(-max(socketD,0.)*31.));
+      textile=bgOver(textile,ivory,cover(socketD+.007)*min(1.,blaze*.7));
       // Crown and horns sit behind the hood. The central fan is continuous
       // across the mirror plane, with a single point at its centre.
       // A fissure opens from the brow, leaving a lit edge as the face emerges.
@@ -687,12 +687,12 @@ vec3 image(vec2 uv){
         float openFace=cover(crack)*smoothstep(0.,.14,reveal);
         if(openFace>0.){
           head=oracleHead(face,col,black,ash,ivory,ember,dry,toothy);
-          textile=mix(textile,head,openFace);
+          textile=bgOver(textile,head,openFace);
         }
-        textile+=ember*cover(abs(crack)-.009)*4.*reveal*(1.-reveal);
+        textile.rgb+=ember*cover(abs(crack)-.009)*4.*reveal*(1.-reveal);
       }
     }
-    vec3 result=col;
+    vec4 result=col;
     // Repeat a single painted glyph in polar sectors. The outer ticks
     // turn against the inner band. Both return home after a full loop.
     if(u_seal>.5){
@@ -719,16 +719,16 @@ vec3 image(vec2 uv){
         float lid=length(vec2(q.x,abs(q.y)+.15))-.25;
         glyph=min(abs(lid)-.011,abs(length(q)-.077)-.012);
         glyph=min(glyph,oval(q-vec2(.032*sin(2.*T),0.),vec2(.023,.068)));
-        result=mix(result,black,cover(lid));
+        result=bgOver(result,black,cover(lid));
       }else{
         glyph=max(length(q)-.102,.088-length(q-vec2(.049,.033)));
         glyph=min(glyph,abs(q.x-.128)+.67*abs(q.y)-.031);
       }
       float ink=min(glyph,rings);
       float light=.28+.72*awaken;
-      result=mix(result,black,light*cover(ink-.014));
-      result=mix(result,mix(ember,ivory,.64),light*cover(ink));
-      result+=ember*light*.4*exp(-32.*max(ink,0.));
+      result=bgOver(result,black,light*cover(ink-.014));
+      result=bgOver(result,mix(ember,ivory,.64),light*cover(ink));
+      result.rgb+=ember*light*.4*exp(-32.*max(ink,0.));
     }
     float metal=1.,etch=1.;
     if(u_regalia==1.){
@@ -786,8 +786,8 @@ vec3 image(vec2 uv){
       velvet+=ivory*.22*pow(.5+.5*pleats,5.);
       velvet=mix(velvet,ivory*.78,cover(stitch));
       if(u_cape==3.) velvet+=ember*(.5+blaze)*exp(-abs(border)*11.);
-      result=mix(result,black,cover(cloth-.016));
-      result=mix(result,velvet,cover(cloth));
+      result=bgOver(result,black,cover(cloth-.016));
+      result=bgOver(result,velvet,cover(cloth));
     }
     // Fold paired bones toward the shoulder before they emerge. Each
     // segment starts at the preceding joint, including during a manual scrub.
@@ -848,16 +848,16 @@ vec3 image(vec2 uv){
       vec3 marrow=mix(ash,ivory,clamp(.45+.54*dry+.35*cos(39.*v.x+23.*v.y),0.,1.));
       marrow+=ivory*.52*cover(abs(outline+.012)-.006);
       marrow=mix(marrow,ember,cover(joints+.019));
-      result=mix(result,black,cover(outline-.017));
-      result=mix(result,marrow,cover(outline));
+      result=bgOver(result,black,cover(outline-.017));
+      result=bgOver(result,marrow,cover(outline));
     }
     float forge=smoothstep(0.,.3,crown);
     vec3 gold=mix(ash,ivory,clamp(.23+.78*dry+.24*fold,0.,1.));
     gold+=ember*.62*cover(etch)*blaze;
-    result=mix(result,black,forge*cover(metal-.009));
-    result=mix(result,gold,forge*cover(metal));
-    result=mix(result,black,cover(shell-.009));
-    result=mix(result,textile,cover(shell));
+    result=bgOver(result,black,forge*cover(metal-.009));
+    result=bgOver(result,gold,forge*cover(metal));
+    result=bgOver(result,black,cover(shell-.009));
+    result=bgOver(result,textile,cover(shell));
     // The breastplate follows the ribs, independent of the loose hem.
     if(u_cuirass>.5 && abs(base.x)<.96+hair && base.y<.26+hair && base.y> -1.37-hair){
       vec2 chest=vec2(abs(base.x),-base.y-.36);
@@ -899,8 +899,8 @@ vec3 image(vec2 uv){
       steel=mix(steel,black,cover(filigree-.009));
       steel=mix(steel,ivory+ember*.35*awaken,cover(filigree));
       steel+=ivory*.55*cover(abs(shellD+.012)-.006);
-      result=mix(result,black,cover(shellD-.018));
-      result=mix(result,steel,cover(shellD));
+      result=bgOver(result,black,cover(shellD-.018));
+      result=bgOver(result,steel,cover(shellD));
     }
     // Swags are fixed at both ends, with motion concentrated at the centre.
     float trail=1.;
@@ -921,9 +921,9 @@ vec3 image(vec2 uv){
       trail=min(trail,min(chain,tipD));
     }
     float gem=abs(h.x)+.59*abs(y+.438)-.056;
-    result=mix(result,gold,cover(trail)*adorn);
-    result=mix(result,ivory,cover(gem-.009)*adorn);
-    result=mix(result,ember*(.54+.69*blaze),cover(gem)*adorn);
+    result=bgOver(result,gold,cover(trail)*adorn);
+    result=bgOver(result,ivory,cover(gem-.009)*adorn);
+    result=bgOver(result,ember*(.54+.69*blaze),cover(gem)*adorn);
     // The upper teeth stay on the face while the lower row follows the chin.
     float gape=u_maw*smoothstep(.42,.98,progress);
     if(gape>0.){
@@ -932,16 +932,16 @@ vec3 image(vec2 uv){
       float edge=jaw.x-.154+.047*jaw.y/depth;
       float mouth=max(edge,max(.071+.33*jaw.x-jaw.y,jaw.y-depth+.52*jaw.x));
       float alpha=smoothstep(0.,.22,gape);
-      result=mix(result,ivory,alpha*cover(mouth-.021));
-      result=mix(result,black+ember*.34*gape*exp(-jaw.x*18.),alpha*cover(mouth));
+      result=bgOver(result,ivory,alpha*cover(mouth-.021));
+      result=bgOver(result,black+ember*.34*gape*exp(-jaw.x*18.),alpha*cover(mouth));
       float upper=abs(mod(jaw.x+.023,.046)-.023)+.17*(jaw.y-.112)-.019;
       float lower=abs(mod(jaw.x,.046)-.023)+.16*(depth-jaw.y-.05)-.018;
-      result=mix(result,ivory,alpha*cover(mouth)*cover(min(upper,lower)));
+      result=bgOver(result,ivory,alpha*cover(mouth)*cover(min(upper,lower)));
     }
     if(u_familiar>.5) result=conjure(result,base,black,ivory,ember,awaken);
-    return result;
+    return bgDone(result);
   }
-  if(u_veil<=0.) return head;
+  if(u_veil<=0.) return bgDone(head);
   float flap=max(-face.y,0.);
   face.x-=u_wind*flap*flap*sin(T-flap*u_lag);
   vec2 hood=vec2(abs(face.x),face.y);
@@ -958,7 +958,7 @@ vec3 image(vec2 uv){
   fabric=mix(fabric,black,cover(opening+.026*strands));
   vec2 slit=rot(-.33)*(hood-vec2(.071,.025));
   fabric+=ember*u_fire*cover(oval(slit,vec2(.026,.008)));
-  return mix(head,mix(col,fabric,cover(mantle)),u_veil);
+  return bgDone(bgOver(head,bgOver(col,fabric,cover(mantle)),u_veil));
 }`
   },
   watchBriar:{
@@ -1003,7 +1003,7 @@ float briarSpan(vec2 p,vec2 a,vec2 b,float j){
 }
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec2 p=drag(uv);
   vec3 dark=dye(0.), iris=dye(.59), red=dye(.38), spark=dye(.8);
   float dry=tooth(uv);
@@ -1017,8 +1017,8 @@ vec3 image(vec2 uv){
       stem=min(stem,briarSpan(p,prev,next,j));
       prev=next;
     }
-    col=mix(col,dark,cover(stem-.005));
-    col=mix(col,mix(dye(.2),spark,.32*dry),cover(stem));
+    col=bgOver(col,dark,cover(stem-.005));
+    col=bgOver(col,mix(dye(.2),spark,.32*dry),cover(stem));
   }
   for(int i=0;i<16;i++){
     float j=float(i);
@@ -1036,20 +1036,20 @@ vec3 image(vec2 uv){
       float vine=y-.17*sin(6.*x+T+j)*s;
       float twig=abs(vine)-w*.32*(1.-s);
       float barb=abs(vine+.14*fract(x*9.)*(1.-s))-.012*(1.-s);
-      col=mix(col,mix(dark,dye(.2),.63*dry),cover(min(twig,barb)));
+      col=bgOver(col,mix(dark,dye(.2),.63*dry),cover(min(twig,barb)));
     }
     vec2 r=mix(q,v,.28)/w;
     float blink=1.-u_blink*pow(max(0.,cos(T*u_blinks+seed*TAU)),42.);
     float lid=abs(r.y)-(.43*blink+.01)*(1.-r.x*r.x);
     float outer=max(abs(r.x)-1.32,abs(r.y)-.59+.42*r.x*r.x);
-    col=mix(col,mix(dark,dye(.2),.86*dry*cover(abs(outer+.078)-.039)),cover(outer*w));
+    col=bgOver(col,mix(dark,dye(.2),.86*dry*cover(abs(outer+.078)-.039)),cover(outer*w));
     vec2 g=r-vec2(u_gaze*sin(T*2.+seed*8.),0.);
     vec3 eye=mix(red,iris,cover((length(g)-.34)*w));
     eye=mix(eye,dark,cover(oval(g,vec2(u_pupil,.36))*w));
     eye=mix(eye,spark,cover((length(g-vec2(.085,.17))-.078)*w));
-    col=mix(col,eye,cover(max(lid,abs(r.x)-1.)*w));
+    col=bgOver(col,eye,cover(max(lid,abs(r.x)-1.)*w));
   }
-  return col;
+  return bgDone(col);
 }`
   },
   forkFire:{
@@ -1065,7 +1065,7 @@ vec3 image(vec2 uv){
     glsl:TEMPERA+`
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec2 v=uv-vec2(u_x*uRes.x/uRes.y,u_y);
   vec2 p=drag(v);
   float ink=0., dry=tooth(uv);
@@ -1096,7 +1096,7 @@ vec3 image(vec2 uv){
   star=min(star,.72*abs(abs(v.x)-abs(v.y)));
   float flare=.6+.4*cos(T*u_hits);
   ink=max(ink,cover(star-u_width*.56+length(v)*.069)*flare);
-  return mix(col,mix(dye(.22),dye(.77),min(1.,ink+.22*dry)),ink);
+  return bgDone(bgOver(col,mix(dye(.22),dye(.77),min(1.,ink+.22*dry)),ink));
 }`
   }
 });

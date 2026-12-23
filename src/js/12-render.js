@@ -297,7 +297,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
 }
 
 /* transparent background: render over black and over white, alpha = 1 - (white - black). Most 3D
-   scenes do both in one shader run (MAIN3D, uSingleTr); the rest render twice and merge here.
+   scenes, and the 2D ones that return bgDone(), do both in one shader run (uSingleTr); the rest render twice and merge here.
    Output is premultiplied, so glows fade out softly. Video and GIF exports flatten it over black. */
 const MATTE_FS = `#version 300 es
 precision highp float;
@@ -318,7 +318,8 @@ const hasBg = id => SCENES[id].kind === '3d' || !!SCENES[id].bg;
 // scenes that draw their own background (SCENE_BG) or mix it into shading keep the two-pass matte, unless they say
 // how much of the background they hide (SCENE_BG_COVER)
 const singlePassCache = {};
-const singlePassTransparency = id => singlePassCache[id] ?? (singlePassCache[id] = SCENES[id].kind === '3d' && (/SCENE_BG_COVER/.test(SCENES[id].glsl) || !/SCENE_BG|background\(/.test(SCENES[id].glsl)));
+const singlePassTransparency = id => singlePassCache[id] ?? (singlePassCache[id] = SCENES[id].kind !== '3d' ? /\bbgDone\(/.test(SCENES[id].glsl)
+  : /SCENE_BG_COVER/.test(SCENES[id].glsl) || !/SCENE_BG|background\(/.test(SCENES[id].glsl));
 const isTransparent = st => !!(st && st.bg && st.bg.mode === 2 && hasBg(st.scene));
 function drawScene(st, ph, now, parent, wingLift=0){
   if(!isTransparent(st)){ drawSceneRaw(st, ph, now, -1, undefined, parent, wingLift); return; }

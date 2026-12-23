@@ -24,7 +24,7 @@ catch(e){ console.error('The render tests need Playwright. Run:\n  npm install -
 // transparent 3D and shaped frames.
 const QUICK_SCENES = ['Rave stack', 'Split horizon', 'Blend panels', 'Porthole', 'Light painting', 'Gallery wall', 'Mercury seal', 'Night watcher'];
 const QUICK_LOOPS = ['flower', 'truchet', 'kineticStamps', 'textNeon', 'fxKaleido'];
-const QUICK_TRANSPARENT = ['flower', 'portal'];
+const QUICK_TRANSPARENT = ['flower', 'portal', 'boneOracle', 'lissajous', 'textReveal'];
 const {KNOWN_JUMPS} = require('./exempt.js');
 
 /* Each check runs in the page and returns {fail: [...], note, shot}. RT is in page.js. */
@@ -355,8 +355,8 @@ const CHECKS = {
     if(!singlePassTransparency(id)) return {fail: ['is not a one-pass scene']};
     const one = RT.frame(.3), shot = RT.shot();
     let two; singlePassCache[id] = false; try{ two = RT.frame(.3); } finally { delete singlePassCache[id]; }
-    const d = RT.diff(one, two), clear = one.some((v, i) => i % 4 === 3 && v < 250);
-    return {fail: [...(d > 1.5 ? [`one pass and two differ by ${d.toFixed(2)}`] : []), ...(clear ? [] : ['nothing is see-through'])], note: 'differs by ' + d.toFixed(2), shot};
+    const seen = px => px.some((v, i) => i % 4 === 3 && v < 250), d = RT.diff(one, two), clear = seen(one);
+    return {fail: [...(d > 1.5 ? [`one pass and two differ by ${d.toFixed(2)}`] : []), ...(clear || !seen(two) ? [] : ['nothing is see-through'])], note: 'differs by ' + d.toFixed(2) + (clear ? '' : ' (covers the frame)'), shot};
   },
   // open a scene the moment the page has loaded, with the app's own frame loop running
   async firstLoad(name){
