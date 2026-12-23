@@ -9,7 +9,7 @@ const PTHUMBS = {};   // presetThumbKey -> data URL
 // FNV-1a: a short, stable fingerprint of a preset's settings
 function hashStr(s){ let h = 0x811c9dc5; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
 // built-in presets never change, so their place is enough; your own can be overwritten, so their settings are the key
-function presetThumbKey(sc, i, e){ return e && e.user ? `${sc}:u:${hashStr(JSON.stringify([e.name, e.p, e.g, e.pal, e.bg, e.txt]))}` : `${sc}:${i}`; }
+function presetThumbKey(sc, i, e){ return e && e.user ? `${sc}:u:${hashStr(JSON.stringify([e.name, e.p, e.g, e.pal, e.bg, e.txt].concat(e.drawn ? [e.drawn] : [])))}` : `${sc}:${i}`; }
 const favList = () => Array.isArray(SETTINGS.pFav) ? SETTINGS.pFav : (SETTINGS.pFav = []);
 function isFav(favs, sc, name){ return favs.some(f => f.sc === sc && f.n === name); }
 // star or unstar; true when it is now a favourite

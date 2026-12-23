@@ -11,6 +11,7 @@ function morphKind(def){
 const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };
 function startMorph(target){
   const from = clone(S);
+  if(from.drawn && !target.drawn) target.drawn = from.drawn;   // another preset keeps your drawing
   morph = {from, to:target, t0:performance.now(), dur:Math.max(50, SETTINGS.morphDur*1000)};
   S.bank = target.bank;
   buildPanel(); highlightBank();
@@ -24,7 +25,7 @@ function stepMorph(now){
   if(to.text) syncTextUI();
   refreshSliders();
   if(x >= 1){
-    S.p = clone(to.p); S.g = clone(to.g); S.pal = clone(to.pal); S.bg = clone(to.bg); if(to.text) S.text = clone(to.text);
+    S.p = clone(to.p); S.g = clone(to.g); S.pal = clone(to.pal); S.bg = clone(to.bg); if(to.text) S.text = clone(to.text); if(to.drawn) S.drawn = to.drawn; else delete S.drawn;
     morph = null; buildPanel(); saveHash();
   }
 }
@@ -148,6 +149,7 @@ function compactLook(st){
   const p = diffFields(st.p, base.p), g = diffFields(st.g, base.g), t = st.text && diffFields(st.text, base.text);
   if(p) o.p = p; if(g) o.g = g; if(t) o.t = t;
   if(st.revealTrack) o.rt=st.revealTrack;
+  if(st.drawn) o.d = st.drawn;   // strokes drawn on the canvas
   if(st.img) o.i = st.img;   // the cut-out's picture travels with the look
   if(!same(st.pal, base.pal)) o.pal = st.pal;
   if(!same(st.bg, base.bg)) o.bg = st.bg;
@@ -163,6 +165,7 @@ function expandLook(o){
   st.mo = motionFromSet(o.s, 0, false);
   Object.assign(st.p, o.p); Object.assign(st.g, o.g); if(st.text && o.t) Object.assign(st.text, o.t);
   if(o.rt) st.revealTrack=o.rt;
+  if(o.d) st.drawn = o.d;
   if(typeof o.i === 'string') st.img = o.i;   // checked by sanitizeState
   if(o.pal) st.pal = o.pal; if(o.bg) st.bg = o.bg; if(o.mo) st.mo = o.mo;
   st.aspect = o.ar ?? .5625; st.res = o.r ?? 1;

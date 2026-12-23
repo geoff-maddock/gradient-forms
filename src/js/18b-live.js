@@ -9,6 +9,7 @@ let liveOn = false;
 function setLive(v){
   liveOn = !!v;
   document.body.classList.toggle('live', liveOn);
+  syncDrawPad();
   const fs = document.fullscreenElement;
   if(liveOn && !fs && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{});   // an embedded page may not be allowed: clean output still fills the frame
   if(!liveOn && fs && document.exitFullscreen) document.exitFullscreen().catch(()=>{});

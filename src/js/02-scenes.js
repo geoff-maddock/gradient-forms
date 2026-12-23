@@ -4570,12 +4570,12 @@ vec3 image(vec2 p){
 }`
 },
 gradBrush: {
-  name:'Gradient brush', kind:'2d', group:'graphic', bg:true, text:true, textFor:['brush', 7],   // the letter brush stamps the Text panel's words or picture
+  name:'Gradient brush', kind:'2d', group:'graphic', bg:true, text:true, textFor:['brush', 7], drawn:true,   // the letter brush stamps the Text panel's words or picture; drawn: strokes drawn on the canvas (12f-draw-brush.js)
   params: gbParams(false), groups: gbGroups(),
   glsl: gbGlsl()
 },
 gradBlend: {
-  name:'Gradient blends', kind:'2d', group:'graphic', bg:true, text:true, textFor:['brush', 7],
+  name:'Gradient blends', kind:'2d', group:'graphic', bg:true, text:true, textFor:['brush', 7], drawn:true,
   params: gbParams(true), groups: gbGroups(),
   glsl: gbGlsl()
 },
@@ -7880,7 +7880,7 @@ vec3 image(vec2 p){
 function gbParams(blend){
   const ps = [
     ['brush','Brush: square gradient · ring disc · linear · checker · sunburst · zebra · soft tube · letters or picture',0,7,1,1,I],
-    ['path','Path: free curves · zigzag · star · coil · wave · knot · burst',0,6,1,0,I],
+    ['path','Path: free curves · zigzag · star · coil · wave · knot · burst · drawn',0,7,1,0,I],
     ['shuffle','Compositions / loop (new strokes each)',1,8,1,1,I],
     ['strokes','Strokes',1,4,1,3,I], ['stamps','Stamps per stroke',4,160,1,48,I],
     ['size','Brush size',.02,.5,.005,.14], ['taper','Taper at the ends',0,1,.01,.3],
@@ -7933,6 +7933,8 @@ function gbGlsl(){
 // outline, a coil (loops that lap over each other like a slinky lying down), a wave, a torus knot or a
 // burst (2*curl+2 spokes from the centre, each its own tube with a round tip, coloured from base to tip and
 // tapering toward the centre; each further stroke adds a shorter ring of spokes set between them). The
+// Drawn strokes come from the page as DRAWN_N points evenly spaced along each one, and are drawn where they were
+// put down when the reach is 1. Mirrored, they are folded along with the picture, so a stroke may cross the middle. The
 // closed shapes (star, knot) end where they start, so at full length the tube's end lies over its start.
 // Eraser strokes follow their own paths like any other, but cut through the strokes below them instead of
 // painting: a solid stamp cuts a hole and a hollow one a ring, down to the ground (or, on a transparent
@@ -7946,6 +7948,13 @@ function gbGlsl(){
 vec3 gbBurst(float s, float cu, float j){                // burst at s: the spoke's angle, how far out (0 to 1), its length
   float K = 2.*cu + 2., f = min(s, .99999)*K, k = floor(f);
   return vec3((k + .5*mod(j, 2.))*TAU/K, f - k, 1. - .22*j);   // later strokes: shorter rings, set between the spokes
+}
+uniform vec4 uDrawn[${2*DRAWN_N}];                        // four drawn strokes, two points to a vec4
+uniform vec4 uDrawnV;                                     // each one's top speed
+vec2 gbDrawn(float s, float j){
+  float f = clamp(s, 0., 1.)*${DRAWN_N - 1}.; int i = min(int(f), ${DRAWN_N - 2}), k = int(j)*${DRAWN_N/2} + i/2;
+  vec4 v = uDrawn[k];
+  return (i & 1) == 0 ? mix(v.xy, v.zw, f - float(i)) : mix(v.zw, uDrawn[k + 1].xy, f - float(i));
 }
 vec2 gbShape(float pth, float s, float cu, float j){      // a set path at s (0 to 1 along it), about -1..1
   if(pth < 1.5){                                           // zigzag: 2*curl equal segments, starting high
@@ -7967,6 +7976,7 @@ vec2 gbShape(float pth, float s, float cu, float j){      // a set path at s (0 
     float th = TAU*s, q = 2.*cu + 1.;
     return vec2(cos(2.*th), sin(2.*th))*(2. + cos(q*th))/3.;
   }
+  if(pth > 6.5) return gbDrawn(s, j);                      // drawn by hand
   vec3 b = gbBurst(s, cu, j);                              // burst: out along a spoke
   return vec2(cos(b.x), sin(b.x))*b.y*b.z;
 }
@@ -7975,7 +7985,7 @@ mat2 gbSway(float j){                                     // a set path's sway: 
   return mat2(cos(a), sin(a), -sin(a), cos(a));
 }
 // one stroke's own numbers, worked out once before its stamps: its centre, frequencies, phases, sway and top speed
-vec2 gbC, gbF, gbH; mat2 gbTurn; float gbPth, gbCu, gbJ, gbV;
+vec2 gbC, gbF, gbH, gbFold; mat2 gbTurn; float gbPth, gbCu, gbJ, gbV;
 void gbStroke(float j, float sym){
   float sh = floor(u_shuffle + .5), ci = mod(floor(uPhase*sh), sh)*31.7;   // which composition: back to the first at the loop's end
   float h1 = hash11(j*7.13 + 1. + ci), h2 = hash11(j*3.71 + 2. + ci), h3 = hash11(j*5.17 + 3. + ci), h4 = hash11(j*9.31 + 4. + ci);
@@ -7987,10 +7997,15 @@ void gbStroke(float j, float sym){
   float n = gbCu + 3.;
   float v = gbPth < .5 ? TAU*length(gbF) : gbPth < 1.5 ? length(vec2(2., 2.8*gbCu)) : gbPth < 2.5 ? 2.*n*sqrt(1.2304 - .96*cos(PI/n))
     : gbPth < 3.5 ? 1.2 + .38*(gbCu + 1.)*TAU : gbPth < 4.5 ? length(vec2(2., .6*PI*gbCu)) : TAU*length(vec2(2., (2.*gbCu + 1.)/3.));
+  if(gbPth > 6.5) v = uDrawnV[int(j)];
+  gbFold = vec2(sym == 1. || sym == 3., sym == 2. || sym == 3.)*step(6.5, gbPth);
   gbV = v*u_wander*u_len;
 }
 vec2 gbPath(float t){
-  if(gbPth > .5) return gbC + u_wander*gbTurn*gbShape(gbPth, t*u_len, gbCu, gbJ);   // a set shape, swaying
+  if(gbPth > .5){
+    vec2 s = gbC + u_wander*gbTurn*gbShape(gbPth, t*u_len, gbCu, gbJ);   // a set shape, swaying
+    return mix(s, abs(s), gbFold);
+  }
   return gbC + u_wander*sin(gbF*(TAU*t*u_len) + gbH);
 }
 // letter stamps: which part of the field stamp i shows (its middle and half size, in em) and how big an em is, per unit of radius
@@ -8063,7 +8078,7 @@ vec3 image(vec2 p){
   if(sym == 2. || sym == 3.) m.y = abs(m.y);
   // strokes, front to back: the last stroke's last stamp is on top
   float pth = floor(u_path + .5), cu = floor(u_curl + .5);
-  bool burst = pth > 5.5;
+  bool burst = pth > 5.5 && pth < 6.5;
   float NS = floor(u_strokes + .5), S = floor(u_stamps + .5), br = floor(u_brush + .5), sqB = br < .5 || (br > 2.5 && br < 4.5) ? 1. : 0.;
   float eyeR = u_eye > .001 ? u_eye : 0.;
   bool type = br > 6.5;

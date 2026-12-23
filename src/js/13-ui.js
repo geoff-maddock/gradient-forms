@@ -314,6 +314,7 @@ function buildPanel(){
   buildBankSection();
   buildMotionSection();
   if(textShown(S)) buildTextSection();
+  if(sc.drawn) buildDrawnSection(); else syncDrawPad();
   if(sc.image) buildImageSection();
   const s1 = section('Form & motion', true);
   if(sc.lenses) buildLensList(s1);   // Gradient lens: add, remove and reorder its lenses
@@ -601,7 +602,7 @@ function buildBankSection(){
   sec.querySelector('#pFav').onclick = ()=>{ const e = L[cur]; if(!e) return; toggleFav(favList(), S.scene, e.name); saveSettings(); buildPresetList(); buildPanel(); };
   sec.querySelector('#toTrans').onclick = ()=>{ setTab('live'); const t = panel.querySelector('details[data-title="Transitions"]'); if(t){ t.open = true; t.scrollIntoView({block: 'start'}); } };
   const msg = t=>{ sec.querySelector('#pMsg').textContent = t; };
-  const snapshot = name=>({name, p:clone(S.p), g:clone(S.g), pal:clone(S.pal), bg:clone(S.bg), txt:S.text ? clone(S.text) : undefined});
+  const snapshot = name=>({name, p:clone(S.p), g:clone(S.g), pal:clone(S.pal), bg:clone(S.bg), txt:S.text ? clone(S.text) : undefined, drawn:S.drawn ? clone(S.drawn) : undefined});
   sec.querySelector('#pSave').onclick = ()=>{
     cancelMorph();
     const inp = sec.querySelector('#pName');
@@ -841,6 +842,7 @@ function buildPresetList(){
 function applyState(next){
   next.aspect = S ? S.aspect : next.aspect; next.res = S ? S.res : next.res;
   if(S && S.scene === next.scene && SCENES[next.scene].image && !next.img) next.img = S.img || '';   // another preset keeps the picture
+  if(S && S.scene === next.scene && S.drawn && !next.drawn) next.drawn = S.drawn;   // and your drawing
   if(!next.mo){
     if(S && S.mo && S.scene === next.scene) next.mo = S.mo;
     else { next.mo = motionFromSet(next.scene, 0, !!(S && S.mo && S.mo.on)); moFade = null; }

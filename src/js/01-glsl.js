@@ -1,6 +1,7 @@
 /* ============================================================================
    GLSL
    ========================================================================== */
+const DRAWN_N = 48;   // points the Gradient brush gets for each stroke drawn on the canvas (09h1-drawn-paths.js)
 const PRELUDE = `#version 300 es
 precision highp float;
 precision highp int;
