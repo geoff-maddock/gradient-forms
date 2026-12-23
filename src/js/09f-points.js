@@ -93,9 +93,9 @@ const PTS_FB = [];
 let ptsVAO = null;   // an empty vertex array: a point is its vertex's number
 // draw a state's points into the points buffer; returns its texture (call before the scene's program is bound)
 function pointsPass(Pp, st, sc, setUniforms){
-  const keep = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = viewW(), h = viewH();
-  ensureFBSet(PTS_FB, 1, w, h);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, PTS_FB[0].fb); gl.viewport(0, 0, w, h);
+  const keep = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = drawW(), h = drawH(), set = DETAIL ? DETAIL.points : PTS_FB;
+  ensureFBSet(set, 1, w, h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, set[0].fb); gl.viewport(0, 0, w, h);
   gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.useProgram(Pp.pr);
   setUniforms(Pp.loc);
@@ -109,7 +109,7 @@ function pointsPass(Pp, st, sc, setUniforms){
   gl.disable(gl.BLEND); bindQuad();
   if(d){ gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, keep);
-  return PTS_FB[0].tex;
+  return set[0].tex;
 }
 
 /* Strange attractors: each one's path is integrated once on the CPU (RK4, after a run-in), scaled to fit

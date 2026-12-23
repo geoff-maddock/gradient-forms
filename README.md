@@ -52,6 +52,10 @@ Choose **Compose → Layers → Layer modulation**. Pick opacity, scale, X or Y 
 
 Try a four-cycle oscillator on Scale and an inverted four-cycle oscillator on Opacity. Pointer X and Y respond to movement over the canvas. Bass, Mid, Treble, Level and Onset use the active audio input. Video and sequence exports use oscillators and optional baked audio bands. Unavailable inputs and pointer routes fall back to the base values during export.
 
+## Layer detail
+
+A layer scaled below the frame's size is drawn smaller too, which is faster. **Compose → Layers → Detail** sets this for the selected layer. **Auto** follows its size on screen, and draws in full for exports. **Full** always draws the whole size. **Half** and **Quarter** suit soft backgrounds: they are faster and slightly blurred, in exports as well, and can thicken fine lines. Effects always work at full size. On Auto, so do visualizers with lines or dots a set number of pixels wide.
+
 ## Layer studies
 
 Open **Glass harbour** and expand **Compose → Layers → Scene camera**. Pan, zoom and rotate around a focal point on the main loop. Select each layer to change its depth. The near shore moves faster than the sky, while **Fixed overlay** anchors the viewfinder. Effects process the result in place. Scale up the background if its edges appear. Use **Frame proofs** to check the crop.

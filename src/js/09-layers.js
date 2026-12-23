@@ -6,7 +6,7 @@
    ========================================================================== */
 const BLENDS = ['Normal','Add','Screen','Multiply','Overlay','Soft light','Difference','Exclusion','Lighten','Darken',
   'Stencil: show below through this','Knockout: cut this out of below','Colour dodge'];
-const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','turn','flipX','flipY','rate','off','on','palLink','palTurn','mask','mPos','mX','mSize','mW','mSoft','mInv','lock'];
+const LAYER_KEYS = ['blend','opacity','key','soft','kinv','scale','x','y','turn','flipX','flipY','rate','off','on','palLink','palTurn','mask','mPos','mX','mSize','mW','mSoft','mInv','lock','detail'];
 const LAYER_DEFS = [
   ['opacity','Opacity',0,1,.01,1],
   ['key','Key out darks',0,1,.005,0],
@@ -31,7 +31,7 @@ const LAYER_DEFS = [
 const MASK_DETAIL = ['mPos','mX','mSize','mW','mSoft','mInv'];
 // which mask settings matter for a mask kind (top/bottom: the edge; band: centre and height; oval: all but the width; panel: all)
 const maskUses = (m, id) => m > 0 && (id !== 'mX' || m >= 4) && (id !== 'mSize' || m >= 3) && (id !== 'mW' || m === 5);
-function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, turn:0, flipX:0, flipY:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false}, o || {}); }
+function newLayer(st, o){ return Object.assign({st, blend:2, opacity:1, key:.06, soft:.05, kinv:0, scale:1, x:0, y:0, turn:0, flipX:0, flipY:0, rate:1, off:0, on:true, palLink:0, palTurn:0, mask:0, mPos:0, mX:0, mSize:.6, mW:1, mSoft:.05, mInv:0, lock:false, detail:0}, o || {}); }
 const BOTTOM = {blend:0, key:0};
 function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== undefined) o[k] = l[k]; if(l.track) o.track=cleanTrack(l.track);
   if(l.repeater) o.repeater=cleanRepeater(l.repeater);
@@ -40,6 +40,7 @@ function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== und
   if(l.cameraFixed===true) o.cameraFixed=true;
   if(l.routes) o.routes=cleanRoutes(l.routes);
   if(o.turn!==undefined) o.turn=Number.isFinite(o.turn)?Math.max(-180,Math.min(180,o.turn)):0;
+  if(o.detail!==undefined && ![1,2,3].includes(o.detail)) o.detail=0;
   for(const k of ['flipX','flipY']) if(o[k]!==undefined) o[k]=o[k]===1?1:0;
   if(typeof l.label==='string' && l.label.trim()) o.label=l.label.trim().slice(0,48);
   for(const k of ['matteId','keyId','matte','displace']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
@@ -54,6 +55,8 @@ function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== und
   }
   return o;
 }
+// how large a layer's own picture is drawn (#299): name, and share of the frame's size (0: from its size on screen)
+const DETAIL_CHOICES = [['Auto (from its size on screen)', 0], ['Full', 1], ['Half', .5], ['Quarter', .25]];
 let LAYERS = [], ACTIVE = 0, CUR_SCENE = -1;
 const layered = ()=> LAYERS.length > 1;
 function masterLoop(){ return layered() ? +LAYERS[0].st.g.loop : +S.g.loop; }
@@ -878,6 +881,7 @@ function setLayers(list, active){
   list.forEach((l,i)=>{ if(l.keyId && list.findIndex(x=>x.keyId===l.keyId)<i) delete l.keyId; });   // a copy doesn't share the original's keyframes
   placeCamera(list,list.find(l=>l.camera)?.camera);
   LAYERS = list; ACTIVE = Math.max(0, Math.min(list.length - 1, active));
+  freeDetail();   // the smaller buffers of layers that went; those still needed come back with the next frame
   if(SOLO && !list.includes(SOLO)) SOLO = null;
   for(const l of LAYERS){ l.st.aspect = aspect; l.st.res = res; }
   S = LAYERS[ACTIVE].st;
@@ -1003,6 +1007,7 @@ uniform sampler2D uField;
 uniform vec2 uWarp;
 uniform int uWarpEdge;
 uniform float uFeather;
+uniform int uSmooth;   // the layer's picture is smaller than it shows: enlarge it with a cubic filter, as bilinear leaves a visible grid
 float coverage(vec2 uv){
   vec2 v=texture(uCoverage,uv).rg;
   return abs(uChannel)==1 ? v.r : v.g;
@@ -1019,6 +1024,15 @@ float matteAmount(vec2 uv){
     a/=16.;
   }
   return uChannel<0 ? 1.-a : a;
+}
+vec4 layerAt(vec2 uv){
+  if(uSmooth==0) return textureLod(uLayer,uv,0.);
+  // cubic B-spline from four bilinear reads
+  vec2 n=vec2(textureSize(uLayer,0)), x=uv*n-.5, f=fract(x), i=x-f, g=1.-f;
+  vec2 w0=g*g*g/6., w1=2./3.-f*f*(2.-f)*.5, w3=f*f*f/6., a=w0+w1, b=1.-a;
+  vec2 lo=(i-.5+w1/a)/n, hi=(i+1.5+w3/b)/n;
+  return a.y*(a.x*textureLod(uLayer,lo,0.)+b.x*textureLod(uLayer,vec2(hi.x,lo.y),0.))
+    +b.y*(a.x*textureLod(uLayer,vec2(lo.x,hi.y),0.)+b.x*textureLod(uLayer,hi,0.));
 }
 uniform vec4 uOrientation; // inverse local rotation and reflection, column major
 uniform vec2 uPivot;
@@ -1080,7 +1094,7 @@ void main(){
   vec2 ls = (local - uOff*.5)/uScale + .5;
   float inside = step(0., ls.x)*step(ls.x, 1.)*step(0., ls.y)*step(ls.y, 1.);
   vec4 lt;
-  if(uCount==0) lt=texture(uLayer,clamp(ls,0.,1.));
+  if(uCount==0) lt=layerAt(clamp(ls,0.,1.));
   else {
     vec2 p=(local-uPivot*.5)*uRes;
     vec4 sum=vec4(0.);
@@ -1092,7 +1106,7 @@ void main(){
       if(uMirror==1 && i%2==1) q.x=-q.x;
       vec2 uv=(q/uRes+(uPivot-uOff)*.5)/uScale+.5;
       if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) continue;
-      vec4 src=textureLod(uLayer,uv,0.);
+      vec4 src=layerAt(uv);
       if(uTr<.5) src.a=1.;
       if(uKey>0.){
         float light=dot(src.rgb,vec3(.299,.587,.114))/max(src.a,.0001);
@@ -1148,7 +1162,7 @@ void main(){
 let compProg = null;
 const layerFBs = [];
 function getCompositor(){
-  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uCoverage','uField','uWarp','uWarpEdge','uChannel','uCapture','uFeather','uRes','uOff','uCamera','uTrack','uOrientation','uPivot','uCopies','uCount','uMirror','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
+  return compProg || (compProg = quadProgram(COMP_FS, ['uBase','uLayer','uCoverage','uField','uWarp','uWarpEdge','uChannel','uCapture','uSmooth','uFeather','uRes','uOff','uCamera','uTrack','uOrientation','uPivot','uCopies','uCount','uMirror','uBlend','uFirst','uOpacity','uKey','uSoft','uKinv','uScale','uTr','uGrain','uTime','uAlpha','uMask','uMPos','uMX','uMSize','uMW','uMSoft','uMInv']));
 }
 function ensureLayerFBs(w, h){ ensureFBSet(layerFBs, 3, w, h); }
 /* Offscreen buffers for layers and the transparency matte are half-float (RGBA16F) where the GPU can
@@ -1235,7 +1249,64 @@ function layerBox(L, pivot, track, camera, ph, w, h){
   x0 = Math.max(0, Math.floor(x0) - 2); y0 = Math.max(0, Math.floor(y0) - 2); x1 = Math.min(w, Math.ceil(x1) + 2); y1 = Math.min(h, Math.ceil(y1) + 2);
   return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null;
 }
-function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, coverage, pivot=L, field=null, preview=false){
+/* Smaller buffers for smaller layers (#299). A layer that covers a quarter of the frame's pixels doesn't need all of
+   them drawn: its picture goes into a buffer about its size on screen, and is composited from there. The sizes are
+   fixed, so a scale that moves doesn't reallocate buffers every frame. */
+const DETAIL_SIZES = [1/4, 3/8, 1/2, 2/3, 5/6, 1];
+// Visualizers with lines, dots or streaks a set number of pixels wide: in a smaller picture those would show thicker or
+// brighter, so Auto draws them in full. `npm run test:render -- --full` finds any that belong here
+const DETAIL_FULL = new Set(['bands', 'beadCoils', 'cymatics', 'dripCurtain', 'fractal', 'glyphSynth', 'gradientGlass', 'gradLens', 'gridWreck', 'iridescent',
+  'lines', 'marbling', 'markerVortex', 'particles', 'pictureDust', 'portal', 'prism', 'retroGrid', 'signalOrchard', 'specimen', 'splinters', 'streakTunnel',
+  'textHalftone', 'textMarquee', 'textSynth', 'textTopo', 'texture']);
+const DETAIL_SETTLE = 30;   // frames a layer must fit a smaller buffer before it moves there; it moves to a larger one at once
+const DETAIL_KEEP = 300;    // stack draws a buffer may go unused before it is freed
+const detailFBs = new Map();   // size -> {layer, matte, points: buffer sets, w, h, used: the draw it last served}
+let LAYER_DETAIL = true;   // off: draw every layer at the frame's size (the render tests compare the two)
+let DETAIL = null;         // the entry being drawn into, or null at the frame's size
+let detailDraws = 0;
+// the size of the picture a scene is being drawn at
+const drawW = ()=> DETAIL ? DETAIL.w : viewW(), drawH = ()=> DETAIL ? DETAIL.h : viewH();
+function freeDetail(idle = 0){
+  for(const [size, D] of detailFBs) if(detailDraws - D.used >= idle){
+    for(const f of [...D.layer, ...D.matte, ...D.points]){ gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.tex); }
+    detailFBs.delete(size);
+  }
+}
+function detailBuffers(size, w, h){
+  let D = detailFBs.get(size);
+  if(!D) detailFBs.set(size, D = {layer: [], matte: [], points: []});
+  D.w = Math.max(1, Math.round(w*size)); D.h = Math.max(1, Math.round(h*size)); D.used = detailDraws;
+  ensureFBSet(D.layer, 1, D.w, D.h);
+  return D;
+}
+// how many frame pixels one pixel of a full-size layer covers, along an edge: its scale, copies, shared motion and camera together
+function layerReach(L, pivot, track, camera, ph, w, h){
+  const cam = cameraPose(camera, pivot, ph, w, h), t = track ? trackPose(track, ph) : [0, 0, 1, 0];
+  return Math.max(.05, +L.scale || 1)*(pivot.repeater ? pivot.repeater.size : 1)/(Math.hypot(cam[2], cam[3])*Math.hypot(t[2], t[3]));
+}
+// Auto: the smallest size that still has a pixel for every one shown. L keeps the size it is at, so one that hovers around a step stays put
+function autoDetail(L, reach){
+  const fit = DETAIL_SIZES.find(s => s >= reach - .001) || 1, at = L._detail;
+  if(!at || fit >= at.size){ L._detail = {size: fit, fits: 0}; return fit; }
+  if(++at.fits >= DETAIL_SETTLE) L._detail = {size: fit, fits: 0};
+  return L._detail.size;
+}
+// Effects and trails read or keep full-size pictures, and an Overview tile is small already. Exports and PNGs draw
+// Auto layers in full; so do displaced layers, whose map can stretch any part of them
+function detailSize(L, reach, displaced){
+  const sc = SCENES[L.st.scene], set = DETAIL_CHOICES[L.detail | 0][1];
+  if(!LAYER_DETAIL || VIEW || sc.kind === 'fx' || sc.feedback) return 1;
+  if(set) return set;
+  if(DETAIL_FULL.has(L.st.scene) || displaced || simExact || (recording && !recording.bench)) return 1;
+  // 3D forms have hard edges, which shrinking the picture smooths: leave a small one some pixels to shrink
+  return autoDetail(L, sc.kind === '3d' ? Math.max(reach, Math.min(reach*1.15, 2/3)) : reach);
+}
+// a box in the frame-size picture, in the smaller one: whole pixels, with two to spare for the filter
+function detailBox(box, D, w, h){
+  const kx = D.w/w, ky = D.h/h, x0 = Math.max(0, Math.floor(box[0]*kx) - 2), y0 = Math.max(0, Math.floor(box[1]*ky) - 2);
+  return [x0, y0, Math.min(D.w, Math.ceil((box[0] + box[2])*kx) + 2) - x0, Math.min(D.h, Math.ceil((box[1] + box[3])*ky) + 2) - y0];
+}
+function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, coverage, pivot=L, field=null, preview=false, own=layerFBs[0], smooth=false){   // own: the buffer holding the layer's picture
   const {pr, loc} = getCompositor(), w = viewW(), h = viewH();   // the whole frame, or an Overview tile's corner (VIEW)
   gl.useProgram(pr);
   gl.viewport(0, 0, w, h);
@@ -1250,7 +1321,8 @@ function compositeLayer(L, baseTex, first, grain, now, track, ph, capture, cover
   gl.uniform1i(loc.uCapture,capture?1:0);
   gl.uniform1i(loc.uChannel,coverage ? (L.matteLuma?2:1)*(L.matteInvert?-1:1) : 0);
   gl.uniform1f(loc.uFeather,coverage ? L.matteBlur || 0 : 0);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, layerFBs[0].tex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, own.tex);
+  gl.uniform1i(loc.uSmooth,smooth?1:0);
   gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, baseTex || layerFBs[0].tex);
   gl.uniform1i(loc.uLayer, 1); gl.uniform1i(loc.uBase, 2);
   gl.uniform2f(loc.uRes, w, h);
@@ -1389,6 +1461,7 @@ function drawStack(ph, now, over){
   }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
+  detailDraws++; freeDetail(DETAIL_KEEP);
   const preview=!over && previewDisplacement();
   const vis = preview ? [LAYERS[ACTIVE]] : (!over && soloLayers()) || LAYERS.filter(l => l.on);   // Solo previews one layer (never in exports)
   if(!vis.length && over){   // nothing to lay over: the picture under it shows as it is
@@ -1419,19 +1492,23 @@ function drawStack(ph, now, over){
       // no box for Trails (its next frame reads all of this one) or a displaced layer (it can be read from anywhere)
       const box = !LAYER_BOXES || fbk || field || preview ? undefined : unseen(P,L) ? null : layerBox(P.layer,P.pivot,P.owner.track,LAYERS[0]?.camera,ph,w,h);
       if(fbk) feedbackBegin(L, w, h, now);   // before the layer's buffer is bound: it may clear its own
-      gl.bindFramebuffer(gl.FRAMEBUFFER, layerFBs[0].fb);
-      gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      const reach = layerReach(P.layer,P.pivot,P.owner.track,LAYERS[0]?.camera,ph,w,h);
+      const size = preview || box === null ? 1 : detailSize(L, reach, !!field), D = size < 1 ? detailBuffers(size, w, h) : null;
+      const own = D ? D.layer[0] : layerFBs[0];
+      gl.bindFramebuffer(gl.FRAMEBUFFER, own.fb);
+      gl.viewport(0, 0, own.w, own.h); gl.clearColor(0, 0, 0, recording && recording.alpha ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT);
       const clock=keyedLayer(P.parent || L);
       const r = Math.max(1, Math.round(+clock.rate || 1)), lp = ((ph*r + (+clock.off || 0)) % 1 + 1) % 1;
       FX_SRC = base;   // effect layers read the stack so far (null under the bottom layer: black)
       LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
-      DRAW_BOX = box && box[2]*box[3] < w*h ? box : null;
+      DRAW_BOX = box && box[2]*box[3] < w*h ? (D ? detailBox(box, D, w, h) : box) : null;
+      DETAIL = D;
       try{ if(box !== null || keepsState(L)) withLinkedPal(L, ()=>drawScene(L.st, lp, now, P.parent?.st, wingDrift(L,LAYERS,ph))); }
-      finally { DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
+      finally { DETAIL = DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = capture ? capture[0] : k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
-      compositeLayer(P.layer, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, P.owner.track, ph, capture, coverage, P.pivot, field, !!preview);   // the picture under a lane has its grain already
+      compositeLayer(P.layer, base, k === 0 && !over, k === vis.length - 1 && !over ? stackGrain : 0, now, P.owner.track, ph, capture, coverage, P.pivot, field, !!preview, own, !!D && reach > size + .001);   // the picture under a lane has its grain already
       if(!capture) base = dst ? dst.tex : null;
     }
     // One capture suffices unless the target has two different input maps.
@@ -1691,6 +1768,12 @@ function buildLayersSection(){
     head.innerHTML = `<label for="lyBlend">Layer ${ACTIVE + 1} blend</label><select id="lyBlend">${BLENDS.map((b, i)=>`<option value="${i}"${i === (L.blend|0) ? ' selected' : ''}>${b}</option>`).join('')}</select>`;
     head.querySelector('select').onchange = e=>{ L.blend = +e.target.value; buildPanel(); saveHashSoon(); };
     box.appendChild(head);
+    if(!isFx(L.st.scene) && !SCENES[L.st.scene].feedback){
+      const row = document.createElement('div'); row.className = 'erow';
+      row.innerHTML = `<label for="lyDetail">Detail</label><select id="lyDetail" title="How large this layer is drawn before it is placed. Auto draws a small layer smaller, which is faster, and exports it in full. Half and Quarter also soften the layer, in exports too, and can thicken fine lines">${DETAIL_CHOICES.map(([name], i)=>`<option value="${i}"${i === (L.detail|0) ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
+      row.querySelector('select').onchange = e=>{ L.detail = +e.target.value; requestDraw(); saveHashSoon(); };
+      box.appendChild(row);
+    }
     buildMatteControls(box,L);
     buildDisplacement(box,L);
     for(const d of LAYER_DEFS){
