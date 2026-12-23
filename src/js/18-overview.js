@@ -13,7 +13,7 @@ function overviewEntries(){
     return sceneTileList().map(({i, group})=>({i, group, e: scn[i], label: scn[i].name, current: i === CUR_SCENE, pick: ()=>loadScene(i), key: sceneStillKey(i < L ? SCENE_DEFS[i] : USER_SCN[i - L])}));
   }
   if(ovMode === 'presets' && S){
-    const sc = S.scene, mo = S.mo && S.mo.on ? S.mo : null, str = S.text && S.text.str;
+    const sc = S.scene, mo = S.mo && S.mo.on ? S.mo : null, str = textShown(S) && S.text.str;
     return bankList(sc).map((e, i)=>{
       const key = `${sc}|${i}|${e.name}|${e.user ? 1 : 0}`;
       const st = ovStates[key] || (ovStates[key] = stateFromEntry(e, i));

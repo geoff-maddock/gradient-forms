@@ -2733,7 +2733,7 @@ section('gradBrush');
 {
   const sc = R.SCENES.gradBrush, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
   const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
-  ok(opts(P('brush')).join() === 'square gradient,ring disc,linear,checker,sunburst,zebra,soft tube' && opts(P('symmetry')).join() === 'off,left/right,top/bottom,both', 'seven brushes; mirror off, left/right, top/bottom or both');
+  ok(opts(P('brush')).join() === 'square gradient,ring disc,linear,checker,sunburst,zebra,soft tube,letters or picture' && opts(P('symmetry')).join() === 'off,left/right,top/bottom,both', 'eight brushes; mirror off, left/right, top/bottom or both');
   ok(opts(P('path')).join() === 'free curves,zigzag,star,coil,wave,knot,burst' && P('path')[5] === 0, 'paths: free curves (the default) or a zigzag, star, coil, wave, knot or burst');
   ok(opts(P('draw')).join() === 'painted,draw on and wipe' && opts(P('pattern')).join() === 'plain,dots,squares' && sc.bg === true && R.groupOf('gradBrush') === 'graphic', 'painted or drawn on and wiped; a plain, dotted or squared ground; listed under Graphic & glyph');
   for (const id of ['brush', 'path', 'shuffle', 'strokes', 'stamps', 'curl', 'drift', 'draw', 'drawCycles', 'symmetry', 'speed', 'checks', 'pattern', 'waveSpeed', 'flow']) {
@@ -2806,6 +2806,28 @@ section('brush erasers');
   ok(erasers.length === 2 && erasers.some(d => d.layers.length > 1 && d.layers[1].bg.mode === 2 && d.layers[1].p.eraseRing > 0), 'two starters show erasers, one cutting rings through to the layer below');
 }
 
+section('letter brush');
+{
+  const TS = vm.runInContext(fnSource('textShown') + 'textShown', vm.createContext({SCENES: R.SCENES}));
+  for (const id of ['gradBrush', 'gradBlend']) {
+    const sc = R.SCENES[id], st = brush => ({scene: id, text: {str: 'A'}, p: {brush}});
+    ok(sc.text === true && sc.section !== 'text' && R.groupOf(id) === 'graphic' && sc.textFor.join() === 'brush,7', `${id}: carries text for its letter brush, and stays under Graphic & glyph`);
+    ok(!TS(st(6)) && TS(st(7)) && TS(st(6), {brush: 7}), `${id}: its text shows only with the letter brush, by its own setting or by a moving one`);
+    ok(/textFor && !textShown\(l\.st\)/.test(fnSource('fontNeeds')), 'an export only waits for a font the brush shows');
+    ok(R.BANKS[id].every(e => (e.p.brush ?? 0) < 7), `${id}: no preset uses it`);
+  }
+  ok(TS({scene: 'textEcho', text: {str: 'A'}, p: {}}) && !TS({scene: 'flower', p: {}}), 'a text visualizer always shows its text; one without text never does');
+  ok(/textShown\(S\)/.test(fnSource('exWords') || script.slice(script.indexOf('const exWords'), script.indexOf('const exWords') + 200)) && /str = textShown\(S\) && S\.text\.str/.test(script), 'words the brush isn\'t showing are not passed on to Overview and Explore');
+  const g = R.SCENES.gradBrush.glsl;
+  ok(g.indexOf('if(d > r*lb + px) continue;') > 0 && g.indexOf('if(d > r*lb + px) continue;') < g.indexOf('d = r + r*gbLetterSD('), 'a stamp out of reach is skipped before the field is read');
+  // no corner of a letter's box is further out than GB_LETTER radii, whatever its shape
+  const far = Math.max(...[.05, .3, .575, .8, 1, 3, 40].flatMap(x => [.1, .5, .575, 1, 3].map(y => Math.hypot(x, y)/Math.max(x, .75*y, .01))));
+  ok(far <= +/GB_LETTER = ([\d.]+)/.exec(g)[1], `the circle round a stamp holds its corners (${far.toFixed(3)} radii)`);
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Brush studies');
+  const type = G.items.map(i => defs[i].layers[0]).filter(l => l.p && l.p.brush === 7);
+  ok(type.length === 2 && type.some(l => l.p.letters === 1) && type.some(l => l.p.letters === 0) && type.every(l => R.TEXT_FONTS === undefined || R.TEXT_FONTS.includes(l.txt.font)), 'two starters show it: one letter as a stamp, and a word spelled along the stroke');
+}
+
 section('gradient blends');
 {
   const sb = R.SCENES.gradBrush, sc = R.SCENES.gradBlend, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
@@ -2866,7 +2888,7 @@ section('gradient blends');
     'soft tube: the colour comes from the stroke position (ph), not the radius, shaded by a light from one side');
   ok(/vec2 nq = q\/r, ax = vec2\(-tg\.y, tg\.x\), nn = ax\*dot\(nq, ax\) \+ tg\*max\(dot\(nq, tg\)\*cap, 0\.\)\*cap;/.test(g) && /smoothstep\(\.55, 1\., length\(nn\)\)/.test(g),
     'the tube body is shaded across the stroke only (a cylinder), the end caps as spheres on their outer halves');
-  ok(/float cap = i == floor\(t1\*\(S - 1\.\) \+ 1e-4\) \? 1\. : i == ceil\(t0\*\(S - 1\.\) - 1e-4\) \? -1\. : 0\.;/.test(g) && /gbStamp\(q, r, length\(q\)\/r, sq, al, j, isEye \? 1\. : 0\., off, tg, cap\)/.test(g) && /vec2 tg = burst \? gbTurn\*vec2\(cos\(bu\.x\), sin\(bu\.x\)\) : br < 4\.5 \? vec2\(1\., 0\.\)/.test(g),
+  ok(/float cap = i == floor\(t1\*\(S - 1\.\) \+ 1e-4\) \? 1\. : i == ceil\(t0\*\(S - 1\.\) - 1e-4\) \? -1\. : 0\.;/.test(g) && /gbStamp\(q, r, letter \? clamp\(d\/r\*2\. - 1\., 0\., 1\.\) : length\(q\)\/r, sq, al, j, isEye \? 1\. : 0\., off, tg, cap\)/.test(g) && /if\(!letter\) tg = burst \? gbTurn\*vec2\(cos\(bu\.x\), sin\(bu\.x\)\) : br < 4\.5 \? vec2\(1\., 0\.\)/.test(g),
     'the caps are the first and last stamps drawn (also while drawing on), and the soft tube gets the stroke direction');
   // the shading, run as JavaScript: stamp centre c on a stroke with direction tg, pixel p
   const tube = (px, py, cx, cy, tx, ty, cap, la, r = .1) => {
@@ -4303,7 +4325,7 @@ section('image cut-out');
   ok(/if\(st\.img\) o\.i = st\.img;/.test(fnSource('compactLook')) && /if\(typeof o\.i === 'string'\) st\.img = o\.i;/.test(fnSource('expandLook')) && /return sanitizeState\(st\);/.test(fnSource('expandLook')), 'links carry the picture, and it\'s checked on the way in');
   ok(/if\(S && S\.scene === next\.scene && SCENES\[next\.scene\]\.image && !next\.img\) next\.img = S\.img \|\| '';/.test(fnSource('applyState')), 'choosing another cut-out preset keeps the picture');
   const uf = fnSource('useImageFile');
-  ok(/if\(sc\.image\)\{/.test(uf) && /imageFileToDataURL\(f, CUTOUT_MAX, 'image\/webp'\)/.test(uf) && /S\.img = data;/.test(uf) && /Images work on Image cut-out and the text visualizers/.test(uf), 'a chosen or dropped image goes to the cut-out (as WebP), or a text visualizer\'s logo as before');
+  ok(/if\(sc\.image\)\{/.test(uf) && /imageFileToDataURL\(f, CUTOUT_MAX, 'image\/webp'\)/.test(uf) && /S\.img = data;/.test(uf) && /Images work on Image cut-out, Gradient brush and the text visualizers/.test(uf), 'a chosen or dropped image goes to the cut-out (as WebP), or a text visualizer\'s logo as before');
   ok(/const CUTOUT_MAX = 640;/.test(script) && /cv\.toDataURL\('image\/webp', \.9\)/.test(fnSource('imageFileToDataURL')) && /k = Math\.min\(1, \(max \|\| 256\)\/Math\.max\(w, h\)\)/.test(fnSource('imageFileToDataURL')), 'pictures are capped at 640 px on the longest side (text logos stay at 256), never scaled up');
   const ib = fnSource('buildImageSection');
   ok(/accept="image\/\*"/.test(ib) && /S\.img = ''; buildPanel\(\); saveHash\(\);/.test(ib) && /if\(sc\.image\) buildImageSection\(\);/.test(script), 'the panel has an Image section: choose, change or remove the picture');

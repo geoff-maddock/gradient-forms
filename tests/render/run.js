@@ -214,6 +214,22 @@ const CHECKS = {
       set({erase: 1, eraseSize: .5}, true); const cut = RT.frame(.2); set({}, true); const whole = RT.frame(.2); let holes = 0, extra = 0;
       for(let i = 3; i < cut.length; i += 4){ if(whole[i] > 250 && cut[i] < 5) holes++; if(cut[i] > whole[i] + 1) extra++; }
       if(holes < 300 || extra) fail.push(`${holes} clear pixels cut, ${extra} added, on a transparent background`);
+    } else if(what === 'letters'){
+      const pic = (o, t) => { set({brush: 7, strokes: 1, stamps: 12, path: 4, curl: 1, ...o}); Object.assign(S.text, {font: 'Arial Black', ...t}); return RT.frame(.2); };
+      const panel = () => { buildPanel(); return !!document.getElementById('tStr'); };
+      const a = pic({}, {str: 'A'}), b = pic({}, {str: 'B'}); if(RT.spread(a) < 3 || RT.diff(a, b) < .5) fail.push('the letter does not show');
+      const word = pic({letters: 1}, {str: 'AB'}); if(RT.diff(word, a) < .3 || RT.diff(word, b) < .3) fail.push('one letter each does not alternate');
+      if(RT.diff(pic({face: 1}, {str: 'A'}), a) < .3) fail.push('letters do not turn along the stroke');
+      if(!panel()) fail.push('no Text section with the letter brush'); S.p.brush = 6; if(panel()) fail.push('a Text section without the letter brush');
+      const row = () => sliderReg.find(r => r.obj === S.p && r.id === 'brush').row.querySelector('select'), pick = v => { const s = row(); s.value = v; s.dispatchEvent(new Event('change')); };
+      pick(7); if(!document.getElementById('tStr') || document.activeElement !== row()) fail.push('choosing the letter brush does not bring the Text section, or loses the focus'); pick(6); if(document.getElementById('tStr')) fail.push('the Text section stays');
+      if(fontNeeds().needs.size) fail.push('an export waits for a font the brush does not use'); S.p.brush = 7; if(!fontNeeds().needs.has('Arial Black')) fail.push('an export does not wait for the letter brush\'s font');
+      // the words travel in a link; a picture dropped on the page becomes the stamp
+      pic({}, {str: 'Hi'}); const back = expandLook(JSON.parse(JSON.stringify(compactLook(S)))); if(back.text.str !== 'Hi' || back.p.brush !== 7) fail.push('a link loses the words');
+      set({strokes: 1, stamps: 6}); const cv = document.createElement('canvas'); cv.width = 60; cv.height = 40; cv.getContext('2d').fillRect(10, 5, 40, 30);
+      await useImageFile(new File([await new Promise(r => cv.toBlob(r))], 'logo.png', {type: 'image/png'})); if(S.p.brush !== 7 || !S.text.useImage) fail.push('a dropped picture is not the stamp');
+      RT.frame(.2); await new Promise(r => setTimeout(r, 300)); const logo = RT.frame(.2); if(RT.spread(logo) < 3) fail.push('the picture does not show');
+      RT.vis('gradBrush'); S.p.brush = 7; S.text.str = ' '; RT.size(200, 1); RT.frame(.2);   // blank text draws nothing, and no error
     }
     return {fail, shot: RT.shot()};
   },
@@ -605,7 +621,7 @@ async function plan(page){
   add('hidden', ['layers']);
   add('detailBuffers', ['layers']);
   add('detail', FULL ? all.sized : QUICK_DETAIL);
-  add('brush', ['erase']);
+  add('brush', ['erase', 'letters']);
   add('part', ['timeline', 'sequence']);
   add('keys', ['draw', 'panel']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);

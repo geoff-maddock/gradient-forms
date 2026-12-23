@@ -36,6 +36,8 @@ function oklabToRgb([L, A, B]){
 }
 let S = null;   // current state
 
+// whether a look shows its text: always on a text visualizer; on one with textFor: [parameter, value], only at that value
+function textShown(st, p = st.p){ const sc = SCENES[st.scene]; return !!sc.text && !!st.text && (!sc.textFor || Math.round(+p[sc.textFor[0]]) === sc.textFor[1]); }
 function defaultsFor(sceneId){ const o={}; for(const p of SCENES[sceneId].params) o[p[0]]=p[5]; return o; }
 function globalDefaults(){ const o={}; for(const p of GLOBAL) o[p[0]]=p[5]; return o; }
 /* user presets: per visualizer, kept in this browser */

@@ -108,7 +108,7 @@ function fontNeeds(plan){
   const looks = planLooks(plan), layers = looks ? looks.flatMap(c => c.look.layers) : layered() ? LAYERS : [{st: S}], needs = new Map();
   const add = (fam, str) => needs.set(fam, (needs.get(fam) || '') + str);
   for(const l of layers){
-    const t = l.st.text; if(!SCENES[l.st.scene]?.text || (l.on === false && !l.matteId) || (t && +t.useImage && t.image)) continue;
+    const t = l.st.text; if(!SCENES[l.st.scene]?.text || (SCENES[l.st.scene].textFor && !textShown(l.st)) || (l.on === false && !l.matteId) || (t && +t.useImage && t.image)) continue;
     add(textFont(t || TEXT_DEFAULT), String((t || TEXT_DEFAULT).str || ''));
   }
   const swap = new Set(needs.keys());   // the flyer's layouts choose their own fonts, so those can't be swapped

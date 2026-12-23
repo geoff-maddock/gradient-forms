@@ -4570,12 +4570,12 @@ vec3 image(vec2 p){
 }`
 },
 gradBrush: {
-  name:'Gradient brush', kind:'2d', group:'graphic', bg:true,
+  name:'Gradient brush', kind:'2d', group:'graphic', bg:true, text:true, textFor:['brush', 7],   // the letter brush stamps the Text panel's words or picture
   params: gbParams(false), groups: gbGroups(),
   glsl: gbGlsl()
 },
 gradBlend: {
-  name:'Gradient blends', kind:'2d', group:'graphic', bg:true,
+  name:'Gradient blends', kind:'2d', group:'graphic', bg:true, text:true, textFor:['brush', 7],
   params: gbParams(true), groups: gbGroups(),
   glsl: gbGlsl()
 },
@@ -7879,7 +7879,7 @@ vec3 image(vec2 p){
    soft tube brush and a set path (a thick matte tube coloured along its length), with its own presets. */
 function gbParams(blend){
   const ps = [
-    ['brush','Brush: square gradient · ring disc · linear · checker · sunburst · zebra · soft tube',0,6,1,1,I],
+    ['brush','Brush: square gradient · ring disc · linear · checker · sunburst · zebra · soft tube · letters or picture',0,7,1,1,I],
     ['path','Path: free curves · zigzag · star · coil · wave · knot · burst',0,6,1,0,I],
     ['shuffle','Compositions / loop (new strokes each)',1,8,1,1,I],
     ['strokes','Strokes',1,4,1,3,I], ['stamps','Stamps per stroke',4,160,1,48,I],
@@ -7899,6 +7899,7 @@ function gbParams(blend){
     ['wave','Wave intensity',0,1,.01,.4], ['waveSpeed','Wave cycles / loop',0,8,1,1,I], ['waveK','Wave length',.5,20,.1,6],
     ['erase','Eraser strokes: none · top stroke · every other · all but the first',0,3,1,0,I], ['eraseSize','Eraser size (share of the brush)',.1,2,.01,.6],
     ['eraseRing','Eraser hollow (0 solid, 1 thin ring)',0,1,.01,0], ['eraseGap','Erase with one stamp in every',1,32,1,1,I],
+    ['letters','Letters: whole text · one letter each',0,1,1,0,I], ['face','Letters face: upright · along the stroke',0,1,1,0,I],
     ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ];
   if(!blend) return ps;
@@ -7912,7 +7913,7 @@ function gbGroups(){
     drift:'Animation', draw:'Animation', drawCycles:'Animation', stagger:'Animation', symmetry:'Layout', rings:'Colour & shading', speed:'Animation',
     travel:'Colour & shading', rim:'Colour & shading', gloss:'Colour & shading', checks:'Shape', angle:'Shape', eye:'Details', eyeCol:'Details',
     pattern:'Details', patSize:'Details', dot:'Details', patMix:'Details', patCol:'Details', wave:'Details', waveSpeed:'Details', waveK:'Details',
-    erase:'Eraser', eraseSize:'Eraser', eraseRing:'Eraser', eraseGap:'Eraser'};
+    erase:'Eraser', eraseSize:'Eraser', eraseRing:'Eraser', eraseGap:'Eraser', letters:'Shape', face:'Shape'};
 }
 function gbGlsl(){
   return `
@@ -7937,6 +7938,9 @@ function gbGlsl(){
 // painting: a solid stamp cuts a hole and a hollow one a ring, down to the ground (or, on a transparent
 // background, to the layer below). Strokes above an eraser still paint over the cut. The first stroke is
 // never an eraser, since nothing lies under it.
+// Letters (or a picture's shape) come from the text visualizers' distance field: the whole text as one stamp, or
+// one letter per stamp in turn, so a stroke spells the words out. The gradient follows the outline inward. A stamp
+// is only looked up in the field where the pixel is inside the circle round it.
 // Seamless: gradient flow, path drift, draw-on cycles, waves and colour flow are whole cycles per loop;
 // draw on and wipe runs from an empty stroke back to an empty one.
 vec3 gbBurst(float s, float cu, float j){                // burst at s: the spoke's angle, how far out (0 to 1), its length
@@ -7989,6 +7993,20 @@ vec2 gbPath(float t){
   if(gbPth > .5) return gbC + u_wander*gbTurn*gbShape(gbPth, t*u_len, gbCu, gbJ);   // a set shape, swaying
   return gbC + u_wander*sin(gbF*(TAU*t*u_len) + gbH);
 }
+// letter stamps: which part of the field stamp i shows (its middle and half size, in em) and how big an em is, per unit of radius
+void gbLetter(float i, out vec2 mid, out vec2 hs, out float em){
+  mid = vec2(0.); hs = uTextInk*.5;
+  if(u_letters > .5 && uCharCount > .5){ vec4 c = uChars[int(mod(i, min(uCharCount, float(uChars.length()))))]; mid = c.xy; hs = c.zw*.5; }
+  em = 1./max(max(hs.x, .75*hs.y), .01);                  // capitals are about three quarters of a line high: they fill the brush size
+}
+const float GB_LETTER = 1.667;                             // so no corner of a stamp is further out than this many radii
+// distance from a letter stamp's edge (negative inside), in units of its radius
+float gbLetterSD(vec2 q, vec2 mid, vec2 hs, float em){
+  vec2 e = q/em;
+  if(u_letters < .5) return textSD(e)*em;
+  vec2 b = abs(e) - hs;                                    // one letter: its own box keeps the neighbours out
+  return max(textSD(e + mid + uTextOff), max(b.x, b.y))*em;
+}
 vec3 gbStamp(vec2 q, float r, float k, float sq, float i, float j, float eye, float off, vec2 tg, float cap){
   float br = floor(u_brush + .5), ph = uPhase*floor(u_speed + .5) - i*u_travel/max(floor(u_stamps + .5), 1.) - j*u_strokeShift;
   vec3 col;
@@ -8020,7 +8038,7 @@ vec3 gbStamp(vec2 q, float r, float k, float sq, float i, float j, float eye, fl
   } else if(br > 1.5){                                     // linear
     float l = dot(q/r, vec2(cos(u_angle), sin(u_angle)))*.5 + .5;
     col = pal(off + l*u_rings - ph);
-  } else col = pal(off + k*u_rings - ph);                  // square tile or ring disc: a circular gradient
+  } else col = pal(off + k*u_rings - ph);                  // square tile or ring disc: a circular gradient; a letter: k runs inward from its outline
   col *= 1. - u_rim*smoothstep(.72, 1., sq > .5 ? max(abs(q.x), abs(q.y))/r : k);
   col += u_gloss*exp(-dot(q/r - vec2(-.35, .35), q/r - vec2(-.35, .35))*7.);
   return col;
@@ -8048,6 +8066,9 @@ vec3 image(vec2 p){
   bool burst = pth > 5.5;
   float NS = floor(u_strokes + .5), S = floor(u_stamps + .5), br = floor(u_brush + .5), sqB = br < .5 || (br > 2.5 && br < 4.5) ? 1. : 0.;
   float eyeR = u_eye > .001 ? u_eye : 0.;
+  bool type = br > 6.5;
+  float lb = 1.;                                           // how far a stamp reaches, in radii
+  if(type){ lb = GB_LETTER; if(u_letters < .5) lb += length(uTextOff)/max(max(uTextInk.x, .75*uTextInk.y)*.5, .01); }
   float er = floor(u_erase + .5), gap = floor(u_eraseGap + .5);
   vec3 acc = vec3(0.);
   float a = 0., cut = 0.;                                  // covered so far, and the part of that an eraser took: the ground shows there
@@ -8063,7 +8084,7 @@ vec3 image(vec2 p){
     gbStroke(j, sym);
     // the stamps in stretches of 8, last first: a pixel out of reach of a whole stretch skips it (its stamps would draw
     // nothing here). A burst jumps from spoke to spoke, so there only the frame of the whole burst can rule stamps out
-    float dt = 1./max(S - 1., 1.), reach = u_size*(rub ? u_eraseSize : max(1., eyeR)) + px*2.;
+    float dt = 1./max(S - 1., 1.), reach = u_size*(rub ? u_eraseSize*lb : max(lb, eyeR)) + px*2.;
     for(int c = 19; c >= 0; c--){
       int lo = c*8, hi = min(lo + 7, int(S) - 1);
       if(hi < lo) continue;
@@ -8080,17 +8101,25 @@ vec3 image(vec2 p){
         float r = u_size*(1. - u_taper*pow(abs(2.*tt - 1.), 2.))*(rub ? u_eraseSize : isEye ? u_eye : 1.);
         vec2 q = m - gbPath(t);
         float sq = isEye ? 0. : sqB, d = sq > .5 ? max(abs(q.x), abs(q.y)) : length(q);
+        bool letter = type && !isEye;
+        vec2 tg = vec2(1., 0.);
+        if(letter){
+          if(d > r*lb + px) continue;                        // out of its reach: no need to read the field
+          if(u_face > .5){ tg = burst ? gbTurn*vec2(cos(bu.x), sin(bu.x)) : normalize(gbPath(min(t + .01, 1.)) - gbPath(max(t - .01, 0.)) + 1e-5); q = vec2(dot(q, tg), dot(q, vec2(-tg.y, tg.x))); }
+          vec2 mid, hs; float em; gbLetter(i, mid, hs, em);
+          d = r + r*gbLetterSD(q/r, mid, hs, em);            // as for a disc: r at the edge, less inside
+        }
         float cv = 1. - smoothstep(r - px, r + px, d);
         if(cv <= 0.) continue;
         if(rub){
-          if(u_eraseRing > .001) cv *= smoothstep(-px, px, d - r*u_eraseRing*.95);   // hollow: the middle stays
+          if(u_eraseRing > .001) cv *= smoothstep(-px, px, d - r*(letter ? .7 + .28*u_eraseRing : u_eraseRing*.95));   // hollow: the middle stays
           float w = (1. - a)*cv;
           cut += w; a += w;
           if(a > .995) break;
           continue;
         }
         float w = (1. - a)*cv;
-        vec2 tg = burst ? gbTurn*vec2(cos(bu.x), sin(bu.x)) : br < 4.5 ? vec2(1., 0.)   // the stroke's direction, for zebra, the soft tube and a burst's colour
+        if(!letter) tg = burst ? gbTurn*vec2(cos(bu.x), sin(bu.x)) : br < 4.5 ? vec2(1., 0.)   // the stroke's direction, for zebra, the soft tube and a burst's colour
           : normalize(gbPath(min(t + .01, 1.)) - gbPath(max(t - .01, 0.)) + 1e-5);
         float cap = i == floor(t1*(S - 1.) + 1e-4) ? 1. : i == ceil(t0*(S - 1.) - 1e-4) ? -1. : 0.;   // the last and first stamps drawn: a tube's round ends
         if(burst && cap == 0.){                              // a burst: every spoke has its own ends
@@ -8099,7 +8128,7 @@ vec3 image(vec2 p){
         // a burst colours each spoke from base to tip by the pixel's own distance out (a spoke has few stamps, so
         // stepping the colour per stamp would band)
         float al = burst ? clamp(bu.y + dot(q, tg)/max(bu.z*u_wander, 1e-3), 0., 1.)*S : i;
-        acc += w*gbStamp(q, r, length(q)/r, sq, al, j, isEye ? 1. : 0., off, tg, cap);
+        acc += w*gbStamp(q, r, letter ? clamp(d/r*2. - 1., 0., 1.) : length(q)/r, sq, al, j, isEye ? 1. : 0., off, tg, cap);
         a += w;
         if(a > .995) break;
       }
