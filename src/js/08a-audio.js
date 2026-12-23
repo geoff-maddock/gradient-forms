@@ -106,7 +106,7 @@ function audioStep(now){
   AUDIO.onset *= Math.exp(-dt*7);
   if(flux > .12 && now - AUDIO.lastHit > 120){ AUDIO.onset = 1; AUDIO.lastHit = now; AUDIO.hits++; }
 }
-// value of an "Audio: …" wave; silence while exporting, so exported loops stay seamless
+// value of an "Audio: …" wave. An export uses the motion baked from the file, or silence, so its loop stays seamless
 function audioWave(kind){
   if(recording?.bands) return recording.bands[kind] || 0;
   if(!AUDIO.analyser || recording) return 0;
