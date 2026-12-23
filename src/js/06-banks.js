@@ -346,6 +346,10 @@ const VARIANTS = {
     {n:'Triangle quilt', p:{style:2,scale:.18,lineW:.05,fill:1,fillPos:.5,colSpan:1,flow:0,glow:0}, pal:'retro', bg:'ink'},
     {n:'Multi-scale', p:{style:3,scale:.4,depth:3,subdiv:.5,lineW:.17,fill:1,fillPos:.5,colSpan:0,glow:0}, pal:['#111111','#f4f1ea'], bg:'white'},
     {n:'Beat flips', p:{style:0,scale:.1,lineW:.08,onBeat:1,beats:16,flips:4,flipDur:.2,colSpan:1,flow:2,glow:.6}, pal:'neon', bg:'clear'},
+    {n:'Winged ink', p:{style:4,scale:.5,depth:3,subdiv:.55,flips:2,flipDur:.4,fill:1,fillPos:.5,glow:0}, pal:['#111111','#f4f1ea'], bg:'white'},
+    {n:'Winged drift', p:{style:4,scale:.36,depth:2,subdiv:.5,angle:.785,drift:4,flips:4,flipDur:.5,fill:1,fillPos:.5,glow:0}, pal:['#f2c14e','#12355b'], bg:'ink'},
+    {n:'Winged strata', p:{style:4,scale:.62,depth:3,subdiv:.65,flips:4,flipDur:.35,onBeat:1,beats:16,fill:1,fillPos:.8,tint:.2,glow:0}, pal:['#ff5d5d','#ffb347','#3ec1a7','#5b7cfa','#14122b'], g:{stopSoft:0}, bg:'ink'},
+    {n:'Winged neon', p:{style:4,scale:.44,depth:3,subdiv:.5,flips:2,flipDur:.6,fill:0,glow:1.2}, pal:['#00f5d4','#9b5de5'], bg:'black'},
   ],
   maw:[
     {n:'Full eversion', p:{evert:1,cupRest:.6,tongue:1.1,swallow:.4,headTilt:.6,innerSize:1}},

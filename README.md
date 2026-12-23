@@ -209,7 +209,11 @@ The rooms follow the techniques in [darren.computer](https://www.instagram.com/d
 
 In **Perform → Stage**, set **Switch** to **Manual** to audition a slot privately. Pick the destination transition and duration beside the slot. Click a slot, use a number key in Stage mode or trigger a learned MIDI pad. **Take now** fires immediately and **Cancel** clears the cue. Right-click either button to map it to MIDI.
 
-For **Next beat** or **Next bar**, set BPM and press **Downbeat now** on beat one. This is a free-running four-beat clock. It does not analyse sound. A cue whose shaders are still loading waits for the next boundary. **Next loop** follows the visual loop while playing and fires immediately when paused. **Immediate** keeps the original behaviour.
+For **Next beat** or **Next bar**, set the tempo and press **Downbeat now** (⇧P) on beat one. Type the BPM, or press **Tap** (P) along with the music, three times or more. A pause of two seconds starts the count again. Tap and Downbeat can be mapped to MIDI pads. This is a free-running four-beat clock. It does not analyse sound. A cue whose shaders are still loading waits for the next boundary. **Next loop** follows the visual loop while playing and fires immediately when paused. **Immediate** keeps the original behaviour.
+
+To follow DJ software or a drum machine, press **Connect MIDI** in the Live section and choose the device under **Clock from**. Its Start message sets beat one. If you connect part-way through a song, press **Downbeat now** once. If the clock stops or the device is unplugged, the last tempo carries on. The Tempo status says where the tempo comes from and whether the clock is still arriving.
+
+Only cues follow the tempo at first. Tick **Loop follows tempo** under **Tempo** to keep the main loop at the number of bars set there. The loop then speeds up or slows down by at most a tenth until its bars meet the beat, so the picture never jumps. It has no effect while a sequence or timeline plays. Strobe's flash cap still applies.
 
 Under **Record scene changes**, press **Record** before the first switch. Stop recording to replay the starting look and timed changes, or use **Save take** to keep a separate JSON file with scene snapshots, phases and transitions. **Load take** restores a take without replacing your slots. Firing a slot interrupts replay. Microphone audio and live control movements are excluded.
 

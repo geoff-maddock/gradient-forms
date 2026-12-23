@@ -1,12 +1,59 @@
 # Gradient Forms · Product and engineering review
 
-Reviewed 14 December 2026 against `faa387f`. Scope covers authoring, motion, live performance, rendering, flyers, export, persistence, build and tests. This branch contains recommendations only.
+Reviewed 14 December 2026 against `faa387f`. Scope covers authoring, motion, live performance, rendering, flyers, export, persistence, build and tests. The text below the status table is the review as written, so it describes problems that have since been fixed.
+
+## Status on 23 December 2026
+
+Checked against the code. **Launch** means the change was already in the public repository's first commit.
+
+| Finding | Status | Where |
+| --- | --- | --- |
+| **1 · Protect a render in progress** | | |
+| Resize, live controls and shader failures during export | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Warm-up in steps, with progress and cancel | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| **2 · Restore the whole GPU state** | Done. Only a simulated loss has been tried | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b), [#310](https://github.com/geoff-maddock/gradient-forms/issues/310) |
+| **3 · Make the export source explicit** | | |
+| Look, Sequence or Timeline as the source | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Export part of a timeline or sequence | Done | [#322](https://github.com/geoff-maddock/gradient-forms/pull/322) |
+| **4 · Protect a complete show** | | |
+| Project files, a warning when saving fails | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Saved gradients in project and library files | Done | [#319](https://github.com/geoff-maddock/gradient-forms/pull/319) |
+| **5 · Tell the truth about output** | | |
+| Audio motion baked from a file | Done | [#323](https://github.com/geoff-maddock/gradient-forms/pull/323) |
+| Soundtrack in MP4 and WebM | Built. The sound of an MP4 still needs a listen | [#323](https://github.com/geoff-maddock/gradient-forms/pull/323), [#303](https://github.com/geoff-maddock/gradient-forms/issues/303) |
+| Fonts that work offline, and a list of missing ones | Open | [#309](https://github.com/geoff-maddock/gradient-forms/issues/309) |
+| Grain left out of GIF and PNG, passes per frame, missing flyer images | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| **Editor** | | |
+| Canvas-first layout on narrow screens | Done. The picture, transport and one panel fit without scrolling the page at 390 and 768 px | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Search by mood, such as “quiet portrait” | Done with search words per visualizer. Newer visualizers have words for subject more than mood | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Filters for density, energy and negative space | Dropped. Search words do the job with less to maintain | |
+| Render cost in the lists | Marks and benchmark are built. They need results from a real graphics card | [#318](https://github.com/geoff-maddock/gradient-forms/pull/318), [#300](https://github.com/geoff-maddock/gradient-forms/issues/300) |
+| Hold to compare, seeded variations | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Keyframes for opacity, scale and palette phase | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Keyframes for almost any slider | Done | [#324](https://github.com/geoff-maddock/gradient-forms/pull/324) |
+| Seam warning for keyframes | Dropped. Keys sit on timeline clips, which play once, so their ends don't have to meet | |
+| Stage queue, private preview, beat and bar cues | Done | [#293](https://github.com/geoff-maddock/gradient-forms/pull/293) |
+| Tap tempo and MIDI clock | Done | [#307](https://github.com/geoff-maddock/gradient-forms/issues/307) |
+| Protected mode, fade to black, MIDI pickup | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Focus kept inside dialogs, reduced motion, flash reduction | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| **Controls to prototype** | | |
+| Proofs in four formats, with margin warnings | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b), [#269](https://github.com/geoff-maddock/gradient-forms/pull/269) |
+| One focal point for all formats, and per-format overrides | Open. The scene camera's Focal X and Y ([#290](https://github.com/geoff-maddock/gradient-forms/pull/290)) only set the centre of its moves | [#334](https://github.com/geoff-maddock/gradient-forms/issues/334) |
+| Stop positions and hard edges | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Finish pass: black point, highlights, dithering | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Loop length from bars and BPM | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| Five visual studies | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
+| **Tests** | | |
+| Browser tests: every shader compiles and draws, exports, input | Done | [#316](https://github.com/geoff-maddock/gradient-forms/pull/316), [#326](https://github.com/geoff-maddock/gradient-forms/pull/326), [#329](https://github.com/geoff-maddock/gradient-forms/pull/329) |
+| Safari, Firefox, phones, projector and controller | Open. See [the list](browser-checks.md) | [#310](https://github.com/geoff-maddock/gradient-forms/issues/310) |
+
+Work found after the review is tracked in [the roadmap](https://github.com/geoff-maddock/gradient-forms/issues/315).
 
 **Make a finished composition as easy to deliver as a single loop.** The most consequential gap is that you can arrange a multi-lane piece, play it and then open Export and lose sight of the very edit you meant to render. Fix the render path first. Then use that same path to preview a delivery frame, proof a flyer and render a timeline.
 
 ## What the evidence supports
 
-The build and all 34,310 Node checks passed. Evaluating the built data with the test harness produced 80 picker entries (22 forms, 39 patterns, 4 graphic, 6 layer tools, 9 text), 13 additional effect entries, 56 starter scenes and 12 flyer looks. The README still describes 35 visualizers and five looks. Generate these counts from the registry or drop the numbers. Document Sequence, Timeline and Stage with one example each.
+The build and all Node checks passed. The README's counts of visualizers and flyer looks were out of date. Generate these counts from the registry or drop the numbers. Document Sequence, Timeline and Stage with one example each.
 
 This is a source and test review. Local browser access was blocked. The interaction risks below follow from the code. No hardware frame rates, browser screenshots, encoded video comparisons, projector behavior or MIDI tests were obtained. Treat art direction and layout changes as prototypes to validate. Paths below are relative to src/js unless stated.
 
@@ -116,7 +163,7 @@ Steps 3 and 4 depend on the fixtures in 2. Start 6 and the visual studies indepe
 ## Verification and release
 
 - Keep npm test fast and dependency-free. Add pure tests for the resolver, storage errors, migrations, stop wrapping and sample times. tests/run.js extracts some functions by counting braces. Move new pure logic into directly testable modules using the existing src/lib pattern.
-- Add a separate optional browser suite against the built page. Compile all 93 entries in their correct roles, then render fixed-phase fixtures for a form, a pattern, text, alpha matte, flyer, simulation, feedback, multi-lane edit and sequence. Fail on shader errors, missing layers and unexpected blank output. Use tolerant visual comparisons across GPUs and raw pixel checks on a pinned runner.
+- Add a separate optional browser suite against the built page. Compile every entry in its correct role, then render fixed-phase fixtures for a form, a pattern, text, alpha matte, flyer, simulation, feedback, multi-lane edit and sequence. Fail on shader errors, missing layers and unexpected blank output. Use tolerant visual comparisons across GPUs and raw pixel checks on a pinned runner.
 - Review contact sheets at phases 0, ¼, ½ and ¾ plus two consecutive loops. Compare the wrap delta with neighboring frame deltas, excluding intended cuts. Inspect alpha over white and black. Decode exported files to check dimensions, frame count, duration and transition timing. Test the real-time fallback separately.
 - Record browser, GPU, device pixel ratio, output dimensions and effective adaptive scale. Measure cold first picture, first slot switch, median and p95 frame time, dropped frames and export seconds per frame. Start with a 1080p/30 rehearsal target of 33.3 ms per frame, then test 60 fps at 16.7 ms. These are targets, not measured performance. Run a 30-minute two-window set with switching, live audio and reconnects.
 - Release only after a clean offline launch, an old shared look, a library import, a project recovery, the golden edit and a cancelled render all work. Keep new color and motion behavior opt-in until legacy reference frames match.

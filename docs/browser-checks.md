@@ -18,6 +18,7 @@ Headless Chromium on Linux, with software WebGL2. `npm run test:render` and `npm
 | Image picker, drag and drop, WebP conversion | Size and transparency of the result |
 | Microphone, audio file | Chrome's fake microphone; a generated tone |
 | MIDI learn, pickup, unplug, reconnect | A stand-in for the browser's MIDI, no controller |
+| MIDI clock: lock on, start, drop out | Generated messages with timing jitter, no device |
 | Output window: open, close, reopen | A second window in headless mode, no projector |
 | Lost graphics context | Simulated |
 | Scene changes with audio, one minute | Memory, textures and time per frame stayed level |
@@ -34,6 +35,7 @@ Write the browser, version and device beside each line.
 - [ ] Pinch and drag in mouse mode on a phone and a tablet
 - [ ] A real microphone
 - [ ] A real MIDI controller: learn, pickup, unplug and reconnect
+- [ ] MIDI clock from DJ software or a drum machine: tempo, start, stop, and unplugging it mid-set
 - [ ] The output window full screen on a projector: close it and open it again
 - [ ] Thirty minutes of scene changes with audio on a real graphics card (`node tests/render/input.js --soak=1800` does it on the software renderer)
 - [ ] Sleep and wake, or a graphics driver reset
