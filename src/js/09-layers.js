@@ -708,7 +708,7 @@ const STARTER_GROUPS = [
   ['Mech yard', ['Dust convoy', 'Red sun duel', 'Turnaround sheet', 'Kit box art', 'Squad cards', 'Neon patrol']],
   ['Guardians', ['Lamp warden', 'Mirror temple', 'Signal loss', 'Idol poster', 'Three wardens', 'Changing of the guard', 'Inner sanctum']],
   ['Wreckage', ['Glitch totem', 'Shard gate', 'Liquid on wire', 'Dragged portrait', 'Wreck sheet', 'Square burst']],
-  ['Brush studies', ['Rubbed out', 'Punched rings']],
+  ['Brush studies', ['Rubbed out', 'Punched rings', 'Letter ribbon', 'Rolling word']],
   ['Type', ['Neon over vortex', 'Type window', 'Synth sphere', 'Rave stack', 'Glitch fringe']],
   ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
     'Comet over vortex', 'Glass vortex', 'Blob tunnel', 'Fractal wormhole', 'Droste bloom', 'Hyperbolic portal', 'Strobe vortex']],

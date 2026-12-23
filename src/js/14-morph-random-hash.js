@@ -66,7 +66,7 @@ function randomPalette(st = S, rng = Math.random){
 // A layer whose colours follow layer 1 (palette link) gets no palette of its own: it changes when layer 1 does.
 function randomGroups(st, L){
   const keep = SETTINGS.keep, linked = !!L && LAYERS.length > 1 && LAYERS[0] !== L && !!linkSpec(L);
-  return {form: !keep.form, colour: !keep.colour && !linked, motion: !keep.motion && motionList(st.scene).length > 1, text: !keep.text && !!SCENES[st.scene].text};
+  return {form: !keep.form, colour: !keep.colour && !linked, motion: !keep.motion && motionList(st.scene).length > 1, text: !keep.text && textShown(st)};
 }
 function anyGroup(d){ return d.form || d.colour || d.motion || d.text; }
 // Randomise one state in place: form (parameters and seed), colour (palette), motion (a different motion set,

@@ -288,7 +288,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uJitter) gl.uniform2f(loc.uJitter, JITTER[0], JITTER[1]);
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
   f('uSingleTr', single ? 1 : 0); f('uOpaqueOut', single === 2 ? 1 : 0);
-  if(sc.text) bindText(st, loc);
+  if(sc.text){ if(!sc.textFor || textShown(st, ep)) bindText(st, loc); else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); } }
   if(sc.image) bindCutout(st, loc);
   if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', (recording ? recording.spec : audioActive()) ? 1 : 0); }   // Spectrum: live audio, an export's baked file, or its own loop
   if(sc.kind === 'fx') i1('uSrc', 4);

@@ -38,7 +38,7 @@ const exForms = () => PICK_ORDER().filter(id => exOk(id) && groupOf(id) !== 'tex
 const exTexts = () => PICK_ORDER().filter(id => exOk(id) && groupOf(id) === 'text');
 const exFxList = () => VIS_ORDER.filter(id => isFx(id) && exOk(id));
 const exKey = l => l.st.scene + '|' + (l.st.bank|0);
-const exWords = () => typeof S !== 'undefined' && S && S.text && S.text.str ? S.text.str : '';
+const exWords = () => typeof S !== 'undefined' && S && textShown(S) && S.text.str ? S.text.str : '';
 // a fresh layer from a visualizer's preset (motion off), with the layer settings given
 function exLayer(scene, preset, props){
   const L = bankList(scene), i = Math.max(0, Math.min(L.length - 1, preset|0));

@@ -278,7 +278,7 @@ function buildPanel(){
   head.querySelector('#rnd').onclick = randomise;
   // the Randomise pop-up: what Randomise keeps (toggles remembered across visits), how far it moves the form, a random palette
   const keepRow = document.createElement('div'); keepRow.className = 'keepRow';
-  const groups = [['form','Form'], ['colour','Colour'], ['motion','Motion']].concat(sc.text ? [['text','Text']] : []);
+  const groups = [['form','Form'], ['colour','Colour'], ['motion','Motion']].concat(textShown(S) ? [['text','Text']] : []);
   keepRow.innerHTML = `<span class="hint">Randomise keeps</span><div class="seg">${groups.map(([k, t])=>`<button data-k="${k}" class="${SETTINGS.keep[k] ? 'on' : ''}" aria-pressed="${SETTINGS.keep[k] ? 'true' : 'false'}" title="${SETTINGS.keep[k] ? 'Kept: Randomise leaves' : 'Randomise changes'} the ${t.toLowerCase()}">${SETTINGS.keep[k] ? '🔒 ' : ''}${t}</button>`).join('')}</div>`;
   keepRow.querySelectorAll('button').forEach(b=>b.onclick = ()=>{ SETTINGS.keep[b.dataset.k] = !SETTINGS.keep[b.dataset.k]; saveSettings(); buildPanel(); });
   keepRow.appendChild(sliderRow(['variation','Variation',0,1,.01,.5], SETTINGS, saveSettings));
@@ -313,7 +313,7 @@ function buildPanel(){
   buildStageSection();
   buildBankSection();
   buildMotionSection();
-  if(sc.text) buildTextSection();
+  if(textShown(S)) buildTextSection();
   if(sc.image) buildImageSection();
   const s1 = section('Form & motion', true);
   if(sc.lenses) buildLensList(s1);   // Gradient lens: add, remove and reorder its lenses
@@ -391,7 +391,7 @@ function buildPanel(){
     if(sc.bg) bgSection();
   }
   function bgSection(){
-    const s4 = section('Background', !!sc.text || S.bg.mode===2);
+    const s4 = section('Background', textShown(S) || S.bg.mode===2);
     // ink-on-paper scenes (bgPaper) paint their own paper from the palette: the choice is paper or none
     const paperOnly = !!sc.bgPaper, on = m => paperOnly ? (m === 2) === (S.bg.mode === 2) : m === S.bg.mode;
     s4.innerHTML = paperOnly
@@ -527,6 +527,14 @@ function groupParams(sceneId, p){
   for(const d of sc.params){ if(n < Infinity && d[0] === 'lenses') continue; (by[paramGroup(sceneId, d)] = by[paramGroup(sceneId, d)] || []).push(d); }
   return PARAM_GROUPS.filter(g => by[g] && !(/^Lens \d+$/.test(g) && +g.slice(5) > n)).map(g => [g, by[g]]);
 }
+// the setting that brings the Text section in or out (textFor): rebuild the panel when it does, and keep the keyboard on it
+function textForChanged(id){
+  const was = textShown(S);
+  return ()=>{
+    if(textShown(S) !== was){ buildPanel(); const r = sliderReg.find(r => r.obj === S.p && r.id === id)?.row; r?.querySelector('select, button.on')?.focus({preventScroll: true}); }
+    saveHashSoon();
+  };
+}
 function buildGroupedParams(sec, sceneId){
   const filter = document.createElement('input');
   filter.type = 'search'; filter.className = 'pfilter'; filter.placeholder = 'Filter sliders…'; filter.setAttribute('aria-label', 'Filter sliders');
@@ -537,7 +545,7 @@ function buildGroupedParams(sec, sceneId){
     d.className = 'sub'; d.dataset.title = key; d.open = key in mem ? mem[key] : true;
     d.innerHTML = `<summary><span>${g}${/^Lens \d+$/.test(g) ? ' · ' + esc(lensLabel(S.p, +g.slice(5) - 1)) : ''} <small>${defs.length}</small></span></summary>`;
     d.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>{ if(filter.value) return; (SETTINGS.sections || (SETTINGS.sections = {}))[key] = d.open; saveSettings(); syncCollapseBtn(); }, 0));
-    for(const p of defs) d.appendChild(sliderRow(p, S.p, saveHashSoon));
+    for(const p of defs) d.appendChild(sliderRow(p, S.p, SCENES[sceneId].textFor?.[0] === p[0] ? textForChanged(p[0]) : saveHashSoon));
     sec.appendChild(d); subs.push(d);
   }
   filter.oninput = ()=>{
@@ -649,7 +657,7 @@ function buildTextSection(){
   function refreshType(){
     showTypeSample(sec,fs.value,ta.value);
     if(together.checked) return;
-    peers = LAYERS.filter(l=>l.st!==S && !l.lock && l.st.text && !+l.st.text.useImage && l.st.text.str===S.text.str);
+    peers = LAYERS.filter(l=>l.st!==S && !l.lock && textShown(l.st) && !+l.st.text.useImage && l.st.text.str===S.text.str);
     batch.hidden = !peers.length;
     sec.querySelector('#tTargets').textContent = 'Also change words and font on '+
       peers.map(l=>(LAYERS.indexOf(l)+1)+'. '+layerLabel(l)+(l.on?'':' (hidden)')).join(', ');
@@ -704,8 +712,8 @@ async function useImageFile(f){
     catch(e){ const m = document.getElementById('iMsg'); if(m) m.textContent = 'Couldn\u2019t use that file (' + e.message + ').'; }
     return;
   }
-  if(!sc.text){ showLibraryMsg('Images work on Image cut-out and the text visualizers: pick one (e.g. Image cut-out) and drop the image again.'); return; }
-  try{ const data = await imageFileToDataURL(f); cancelMorph(); Object.assign(S.text, {useImage: 1, image: data}); buildPanel(); saveHash(); }
+  if(!sc.text){ showLibraryMsg('Images work on Image cut-out, Gradient brush and the text visualizers: pick one (e.g. Image cut-out) and drop the image again.'); return; }
+  try{ const data = await imageFileToDataURL(f); cancelMorph(); Object.assign(S.text, {useImage: 1, image: data}); if(sc.textFor) S.p[sc.textFor[0]] = sc.textFor[1]; buildPanel(); saveHash(); }
   catch(e){ const m = document.getElementById('tImgMsg'); if(m) m.textContent = 'Couldn\u2019t use that file (' + e.message + ').'; }
 }
 function buildImageSection(){

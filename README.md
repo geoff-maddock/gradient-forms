@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 20 layer effects and 170 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 20 layer effects and 172 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -112,6 +112,8 @@ Guardian can also transform; the controls are under **Transform**:
 At 0 times round, use **Blend by hand into face B**, or key it in the timeline.
 
 In **Gradient brush** and **Gradient blends**, the **Eraser** controls turn some strokes into erasers that cut through the strokes below them. Pick the top stroke, every other stroke or all but the first, then set the eraser's size. **Eraser hollow** cuts rings instead of holes, and **Erase with one stamp in every** spaces them out along the stroke. On a transparent background the layer below shows through the cuts. Search **Brush studies** in Browse for examples.
+
+Set **Brush** to **letters or picture** to stamp words or a logo instead of a shape. A **Text** section appears for the words, the font or the picture, and the gradient runs inward from each outline. **Letters** stamps the whole text each time or one letter after another, which spells the word out along the stroke. **Letters face** keeps them upright or turns them along the path. Dropping an image on the page while a Gradient brush layer is selected switches to this brush.
 
 Search **Wreckage** in Browse for six glitch collages. They are built from three visualizers and an effect:
 
