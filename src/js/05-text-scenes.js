@@ -114,14 +114,14 @@ vec3 neonAt(vec2 q, float aa){
   return col;
 }
 vec3 image(vec2 uv){
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float s = uTextFit*u_tsize, aa = pxEm(u_tsize)*1.2;
-  col += neonAt(uv/s, aa);
+  col.rgb += neonAt(uv/s, aa);
   if(u_reflect > 0. && uv.y < u_floorY){
     vec2 r = vec2(uv.x + (vnoise3(vec3(uv*vec2(4., 40.), 1.)) - .5)*.01, 2.*u_floorY - uv.y);
-    col += neonAt(r/s, aa*5.)*u_reflect*exp(-(u_floorY - uv.y)*2.5)*.5;
+    col.rgb += neonAt(r/s, aa*5.)*u_reflect*exp(-(u_floorY - uv.y)*2.5)*.5;
   }
-  return col;
+  return bgDone(col);
 }`
 },
 textGlitch: {
@@ -141,7 +141,7 @@ float fillMask(float d, vec2 uv, float aa){
   return smoothstep(aa, -aa, d)*step(.42, fract(uv.y*u_stripeFreq*.5));
 }
 vec3 image(vec2 uv){
-  vec3 bg = background(gl_FragCoord.xy/uRes);
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float e = floor(uPhase*u_events), fe = fract(uPhase*u_events);
   float I = step(fe, u_eventLen)*step(.25, hash11(e*3.7 + 1.))*(.4 + .6*hash11(e*9.1));
   float tq = floor(uPhase*u_events*12.);
@@ -158,10 +158,10 @@ vec3 image(vec2 uv){
   float mb = fillMask(textSD((uv + vec2(shift + sp, 0.))/s), uv, aa);
   vec3 c = pal(u_colorShift + uPhase*uPalCycles);
   vec3 m = vec3(mr, mg, mb)*(1. - drop);
-  vec3 col = bg + c*m.g + vec3(1., .12, .25)*max(m.r - m.g, 0.)*.9 + vec3(.15, .45, 1.)*max(m.b - m.g, 0.)*.9;
-  col += c*exp(-max(textSD((uv + vec2(shift, 0.))/s), 0.)/.12)*u_glow*.3;
+  vec4 col = bg + vec4(c*m.g + vec3(1., .12, .25)*max(m.r - m.g, 0.)*.9 + vec3(.15, .45, 1.)*max(m.b - m.g, 0.)*.9, 0.);
+  col.rgb += c*exp(-max(textSD((uv + vec2(shift, 0.))/s), 0.)/.12)*u_glow*.3;
   col *= 1. - u_scan*.5*(1. + sin(uv.y*u_scanFreq*1.5708));
-  return col;
+  return bgDone(col);
 }`
 },
 textRing: {
@@ -268,7 +268,7 @@ textDissolve: {
   ],
   glsl: `
 vec3 image(vec2 uv){
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec2 dir = vec2(cos(u_angle), sin(u_angle));
   float t = fract(uPhase*u_sweepCycles), tri = 1. - abs(t*2. - 1.);
   tri = clamp((tri - u_hold*.5)/max(1. - u_hold, .05), 0., 1.);
@@ -283,10 +283,10 @@ vec3 image(vec2 uv){
   float keep = prog < .02 ? 1. : step(hash12(cell + floor(pe*5.)*17.), u_density*(1. - pe*.85));
   vec3 solid = pal(u_solidShift + uPhase*uPalCycles), heat = pal(u_heatShift + uPhase*uPalCycles);
   vec3 c = mix(solid, heat*(1. + u_ember*.6), smoothstep(0., .5, prog));
-  col = mix(col, c, cov*keep);
-  col += heat*step(1. - u_sparkle*.08, hash12(cell*1.3 + floor(uPhase*60.)))*prog*cov*2.;
-  col += heat*u_ember*.3*exp(-abs(prog - .15)*8.)*smoothstep(0., .05, prog)*exp(-max(textSD(uv/s), 0.)/.08);
-  return col;
+  col = bgOver(col, c, cov*keep);
+  col.rgb += heat*step(1. - u_sparkle*.08, hash12(cell*1.3 + floor(uPhase*60.)))*prog*cov*2.;
+  col.rgb += heat*u_ember*.3*exp(-abs(prog - .15)*8.)*smoothstep(0., .05, prog)*exp(-max(textSD(uv/s), 0.)/.08);
+  return bgDone(col);
 }`
 },
 textSynth: {
@@ -302,10 +302,10 @@ textSynth: {
   ],
   glsl: `
 vec3 image(vec2 uv){
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float hz = u_horizon, ar = uRes.x/uRes.y;
-  vec3 sky0 = col;
-  if(uv.y > hz && u_stars > 0.){ vec2 sc = floor(uv*90.); float h = hash12(sc); col += vec3(1.)*step(1. - u_stars*.035, h)*(.55 + .45*sin(T*2. + h*40.))*smoothstep(hz, hz + .5, uv.y); }
+  vec4 sky0 = col;
+  if(uv.y > hz && u_stars > 0.){ vec2 sc = floor(uv*90.); float h = hash12(sc); col.rgb += vec3(1.)*step(1. - u_stars*.035, h)*(.55 + .45*sin(T*2. + h*40.))*smoothstep(hz, hz + .5, uv.y); }
   if(u_sunSize > 0. && uv.y > hz){
     vec2 sp = uv - vec2(0., hz + u_sunY);
     float sd = length(sp) - u_sunSize;
@@ -317,12 +317,12 @@ vec3 image(vec2 uv){
       float band = fract(yv*u_sunStripes*1.6 - uPhase*u_stripeScroll);
       stripes = yv > .62 ? 1. : step((.62 - yv)*1.1, band);
     }
-    col = mix(col, sc, smoothstep(.004, -.004, sd)*stripes);
-    col += sc*exp(-max(sd, 0.)*6.)*.22;
+    col = bgOver(col, sc, smoothstep(.004, -.004, sd)*stripes);
+    col.rgb += sc*exp(-max(sd, 0.)*6.)*.22;
   }
   if(u_mountains > 0. && uv.y > hz){
     float mh = hz + u_mountains*(.13*vnoise3(vec3(uv.x*3., 0., 1.)) + .06*vnoise3(vec3(uv.x*9., 0., 2.)))*smoothstep(.15, .9, abs(uv.x)/ar*1.3);
-    if(uv.y < mh) col = mix(col, sky0*.18, .92);
+    if(uv.y < mh) col = bgOver(col, sky0*.18, .92);
   }
   vec3 gc = pal(u_gridShift + uPhase*uPalCycles);
   if(uv.y < hz){
@@ -331,10 +331,10 @@ vec3 image(vec2 uv){
     vec2 dl = .5 - abs(fract(g) - .5), fw = fwidth(g);
     vec2 lm = 1. - smoothstep(vec2(u_gridW), vec2(u_gridW) + fw*1.5, dl);
     float fog = exp(-z*.07);
-    col = mix(col*.35, gc*1.1, max(lm.x, lm.y)*fog);
-    col += gc*max(lm.x, lm.y)*u_gridGlow*.4*fog;
+    col = bgOver(col*.35, gc*1.1, max(lm.x, lm.y)*fog);
+    col.rgb += gc*max(lm.x, lm.y)*u_gridGlow*.4*fog;
   }
-  col += gc*exp(-abs(uv.y - hz)*25.)*u_gridGlow*.45;
+  col.rgb += gc*exp(-abs(uv.y - hz)*25.)*u_gridGlow*.45;
   float s = uTextFit*u_tsize, aa = pxEm(u_tsize)*1.2;
   vec2 q = (uv - vec2(0., u_textY))/s;
   float d = textSD(q);
@@ -345,10 +345,10 @@ vec3 image(vec2 uv){
   if(u_shine > 0.){ float sw = fract(uPhase*u_shine)*3. - 1.5; tc += vec3(1.)*exp(-pow((q.x + q.y*.5)/max(uTextInk.x*.5, .1) - sw, 2.)*40.)*.8; }
   vec3 oc = pal(u_outlineShift + uPhase*uPalCycles);
   float fillM = smoothstep(aa, -aa, d + u_outline), allM = smoothstep(aa, -aa, d);
-  col += oc*exp(-max(d, 0.)/.08)*.35;
-  col = mix(col, oc*1.2, allM - fillM);
-  col = mix(col, tc, fillM);
-  return col;
+  col.rgb += oc*exp(-max(d, 0.)/.08)*.35;
+  col = bgOver(col, oc*1.2, allM - fillM);
+  col = bgOver(col, tc, fillM);
+  return bgDone(col);
 }`
 },
 });
@@ -619,7 +619,7 @@ float mqSD(vec2 q, float per, out float k){
   return min(textSD(vec2(x, q.y)), min(textSD(vec2(x - per, q.y)), textSD(vec2(x + per, q.y))));
 }
 vec3 image(vec2 uv){
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float ar = uRes.x/uRes.y;
   vec2 p = rot(u_angle)*uv;
   // wrapped round a drum: squeezed towards the sides, smaller and darker there
@@ -638,10 +638,10 @@ vec3 image(vec2 uv){
   float aa = 2./(uRes.y*uZoom*s*persp)*1.2;
   float outl = u_fill < .5 ? 0. : u_fill < 1.5 ? 1. : u_fill < 2.5 ? mod(row, 2.) : mod(k, 2.);
   vec3 c = pal(u_colorShift + row*u_rowHue + k*u_wordHue + uPhase*uPalCycles)*mix(1., .3 + .7*z, u_curve);
-  if(u_shadow > 0.){ float ks, ds = mqSD(q + vec2(-.07, .07), per, ks); col = mix(col, col*.12, smoothstep(.05, -.05, ds)*u_shadow*(1. - outl*.6)); }
-  col += c*exp(-max(d, 0.)/.06)*u_glow*.25;
+  if(u_shadow > 0.){ float ks, ds = mqSD(q + vec2(-.07, .07), per, ks); col = bgOver(col, col*.12, smoothstep(.05, -.05, ds)*u_shadow*(1. - outl*.6)); }
+  col.rgb += c*exp(-max(d, 0.)/.06)*u_glow*.25;
   float fillM = smoothstep(aa, -aa, d), lineM = 1. - smoothstep(u_lineW*.5 - aa, u_lineW*.5 + aa, abs(d));
-  return mix(col, c, mix(fillM, lineM, outl));
+  return bgDone(bgOver(col, c, mix(fillM, lineM, outl)));
 }`
 },
 textTopo: {
@@ -658,7 +658,7 @@ textTopo: {
   ],
   glsl: `
 vec3 image(vec2 uv){
-  vec3 bgc = background(gl_FragCoord.xy/uRes), col = bgc;
+  vec4 bgc = vec4(background(gl_FragCoord.xy/uRes), 1.), col = bgc;
   float s = uTextFit*u_tsize, aa = pxEm(u_tsize)*1.2;
   vec2 q = uv/s;
   float d0 = textSD(q);
@@ -676,18 +676,18 @@ vec3 image(vec2 uv){
   if(u_style < .5){
     float lw = clamp(u_lineW*bold, 0., 1.)*.5, ld = abs(v - n), fw = max(fwidth(v), 1e-4)*.75;
     vec3 c = pal(u_colorShift + (n + uPhase*S)*u_colorPer + uPhase*uPalCycles);
-    col = mix(col, c, (1. - smoothstep(lw - fw, lw + fw, ld))*vis);
+    col = bgOver(col, c, (1. - smoothstep(lw - fw, lw + fw, ld))*vis);
   } else {
     float b = floor(v);
     vec3 c = pal(u_colorShift + (b + .5 + uPhase*S)*u_colorPer + uPhase*uPalCycles)*(.8 + .25*f);
     if(u_index > .5 && abs(mod(b, grp)) < .5) c *= .82;
-    col = mix(col, c, vis);
+    col = bgOver(col, c, vis);
   }
   vec3 fc = pal(u_fillShift + uPhase*uPalCycles);
-  if(u_inside < .5) col = mix(col, fc, smoothstep(aa, -aa, d0));
-  col = mix(col, fc, (1. - smoothstep(u_edge*.5 - aa, u_edge*.5 + aa, abs(d0)))*step(.0001, u_edge));
-  col += fc*exp(-abs(d0)/.06)*u_glow*.25;
-  return col;
+  if(u_inside < .5) col = bgOver(col, fc, smoothstep(aa, -aa, d0));
+  col = bgOver(col, fc, (1. - smoothstep(u_edge*.5 - aa, u_edge*.5 + aa, abs(d0)))*step(.0001, u_edge));
+  col.rgb += fc*exp(-abs(d0)/.06)*u_glow*.25;
+  return bgDone(col);
 }`
 },
 textReveal: {
@@ -735,7 +735,7 @@ float rvEase(float u){
   if(u_easing > .5) return u*u*(3.-2.*u);
   float c = u_bounce*2.6, v = u - 1.; return 1. + (c + 1.)*v*v*v + c*v*v; }   // ease out, overshooting with Bounce
 vec4 rvChar(float k){ return uChars[int(clamp(k, 0., ${TEXT_CHARS - 1}.))]; }
-void rvLetter(vec2 q, float k, float aa, inout vec3 col){
+void rvLetter(vec2 q, float k, float aa, inout vec4 col){
   if(k < 0. || k > uCharCount - .5) return;
   float g = rvState(k), u = 1. - abs(g);
   if(u <= 0.) return;
@@ -758,11 +758,11 @@ void rvLetter(vec2 q, float k, float aa, inout vec3 col){
   float d = textSD(qk)*sc;
   vec3 lc = pal(u_colorShift + k*u_colorStep + uPhase*uPalCycles);
   float fillM = smoothstep(aa, -aa, d), lineM = 1. - smoothstep(u_lineW*.5 - aa, u_lineW*.5 + aa, abs(d));
-  col += lc*exp(-max(d, 0.)/.05)*u_glow*.2*a;
-  col = mix(col, lc, (u_fill < .5 ? fillM : lineM)*a);
+  col.rgb += lc*exp(-max(d, 0.)/.05)*u_glow*.2*a;
+  col = bgOver(col, lc, (u_fill < .5 ? fillM : lineM)*a);
 }
 vec3 image(vec2 uv){
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float s = uTextFit*u_tsize, aa = pxEm(u_tsize)*1.2;
   vec2 q = uv/s;
   // Invert the curved baseline before sampling, including for the cursor.
@@ -792,9 +792,9 @@ vec3 image(vec2 uv){
     float on = busy > .5 ? 1. : step(.5, fract(fract(uPhase*u_reveals)*6.));
     vec2 bd = abs(q - cp - vec2(.04, 0.)) - vec2(.04, ch.w*.36);
     float cd = length(max(bd, 0.)) + min(max(bd.x, bd.y), 0.);
-    col = mix(col, pal(u_colorShift + uPhase*uPalCycles), smoothstep(aa, -aa, cd)*on);
+    col = bgOver(col, pal(u_colorShift + uPhase*uPalCycles), smoothstep(aa, -aa, cd)*on);
   }
-  return col;
+  return bgDone(col);
 }`
 },
 textDrip: {
@@ -809,7 +809,7 @@ textDrip: {
   ],
   glsl: `
 vec3 image(vec2 uv){
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float s = uTextFit*u_tsize, px = pxEm(u_tsize), aa = px*1.2;
   vec2 q = uv/s;
   q.x += sin(q.y*4. + T*u_wobCycles)*u_wobble*.5;
@@ -853,7 +853,7 @@ vec3 image(vec2 uv){
   vec3 n = normalize(vec3(-gr*1.5, 1.)), ld = normalize(vec3(-.5, .6, .8));
   float diff = max(dot(n, ld), 0.), spec = pow(max(dot(reflect(-ld, n), vec3(0., 0., 1.)), 0.), 24.)*u_gloss;
   vec3 c = pal(u_colorShift + (uTextInk.y*.5 - q.y)/max(uTextInk.y, .1)*u_colorY*.5 + uPhase*uPalCycles);
-  return mix(col, c*(.5 + .55*diff) + vec3(spec), fill);
+  return bgDone(bgOver(col, c*(.5 + .55*diff) + vec3(spec), fill));
 }`
 },
 });

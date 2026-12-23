@@ -17,21 +17,21 @@ Object.assign(SCENES,{
     glsl:TEMPERA+`
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   float aspect=uRes.x/uRes.y;
   vec2 p=uv-vec2(0.,u_shore);
   float ripple=grit(vec2(p.x*7.,p.y*156.+sin(T+p.x*4.)));
   float wave=sin(p.y*76.+T*3.+nib(p)*4.)*.32+ripple-.5;
   bool lake=p.y<0.;
   if(lake){
-    if(u_water<=0.) return col;
+    if(u_water<=0.) return bgDone(col);
     p.x+=u_chop*wave*(.026+.17*abs(p.y));
     p.y=-p.y*(1.18+.18*wave);
   }
   p=mix(p,drag(p),.31);
   float veil=nib(p*vec2(.42,2.)+u_wind*vec2(cos(T),.17*sin(T)));
   vec3 ink=dye(0.),stone=dye(.2), fog=dye(.4), gold=dye(.6), pearl=dye(.8);
-  vec3 town=col;
+  vec4 town=col;
   for(int j=3;j>=0;j--){
     if(float(j)>=u_rows) continue;
     float z=float(j)/max(1.,u_rows-1.);
@@ -75,13 +75,13 @@ vec3 image(vec2 uv){
       facade+=mix(gold,pearl,heat)*u_windows*flicker*(cover(window*min(.1,pitch*.2))+.21*exp(-6.*length(cell)));
     }
     float haze=u_mist*clamp(.75*z+.32-.42*p.y+.45*veil,0.,1.);
-    town=mix(town,mix(facade,fog,haze),cover(edge)*(1.-.21*z));
+    town=bgOver(town,mix(facade,fog,haze),cover(edge)*(1.-.21*z));
   }
   if(lake){
     float reflected=u_water*(.74+.19*wave)*exp(-abs(p.y)*1.35);
-    vec3 water=mix(ink,town,clamp(reflected,0.,1.));
-    water+=fog*u_chop*.31*smoothstep(.68,.95,ripple);
-    return mix(col,water,u_water);
+    vec4 water=bgOver(ink,town,clamp(reflected,0.,1.));
+    water.rgb+=fog*u_chop*.31*smoothstep(.68,.95,ripple);
+    return bgDone(bgOver(col,water,u_water));
   }
   // Tangent travel wraps past the edges. The flock returns to the same
   // positions after a whole number of crossings.
@@ -101,10 +101,10 @@ vec3 image(vec2 uv){
       vec2 joint=span*vec2(.41,.29+.29*flap);
       float wing=min(stroke(v,vec2(0.),joint,span*.12,span*.085),
                      stroke(v,joint,span*vec2(.99,.19+flap),span*.088,0.));
-      town=mix(town,ink,cover(wing));
+      town=bgOver(town,ink,cover(wing));
     }
   }
-  return town;
+  return bgDone(town);
 }`
   },
   sunReliquary:{
@@ -123,7 +123,7 @@ vec3 image(vec2 uv){
     glsl:TEMPERA+`
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec2 p=uv-vec2(u_cx,u_cy);
   p=mix(p,drag(p),.17);
   float r=length(p), R=u_radius*(1.+u_swell*sin(2.*T));
@@ -152,7 +152,7 @@ vec3 image(vec2 uv){
   float fade=1.-smoothstep(PI*u_arc,PI*u_arc+.014,opening);
   vec3 ink=dye(0.),gold=dye(.4), tip=dye(.8);
   float heat=u_light*pow(.5+.5*cos(a-T*2.),7.);
-  col=mix(col,ink,cover(r-R)*u_eclipse);
+  col=bgOver(col,ink,cover(r-R)*u_eclipse);
   float chain=10.;
   for(int i=0;i<12;i++){
     float j=float(i);
@@ -168,8 +168,8 @@ vec3 image(vec2 uv){
     chain=min(chain,abs(v.x)+.46*abs(v.y+len+.04)-.021);
   }
   float mark=min(mix(1.,min(d,bead),fade),chain);
-  col=mix(col,ink,cover(mark-.004));
-  return mix(col,mix(gold,tip,clamp(.18+.48*tooth(p)+heat,0.,1.)),cover(mark));
+  col=bgOver(col,ink,cover(mark-.004));
+  return bgDone(bgOver(col,mix(gold,tip,clamp(.18+.48*tooth(p)+heat,0.,1.)),cover(mark)));
 }`
   }
 });
@@ -192,7 +192,7 @@ float bankHeight(float x){
 }
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec3 ink=dye(0.), slate=dye(.2), clay=dye(.4), ivory=dye(.6), coal=dye(.8);
   for(int j=0;j<5;j++){
     float row=float(j);
@@ -213,7 +213,7 @@ vec3 image(vec2 uv){
     vec3 rock=mix(ink,slate,(.23+.74*ridge)*(.68+.32*h.z));
     rock=mix(rock,clay,(.31+.43*sheen)*cover(abs(edge+.055)*pitch-.012));
     rock=mix(rock,ink,.74*smoothstep(.31,.5,abs(x+.08*(ridge-.5))));
-    col=mix(col,rock,cover(edge*pitch));
+    col=bgOver(col,rock,cover(edge*pitch));
     // Keep the face rigid even on the steepest slope.
     float anchor=bankHeight((id+.5-.41*row)*pitch);
     vec2 q=vec2(x,(p.y-anchor)/pitch-u_crag*(h.y-.5));
@@ -233,9 +233,9 @@ vec3 image(vec2 uv){
     float fire=pow(.5+.5*cos(3.*T+id*1.3+row),5.)*u_light;
     bone=mix(bone,coal,fire*exp(-max(0.,socket+.076)*24.));
     float amount=smoothstep(0.,.08,u_bones-h.x*.92);
-    col=mix(col,ink,amount*cover((skull-.027)*pitch));
-    col=mix(col,bone,amount*cover(skull*pitch));
+    col=bgOver(col,ink,amount*cover((skull-.027)*pitch));
+    col=bgOver(col,bone,amount*cover(skull*pitch));
   }
-  return col;
+  return bgDone(col);
 }`
 };

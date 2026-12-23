@@ -1488,10 +1488,10 @@ function feedbackEnd(L, w, h){
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
 }
 
-// how many scene renders one frame of the stack takes (a transparent layer renders twice)
+// how many scene renders one frame of the stack takes (some transparent layers render twice: singlePassTransparency)
 function layerCostText(){
-  const vis = LAYERS.filter(l=>l.on), passes = vis.reduce((n, l)=>n + (isTransparent(l.st) ? 2 : 1), 0), tr = vis.filter(l=>isTransparent(l.st)).length;
-  return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (transparent layers count twice)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try Resolution: Auto' : ''}.`;
+  const vis = LAYERS.filter(l=>l.on), tr = vis.filter(l=>isTransparent(l.st) && !singlePassTransparency(l.st.scene)).length, passes = vis.length + tr;
+  return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (${tr} of them to work out transparency)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try Resolution: Auto' : ''}.`;
 }
 // the Add-a-layer search: every visualizer and effect the query matches (the sidebar search's rules: by
 // visualizer or preset name), in list order (forms, then text, then effects), each with the preset to start

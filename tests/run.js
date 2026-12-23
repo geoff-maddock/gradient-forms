@@ -322,10 +322,18 @@ section('transparency');
   vm.createContext(c); c.SCENES = R.SCENES;
   vm.runInContext(script.slice(script.indexOf('const singlePassCache'), script.indexOf('const isTransparent')) + ';globalThis.T = singlePassTransparency;', c);
   const single = R.VIS_ORDER.filter(id => c.T(id));
-  ok(single.every(id => R.SCENES[id].kind === '3d'), 'only 3D scenes take the one-pass path');
+  // a 2D scene gets one pass by saying how much of its background still shows: every way out of image() has to say it
+  const flat = single.filter(id => R.SCENES[id].kind !== '3d');
+  ok(flat.length >= 60, `most 2D scenes with a background get one pass (${flat.length})`);
+  for (const id of flat) {
+    const g = R.SCENES[id].glsl, at = g.lastIndexOf('vec3 image('), body = g.slice(at).replace(/\/\/.*/g, '');
+    ok(at >= 0 && (body.match(/\breturn\b/g) || []).length === (body.match(/\breturn bgDone\(/g) || []).length, `${id}: every return in image() goes through bgDone`);
+    ok(!/vec3 \w+ ?= ?background\(/.test(body) || /bgDone\(vec4\(|bgOver\(vec4\(/.test(body), `${id}: the background is carried with its share`);
+  }
+  ok(/vec4 bgOver\(vec4 a, vec3 b, float k\)\{ return vec4\(mix\(a\.rgb, b, k\), a\.a\*\(1\. - k\)\); \}/.test(script) && /finishColor\(col \+ gBgLeft, fc\)/.test(script), 'paint hides the background by as much as it covers, and MAIN2D works alpha out from what is left');
   ok(!c.T('petalVortex') && !c.T('wordWarp'), 'scenes with their own background keep the two-pass matte');
   ok(single.length >= 14, `most 3D scenes get one pass (${single.length})`);
-  for (const id of single) ok(/SCENE_BG_COVER/.test(R.SCENES[id].glsl) ? /gBgCover = /.test(R.SCENES[id].glsl) : !/background\(|SCENE_BG/.test(R.SCENES[id].glsl), `${id}: no scene code reads the background, or it says how much it hides`);
+  for (const id of single.filter(id => R.SCENES[id].kind === '3d')) ok(/SCENE_BG_COVER/.test(R.SCENES[id].glsl) ? /gBgCover = /.test(R.SCENES[id].glsl) : !/background\(|SCENE_BG/.test(R.SCENES[id].glsl), `${id}: no scene code reads the background, or it says how much it hides`);
   ok(/uSingleTr/.test(script) && /cover = 1\./.test(script), 'MAIN3D tracks surface coverage for the one-pass matte');
 }
 
@@ -435,7 +443,7 @@ section('paper transparency');
   for (const id of ['sigil', 'glyphSynth']) {
     const sc = R.SCENES[id];
     ok(sc.bg && sc.bgPaper, `${id}: offers a transparent background`);
-    ok(/if\(uTransp > \.5\) paper = vec3\(uMatte\)/.test(sc.glsl), `${id}: the paper becomes the matte when transparent`);
+    ok(/if\(uTransp > \.5\) paper = vec3\(uMatte\)|vec4\(uTransp > \.5 \? vec3\(uMatte\) : paper, 1\.\)/.test(sc.glsl), `${id}: the paper becomes the matte when transparent`);
   }
   ok(/paperOnly/.test(fnSource('buildPanel')) && /Paper colour/.test(script), 'the Background section offers Paper colour or Transparent for them');
 }
@@ -2727,15 +2735,15 @@ section('gradBrush');
     ok(P(id)[4] === 1 && P(id)[6] === 'int', `${id} is a whole number`);
     ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g) || (id === 'draw' && /u_draw > \.5/.test(g)), `${id} is rounded in the shader`);
   }
-  ok(P('strokes')[3] <= 4 && /for\(int jj = 3; jj >= 0; jj--\)/.test(g) && P('stamps')[3] <= 160 && /for\(int ii = 159; ii >= 0; ii--\)/.test(g), 'the loops cover every stroke and stamp the sliders allow');
+  ok(P('strokes')[3] <= 4 && /for\(int jj = 3; jj >= 0; jj--\)/.test(g) && P('stamps')[3] <= 160 && /for\(int c = 19; c >= 0; c--\)/.test(g) && /int lo = c\*8, hi = min\(lo \+ 7, int\(S\) - 1\);/.test(g) && /t = i\/max\(S - 1\., 1\.\);/.test(g), 'the loops cover every stroke and stamp the sliders allow');
   // stamps are composited front to back: the last stroke's last stamp on top, stopping once covered
-  ok(/float w = \(1\. - a\)\*cv;/.test(g) && /a \+= w;/.test(g) && /if\(a > \.995\) break;/.test(g) && /return acc \+ col\*\(1\. - a\);/.test(g), 'stamps are laid front to back (later stamps on top), antialiased, over the ground');
+  ok(/float w = \(1\. - a\)\*cv;/.test(g) && /a \+= w;/.test(g) && /if\(a > \.995\) break;/.test(g) && /return bgDone\(vec4\(acc, 0\.\) \+ col\*\(1\. - a\)\);/.test(g), 'stamps are laid front to back (later stamps on top), antialiased, over the ground');
   const comp = covers => { let a = 0, out = []; for (const c of covers) { const w = (1 - a) * c; out.push(w); a += w; } return {a, out}; };
   const c1 = comp([1, 1]), c2 = comp([.5, .5]);
   ok(c1.out[0] === 1 && c1.out[1] === 0 && Math.abs(c2.a - .75) < 1e-12 && Math.abs(c2.out[0] - .5) < 1e-12, 'a full stamp hides everything under it; half-covered edges stack like paint');
   // paths: whole waves along a stroke, so drift returns them to the start
-  ok(/fa = 1\. \+ floor\(h1\*cu\), fb = 1\. \+ floor\(h2\*cu\);/.test(g) && /float dr = T\*floor\(u_drift \+ \.5\);/.test(g), 'each stroke follows its own Lissajous curve with whole frequencies, drifting whole cycles per loop');
-  ok(/vec2 c = sym > \.5 \? vec2\(h3, h4\)\*u_spread : \(vec2\(h3, h4\)\*2\. - 1\.\)\*u_spread;/.test(g), 'mirrored strokes sit in the quadrant the mirror shows; unmirrored ones anywhere');
+  ok(/gbF = 1\. \+ floor\(vec2\(h1, h2\)\*gbCu\);/.test(g) && /gbH = vec2\(h3, h4\)\*TAU \+ T\*floor\(u_drift \+ \.5\)/.test(g), 'each stroke follows its own Lissajous curve with whole frequencies, drifting whole cycles per loop');
+  ok(/gbC = sym > \.5 \? vec2\(h3, h4\)\*u_spread : \(vec2\(h3, h4\)\*2\. - 1\.\)\*u_spread;/.test(g), 'mirrored strokes sit in the quadrant the mirror shows; unmirrored ones anywhere');
   ok(/if\(sym == 1\. \|\| sym == 3\.\) m\.x = abs\(m\.x\);/.test(g) && /if\(sym == 2\. \|\| sym == 3\.\) m\.y = abs\(m\.y\);/.test(g), 'mirrors fold the strokes\' coordinates');
   // draw on and wipe: empty at both ends of a cycle
   const span = f => [Math.max(0, 2 * f - 1), Math.min(1, 2 * f)];
@@ -2747,7 +2755,7 @@ section('gradBrush');
   ok(/sqB = br < \.5 \|\| \(br > 2\.5 && br < 4\.5\) \? 1\. : 0\./.test(g) && /d = sq > \.5 \? max\(abs\(q\.x\), abs\(q\.y\)\) : length\(q\);/.test(g), 'square-gradient, checker and sunburst stamps are square tiles; ring discs, linear and zebra stamps are round');
   ok(/col = pal\(off \+ \(atan\(q\.y, q\.x\)\/TAU \+ \.5\)\*max\(1\., floor\(u_rings \+ \.5\)\) - ph\);/.test(g), 'sunburst: an angular gradient with whole repeats round the tile, so no seam where the angle wraps');
   // zebra: stripes measured across the stroke's direction, so neighbouring stamps line up into ribbons
-  ok(/float v = dot\(q\/r, vec2\(-tg\.y, tg\.x\)\)\*\.5\*floor\(u_checks \+ \.5\) - ph;/.test(g) && /normalize\(gbPath\(j, min\(t \+ \.01, 1\.\), sym\) - gbPath\(j, max\(t - \.01, 0\.\), sym\) \+ 1e-5\)/.test(g), 'zebra stripes run along the stroke (measured across its direction)');
+  ok(/float v = dot\(q\/r, vec2\(-tg\.y, tg\.x\)\)\*\.5\*floor\(u_checks \+ \.5\) - ph;/.test(g) && /normalize\(gbPath\(min\(t \+ \.01, 1\.\)\) - gbPath\(max\(t - \.01, 0\.\)\) \+ 1e-5\)/.test(g), 'zebra stripes run along the stroke (measured across its direction)');
   const zebra = (px, py, cx, cy, tx, ty, r, n) => ((px - cx) / r * -ty + (py - cy) / r * tx) * .5 * n;
   ok(Math.abs(zebra(.3, .4, .1, .2, 1, 0, .1, 6) - zebra(.3, .4, .25, .2, 1, 0, .1, 6) * 1) < 1e-12, 'two stamps along a straight stroke give the same stripe at a pixel, so the ribbon is seamless');
   // compositions: a new seed for each, back to the first at the loop's end
@@ -2816,16 +2824,20 @@ section('gradient blends');
   ok(wave, 'wave: curl half-waves, starting and ending on the centre line');
   ok(knot, 'knot: closed, with 2×curl+1 lobes');
   ok(pts(1, 2).concat(pts(2, 2), pts(3, 2), pts(4, 2), pts(5, 2)).every(v => Math.abs(v[0]) <= 1.0001 && Math.abs(v[1]) <= 1.0001), 'every set path stays within -1..1 (the reach then scales it)');
+  // stretches of stamps are skipped by a top speed for each path (gbV): no path may move faster than it says
+  ok(/: gbPth < 1\.5 \? length\(vec2\(2\., 2\.8\*gbCu\)\) : gbPth < 2\.5 \? 2\.\*n\*sqrt\(1\.2304 - \.96\*cos\(PI\/n\)\)/.test(g) && /gbPth < 3\.5 \? 1\.2 \+ \.38\*\(gbCu \+ 1\.\)\*TAU : gbPth < 4\.5 \? length\(vec2\(2\., \.6\*PI\*gbCu\)\) : TAU\*length\(vec2\(2\., \(2\.\*gbCu \+ 1\.\)\/3\.\)\)/.test(g), 'the top speeds: the shader\'s formulas');
+  const top = (pth, cu) => { const n = cu + 3; return [0, Math.hypot(2, 2.8*cu), 2*n*Math.sqrt(1.2304 - .96*Math.cos(PI/n)), 1.2 + .38*(cu + 1)*TAU, Math.hypot(2, .6*PI*cu), TAU*Math.hypot(2, (2*cu + 1)/3)][pth]; };
+  for (const pth of [1, 2, 3, 4, 5]) for (let cu = 1; cu <= 6; cu++) { const q = pts(pth, cu); ok(q.every((v, i) => !i || Math.hypot(v[0] - q[i - 1][0], v[1] - q[i - 1][1])*N <= top(pth, cu)*1.0001), `path ${pth}, curl ${cu}: never faster than its top speed`); }
   // the set path sways whole cycles and keeps free curves as they were
-  ok(/float pth = floor\(u_path \+ \.5\);\s*if\(pth > \.5\) return c \+ u_wander\*gbSway\(j\)\*gbShape\(pth, t\*u_len, cu, j\);/.test(g) && /float a = u_sway\*sin\(T\*floor\(u_drift \+ \.5\) \+ j\*1\.7\);/.test(g) && /return mat2\(cos\(a\), sin\(a\), -sin\(a\), cos\(a\)\);/.test(g),
+  ok(/gbTurn = gbSway\(j\);/.test(g) && /if\(gbPth > \.5\) return gbC \+ u_wander\*gbTurn\*gbShape\(gbPth, t\*u_len, gbCu, gbJ\);/.test(g) && /float a = u_sway\*sin\(T\*floor\(u_drift \+ \.5\) \+ j\*1\.7\);/.test(g) && /return mat2\(cos\(a\), sin\(a\), -sin\(a\), cos\(a\)\);/.test(g),
     'a set path is scaled by the reach, cut to the stroke length and swayed by whole drift cycles per loop');
-  ok(g.indexOf('if(pth > .5) return') > 0 && g.indexOf('if(pth > .5) return') < g.indexOf('return c + u_wander*vec2(sin(fa*s'), 'path 0 still draws the free Lissajous curves');
+  ok(g.indexOf('if(gbPth > .5) return') > 0 && g.indexOf('if(gbPth > .5) return') < g.indexOf('return gbC + u_wander*sin(gbF*('), 'path 0 still draws the free Lissajous curves');
   // soft tube: colour runs along the stroke, light falls from one side
   ok(/if\(br > 5\.5\)\{/.test(g) && /col = pal\(off - ph\)\*\(\.62 \+ \.38\*max\(dot\(N, L\), 0\.\)\);/.test(g) && /L = normalize\(vec3\(cos\(u_light\), sin\(u_light\), 1\.\)\)/.test(g),
     'soft tube: the colour comes from the stroke position (ph), not the radius, shaded by a light from one side');
   ok(/vec2 nq = q\/r, ax = vec2\(-tg\.y, tg\.x\), nn = ax\*dot\(nq, ax\) \+ tg\*max\(dot\(nq, tg\)\*cap, 0\.\)\*cap;/.test(g) && /smoothstep\(\.55, 1\., length\(nn\)\)/.test(g),
     'the tube body is shaded across the stroke only (a cylinder), the end caps as spheres on their outer halves');
-  ok(/float cap = i == floor\(t1\*\(S - 1\.\) \+ 1e-4\) \? 1\. : i == ceil\(t0\*\(S - 1\.\) - 1e-4\) \? -1\. : 0\.;/.test(g) && /gbStamp\(q, r, length\(q\)\/r, sq, al, j, isEye \? 1\. : 0\., off, tg, cap\)/.test(g) && /vec2 tg = burst \? gbSway\(j\)\*vec2\(cos\(bu\.x\), sin\(bu\.x\)\) : br < 4\.5 \? vec2\(1\., 0\.\)/.test(g),
+  ok(/float cap = i == floor\(t1\*\(S - 1\.\) \+ 1e-4\) \? 1\. : i == ceil\(t0\*\(S - 1\.\) - 1e-4\) \? -1\. : 0\.;/.test(g) && /gbStamp\(q, r, length\(q\)\/r, sq, al, j, isEye \? 1\. : 0\., off, tg, cap\)/.test(g) && /vec2 tg = burst \? gbTurn\*vec2\(cos\(bu\.x\), sin\(bu\.x\)\) : br < 4\.5 \? vec2\(1\., 0\.\)/.test(g),
     'the caps are the first and last stamps drawn (also while drawing on), and the soft tube gets the stroke direction');
   // the shading, run as JavaScript: stamp centre c on a stroke with direction tg, pixel p
   const tube = (px, py, cx, cy, tx, ty, cap, la, r = .1) => {
@@ -3030,13 +3042,13 @@ section('jellyfish');
   ok(loopGap < 1e-9 && /fa = 1\. \+ floor\(hash11\(s \+ 6\.1\)\*dc\)/.test(g), 'jellies drift on whole-number Lissajous paths, back where they started each loop');
   // light, not surfaces: glow gathered along the ray, so grazing edges shine and jellies behind show through
   ok(/float g = m\.x < 0\. \? 1\. \+ u_body\*3\. : exp\(-m\.x\*u_edge\);/.test(g) && /em \+= c\*g\*min\(dt, \.05\)/.test(g), 'glow is gathered along the ray (translucent, brightest at grazing edges)');
-  ok(/vec3 col = bg \+ em\*u_glow\*5\.;/.test(g), 'the glow adds to the background, so the Transparent background layers it over others');
+  ok(/vec4 col = bg \+ vec4\(em\*u_glow\*5\., 0\.\);/.test(g), 'the glow adds to the background, so the Transparent background layers it over others');
   ok(/pow\(abs\(cos\(a\*nc\*\.5\)\), 30\.\)/.test(g) && /exp\(-q\.y\/\(\.08\*He\)\)/.test(g) && /cos\(4\.\*a\)/.test(g), 'radial canals, a ring canal at the rim and the four-leaf gonads glow in palette colours');
   // speed: ray-sphere culling, a step per glow falloff, jittered
   ok(/jfI\[i\] = h > 0\. \? vec2\(max\(-b - sqrt\(h\), 0\.\), -b \+ sqrt\(h\)\) : vec2\(1e9, -1e9\);/.test(g) && /if\(t < jfI\[i\]\.x\)/.test(g), 'each ray marches only through the jellies\' bounding spheres');
   ok(/t \+= hash12\(gl_FragCoord\.xy\)\*\.8\/u_edge;/.test(g), 'a jittered start turns coarse glow steps into grain, not bands');
   // marine snow falls whole cells per loop; wobble whole cycles
-  ok(/uPhase\*floor\(u_snowFall \+ \.5\)\*\(L \+ 1\.\)/.test(g) && /sin\(T \+ h\*TAU\*7\.\)/.test(g), 'marine snow falls a whole number of cells per loop, wobbling whole cycles');
+  ok(/fall = floor\(u_snowFall \+ \.5\)\*\(L \+ 1\.\)/.test(g) && /vec2\(0\., uPhase\*fall\)/.test(g) && /sin\(T \+ h\*TAU\*7\.\)/.test(g), 'marine snow falls a whole number of cells per loop, wobbling whole cycles');
   ok(/T\*floor\(u_orbit \+ \.5\)/.test(g) && /T\*floor\(u_shimmerCycles \+ \.5\)/.test(g), 'the camera orbits and the shimmer runs whole cycles');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
   ok(R.BANKS.jellyfish.length === 6 && R.MOTION_DEFS.jellyfish.length === 6, 'six presets and six motion sets');
@@ -3109,7 +3121,7 @@ section('marbling');
   ok(/uPhase\*floor\(u_combTravel \+ \.5\)\*h/.test(g) && /uPhase\*floor\(u_rakeTravel \+ \.5\)\*h/.test(g), 'comb and rake tines slide whole spacings per loop');
   ok(/T\*floor\(u_waveCycles \+ \.5\)/.test(g) && /sin\(T\*bc \+ TAU\*hash12/.test(g) && /cos\(T\*floor\(u_pumpCycles \+ \.5\)\)/.test(g), 'waves travel, drops breathe and the combing ebbs whole cycles per loop');
   ok(/T\*floor\(u_spin \+ \.5\)/.test(g) && /uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\)/.test(g), 'the sheet turns whole turns and the colours flow whole cycles');
-  ok(/return col\*tex \+ gnd\*\(uTransp > \.5 \? 1\. : tex\);/.test(g), 'paper texture never stains a transparent ground');
+  ok(/return bgDone\(col\*tex \+ gnd\*\(uTransp > \.5 \? 1\. : tex\)\);/.test(g), 'paper texture never stains a transparent ground');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
   ok(R.BANKS.marbling.length === 6 && R.MOTION_DEFS.marbling.length === 6, 'six presets and six motion sets');
   const B = R.BANKS.marbling;
@@ -3284,7 +3296,7 @@ section('strobe');
   const sp = id => sc.params.find(d => d[0] === id);
   ok(sp('safe')[5] === 1 && sp('safe')[6] === 'bool' && sp('cap')[5] === 3, 'the photosensitivity cap is on by default, at 3 flashes a second (WCAG)');
   // the cap: the most whole flashes per loop within the cap, from the loop's real length; none if not even one fits
-  ok(/if\(u_safe > \.5\) N = min\(N, floor\(u_cap\*uLoopSec \+ 1e-4\)\);/.test(g) && /if\(N < \.5\) return bg;/.test(g), 'with the cap on, flashes per loop are cut to fit it (and stop if not even one fits)');
+  ok(/if\(u_safe > \.5\) N = min\(N, floor\(u_cap\*uLoopSec \+ 1e-4\)\);/.test(g) && /if\(N < \.5\) return bgDone\(bg\);/.test(g), 'with the cap on, flashes per loop are cut to fit it (and stop if not even one fits)');
   let worst = 0, wholeLoop = true;
   for (let loop = .25; loop <= 60; loop += .25) for (let n = 1; n <= 96; n++) for (const cap of [1, 2, 3, 4.5, 10]) {
     const N = Math.min(n, Math.floor(cap * loop + 1e-4)); if (N >= 1) worst = Math.max(worst, N / loop / cap); if (N !== Math.round(N)) wholeLoop = false;
@@ -3982,7 +3994,7 @@ section('portal');
   }
   ok(nest && tries > 100, `every smaller arch lies inside the one before when the vanishing point is in the doorway and sees the whole outline (${tries} seeded arches, all three shapes)`);
   ok(/float dj = j == 0 \? d0 : ptArchD\(V \+ \(q - V\)\/sj, W, yb, ys\)\*sj;/.test(g), 'arch j is the first scaled by depth^j about the vanishing point (distances scaled back)');
-  ok(/if\(fj > NA - 1\.5\) col = mix\(col, bg, cov\);/.test(g), 'the innermost opening is the background, so it is transparent on a clear ground');
+  ok(/if\(fj > NA - 1\.5\) col = bgOver\(col, bg, cov\);/.test(g), 'the innermost opening is the background, so it is transparent on a clear ground');
   ok(/if\(dj > u_lineW \+ px\) break;/.test(g) && g.indexOf('if(dj > u_lineW + px) break;') > g.indexOf('if(u_column > 0.){'), 'a pixel outside an arch stops after that arch\'s columns (nothing deeper reaches it)');
   // reveals: the floor and the side wall's top run along rays to the vanishing point, so the floor edge
   // from this arch's foot meets the next arch's foot
@@ -4203,7 +4215,7 @@ section('flora');
   ok(/flFrond\(col, lp, h, j, sw, sign\(u - \.5\), px\)/.test(g) && /float k = \(u_bend\*side \+ sw\*1\.5\)\/h/.test(g), 'fronds bend away from the middle of the layout, mirrored (the middle one stands straight)');
   ok(/phi = u_leafAngle \+ u_sway\*\.25\*sin\(T\*floor\(u_swayCycles \+ \.5\) - f\*TAU \+ j\)/.test(g), 'a flutter runs up each frond: a whole number of cycles, one wave along the spine');
   ok(P('leafAngle')[3] < Math.PI / 2, 'leaves always point toward the tip, so looking back from one gap ahead finds them all');
-  ok(/vec3 flThistle/.test(g) && /float NS = floor\(u_spikes \+ \.5\), fan = PI\*1\.25/.test(g) && /if\(u_curls > \.5\)/.test(g), 'thistles: a fan of spikes over the bulb, curled leaves under it (optional)');
+  ok(/vec4 flThistle/.test(g) && /float NS = floor\(u_spikes \+ \.5\), fan = PI\*1\.25/.test(g) && /if\(u_curls > \.5\)/.test(g), 'thistles: a fan of spikes over the bulb, curled leaves under it (optional)');
   ok(/kd > 2\.5 \? mod\(j, 3\.\) : kd/.test(g), 'the mix cycles coral, frond, thistle');
   // presets: the base lists every control; the bank covers every plant and placement, some on clear grounds
   const B = R.BANKS.flora, base = B[0];
@@ -4330,7 +4342,7 @@ section('drip curtain');
   ok(/1\. - smoothstep\(1\. - u_patchSoft, 1\., d\)/.test(g) && !/smoothstep\(1\., 1\. - /.test(g), 'patch edges fade with smoothstep\'s edges in order (reversed edges are undefined in GLSL)');
   ok(/const vec2 DC_CORNER\[6\]/.test(g) && /DC_CORNER\[i\]\*vec2\(asp, 1\.\)\*\.92/.test(g), 'corner patches sit in the four corners, then the side middles');
   ok(/float fine = smoothstep\(\.6, \.2, gw\)/.test(g) && /\*fine;/.test(g), 'grain finer than a pixel settles to its average instead of shimmering');
-  ok(/vec3 col = mix\(background\(gl_FragCoord\.xy\/uRes\), cur, u_cover\);/.test(g) && P('cover')[2] === 0, 'the curtain can be lifted to leave only the runs and grain over a clear ground');
+  ok(/vec4 col = bgOver\(vec4\(background\(gl_FragCoord\.xy\/uRes\), 1\.\), cur, u_cover\);/.test(g) && P('cover')[2] === 0, 'the curtain can be lifted to leave only the runs and grain over a clear ground');
   // presets
   const B = R.BANKS.dripCurtain, base = B[0];
   ok(B.length === 6 && R.MOTION_DEFS.dripCurtain.length === 6, 'six presets and six motion sets');
@@ -4833,9 +4845,9 @@ section('mask');
   ok(gapOk, 'parted lips leave a gap exactly as tall as the opening, and neither lip covers it');
   ok(bowOk, 'the bow dips the middle of the upper lip by its depth, leaving the sides full');
   ok(g.indexOf('q.y -= mh*(.5*u_smile*cx*cx + .6*u_smirk*max(cx, 0.)*max(cx, 0.));') > 0 && g.indexOf('q.y -= mh*(.5*u_smile') < g.indexOf('q.x = abs(q.x);\n    float op') && /vec2 q = rot\(u_mouthRot\)\*vec2\(u\.x, u\.y - u_mouthY\);\n    float cx = q\.x\/mw;/.test(g), 'the mouth turns, smiles and smirks (one corner only) before it is mirrored');
-  ok(/float tb = max\(max\(q\.y - y0 - \.5\*op, y0 \+ \.5\*op - u_teeth\*\.6\*op - q\.y\), q\.x - mw\*\.5\);/.test(g) && /\*step\(1e-3, u_teeth\)\);\n      col = mix\(col, mc, clamp\(\.5 - mo\/pl, 0\., 1\.\)\);/.test(g), 'the upper teeth hang from the top of the opening, as far as "Teeth showing" says, only inside it');
-  ok(/vec3 lc = pal\(off \+ u_lipPos\), uc = pal\(off \+ u_lipPos \+ u_lipStep\);/.test(g) && /col = mix\(col, uc\*\(1\. - u_shade/.test(g), 'the upper lip can take a neighbouring palette colour');
-  ok(/col = mix\(col, lc\*\.3, clamp\(\.5 - \(abs\(min\(up, lo\)\) - u_lipLine\)\/pl, 0\., 1\.\)\*step\(1e-4, u_lipLine\)\);/.test(g) && /lcc \+= vec3\(u_lipGloss\*/.test(g), 'an optional liner round both lips, and the gloss on its own control');
+  ok(/float tb = max\(max\(q\.y - y0 - \.5\*op, y0 \+ \.5\*op - u_teeth\*\.6\*op - q\.y\), q\.x - mw\*\.5\);/.test(g) && /\*step\(1e-3, u_teeth\)\);\n      col = bgOver\(col, mc, clamp\(\.5 - mo\/pl, 0\., 1\.\)\);/.test(g), 'the upper teeth hang from the top of the opening, as far as "Teeth showing" says, only inside it');
+  ok(/vec3 lc = pal\(off \+ u_lipPos\), uc = pal\(off \+ u_lipPos \+ u_lipStep\);/.test(g) && /col = bgOver\(col, uc\*\(1\. - u_shade/.test(g), 'the upper lip can take a neighbouring palette colour');
+  ok(/col = bgOver\(col, lc\*\.3, clamp\(\.5 - \(abs\(min\(up, lo\)\) - u_lipLine\)\/pl, 0\., 1\.\)\*step\(1e-4, u_lipLine\)\);/.test(g) && /lcc \+= vec3\(u_lipGloss\*/.test(g), 'an optional liner round both lips, and the gloss on its own control');
   ok(/clamp\(\.5 - pd\/pl, 0\., 1\.\)\*\(1\. - smoothstep\(0\., mh\*\.08, op\)\)\);/.test(g), 'the line between the lips fades out as they part');
   // presets
   const B = R.BANKS.mask, base = B[0];
@@ -5093,8 +5105,8 @@ section('carved relief');
   ok(/return smin\(d, dd, \.06\);/.test(g) && /if\(ol < \.5\) return d;/.test(g), 'the blob outline is the bare oval; the others melt their features into it');
   ok(/w\.x \*= m\.x\/sx;/.test(g) && /float sx = mir \? sqrt\(m\.x\*m\.x \+ \.02\) : m\.x;/.test(g), 'mirrored, the wobble has no crease at the centre line');
   // the window, wall, halo and shadow
-  ok(/col = mix\(wc, col, inWin\);/.test(g) && /\*\(1\. - inWin\)/.test(g), 'the wall and halo stay out of the window, so it shows what\'s behind');
-  ok(/vec3 col = background\(gl_FragCoord\.xy\/uRes\);/.test(g), 'the window shows the background (see-through on a clear ground)');
+  ok(/col = bgOver\(wc, col, inWin\);/.test(g) && /\*\(1\. - inWin\)/.test(g), 'the wall and halo stay out of the window, so it shows what\'s behind');
+  ok(/vec4 col = vec4\(background\(gl_FragCoord\.xy\/uRes\), 1\.\);/.test(g), 'the window shows the background (see-through on a clear ground)');
   ok(/vec2 qs = q \+ vec2\(cos\(la\), sin\(la\)\)\*u_shadowDist\/S;/.test(g) && /float la = u_lightAngle \+ T\*floor\(u_sweep \+ \.5\);/.test(g) && /vec3 Ld = normalize\(vec3\(cos\(la\)\*cos\(el\), sin\(la\)\*cos\(el\), sin\(el\)\)\)/.test(g),
     'the drop shadow falls away from the light (a pixel reads the frame one shadow-distance toward the light)');
   ok(/max\(crOutline\(qs\), -crWindow\(qs\)\)/.test(g), 'the shadow has the window\'s hole in it too');
@@ -5281,7 +5293,7 @@ section('voronoi cartoon stones');
   ok(rimW(1, .08) === .08 && rimW(0, .08) === 0 && rimW(-1, .08) === 0 && rimW(.5, .08) > 0 && rimW(.5, .08) < .08, 'the rim is full width facing the light, tapers at the sides, and is gone on the far side');
   ok(/float inner = smoothstep\(\.01, \.03, si\);/.test(g) && /sk\*inner/.test(g) && /pt\*inner/.test(g), 'strokes and pits keep off the outline');
   ok(/vec2 sc0 = L\*\(\.1 \+ \.12\*h\.x\)/.test(g), 'highlight strokes sit on the lit side of each stone');
-  ok(/col = mix\(borderC, inkC, smoothstep\(-px, px, sd\)\);\s+col = mix\(col, sc, smoothstep\(-px, px, si\)\);/.test(g) && /float sd = bdR - u_borderW\*\.5, si = sd - u_inkW;/.test(g), 'grout fills the gap, a darker outline rings each stone, then the painted stone');
+  ok(/col = vec4\(mix\(borderC, inkC, smoothstep\(-px, px, sd\)\), 0\.\);\s+col = bgOver\(col, sc, smoothstep\(-px, px, si\)\);/.test(g) && /float sd = bdR - u_borderW\*\.5, si = sd - u_inkW;/.test(g), 'grout fills the gap, a darker outline rings each stone, then the painted stone');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width still taken once');
   // presets and motion
   const B = R.BANKS.voronoi, by = n => B.find(p => p.n === n || p.name === n);
@@ -5596,7 +5608,7 @@ section('liquid chrome');
   ok(/float sw = mix\(\.35, \.004, u_sharp\);/.test(g) && (g.match(/\bsw\b/g) || []).length >= 6 && /mix\(12\., 700\., u_sharp\)/.test(g), 'sharpness blurs the horizon, the softboxes and the sun together');
   ok(/float a = atan\(r\.x, r\.z\) \+ T\*floor\(u_envSpin \+ \.5\)/.test(g) && /float sa = \.9 - T\*floor\(u_envSpin \+ \.5\);/.test(g), 'the studio turns whole turns a loop, and the sun turns with the softboxes');
   ok(/mix\(vec3\(1\.\), pal\(u_tintPos \+ off\)\*1\.4, u_tint\)/.test(g) && /pal\(u_skyPos \+ off\)/.test(g) && /pal\(u_groundPos \+ off\)/.test(g), 'palette sky, ground and tint');
-  ok(/return mix\(background\(gl_FragCoord\.xy\/uRes\), col, cover\);/.test(g) && /float cover = st < \.5 \?/.test(g), 'outside the blobs the background shows; a sheet covers everything');
+  ok(/return bgDone\(bgOver\(vec4\(background\(gl_FragCoord\.xy\/uRes\), 1\.\), col, cover\)\);/.test(g) && /float cover = st < \.5 \?/.test(g), 'outside the blobs the background shows; a sheet covers everything');
   // presets and motion
   const B = R.BANKS.liquidChrome, names = B.map(p => p.n || p.name);
   ok(names.join() === 'Mercury drops,Chrome sheet,Rising drops,Liquid gold,Oil slick,Molten neon', 'presets: mercury drops, a chrome sheet, rising drops, liquid gold, an oil slick, molten neon');
@@ -5757,7 +5769,7 @@ section('marker vortex');
   ok(/hash33\(vec3\(li, ci, 7\.31\)\)/.test(gc) && /hash33\(vec3\(ci, li, 3\.17\)\)/.test(gc), 'each mark\'s dice come from its lane and its cell in the repeat, so they repeat with it');
   ok(/1\. \+ \.45\*u_lumpy\*sin\(PI\*t\) : 1\. - \.35\*u_lumpy\*sin\(PI\*t\)/.test(gc), 'dashes are lumpy: a bulge or a pinch along their length');
   ok(/float cover = \(1\. - smoothstep\(-px, px, d\*Sv\)\)\*smoothstep\(px, 3\.\*px, Sv\*u_markW\);/.test(gc), 'edges are antialiased in pixels, and marks too thin to draw fade out toward the centre');
-  ok(/vec3 col = pal\(off \+ h2\.y\*u_colSpan\)/.test(gc) && /return mix\(background\(gl_FragCoord\.xy\/uRes\), col, cover\);/.test(gc), 'one palette colour per mark over the background (black, a colour or transparent)');
+  ok(/vec3 col = pal\(off \+ h2\.y\*u_colSpan\)/.test(gc) && /return bgDone\(bgOver\(vec4\(background\(gl_FragCoord\.xy\/uRes\), 1\.\), col, cover\)\);/.test(gc), 'one palette colour per mark over the background (black, a colour or transparent)');
   ok((g.match(/fwidth\(/g) || []).length === 1 && g.indexOf('fwidth(') < g.indexOf('if('), 'fwidth is called once, before any branch');
   // presets and motion
   const B = R.BANKS.markerVortex, names = B.map(p => p.n || p.name);
@@ -5943,7 +5955,7 @@ section('flow-field strokes');
   ok(/float tt = clamp\(dot\(pa, dir\)\/h, 0\., 1\.\), dd = length\(pa - dir\*h\*tt\);/.test(gc) && /bt = sg\*\(float\(n\) \+ tt\)\/8\.;/.test(gc), 'distance to each traced segment, and where along the stroke (−1 to 1) the nearest point is');
   ok(/float r = W\*\(1\. - u_taper\*bt\*bt\), rr = max\(r, px\*\.6\);/.test(gc) && /\(r\/rr\)\*u_opacity/.test(gc), 'the line tapers toward its ends; lines thinner than a pixel draw fainter rather than break up');
   // blending: weighted by a random depth, so the result doesn't depend on which cell a stroke came from
-  ok(/float w = a\*exp2\(hs\.z\*10\.\);/.test(gc) && /acc \+= col\*w; wsum \+= w; trans \*= 1\. - a;/.test(gc) && /return mix\(bg, wsum > 0\. \? acc\/wsum : bg, 1\. - trans\);/.test(gc), 'overlaps blend by a random depth per stroke, see-through by opacity');
+  ok(/float w = a\*exp2\(hs\.z\*10\.\);/.test(gc) && /acc \+= col\*w; wsum \+= w; trans \*= 1\. - a;/.test(gc) && /return bgDone\(wsum > 0\. \? bgOver\(bg, acc\/wsum, 1\. - trans\) : bg\);/.test(gc), 'overlaps blend by a random depth per stroke, see-through by opacity');
   const blend = list => { let acc = 0, ws = 0, tr = 1; for (const [c, a, z] of list) { const w = a * 2 ** (z * 10); acc += c * w; ws += w; tr *= 1 - a; } return (ws > 0 ? acc / ws : 0) * (1 - tr); };
   const L = [[1, .9, .8], [0, 1, .1], [.5, .6, .5]];
   ok(Math.abs(blend(L) - blend([L[2], L[0], L[1]])) < 1e-12 && Math.abs(blend([[1, 1, .9], [0, 1, .2]]) - 1) < .01, 'the same in any order, and the top stroke shows where two solid strokes cross');
@@ -7907,7 +7919,7 @@ section('text forms (#232)');
   ok(pI('textTopo', 'flow') && pI('textTopo', 'index') && pI('textTopo', 'warpCycles'), 'flow, index lines and warp drift are whole numbers');
   ok(/float grp = max\(u_index, 1\.\), S = u_flow\*grp;/.test(tp) && /float v = d\/u_spacing - uPhase\*S/.test(tp) && /abs\(mod\(n, grp\)\) < \.5/.test(tp), 'lines flow by whole index groups, so the bold lines are the same lines at the seam');
   ok((tp.match(/uPhase\*S\)\*u_colorPer/g) || []).length === 2, 'line and band colours follow where the line is, so they match at the seam');
-  ok(/if\(d0 < 0\. && u_inside > 1\.5\) vis = 0\.;/.test(tp) && /if\(u_inside < \.5\) col = mix\(col, fc, smoothstep\(aa, -aa, d0\)\);/.test(tp), 'letters: solid, lined or empty');
+  ok(/if\(d0 < 0\. && u_inside > 1\.5\) vis = 0\.;/.test(tp) && /if\(u_inside < \.5\) col = bgOver\(col, fc, smoothstep\(aa, -aa, d0\)\);/.test(tp), 'letters: solid, lined or empty');
   // Drip type: nothing left at the seam
   const dp = S.textDrip.glsl;
   ok(/float L = len\*smoothstep\(0\., \.72, ph\)\*\(1\. - smoothstep\(\.74, 1\., ph\)\);/.test(dp) && /\*smoothstep\(0\., \.15, L\/max\(len, 1e-3\)\);/.test(dp), 'drips grow from nothing and pull back to nothing');
