@@ -70,32 +70,33 @@ const CHECKS = {
     });
     assert(!r.length, r.join('; '));
   },
-  // tap tempo from the keyboard and a pad, then a MIDI clock with jitter: lock on, unplug mid-set, come back
+  // tap tempo from the keyboard and a pad, then a MIDI clock with jitter: lock on, unplug mid-set, come back.
+  // The panel changes once per drawn frame, so on slow machines wait for what should show, not for a fixed time
   async tempo({page}){
     const r = await page.evaluate(async () => {
-      const out = [], wait = ms => new Promise(r => setTimeout(r, ms)), inputs = new Map(), pad = {id: 'p', name: 'Test pad'}, mixer = {id: 'm', name: 'Test mixer'};
+      const out = [], wait = ms => new Promise(r => setTimeout(r, ms)), until = async ok => { for(const end = performance.now() + 20000; !ok() && performance.now() < end;) await wait(20); return ok(); }, inputs = new Map(), pad = {id: 'p', name: 'Test pad'}, mixer = {id: 'm', name: 'Test mixer'};
       const fake = {inputs, onstatechange: null}; inputs.set('p', pad); inputs.set('m', mixer);
       Object.defineProperty(navigator, 'requestMIDIAccess', {configurable: true, value: async () => fake}); SETTINGS.midi = [];
-      setLayers([layerFromDef({vis: 'truchet', preset: 0, blend: 0, key: 0})], 0); S.g.loop = 12; setPlaying(true); document.querySelector('.ptabs [data-tab=live]').click();
+      setLayers([layerFromDef({vis: 'truchet', preset: 0, blend: 0, key: 0})], 0); S.g.loop = 12; resize = () => {}; canvas.width = canvas.height = 64; setPlaying(true); document.querySelector('.ptabs [data-tab=live]').click();
       const send = (inp, d, timeStamp) => inp.onmidimessage?.({data: d, timeStamp}), key = (k, t, shiftKey) => { const e = new KeyboardEvent('keydown', {key: k, shiftKey}); Object.defineProperty(e, 'timeStamp', {value: t}); window.dispatchEvent(e); };
-      let t = performance.now() - 4000; for(let i = 0; i < 8; i++) key('p', t + i*500); await wait(150);
+      let t = performance.now() - 4000; for(let i = 0; i < 8; i++) key('p', t + i*500);
       const text = () => document.getElementById('tempoStatus').textContent;
-      if(Math.abs(TEMPO.bpm - 120) > .1 || document.getElementById('bpm').value !== '120' || !/tapped/.test(text())) out.push('P did not tap 120 BPM: ' + text());
+      if(!await until(() => Math.abs(TEMPO.bpm - 120) < .1 && document.getElementById('bpm').value === '120' && /tapped/.test(text()))) out.push('P did not tap 120 BPM: ' + text());
       key('P', performance.now(), true); if(Math.abs(tempoBeats(performance.now())) > .5) out.push('Shift P did not set beat one');
       await connectMidi(); buildPanel(); midiLearn = {target: {t: 'click', sel: '#tapTempo'}, once: true}; send(pad, [0x90, 40, 90]);
-      TEMPO.taps.length = 0; for(let i = 0; i < 4; i++){ send(pad, [0x90, 40, 90]); send(pad, [0x80, 40, 0]); await wait(400); } if(TEMPO.taps.length !== 4) out.push('a learnt pad did not tap: ' + TEMPO.taps.length);
+      let heard = 0; for(let i = 0; i < 4; i++){ const was = TEMPO.taps.at(-1); send(pad, [0x90, 40, 90]); send(pad, [0x80, 40, 0]); if(TEMPO.taps.at(-1) !== was) heard++; await wait(200); } if(heard !== 4) out.push('a learnt pad tapped ' + heard + ' times of 4');
       const pick = document.getElementById('clockIn'); pick.value = '1'; pick.onchange(); if(SETTINGS.clockIn?.name !== 'Test mixer') out.push('the clock input was not chosen');
-      const per = 60000/128/24, run = async ms => { const end = performance.now() + ms; while(performance.now() < end){ for(; n0 + k*per <= performance.now(); k++) send(mixer, [0xf8], n0 + k*per + (k*7919 % 13 - 6)/3); await wait(8); } }; let n0 = performance.now(), k = 0;
-      send(mixer, [0xfa], n0); await run(2500);
-      if(TEMPO.source !== 'midi' || Math.abs(TEMPO.bpm - 128) > .8 || !/from MIDI clock/.test(text()) || !document.getElementById('bpm').disabled) out.push('no lock on the clock: ' + text());
+      const per = 60000/128/24, run = async ok => { const end = performance.now() + 20000; while(!ok() && performance.now() < end){ for(; n0 + k*per <= performance.now(); k++) send(mixer, [0xf8], n0 + k*per + (k*7919 % 13 - 6)/3); await wait(8); } return ok(); }; let n0 = performance.now(), k = 0;
+      send(mixer, [0xfa], n0);
+      if(!await run(() => k > 96 && TEMPO.source === 'midi' && Math.abs(TEMPO.bpm - 128) < .8 && /from MIDI clock/.test(text()) && document.getElementById('bpm').disabled)) out.push('no lock on the clock: ' + text());
       // a bar cue goes on the bar
       STAGE.slots = [{name: 'Next', trans: 'cut', dur: 1, look: lookOfNow(), still: ''}]; SETTINGS.stageQuant = 3; let at = 0; const go = stageGo; stageGo = (...a) => { at = performance.now(); return go(...a); };
-      stageFire(0); const due = stageDue; await run(2600); stageGo = go; const bars = (stageOrigin - n0)/(per*96);
-      if(!at || at < stageDue - 30 && at < due - 30) out.push('the bar cue did not wait for its bar'); if(Math.abs(bars - Math.round(bars))*per*96 > 12) out.push('the bar is off the clock by ' + (Math.abs(bars - Math.round(bars))*per*96).toFixed(1) + ' ms');
-      document.getElementById('loopFollow').click(); await run(300); if(Math.abs(masterLoop() - 7.5) > .06) out.push('the loop did not follow: ' + masterLoop());
-      const frozen = phase; inputs.delete('m'); fake.onstatechange?.(); await wait(1500);
-      if(!/stopped. Holding 12[78]/.test(text()) || document.getElementById('bpm').disabled) out.push('no word that the clock stopped: ' + text()); if(phase === frozen) out.push('the picture stopped with the clock');
-      inputs.set('m', mixer); fake.onstatechange?.(); n0 = performance.now(); k = 0; await run(1500); if(!/from MIDI clock/.test(text())) out.push('the clock was not picked up again: ' + text());
+      stageFire(0); const due = stageDue, asked = performance.now(), went = await run(() => at); stageGo = go; const bars = (stageOrigin - n0)/(per*96);
+      if(!went) out.push('the bar cue never went'); else if(at < due - 30) out.push(`the bar cue went ${Math.round(due - at)} ms early`); if(due - asked > per*96 + 30) out.push('the cue skipped a bar'); if(Math.abs(bars - Math.round(bars))*per*96 > 12) out.push('the bar is off the clock by ' + (Math.abs(bars - Math.round(bars))*per*96).toFixed(1) + ' ms');
+      document.getElementById('loopFollow').click(); if(!await run(() => Math.abs(masterLoop() - 7.5) < .06)) out.push('the loop did not follow: ' + masterLoop());
+      const frozen = phase; inputs.delete('m'); fake.onstatechange?.();
+      if(!await until(() => /stopped. Holding 12[78]/.test(text()) && !document.getElementById('bpm').disabled)) out.push('no word that the clock stopped: ' + text()); if(!await until(() => phase !== frozen)) out.push('the picture stopped with the clock');
+      inputs.set('m', mixer); fake.onstatechange?.(); n0 = performance.now(); k = 0; if(!await run(() => /from MIDI clock/.test(text()))) out.push('the clock was not picked up again: ' + text());
       document.getElementById('loopFollow').click(); return out;
     });
     assert(!r.length, r.join('; '));
