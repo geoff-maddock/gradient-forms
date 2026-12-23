@@ -145,6 +145,7 @@ vec3 map(vec3 p){
   float dir = (u_altDir > .5 && mod(ci,2.) > .5) ? -1. : 1.;
   q.y += uPhase*u_scrollCycles*2.*pitch*dir + ci*u_colOffset*pitch;
   q.xz = rot(T*u_spinCycles*dir + ci*u_colTwist)*q.xz;
+  float gone = uPhase*u_scrollCycles*2.*dir;   // links scrolled past so far: the colour goes by where a link is, so it closes with the loop
   float id0 = round(q.y/pitch);
   vec3 res = vec3(1e9, 0., 0.);
   for(int k=-1;k<=1;k++){
@@ -153,7 +154,7 @@ vec3 map(vec3 p){
     if(mod(id,2.) > .5) lp.xz = lp.zx;
     float d2 = length(vec2(lp.x, max(abs(lp.y)-e, 0.))) - R;
     float d = length(vec2(d2, lp.z)) - r;
-    if(d < res.x) res = vec3(d, id*u_linkShift, ci*.17);
+    if(d < res.x) res = vec3(d, (id - gone)*u_linkShift, ci*.17);
   }
   return res;
 }`
@@ -176,12 +177,13 @@ vec3 map(vec3 p){
   float col = round(g.x/s);
   vec2 lc = g - vec2(col,row)*s;
   vec3 lp = vec3(lc, p.z);
-  vec3 h3 = hash33(vec3(col, row, 3.1));
-  float h = h3.x;
-  vec3 ax = normalize(h3 - .5 + vec3(0.,0.,.001));
-  float turns = (h > .5 ? 1. : -1.)*floor(1. + h3.y*1.99);
-  lp = axisRot(ax, T*u_tumbleCycles*turns + h*TAU)*lp;
-  lp = axisRot(vec3(1.,.3,.2), h3.z*TAU)*lp;
+  // over the loop each capsule turns into the one whose place it takes at the end, so the rows can stay random
+  vec3 h3 = hash33(vec3(col, row, 3.1)), g3 = hash33(vec3(col, row - 2.*floor(u_scrollCycles + .5), 3.1));
+  float s1 = smoothstep(0., 1., uPhase), h = mix(h3.x, g3.x, s1);
+  vec3 ax = mix(normalize(h3 - .5 + vec3(0.,0.,.001)), normalize(g3 - .5 + vec3(0.,0.,.001)), s1) + vec3(0.,0.,1e-4);
+  vec2 turns = vec2(h3.x > .5 ? 1. : -1., g3.x > .5 ? 1. : -1.)*floor(1. + vec2(h3.y, g3.y)*1.99);
+  lp = axisRot(ax, T*u_tumbleCycles*mix(turns.x, turns.y, s1) + h*TAU)*lp;
+  lp = axisRot(vec3(1.,.3,.2), mix(h3.z, g3.z, s1)*TAU)*lp;
   float d = sdCapsuleY(lp, u_len, u_rad);
   vec2 edge = s*.5 - abs(lc);
   d = min(d, max(min(edge.x, edge.y), 0.) + .02);
@@ -245,6 +247,9 @@ vec3 map(vec3 p){
   float c = u_cell, rh = c*.8660254;
   float bound = max(length(p.xy) - u_extent - c, abs(p.z) - c*1.5);
   if(bound > c*.5) return vec3(bound, 0., 0.);
+  // the colour rides outward with the wave, by the nearest whole number of palettes per loop
+  float cs = uCoord*uPalScale, band = u_ringBand*3.;
+  float ride = abs(cs) > 1e-3 ? uPhase*floor(u_waveCycles*band*cs + .5)/cs : 0.;
   vec3 res = vec3(1e9, 0., 0.);
   float row0 = round(p.y/rh);
   for(int j=-1;j<=1;j++){
@@ -261,7 +266,7 @@ vec3 map(vec3 p){
       float r = c*.5*mix(u_minR, u_maxR, w);
       vec3 q = p - vec3(cp, sin(ph)*u_depth*c);
       float d = length(q) - r;
-      if(d < res.x) res = vec3(d, ph/TAU*u_ringBand*3., 0.);
+      if(d < res.x) res = vec3(d, cd*u_freq/TAU*band - ride, 0.);
     }
   }
   return vec3(min(res.x, max(bound, 0.) + c*.5), res.yz);
@@ -603,14 +608,14 @@ gradientGlass: {
   glsl: `
 float aspectR(){ return uRes.x/uRes.y; }
 // composite one pill (and its glow/shadow) onto col
-void pillOver(inout vec3 col, float d, float along, float lat, float w, float id, float L, float fade){
+void pillOver(inout vec4 col, float d, float along, float lat, float w, float id, float L, float fade){
   float t = clamp(along, -1., 1.)*u_gradAlong*.5 + id*u_idShift + L*.13 + uPhase*uPalCycles;
   vec3 c = mix(pal(t), pal(t + .27), smoothstep(-1., 1., lat)*u_gradAcross);
   // inner blur: blend toward the pill's average colour away from the edge
   c = mix(c, .5*(pal(t + .1) + pal(t - .1)), u_blur*.5);
   if(d > 0.){
     float halo = exp(-d/(u_glowSize*w*4.));
-    col += c*halo*u_glow*.25*fade;
+    col.rgb += c*halo*u_glow*.25*fade;
     col *= 1. - u_shadow*exp(-d/(u_shadowSize*w*4.))*.8*fade;
     return;
   }
@@ -622,10 +627,10 @@ void pillOver(inout vec3 col, float d, float along, float lat, float w, float id
   c += vec3(1.)*(rim + edge)*.6;
   float a = smoothstep(0., -max(u_soft*w, 1.5/uRes.y), d);
   float op = L > .5 ? u_glass : 1.;
-  col = mix(col, c, a*op*fade);
+  col = bgOver(col, c, a*op*fade);
 }
 vec3 image(vec2 uv){
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float colW = 2.*aspectR()/u_cols;
   float w = colW*u_width;
   float H = u_slotH;
@@ -695,7 +700,7 @@ vec3 image(vec2 uv){
       }
     }
   }
-  return col;
+  return bgDone(col);
 }`
 },
 minimalLattice: {
@@ -1045,17 +1050,27 @@ vec3 map(vec3 p){
   vec3 q = p + vec3(c*.5, c*.5, 0.);   // keep the camera off cell boundaries
   q.z += uPhase*u_flyCycles*c;
   vec3 id = floor(q/c), l = q - (id + .5)*c;
+  // to close the loop, a long flight repeats the field; in a short one, where a repeat would show, each cube
+  // shrinks away once per loop, at its own moment, and comes back as the one whose place it takes at the end
+  float fly = floor(u_flyCycles + .5), here = 1.;
+  if(fly >= 6.) id.z = mod(id.z, fly);
+  else if(fly > .5){
+    float at = uPhase - .12 - .76*hash13(id + 7.3);
+    here = smoothstep(0., .12, abs(at));
+    if(at > 0.) id.z -= fly;
+  }
   vec3 h = hash33(id), h2 = hash33(id + 19.7);
   float sz = c*.5*mix(u_minSize, u_maxSize, pow(h.y, u_sizeBias));
   vec3 off = (h2 - .5)*(c - 2.*sz)*.9;
   float spin = floor(1. + h2.x*1.99)*(h2.y > .5 ? 1. : -1.);
   vec3 lp = axisRot(h2*2. - 1. + vec3(.01), h.z*TAU + T*u_spinCycles*spin)*(l - off);
   vec2 cxy = (id.xy + .5)*c + off.xy - c*.5;
-  bool keep = h.x < u_density && length(cxy) > u_clear;
+  bool keep = h.x < u_density && here > .01 && length(cxy) > u_clear;
+  sz *= max(here, .01);
   float d = keep ? sdBoxR(lp, vec3(sz), sz*.12) : 1e9;
   vec3 e = c*.5 - abs(l);
   float guard = max(min(min(e.x, e.y), e.z), 0.) + c*.03;
-  gGlowD = d + gMarchT*u_fog*.6;
+  gGlowD = d + gMarchT*u_fog*.6 + (1./max(here, .01) - 1.)*.1;   // a cube on its way in or out glows less
   gLocal = lp; gSize = sz;
   return vec3(min(d, guard), 0., fract(h.z*13.7 + h.x*3.1));
 }
@@ -1660,14 +1675,14 @@ vec3 image(vec2 p){
   float aaL = aa;
   vec3 paper = pal(u_paperPos + uPhase*uPalCycles), inkC = pal(u_inkPos + uPhase*uPalCycles);
   if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
-  if(uTransp > .5) paper = vec3(uMatte);   // transparent background: drawn over black and white, alpha from the difference
+  vec4 ground = vec4(uTransp > .5 ? vec3(uMatte) : paper, 1.);   // transparent background: how much of it shows gives the alpha
   float ink = 1. - smoothstep(-aa, aa, d);
   float ln = 1. - smoothstep(u_lineW - aaL, u_lineW + aaL, sLine);
   if(u_echo > 0.){
     float e = d - u_echoGap*floor(d/u_echoGap + .5);
     ln = max(ln, (1. - smoothstep(u_lineW*.6 - aa, u_lineW*.6 + aa, abs(e)))*step(u_echoGap*.5, d)*step(d, u_echoGap*(u_echo + .5)));
   }
-  vec3 fillC = inkC;
+  vec4 fillC = vec4(inkC, 0.);
   float shd = floor(u_shade + .5);
   if(shd > 0.){
     vec2 g = vec2(dFdx(d), dFdy(d));
@@ -1679,16 +1694,15 @@ vec3 image(vec2 p){
       float e = .5 + .5*r.y + .12*sin(r.x*5. + T);
       e = mix(e, step(.52, e)*.85 + .08, .6);                // a hard horizon line, as on polished metal
       e += .5*pow(max(dot(r, normalize(vec3(-.45, .6, .65))), 0.), 30.);
-      fillC = pal(u_inkPos + clamp(e, 0., 1.)*u_tone + uPhase*uPalCycles);
-      if(u_invert > .5) fillC = mix(inkC, pal(u_inkPos + uPhase*uPalCycles), clamp(e, 0., 1.));
+      fillC.rgb = pal(u_inkPos + clamp(e, 0., 1.)*u_tone + uPhase*uPalCycles);
+      if(u_invert > .5) fillC.rgb = mix(inkC, pal(u_inkPos + uPhase*uPalCycles), clamp(e, 0., 1.));
     } else {
       float lit = clamp(dot(nn, normalize(vec3(-.5, .55, .65)))*1.15 - .1, 0., 1.);
       float dots = hash12(floor(p*uRes.y*.5));
-      fillC = mix(inkC, paper, step(dots, lit*lit*.9));      // fewer dots where the light falls (see-through when transparent)
+      fillC = bgOver(inkC, ground, step(dots, lit*lit*.9));      // fewer dots where the light falls (see-through when transparent)
     }
   }
-  vec3 col = mix(paper, fillC, ink);
-  return mix(col, inkC, ln*(1. - ink));
+  return bgDone(bgOver(bgOver(ground, fillC, ink), inkC, ln*(1. - ink)));
 }`
 },glyphSynth: {
   name:'Glyph synthesis', kind:'2d', group:'graphic', bg:true, bgPaper:true,
@@ -1832,8 +1846,6 @@ vec3 image(vec2 p){
   gEase = u_morph > .001 ? smoothstep(1. - u_morph, 1., cT) : 0.;
   vec3 paper = pal(u_paperPos + uPhase*uPalCycles), inkC = pal(u_inkPos + uPhase*uPalCycles), shd = pal(u_shadowPos + uPhase*uPalCycles);
   if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
-  vec3 paperC = paper;                      // tag text and furniture over ink keep the real paper colour
-  if(uTransp > .5) paper = vec3(uMatte);   // transparent background: drawn over black and white, alpha from the difference
   float shM = 0.;
   if(u_shadow > 0.){ vec2 so = vec2(cos(u_shadowAng), sin(u_shadowAng))*u_shadow; shM = 1. - smoothstep(-px, px, sceneD(p - so)); }
   float inkM = 0., midM = 0., st = floor(u_style + .5);
@@ -1876,14 +1888,14 @@ vec3 image(vec2 p){
     if(u_cross > .5 && lay == 0.){ float R = .04; crossM = max(hair(length(p) - R, px*.8), max(hair(p.x, px*.7)*step(abs(p.y), R*2.5), hair(p.y, px*.7)*step(abs(p.x), R*2.5))); }
     if(u_boxes > .5) boxM = hair(boxD(p, vec2(asp*.9, .9)), px*.8);
   }
-  vec3 col = mix(paper, inkC, netM);
-  col = mix(col, shd, shM);
-  col = mix(col, shd, midM);
-  col = mix(col, inkC, inkM);
-  vec3 over = mix(inkC, paperC, inkM);   // furniture stays visible on top of the ink
-  col = mix(col, over, max(boxM, crossM));
-  col = mix(col, mix(inkC, paperC, tag.y), tag.x);
-  return col;
+  vec4 col = bgOver(vec4(uTransp > .5 ? vec3(uMatte) : paper, 1.), inkC, netM);
+  col = bgOver(col, shd, shM);
+  col = bgOver(col, shd, midM);
+  col = bgOver(col, inkC, inkM);
+  vec3 over = mix(inkC, paper, inkM);   // furniture stays visible on top of the ink
+  col = bgOver(col, over, max(boxM, crossM));
+  col = bgOver(col, mix(inkC, paper, tag.y), tag.x);
+  return bgDone(col);
 }`
 },gradField: {
   name:'Gradient field', kind:'2d', group:'layer',
@@ -2062,7 +2074,7 @@ vec3 image(vec2 p){
   float N = rep < .5 ? 1. : rep < 1.5 ? cols*rows : cnt;
   float spin = floor(u_spin + .5), pc = floor(u_pulseCycles + .5), oc = floor(u_orbitCycles + .5);
   float px = length(fwidth(p))*.7 + 1e-5;
-  vec3 col = background(gl_FragCoord.xy/uRes), glow = vec3(0.);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 glow = vec3(0.);
   p -= vec2(u_cx, u_cy);
   for(int j = 0; j < 64; j++){
     float i = float(j);
@@ -2085,10 +2097,10 @@ vec3 image(vec2 p){
     if(u_outline > .5) d = abs(d) - u_width*.5;
     vec3 ci = pal(u_offset + i*u_colStep + uPhase*uPalCycles);
     float cov = 1. - smoothstep(-px - u_soft, px + u_soft, d);
-    col = mix(col, ci, cov);
+    col = bgOver(col, ci, cov);
     if(u_glow > 0.) glow += ci*u_glow*exp(-max(d, 0.)/u_glowSize)*(1. - cov);
   }
-  return col + glow;
+  return bgDone(col + vec4(glow, 0.));
 }`
 },
 lines: {
@@ -2269,7 +2281,7 @@ vec3 spCol(float t){ return pal(u_offset + t*u_colSpan + uPhase*uPalCycles); }
 vec3 image(vec2 p){
   float px = length(fwidth(p))*.7 + 1e-6;   // once, outside every branch
   float m = floor(u_mode + .5), N = floor(u_bars + .5), ar = uRes.x/uRes.y;
-  vec3 col = background(gl_FragCoord.xy/uRes), glow = vec3(0.);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 glow = vec3(0.);
   vec2 c = vec2(u_cx, u_cy);
   int K = u_glow > 0. ? 1 : 0;              // neighbouring bars only matter for the glow
   if(m < 1.5){                              // bars, mirrored bars
@@ -2283,12 +2295,12 @@ vec3 image(vec2 p){
       vec2 q = p - vec2(u_cx - W + (i + .5)*bw, u_cy);
       float d = m < .5 ? spBox(q - vec2(0., H*.5), vec2(hw, H*.5)) : spBox(q, vec2(hw, H*.5));
       vec3 bc = spCol(u_colourBy < .5 ? x : lp.x);
-      col = mix(col, bc, 1. - smoothstep(-px, px, d));
+      col = bgOver(col, bc, 1. - smoothstep(-px, px, d));
       if(u_caps > .5){
         float yc = (m < .5 ? P : P*.5) + u_capH*2.;
         float dc = spBox(q - vec2(0., yc), vec2(hw, u_capH*.5));
         if(m > .5) dc = min(dc, spBox(q + vec2(0., yc), vec2(hw, u_capH*.5)));
-        col = mix(col, mix(bc, vec3(1.), .45), 1. - smoothstep(-px, px, dc));
+        col = bgOver(col, mix(bc, vec3(1.), .45), 1. - smoothstep(-px, px, dc));
         d = min(d, dc);
       }
       glow += bc*u_glow*.35*exp(-max(d, 0.)/.035);
@@ -2305,10 +2317,10 @@ vec3 image(vec2 p){
       float da = abs(f)*arc - .5*(1. - u_gap)*arc;
       float d = max(da, abs(r - u_radius - H*.5) - H*.5);
       vec3 bc = spCol(u_colourBy < .5 ? x : lp.x);
-      col = mix(col, bc, 1. - smoothstep(-px, px, d));
+      col = bgOver(col, bc, 1. - smoothstep(-px, px, d));
       if(u_caps > .5){
         float dc = max(da, abs(r - u_radius - P - u_capH*2.) - u_capH*.5);
-        col = mix(col, mix(bc, vec3(1.), .45), 1. - smoothstep(-px, px, dc));
+        col = bgOver(col, mix(bc, vec3(1.), .45), 1. - smoothstep(-px, px, dc));
         d = min(d, dc);
       }
       glow += bc*u_glow*.35*exp(-max(d, 0.)/.035);
@@ -2328,10 +2340,10 @@ vec3 image(vec2 p){
       t = u_colourBy < .5 ? x : abs(w);
     }
     vec3 lc = spCol(t);
-    col = mix(col, lc, 1. - smoothstep(-px, px, d));
+    col = bgOver(col, lc, 1. - smoothstep(-px, px, d));
     glow += lc*u_glow*.6*exp(-max(d, 0.)/.03);
   }
-  return col + glow;
+  return bgDone(col + vec4(glow, 0.));
 }`
 },
 truchet: {
@@ -2450,17 +2462,17 @@ vec3 image(vec2 p){
   float hb = hash12(cell + lvl*31.7 + 1.7), ho = hash12(cell*1.73 + lvl*13.1 + 9.2);
   float a = tcFlip(ho);
   float pxl = px/(u_scale*size), flip = step(.5, hb), inv = mod(lvl, 2.), flowPh = uPhase*floor(u_flow + .5);
-  vec3 col = background(gl_FragCoord.xy/uRes), glow = vec3(0.);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 glow = vec3(0.);
   vec3 fillC = pal(u_fillPos + uPhase*uPalCycles);
   if(st > 1.5 && st < 2.5){                 // triangles: half of each tile filled, four orientations
     vec2 lq = rot((floor(hb*4.) + a)*PI*.5)*q;
     float bx = tcBox(lq, vec2(.5 - u_lineW*.5)), dh = (lq.x - lq.y)*.7071;
     vec3 tc = pal(u_offset + u_colSpan*hash12(cell*2.9 + lvl) + flowPh + uPhase*uPalCycles);
-    if(u_fill > .5) col = mix(col, fillC, 1. - smoothstep(-pxl, pxl, max(-dh, bx)));
+    if(u_fill > .5) col = bgOver(col, fillC, 1. - smoothstep(-pxl, pxl, max(-dh, bx)));
     float d = max(dh, bx);
-    col = mix(col, tc, 1. - smoothstep(-pxl, pxl, d));
+    col = bgOver(col, tc, 1. - smoothstep(-pxl, pxl, d));
     glow += tc*u_glow*.3*exp(-max(d, 0.)*10.);
-    return col + glow;
+    return bgDone(col + vec4(glow, 0.));
   }
   vec2 lq = rot(a*PI*.5)*q;
   vec2 aq = flip > .5 ? vec2(-lq.x, lq.y) : lq;
@@ -2480,11 +2492,11 @@ vec3 image(vec2 p){
     }
     par = mod(cell.x + cell.y + flip + step(aq.x, aq.y), 2.);
   }
-  if(u_fill > .5) col = mix(col, fillC, abs(par - a));   // mid-flip the two colours cross-fade
+  if(u_fill > .5) col = bgOver(col, fillC, abs(par - a));   // mid-flip the two colours cross-fade
   vec3 pc = pal(u_offset + u_colSpan*(.5 - .5*cos(TAU*(sp + flowPh))) + uPhase*uPalCycles);
-  col = mix(col, pc, 1. - smoothstep(-pxl, pxl, d));
+  col = bgOver(col, pc, 1. - smoothstep(-pxl, pxl, d));
   glow += pc*u_glow*.3*exp(-max(d, 0.)*10.);
-  return col + glow;
+  return bgDone(col + vec4(glow, 0.));
 }`
 },
 lissajous: {
@@ -2550,7 +2562,7 @@ vec3 image(vec2 p){
   else if(m > 1.5 && m < 2.5){ tTot = TAU*floor(u_swings + .5); fs = (A + B)*.5*floor(u_swings + .5); }
   else if(m > 2.5){ tTot = mod(A*B, 2.) > .5 ? PI*B : TAU*B; fs = (A + B)*tTot/(TAU*B); }
   bool open = m > 1.5 && m < 2.5;            // the harmonograph doesn't close: never join its ends
-  vec3 col = background(gl_FragCoord.xy/uRes), glow = vec3(0.);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 glow = vec3(0.);
   float NR = floor(u_repeats + .5), vis = clamp(u_trail, .02, 1.), flowPh = uPhase*floor(u_flow + .5);
   float reach = u_lineW + (u_glow > 0. ? u_glowSize*6. : 0.) + 2.*px;
   float n = clamp(floor(u_detail*fs*vis), 8., 1023.), dt = vis*tTot/n;
@@ -2585,10 +2597,10 @@ vec3 image(vec2 p){
     float u = (t0 + bs*vis*tTot)/tTot, ug = (t0 + gs*vis*tTot)/tTot, c0 = u_offset + i*u_colStep + uPhase*uPalCycles;
     vec3 ci = pal(c0 + u_colSpan*(.5 - .5*cos(TAU*(u + flowPh))));
     float cov = 1. - smoothstep(-px, px, d);
-    col = mix(col, ci, cov);
+    col = bgOver(col, ci, cov);
     if(u_glow > 0.) glow += pal(c0 + u_colSpan*(.5 - .5*cos(TAU*(ug + flowPh))))*u_glow*.5*gBest*(1. - cov);
   }
-  return col + glow;
+  return bgDone(col + vec4(glow, 0.));
 }`
 },
 maw: {
@@ -2962,22 +2974,22 @@ vec3 image(vec2 p){
     }
   } else { bd = (F2 - F1)*.5; bdR = bd; }
   float cellH = hash12(mc + 3.1), off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
-  vec3 bg = background(gl_FragCoord.xy/uRes), col = bg, glow = vec3(0.);
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.), col = bg; vec3 glow = vec3(0.);
   vec3 cellC = pal(off + (u_colourBy < .5 ? cellH : F1)*u_colSpan);
   vec3 bc = pal(u_borderPos + off), borderC = mix(bc, vec3(0.), u_borderDark);
   float bw = u_borderW*.5, sw = px + u_soft*.15;
   float edge = u_borderW > 0. ? 1. - smoothstep(bw - sw, bw + sw, bd) : 0.;
   if(st < .5){                                  // flat cells
-    col = cellC*mix(1., .55 + .45*smoothstep(0., .25, bd), u_bevel);
-    col = mix(col, borderC, edge);
+    col = vec4(cellC*mix(1., .55 + .45*smoothstep(0., .25, bd), u_bevel), 0.);
+    col = bgOver(col, borderC, edge);
   } else if(st < 1.5){                          // borders only
-    col = mix(bg, bc, edge);
+    col = bgOver(bg, bc, edge);
   } else if(st < 2.5){                          // distance shading: domes
-    col = cellC*mix(.12, 1.1, sqrt(clamp(bd*2.2, 0., 1.)))*(u_colourBy < .5 ? 1. : 1.2 - F1*.6);
-    col = mix(col, borderC, edge);
+    col = vec4(cellC*mix(.12, 1.1, sqrt(clamp(bd*2.2, 0., 1.)))*(u_colourBy < .5 ? 1. : 1.2 - F1*.6), 0.);
+    col = bgOver(col, borderC, edge);
   } else if(st < 3.5){                          // cracks
-    col = cellC*(.75 + .25*hash12(mc + 9.7))*mix(1., .5 + .5*smoothstep(0., .15, bd), max(u_bevel, .4));
-    col = mix(col, borderC, edge);
+    col = vec4(cellC*(.75 + .25*hash12(mc + 9.7))*mix(1., .5 + .5*smoothstep(0., .15, bd), max(u_bevel, .4)), 0.);
+    col = bgOver(col, borderC, edge);
   } else if(st > 4.5){                          // cartoon stones
     float sd = bdR - u_borderW*.5, si = sd - u_inkW;   // into the stone; inside its outline
     vec2 L = rot(u_angle + T*floor(u_spin + .5))*vec2(cos(u_lightAngle), sin(u_lightAngle)), P = vec2(-L.y, L.x);
@@ -3006,15 +3018,15 @@ vec3 image(vec2 p){
     sc = mix(sc, mix(lite, vec3(1.), u_shine), sk*inner);
     sc = mix(sc, dark*.75, pt*inner*(1. - sk));
     vec3 inkC = mix(borderC, vec3(0.), .7);
-    col = mix(borderC, inkC, smoothstep(-px, px, sd));
-    col = mix(col, sc, smoothstep(-px, px, si));
+    col = vec4(mix(borderC, inkC, smoothstep(-px, px, sd)), 0.);
+    col = bgOver(col, sc, smoothstep(-px, px, si));
     edge = 1. - smoothstep(-px, px, sd);
   } else {                                      // F2−F1 ridges
     float r = exp(-(F2 - F1)*u_ridgeScale);
-    col = mix(bg, pal(off + (1. - r)*u_colSpan + cellH*.15), r);
+    col = bgOver(bg, pal(off + (1. - r)*u_colSpan + cellH*.15), r);
   }
   if(u_glow > 0.) glow += bc*u_glow*.6*exp(-max(bd - bw, 0.)*10.)*(1. - edge);
-  return col + glow;
+  return bgDone(col + vec4(glow, 0.));
 }`
 },
 metaballs: {
@@ -3063,30 +3075,30 @@ vec3 image(vec2 p){
     f += w; g -= 2.*w*v/den;
     cs += pal(off + i*u_colStep)*w; ws += w;
   }
-  vec3 fillC = cs/max(ws, 1e-6), bg = background(gl_FragCoord.xy/uRes), col = bg;
+  vec3 fillC = cs/max(ws, 1e-6); vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.), col = bg;
   float thr = u_thresh, gl = max(length(g), 1e-6), de = (f - thr)/gl;   // signed distance to the surface (+ inside)
   float sw = px + u_soft*.06, cov = smoothstep(-sw, sw, de);
   if(st < .5){                                  // flat fill
-    col = mix(bg, fillC, cov);
+    col = bgOver(bg, fillC, cov);
   } else if(st < 1.5){                          // glossy: a dome whose slope fades inside, so only the rims bend
     vec3 n = normalize(vec3(-g*u_bump*.1*exp(-max(f - thr, 0.)*1.5), 1.)), L = normalize(vec3(cos(u_lightAngle), sin(u_lightAngle), 1.2));
     float dif = clamp(dot(n, L), 0., 1.), sp = pow(clamp(dot(reflect(-L, n), vec3(0., 0., 1.)), 0., 1.), 40.);
-    col = mix(bg, fillC*(.35 + .75*dif) + u_spec*sp + u_rim*pow(1. - n.z, 2.)*pal(off + .5), cov);
+    col = bgOver(bg, fillC*(.35 + .75*dif) + u_spec*sp + u_rim*pow(1. - n.z, 2.)*pal(off + .5), cov);
   } else if(st < 2.5){                          // outline
-    col = mix(bg, fillC, 1. - smoothstep(-px, px, abs(de) - u_lineW*.5));
+    col = bgOver(bg, fillC, 1. - smoothstep(-px, px, abs(de) - u_lineW*.5));
   } else if(st < 3.5){                          // contour bands: isolines of the field, filled band by band
     float t = (f/thr - 1.)/u_bandGap, bi = floor(t);
     vec3 band = mix(fillC, pal(off + bi*.125 + .3), .5)*(mod(bi, 2.) < .5 ? 1. : .8);
-    col = mix(bg, band, cov);
+    col = bgOver(bg, band, cov);
     float dl = abs(fract(t + .5) - .5)*u_bandGap*thr/gl - u_lineW*.5;
-    col = mix(col, fillC*.35, (1. - smoothstep(-px, px, dl))*(t >= 0. ? 1. : exp(t*.8)));
+    col = bgOver(col, fillC*.35, (1. - smoothstep(-px, px, dl))*(t >= 0. ? 1. : exp(t*.8)));
   } else {                                      // glow: the whole field lights up, brightest at the cores
     float e = 1. - exp(-f/thr*(1. + u_glow*2.));
-    col = bg + fillC*e*e*1.2;
-    col = mix(col, fillC*1.25 + .15, cov*.6);
+    col.rgb += fillC*e*e*1.2;
+    col = bgOver(col, fillC*1.25 + .15, cov*.6);
   }
-  if(u_glow > 0. && st < 3.5) col += fillC*u_glow*.5*pow(clamp(f/thr, 0., 1.), 2.)*(1. - cov);
-  return col;
+  if(u_glow > 0. && st < 3.5) col.rgb += fillC*u_glow*.5*pow(clamp(f/thr, 0., 1.), 2.)*(1. - cov);
+  return bgDone(col);
 }`
 },
 fractal: {
@@ -3207,7 +3219,7 @@ vec3 image(vec2 p){
     if(t > u_far) break;
   }
   if(hit < 0. && t <= u_far) hit = t;           // out of steps in a crevice: shade it (occlusion darkens it)
-  vec3 bg = background(gl_FragCoord.xy/uRes), col = bg;
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.), col = bg;
   if(hit > 0.){
     vec3 pos = ro + rd*hit;
     vec2 h = vec2(1., -1.)*max(.0005, hit*pa)*.5;
@@ -3215,10 +3227,10 @@ vec3 image(vec2 p){
     vec3 L = normalize(-rd + .45*vv + .2*uu);   // a lamp just above the camera
     float dif = clamp(dot(n, L), 0., 1.), fr = pow(1. - clamp(dot(n, -rd), 0., 1.), 3.);
     float spc = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 32.), ao = 1./(1. + u_ao*i*.04);
-    col = (pal(off + tr*u_trapScale)*(.12 + .88*dif) + u_spec*spc + u_rim*fr*pal(off + u_glowPos))*ao;
-    col = mix(col, bg, max(1. - exp(-hit*u_fog), smoothstep(u_far*.6, u_far, hit)));
+    col = vec4((pal(off + tr*u_trapScale)*(.12 + .88*dif) + u_spec*spc + u_rim*fr*pal(off + u_glowPos))*ao, 0.);
+    col = bgOver(col, bg, max(1. - exp(-hit*u_fog), smoothstep(u_far*.6, u_far, hit)));
   }
-  return col + glowC*u_glow*.03;
+  return bgDone(col + vec4(glowC*u_glow*.03, 0.));
 }`
 },
 droste: {
@@ -3364,8 +3376,8 @@ vec3 image(vec2 pp){
     vec2 om = vec2(1., 0.) - hpMul(z, z); ds = length(om)*.5*PI*.5/u_radius; inside = PI*.5 - abs(w.y); pin = px*PI*.5/u_radius;
   }
   float zz = dot(z, z);
-  vec3 bg = background(gl_FragCoord.xy/uRes);
-  if(zz >= 1.) return bg;
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.);
+  if(zz >= 1.) return bgDone(bg);
   float ph = px*ds*2./(1. - zz);                // one pixel, in hyperbolic length
   // view offset, then the loop's motion
   vec2 vo = vec2(u_viewX, u_viewY);
@@ -3426,7 +3438,7 @@ vec3 image(vec2 pp){
   }
   // toward the rim the tiles shrink below a pixel: fade to an even tone, then antialias the rim itself
   col = mix(col, mix(pal(off + .25*u_colSpan), lc, .3)*.8, u_rimFade*smoothstep(.15, .8, ph));
-  return mix(bg, col, smoothstep(0., pin*1.5, inside));
+  return bgDone(bgOver(bg, col, smoothstep(0., pin*1.5, inside)));
 }`
 },
 iridescent: {
@@ -3495,14 +3507,14 @@ vec3 image(vec2 p){
   vec3 fo = vec3(cos(T*fc), sin(T*fc), 0.)*.8;   // the swirl's path through noise: a circle
   float la = u_lightAngle + T*floor(u_lightSpin + .5);
   vec3 L = normalize(vec3(cos(la), sin(la), 1.2)), H = normalize(L + vec3(0., 0., 1.));
-  vec3 bg = background(gl_FragCoord.xy/uRes), col = bg;
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.), col = bg;
   if(st < .5){                                  // soap film: fills the frame, thin (black) at the top, bands draining down
     float n = irSwirl(p*u_scale, fo);
     float d = u_thick + u_thickVar*(n - .5)*2. - u_drain*u_thick*(p.y*.5 + .2);
     float ci = cos(u_tilt + (n - .5)*.4);
     vec3 f = irColour(irPath(d, ci), off);
-    col = bg*.25 + f*u_bright*smoothstep(0., 60., d);   // under ~30 nm the film goes black
-    col += u_spec*.35*exp(-dot(p - L.xy*.6, p - L.xy*.6)*3.)*(.5 + f);
+    col = bg*.25 + vec4(f*u_bright*smoothstep(0., 60., d), 0.);   // under ~30 nm the film goes black
+    col.rgb += u_spec*.35*exp(-dot(p - L.xy*.6, p - L.xy*.6)*3.)*(.5 + f);
   } else if(st < 1.5){                          // bubbles: spheres drifting on whole-cycle orbits
     float N = floor(u_bubbles + .5), mf = floor(u_orbitCycles + .5), sp = T*floor(u_spin + .5);
     for(int j = 0; j < 24; j++){
@@ -3524,7 +3536,7 @@ vec3 image(vec2 p){
       f += u_rim*.6*exp(-(1. - l)*r/px*.35)*irColour(irPath(d*1.4, .2), off)*(1. - nz);
       f += u_spec*(pow(max(dot(nn, H), 0.), 70.)*1.6 + pow(max(dot(nn, normalize(vec3(-H.xy, H.z))), 0.), 30.)*.25);
       float cov = 1. - smoothstep(1. - px/r, 1., l);
-      col = col*(1. - cov*.12) + f*cov;
+      col = col*(1. - cov*.12) + vec4(f*cov, 0.);
     }
   } else if(st < 2.5){                          // oil slick: patches of film on dark water, with ripples
     vec2 q = p*u_scale;
@@ -3533,8 +3545,8 @@ vec3 image(vec2 p){
     float rip = irNoise(vec3(q*5., 1.7) + fo*2.) - .5;
     float d = u_thick + u_thickVar*(n - .5)*2.;
     vec3 f = irColour(irPath(d, cos(u_tilt + rip*.3)), off);
-    col = bg*(1. - cover*.35) + f*u_bright*cover*.85;
-    col += u_spec*.15*pow(clamp(rip*1.6 + .5 + L.x*.2, 0., 1.), 2.)*(.3 + cover);   // a soft sheen on the ripples
+    col = bg*(1. - cover*.35) + vec4(f*u_bright*cover*.85, 0.);
+    col.rgb += u_spec*.15*pow(clamp(rip*1.6 + .5 + L.x*.2, 0., 1.), 2.)*(.3 + cover);   // a soft sheen on the ripples
   } else {                                      // holo foil: a tilted facet per cell, each catching a different colour
     vec2 g = p*u_facets*.5, ce = floor(g), fr = g - ce, mc = vec2(0.);
     float F1 = 9., F2 = 9.;
@@ -3549,10 +3561,10 @@ vec3 image(vec2 p){
     float d = u_thick*(1.2 + 1.4*dot(nn.xy, L.xy)) + u_thickVar*(n - .5);
     vec3 f = irColour(irPath(d, nn.z), off + hash12(mc)*.2);
     float dif = clamp(dot(nn, L), 0., 1.), edge = smoothstep(0., px*u_facets*1.5, sqrt(F2) - sqrt(F1));
-    col = mix(vec3(.45), f*u_bright, .8)*(.55 + .55*dif)*(.65 + .35*edge);
-    col += u_spec*pow(max(dot(nn, H), 0.), 40.);
+    col = vec4(mix(vec3(.45), f*u_bright, .8)*(.55 + .55*dif)*(.65 + .35*edge), 0.);
+    col.rgb += u_spec*pow(max(dot(nn, H), 0.), 40.);
   }
-  return col;
+  return bgDone(col);
 }`
 },
 ferrofluid: {
@@ -3984,7 +3996,7 @@ vec3 image(vec2 p){
   float sw = mix(.35, .004, u_sharp);
   vec3 col = lcEnv(r, sw, off)*mix(vec3(1.), pal(u_tintPos + off)*1.4, u_tint)*u_bright;
   col *= mix(1., smoothstep(0., .6, n.z), u_rim);                     // steep edges reflect the dark floor
-  return mix(background(gl_FragCoord.xy/uRes), col, cover);
+  return bgDone(bgOver(vec4(background(gl_FragCoord.xy/uRes), 1.), col, cover));
 }`
 },
 markerVortex: {
@@ -4051,7 +4063,7 @@ vec3 image(vec2 p){
   cover *= smoothstep(u_hole, u_hole + 2.*px + .01, r);
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   vec3 col = pal(off + h2.y*u_colSpan)*mix(1., smoothstep(0., .7, r), u_depthFade);   // one palette colour per mark, flat like marker ink
-  return mix(background(gl_FragCoord.xy/uRes), col, cover);
+  return bgDone(bgOver(vec4(background(gl_FragCoord.xy/uRes), 1.), col, cover));
 }`
 },
 gradLens: (() => {
@@ -4207,8 +4219,8 @@ vec3 image(vec2 p){
     float w = a*exp2(hs.z*10.);                 // a random depth: the top stroke wins wherever strokes cross
     acc += col*w; wsum += w; trans *= 1. - a;
   }
-  vec3 bg = background(gl_FragCoord.xy/uRes);
-  return mix(bg, wsum > 0. ? acc/wsum : bg, 1. - trans);
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.);
+  return bgDone(wsum > 0. ? bgOver(bg, acc/wsum, 1. - trans) : bg);
 }`
 },
 reactDiff: {
@@ -4270,7 +4282,7 @@ vec3 image(vec2 p){
   float cover = smoothstep(u_level - u_edge, u_level + u_edge, v);
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   vec3 col = pal(off + v*u_colSpan)*mix(1., lit*1.3, u_emboss);
-  return mix(background(gl_FragCoord.xy/uRes), col, cover);
+  return bgDone(bgOver(vec4(background(gl_FragCoord.xy/uRes), 1.), col, cover));
 }`
 },
 slimeMould: {
@@ -4334,7 +4346,7 @@ vec3 image(vec2 p){
   float v = 1. - exp(-s.r*u_exposure*.02), cover = pow(v, u_contrast);
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   float key = floor(u_colorBy + .5) < .5 ? v : atan(s.b, s.g)/TAU + .5;
-  return mix(background(gl_FragCoord.xy/uRes), pal(off + key*u_colSpan), cover);
+  return bgDone(bgOver(vec4(background(gl_FragCoord.xy/uRes), 1.), pal(off + key*u_colSpan), cover));
 }`
 },
 cymatics: {
@@ -4425,7 +4437,7 @@ vec3 image(vec2 p){
   vec2 q = rot(u_angle + T*floor(u_spin + .5))*p/u_size;
   float pq = px/u_size;                         // one pixel, in plate units
   float edge = sq > .5 ? max(abs(q.x), abs(q.y)) - 1. : length(q) - 1.;
-  vec3 bg = background(gl_FragCoord.xy/uRes);
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec3 F = cyMode(q, md.x, md.y, sq);
   if(bl > .001) F = mix(F, cyMode(q, md.z, md.w, sq), bl);
   float gl = max(length(F.yz), 1e-4), dn = abs(F.x)/gl;   // distance to the nearest nodal line
@@ -4463,7 +4475,7 @@ vec3 image(vec2 p){
     col = mix(col, col*.25, (1. - smoothstep(u_width*.25 - pq, u_width*.25 + pq, dn))*u_glow*.5);
   }
   col += pal(off + u_plateCol + .2)*u_rim*exp(-abs(edge)/(pq*3. + .004))*.8;   // the plate's rim
-  return mix(col, bg, smoothstep(-pq, pq, edge));
+  return bgDone(bgOver(col, bg, smoothstep(-pq, pq, edge)));
 }`
 },
 eclipse: {
@@ -4619,7 +4631,7 @@ bool pointAt(int id, out vec2 q, out float size, out vec4 col){
   return true;
 }
 #ifndef POINTS_VS
-vec3 image(vec2 p){ vec4 a = ptsAt(p); return background(gl_FragCoord.xy/uRes) + 1. - exp(-a.rgb*u_bright); }
+vec3 image(vec2 p){ vec4 a = ptsAt(p); return bgDone(vec4(background(gl_FragCoord.xy/uRes) + 1. - exp(-a.rgb*u_bright), 1.)); }
 #endif
 `
 },
@@ -4840,7 +4852,7 @@ vec3 image(vec2 p){
   }
   if(hit < 0. && t <= u_far) hit = t;           // out of steps in a crevice: shade it (occlusion darkens it)
   vec3 L = normalize(vec3(cos(u_sunEl)*cos(u_sunAz), sin(u_sunEl), cos(u_sunEl)*sin(u_sunAz)));
-  vec3 bg = background(gl_FragCoord.xy/uRes), col = bg;
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.), col = bg;
   if(hit > 0.){
     vec3 pos = ro + rd*hit;
     vec2 h = vec2(1., -1.)*max(.0005, hit*pa)*.5;
@@ -4852,19 +4864,19 @@ vec3 image(vec2 p){
     float sh = u_shadow > 0. ? mix(1., gySoft(pos + n*.003*u_cell, L, 14.), u_shadow) : 1.;
     float ao = 1./(1. + u_ao*i*.04), dif = clamp(dot(n, L), 0., 1.);
     float spc = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 40.)*sh;
-    col = base*((.16 + .1*n.y)*ao + u_sun*dif*sh + u_lamp*ndv*ao) + u_spec*u_sun*spc + u_rim*fr*pal(off + u_seamPos)*ao;
+    col = vec4(base*((.16 + .1*n.y)*ao + u_sun*dif*sh + u_lamp*ndv*ao) + u_spec*u_sun*spc + u_rim*fr*pal(off + u_seamPos)*ao, 0.);
     // seams: curves where a finer P-lattice field crosses zero on the walls (|g|/|∇g| ≈ distance to them)
     vec3 u = pos*TAU/u_cell;
     float k = floor(u_seamFreq + .5), gS = cos(k*u.x) + cos(k*u.y) + cos(k*u.z);
     float gd = abs(gS)/max(k*length(sin(k*u)), .3)*u_cell/TAU, aa = max(hit*pa/max(ndv, .1), 1e-4);   // the pixel on the wall, longer at grazing angles
     float pulse = max(1. + u_seamPulse*sin(u.z - T*floor(u_pulseCycles + .5)), 0.);
     float sl = (1. - smoothstep(u_seamW*.5 - aa, u_seamW*.5 + aa, gd))*min(1., u_seamW/(2.*aa));   // thinner than a pixel: fade to its share
-    col += pal(off + u_seamPos)*u_seams*pulse*(sl + .4*exp(-gd/(u_seamW*2.)))*ao;
+    col.rgb += pal(off + u_seamPos)*u_seams*pulse*(sl + .4*exp(-gd/(u_seamW*2.)))*ao;
     // far away the walls get thinner than a pixel and the lattice aliases: fade to the walls' average look
     float feat = u_walls < .5 ? max(u_thick, .01)*u_cell/PI : u_cell*.1;
     vec3 lodC = pal(off + .25*u_colSpan + hit*u_depthCol)*(.2 + .35*u_sun + .25*u_lamp);
-    col = mix(col, lodC, smoothstep(.6, 2.5, hit*pa/feat)*.85);
-    col = mix(col, bg, max(1. - exp(-hit*u_fog), smoothstep(u_far*.6, u_far, hit)));
+    col = bgOver(col, lodC, smoothstep(.6, 2.5, hit*pa/feat)*.85);
+    col = bgOver(col, bg, max(1. - exp(-hit*u_fog), smoothstep(u_far*.6, u_far, hit)));
   }
   if(u_shafts > 0.){                            // light shafts: sunlight scattered where the sun reaches the air
     float tE = hit > 0. ? hit : u_far, jit = hash12(gl_FragCoord.xy), acc = 0.;
@@ -4876,9 +4888,9 @@ vec3 image(vec2 p){
     }
     acc *= tE/12./u_cell;
     float phs = .35 + .65*pow(max(dot(rd, L), 0.), 4.);
-    col += pal(off + u_shaftPos)*u_shafts*acc*phs*.25;
+    col.rgb += pal(off + u_shaftPos)*u_shafts*acc*phs*.25;
   }
-  return col;
+  return bgDone(col);
 }`
 },
 jellyfish: {
@@ -5009,7 +5021,7 @@ vec3 image(vec2 p){
   vec3 ro = vec3(sin(oa)*u_camDist, u_camY, -cos(oa)*u_camDist), ta = vec3(0., -.3*u_size*u_tentLen*.3, 0.);
   vec3 ww = normalize(ta - ro), uu = normalize(cross(vec3(0., 1., 0.), ww)), vv = cross(ww, uu);
   vec3 rd = normalize(p.x*uu + p.y*vv + u_lens*ww);
-  vec3 bg = background(gl_FragCoord.xy/uRes), em = vec3(0.);
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 em = vec3(0.);
   float N = floor(u_steps + .5), jo, t = 1e9, far = 0.;
   for(int i = 0; i < 7; i++){                    // each jelly once: its data, and the ray's span through its bounding sphere
     if(float(i) >= floor(u_count + .5)) break;
@@ -5035,20 +5047,22 @@ vec3 image(vec2 p){
     }
     t += dt;
   }
-  vec3 col = bg + em*u_glow*5.;
+  vec4 col = bg + vec4(em*u_glow*5., 0.);
   // marine snow: three layers of drifting specks, falling whole cells per loop
   if(u_snow > 0.){
     for(int l = 0; l < 3; l++){
-      float L = float(l), cs = .1 + .09*L;
-      vec2 g = p/cs + vec2(0., uPhase*floor(u_snowFall + .5)*(L + 1.)), ci = floor(g), f = g - ci;
-      float h = hash12(ci + L*17.3);
-      if(h > .45) continue;
-      vec2 sp = .15 + .7*vec2(hash12(ci + L*17.3 + 1.7), hash12(ci + L*17.3 + 4.1)) + vec2(.1*sin(T + h*TAU*7.), 0.);
-      float r = .0025*u_snowSize*(1. + L)*(.5 + hash12(ci + 9.9)), d = length(f - sp)*cs;
-      col += mix(vec3(.75, .85, 1.), pal(off + .5), .35)*u_snow*(.25 + .3*L)*(1. - smoothstep(0., r + px, d));
+      // over the loop each speck turns into the one whose place it takes at the end, so the snow can stay random
+      float L = float(l), cs = .1 + .09*L, fall = floor(u_snowFall + .5)*(L + 1.), s1 = smoothstep(0., 1., uPhase);
+      vec2 g = p/cs + vec2(0., uPhase*fall), ci = floor(g), f = g - ci, cj = ci - vec2(0., fall);
+      float h = hash12(ci + L*17.3), k = hash12(cj + L*17.3), lit = mix(float(h <= .45), float(k <= .45), s1);
+      if(lit <= 0.) continue;
+      vec2 sa = .15 + .7*vec2(hash12(ci + L*17.3 + 1.7), hash12(ci + L*17.3 + 4.1)) + vec2(.1*sin(T + h*TAU*7.), 0.);
+      vec2 sb = .15 + .7*vec2(hash12(cj + L*17.3 + 1.7), hash12(cj + L*17.3 + 4.1)) + vec2(.1*sin(T + k*TAU*7.), 0.);
+      float r = .0025*u_snowSize*(1. + L)*(.5 + mix(hash12(ci + 9.9), hash12(cj + 9.9), s1)), d = length(f - mix(sa, sb, s1))*cs;
+      col.rgb += mix(vec3(.75, .85, 1.), pal(off + .5), .35)*u_snow*lit*(.25 + .3*L)*(1. - smoothstep(0., r + px, d));
     }
   }
-  return col;
+  return bgDone(col);
 }`
 },
 marbling: {
@@ -5115,7 +5129,7 @@ vec3 image(vec2 p){
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   float drip = uPhase*floor(u_drip + .5)*n, bc = floor(u_breatheCycles + .5);
   float pump = 1. - u_pump*(.5 - .5*cos(T*floor(u_pumpCycles + .5)));
-  vec3 bg = background(gl_FragCoord.xy/uRes);
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.);
   mat2 A = rot(u_angle + T*floor(u_spin + .5))*u_scale;   // A = ∂q/∂p, carried exactly through every move
   vec2 q = A*p;
   // ---- undo the moves, last first ----
@@ -5157,7 +5171,7 @@ vec3 image(vec2 p){
     A = mbCap((mat2(1.) + outerProduct(M, N)*(s*sign(t)/(d + l)))*A);
   }
   // ---- the drops, front to back: ink of each drop covers what came before it ----
-  vec3 col = vec3(0.), gnd = vec3(0.);
+  vec4 col = vec4(vec3(0.), 0.), gnd = vec4(vec3(0.), 0.);
   float tr = 1., vein = 0., b2 = u_band*u_band;
   float L = floor(u_lateDrops + .5);
   for(int i = 0; i < 4; i++){                     // ringed drops laid on top of the base, each full of flowing rings
@@ -5170,7 +5184,7 @@ vec3 image(vec2 p){
     if(cov > 0.){
       float f = rho*rho/b2 - drip + 2.*k, wf = max(w*2.*rho/b2, 1e-4);
       vein = max(vein, tr*max(mbVein(abs(rho - R)/w), mbVein(abs(f - floor(f + .5))/wf)*smoothstep(.9, .25, wf)));
-      col += tr*cov*mbBands(f, wf, n, off); tr *= 1. - cov;
+      col.rgb += tr*cov*mbBands(f, wf, n, off); tr *= 1. - cov;
     }
     float r2 = max(sqrt(max(rho*rho - R*R, 0.)), 1e-4);
     A = mbCap(mbDrop(v, rho, R, r2)*A); q = c + v*(r2/rho);
@@ -5186,26 +5200,26 @@ vec3 image(vec2 p){
       float cov = clamp(.5 - (rho - R)/w, 0., 1.);
       cov = min(cov, 4.*R*R/(w*w));               // a drop far finer than the pixel covers only its share of it
       vein = max(vein, tr*mbVein(abs(rho - R)/w)*smoothstep(R*.6, R*.08, w));
-      col += tr*cov*mbInk(mod(k, n), n, off); tr *= 1. - cov;
+      col.rgb += tr*cov*mbInk(mod(k, n), n, off); tr *= 1. - cov;
       float r2 = max(sqrt(max(rho*rho - R*R, 0.)), 1e-4);
       A = mbCap(mbDrop(v, rho, R, r2)*A); q = c + v*(r2/rho);
     }
-    gnd = tr*mix(bg, vec3(.03), u_ground);
+    gnd = tr*bgOver(bg, vec3(.03), u_ground);
   } else {                                        // rings dripped at one centre (equal areas), or stripes laid down
     float f; vec2 gf;
     if(base < 1.5){ vec2 v = q - vec2(u_ringX, u_ringY); f = dot(v, v)/b2 - drip; gf = 2.*v/b2; }
     else { f = q.y/u_band - drip; gf = vec2(0., 1./u_band); }
     float wf = max(px*length(transpose(A)*gf), 1e-4);
     vein = max(vein, tr*mbVein(abs(f - floor(f + .5))/wf)*smoothstep(.9, .25, wf));
-    col += tr*mbBands(f, wf, n, off);
+    col.rgb += tr*mbBands(f, wf, n, off);
   }
   // veins: dark gall lines (or light ones) along the ink edges
   float vd = .75*max(u_veins, 0.)*vein, vl = .8*max(-u_veins, 0.)*vein;
-  col = mix(col*(1. - vd), vec3(1. - tr), vl); gnd *= 1. - vd;
+  col = bgOver(col*(1. - vd), vec3(1. - tr), vl); gnd *= 1. - vd;
   // paper: laid fibres and grain show through the ink (not through a transparent ground)
   float fib = vnoise3(vec3(p.x*24., p.y*90., 1.7)) - .5, grn = vnoise3(vec3(p*230., 4.2)) - .5;
   float tex = 1. + u_paper*(.16*fib + .1*grn);
-  return col*tex + gnd*(uTransp > .5 ? 1. : tex);
+  return bgDone(col*tex + gnd*(uTransp > .5 ? 1. : tex));
 }`
 },
 prism: {
@@ -5507,10 +5521,10 @@ strobe: {
 // speed). Kicks from live audio are gated to the same rate before they reach the shader (uKickAge).
 uniform float uLoopSec, uKickAge, uKickOn;
 vec3 image(vec2 p){
-  vec3 bg = background(gl_FragCoord.xy/uRes);
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float md = floor(u_mode + .5), N = floor(u_flashes + .5);
   if(u_safe > .5) N = min(N, floor(u_cap*uLoopSec + 1e-4));   // the photosensitivity cap
-  if(N < .5) return bg;                                           // a loop too short for even one flash within the cap: no flashing
+  if(N < .5) return bgDone(bg);                                           // a loop too short for even one flash within the cap: no flashing
   // swing: in each pair of flashes the second comes late (only with an even count, so the loop stays whole)
   float sw = mod(N, 2.) < .5 ? u_swing : 0.;
   float pr = uPhase*N*.5, pk = floor(pr), pf = (pr - pk)*2.;
@@ -5542,7 +5556,7 @@ vec3 image(vec2 p){
     env *= step(abs(mod(idx, R) - r), .5);
   }
   env *= gain*mix(1., 1. - smoothstep(.2, 1.7, length(p)), u_falloff);
-  return mix(bg, fc*u_intensity, clamp(env, 0., 1.));
+  return bgDone(bgOver(bg, fc*u_intensity, clamp(env, 0., 1.)));
 }`
 },
 particles: {
@@ -5595,7 +5609,7 @@ vec3 image(vec2 p){
   float md = floor(u_mode + .5), L = floor(u_layers + .5), asp = uRes.x/uRes.y;
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   float twc = floor(u_twinkleCycles + .5), swc = floor(u_swayCycles + .5);
-  vec3 bg = background(gl_FragCoord.xy/uRes), col = vec3(0.);
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 col = vec3(0.);
   if(md < .5){                                    // starfield
     vec2 q = p - vec2(u_centerX, u_centerY);
     float passes = floor(u_speed + .5), cw = 2./u_density;
@@ -5619,7 +5633,7 @@ vec3 image(vec2 p){
         col += ptCol(h2.y, zl, off)*a*fade*tw*(1. - u_depth*zl*.6);
       }
     }
-    return bg + col*u_bright;
+    return bgDone(bg + vec4(col*u_bright, 0.));
   }
   // bokeh, dust & snow, sparks: drifting fields on a tile one frame big
   for(int l = 0; l < 6; l++){
@@ -5656,7 +5670,7 @@ vec3 image(vec2 p){
       col += c3*a*tw*(1. - u_depth*t*.5);
     }
   }
-  return bg + col*u_bright;
+  return bgDone(bg + vec4(col*u_bright, 0.));
 }`
 },
 texture: {
@@ -5832,7 +5846,7 @@ vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   float bst = floor(uPhase*floor(u_boilSteps + .5));
-  vec3 col = background(gl_FragCoord.xy/uRes), ink = glInk();
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 ink = glInk();
   // pixel panels (at the back): rectangles, crosses, arches, or one wall filling the frame
   float psh = floor(u_panelShape + .5), wall = psh > 2.5 && psh < 3.5 ? 1. : 0., chip = step(3.5, psh);
   float NP = wall > .5 ? 1. : floor(u_panels + .5), pst = floor(uPhase*floor(u_panelSteps + .5));
@@ -5874,17 +5888,17 @@ vec3 image(vec2 p){
         if(mod(floor(kc), 2.) < .5 || kc > (span - 1.)*.5 - 1.) continue;   // a pin every other pixel, clear of the die's corners
         float side = lr ? step(span*.5, k) : 2. + step(G.y*.5, g.y);   // left and right edges share their traces (a mirror image)
         float tl = floor(hash13(vec3(floor(kc) + side*97., fi, pst + 5.))*4.);   // this pin's trace: 0 to 3 pixels
-        if(dd < 2.) col = mix(vec3(.78), pal(off + u_panelPos + .25), .2);                 // a pin
-        else if(dd - 2. < tl) col = pal(off + u_panelPos + .3 + h.y*.3*u_colSpan);        // its trace
+        if(dd < 2.) col = vec4(mix(vec3(.78), pal(off + u_panelPos + .25), .2), 0.);                 // a pin
+        else if(dd - 2. < tl) col = vec4(pal(off + u_panelPos + .3 + h.y*.3*u_colSpan), 0.);        // its trace
         continue;
       }
       vec2 dg = g - TP, DG = G - 2.*TP;
       vec3 die = pal(off + u_panelPos + hash13(vec3(fi, pst, 41.))*.5*u_colSpan)*.45;
-      if(dg.x < 1. || dg.y < 1. || dg.x > DG.x - 2. || dg.y > DG.y - 2.){ col = ink; continue; }   // the die's edge
+      if(dg.x < 1. || dg.y < 1. || dg.x > DG.x - 2. || dg.y > DG.y - 2.){ col = vec4(ink, 0.); continue; }   // the die's edge
       vec2 ig = dg - 1.; ig.x = min(ig.x, DG.x - 3. - ig.x);            // the cell grid mirrored about the die's centre line
       vec2 cl = floor(ig/3.), w = mod(ig, 3.);
       vec3 hc = hash33(vec3(cl + fi*17., pst + 23.));
-      col = w.x > 1.5 || w.y > 1.5 ? die : hc.x < .55 ? pal(off + u_panelPos + .5 + hc.y*.5*u_colSpan) : die*1.6;
+      col = vec4(w.x > 1.5 || w.y > 1.5 ? die : hc.x < .55 ? pal(off + u_panelPos + .5 + hc.y*.5*u_colSpan) : die*1.6, 0.);
       continue;
     }
     vec3 pc = pal(off + u_panelPos + .5 + h.x*.2*u_colSpan)*.5;
@@ -5898,7 +5912,7 @@ vec3 image(vec2 p){
     if(lit > .5) pc = pal(off + u_panelPos + hb.y*.5*u_colSpan);
     vec2 ps = vec2(u_pixel, 0.);
     if(wall < .5 && (!glPanelIn(psh, q + ps.xy, hs) || !glPanelIn(psh, q - ps.xy, hs) || !glPanelIn(psh, q + ps.yx, hs) || !glPanelIn(psh, q - ps.yx, hs))) pc = ink;   // the panel's border
-    col = pc;
+    col = vec4(pc, 0.);
   }
   // radiant eyes
   float NE = floor(u_eyes + .5), n = floor(u_rays + .5);
@@ -5914,12 +5928,12 @@ vec3 image(vec2 p){
     float a = atan(q.y, q.x) + T*floor(u_spin + .5), j = floor(a/TAU*n + .5), jj = mod(j, n), hj = hash11(jj + fi*13.1);
     float r0 = R*.9, r1 = R*(1. + u_rayLen*(.35 + .65*hj)), t = (r - r0)/(r1 - r0);
     float da = (a - j*TAU/n)*r, wd = R*.05*(1. - t);
-    if(t > 0. && t < 1.) col = mix(col, mod(jj, 2.) < .5 ? ink : gold, 1. - smoothstep(wd - px, wd + px, abs(da)));
+    if(t > 0. && t < 1.) col = bgOver(col, mod(jj, 2.) < .5 ? ink : gold, 1. - smoothstep(wd - px, wd + px, abs(da)));
     // hatched ring
     if(r > R*.76 && r < R*.92){
       float hl = abs(fract(a*n*2./TAU) - .5)*r*TAU/(n*2.);
-      col = mix(gold, ink, 1. - smoothstep(R*.006, R*.006 + px, hl));
-      col = mix(col, ink, 1. - smoothstep(R*.012, R*.012 + px, min(abs(r - R*.76), abs(r - R*.92))));
+      col = vec4(mix(gold, ink, 1. - smoothstep(R*.006, R*.006 + px, hl)), 0.);
+      col = bgOver(col, ink, 1. - smoothstep(R*.012, R*.012 + px, min(abs(r - R*.76), abs(r - R*.92))));
     }
     float ec = floor(u_eyeCentre + .5);
     if(ec > 1.5) continue;                        // a sunburst with no eye
@@ -5931,8 +5945,8 @@ vec3 image(vec2 p){
       e = mix(e, pal(off + u_irisPos + h.y*.15*u_colSpan), 1. - smoothstep(.34*R - px, .34*R + px, ri));
       e = mix(e, ink, 1. - smoothstep(.13*R - px, .13*R + px, ri));
       e = mix(e, vec3(1.), 1. - smoothstep(.05*R - px, .05*R + px, length(q - lo - vec2(-.1*R, .1*R))));
-      col = mix(col, e, 1. - smoothstep(rb - px, rb + px, r));
-      col = mix(col, ink, 1. - smoothstep(R*.02 - px, R*.02 + px, abs(r - rb)));
+      col = bgOver(col, e, 1. - smoothstep(rb - px, rb + px, r));
+      col = bgOver(col, ink, 1. - smoothstep(R*.02 - px, R*.02 + px, abs(r - rb)));
       continue;
     }
     // the eye: a lens of two circles, opening and closing
@@ -5949,8 +5963,8 @@ vec3 image(vec2 p){
       e = mix(e, ink, 1. - smoothstep(.1*R - px, .1*R + px, ri));
       e = mix(e, vec3(1.), 1. - smoothstep(.035*R - px, .035*R + px, length(q - lo - vec2(-.08*R, .08*R))));
       float inside = 1. - smoothstep(-px, px, d);
-      col = mix(col, e, inside);
-      col = mix(col, ink, 1. - smoothstep(R*(.022 + .03*step(0., q.y)) - px, R*(.022 + .03*step(0., q.y)) + px, abs(d)));
+      col = bgOver(col, e, inside);
+      col = bgOver(col, ink, 1. - smoothstep(R*(.022 + .03*step(0., q.y)) - px, R*(.022 + .03*step(0., q.y)) + px, abs(d)));
     }
   }
   // symbol scatter (in front)
@@ -5970,12 +5984,12 @@ vec3 image(vec2 p){
       float set = floor(u_symSet + .5);
       float k = set < .5 ? floor(h.x*6.) : set < 1.5 ? 0. : set < 2.5 ? 1. : set < 3.5 ? 2. + step(.5, h.x) : set < 4.5 ? 4. : 5.;
       vec3 cov = glSym(k, lu, u_symSize*(.7 + .5*h2.z), px/cs);
-      col = mix(col, vec3(.96, .95, .93), cov.z*u_symbols);
-      col = mix(col, pal(off + h.y*u_colSpan), cov.y*u_symbols);
-      col = mix(col, ink, cov.x*u_symbols);
+      col = bgOver(col, vec3(.96, .95, .93), cov.z*u_symbols);
+      col = bgOver(col, pal(off + h.y*u_colSpan), cov.y*u_symbols);
+      col = bgOver(col, ink, cov.x*u_symbols);
     }
   }
-  return col;
+  return bgDone(col);
 }`
 },
 beadCoils: {
@@ -6087,7 +6101,7 @@ vec4 bcShape(float st, float m, vec2 q, vec2 t, float R){
 }
 // rainbow bands in from the edge: band 0 (outermost) is furthest along the palette, the core is the base colour
 vec3 bcBand(float b, float base){ float B = floor(u_bands + .5); return pal(base + max(B - max(b, 0.), 0.)*u_bandStep); }
-vec3 bcPaint(vec4 sh, float base, float bw, float px, vec3 col){
+vec4 bcPaint(vec4 sh, float base, float bw, float px, vec4 col){
   float d = sh.x, depth = -d;
   float a = 1. - smoothstep(-px, px, d);
   if(a <= 0.) return col;
@@ -6099,13 +6113,13 @@ vec3 bcPaint(vec4 sh, float base, float bw, float px, vec3 col){
   c = c*mix(1., .3 + .85*max(dot(n, Ld), 0.), u_shine) + u_shine*.7*pow(max(dot(n, normalize(Ld + vec3(0., 0., 1.))), 0.), 36.);
   float ow = u_outline*sh.w*.25 + step(.001, u_outline)*px*.6;
   c = mix(c, bcInk(), step(.001, u_outline)*(1. - smoothstep(ow - px, ow + px, depth)));
-  return mix(col, c, a);
+  return bgOver(col, c, a);
 }
 vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;            // once, outside every branch
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   float bst = floor(uPhase*floor(u_boilSteps + .5));
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float NC = floor(u_coils + .5), N = floor(u_beads + .5), st = floor(u_style + .5), cm = floor(u_colMode + .5);
   float c = 2.*floor(u_crawl + .5)*uPhase, fc = fract(c), fl = floor(c);   // crawl: whole bead pairs per loop
   float tw = max(u_taper, 1.5/N);
@@ -6144,7 +6158,7 @@ vec3 image(vec2 p){
       }
     }
   }
-  return col;
+  return bgDone(col);
 }`
 },
 portal: {
@@ -6205,7 +6219,7 @@ vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   vec2 q = vec2(abs(p.x), p.y);
-  vec3 bg = background(gl_FragCoord.xy/uRes), col = bg;
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.), col = bg;
   vec3 ink = mix(vec3(.4), vec3(.02), u_ink), lineC = mix(ink, pal(off + u_linePos), u_lineTint);
   vec3 chkA = pal(off + u_inlayPos), chkB = pal(off + u_inlay2Pos);
   float cs = u_checker, YB = -1.3;
@@ -6227,9 +6241,9 @@ vec3 image(vec2 p){
     float ty0 = u_stairTop - i0*sh, fx = (q.x - FW - i0*sw)/sw;
     vec3 c = ty0 - q.y < .2*sh ? mix(sc, vec3(1.), .3) : sc*(1. - .3*smoothstep(.55, 1., fx));   // a lit tread, the riser shading off outward
     float cov = ptFill(d, px);
-    col = mix(col, c, cov);
-    col = mix(col, lineC, ptLine(ty0 - .2*sh - q.y, px)*cov*.7);
-    col = mix(col, lineC, ptLine(d, px));
+    col = bgOver(col, c, cov);
+    col = bgOver(col, lineC, ptLine(ty0 - .2*sh - q.y, px)*cov*.7);
+    col = bgOver(col, lineC, ptLine(d, px));
   }
   // the frame: a slab down to the bottom with the doorway cut through it
   float dR = ptBox(q, vec2(0., .5*(FT + YB)), vec2(FW, .5*(FT - YB)));
@@ -6250,10 +6264,10 @@ vec3 image(vec2 p){
     c = mix(c, lineC, ptLine(dp + min(PW, PH)*.08, px)*.8);
   }
   float fc = ptFill(dR, px);
-  col = mix(col, c, fc);
-  if(u_border > 0.) col = mix(col, lineC, ptLine(dR + u_border, px)*fc);
-  if(u_inlay > 0.) col = mix(col, lineC, ptLine(d0 - u_inlay, px)*fc);
-  col = mix(col, lineC, ptLine(dR, px));
+  col = bgOver(col, c, fc);
+  if(u_border > 0.) col = bgOver(col, lineC, ptLine(dR + u_border, px)*fc);
+  if(u_inlay > 0.) col = bgOver(col, lineC, ptLine(d0 - u_inlay, px)*fc);
+  col = bgOver(col, lineC, ptLine(dR, px));
   // the nested arches, outermost first: each reveal, its outline, then the columns either side of it
   float NA = floor(u_arches + .5);
   vec2 V = vec2(0., vy);
@@ -6262,21 +6276,21 @@ vec3 image(vec2 p){
     float sj = pow(s, fj), sn = sj*s, w = W*sj;
     float dj = j == 0 ? d0 : ptArchD(V + (q - V)/sj, W, yb, ys)*sj;
     float cov = ptFill(dj, px);
-    if(fj > NA - 1.5) col = mix(col, bg, cov);   // the innermost opening: the background (or what's beneath)
+    if(fj > NA - 1.5) col = bgOver(col, bg, cov);   // the innermost opening: the background (or what's beneath)
     else {
       float k = (fj + 1.)/NA, wn = W*sn;
       float fy = vy + (yb - vy)*max(q.x, wn)/W;  // the floor: below the next threshold, then along the ray out to this arch's foot
       float gy = vy + (ys - vy)*q.x/W;           // the spring's ray: the top of the side wall
-      vec3 rc = ptShade(pal(off + u_framePos + (fj + 1.)*u_ringStep), k);
+      vec4 rc = vec4(ptShade(pal(off + u_framePos + (fj + 1.)*u_ringStep), k), 0.);
       if(q.y < fy && vy > yb){
         float z = (vy - yb)/max(vy - q.y, 1e-3);   // depth along the floor: 1 at the doorway
-        rc = floor(u_floor + .5) > .5 ? ptShade(ptCheck(vec2(q.x*z, (vy - yb)*z), cs*2., chkA, chkB), 1. - 1./z) : bg;
+        rc = floor(u_floor + .5) > .5 ? vec4(ptShade(ptCheck(vec2(q.x*z, (vy - yb)*z), cs*2., chkA, chkB), 1. - 1./z), 0.) : bg;
       } else if(q.x > wn && q.y < gy) rc *= .82;  // the side wall, a little darker than the soffit
-      col = mix(col, rc, cov);
-      if(vy > yb) col = mix(col, lineC, ptLine(q.y - fy, px)*cov);
-      col = mix(col, lineC, ptLine(q.y - gy, px)*step(wn, q.x)*cov);
+      col = bgOver(col, rc, cov);
+      if(vy > yb) col = bgOver(col, lineC, ptLine(q.y - fy, px)*cov);
+      col = bgOver(col, lineC, ptLine(q.y - gy, px)*step(wn, q.x)*cov);
     }
-    col = mix(col, lineC, ptLine(dj, px));
+    col = bgOver(col, lineC, ptLine(dj, px));
     if(u_column > 0.){
       // a column at each jamb: a shaft shaded round, a capital at the spring and a base on the floor
       float cw = u_column*w*(1./s - 1.), ov = .2*cw, ch = u_capital*.5*cw;
@@ -6284,17 +6298,17 @@ vec3 image(vec2 p){
       if(vy > yb) b = min(b, vy + (yb - vy)*(w + cw + ov)/W);   // down to the floor's slope, so it stands on it
       float dS = ptBox(q, vec2(w + .5*cw, .5*(b + t)), vec2(.5*cw, .5*(t - b)));
       vec3 cc = ptShade(pal(off + u_columnPos), fj/NA);
-      col = mix(col, cc*(.72 + .38*sin(PI*clamp((q.x - w)/cw, 0., 1.))), ptFill(dS, px));
-      col = mix(col, lineC, ptLine(dS, px));
+      col = bgOver(col, cc*(.72 + .38*sin(PI*clamp((q.x - w)/cw, 0., 1.))), ptFill(dS, px));
+      col = bgOver(col, lineC, ptLine(dS, px));
       if(ch > 0.){
         float dC = min(ptBox(q, vec2(w + .5*cw, t - .5*ch), vec2(.5*cw + ov, .5*ch)), ptBox(q, vec2(w + .5*cw, b + .5*ch), vec2(.5*cw + ov, .5*ch)));
-        col = mix(col, mix(cc, vec3(1.), .15), ptFill(dC, px));
-        col = mix(col, lineC, ptLine(dC, px));
+        col = bgOver(col, mix(cc, vec3(1.), .15), ptFill(dC, px));
+        col = bgOver(col, lineC, ptLine(dC, px));
       }
     }
     if(dj > u_lineW + px) break;                 // outside this arch: nothing deeper reaches here
   }
-  return col;
+  return bgDone(col);
 }`
 },
 arcadeConsole: {
@@ -6343,15 +6357,15 @@ vec3 image(vec2 p){
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   float sg = floor(u_place + .5) > .5 ? -1. : 1., side = step(0., p.x);
   vec2 q = vec2(abs(p.x), p.y*sg);               // measured up from the console's edge, mirrored
-  vec3 col = background(gl_FragCoord.xy/uRes), ink = mix(vec3(.4), vec3(.02), u_ink);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 ink = mix(vec3(.4), vec3(.02), u_ink);
   float H = u_height, yc = -1. + .5*H, top = -1. + H;
   // the panel: darker toward the edge, with a lit trim along its top
   if(u_panel > 0.){
     float dP = q.y - top;
     vec3 pc = pal(off + u_panelPos)*mix(.6, 1., clamp((q.y + 1.)/H, 0., 1.));
     pc = mix(pc, pal(off + u_framePos), (1. - smoothstep(.0, px, abs(dP + .035*H) - .012*H))*.8);
-    col = mix(col, pc, cnFill(dP, px)*u_panel);
-    col = mix(col, ink, cnLine(dP, px)*u_panel);
+    col = bgOver(col, pc, cnFill(dP, px)*u_panel);
+    col = bgOver(col, ink, cnLine(dP, px)*u_panel);
   }
   // the grid well: a recessed panel with a perspective grid scrolling toward its horizon
   float WW = u_well*asp;
@@ -6370,9 +6384,9 @@ vec3 image(vec2 p){
     }
     wc += gc*.5*exp(-abs(dz)*14.);                     // the horizon's glow
     wc = mix(wc, pal(off + u_panelPos)*mix(1.4, .4, smoothstep(-.4, .4, l.y*sg)), smoothstep(-.05*H - px, -.05*H, dW));   // the bevel: shadowed at the top, lit at the bottom, shading between down the sides
-    col = mix(col, wc, cnFill(dW, px));
-    col = mix(col, ink, cnLine(dW, px));
-    col = mix(col, ink, cnLine(dW + .05*H, px)*.7);
+    col = bgOver(col, wc, cnFill(dW, px));
+    col = bgOver(col, ink, cnLine(dW, px));
+    col = bgOver(col, ink, cnLine(dW + .05*H, px)*.7);
   }
   // orb layout (needed by the meters, which sit between the well and the orbs)
   float NO = floor(u_orbs + .5), R = u_orbSize*.5*H, Rf = R*(u_frame > .5 ? 1.2 : 1.03), stp = Rf*2.25;
@@ -6394,8 +6408,8 @@ vec3 image(vec2 p){
       if(S > .5){ float si = floor(x*S); lit = step(si + .5, floor(f*S + .5))*step(.18, fract(x*S)); }   // whole segments, with gaps
       else lit = clamp((f*L - (xb - q.x))/px + .5, 0., 1.);
       vec3 bc = mix(mc*.15, mc*(1. + .4*smoothstep(-.1*mh, .4*mh, (q.y - yr)*sg)), lit);   // glossy upper half (on screen) when lit
-      col = mix(col, bc, cnFill(dB, px));
-      col = mix(col, ink, cnLine(dB, px));
+      col = bgOver(col, bc, cnFill(dB, px));
+      col = bgOver(col, ink, cnLine(dB, px));
     }
   }
   // the orbs, outer first, each in its frame
@@ -6410,14 +6424,14 @@ vec3 image(vec2 p){
       // a doubled ring, then scrolled curls above and below, mirrored about the orb's own axes
       vec3 fc = pal(off + u_framePos);
       float dr = abs(r - R*1.125) - R*.06;
-      col = mix(col, fc*(.85 + .3*smoothstep(-R*.06, R*.06, d.y*sg)), cnFill(dr, px));
-      col = mix(col, ink, cnLine(dr, px));
+      col = bgOver(col, fc*(.85 + .3*smoothstep(-R*.06, R*.06, d.y*sg)), cnFill(dr, px));
+      col = bgOver(col, ink, cnLine(dr, px));
       if(u_curls > .5){
         vec2 v = vec2(abs(d.x), abs(d.y)) - R*vec2(.8, 1.08);
         float ds = cnSpiral(vec2(-v.x, v.y), R*.03, 2.) - R*.022;   // curling inward, toward the orb's axis
         ds = min(ds, length(v) - R*.04);                           // a bead at the spiral's heart
-        col = mix(col, fc, cnFill(ds, px));
-        col = mix(col, ink, cnLine(ds, px));
+        col = bgOver(col, fc, cnFill(ds, px));
+        col = bgOver(col, ink, cnLine(ds, px));
       }
     }
     if(r < R + u_lineW + px){
@@ -6429,11 +6443,11 @@ vec3 image(vec2 p){
       vec2 hp = vec2(-.32, .42*sg);                                 // the highlight: up and toward the middle
       float hd = length(ds - hp), gf = 1. + u_glint*1.6*pow(max(0., sin(T*floor(u_glintCycles + .5) + fi*1.7)), 6.);
       oc = mix(oc, vec3(1.), clamp(exp(-hd*hd/.025)*.55*gf + exp(-hd*hd/.0018)*gf, 0., 1.));
-      col = mix(col, oc, cnFill(r - R, px));
-      col = mix(col, ink, cnLine(r - R, px));
+      col = bgOver(col, oc, cnFill(r - R, px));
+      col = bgOver(col, ink, cnLine(r - R, px));
     }
   }
-  return col;
+  return bgDone(col);
 }`
 },
 flora: {
@@ -6477,14 +6491,14 @@ float flSpiral(vec2 v, float b, float n){
   float k = clamp(floor((r/b - th)/TAU + .5), 0., n - 1.);
   return abs(r - b*(th + TAU*k));
 }
-vec3 flPaint(vec3 col, float d, vec3 c, float px){
-  col = mix(col, c, clamp(.5 - d/px, 0., 1.));
-  if(u_lineW > 0.) col = mix(col, flInk, 1. - smoothstep(u_lineW*.5, u_lineW*.5 + px, abs(d)));
+vec4 flPaint(vec4 col, float d, vec3 c, float px){
+  col = bgOver(col, c, clamp(.5 - d/px, 0., 1.));
+  if(u_lineW > 0.) col = bgOver(col, flInk, 1. - smoothstep(u_lineW*.5, u_lineW*.5 + px, abs(d)));
   return col;
 }
 vec3 flCol(float pos, float j, float t){ return pal(flOff + pos + j*u_plantStep)*mix(1. - u_shade, 1., t); }   // t: 0 at the base, 1 at the tips
 // coral: the chain of a branch and all its descendants (length ratio r per level) adds up to the plant's height
-vec3 flCoral(vec3 col, vec2 p, float h, float j, float sw, float px){
+vec4 flCoral(vec4 col, vec2 p, float h, float j, float sw, float px){
   float D = floor(u_depth + .5), r = u_ratio, L = h*(1. - r)/(1. - pow(r, D + 1.)), w = u_thick*h;
   float dB = 1e3, tB = 0., dT = 1e3, id = 1.;
   for(int i = 0; i < 7; i++){
@@ -6503,7 +6517,7 @@ vec3 flCoral(vec3 col, vec2 p, float h, float j, float sw, float px){
 }
 // frond: the spine is an arc of length h turning by bend radians, away from the middle of the layout (side);
 // (s, n) = distance along it and off it
-vec3 flFrond(vec3 col, vec2 p, float h, float j, float sw, float side, float px){
+vec4 flFrond(vec4 col, vec2 p, float h, float j, float sw, float side, float px){
   float k = (u_bend*side + sw*1.5)/h, w = u_thick*h, sk = k < 0. ? -1. : 1., s, n;
   vec2 q = vec2(p.x*sk, p.y), tp = vec2(0., h); k = abs(k);
   if(k < 1e-3){ s = q.y; n = q.x; }
@@ -6526,7 +6540,7 @@ vec3 flFrond(vec3 col, vec2 p, float h, float j, float sw, float side, float px)
   return flPaint(col, dS, flCol(u_stemPos, j, .7), px);
 }
 // thistle: stem, curled leaves under the head, a fan of spikes, then the bulb on top of them
-vec3 flThistle(vec3 col, vec2 p, float h, float j, float px){
+vec4 flThistle(vec4 col, vec2 p, float h, float j, float px){
   float w = u_thick*h, rb = h*.13, Ls = u_spikeLen*h*.55;
   vec2 C = vec2(0., h - rb - Ls*.85), c = p - C;
   col = flPaint(col, flSeg(p, C.y, w, w*.75), flCol(u_stemPos, j, .3), px);
@@ -6546,7 +6560,7 @@ vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y; flOff = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   flInk = mix(vec3(.4), vec3(.02), u_ink);
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float N = floor(u_count + .5), pl = floor(u_place + .5), kd = floor(u_kind + .5);
   vec2 F = vec2(u_focusX*asp, u_focusY);
   for(int jj = 0; jj < 12; jj++){
@@ -6566,7 +6580,7 @@ vec3 image(vec2 p){
     else if(k < 1.5) col = flFrond(col, lp, h, j, sw, sign(u - .5), px);   // fronds bend outward, mirrored about the middle (the middle one stands straight)
     else col = flThistle(col, lp, h, j, px);
   }
-  return col;
+  return bgDone(col);
 }`
 },
 cutout: {
@@ -6701,7 +6715,7 @@ vec3 image(vec2 p){
   vec3 sh = vec3(0., sin(T*floor(u_shimmerCycles + .5)), cos(T*floor(u_shimmerCycles + .5)))*u_shimmer;
   float n = smoothstep(.2, .8, vnoise3(vec3(sx, sy, 1.3) + sh)*.65 + vnoise3(vec3(sx*2.3, sy*2.3, 4.1) + sh*1.7)*.35);
   vec3 cur = pal(off + u_curtainPos + n*u_curtainSpan)*(1. + u_texture*(vnoise3(vec3(sx*5., p.y*1.2, 7.7)) - .5)*.6);
-  vec3 col = mix(background(gl_FragCoord.xy/uRes), cur, u_cover);
+  vec4 col = bgOver(vec4(background(gl_FragCoord.xy/uRes), 1.), cur, u_cover);
   // wood-grain patches
   float NP = floor(u_patches + .5), gp = floor(u_grainPlace + .5), mask = 0.;
   float rough = (vnoise3(vec3(p*3.1, 2.2)) - .5)*u_patchRough;
@@ -6718,7 +6732,7 @@ vec3 image(vec2 p){
     float fine = smoothstep(.6, .2, gw);           // grain finer than a pixel settles to its average
     float line = (1. - smoothstep(0., u_grainLine, abs(gf - floor(gf + .5))/gw))*fine;
     vec3 wood = pal(off + u_grainPos)*(1. - .22*fine*(.5 + .5*cos(TAU*gf)));
-    col = mix(col, mix(wood, pal(off + u_grainLinePos), line*.85), mask);
+    col = bgOver(col, mix(wood, pal(off + u_grainLinePos), line*.85), mask);
   }
   // runs: each column is cut into cells that tile the frame height; a run slides whole cells per loop
   float NC = floor(u_dripCols + .5), cw = 2.*asp/NC, Pd = 2./floor(u_perCol + .5);
@@ -6734,12 +6748,12 @@ vec3 image(vec2 p){
     float rw = min(u_runW*cw, .4*Pd), L = min(max(u_runLen*Pd, 2.2*rw), Pd - .2*rw), x = p.x - xc;   // the run fits its cell
     float reach = 1. - smoothstep(cw, 1.5*cw, abs(p.x - (ci + .5)*cw + asp));   // gone before the column two over takes its place
     float d = min(dcRun(vec2(x, ly), L, rw), dcRun(vec2(x, ly - Pd), L, rw));   // this cell's run, and the head of the one above
-    col = mix(col, rc, u_stain*.3*exp(-x*x/(rw*rw*.5))*reach);
+    col = bgOver(col, rc, u_stain*.3*exp(-x*x/(rw*rw*.5))*reach);
     float core = clamp(.5 - d/px, 0., 1.);
-    col = mix(col, mix(rc, vec3(1.), .35*(1. - smoothstep(-rw*.6, 0., d))), core);
+    col = bgOver(col, mix(rc, vec3(1.), .35*(1. - smoothstep(-rw*.6, 0., d))), core);
     halo += rc*u_glow*.6*exp(-max(d, 0.)/u_glowW)*reach;
   }
-  return col + halo;
+  return bgDone(col + vec4(halo, 0.));
 }`
 },
 ribbons: {
@@ -6800,7 +6814,7 @@ vec3 image(vec2 p){
   float asp = uRes.x/uRes.y; vec2 F = vec2(u_focusX*asp, u_focusY);
   rbFit = min(1., asp);                          // a narrow frame shrinks the ribbons to fit across it
   rbOff = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float NR = floor(u_ribbons + .5), N = floor(u_segments + .5), pth = floor(u_path + .5);
   float wph = T*floor(u_waveCycles + .5), K = floor(u_waves + .5);
   vec4 h1 = vec4(-1e9, 0., 1e9, 0.), h2 = h1; float j1 = -1., j2 = -1.;
@@ -6824,9 +6838,9 @@ vec3 image(vec2 p){
       A = B; sA = s;
     }
   }
-  if(j2 > -.5) col = mix(col, rbShade(h2, j2, px), clamp((h2.w - h2.z)/px + .5, 0., 1.));
-  if(j1 > -.5) col = mix(col, rbShade(h1, j1, px), clamp((h1.w - h1.z)/px + .5, 0., 1.));
-  return col;
+  if(j2 > -.5) col = bgOver(col, rbShade(h2, j2, px), clamp((h2.w - h2.z)/px + .5, 0., 1.));
+  if(j1 > -.5) col = bgOver(col, rbShade(h1, j1, px), clamp((h1.w - h1.z)/px + .5, 0., 1.));
+  return bgDone(col);
 }`
 },
 drops: {
@@ -6875,16 +6889,16 @@ float dsTear(vec2 q, float r, float h){          // bulb of radius r at the orig
   if(t > h*c) return length(q) - r;               // past the tangent point: the bulb
   return dot(v, vec2(c, s));
 }
-vec3 dsShade(vec3 col, vec2 p, float d, vec2 c, float r, vec3 base, float a, float px){
+vec4 dsShade(vec4 col, vec2 p, float d, vec2 c, float r, vec3 base, float a, float px){
   float cov = clamp(.5 - d/px, 0., 1.)*a;
   if(cov <= 0.) return col;
   float s = clamp(-d/max(r, 1e-4), 0., 1.);
   vec3 dc = base*(1. - u_shade*.7*(1. - s)*(1. - s));                         // darker toward the rim
   dc += vec3(u_gloss*(1. - smoothstep(.1*r, .3*r + px, length(p - c - vec2(-.32, .34)*r))));   // highlight, lit from the top left
   dc = mix(dc, vec3(.02), (1. - smoothstep(u_lineW, u_lineW + px, -d))*step(1e-4, u_lineW));
-  return mix(col, dc, cov);
+  return bgOver(col, dc, cov);
 }
-vec3 dsDrop(vec3 col, vec2 p, vec2 c, vec2 up, float r, float h, vec3 base, float a, float px){   // up: toward the tip
+vec4 dsDrop(vec4 col, vec2 p, vec2 c, vec2 up, float r, float h, vec3 base, float a, float px){   // up: toward the tip
   vec2 q = p - c; float b = h + px + u_lineW;
   if(r < 1e-4 || dot(q, q) > b*b) return col;
   return dsShade(col, p, dsTear(vec2(dot(q, vec2(up.y, -up.x)), dot(q, up)), r, h), c, r, base, a, px);
@@ -6893,7 +6907,7 @@ vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, fit = min(1., asp); vec2 F = vec2(u_focusX*asp, u_focusY);
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float md = floor(u_mode + .5);
   if(md < .5){
     // hanging: each drop swells from nothing at its hang point, stretching, then falls clear of the frame
@@ -6957,7 +6971,7 @@ vec3 image(vec2 p){
       }
     }
   }
-  return col;
+  return bgDone(col);
 }`
 },
 gems: {
@@ -7015,7 +7029,7 @@ float gmPlane(float kind, float nf, int i, float L, float rho, out vec3 n){
   n = vec3(cos(m)*dv, -dr, sin(m)*dv)/ln;
   return (dv*A.y*c - dr*A.x)/ln;
 }
-vec3 gmGem(vec3 col, vec2 q, mat3 M, float kind, float nf, float L, float rho, vec3 base, vec3 lc, float glow, float px){
+vec4 gmGem(vec4 col, vec2 q, mat3 M, float kind, float nf, float L, float rho, vec3 base, vec3 lc, float glow, float px){
   int NP = kind < .5 ? int(2.*nf) : kind < 1.5 ? int(3.*nf) : kind < 2.5 ? 20 : 12;
   float zf = 1e9, zb = -1e9, zs[24]; vec2 gr[24]; bool fr[24]; vec3 nF = vec3(0., 0., 1.); int fi = -1;
   for(int i = 0; i < 24; i++){                     // the ray (q, z) toward the viewer: inside every plane between zb and zf
@@ -7054,16 +7068,16 @@ vec3 gmGem(vec3 col, vec2 q, mat3 M, float kind, float nf, float L, float rho, v
       fc = mix(fc, lc, u_inner*.6*clamp(-g/(2.*rho), 0., 1.));                   // thicker crystal glows from inside
     } else fc = base*(1. - u_polyDark)*(.35 + .65*dif) + vec3(u_gloss*.5*spec);
     fc = mix(fc, lc, (1. - smoothstep(u_lineW, u_lineW + px, ef))*step(1e-4, u_lineW));
-    col = mix(col, fc, clamp(.5 - ds/px, 0., 1.));
+    col = bgOver(col, fc, clamp(.5 - ds/px, 0., 1.));
     if(ds < 0.) e = ef;
   }
-  return col + lc*glow*exp(-e/u_glowW);
+  return col + vec4(lc*glow*exp(-e/u_glowW), 0.);
 }
 vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, fit = min(1., asp); vec2 F = vec2(u_focusX*asp, u_focusY);
   gmOff = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float reach = 6.*u_glowW + px;
   // the polyhedron, behind the crystals
   float pk = floor(u_poly + .5);
@@ -7094,7 +7108,7 @@ vec3 image(vec2 p){
     mat3 M = gmRz(u_lean*(2.*hash11(i*7.7 + .3) - 1.))*gmRx(u_tiltX)*gmRy(spin);
     col = gmGem(col, p - c, M, kind, nf, L, rho, pal(gmOff + u_crystalPos + i*u_crystalStep), lc, u_glow, px);
   }
-  return col;
+  return bgDone(col);
 }`
 },
 mask: {
@@ -7184,7 +7198,7 @@ float mkStar(vec2 p, float r, float rf){         // a five-pointed star, point u
   return length(p - ba*h)*sign(p.y*ba.x - p.x*ba.y);
 }
 // one detail slot: ty picks the kind; at, sz and ang move, size and turn it; mir mirrors it to both sides
-vec3 mkDetail(vec3 col, vec2 u, float ty, vec2 at, float sz, float ang, float mir, vec3 dc, vec3 ink, vec3 scl, float k2, float pl){
+vec4 mkDetail(vec4 col, vec2 u, float ty, vec2 at, float sz, float ang, float mir, vec3 dc, vec3 ink, vec3 scl, float k2, float pl){
   ty = floor(ty + .5);
   float z = max(sz, 1e-3), l = pl/z, t;
   vec2 v = rot(ang)*((mir > .5 ? vec2(abs(u.x), u.y) : u) - at)/z;   // the detail's own units: it fits inside radius 1.6
@@ -7193,17 +7207,17 @@ vec3 mkDetail(vec3 col, vec2 u, float ty, vec2 at, float sz, float ang, float mi
     float n = (length((vec2(abs(v.x), v.y) - vec2(.22, -.12))/vec2(1., .62)) - .11)*.62;
     float tp = mkArc(v, vec2(-.42, .02), normalize(vec2(1., -.9)), 1., -2.2, t) - .045*(.3 + .7*sin(PI*t));
     float br = mkArc(v, vec2(-.05, 1.25), normalize(vec2(-.15, -1.)), 1.05, .3, t) - .03*sin(PI*t);
-    col = mix(col, dc, .8*clamp(.5 - min(n, tp)/l, 0., 1.));
-    return mix(col, dc, .35*clamp(.5 - br/l, 0., 1.));
+    col = bgOver(col, dc, .8*clamp(.5 - min(n, tp)/l, 0., 1.));
+    return bgOver(col, dc, .35*clamp(.5 - br/l, 0., 1.));
   }
-  if(ty < 2.5) return mix(col, dc, .55*(1. - smoothstep(0., 1., length(v*vec2(1., 1.5)))));   // blush: a soft oval
+  if(ty < 2.5) return bgOver(col, dc, .55*(1. - smoothstep(0., 1., length(v*vec2(1., 1.5)))));   // blush: a soft oval
   if(ty < 3.5){                                    // tear: a glossy drop, tip up
     vec2 w = v - vec2(0., -.3); float d = mkTear(w, .4, .95), s = clamp(-d/.4, 0., 1.);
     vec3 tc = dc*(1. - u_shade*.6*(1. - s)*(1. - s)) + vec3(min(u_gloss, 1.)*(1. - smoothstep(.06, .14 + l, length(w - vec2(-.13, .14)))));
     tc = mix(tc, ink, 1. - smoothstep(.04, .04 + l, -d));
-    return mix(col, tc, clamp(.5 - d/l, 0., 1.));
+    return bgOver(col, tc, clamp(.5 - d/l, 0., 1.));
   }
-  if(ty < 4.5) return mix(col, dc, clamp(.5 - (length(v) - .35)/l, 0., 1.));   // beauty mark
+  if(ty < 4.5) return bgOver(col, dc, clamp(.5 - (length(v) - .35)/l, 0., 1.));   // beauty mark
   if(ty < 5.5){                                    // third eye: an upright almond, its lids closing sideways with the blink
     vec2 e = v.yx; float a = 1., c = .42, r = .5*(a*a/c + c), dd = .5*(a*a/c - c);
     float xc = clamp(e.x, -a, a), root = sqrt(max(r*r - xc*xc, 1e-8)), yl = (root - dd)*k2, dyl = -k2*xc/root;
@@ -7211,8 +7225,8 @@ vec3 mkDetail(vec3 col, vec2 u, float ty, vec2 at, float sz, float ang, float mi
     vec3 ec = mix(scl, dc*(.5 + .6*(1. - length(v)/.34)), clamp(.5 - (length(v) - .34)/l, 0., 1.));
     ec = mix(ec, ink, clamp(.5 - (length(v/vec2(.0625, .25)) - 1.)*.0625/l, 0., 1.));   // slit pupil
     ec = mix(ec, vec3(1.), min(u_gloss, 1.)*.9*clamp(.5 - (length(v - vec2(-.12, .14)) - .07)/l, 0., 1.));
-    col = mix(col, ec, clamp(.5 - so/l, 0., 1.));
-    return mix(col, ink, clamp(.5 - min(max(abs(lid) - .05*(1. - .7*xc*xc), abs(e.x) - a), abs(ve) - .035)/l, 0., 1.));
+    col = bgOver(col, ec, clamp(.5 - so/l, 0., 1.));
+    return bgOver(col, ink, clamp(.5 - min(max(abs(lid) - .05*(1. - .7*xc*xc), abs(e.x) - a), abs(ve) - .035)/l, 0., 1.));
   }
   if(ty < 6.5){                                    // face paint: three tapering stripes
     float d = 1e9;
@@ -7220,22 +7234,22 @@ vec3 mkDetail(vec3 col, vec2 u, float ty, vec2 at, float sz, float ang, float mi
       float x0 = (float(i) - 1.)*.42; vec2 A = vec2(x0, .75), pa = v - A, ba = vec2(x0*.6, -.85) - A;
       float h = clamp(dot(pa, ba)/dot(ba, ba), 0., 1.); d = min(d, length(pa - ba*h) - .13*(1. - .7*h));
     }
-    return mix(col, dc, .9*clamp(.5 - d/l, 0., 1.));
+    return bgOver(col, dc, .9*clamp(.5 - d/l, 0., 1.));
   }
   float d = mkStar(v, .95, .45), s = clamp(-d/.3, 0., 1.);   // star: glossy, outlined
   vec3 sc2 = mix(dc*(1. - u_shade*.5*(1. - s)) + vec3(min(u_gloss, 1.)*.5*s*s), ink, 1. - smoothstep(.04, .04 + l, -d));
-  return mix(col, sc2, clamp(.5 - d/l, 0., 1.));
+  return bgOver(col, sc2, clamp(.5 - d/l, 0., 1.));
 }
-vec3 mkHorn(vec3 col, float hd, float w, vec3 c, float ridge, float pl){   // a rounded, tapering stroke
+vec4 mkHorn(vec4 col, float hd, float w, vec3 c, float ridge, float pl){   // a rounded, tapering stroke
   float rs = clamp(-hd/max(w, 1e-4), 0., 1.);
   vec3 hc = c*(1. - u_shade + u_shade*(.35 + .65*sqrt(rs)))*(1. - .3*ridge) + vec3(u_gloss*.35*pow(rs, 8.));
-  return mix(col, hc, clamp(.5 - hd/pl, 0., 1.));
+  return bgOver(col, hc, clamp(.5 - hd/pl, 0., 1.));
 }
 vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, fit = min(1., asp); vec2 F = vec2(u_focusX*asp, u_focusY);
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float S = u_size*fit, pl = px/S, t; vec2 u = rot(u_tilt)*(p - F)/S, m = vec2(abs(u.x), u.y); float sd = u.x < 0. ? -1. : 1.;
   vec3 ink = pal(off + u_lashPos);
   // crest: horns (ridged) or antlers (a beam with tines), behind the plate
@@ -7266,7 +7280,7 @@ vec3 image(vec2 p){
       ps = smin((length(e1/s1) - 1.)*s1.y, (length((m - vec2(0., u_eyeY - u_eyeH*.3))/s2) - 1.)*s2.y, .06);
     }
     float ss = clamp(-ps/.18, 0., 1.);
-    col = mix(col, pal(off + u_platePos)*(1. - u_shade*.45*(1. - ss)*(1. - ss)), clamp(.5 - ps/pl, 0., 1.)*u_plate);
+    col = bgOver(col, pal(off + u_platePos)*(1. - u_shade*.45*(1. - ss)*(1. - ss)), clamp(.5 - ps/pl, 0., 1.)*u_plate);
   }
   // blinks: the lid's edge runs from the upper rim (open, k2 = 1) to the lower rim (shut, k2 = -1)
   float bl = floor(u_blinks + .5), ph = fract(uPhase*bl + .37);
@@ -7287,8 +7301,8 @@ vec3 image(vec2 p){
     float af = a*1.08 + .01, cf = min(c*(1. + 1.6*u_lidFold), .95*af), rf = .5*(af*af/cf + cf), df = .5*(af*af/cf - cf);
     float fs = max(mkVes(e - vec2(0., c*.15), rf, df), -(e.y + arc));   // above the eye's lower rim (the opening covers the rest)
     float fl = clamp(-fs/(cf*.6), 0., 1.);
-    col = mix(col, pal(off + u_lidPos)*(1. - u_shade*.4*(1. - fl)), clamp(.5 - fs/pl, 0., 1.));
-    col = mix(col, ink, .35*(1. - smoothstep(.002, .002 + pl, abs(fs)))*step(0., e.y));   // the crease
+    col = bgOver(col, pal(off + u_lidPos)*(1. - u_shade*.4*(1. - fl)), clamp(.5 - fs/pl, 0., 1.));
+    col = bgOver(col, ink, .35*(1. - smoothstep(.002, .002 + pl, abs(fs)))*step(0., e.y));   // the crease
   }
   if(so < pl){
     float lidSh = smoothstep(0., c*.7, yl - e.y);                   // shadow under the lid
@@ -7305,10 +7319,10 @@ vec3 image(vec2 p){
     }
     float hl = min(length(e - ic - vec2(-.35, .38)*ir) - .2*ir, length(e - ic - vec2(.32, -.3)*ir) - .08*ir);
     ec = mix(ec, vec3(1.), min(u_gloss, 1.)*.9*clamp(.5 - hl/pl, 0., 1.));
-    col = mix(col, ec, clamp(.5 - so/pl, 0., 1.));
+    col = bgOver(col, ec, clamp(.5 - so/pl, 0., 1.));
   }
   float ld = max(abs(lidD) - u_liner*(1. - .7*(xc/a)*(xc/a)), abs(e.x) - a);   // liner along the lid's edge
-  col = mix(col, ink, clamp(.5 - ld/pl, 0., 1.)*step(1e-4, u_liner));
+  col = bgOver(col, ink, clamp(.5 - ld/pl, 0., 1.)*step(1e-4, u_liner));
   float NL = floor(u_lashes + .5);
   if(length(e) < a + u_lashLen + u_lashW + .05){
     for(int i = 0; i < 12; i++){                   // lashes rise from the lid's edge, longer and more swept toward the outer corner
@@ -7317,12 +7331,12 @@ vec3 image(vec2 p){
       float lr = sqrt(max(r*r - lx*lx, 1e-8)), ly = (lr - dd)*k2, ls = -k2*lx/lr, Li = u_lashLen*(.5 + .5*tt);
       vec2 D = rot(mix(-.25, 1.05, tt))*normalize(vec2(-ls, 1.));
       float dl = mkArc(e, vec2(lx, ly), D, Li, -u_lashCurl*Li, t) - u_lashW*(1. - .9*t);
-      col = mix(col, ink, clamp(.5 - dl/pl, 0., 1.));
+      col = bgOver(col, ink, clamp(.5 - dl/pl, 0., 1.));
     }
   }
   if(u_brow > 1e-4){
     float db = mkArc(e, vec2(-a*1.05, c + u_browY), normalize(vec2(1., .5)), a*2.3, 1.1, t) - u_brow*(.35 + .65*sin(PI*t));
-    col = mix(col, ink, clamp(.5 - db/pl, 0., 1.));
+    col = bgOver(col, ink, clamp(.5 - db/pl, 0., 1.));
   }
   // lips: an upper lip with a bow over a lower one; they curl, turn, part (showing teeth) and talk
   if(u_pout > 0.){
@@ -7342,18 +7356,18 @@ vec3 image(vec2 p){
     if(op > 1e-4){                                 // the open mouth, with the upper teeth along its top
       float tb = max(max(q.y - y0 - .5*op, y0 + .5*op - u_teeth*.6*op - q.y), q.x - mw*.5);
       vec3 mc = mix(lc*.22, scl*mix(.72, 1., smoothstep(0., .12, abs(fract(q.x/(mw*.17) + .5) - .5))), clamp(.5 - tb/pl, 0., 1.)*step(1e-3, u_teeth));
-      col = mix(col, mc, clamp(.5 - mo/pl, 0., 1.));
+      col = bgOver(col, mc, clamp(.5 - mo/pl, 0., 1.));
     }
     float sL = clamp(-lo/(lh*.6), 0., 1.), sU = clamp(-up/(uh*.6), 0., 1.);
     vec3 lcc = lc*(1. - u_shade*.5*(1. - sL)*(1. - sL));
     lcc += vec3(u_lipGloss*(1. - smoothstep(0., mh*.12 + pl, length(vec2(q.x/3., q.y - yd + .15*lh)) - mh*.05)));
-    col = mix(col, lcc, clamp(.5 - lo/pl, 0., 1.));
-    col = mix(col, uc*(1. - u_shade*.5*(1. - sU)*(1. - sU)), clamp(.5 - up/pl, 0., 1.));
-    col = mix(col, lc*.3, clamp(.5 - (abs(min(up, lo)) - u_lipLine)/pl, 0., 1.)*step(1e-4, u_lipLine));   // liner round both lips
+    col = bgOver(col, lcc, clamp(.5 - lo/pl, 0., 1.));
+    col = bgOver(col, uc*(1. - u_shade*.5*(1. - sU)*(1. - sU)), clamp(.5 - up/pl, 0., 1.));
+    col = bgOver(col, lc*.3, clamp(.5 - (abs(min(up, lo)) - u_lipLine)/pl, 0., 1.)*step(1e-4, u_lipLine));   // liner round both lips
     float pd = max(abs(q.y - y0) - mh*.06*max(1. - (q.x/mw)*(q.x/mw), 0.), q.x - mw*.9);   // the parting line, while they are closed
-    col = mix(col, lc*.35, clamp(.5 - pd/pl, 0., 1.)*(1. - smoothstep(0., mh*.08, op)));
+    col = bgOver(col, lc*.35, clamp(.5 - pd/pl, 0., 1.)*(1. - smoothstep(0., mh*.08, op)));
   }
-  return col;
+  return bgDone(col);
 }`
 },
 inkPaint: {
@@ -7403,7 +7417,7 @@ vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, fit = min(1., asp); vec2 F = vec2(u_focusX*asp, u_focusY);
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float NBs = floor(u_boilSteps + .5), bst = mod(floor(uPhase*NBs), NBs), dr = floor(u_draws + .5), sd = floor(u_arrange + .5)*7.31;
   float jit = u_boil*.025*fit;                   // how far the boil jumps a mark
   // paint swashes, behind the ink
@@ -7427,7 +7441,7 @@ vec3 image(vec2 p){
     if(cov <= 0.) continue;
     float across = clamp(a.z/max(.5*W, 1e-4), -1.5, 1.5);
     float dry = smoothstep(.3, .75, vnoise3(vec3(across*5.5 + h, t*1.2, h*.37)) + .45*t - .25);   // bristle streaks, drier toward the tail
-    col = mix(col, pal(off + u_paintPos + mod(fi, PC)*u_paintStep), cov*u_paintAlpha*fade*(1. - u_bristles*.85*dry));
+    col = bgOver(col, pal(off + u_paintPos + mod(fi, PC)*u_paintStep), cov*u_paintAlpha*fade*(1. - u_bristles*.85*dry));
   }
   // ink filaments: chains of arcs from a root, with branches off the joints
   float NI = floor(u_strands + .5), SG = floor(u_segs + .5), IC = floor(u_inkCols + .5), sl = u_segLen*fit;
@@ -7458,9 +7472,9 @@ vec3 image(vec2 p){
         cov = max(cov, clamp(.5 - (b.x - .7*u_inkW*(1. - .85*u_inkTaper*bt)*(1. - .6*b.y))/px, 0., 1.)*step(bt, rev));
       }
     }
-    if(cov > 0.) col = mix(col, pal(off + u_inkPos + mod(fj, IC)*u_inkStep), cov*fade);
+    if(cov > 0.) col = bgOver(col, pal(off + u_inkPos + mod(fj, IC)*u_inkStep), cov*fade);
   }
-  return col;
+  return bgDone(col);
 }`
 },
 carvedRelief: {
@@ -7647,27 +7661,27 @@ vec3 image(vec2 p){
   float rc = floor(u_recarve + .5);
   crSalt = rc > 0. ? mod(floor(uPhase*rc), rc) : 0.;
   vec2 q = p/S;
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec4 inf; float H0 = crHeight(q, inf);
   float d = inf.w, dW = crWindow(q), gem = inf.z, gemId = crGem;
   float inWin = clamp(.5 - dW*S/px, 0., 1.);
   // the wall and floor round the frame (the window stays see-through)
   if(u_wall > .5){
     vec3 wc = mix(pal(off + u_floorPos), pal(off + u_wallPos), clamp(.5 + (p.y - u_horizon)/px, 0., 1.));
-    col = mix(wc, col, inWin);
+    col = bgOver(wc, col, inWin);
   }
   float la = u_lightAngle + T*floor(u_sweep + .5);
   // a sprayed halo: a soft glow and speckles thinning outward
   if(u_halo > 0.){
     float g = u_halo*exp(-max(crOutline(q)*S, 0.)/u_haloSize*2.5)*(1. - inWin);
     float dots = step(hash12(floor(gl_FragCoord.xy*.5) + crSalt*7.7), g*1.1 - .05);
-    col = mix(col, pal(off + u_haloPos), max(g*.55, dots*.9));
+    col = bgOver(col, pal(off + u_haloPos), max(g*.55, dots*.9));
   }
   // the drop shadow, away from the light, on the wall and on whatever shows in the window
   if(u_shadow > 0.){
     vec2 qs = q + vec2(cos(la), sin(la))*u_shadowDist/S;
     float ds = max(crOutline(qs), -crWindow(qs))*S;
-    col = mix(col, vec3(.02), u_shadow*.8*(1. - smoothstep(-u_shadowSoft, u_shadowSoft, ds)));
+    col = bgOver(col, vec3(.02), u_shadow*.8*(1. - smoothstep(-u_shadowSoft, u_shadowSoft, ds)));
   }
   float cov = clamp(.5 - d*S/px, 0., 1.);
   if(cov > 0.){
@@ -7687,9 +7701,9 @@ vec3 image(vec2 p){
       vec3 gcol = pal(off + u_gemPos)*(.35 + .9*diff) + vec3(pow(sp, 80.)*(1.2 + 2.5*gl) + gl*.25);
       lit = mix(lit, gcol, gem);
     }
-    col = mix(col, lit, cov);
+    col = bgOver(col, lit, cov);
   }
-  return col;
+  return bgDone(col);
 }`
 },
 // Specimen sheet (#225): sheets of mirrored mechanical glyphs (01-glsl.js: GLYPH_LIB) in a slot layout, a
@@ -7948,16 +7962,24 @@ mat2 gbSway(float j){                                     // a set path's sway: 
   float a = u_sway*sin(T*floor(u_drift + .5) + j*1.7);
   return mat2(cos(a), sin(a), -sin(a), cos(a));
 }
-vec2 gbPath(float j, float t, float sym){
+// one stroke's own numbers, worked out once before its stamps: its centre, frequencies, phases, sway and top speed
+vec2 gbC, gbF, gbH; mat2 gbTurn; float gbPth, gbCu, gbJ, gbV;
+void gbStroke(float j, float sym){
   float sh = floor(u_shuffle + .5), ci = mod(floor(uPhase*sh), sh)*31.7;   // which composition: back to the first at the loop's end
   float h1 = hash11(j*7.13 + 1. + ci), h2 = hash11(j*3.71 + 2. + ci), h3 = hash11(j*5.17 + 3. + ci), h4 = hash11(j*9.31 + 4. + ci);
-  float cu = floor(u_curl + .5), fa = 1. + floor(h1*cu), fb = 1. + floor(h2*cu);   // whole frequencies, 1 to curl
-  float dr = T*floor(u_drift + .5);
-  vec2 c = sym > .5 ? vec2(h3, h4)*u_spread : (vec2(h3, h4)*2. - 1.)*u_spread;   // mirrored: in the quadrant that shows
-  float pth = floor(u_path + .5);
-  if(pth > .5) return c + u_wander*gbSway(j)*gbShape(pth, t*u_len, cu, j);   // a set shape, swaying
-  float s = TAU*t*u_len;
-  return c + u_wander*vec2(sin(fa*s + h3*TAU + dr), sin(fb*s + h4*TAU + dr + 1.3));
+  gbPth = floor(u_path + .5); gbCu = floor(u_curl + .5); gbJ = j; gbTurn = gbSway(j);
+  gbF = 1. + floor(vec2(h1, h2)*gbCu);                    // whole frequencies, 1 to curl
+  gbH = vec2(h3, h4)*TAU + T*floor(u_drift + .5) + vec2(0., 1.3);
+  gbC = sym > .5 ? vec2(h3, h4)*u_spread : (vec2(h3, h4)*2. - 1.)*u_spread;   // mirrored: in the quadrant that shows
+  // the most a set shape moves per unit along it, so a stretch of stamps can be ruled out from its middle
+  float n = gbCu + 3.;
+  float v = gbPth < .5 ? TAU*length(gbF) : gbPth < 1.5 ? length(vec2(2., 2.8*gbCu)) : gbPth < 2.5 ? 2.*n*sqrt(1.2304 - .96*cos(PI/n))
+    : gbPth < 3.5 ? 1.2 + .38*(gbCu + 1.)*TAU : gbPth < 4.5 ? length(vec2(2., .6*PI*gbCu)) : TAU*length(vec2(2., (2.*gbCu + 1.)/3.));
+  gbV = v*u_wander*u_len;
+}
+vec2 gbPath(float t){
+  if(gbPth > .5) return gbC + u_wander*gbTurn*gbShape(gbPth, t*u_len, gbCu, gbJ);   // a set shape, swaying
+  return gbC + u_wander*sin(gbF*(TAU*t*u_len) + gbH);
 }
 vec3 gbStamp(vec2 q, float r, float k, float sq, float i, float j, float eye, float off, vec2 tg, float cap){
   float br = floor(u_brush + .5), ph = uPhase*floor(u_speed + .5) - i*u_travel/max(floor(u_stamps + .5), 1.) - j*u_strokeShift;
@@ -7999,14 +8021,14 @@ vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   // the ground: plain, or a pattern whose size moves in waves
-  vec3 col = background(gl_FragCoord.xy/uRes);
+  vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.);
   float pt = floor(u_pattern + .5);
   if(pt > .5){
     vec2 g = p/u_patSize, id = floor(g), f = fract(g) - .5;
     float wv = sin(dot(id*u_patSize, vec2(1., .6))*u_waveK - T*floor(u_waveSpeed + .5));
     float sz = clamp(u_dot*(1. + u_wave*wv), 0., 1.)*.5, pc = px/u_patSize;
     float dd = (pt < 1.5 ? length(f) : max(abs(f.x), abs(f.y))) - sz;
-    col = mix(col, pal(off + u_patCol), u_patMix*(1. - smoothstep(-pc, pc, dd)));
+    col = bgOver(col, pal(off + u_patCol), u_patMix*(1. - smoothstep(-pc, pc, dd)));
   }
   // mirror
   float sym = floor(u_symmetry + .5);
@@ -8017,6 +8039,7 @@ vec3 image(vec2 p){
   float pth = floor(u_path + .5), cu = floor(u_curl + .5);
   bool burst = pth > 5.5;
   float NS = floor(u_strokes + .5), S = floor(u_stamps + .5), br = floor(u_brush + .5), sqB = br < .5 || (br > 2.5 && br < 4.5) ? 1. : 0.;
+  float eyeR = u_eye > .001 ? u_eye : 0.;
   vec3 acc = vec3(0.);
   float a = 0.;
   for(int jj = 3; jj >= 0; jj--){
@@ -8027,37 +8050,46 @@ vec3 image(vec2 p){
       float f = fract(uPhase*floor(u_drawCycles + .5) + j*u_stagger);
       t1 = min(1., 2.*f); t0 = max(0., 2.*f - 1.);
     }
-    for(int ii = 159; ii >= 0; ii--){
-      float i = float(ii);
-      if(i >= S) continue;
-      float t = S > 1.5 ? i/(S - 1.) : 0.;
-      if(t > t1 || t < t0) continue;
-      bool isEye = u_eye > .001 && ii == int(S) - 1;
-      vec3 bu = gbBurst(t*u_len, cu, j);
-      float tt = burst ? .5*bu.y : t;                      // a burst's spokes taper toward the centre only
-      float r = u_size*(1. - u_taper*pow(abs(2.*tt - 1.), 2.))*(isEye ? u_eye : 1.);
-      vec2 q = m - gbPath(j, t, sym);
-      float sq = isEye ? 0. : sqB, d = sq > .5 ? max(abs(q.x), abs(q.y)) : length(q);
-      float cv = 1. - smoothstep(r - px, r + px, d);
-      if(cv <= 0.) continue;
-      float w = (1. - a)*cv;
-      vec2 tg = burst ? gbSway(j)*vec2(cos(bu.x), sin(bu.x)) : br < 4.5 ? vec2(1., 0.)   // the stroke's direction, for zebra, the soft tube and a burst's colour
-        : normalize(gbPath(j, min(t + .01, 1.), sym) - gbPath(j, max(t - .01, 0.), sym) + 1e-5);
-      float cap = i == floor(t1*(S - 1.) + 1e-4) ? 1. : i == ceil(t0*(S - 1.) - 1e-4) ? -1. : 0.;   // the last and first stamps drawn: a tube's round ends
-      if(burst && cap == 0.){                              // a burst: every spoke has its own ends
-        float dt = 1./max(S - 1., 1.);
-        cap = gbBurst((t + dt)*u_len, cu, j).x != bu.x ? 1. : gbBurst((t - dt)*u_len, cu, j).x != bu.x ? -1. : 0.;
+    gbStroke(j, sym);
+    // the stamps in stretches of 8, last first: a pixel out of reach of a whole stretch skips it (its stamps would draw
+    // nothing here). A burst jumps from spoke to spoke, so there only the frame of the whole burst can rule stamps out
+    float dt = 1./max(S - 1., 1.), reach = u_size*max(1., eyeR) + px*2.;
+    for(int c = 19; c >= 0; c--){
+      int lo = c*8, hi = min(lo + 7, int(S) - 1);
+      if(hi < lo) continue;
+      float ta = float(lo)*dt, tb = float(hi)*dt;
+      bool near = burst ? length(m - gbC) < u_wander + reach : length(m - gbPath(.5*(ta + tb))) < gbV*.5*(tb - ta) + reach*1.4143;
+      if(ta > t1 + 1e-5 || tb < t0 - 1e-5) near = false;
+      for(int ii = hi; near && ii >= lo; ii--){
+        float i = float(ii), t = i/max(S - 1., 1.);   // divided, not times dt: the last stamp has to land on exactly 1
+        if(t > t1 || t < t0) continue;
+        bool isEye = u_eye > .001 && ii == int(S) - 1;
+        vec3 bu = burst ? gbBurst(t*u_len, cu, j) : vec3(0.);
+        float tt = burst ? .5*bu.y : t;                      // a burst's spokes taper toward the centre only
+        float r = u_size*(1. - u_taper*pow(abs(2.*tt - 1.), 2.))*(isEye ? u_eye : 1.);
+        vec2 q = m - gbPath(t);
+        float sq = isEye ? 0. : sqB, d = sq > .5 ? max(abs(q.x), abs(q.y)) : length(q);
+        float cv = 1. - smoothstep(r - px, r + px, d);
+        if(cv <= 0.) continue;
+        float w = (1. - a)*cv;
+        vec2 tg = burst ? gbTurn*vec2(cos(bu.x), sin(bu.x)) : br < 4.5 ? vec2(1., 0.)   // the stroke's direction, for zebra, the soft tube and a burst's colour
+          : normalize(gbPath(min(t + .01, 1.)) - gbPath(max(t - .01, 0.)) + 1e-5);
+        float cap = i == floor(t1*(S - 1.) + 1e-4) ? 1. : i == ceil(t0*(S - 1.) - 1e-4) ? -1. : 0.;   // the last and first stamps drawn: a tube's round ends
+        if(burst && cap == 0.){                              // a burst: every spoke has its own ends
+          cap = gbBurst((t + dt)*u_len, cu, j).x != bu.x ? 1. : gbBurst((t - dt)*u_len, cu, j).x != bu.x ? -1. : 0.;
+        }
+        // a burst colours each spoke from base to tip by the pixel's own distance out (a spoke has few stamps, so
+        // stepping the colour per stamp would band)
+        float al = burst ? clamp(bu.y + dot(q, tg)/max(bu.z*u_wander, 1e-3), 0., 1.)*S : i;
+        acc += w*gbStamp(q, r, length(q)/r, sq, al, j, isEye ? 1. : 0., off, tg, cap);
+        a += w;
+        if(a > .995) break;
       }
-      // a burst colours each spoke from base to tip by the pixel's own distance out (a spoke has few stamps, so
-      // stepping the colour per stamp would band)
-      float al = burst ? clamp(bu.y + dot(q, tg)/max(bu.z*u_wander, 1e-3), 0., 1.)*S : i;
-      acc += w*gbStamp(q, r, length(q)/r, sq, al, j, isEye ? 1. : 0., off, tg, cap);
-      a += w;
       if(a > .995) break;
     }
     if(a > .995) break;
   }
-  return acc + col*(1. - a);
+  return bgDone(vec4(acc, 0.) + col*(1. - a));
 }`;
 }
 
@@ -8152,8 +8184,8 @@ bool pointAt(int id, out vec2 q, out float size, out vec4 col){
 vec3 image(vec2 p){
   vec4 a = ptsAt(p);
   vec3 bg = ${fx ? 'src(p)*u_under' : 'background(gl_FragCoord.xy/uRes)'};
-  if(floor(u_look + .5) < .5) return mix(bg, a.rgb/max(a.a, 1e-5)*u_bright, 1. - exp(-a.a*u_density));
-  return bg + 1. - exp(-a.rgb*u_density*u_bright);
+  if(floor(u_look + .5) < .5) return bgDone(bgOver(vec4(bg, 1.), a.rgb/max(a.a, 1e-5)*u_bright, 1. - exp(-a.a*u_density)));
+  return bgDone(vec4(bg + 1. - exp(-a.rgb*u_density*u_bright), 1.));
 }
 #endif
 `;

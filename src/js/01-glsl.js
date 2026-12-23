@@ -115,6 +115,14 @@ vec3 background(vec2 u){
   if(uBgMode==1){ a=pal(uPhase*uBgCycles+uBgShift); b=pal(uPhase*uBgCycles+uBgShift+.3); }
   return mix(b, a, smoothstep(0.,1.,u.y));
 }
+// A clear layer in one pass: a 2D scene that keeps its colour as a vec4, with the share of the background still
+// showing in .a, and returns bgDone(colour) needs no second pass to find its transparency. Start from
+// vec4(background(...), 1.), lay paint over it with bgOver, add light with .rgb += (MAIN2D, uSingleTr)
+float gBgLeft = 0.;
+vec4 bgOver(vec4 a, vec3 b, float k){ return vec4(mix(a.rgb, b, k), a.a*(1. - k)); }
+vec4 bgOver(vec4 a, vec4 b, float k){ return mix(a, b, k); }
+vec4 bgOver(vec3 a, vec4 b, float k){ return vec4(mix(a, b.rgb, k), b.a*k); }
+vec3 bgDone(vec4 c){ gBgLeft = c.a; return c.rgb; }
 `;
 
 // Flower head: rings of ellipsoid petals by polar repetition (3 neighbours so overlaps stay correct)
@@ -252,7 +260,14 @@ void main(){
   T = uPhase*TAU;
   vec2 fc = gl_FragCoord.xy + uJitter;
   vec2 uv = motionUV((2.*fc - uRes)/uRes.y);
-  fragColor = vec4(clamp(finishColor(image(uv/uZoom), fc), 0., 1.), 1.);
+  vec3 col = image(uv/uZoom), a = clamp(finishColor(col, fc), 0., 1.);
+  if(uSingleTr > .5){   // as in MAIN3D: the same pixel over white, from how much of the background still shows
+    vec3 b = clamp(finishColor(col + gBgLeft, fc), 0., 1.);
+    float al = clamp(1. - dot(b - a, vec3(1./3.)), 0., 1.);
+    fragColor = vec4(min(a, vec3(al)), uOpaqueOut > .5 ? 1. : al);
+    return;
+  }
+  fragColor = vec4(a, 1.);
 }
 `;
 

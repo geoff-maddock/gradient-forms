@@ -15,7 +15,7 @@ Object.assign(SCENES,{
     glsl:TEMPERA+`
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec3 ink=dye(0.), body=dye(.2), accent=dye(.4), gold=dye(.6), tip=dye(.8);
   float aspect=uRes.x/uRes.y;
   vec2 p=drag(uv);
@@ -26,7 +26,7 @@ vec3 image(vec2 uv){
     float ridges=sin(76.*rock+12.*uv.x+dry*4.);
     vec3 earth=mix(ink,body,.11+.14*dry+.1*ridges);
     earth+=accent*(.1+.32*dry)*smoothstep(.64,1.,ridges);
-    col=mix(col,earth,u_bank*(1.-smoothstep(-.09,.12,rock)));
+    col=bgOver(col,earth,u_bank*(1.-smoothstep(-.09,.12,rock)));
   }
   for(int j=3;j>=0;j--){
     if(float(j)>=u_rows) continue;
@@ -45,7 +45,7 @@ vec3 image(vec2 uv){
       float w=min(.47*u_width*pitch,tall*.39*u_width);
       float a=T*u_cycles+TAU*h.x;
       float wind=u_sway*(.63*sin(a)+.37*sin(a*2.+h.z));
-      vec3 paint=col;
+      vec4 paint=col;
       if(u_mode<.5){
         float y=(p.y-foot)/tall;
         float dx=(p.x-x)/w-wind*.24*y;
@@ -59,7 +59,7 @@ vec3 image(vec2 uv){
         cloth+=accent*glint*dry*.56;
         float gaze=length(vec2(abs(dx+.08*wind)-.108,(y-.76)*2.8));
         cloth+=gold*cover((gaze-.043)*w)*u_light;
-        paint=mix(col,cloth,cover(edge*w)*smoothstep(-.01,.03+.53*u_mist,y));
+        paint=bgOver(col,cloth,cover(edge*w)*smoothstep(-.01,.03+.53*u_mist,y));
       }else{
         float wax=w*(.19+.19*h.y);
         vec2 b=mix(uv,p,.24)-vec2(x,foot);
@@ -71,25 +71,25 @@ vec3 image(vec2 uv){
         float drip=stroke(vec2(dx,y),vec2(.64,.72),vec2(.69,.47+.12*h.z),.074,.045);
         vec3 red=mix(body,accent,clamp(.32+.31*dx+.4*dry,.0,1.));
         red+=tip*pulse*(cover(drip*w)*.75+.45*exp(-abs(y-rim)*23.));
-        paint=mix(col,red,cover(candle));
+        paint=bgOver(col,red,cover(candle));
         float len=tall*(.107+.136*pulse);
         vec2 f=uv-vec2(x,foot+.766*tall);
         float t=f.y/len;
         f.x-=wind*len*.49*clamp(t,0.,1.);
         float wick=stroke(uv-vec2(x,foot),vec2(0,.705*tall),vec2(0,.81*tall),.012*tall,.005*tall);
-        paint=mix(paint,ink,cover(wick));
+        paint=bgOver(paint,ink,cover(wick));
         f.x+=.061*len*sin(9.*t+2.*a)*smoothstep(0.,.94,t);
         float bulb=sqrt(max(0.,1.-pow(abs(t-.24)/.36,2.)));
         float flame=max(abs(f.x)-min(.82*w,len*.23)*(.71*bulb+.52*(1.-t)),max(-f.y-.06*len,f.y-len));
         float reflection=exp(-abs(dx)*.77-abs(y)*5.)*(.39+.33*sin(167.*b.y+dry*2.));
-        paint+=gold*pulse*reflection*u_bank;
-        paint+=gold*pulse*(.29*exp(-length(f-vec2(0,.27*len))*2.9/len)+.17*exp(-length(b)*2.3/w));
-        paint=mix(paint,mix(tip,gold,clamp(t,0.,1.)),cover(flame)*min(1.,1.55*pulse));
+        paint.rgb+=gold*pulse*reflection*u_bank;
+        paint.rgb+=gold*pulse*(.29*exp(-length(f-vec2(0,.27*len))*2.9/len)+.17*exp(-length(b)*2.3/w));
+        paint=bgOver(paint,mix(tip,gold,clamp(t,0.,1.)),cover(flame)*min(1.,1.55*pulse));
       }
-      col=mix(col,paint,1.-z*u_depth);
+      col=bgOver(col,paint,1.-z*u_depth);
     }
   }
-  return col;
+  return bgDone(col);
 }`
   }
 });

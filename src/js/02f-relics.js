@@ -22,13 +22,13 @@ Object.assign(SCENES,{
 uniform float uFigureLift, uImpulse;
 vec3 shade, steel, bone, glint, fire;
 float grain;
-void edge(inout vec3 c,float d,float w,vec3 pigment){
-  c=mix(c,shade,cover(d-w));
-  c=mix(c,pigment,cover(d));
+void edge(inout vec4 c,float d,float w,vec3 pigment){
+  c=bgOver(c,shade,cover(d-w));
+  c=bgOver(c,pigment,cover(d));
 }
 vec2 axis(float a){return vec2(sin(a),-cos(a));}
 vec2 localFrame(vec2 v,vec2 dir){return vec2(dot(v,vec2(dir.y,-dir.x)),dot(v,dir));}
-void limb(inout vec3 c,vec2 p,vec2 a,vec2 b,float width,float sleeve){
+void limb(inout vec4 c,vec2 p,vec2 a,vec2 b,float width,float sleeve){
   vec2 dir=normalize(b-a);
   vec2 q=localFrame(p-a,dir);
   float t=q.y/length(b-a), w=width*(1.-.31*clamp(t,0.,1.));
@@ -44,16 +44,16 @@ void limb(inout vec3 c,vec2 p,vec2 a,vec2 b,float width,float sleeve){
   float cuff=smoothstep(.0,.07,sleeve)*(1.-smoothstep(sleeve-.06,sleeve+.02,t));
   float rail=max(abs(ridge)-.22*w,d);
   edge(c,min(mix(rail,d,cuff),joint),.008,mix(marrow,cloth,cuff));
-  c=mix(c,ivory,cover(abs(joint+.011)-.005)*.44);
+  c=bgOver(c,ivory,cover(abs(joint+.011)-.005)*.44);
   if(sleeve>.2 && t>.22 && t<.83){
     float band=fract(t*6.+q.x*2.4);
     float strip=max(abs(band-.32)*.05-.0035,d);
-    c=mix(c,ivory,cover(strip)*.72);
+    c=bgOver(c,ivory,cover(strip)*.72);
   }
 }
 // Curved shoulder plate. Its outer spines fan from the same cap as
 // the sleeve, so they stay on the shoulder when the elbow rises.
-void pauldron(inout vec3 c,vec2 p,vec2 shoulder,float tilt){
+void pauldron(inout vec4 c,vec2 p,vec2 shoulder,float tilt){
   vec2 h=rot(-.23*tilt)*(p-shoulder);
   if(u_plate<=0. || length(h)>.33) return;
   h/=u_plate;
@@ -74,7 +74,7 @@ void pauldron(inout vec3 c,vec2 p,vec2 shoulder,float tilt){
     edge(c,length(h-.71*start)-.009,.004,bone);
   }
 }
-void weapon(inout vec3 c,vec2 q,float kind,float beat){
+void weapon(inout vec4 c,vec2 q,float kind,float beat){
   float x=q.x, y=q.y, w=u_blade, L=u_reach;
   float butt=kind<.5?-.19:-1.25*L;
   float top=kind<.5?.177:(kind<1.5?L-.06:kind<2.5?L-.146:kind<3.5?L-.06:L-.238);
@@ -159,8 +159,8 @@ void weapon(inout vec3 c,vec2 q,float kind,float beat){
     float cage=max(h.x-.107,abs(h.y)+.62*h.x-.156);
     float bar=min(abs(h.x-.059)-.007,abs(abs(h.y)-.085)-.009);
     float flame=oval(vec2(x-.022*sin(4.*beat+19.*y),h.y),vec2(.047,.074+.02*cos(beat*3.)));
-    c=mix(c,fire,cover(cage)*(.51+.39*cos(beat*2.)));
-    c=mix(c,glint,cover(max(flame,cage)));
+    c=bgOver(c,fire,cover(cage)*(.51+.39*cos(beat*2.)));
+    c=bgOver(c,glint,cover(max(flame,cage)));
     d=max(cage,min(-cage-.016,bar));
     ridge=abs(cage+.005)-.003;
     inset=length(h-vec2(0,.16))-.021;
@@ -174,9 +174,9 @@ void weapon(inout vec3 c,vec2 q,float kind,float beat){
   ray=min(ray,.68*abs(abs(v.x)-abs(v.y))+.024*length(v));
   float intensity=u_spark*(.32+.68*pow(.5+.5*sin(beat),4.));
   float star=cover(ray+.066*length(v)-.018*intensity);
-  c=mix(c,glint,clamp(intensity*(star+exp(-length(v)*19.)),0.,1.));
+  c=bgOver(c,glint,clamp(intensity*(star+exp(-length(v)*19.)),0.,1.));
 }
-void fingers(inout vec3 c,vec2 q,bool openHand){
+void fingers(inout vec4 c,vec2 q,bool openHand){
   vec3 ivory=mix(bone,glint,grain*.75);
   for(int i=0;i<4;i++){
     float k=float(i), y=(k-1.5)*.032;
@@ -194,7 +194,7 @@ void fingers(inout vec3 c,vec2 q,bool openHand){
     float finger=min(stroke(q,a,b,.013,.014),stroke(q,b,e,.013,.009));
     finger=min(finger,stroke(q,e,f,.009,.002));
     edge(c,finger,.005,ivory*(.81+.19*cos(k)));
-    c=mix(c,steel,cover(length(q-b)-.006));
+    c=bgOver(c,steel,cover(length(q-b)-.006));
   }
   vec2 end=openHand?vec2(-.107,.069):vec2(.024,.014);
   edge(c,min(stroke(q,vec2(-.047,-.036),vec2(-.062,.014),.022,.019),
@@ -202,7 +202,7 @@ void fingers(inout vec3 c,vec2 q,bool openHand){
 }
 vec3 image(vec2 uv){
   hair=1./(uZoom*uRes.y);
-  vec3 c=background(gl_FragCoord.xy/uRes);
+  vec4 c=vec4(background(gl_FragCoord.xy/uRes), 1.);
   shade=dye(0.); steel=dye(.2); bone=dye(.4); glint=dye(.6); fire=dye(.8);
   uv.y-=uFigureLift;
   grain=tooth(uv);
@@ -237,8 +237,8 @@ vec3 image(vec2 uv){
       float halo=abs(length(orb)-rad);
       vec2 star=rot(beat)*orb;
       float rays=abs(star.x*star.y);
-      c=mix(c,fire,clamp(u_spark*(cover(halo-.009)+exp(-halo*18.)),0.,1.));
-      c=mix(c,glint,u_spark*cover(max(rays-.001,length(orb)-rad*1.3)));
+      c=bgOver(c,fire,clamp(u_spark*(cover(halo-.009)+exp(-halo*18.)),0.,1.));
+      c=bgOver(c,glint,u_spark*cover(max(rays-.001,length(orb)-rad*1.3)));
     }
     if(u_solo<.5 || openHand){
       limb(c,p,shoulder,elbow,.087,u_armour*1.2);
@@ -249,7 +249,7 @@ vec3 image(vec2 uv){
     if(!openHand) weapon(c,q,u_item,beat);
     if((u_solo<.5 || openHand) && length(q)<.32) fingers(c,q,openHand);
   }
-  return c;
+  return bgDone(c);
 }`
   }
 });
