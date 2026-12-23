@@ -7,6 +7,7 @@
    Averaging happens in linear light when half-float buffers are available.
    ========================================================================== */
 let JITTER = [0, 0];   // sub-pixel offset the shaders add to gl_FragCoord (pixels)
+let VIEW_SHIFT = [0, 0];   // the layer being drawn is moved this far under the frame, in half frame heights (09n-format-layout.js)
 let OUT_FB = null;     // where draw() puts its final image (null = the canvas)
 
 const AA_CHOICES = [[1, 'Off'], [4, '4× samples'], [8, '8× samples'], [16, '16× samples']];

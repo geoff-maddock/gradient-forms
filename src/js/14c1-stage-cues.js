@@ -4,7 +4,7 @@ function stageBpm(){
   return bpm>=30 && bpm<=300 ? bpm : 120;
 }
 function stageIds(slot){
-  return [...new Set(slot.look.layers.filter(l=>l.on!==false || l.matteId).map(l=>l.st.scene))];
+  return [...new Set(slot.look.layers.filter(l=>layerOn(l)!==false || l.matteId).map(l=>l.st.scene))];
 }
 function stageIsReady(slot){
   return !!slot && glReady() && stageIds(slot).every(id=>progCache[id]);

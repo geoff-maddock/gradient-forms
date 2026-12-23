@@ -388,7 +388,7 @@ function tlShow(t, quiet){
 // Sample the same lanes and transitions used by the editor, without moving its playhead.
 function timelinePlan(fps, speed){
   const total = Math.max(1, Math.round(tlLength()*fps/speed));
-  const scenes = [...new Set(TL.clips.flatMap(c=>c.look.layers.filter(l=>l.on !== false || l.matteId).map(l=>l.st.scene)))];
+  const scenes = [...new Set(TL.clips.flatMap(c=>c.look.layers.filter(l=>layerOn(l) !== false || l.matteId).map(l=>l.st.scene)))];
   function sample(index){
     const t = tlClamp(index, 0, total - .00001)*speed/fps;
     const a = tlShow(t, true);

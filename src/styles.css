@@ -560,7 +560,10 @@ body.live #studioDrawer{display:none}
 #mouseCross i.v{top:0;bottom:0;width:1px}
 #mouseCross span{position:absolute;transform:translate(8px,-22px);padding:2px 6px;border-radius:8px;background:rgba(0,0,0,.55);color:#eee;font-size:11px;white-space:nowrap}
 #mouseCross span.flip{transform:translate(calc(-100% - 8px),-22px)}
-body.live #mouseChip,body.live #mouseCross{display:none}
+#focalMark{position:absolute;z-index:3;width:34px;height:34px;padding:0;margin:0;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:radial-gradient(circle,#fff 0 3px,rgba(0,0,0,.2) 4px);box-shadow:0 0 0 1px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.6);cursor:grab;touch-action:none}
+#focalMark:active{cursor:grabbing}
+#focalMark[hidden]{display:none}
+body.live #focalMark,body.live #mouseChip,body.live #mouseCross{display:none}
 .row.mouseRow{grid-template-columns:118px minmax(0,1fr)}
 .row.mouseRow select{width:100%;min-width:0}
 

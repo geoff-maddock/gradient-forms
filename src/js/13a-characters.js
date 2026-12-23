@@ -210,15 +210,15 @@ function buildFigurePlacement(){
   placement.onchange=()=>{
     const side=placement.selectedIndex-2;
     if(locked || !placement.selectedIndex) return;
-    const x=body.x, y=body.y, ratio=(side ? .46 : 1)/body.scale;
-    const moves=parts.map(l=>({scale:l.scale*ratio,x:side*.52+(l.x-x)*ratio,y:(side?-.14:0)+(l.y-y)*ratio}));
+    const {x,y,scale}=placeOf(body), ratio=(side ? .46 : 1)/scale;
+    const moves=parts.map(placeOf).map(l=>({scale:l.scale*ratio,x:side*.52+(l.x-x)*ratio,y:(side?-.14:0)+(l.y-y)*ratio}));
     if(moves.some(m=>m.scale<.1 || m.scale>3 || Math.abs(m.x)>2 || Math.abs(m.y)>2)){
       placement.selectedIndex=0;
       placement.options[0].text='Fit to frame first';
       return;
     }
     flushPendingSave();
-    parts.forEach((l,i)=>Object.assign(l,moves[i]));
+    placesOf(parts).forEach((l,i)=>Object.assign(l,moves[i]));
     figureCommit(LAYERS,body);
   };
   const rest=LAYERS.filter(l=>!isFigureLayer(l));
@@ -418,6 +418,7 @@ function renderCharacterControls(sec){
       if(locked) return;
       flushPendingSave();
       fitVillain(parts,S.aspect);
+      for(const l of parts) clearFormat(l,editFormat());
       figureCommit(LAYERS,body);
     },locked).title='Centre the figure and reset its layer positions, scales and zoom for this aspect ratio';
     parameter(body,'cowl','Hood','charHood');
@@ -529,6 +530,7 @@ function renderCharacterControls(sec){
           if(!v) return;
           const l=figureLayer('thornWings',{kind:v-1,span:Math.min(1.2,S.aspect*.91),root:body.st.p.height-.3*body.st.p.size});
           for(const k of ['x','y','scale','rate','off']) l[k]=body[k];
+          if(body.formats) l.formats=clone(body.formats);
           behindFigure(l,body);
           const list=LAYERS.slice(); list.splice(list.indexOf(body),0,l);
           figureCommit(list,l);

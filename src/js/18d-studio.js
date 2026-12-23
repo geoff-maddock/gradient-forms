@@ -351,7 +351,11 @@ function proofFrames(container){
   const items=document.createDocumentFragment(), frames=[], filename=fileBase()+'-proofs.png';
   const now=performance.now()/1000;
   try{
-    const ids=scenesInUse().concat(xfScenes(),tlOverScenes());
+    // a layer can be shown in one format only, so ask each of them what it draws
+    const ids=[...aspectSel.options].flatMap(option=>{
+      VIEW=[+option.value,1];
+      try{ return scenesInUse().concat(xfScenes(),tlOverScenes()); }finally{ VIEW=null; }
+    }).concat(scenesInUse());
     finishProgramsNow(ids);
     if(ids.some(id=>!progCache[id])) throw new Error('Required shader unavailable');
     for(const option of aspectSel.options){

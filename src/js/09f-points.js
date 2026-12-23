@@ -19,7 +19,7 @@ uniform sampler2D uPts;                 // the points, drawn (unit 7; the scene'
 uniform highp sampler2D uPtsData;       // a scene's data texture (unit 6; the points pass)
 uniform vec2 uPtsDataSize;
 uniform float uPtsN, uPtsPer, uPtsGain; // particles drawn, points per particle, brightness for a thinned-out preview
-vec4 ptsAt(vec2 p){ return texture(uPts, (p*uZoom*uRes.y/uRes + 1.)*.5); }
+vec4 ptsAt(vec2 p){ return texture(uPts, ((p*uZoom - uShift)*uRes.y/uRes + 1.)*.5); }
 // a well-mixed number in [0, 1) for point i (and a salt k), with the seed: an integer hash, so a million points stay distinct
 float ptHash(int i, int k){
   uint x = uint(i)*0x9E3779B9u + uint(k)*0x85EBCA6Bu + uint(int(uSeed*977.));
@@ -37,7 +37,7 @@ void main(){
   float px = sz*uRes.y/1080., a = c.a*uPtsGain;
   if(px < 1.){ a *= px*px; px = 1.; }
   vCol = vec4(c.rgb, a);
-  gl_Position = vec4(q*uZoom*vec2(uRes.y/uRes.x, 1.), 0., 1.);
+  gl_Position = vec4((q*uZoom - uShift)*vec2(uRes.y/uRes.x, 1.), 0., 1.);
   gl_PointSize = min(px, 48.);
 }`;
 // each point a soft round dot, premultiplied: added up, rgb/a is the points' average colour and a how many cover the pixel

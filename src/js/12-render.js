@@ -127,6 +127,7 @@ function resize(){
   const base = Math.min(window.devicePixelRatio||1, 2), dpr = base * renderScale() * outScale(w, h, base);   // an open output window renders at its own size
   canvas.width = Math.round(w*dpr); canvas.height = Math.round(h*dpr);
   requestDraw();   // setting the size clears the canvas, even when it is unchanged
+  syncFocal();
 }
 // VIEW: draw into the bottom-left w×h corner of the target instead of all of it (used by Overview tiles)
 let VIEW = null;
@@ -286,6 +287,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(keys?.hue != null) M.m.hue = (M.m.hue || 0) + keys.hue;
   setMotionUniforms(loc, M.m);
   if(loc.uJitter) gl.uniform2f(loc.uJitter, JITTER[0], JITTER[1]);
+  if(loc.uShift) gl.uniform2f(loc.uShift, VIEW_SHIFT[0], VIEW_SHIFT[1]);
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
   f('uSingleTr', single ? 1 : 0); f('uOpaqueOut', single === 2 ? 1 : 0);
   if(sc.text) bindText(st, loc);

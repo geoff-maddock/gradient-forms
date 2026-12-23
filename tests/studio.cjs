@@ -609,6 +609,36 @@ setImmediate(async()=>{
       }
       loadNamed('Pressure type');
       assert.equal(g.layers[0].camera,undefined);
+      {
+        // Format layout: one format's own placement, and a focal point shared by all of them
+        const shape=v=>{ by('aspect').value=v; by('aspect').onchange(); };
+        const drag=(id,k,v)=>{ const r=by(id).querySelectorAll('input[type=range]')[k]; r.value=v; r.oninput(); };
+        shape('1.7778'); g.setActiveLayer(2);
+        const L=()=>g.layers[2], x=L().x, on=L().on;
+        assert.match(by('formatLayout').textContent,/16:9/);
+        by('formatOnly').click();
+        drag('formatLayout',1,'.4');
+        assert.equal(L().x,x); assert.equal(L().formats['16:9'].x,.4);
+        assert.match(by('formatLayout').querySelector('.row label').textContent,/in 16:9/);
+        assert.ok(![...by('lyProps').querySelectorAll('label')].some(l=>l.textContent==='Offset X'));
+        const show=()=>w.document.querySelector('.lyr[data-i="2"] input[type=checkbox]');
+        show().click();
+        assert.equal(L().on,on); assert.equal(L().formats['16:9'].on,!on);
+        shape('0.5625');
+        assert.equal(show().checked,on);
+        assert.ok(!by('formatOnly').checked);
+        by('focalOn').click();
+        assert.equal(by('focalMark').hidden,false);
+        by('focalMark').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',shiftKey:true,bubbles:true}));
+        assert.deepEqual([g.layers[0].camera.focusX,g.layers[0].camera.hold],[.1,'9:16']);
+        const kept=g.parseProject(JSON.parse(JSON.stringify(g.projectData()))).current.layers;
+        assert.deepEqual([kept[0].camera.hold,kept[2].formats['16:9'].x,kept[2].formats['16:9'].on],['9:16',.4,!on]);
+        by('focalOn').click();
+        assert.equal(by('focalMark').hidden,true);
+        shape('1.7778'); by('formatOnly').click();
+        assert.equal(L().formats,undefined);
+      }
+      loadNamed('Pressure type');
       g.setActiveLayer(2);
       assert.equal(by('displaceSource').value,'1');
       assert.equal(g.layers[1].on,false);

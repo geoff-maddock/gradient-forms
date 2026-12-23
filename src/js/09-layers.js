@@ -39,6 +39,8 @@ function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== und
   if(Number.isFinite(l.cameraDepth)) o.cameraDepth=Math.min(2,Math.max(0,l.cameraDepth));
   if(l.cameraFixed===true) o.cameraFixed=true;
   if(l.routes) o.routes=cleanRoutes(l.routes);
+  const formats=l.formats && cleanFormats(l.formats,l);
+  if(formats) o.formats=formats;
   if(o.turn!==undefined) o.turn=Number.isFinite(o.turn)?Math.max(-180,Math.min(180,o.turn)):0;
   for(const k of ['flipX','flipY']) if(o[k]!==undefined) o[k]=o[k]===1?1:0;
   if(typeof l.label==='string' && l.label.trim()) o.label=l.label.trim().slice(0,48);
@@ -942,7 +944,7 @@ function panelProps(r, gap, aspect){
 function applyPanels(k, gap){
   const L = LAYERS.length ? LAYERS : [newLayer(S, BOTTOM)];
   if(!PANEL_LAYOUTS[k]){   // off: every panel layer back to the whole frame
-    for(const l of L) if(Math.round(+l.mask || 0) === 5) Object.assign(l, {mask: 0, x: 0, y: 0, scale: 1});
+    for(const l of L) if(Math.round(+l.mask || 0) === 5){ Object.assign(l, {mask: 0, x: 0, y: 0, scale: 1}); delete l.formats; }
     setLayers(L, ACTIVE); return;
   }
   const rects = PANEL_LAYOUTS[k][1], src = (L[ACTIVE] && !isFx(L[ACTIVE].st.scene) ? L[ACTIVE] : L.find(l => !isFx(l.st.scene))) || L[0];
@@ -952,7 +954,7 @@ function applyPanels(k, gap){
     st.mo = motionFromSet(vis, 0, false);
     L.push(newLayer(st));
   }
-  rects.forEach((r, i) => Object.assign(L[i], {blend: 0, key: 0, opacity: 1, on: true}, panelProps(r, gap, S ? +S.aspect : 1)));
+  rects.forEach((r, i) => { Object.assign(L[i], {blend: 0, key: 0, opacity: 1, on: true}, panelProps(r, gap, S ? +S.aspect : 1)); delete L[i].formats; });
   setLayers(L, Math.min(ACTIVE, L.length - 1));
 }
 function removeLayer(i){
@@ -984,7 +986,7 @@ let SOLO = null;
 function soloLayers(){
   const i = LAYERS.indexOf(SOLO);
   if(i < 0 || recording) return null;
-  return isFx(SOLO.st.scene) ? LAYERS.slice(0, i + 1).filter(l => l.on || l === SOLO) : [SOLO];
+  return isFx(SOLO.st.scene) ? LAYERS.slice(0, i + 1).filter(l => layerOn(l) || l === SOLO) : [SOLO];
 }
 function setSolo(l){
   SOLO = l && LAYERS.includes(l) ? l : null;
@@ -1286,13 +1288,13 @@ function previewDisplacement(){
 }
 function scenesInUse(){
   if(!layered()) return [S.scene];
-  const vis=previewDisplacement() ? [LAYERS[ACTIVE]] : soloLayers() || LAYERS.filter(l=>l.on);
+  const vis=previewDisplacement() ? [LAYERS[ACTIVE]] : soloLayers() || LAYERS.filter(l=>layerOn(l));
   return [...new Set(vis.flatMap(l=>[l,matteSource(l,LAYERS),matteSource(l,LAYERS,'displace')].filter(Boolean).map(x=>x.st.scene)))];
 }
 let TL_BLANK = false;   // a gap in the playing timeline (14d-timeline.js): draw() shows black
 let TL_FADE = 1;        // how far the timeline's base clip has faded in (1: fully; 0: black)
 let TL_OVER = [];       // clips on the timeline's blended lanes, bottom to top: {look: {layers, active, s}, ph, blend, op}, and in a transition from: {look, ph, op}, kind, k
-const tlOverScenes = () => [].concat(...TL_OVER.flatMap(o => o.from ? [o.from, o] : [o]).map(o => o.look.layers.filter(l => l.on || l.matteId).map(l => l.st.scene)));
+const tlOverScenes = () => [].concat(...TL_OVER.flatMap(o => o.from ? [o.from, o] : [o]).map(o => o.look.layers.filter(l => layerOn(l) || l.matteId).map(l => l.st.scene)));
 function draw(ph, now){
   if(!scenesReady(scenesInUse().concat(xfScenes(), tlOverScenes()))) return;   // keep the last picture until every shader is compiled
   const finish = (!TL_BLANK || TL_OVER.length) && !VIEW && (GRADE.black || GRADE.shoulder || GRADE.dither);
@@ -1362,7 +1364,7 @@ function drawTlOver(ph, now){
 const clipValues = new WeakMap(), keyValues = new WeakMap();   // st -> {opacity, scale, hue}, and st -> {p, g, bg, layer}: slider values from keyframes (14d-timeline.js)
 // a state's sliders in one group, and a layer's own settings, with the clip's keyframes in place
 const keyed = (st, scope) => { const k = keyValues.get(st)?.[scope]; return k ? Object.assign({}, st[scope], k) : st[scope]; };
-const keyedLayer = L => { const k = keyValues.get(L.st)?.layer; return k ? Object.assign({}, L, k) : L; };
+const keyedLayer = L => { const k = keyValues.get(L.st)?.layer, F = L.formats ? formatLayer(L) : L; return k ? Object.assign({}, F, k) : F; };
 // the current look (one visualizer or the layer stack) into OUT_FB; over: lay it over a picture already drawn
 // ({fb, tex, blend, op}: its bottom layer blends with the lane's mode, at the clip's opacity)
 // A link only resolves with one unambiguous body in the current look.
@@ -1385,12 +1387,12 @@ function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
     const layer=LAYERS[0];
-    if(!layer?.camera && !layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null && !keyValues.get(S)?.layer){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+    if(!layer?.camera && !layer?.formats && !layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null && !keyValues.get(S)?.layer){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
   }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
   const preview=!over && previewDisplacement();
-  const vis = preview ? [LAYERS[ACTIVE]] : (!over && soloLayers()) || LAYERS.filter(l => l.on);   // Solo previews one layer (never in exports)
+  const vis = preview ? [LAYERS[ACTIVE]] : (!over && soloLayers()) || LAYERS.filter(l => layerOn(l));   // Solo previews one layer (never in exports)
   if(!vis.length && over){   // nothing to lay over: the picture under it shows as it is
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, over.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, OUT_FB);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
@@ -1426,8 +1428,9 @@ function drawStack(ph, now, over){
       FX_SRC = base;   // effect layers read the stack so far (null under the bottom layer: black)
       LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
       DRAW_BOX = box && box[2]*box[3] < w*h ? box : null;
+      VIEW_SHIFT = focalShift(P.parent || L, P.owner, LAYERS[0]?.camera, w, h);
       try{ if(box !== null || keepsState(L)) withLinkedPal(L, ()=>drawScene(L.st, lp, now, P.parent?.st, wingDrift(L,LAYERS,ph))); }
-      finally { DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; }
+      finally { DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = [0, 0]; }
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = capture ? capture[0] : k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
@@ -1490,7 +1493,7 @@ function feedbackEnd(L, w, h){
 
 // how many scene renders one frame of the stack takes (some transparent layers render twice: singlePassTransparency)
 function layerCostText(){
-  const vis = LAYERS.filter(l=>l.on), tr = vis.filter(l=>isTransparent(l.st) && !singlePassTransparency(l.st.scene)).length, passes = vis.length + tr;
+  const vis = LAYERS.filter(l=>layerOn(l, editFormat())), tr = vis.filter(l=>isTransparent(l.st) && !singlePassTransparency(l.st.scene)).length, passes = vis.length + tr;
   return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (${tr} of them to work out transparency)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try Resolution: Auto' : ''}.`;
 }
 // the Add-a-layer search: every visualizer and effect the query matches (the sidebar search's rules: by
@@ -1594,15 +1597,15 @@ function buildLayersSection(){
   const favs = SETTINGS.scFav || [], ugs = userGroupOrder(USER_SCN, USER_GROUPS);
   if(!ugs.includes(MY_GROUP)) ugs.unshift(MY_GROUP);
   const intoG = curUser ? (curUser.group || MY_GROUP) : (ugs.includes(SC_INTO) ? SC_INTO : MY_GROUP);
-  const rows = [];
+  const rows = [], format = editFormat();
   for(let i = N - 1; i >= 0; i--){
-    const l = LAYERS[i], st = l.st, e = bankList(st.scene)[st.bank|0];
+    const l = LAYERS[i], shown = layerOn(l, format), own = !!l.formats?.[format], st = l.st, e = bankList(st.scene)[st.bank|0];
     const meta = i === 0 && N > 1 ? 'bottom · sets the loop length' : BLENDS[l.blend|0].split(':')[0];
     const fx = isFx(st.scene), th = l._thumb && !fx ? ` style="background-image:url(${l._thumb})"` : '';
-    rows.push(`<div class="lyr${i === ACTIVE ? ' on' : ''}${l.on ? '' : ' hid'}${l === SOLO ? ' solo' : ''}${l.lock ? ' locked' : ''}" data-i="${i}">
-      <input type="checkbox" ${l.on ? 'checked' : ''} title="Show this layer" aria-label="Show layer ${i + 1}">
+    rows.push(`<div class="lyr${i === ACTIVE ? ' on' : ''}${shown ? '' : ' hid'}${l === SOLO ? ' solo' : ''}${l.lock ? ' locked' : ''}" data-i="${i}">
+      <input type="checkbox" ${shown ? 'checked' : ''} title="Show this layer${own ? ' (only changes ' + format + ')' : ''}" aria-label="Show layer ${i + 1}${own ? ', only in ' + format : ''}">
       <span class="lthumb${fx ? ' fx' : ''}"${th} title="Drag to reorder" aria-hidden="true">${fx ? 'FX' : ''}</span>
-      <span class="ln" title="${esc(layerLabel(l))}"><b>${i + 1}. ${esc(layerLabel(l))}</b><small>${l.label ? esc(SCENES[st.scene].name)+' · ' : ''}${esc(e ? e.name : 'Custom')} · ${esc(meta)}${st.mo && st.mo.on ? ' · motion' : ''}${i > 0 && linkSpec(l) ? ' · colours: ' + esc(linkLabel(l)) : ''}</small></span>
+      <span class="ln" title="${esc(layerLabel(l))}"><b>${i + 1}. ${esc(layerLabel(l))}</b><small>${own ? 'Own ' + format + ' layout · ' : ''}${l.label ? esc(SCENES[st.scene].name)+' · ' : ''}${esc(e ? e.name : 'Custom')} · ${esc(meta)}${st.mo && st.mo.on ? ' · motion' : ''}${i > 0 && linkSpec(l) ? ' · colours: ' + esc(linkLabel(l)) : ''}</small></span>
       <span class="lbtns"><button data-a="lock" class="${l.lock ? 'on' : ''}" aria-pressed="${l.lock ? 'true' : 'false'}" title="${lockTitle(l)}" aria-label="Lock layer ${i + 1}" ${N < 2 ? 'disabled' : ''}>${l.lock ? '🔒' : '🔓'}</button><button data-a="solo" class="${l === SOLO ? 'on' : ''}" aria-pressed="${l === SOLO ? 'true' : 'false'}" title="Solo: show only this layer (click to toggle, hold to peek)" aria-label="Solo layer ${i + 1}" ${N < 2 ? 'disabled' : ''}>S</button><button data-a="up" title="Move up" aria-label="Move up" ${i === N - 1 ? 'disabled' : ''}>↑</button><button data-a="dn" title="Move down" aria-label="Move down" ${i === 0 ? 'disabled' : ''}>↓</button><button data-a="x" title="Remove layer" aria-label="Remove layer" ${N < 2 ? 'disabled' : ''}>×</button></span>
       <input type="range" class="lop" min="0" max="1" step="0.01" value="${+l.opacity}" title="Opacity (double-click: 100%)" aria-label="Layer ${i + 1} opacity">
     </div>`);
@@ -1615,6 +1618,7 @@ function buildLayersSection(){
       <button id="layerDuplicate" title="Copy the selected layer directly above it">Duplicate</button>
     </div>
     <div id="figurePlacement"></div>
+    <details class="sub" id="formatLayout"></details>
     <details class="sub" id="orientation"><summary>Rotate &amp; flip</summary></details>
     <details class="sub" id="layerRepeater"></details>
     <details class="sub" id="layerRoutes"></details>
@@ -1638,6 +1642,7 @@ function buildLayersSection(){
   layerActions(sec);
   buildFigurePlacement();
   buildLayerGroups(sec.querySelector('#layerGroups'));
+  buildFormatLayout(sec.querySelector('#formatLayout'),LAYERS[ACTIVE]);
   const orientation=sec.querySelector('#orientation'), selected=LAYERS[ACTIVE];
   const pivot=trackOwner(selected,LAYERS);
   if(pivot!==selected){
@@ -1657,7 +1662,7 @@ function buildLayersSection(){
     row.onclick = e=>{ if(e.target.closest('button,input')) return; setActiveLayer(i); };
     row.tabIndex = 0; row.setAttribute('role', 'button'); row.setAttribute('aria-label', `Edit layer ${i + 1}: ${layerLabel(LAYERS[i])}`);
     row.onkeydown = e=>{ if(e.target !== row || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); setActiveLayer(i); const n = document.querySelector('.lyr.on'); if(n) n.focus(); };
-    row.querySelector('input').onchange = e=>{ LAYERS[i].on = e.target.checked; row.classList.toggle('hid', !LAYERS[i].on); refreshCharacterControls(); saveHashSoon(); };
+    row.querySelector('input').onchange = e=>{ setLayerOn(LAYERS[i], e.target.checked); row.classList.toggle('hid', !e.target.checked); refreshCharacterControls(); saveHashSoon(); };
     row.querySelectorAll('button').forEach(b=>{ if(b.dataset.a !== 'solo' && b.dataset.a !== 'lock') b.onclick = ()=>{ const a = b.dataset.a; if(a === 'up') moveLayer(i, 1); else if(a === 'dn') moveLayer(i, -1); else removeLayer(i); }; });
     // Lock: Randomise (and Randomise all layers) leave a locked layer alone
     const lk = row.querySelector('[data-a="lock"]');
@@ -1695,6 +1700,7 @@ function buildLayersSection(){
     buildDisplacement(box,L);
     for(const d of LAYER_DEFS){
       if(ACTIVE === 0 && ['rate'].includes(d[0])) continue;
+      if(L.formats?.[format] && FORMAT_PLACE.some(p => p[0] === d[0])) continue;   // in Format layout, above
       if(MASK_DETAIL.includes(d[0]) && !maskUses(Math.round(+L.mask || 0), d[0])) continue;   // only the mask settings this kind uses
       box.appendChild(sliderRow(d, L, d[0] === 'opacity' ? ()=>{ refreshSliders(); saveHashSoon(); } : d[0] === 'mask' ? ()=>{ buildPanel(); saveHashSoon(); } : saveHashSoon));   // opacity: the row's slider follows
     }
