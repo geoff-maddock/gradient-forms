@@ -6485,6 +6485,84 @@ section('stage');
   ok(/const slot = el\.closest\('\.stgSlot \.stgFire'\);\s*if\(slot\)\{ const i = \+slot\.closest\('\.stgSlot'\)\.dataset\.i; return \{t: 'stage', i, label: `Stage slot \$\{i \+ 1\}`\}; \}/.test(fnSource('targetOf')), 'right-clicking a slot\'s still offers Learn MIDI for that slot (labelled by number, so renaming keeps the mapping)');
 }
 
+section('tempo');
+{
+  const src = script.slice(script.indexOf('const TEMPO_MIN'), script.indexOf('/* what the controls show'));
+  const c = {console, SETTINGS: {}, recording: false, seqPlay: null, tlPlay: null, morph: null, stageReplay: null, phase: 0, midiAccess: null, saves: 0, els: {bars: {value: '4'}}};
+  c.document = {getElementById: id => c.els[id]}; c.performance = performance; c.expEl = {hidden: true}; c.LAYERS = [{st: {g: {loop: 12}}}];
+  c.LOOP_DEF = ['loop', '', 2, 60]; c.refreshSliders = c.requestDraw = () => {}; c.saveHashSoon = () => { c.saves++; }; c.onMidi = d => { c.other = d; };
+  vm.createContext(c);
+  vm.runInContext(`let stagePending = -1, stageOrigin = 0, stageDue = 0, stageBeat = null;` + fnSource('stageBpm') + fnSource('stageBoundary') + fnSource('stageSchedule') + fnSource('stageRetime') + src + fnSource('tempoRound') + `TEMPO.shown = 120;
+    globalThis.T = {TEMPO, CLOCK, tapFit, tempoSet, tempoTap, tempoDownbeat, tempoBeats, tempoArriving, clockMessage, clockReset, midiMessage, tempoFollowed, tempoRate, stageSchedule,
+      get due(){ return stageDue; }, get origin(){ return stageOrigin; }, set pending(v){ stagePending = v; }};`, c);
+  const T = c.T, near = (a, b, d) => Math.abs(a - b) <= d;
+  // a repeatable random number in -1..1
+  let seed = 7; const rnd = () => { seed = (seed*16807) % 2147483647; return seed/1073741823.5 - 1; };
+  const frac = x => x - Math.round(x), taps = (bpm, n, off = () => 0, t0 = 5000) => Array.from({length: n}, (_, i) => t0 + i*60000/bpm + off(i));
+  // tapping
+  for(const bpm of [62, 90, 127.4, 174, 290]) ok(near(T.tapFit(taps(bpm, 8)).bpm, bpm, .01), `eight steady taps at ${bpm} BPM give it back`);
+  ok(near(T.tapFit(taps(128, 8, () => rnd()*12)).bpm, 128, 1), 'and within 1 BPM when each is up to 12 ms off');
+  ok(near(T.tapFit(taps(120, 8, i => i === 4 ? 180 : 0)).bpm, 120, .01), 'one tap far off the beat is left out');
+  ok(near(T.tapFit(taps(120, 9).filter((_, i) => i !== 3)).bpm, 120, .01), 'a missed tap counts as two beats');
+  ok(T.tapFit(taps(120, 2)) === null && T.tapFit(taps(400, 8)) === null, 'two taps are too few, and a tempo over 300 is refused');
+  taps(100, 8, undefined, 10000).forEach(T.tempoTap);
+  ok(near(T.TEMPO.bpm, 100, .01) && T.TEMPO.source === 'tap' && near(frac(T.tempoBeats(10000)), 0, 1e-6), 'tapping sets the tempo, and beats fall on the taps');
+  T.tempoTap(14300); ok(T.TEMPO.taps.length === 8, 'a bounce is ignored');
+  T.tempoTap(17000); ok(T.TEMPO.taps.length === 1 && near(T.TEMPO.bpm, 100, .01), 'after two seconds the count starts again, keeping the tempo until there are enough taps');
+  // downbeat and typed changes
+  T.tempoDownbeat(20100); ok(T.origin === 20100 && near(T.TEMPO.bpm, 100, .01), 'Downbeat marks beat one and keeps the tempo');
+  c.SETTINGS.stageQuant = 3; T.pending = 0; T.stageSchedule(20200);
+  ok(near(T.due, 20100 + 2400, 1e-6), 'a cue waits for the next bar');
+  T.tempoSet(120, 'typed', 20700); ok(near(T.tempoBeats(20700), 1, 1e-6) && near(T.due, 20700 + 1500, 1e-6), 'a new tempo carries the beat on, and the waiting cue stays on beat four');
+  ok(!T.tempoSet(20, 'typed', 1) && !T.tempoSet(301, 'typed', 1) && T.TEMPO.bpm === 120, 'tempos outside 30–300 are refused');
+  T.pending = -1;
+  // a jittery 128 BPM clock for ten minutes: every bar cue lands on the true bar
+  const per = 60000/128/24, t0 = 100000, clock = (from, n, p, start = 0, j = 4) => { for(let i = 0; i < n; i++) T.clockMessage([0xf8], from + (start + i)*p + rnd()*j); };
+  T.clockReset(); T.clockMessage([0xfa], t0 - 5);
+  let worst = 0, off = 0, seen = 0;
+  for(let i = 0; i < 24*128*10; i++){
+    T.clockMessage([0xf8], t0 + i*per + rnd()*4);
+    if(i < 48) continue;
+    off = Math.max(off, Math.abs(T.TEMPO.bpm - 128));
+    if(i % 96 === 50){ T.pending = 0; T.stageSchedule(t0 + i*per); }
+    if(i % 96 === 94){ const bar = (T.due - t0)/(per*96); worst = Math.max(worst, Math.abs(frac(bar))*per*96); seen++; T.pending = -1; }
+  }
+  ok(seen > 300 && worst < 4, `ten minutes of a 128 BPM clock with ±4 ms jitter: ${seen} bar cues, all within ${worst.toFixed(1)} ms of the bar`);
+  ok(off < .6 && T.TEMPO.source === 'midi', `the tempo stays within ${off.toFixed(2)} BPM of 128`);
+  // drop out, then come back part-way
+  const end = t0 + 24*128*10*per;
+  ok(T.tempoArriving(end + 100) && !T.tempoArriving(end + 700), 'the clock is shown as stopped half a second after the last message');
+  const held = T.TEMPO.bpm, b0 = T.tempoBeats(end); ok(near(held, 128, .3) && near(T.tempoBeats(end + 60000) - b0, 128, .3), 'without a clock the last tempo carries on');
+  let last = T.tempoBeats(end + 5000), jump = 0; for(let i = 0; i < 480; i++){ const t = end + 5000 + 7 + i*per; T.clockMessage([0xf8], t); const b = T.tempoBeats(t); if(i) jump = Math.max(jump, Math.abs(b - last - 1/24)); last = b; }
+  ok(jump < .01, 'a clock that comes back is joined without a jump in the beat');
+  // a new tempo, late messages, start / stop / continue / song position
+  const p2 = 60000/96/24; let at = end + 5007 + 480*per; clock(at, 480, p2, 0, 2); ok(near(T.TEMPO.bpm, 96, .5), 'a jump in tempo is followed'); at += 480*p2;
+  const late = [0, 0, 0, 90, 70, 45, 20, 0]; let swing = 0; late.forEach((d, i) => { T.clockMessage([0xf8], at + i*p2 + d); swing = Math.max(swing, Math.abs(T.TEMPO.bpm - 96)); }); ok(swing < 2, 'a few late messages barely move it'); at += 8*p2;
+  clock(at, 240, p2, 0, 0); at += 240*p2;
+  T.clockMessage([0xfc], at); clock(at, 30, p2, 0, 0); at += 30*p2;
+  T.clockMessage([0xf2, 4, 0], at); T.clockMessage([0xfb], at); clock(at, 1, p2, 0, 0);
+  ok(near(T.tempoBeats(at), 1, .02), 'Continue picks up at the song position: four sixteenths in is beat two');
+  T.clockMessage([0xfa], at + p2/2); clock(at + p2, 1, p2, 0, 0); ok(near(T.tempoBeats(at + p2), 0, .02), 'Start is beat one at once');
+  clock(at + 2*p2, 40, p2, 0, 0); T.tempoDownbeat(at + 30*p2 + 3); clock(at + 42*p2, 24, p2, 0, 0); ok(near(frac(T.tempoBeats(at + 30*p2)/4), 0, .01), 'Downbeat moves the bar, on the nearest clock tick');
+  T.tempoTap(at + 66*p2); ok(T.TEMPO.source === 'midi' && /MIDI clock/.test(T.TEMPO.note), 'tapping leaves a running clock alone, and says so');
+  // which input
+  const a = {id: '1', name: 'Mixer'}, b = {id: '2', name: 'Pads'}; c.midiAccess = {inputs: new Map([['1', a], ['2', b]])}; T.clockReset();
+  c.SETTINGS.clockIn = {id: 'old', name: 'Mixer'}; T.midiMessage(b, {data: [0xf8], timeStamp: 5}); T.midiMessage(a, {data: [0xf8], timeStamp: 6});
+  ok(T.CLOCK.n === 1 && !c.other, 'only the chosen input sets the clock (found by name if its id changed), and clock messages never reach MIDI learn');
+  T.midiMessage(b, {data: [0x90, 1, 1]}); ok(c.other, 'notes and knobs still do');
+  c.SETTINGS.clockIn = null; T.midiMessage(a, {data: [0xf8], timeStamp: 7}); ok(T.CLOCK.n === 1, 'with Clock from off, a clock is ignored');
+  // loops follow only when asked
+  T.tempoSet(120, 'typed', 0); ok(c.LAYERS[0].st.g.loop === 12 && T.tempoRate(0) === 1, 'loops keep their own length unless asked');
+  c.SETTINGS.loopFollow = true; T.tempoFollowed(true); ok(c.LAYERS[0].st.g.loop === 8 && c.saves === 1, 'four bars at 120 BPM is an eight-second loop');
+  T.tempoSet(300, 'typed', 0); c.els.bars.value = '1'; T.tempoFollowed(true); ok(c.LAYERS[0].st.g.loop >= 2, 'a loop never goes below the shortest allowed'); c.els.bars.value = '4';
+  T.tempoSet(120, 'typed', 0); T.tempoDownbeat(0); c.phase = .1; let slow = 0; for(let t = 0; t < 30000; t += 16){ const r = T.tempoRate(t); slow = Math.max(slow, Math.abs(r - 1)); c.phase = (c.phase + .016*r/8) % 1; }
+  ok(slow <= .1 + 1e-9 && near(frac((c.phase*16 - T.tempoBeats(30000))/4), 0, .01), 'the loop\'s bars drift onto the beat, a tenth faster or slower at most');
+  c.stageReplay = {}; ok(T.tempoRate(100) === 1, 'a replayed take keeps its own timing'); c.stageReplay = null;
+  c.tlPlay = {}; ok(T.tempoRate(100) === 1, 'a timeline keeps its own timing');
+  const kd = script.slice(script.indexOf("window.addEventListener('keydown'"));
+  ok(/e\.key === 'p' \|\| e\.key === 'P'\)\{ if\(!e\.repeat\)/.test(kd) && /K\('P'\), 'Tap the tempo/.test(script), 'P taps, and the shortcuts list says so');
+}
+
 {
   section('upper-layer loop length');
   // in a layered look only the bottom layer's loop counts, so an upper layer's Loop length row sets that one

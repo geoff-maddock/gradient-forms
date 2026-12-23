@@ -413,9 +413,10 @@ function tick(now){
   let drew = false;
   if(recording){ requestAnimationFrame(tick); return; }
   stepTestBeat(now); stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
+  tempoStep(now);   // the beat clock, and loops that follow it (14c2-tempo.js)
   if(stagePending>=0) stageReady=stageIsReady(STAGE.slots[stagePending]);
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
-  else if(playing && !recording){ const prev = phase; phase = (phase + dt/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
+  else if(playing && !recording){ const prev = phase; phase = (phase + dt*tempoRate(now)/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
   stageCueTick(now);
   if(!recording && glReady()){
     startsThisFrame = 0; simWork = SIM_FRAME_WORK;   // simulations' shared steps for this frame (09e-sim.js)

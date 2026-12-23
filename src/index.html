@@ -97,7 +97,7 @@
       <select id="res" title="Render resolution (Auto lowers it when a scene can't keep up)">
         <option value="0">Auto</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
       </select>
-      <details id="tempo"><summary>Tempo</summary><label>BPM <input id="bpm" type="number" min="30" max="300" value="120"></label><label>Bars (4/4) <input id="bars" type="number" min="1" value="4"></label><button id="barsApply">Set loop</button></details>
+      <details id="tempo"><summary>Tempo</summary><label>BPM <input id="bpm" type="number" min="30" max="300" step="0.1" value="120"></label><button id="tapTempo" title="Tap along with the music (P)">Tap</button><button id="downbeat" title="This is beat one: start a four-beat bar now (⇧P)">Downbeat</button><label>Bars (4/4) <input id="bars" type="number" min="1" value="4"></label><button id="barsApply">Set loop</button><label title="The main loop always lasts this many bars, and its bars line up with the beat"><input id="loopFollow" type="checkbox"> Loop follows tempo</label><span class="beatDots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="tempoStatus"></span></details>
       <button id="ovBtn" title="Every preset, live (O)">Overview</button>
       <button id="tlBtn" title="Timeline: lay looks out in lanes, like a video editor" aria-pressed="false">Timeline</button>
       <button id="png">PNG</button>
