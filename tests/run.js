@@ -53,7 +53,7 @@ for (const id of R.VIS_ORDER) {
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
     ok(sc.glsl.includes('u_' + pid) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
-  ok(R.BANKS[id] && R.BANKS[id].length === 6, `${id}: expected 6 presets`);
+  ok(R.BANKS[id] && R.BANKS[id].length >= 6, `${id}: expected at least 6 presets`);
   for (const e of R.BANKS[id] || []) {
     for (const k of Object.keys(e.p || {})) ok(ids.has(k), `${id} / ${e.name}: unknown parameter ${k}`);
     for (const k of Object.keys(e.g || {})) ok(globalIds.has(k), `${id} / ${e.name}: unknown global ${k}`);
@@ -1763,7 +1763,7 @@ section('truchet');
 {
   const sc = R.SCENES.truchet, g = sc.glsl;
   const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
-  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'quarter arcs,diagonals,triangles,multi-scale', 'styles: quarter arcs, diagonals, triangles, multi-scale');
+  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'quarter arcs,diagonals,triangles,multi-scale,multi-scale, joined', 'styles: quarter arcs, diagonals, triangles, multi-scale, and multi-scale joined');
   ok(['lineW', 'fill', 'colSpan', 'flow', 'flips', 'flipDur', 'onBeat', 'beats'].every(id => sc.params.some(d => d[0] === id)), 'line width, fill alternate regions, colour along paths; flips, flip duration, on the beat');
   // seamless: an even number of there-and-back flips, so every tile returns
   const fl = sc.params.find(d => d[0] === 'flips');
@@ -1777,8 +1777,13 @@ section('truchet');
   ok(/par = mod\(cell\.x \+ cell\.y \+ flip/.test(g) && /abs\(par - a\)/.test(g), 'alternate regions are two-coloured by grid parity, cross-fading mid-flip');
   ok(/hash12\(cell\*1\.31/.test(g) && /size \*= \.5/.test(g) && /inv = mod\(lvl, 2\.\)/.test(g), 'multi-scale tiles subdivide, each level swapping the fill colours');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
-  ok(R.BANKS.truchet.length === 6 && R.MOTION_DEFS.truchet.length === 6, 'six presets and six motion sets');
-  ok(new Set(R.BANKS.truchet.map(p => p.p.style)).size === 4, 'the presets cover all four styles');
+  ok(R.BANKS.truchet.length === 10 && R.MOTION_DEFS.truchet.length === 6, 'ten presets and six motion sets');
+  ok(new Set(R.BANKS.truchet.map(p => p.p.style)).size === 5, 'the presets cover all five styles');
+  // multi-scale, joined (#312)
+  ok(R.BANKS.truchet.filter(p => p.p.style === 4).length >= 3, 'at least three presets use the joined style');
+  ok(sc.hides({style: 4}).join() === 'lineW,colSpan,flow' && [0, 1, 2, 3].every(v => sc.hides({style: v}).join() === 'tint'), 'sliders that do nothing in a style are hidden');
+  ok([...sc.hides({style: 4}), ...sc.hides({style: 0})].every(id => sc.params.some(d => d[0] === id)), 'the hidden sliders exist');
+  ok(/if\(st > 3\.5\)/.test(g) && /tcWrap\(vec2 c, float k\)\{ float n = abs\(floor\(u_drift \+ \.5\)\)/.test(g), 'joined tiles repeat after the tiles drifted in a loop, so drift closes');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'truchet')), 'a starter scene uses Truchet tiles');
 }
 

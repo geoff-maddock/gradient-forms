@@ -69,6 +69,41 @@ const CHECKS = {
     if(known) return {fail: jumps ? [] : ['no longer jumps: take it out of KNOWN_JUMPS in tests/render/exempt.js'], note: 'known jump: ' + known, shot};
     return {fail: jumps ? [`the loop jumps: ${seam.toFixed(2)} at the seam, ${beside.toFixed(2)} beside it`] : [], note: steps.map(s => s.toFixed(2)).join(' ') + (cut ? ' (cuts on beats)' : ''), shot};
   },
+  // Truchet tiles, multi-scale joined: paths run on over every tile edge, still or mid-flip, and loops close
+  async truchet(name){
+    const fail = []; RT.vis('truchet'); RT.size(320, 1); await RT.compile(['truchet']);
+    if(name === 'clear'){   // over a transparent background, one pass gives what two passes give
+      RT.vis('truchet', BANKS.truchet.findIndex(b => b.name === 'Winged neon')); S.bg.mode = 2; RT.size(160, 1);
+      const one = RT.frame(.3), shot = RT.shot(); let two; singlePassCache.truchet = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.truchet; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
+      if(!one.some((v, i) => i % 4 === 3 && v < 250)) fail.push('nothing is see-through');
+      return {fail, note: 'differs by ' + d.toFixed(2), shot};
+    }
+    // 80 px a tile, so edges at every level fall between two pixels; black paths on white
+    Object.assign(S.p, {scale: .5, angle: 0, spin: 0, drift: 0, fill: 1, fillPos: .5, offset: 0, tint: 0, glow: 0, colSpan: 0, flow: 0, lineW: 1/3, onBeat: 0, flipDur: 1});
+    Object.assign(S.pal, {mode: 1, stops: ['#000000', '#ffffff']}); S.g.stopSoft = 0; S.g.zoom = 1; S.g.palCycles = 0; S.g.grain = 0;
+    if(name === 'edges'){
+      // share of the pixel pairs astride a line of the smallest tiles' grid where the colour is cut
+      const cuts = () => { const f = RT.frame(ph), at = (x, y) => f[(y*320 + x)*4]; let n = 0, all = 0;
+        for(let l = 10; l < 320; l += 10) for(let i = 0; i < 320; i++){ all += 2; n += (Math.abs(at(l - 1, i) - at(l, i)) > 160) + (Math.abs(at(i, l - 1) - at(i, l)) > 160); }
+        return n/all; };
+      let ph = 0, worst = 0, plain = 1;
+      for(const depth of [1, 2, 3]) for(const subdiv of [.3, .5, .8]) for(const flips of [0, 2]) for(ph of flips ? [.1, .37, .71] : [0]){
+        Object.assign(S.p, {style: 4, depth, subdiv, flips}); const c = cuts(); worst = Math.max(worst, c);
+        if(c > .004) fail.push(`${(c*100).toFixed(2)}% of edge pixels are cut with ${depth} levels, chance ${subdiv}, ${flips} flips, phase ${ph}`);
+        if(!flips && depth === 3){ S.p.style = 3; plain = Math.min(plain, cuts()); }
+      }
+      if(plain < .01) fail.push('the plain multi-scale style passes too, so this check sees nothing');
+      return {fail, note: `cut ${(worst*100).toFixed(2)}%, plain style ${(plain*100).toFixed(2)}%`, shot: RT.shot()};
+    }
+    for(const [drift, flips, onBeat, spin] of [[1, 2, 0, 0], [-3, 4, 1, 0], [4, 6, 0, 1]]){
+      Object.assign(S.p, {style: 4, depth: 3, subdiv: .5, drift, flips, onBeat, spin});
+      const d = RT.maxDiff(RT.frame(0), RT.frame(1 - 1e-6)), e = 1/480, f = [-1, 0, 1, 2].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1]));
+      if(s[0] > Math.max(s[1], s[2])*1.5 + .35) fail.push(`drift ${drift}, ${flips} flips: ${s[0].toFixed(2)} at the seam, ${s[1].toFixed(2)} after it`);
+      if(d > 40) fail.push(`drift ${drift}, ${flips} flips: the last frame is up to ${d} from the first`);
+    }
+    return {fail, shot: RT.shot()};
+  },
   // drawing only the part of each layer that shows (LAYER_BOXES) gives the picture that drawing all of it gives
   async boxes(name){
     const [kind, arg] = name.split(': '), fail = [], phases = [.13, .47, .81]; let saved = 0;
@@ -518,6 +553,7 @@ async function plan(page){
   add('draws', all.vis);   // every shader compiles, in both sets
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
+  add('truchet', ['edges', 'loops', 'clear']);
   add('hidden', ['layers']);
   add('brush', ['erase']);
   add('part', ['timeline', 'sequence']);
