@@ -25,6 +25,7 @@ catch(e){ console.error('The render tests need Playwright. Run:\n  npm install -
 const QUICK_SCENES = ['Rave stack', 'Split horizon', 'Blend panels', 'Porthole', 'Light painting', 'Gallery wall', 'Mercury seal', 'Night watcher'];
 const QUICK_LOOPS = ['flower', 'truchet', 'kineticStamps', 'textNeon', 'fxKaleido'];
 const QUICK_TRANSPARENT = ['flower', 'portal', 'boneOracle', 'lissajous', 'textReveal'];
+const QUICK_DETAIL = ['flower', 'mechkit', 'truchet', 'textNeon', 'lines'];   // 3D, a line pattern, text, and one that Auto draws in full
 const {KNOWN_JUMPS} = require('./exempt.js');
 
 /* Each check runs in the page and returns {fail: [...], note, shot}. RT is in page.js. */
@@ -68,6 +69,41 @@ const CHECKS = {
     }
     if(known) return {fail: jumps ? [] : ['no longer jumps: take it out of KNOWN_JUMPS in tests/render/exempt.js'], note: 'known jump: ' + known, shot};
     return {fail: jumps ? [`the loop jumps: ${seam.toFixed(2)} at the seam, ${beside.toFixed(2)} beside it`] : [], note: steps.map(s => s.toFixed(2)).join(' ') + (cut ? ' (cuts on beats)' : ''), shot};
+  },
+  // Truchet tiles, multi-scale joined: paths run on over every tile edge, still or mid-flip, and loops close
+  async truchet(name){
+    const fail = []; RT.vis('truchet'); RT.size(320, 1); await RT.compile(['truchet']);
+    if(name === 'clear'){   // over a transparent background, one pass gives what two passes give
+      RT.vis('truchet', BANKS.truchet.findIndex(b => b.name === 'Winged neon')); S.bg.mode = 2; RT.size(160, 1);
+      const one = RT.frame(.3), shot = RT.shot(); let two; singlePassCache.truchet = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.truchet; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
+      if(!one.some((v, i) => i % 4 === 3 && v < 250)) fail.push('nothing is see-through');
+      return {fail, note: 'differs by ' + d.toFixed(2), shot};
+    }
+    // 80 px a tile, so edges at every level fall between two pixels; black paths on white
+    Object.assign(S.p, {scale: .5, angle: 0, spin: 0, drift: 0, fill: 1, fillPos: .5, offset: 0, tint: 0, glow: 0, colSpan: 0, flow: 0, lineW: 1/3, onBeat: 0, flipDur: 1});
+    Object.assign(S.pal, {mode: 1, stops: ['#000000', '#ffffff']}); S.g.stopSoft = 0; S.g.zoom = 1; S.g.palCycles = 0; S.g.grain = 0;
+    if(name === 'edges'){
+      // share of the pixel pairs astride a line of the smallest tiles' grid where the colour is cut
+      const cuts = () => { const f = RT.frame(ph), at = (x, y) => f[(y*320 + x)*4]; let n = 0, all = 0;
+        for(let l = 10; l < 320; l += 10) for(let i = 0; i < 320; i++){ all += 2; n += (Math.abs(at(l - 1, i) - at(l, i)) > 160) + (Math.abs(at(i, l - 1) - at(i, l)) > 160); }
+        return n/all; };
+      let ph = 0, worst = 0, plain = 1;
+      for(const depth of [1, 2, 3]) for(const subdiv of [.3, .5, .8]) for(const flips of [0, 2]) for(ph of flips ? [.1, .37, .71] : [0]){
+        Object.assign(S.p, {style: 4, depth, subdiv, flips}); const c = cuts(); worst = Math.max(worst, c);
+        if(c > .004) fail.push(`${(c*100).toFixed(2)}% of edge pixels are cut with ${depth} levels, chance ${subdiv}, ${flips} flips, phase ${ph}`);
+        if(!flips && depth === 3){ S.p.style = 3; plain = Math.min(plain, cuts()); }
+      }
+      if(plain < .01) fail.push('the plain multi-scale style passes too, so this check sees nothing');
+      return {fail, note: `cut ${(worst*100).toFixed(2)}%, plain style ${(plain*100).toFixed(2)}%`, shot: RT.shot()};
+    }
+    for(const [drift, flips, onBeat, spin] of [[1, 2, 0, 0], [-3, 4, 1, 0], [4, 6, 0, 1]]){
+      Object.assign(S.p, {style: 4, depth: 3, subdiv: .5, drift, flips, onBeat, spin});
+      const d = RT.maxDiff(RT.frame(0), RT.frame(1 - 1e-6)), e = 1/480, f = [-1, 0, 1, 2].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1]));
+      if(s[0] > Math.max(s[1], s[2])*1.5 + .35) fail.push(`drift ${drift}, ${flips} flips: ${s[0].toFixed(2)} at the seam, ${s[1].toFixed(2)} after it`);
+      if(d > 40) fail.push(`drift ${drift}, ${flips} flips: the last frame is up to ${d} from the first`);
+    }
+    return {fail, shot: RT.shot()};
   },
   // drawing only the part of each layer that shows (LAYER_BOXES) gives the picture that drawing all of it gives
   async boxes(name){
@@ -131,6 +167,11 @@ const CHECKS = {
           delete LAYERS[0].camera.hold; const loose = RT.diff(patch(ar, x, y), want); LAYERS[0].camera.hold = hold; moved = Math.max(moved, loose);
         }
       }
+      // a small layer drawn into a smaller buffer (LAYER_DETAIL) is shifted as far as one drawn in full
+      setLayers([{vis: 'gradField'}, {vis: 'flower', scale: .5, x: .3}].map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d, g: {grain: 0}})), 1); await RT.compile(scenesInUse());
+      LAYERS[0].camera = cleanCamera({paused: true, focusX: .4, focusY: .1, hold: '9:16'}); size(1.7778);
+      const pics = [false, true].map(on => { LAYER_DETAIL = on; try{ draw(.3, 1); } finally { LAYER_DETAIL = true; } if(on && !detailFBs.size) fail.push('the small layer was drawn in full'); const px = new Uint8Array(canvas.width*H*4); gl.readPixels(0, 0, canvas.width, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; });
+      const small = RT.diff(...pics); if(small > 2.5) fail.push(`a small layer differs by ${small.toFixed(1)} from one drawn in full`);
       if(moved < 15) fail.push('the point keeps its place without being held, so this shows nothing');
       return {fail, note: 'off by up to ' + moved.toFixed(0) + ' without it', shot: RT.shot()};
     }
@@ -157,6 +198,52 @@ const CHECKS = {
       L.on = false; delete L.formats; const without = await all(); L.formats = {'16:9': {x: 0, y: 0, scale: .5, on: true}}; const shown = await all();
       for(const k of Object.keys(shown)) if((RT.maxDiff(shown[k], without[k]) > 20) !== k.endsWith('16:9')) fail.push('shown only in 16:9: wrong in ' + k);
     } finally { window.encodeVideo = real; window.saveFile = save; Object.assign(EXP, keep); }
+    return {fail, shot: RT.shot()};
+  },
+  // a small layer drawn small (LAYER_DETAIL) looks like the same layer drawn in full: averaged over blocks, so that how
+  // an edge is smoothed doesn't count, but a line that got wider or a glow that got brighter does
+  async detail(id){
+    const fail = [], N = 640, B = 20; let worst = 0, shot = '';
+    setLayers([{vis: 'gradField', preset: 0, blend: 0, key: 0, pal: ['#808080', '#808080']}, {vis: id, preset: 0, blend: 0, key: 0}].map(layerFromDef), 1);
+    const L = LAYERS[1]; if(hasBg(id)) L.st.bg.mode = 0;
+    RT.size(N, 1); await RT.compile(scenesInUse());
+    for(const [scale, most] of [[1, 0], [.5, 2.5], [.25, 7]]){
+      const n = N*scale, at = (N - n)/2; L.scale = scale;
+      const pic = on => {
+        LAYER_DETAIL = on; delete L._detail;
+        try{ let tries = 0; do{ simWaiting = false; simWork = 1e12; draw(.3, 1); } while(simWaiting && ++tries < 200); } finally { LAYER_DETAIL = true; }   // not RT.frame: that draws as a PNG does, in full
+        const px = new Uint8Array(n*n*4); gl.readPixels(at, at, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px); shot = RT.shot(); return px;
+      };
+      const a = pic(false), b = pic(true); let sum = 0, count = 0;
+      for(let y = 0; y < n; y += B) for(let x = 0; x < n; x += B) for(let c = 0; c < 3; c++){
+        let d = 0;
+        for(let j = 0; j < B; j++) for(let i = 0; i < B; i++){ const k = ((y + j)*n + x + i)*4 + c; d += b[k] - a[k]; }
+        sum += Math.abs(d)/B/B; count++;
+      }
+      const d = sum/count; worst = Math.max(worst, d);
+      if(d > most) fail.push(`at scale ${scale} it differs by ${d.toFixed(2)}: if it measures in pixels, add it to DETAIL_FULL in src/js/09-layers.js`);
+    }
+    return {fail, note: 'differs by ' + worst.toFixed(2), shot};
+  },
+  // the smaller buffers: there while a layer needs them, gone with it, back after a lost context, and unused by exports
+  async detailBuffers(){
+    const fail = [], sizes = () => [...detailFBs.keys()].join(), is = (what, want) => { if(sizes() !== want) fail.push(`${what}: sizes ${sizes() || 'none'}, not ${want || 'none'}`); };
+    const live = () => { draw(.3, 1); const e = gl.getError(); if(e) fail.push('WebGL error 0x' + e.toString(16)); };
+    const exported = () => { recording = {cancel: false}; try{ live(); } finally { recording = null; } };
+    setLayers([{vis: 'petalVortex', preset: 0, blend: 0}, {vis: 'truchet', preset: 0, blend: 0, scale: .5}, {vis: 'attractors', preset: 0, blend: 0, scale: .25, bg: {mode: 2}}].map(layerFromDef), 0);
+    RT.size(200, 1); await RT.compile(scenesInUse());
+    live(); is('three layers', '0.5,0.25');
+    const old = [...detailFBs.values()].flatMap(D => [...D.layer, ...D.matte, ...D.points]).map(f => f.tex);
+    removeLayer(2); if(old.some(t => gl.isTexture(t))) fail.push('a removed layer left its buffers');
+    live(); is('one removed', '0.5');
+    LAYERS[1].scale = 1; delete LAYERS[1]._detail; detailDraws += DETAIL_KEEP; live(); is('long unused', '');
+    LAYERS[1].scale = .5; exported(); is('an export', '');
+    LAYERS[1].detail = 3; exported(); is('an export of a Quarter layer', '0.25');
+    const before = RT.frame(.3), ext = gl.getExtension('WEBGL_lose_context'), wait = n => new Promise(r => canvas.addEventListener(n, () => setTimeout(r, 50), {once: true}));
+    let w = wait('webglcontextlost'); ext.loseContext(); await w;
+    w = wait('webglcontextrestored'); ext.restoreContext(); await w;
+    is('context lost', ''); await RT.compile(scenesInUse()); RT.size(200, 1);
+    const d = RT.diff(before, RT.frame(.3)); if(d > .5) fail.push(`the picture changed by ${d.toFixed(2)} after the context came back`);
     return {fail, shot: RT.shot()};
   },
   // a layer at zero opacity, by its slider, a keyframe or its lane, isn't drawn at all
@@ -560,8 +647,9 @@ async function plan(page){
     vis: Object.keys(SCENES), scenes: SCENE_DEFS.map(s => s.name),
     loops: Object.keys(SCENES).filter(id => !SCENES[id].feedback), one: Object.keys(SCENES).filter(singlePassTransparency),
     boxed: SCENE_DEFS.filter(s => s.layers.some(l => l.mask || l.scale || l.x || l.y)).map(s => s.name),
+    sized: Object.keys(SCENES).filter(id => SCENES[id].kind !== 'fx' && !SCENES[id].feedback),
     webm: hasWebCodecs}));
-  for(const id of [...QUICK_LOOPS, ...QUICK_TRANSPARENT, ...Object.keys(KNOWN_JUMPS)]) if(!all.vis.includes(id)) throw new Error('tests/render names a visualizer that is gone: ' + id);
+  for(const id of [...QUICK_LOOPS, ...QUICK_TRANSPARENT, ...QUICK_DETAIL, ...Object.keys(KNOWN_JUMPS)]) if(!all.vis.includes(id)) throw new Error('tests/render names a visualizer that is gone: ' + id);
   for(const n of [...QUICK_SCENES]) if(!all.scenes.includes(n)) throw new Error('tests/render names a scene that is gone: ' + n);
   const list = [];
   const add = (kind, names) => { for(const name of names) list.push({kind, name}); };
@@ -571,8 +659,11 @@ async function plan(page){
   add('draws', all.vis);   // every shader compiles, in both sets
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
+  add('truchet', ['edges', 'loops', 'clear']);
   add('hidden', ['layers']);
   add('formats', ['focal', 'layers']);
+  add('detailBuffers', ['layers']);
+  add('detail', FULL ? all.sized : QUICK_DETAIL);
   add('brush', ['erase']);
   add('part', ['timeline', 'sequence']);
   add('keys', ['draw', 'panel']);
@@ -611,7 +702,7 @@ async function openPage(browser){
     let b = null, P = null, used = 0;
     const close = async () => { if(b) await b.close().catch(() => {}); b = P = null; };
     for(let c; (c = list.shift());){
-      const fresh = c.kind === 'firstLoad' || c.kind === 'contextLoss';
+      const fresh = ['firstLoad', 'contextLoss', 'detailBuffers'].includes(c.kind);
       if(fresh || used >= 25) await close();   // SwiftShader keeps every program it made: start again now and then
       let r, t = Date.now(), timer;
       try{

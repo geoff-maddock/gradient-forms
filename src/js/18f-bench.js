@@ -71,6 +71,7 @@ async function runBenchmark(what, say, job){
   const out = {app: 'gradient-forms', kind: 'benchmark', v: 1, date: new Date().toISOString(), ...benchInfo(), method: timer ? 'gpu timer' : 'pixel read-back (less exact)',
     size: BENCH_LONG, complete: false, visualizers: {}, scenes: {}, failed: []};
   const total = vis.length + scn.length, size = [canvas.width, canvas.height], keepGrain = grainOverride; let n = 0;
+  job.bench = true;   // layers are drawn at the sizes playback uses (09-layers.js)
   recording = job;   // holds the app's own drawing and automatic resolution, as an export does
   grainOverride = null;
   const one = async (kind, name, label, build, aspect) => {

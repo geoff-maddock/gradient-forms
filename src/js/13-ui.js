@@ -531,24 +531,27 @@ function buildGroupedParams(sec, sceneId){
   const filter = document.createElement('input');
   filter.type = 'search'; filter.className = 'pfilter'; filter.placeholder = 'Filter sliders…'; filter.setAttribute('aria-label', 'Filter sliders');
   sec.appendChild(filter);
-  const mem = SETTINGS.sections || {}, subs = [];
+  const mem = SETTINGS.sections || {}, subs = [], hides = SCENES[sceneId].hides;   // hides(p): sliders that do nothing with the values p
   for(const [g, defs] of groupParams(sceneId, S.p)){
     const key = 'Form & motion › ' + g, d = document.createElement('details');
     d.className = 'sub'; d.dataset.title = key; d.open = key in mem ? mem[key] : true;
     d.innerHTML = `<summary><span>${g}${/^Lens \d+$/.test(g) ? ' · ' + esc(lensLabel(S.p, +g.slice(5) - 1)) : ''} <small>${defs.length}</small></span></summary>`;
     d.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>{ if(filter.value) return; (SETTINGS.sections || (SETTINGS.sections = {}))[key] = d.open; saveSettings(); syncCollapseBtn(); }, 0));
-    for(const p of defs) d.appendChild(sliderRow(p, S.p, saveHashSoon));
+    for(const p of defs){ const r = sliderRow(p, S.p, hides ? () => { saveHashSoon(); show(); } : saveHashSoon); r.dataset.param = p[0]; d.appendChild(r); }
     sec.appendChild(d); subs.push(d);
   }
-  filter.oninput = ()=>{
-    const q = filter.value.trim().toLowerCase();
+  function show(){
+    const q = filter.value.trim().toLowerCase(), off = hides ? hides(S.p) : [];
     for(const d of subs){
-      let any = false;
-      d.querySelectorAll('.row').forEach(r=>{ const hit = !q || r.querySelector('label').textContent.toLowerCase().includes(q); r.hidden = !hit; any = any || hit; });
+      let any = false, n = 0;
+      d.querySelectorAll('.row').forEach(r=>{ const used = !off.includes(r.dataset.param), hit = used && (!q || r.querySelector('label').textContent.toLowerCase().includes(q)); r.hidden = !hit; any = any || hit; if(used) n++; });
       d.hidden = !any;
+      if(hides) d.querySelector('summary small').textContent = n;
       d.open = q ? true : (d.dataset.title in (SETTINGS.sections || {}) ? SETTINGS.sections[d.dataset.title] : true);
     }
-  };
+  }
+  filter.oninput = show;
+  if(hides) show();
 }
 // how looks change: morph between presets, and the transition between visualizers and scenes (global settings)
 function buildTransitionsSection(){

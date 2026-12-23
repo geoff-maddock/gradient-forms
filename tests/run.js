@@ -53,7 +53,7 @@ for (const id of R.VIS_ORDER) {
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
     ok(sc.glsl.includes('u_' + pid) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
-  ok(R.BANKS[id] && R.BANKS[id].length === 6, `${id}: expected 6 presets`);
+  ok(R.BANKS[id] && R.BANKS[id].length >= 6, `${id}: expected at least 6 presets`);
   for (const e of R.BANKS[id] || []) {
     for (const k of Object.keys(e.p || {})) ok(ids.has(k), `${id} / ${e.name}: unknown parameter ${k}`);
     for (const k of Object.keys(e.g || {})) ok(globalIds.has(k), `${id} / ${e.name}: unknown global ${k}`);
@@ -547,7 +547,7 @@ section('randomise all layers');
   ok(/b\.dataset\.a !== 'solo' && b\.dataset\.a !== 'lock'\) b\.onclick/.test(rows), 'the lock button doesn\'t also act as Remove');
   ok(/id="rndAll"/.test(hd) && /#rndAll'\)\.onclick = \(\)=>randomiseAll\(\)/.test(hd) && /layered\(\) \? '<button id="rndAll"/.test(hd), 'the Randomise pop-up offers Randomise all layers when there are layers');
   ok(/if\(e\.shiftKey\) randomiseAll\(\); else randomise\(\);/.test(keys) && /K\('⇧R'\), 'Randomise every unlocked layer/.test(script), 'Shift+R randomises all layers, and the shortcut list says so');
-  ok(/'mInv','lock'\];/.test(script) && /mInv:0, lock:false\};\nconst round6/.test(script), 'locks travel with layers (scenes, undo, links) and are left out of links when off');
+  ok(/'mInv','lock','detail'\];/.test(script) && /mInv:0, lock:false, detail:0\};\nconst round6/.test(script), 'locks travel with layers (scenes, undo, links) and are left out of links when off');
 }
 
 /* 17. grouped Form & motion sliders */
@@ -1493,7 +1493,7 @@ section('effect layers');
   const lib = script.slice(script.indexOf('const FX_LIB'), script.indexOf('const isFx'));
   ok(/uniform sampler2D uSrc/.test(lib) && /1\. - abs\(1\. - mod\(st, 2\.\)\)/.test(lib), 'effects sample the stack, mirrored outside the frame so warps show no edge');
   ok(/sc\.kind==='fx'\) return PRELUDE \+ uni \+ FX_LIB/.test(fnSource('buildSource')), 'effect shaders get the stack sampler');
-  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = \[0, 0\]; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
+  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ DETAIL = DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = \[0, 0\]; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
   const raw = fnSource('drawSceneRaw');
   ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /gl\.activeTexture\(gl\.TEXTURE4\);\n[^\n]*\n\s*gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
@@ -1763,7 +1763,7 @@ section('truchet');
 {
   const sc = R.SCENES.truchet, g = sc.glsl;
   const opts = d => String(d[1]).split(':')[1].split('·').map(s => s.trim());
-  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'quarter arcs,diagonals,triangles,multi-scale', 'styles: quarter arcs, diagonals, triangles, multi-scale');
+  ok(opts(sc.params.find(d => d[0] === 'style')).join() === 'quarter arcs,diagonals,triangles,multi-scale,multi-scale, joined', 'styles: quarter arcs, diagonals, triangles, multi-scale, and multi-scale joined');
   ok(['lineW', 'fill', 'colSpan', 'flow', 'flips', 'flipDur', 'onBeat', 'beats'].every(id => sc.params.some(d => d[0] === id)), 'line width, fill alternate regions, colour along paths; flips, flip duration, on the beat');
   // seamless: an even number of there-and-back flips, so every tile returns
   const fl = sc.params.find(d => d[0] === 'flips');
@@ -1777,8 +1777,13 @@ section('truchet');
   ok(/par = mod\(cell\.x \+ cell\.y \+ flip/.test(g) && /abs\(par - a\)/.test(g), 'alternate regions are two-coloured by grid parity, cross-fading mid-flip');
   ok(/hash12\(cell\*1\.31/.test(g) && /size \*= \.5/.test(g) && /inv = mod\(lvl, 2\.\)/.test(g), 'multi-scale tiles subdivide, each level swapping the fill colours');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
-  ok(R.BANKS.truchet.length === 6 && R.MOTION_DEFS.truchet.length === 6, 'six presets and six motion sets');
-  ok(new Set(R.BANKS.truchet.map(p => p.p.style)).size === 4, 'the presets cover all four styles');
+  ok(R.BANKS.truchet.length === 10 && R.MOTION_DEFS.truchet.length === 6, 'ten presets and six motion sets');
+  ok(new Set(R.BANKS.truchet.map(p => p.p.style)).size === 5, 'the presets cover all five styles');
+  // multi-scale, joined (#312)
+  ok(R.BANKS.truchet.filter(p => p.p.style === 4).length >= 3, 'at least three presets use the joined style');
+  ok(sc.hides({style: 4}).join() === 'lineW,colSpan,flow' && [0, 1, 2, 3].every(v => sc.hides({style: v}).join() === 'tint'), 'sliders that do nothing in a style are hidden');
+  ok([...sc.hides({style: 4}), ...sc.hides({style: 0})].every(id => sc.params.some(d => d[0] === id)), 'the hidden sliders exist');
+  ok(/if\(st > 3\.5\)/.test(g) && /tcWrap\(vec2 c, float k\)\{ float n = abs\(floor\(u_drift \+ \.5\)\)/.test(g), 'joined tiles repeat after the tiles drifted in a loop, so drift closes');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'truchet')), 'a starter scene uses Truchet tiles');
 }
 
@@ -8150,6 +8155,33 @@ section('format layout');
   ok(Math.abs(at({x: 1, scale: .1}, 160, 90)[0]) <= 16/9 - .5625 + 1e-9, 'the shift stops at the difference between the frames');
   ok(['fxBloom', 'textNeon', 'spectrum'].every(scene => J(at({st: {scene}}, 160, 90)) === '[0,0]') && J(at({cameraFixed: true}, 160, 90)) === '[0,0]', 'effects, lettering and overlays stay');
   ok(J(at({mask: 5, mX: -.5, mW: .8, mSize: 2}, 160, 90)) === '[0,0]' && at({mask: 5, mX: .5, mW: 1, mSize: 2}, 160, 90)[0] !== 0, 'only the panel under the point follows it');
+}
+
+section('layer detail');
+{
+  const c = {Math, SCENES: R.SCENES, isFx: id => R.SCENES[id].kind === 'fx', VIEW: null, simExact: false, recording: null};
+  vm.createContext(c);
+  const consts = script.slice(script.indexOf('const DETAIL_CHOICES'), script.indexOf('let LAYERS = [], ACTIVE')) + script.slice(script.indexOf('const DETAIL_SIZES'), script.indexOf('const DETAIL_KEEP')) + 'let LAYER_DETAIL = true, AUTO_DETAIL = true;';
+  vm.runInContext(consts + ['cameraPose', 'trackPoint', 'trackPose', 'layerReach', 'autoDetail', 'detailSize', 'detailBox'].map(fnSource).join('') +
+    ';globalThis.D = {DETAIL_FULL, DETAIL_SETTLE, detailSize, detailBox, reach: (L, cam) => layerReach(L, L, null, cam, .25, 400, 400)};', c);
+  const {D} = c, L = (scene, o) => Object.assign({st: {scene}, detail: 0}, o), size = (scene, reach, o, displaced) => D.detailSize(L(scene, o), reach, displaced);
+  ok(size('truchet', .5) === .5 && size('truchet', .51) > .51 && size('truchet', 1) === 1 && size('truchet', 3) === 1 && size('truchet', .05) === .25, 'Auto picks the smallest size with a pixel for each one shown, and never more than the frame\'s');
+  ok(size('flower', .5) > .5 && size('flower', .25) > .25 && size('flower', .8) < 1, 'a small 3D form keeps some pixels to smooth its edges with');
+  ok([...D.DETAIL_FULL].every(id => R.SCENES[id] && size(id, .25) === 1), 'visualizers that measure in pixels are drawn in full on Auto, and all still exist');
+  ok(size('truchet', .25, {}, true) === 1 && size('fxKaleido', .25, {detail: 3}) === 1 && size('fxTrails', .25, {detail: 3}) === 1, 'displaced layers, effects and trails are drawn in full');
+  ok(size('truchet', .3, {detail: 1}) === 1 && size('truchet', 1, {detail: 2}) === .5 && size('lines', 1, {detail: 3}) === .25, 'Full, Half and Quarter hold whatever the scale');
+  c.recording = {}; ok(size('truchet', .25) === 1 && size('truchet', 1, {detail: 2}) === .5, 'exports draw Auto in full, and keep a lower setting');
+  c.recording = {bench: true}; ok(size('truchet', .25) === .25, 'the benchmark draws what playback draws'); c.recording = null;
+  c.simExact = true; ok(size('truchet', .25) === 1, 'so does a PNG'); c.simExact = false;
+  const l = L('truchet'); let moves = 0, was = D.detailSize(l, .5);
+  for(let i = 0; i < 600; i++){ const s = D.detailSize(l, .5 + .02*Math.sin(i)); if(s !== was){ moves++; was = s; } }
+  ok(moves === 1, 'a scale that hovers around a step changes size once, not every frame');
+  for(let i = 0; i < D.DETAIL_SETTLE; i++) was = D.detailSize(l, .3);
+  ok(was === .375 && D.detailSize(l, .9) === 1, 'it goes down once it has settled, and up at once');
+  ok(Math.abs(D.reach({st: {scene: 'truchet'}, scale: .5, repeater: {size: .5}}) - .25) < 1e-9, 'a repeater\'s copy size counts');
+  ok(Math.abs(D.reach({st: {scene: 'truchet'}, scale: .5}, {panX: 0, panY: 0, zoom: 1, roll: 0, focusX: 0, focusY: 0, cycles: 1}) - .75) < 1e-9, 'and so does the camera\'s zoom');
+  ok([...D.detailBox([0, 0, 400, 400], {w: 200, h: 200}, 400, 400)].join() === '0,0,200,200' && [...D.detailBox([101, 40, 20, 20], {w: 200, h: 200}, 400, 400)].join() === '48,18,15,14', 'the part that shows is scaled with the picture');
+  ok(/detailFBs\.clear\(\)/.test(fnSource('forgetGLResources')) && /freeDetail\(\)/.test(fnSource('setLayers')), 'the buffers go with the layers, and with a lost GPU context');
 }
 
 /* fonts inside the page (what they look like is checked in tests/render) */

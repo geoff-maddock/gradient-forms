@@ -359,6 +359,7 @@ function proofFrames(container){
       const ar=+option.value;
       for(const layer of LAYERS) layer.st.aspect=ar;
       canvas.width=Math.round(420*Math.min(1,ar)); canvas.height=Math.round(420/Math.max(1,ar));
+      AUTO_DETAIL=false;
       draw(phase,now);
       const still=document.createElement('canvas');
       still.width=canvas.width; still.height=canvas.height;
@@ -375,6 +376,7 @@ function proofFrames(container){
     container.replaceChildren(items);
     return {frames,filename};
   }finally{
+    AUTO_DETAIL=true;
     LAYERS.forEach((l,i)=>l.st.aspect=saved[i]);
     canvas.width=w; canvas.height=h; flyerBoxes=box; flyerKey=''; requestDraw();
   }
