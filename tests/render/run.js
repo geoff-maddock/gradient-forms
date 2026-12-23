@@ -25,6 +25,7 @@ catch(e){ console.error('The render tests need Playwright. Run:\n  npm install -
 const QUICK_SCENES = ['Rave stack', 'Split horizon', 'Blend panels', 'Porthole', 'Light painting', 'Gallery wall', 'Mercury seal', 'Night watcher'];
 const QUICK_LOOPS = ['flower', 'truchet', 'kineticStamps', 'textNeon', 'fxKaleido'];
 const QUICK_TRANSPARENT = ['flower', 'portal', 'boneOracle', 'lissajous', 'textReveal'];
+const QUICK_DETAIL = ['flower', 'mechkit', 'truchet', 'textNeon', 'lines'];   // 3D, a line pattern, text, and one that Auto draws in full
 const {KNOWN_JUMPS} = require('./exempt.js');
 
 /* Each check runs in the page and returns {fail: [...], note, shot}. RT is in page.js. */
@@ -140,6 +141,52 @@ const CHECKS = {
       }
     }
     return {fail, note: (saved*100).toFixed(0) + '% less drawing', shot: RT.shot()};
+  },
+  // a small layer drawn small (LAYER_DETAIL) looks like the same layer drawn in full: averaged over blocks, so that how
+  // an edge is smoothed doesn't count, but a line that got wider or a glow that got brighter does
+  async detail(id){
+    const fail = [], N = 640, B = 20; let worst = 0, shot = '';
+    setLayers([{vis: 'gradField', preset: 0, blend: 0, key: 0, pal: ['#808080', '#808080']}, {vis: id, preset: 0, blend: 0, key: 0}].map(layerFromDef), 1);
+    const L = LAYERS[1]; if(hasBg(id)) L.st.bg.mode = 0;
+    RT.size(N, 1); await RT.compile(scenesInUse());
+    for(const [scale, most] of [[1, 0], [.5, 2.5], [.25, 7]]){
+      const n = N*scale, at = (N - n)/2; L.scale = scale;
+      const pic = on => {
+        LAYER_DETAIL = on; delete L._detail;
+        try{ let tries = 0; do{ simWaiting = false; simWork = 1e12; draw(.3, 1); } while(simWaiting && ++tries < 200); } finally { LAYER_DETAIL = true; }   // not RT.frame: that draws as a PNG does, in full
+        const px = new Uint8Array(n*n*4); gl.readPixels(at, at, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px); shot = RT.shot(); return px;
+      };
+      const a = pic(false), b = pic(true); let sum = 0, count = 0;
+      for(let y = 0; y < n; y += B) for(let x = 0; x < n; x += B) for(let c = 0; c < 3; c++){
+        let d = 0;
+        for(let j = 0; j < B; j++) for(let i = 0; i < B; i++){ const k = ((y + j)*n + x + i)*4 + c; d += b[k] - a[k]; }
+        sum += Math.abs(d)/B/B; count++;
+      }
+      const d = sum/count; worst = Math.max(worst, d);
+      if(d > most) fail.push(`at scale ${scale} it differs by ${d.toFixed(2)}: if it measures in pixels, add it to DETAIL_FULL in src/js/09-layers.js`);
+    }
+    return {fail, note: 'differs by ' + worst.toFixed(2), shot};
+  },
+  // the smaller buffers: there while a layer needs them, gone with it, back after a lost context, and unused by exports
+  async detailBuffers(){
+    const fail = [], sizes = () => [...detailFBs.keys()].join(), is = (what, want) => { if(sizes() !== want) fail.push(`${what}: sizes ${sizes() || 'none'}, not ${want || 'none'}`); };
+    const live = () => { draw(.3, 1); const e = gl.getError(); if(e) fail.push('WebGL error 0x' + e.toString(16)); };
+    const exported = () => { recording = {cancel: false}; try{ live(); } finally { recording = null; } };
+    setLayers([{vis: 'petalVortex', preset: 0, blend: 0}, {vis: 'truchet', preset: 0, blend: 0, scale: .5}, {vis: 'attractors', preset: 0, blend: 0, scale: .25, bg: {mode: 2}}].map(layerFromDef), 0);
+    RT.size(200, 1); await RT.compile(scenesInUse());
+    live(); is('three layers', '0.5,0.25');
+    const old = [...detailFBs.values()].flatMap(D => [...D.layer, ...D.matte, ...D.points]).map(f => f.tex);
+    removeLayer(2); if(old.some(t => gl.isTexture(t))) fail.push('a removed layer left its buffers');
+    live(); is('one removed', '0.5');
+    LAYERS[1].scale = 1; delete LAYERS[1]._detail; detailDraws += DETAIL_KEEP; live(); is('long unused', '');
+    LAYERS[1].scale = .5; exported(); is('an export', '');
+    LAYERS[1].detail = 3; exported(); is('an export of a Quarter layer', '0.25');
+    const before = RT.frame(.3), ext = gl.getExtension('WEBGL_lose_context'), wait = n => new Promise(r => canvas.addEventListener(n, () => setTimeout(r, 50), {once: true}));
+    let w = wait('webglcontextlost'); ext.loseContext(); await w;
+    w = wait('webglcontextrestored'); ext.restoreContext(); await w;
+    is('context lost', ''); await RT.compile(scenesInUse()); RT.size(200, 1);
+    const d = RT.diff(before, RT.frame(.3)); if(d > .5) fail.push(`the picture changed by ${d.toFixed(2)} after the context came back`);
+    return {fail, shot: RT.shot()};
   },
   // a layer at zero opacity, by its slider, a keyframe or its lane, isn't drawn at all
   async hidden(){
@@ -542,8 +589,9 @@ async function plan(page){
     vis: Object.keys(SCENES), scenes: SCENE_DEFS.map(s => s.name),
     loops: Object.keys(SCENES).filter(id => !SCENES[id].feedback), one: Object.keys(SCENES).filter(singlePassTransparency),
     boxed: SCENE_DEFS.filter(s => s.layers.some(l => l.mask || l.scale || l.x || l.y)).map(s => s.name),
+    sized: Object.keys(SCENES).filter(id => SCENES[id].kind !== 'fx' && !SCENES[id].feedback),
     webm: hasWebCodecs}));
-  for(const id of [...QUICK_LOOPS, ...QUICK_TRANSPARENT, ...Object.keys(KNOWN_JUMPS)]) if(!all.vis.includes(id)) throw new Error('tests/render names a visualizer that is gone: ' + id);
+  for(const id of [...QUICK_LOOPS, ...QUICK_TRANSPARENT, ...QUICK_DETAIL, ...Object.keys(KNOWN_JUMPS)]) if(!all.vis.includes(id)) throw new Error('tests/render names a visualizer that is gone: ' + id);
   for(const n of [...QUICK_SCENES]) if(!all.scenes.includes(n)) throw new Error('tests/render names a scene that is gone: ' + n);
   const list = [];
   const add = (kind, names) => { for(const name of names) list.push({kind, name}); };
@@ -555,6 +603,8 @@ async function plan(page){
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('truchet', ['edges', 'loops', 'clear']);
   add('hidden', ['layers']);
+  add('detailBuffers', ['layers']);
+  add('detail', FULL ? all.sized : QUICK_DETAIL);
   add('brush', ['erase']);
   add('part', ['timeline', 'sequence']);
   add('keys', ['draw', 'panel']);
@@ -593,7 +643,7 @@ async function openPage(browser){
     let b = null, P = null, used = 0;
     const close = async () => { if(b) await b.close().catch(() => {}); b = P = null; };
     for(let c; (c = list.shift());){
-      const fresh = c.kind === 'firstLoad' || c.kind === 'contextLoss';
+      const fresh = ['firstLoad', 'contextLoss', 'detailBuffers'].includes(c.kind);
       if(fresh || used >= 25) await close();   // SwiftShader keeps every program it made: start again now and then
       let r, t = Date.now(), timer;
       try{
