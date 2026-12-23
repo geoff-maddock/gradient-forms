@@ -212,7 +212,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   const set = l => sceneUniforms(l, st, sc, ph, now, g, ep, M, matte, single);
   const pose=parent && shoulderPose(parent,ph);
   const pts = sc.points && P.pts ? pointsPass(P.pts, st, sc, set) : null;   // a point visualizer draws its points first (09f-points.js)
-  gl.viewport(0, 0, viewW(), viewH());
+  gl.viewport(0, 0, drawW(), drawH());
   gl.useProgram(pr);
   bindQuad();
   set(loc);
@@ -260,7 +260,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   const f = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1f(loc[n], v); };
   const v3 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform3fv(loc[n], v); };
   const i1 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1i(loc[n], v); };
-  if(loc.uRes) gl.uniform2f(loc.uRes, viewW(), viewH());
+  if(loc.uRes) gl.uniform2f(loc.uRes, drawW(), drawH());
   f('uPhase', ph); f('uTime', now); f('uSeed', g.seed);
   i1('uPalMode', st.pal.mode);
   v3('uPa', st.pal.a); v3('uPb', st.pal.b); v3('uPc', st.pal.c); v3('uPd', st.pal.d);
@@ -323,18 +323,18 @@ const singlePassTransparency = id => singlePassCache[id] ?? (singlePassCache[id]
 const isTransparent = st => !!(st && st.bg && st.bg.mode === 2 && hasBg(st.scene));
 function drawScene(st, ph, now, parent, wingLift=0){
   if(!isTransparent(st)){ drawSceneRaw(st, ph, now, -1, undefined, parent, wingLift); return; }
-  const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = viewW(), h = viewH();
+  const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = drawW(), h = drawH(), pair = DETAIL ? DETAIL.matte : matteFBs;
   const opaque = !!recording && !recording.alpha && target === OUT_FB;   // the final video / GIF image is flattened over black (a PNG sequence keeps alpha)
   if(singlePassTransparency(st.scene)){ drawSceneRaw(st, ph, now, 0, opaque ? 2 : 1, parent, wingLift); return; }
-  ensureFBSet(matteFBs, 2, w, h);
-  for(let k = 0; k < 2; k++){ gl.bindFramebuffer(gl.FRAMEBUFFER, matteFBs[k].fb); drawSceneRaw(st, ph, now, k, undefined, parent, wingLift); }
+  ensureFBSet(pair, 2, w, h);
+  for(let k = 0; k < 2; k++){ gl.bindFramebuffer(gl.FRAMEBUFFER, pair[k].fb); drawSceneRaw(st, ph, now, k, undefined, parent, wingLift); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, target);
   if(!matteProg) matteProg = quadProgram(MATTE_FS, ['uA', 'uB', 'uRes', 'uOpaque']);
   const {pr, loc} = matteProg;
   gl.useProgram(pr); gl.viewport(0, 0, w, h);
   bindQuad();
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, matteFBs[0].tex);
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, matteFBs[1].tex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, pair[0].tex);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, pair[1].tex);
   gl.uniform1i(loc.uA, 1); gl.uniform1i(loc.uB, 2); gl.uniform2f(loc.uRes, w, h);
   // the final image is flattened only while recording video / GIF (a PNG keeps its alpha; layers keep theirs for compositing)
   gl.uniform1f(loc.uOpaque, opaque ? 1 : 0);
