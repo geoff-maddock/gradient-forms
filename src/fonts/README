@@ -1,0 +1,3 @@
+The page's web fonts, as published by Google Fonts and repackaged by Fontsource (npm @fontsource/*), unchanged.
+Written by tools/fetch-fonts.js. fonts.json lists each family's weight, scripts, licence and version; "core" ones
+go into every build (Latin only), and `node build.js --fonts=all` embeds everything here.

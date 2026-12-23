@@ -407,7 +407,7 @@ PRESETS.push(
   TP('Ice horizon','textSynth',{str:'ARCTIC',font:'Orbitron'},{gridScroll:12,sunStripes:4,textShift:.25,mountains:.8},['#0b132b','#5bc0be','#e0fbfc','#9bb1ff'],{c0:'#050a1a',c1:'#3a5a9a'}),
 );
 
-/* fonts available to text visualizers (loaded from Google Fonts) */
+/* fonts available to text visualizers: some are inside the page, the rest come from Google Fonts (11a-fonts.js) */
 const TEXT_FONT_GROUPS = {
   'Modern sans': ['Space Grotesk', 'Syne', 'Manrope', 'Outfit', 'Plus Jakarta Sans', 'Bricolage Grotesque', 'Archivo Black'],
   'Poster & condensed': ['Anton', 'Bebas Neue', 'Oswald', 'Barlow Condensed', 'Big Shoulders Display', 'Fjalla One', 'Staatliches'],
@@ -420,6 +420,7 @@ const TEXT_FONT_GROUPS = {
 };
 const TEXT_FONTS = Object.values(TEXT_FONT_GROUPS).flat();
 const FONT_WEIGHT = {'Space Grotesk': '700', 'Syne': '800', 'Manrope': '800', 'Outfit': '900', 'Plus Jakarta Sans': '800', 'Bricolage Grotesque': '800', 'Oswald': '700', 'Barlow Condensed': '900', 'Big Shoulders Display': '900', 'Unbounded': '800', 'Orbitron': '900', 'Oxanium': '800', 'Chakra Petch': '700', 'Syncopate': '700', 'Space Mono': '700', 'IBM Plex Mono': '700', 'Silkscreen': '700', 'Playfair Display': '900', 'Bodoni Moda': '900', 'Fraunces': '900', 'Cinzel': '900', 'UnifrakturCook': '700'};
+let FONTS_OUT = new Set();   // families an export does without: they were still loading when it started, and mustn't turn up halfway
 const SAFE_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
 const TEXT_DEFAULT = {str:'TEXT', font:'Anton', track:.02, lineH:1, x:0, y:0, useImage:0, image:'', imgThresh:.5, imgInvert:0};   // image: a downscaled PNG data URL
 

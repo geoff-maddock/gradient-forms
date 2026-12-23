@@ -15,18 +15,28 @@ let flyerCv = null, flyerCtx = null, flyerTex = null, flyerProg = null, flyerKey
 const flyerActive = ()=> !!(FLYER.on && FLYER_LAYOUTS[FLYER.layout]);
 function flyerChanged(){ flyerGen++; saveFlyer(); requestDraw(); }
 
-/* the layouts' Google fonts: a canvas only uses a web font once it has loaded, so ask for them up
-   front, redraw when they arrive, and let exports wait for them (briefly, in case they're offline) */
-let flyerFontsP = null;
+/* the layouts' fonts: a canvas only uses a web font once it has loaded, so ask for them up front and
+   redraw when they arrive. Exports check them first (checkFonts in 11a-fonts.js) */
 function loadFlyerFonts(){
-  if(flyerFontsP) return flyerFontsP;
-  if(!document.fonts || !document.fonts.load) return (flyerFontsP = Promise.resolve());
-  flyerFontsP = Promise.all(Object.entries(FLYER_FONTS).map(([fam, w])=>document.fonts.load(`${w} 40px "${fam}"`).catch(()=>{})))
-    .then(()=>{ flyerGen++; requestDraw(); });
-  return flyerFontsP;
+  return Promise.all(Object.keys(FLYER_FONTS).map(fam => loadFont(fam, ' '))).then(()=>{ flyerGen++; requestDraw(); });
 }
 if(document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', ()=>{ flyerGen++; requestDraw(); });
-const flyerFontsOrTimeout = ms => Promise.race([loadFlyerFonts(), new Promise(r => setTimeout(r, ms))]);
+// the letters the flyer sets in each font, found by laying it out small at a few moments of its loop: font -> letters
+function flyerLetters(aspect){
+  const got = new Map(), listen = ctx => {
+    for(const k of ['fillText', 'strokeText']) ctx[k] = str => {
+      const fam = (/px ("?)([^",]+)\1/.exec(ctx.font) || [])[2];
+      if(Object.hasOwn(FLYER_FONTS, fam)) got.set(fam, (got.get(fam) || '') + str);
+    };
+    return ctx;
+  };
+  const W = Math.round(240*Math.min(1, aspect)), H = Math.round(W/aspect);
+  // layouts that draw type into canvases of their own do it through mk
+  const assets = Object.assign({}, flyerAssets, {cache: new WeakMap(), mk: (w, h)=>{ const c = flyerAssets.mk(w, h), x = c.getContext('2d'); if(x) listen(x); return c; }});
+  const ctx = listen(assets.mk(W, H).getContext('2d'));
+  for(let i = 0; i < 8; i++) try{ drawFlyer(ctx, W, H, (i + .5)/8, FLYER, assets); }catch(e){ console.warn('flyer layout failed', e); }
+  return got;
+}
 
 /* headliner logos and photos: data URLs decoded once into images; the layouts get them through `flyerAssets` */
 const flyerImgs = new Map();   // data URL -> {img, ok, p}

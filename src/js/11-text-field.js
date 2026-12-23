@@ -1,6 +1,10 @@
 /* ---- text: signed distance field generation and GPU texture cache ---- */
 const textCache = new Map();
-const fontsRequested = new Set();
+// forget the fields drawn with a font, so they're drawn again
+function dropText(fam){
+  for(const [k, v] of textCache) if(k.includes('\u0001' + fam + '\u0001')){ gl.deleteTexture(v.tex); textCache.delete(k); }
+  requestDraw();
+}
 let hashMemo = ['', 0];
 function strHash(s){ if(hashMemo[0] === s) return hashMemo[1]; let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } hashMemo = [s, h >>> 0]; return h >>> 0; }
 function textKey(t){
@@ -110,12 +114,8 @@ function buildTextField(t, F){
   if(+t.useImage && t.image && SAFE_IMAGE.test(t.image)){ const img = getImage(t.image); if(img) return buildImageField(t, img); t = Object.assign({}, t, {str: ' '}); }   // blank until the image has loaded
   F = F || 150;
   const fam = TEXT_FONTS.includes(t.font) ? t.font : 'Anton';
-  const font = `${FONT_WEIGHT[fam] || '400'} ${F}px "${fam}", "Arial Black", sans-serif`;
-  const requestedFamily = t.font;
-  if(fam !== 'Arial Black' && document.fonts && !document.fonts.check(font) && !fontsRequested.has(font)){
-    fontsRequested.add(font);
-    document.fonts.load(font).then(()=>{ for(const [k, v] of textCache){ if(k.includes('\u0001' + requestedFamily + '\u0001')){ gl.deleteTexture(v.tex); textCache.delete(k); } } requestDraw(); }).catch(()=>{});
-  }
+  const font = `${FONT_WEIGHT[fam] || '400'} ${F}px ${FONTS_OUT.has(fam) ? '' : `"${fam}", `}"Arial Black", sans-serif`;
+  if(!fontReady(fam, t.str)) loadFont(fam, t.str).then(()=>dropText(t.font));
   const cv = document.createElement('canvas'), cx = cv.getContext('2d');
   cx.font = font;
   const lines = String(t.str || ' ').split('\n').slice(0, 6).map(l => l.length ? l : ' ');

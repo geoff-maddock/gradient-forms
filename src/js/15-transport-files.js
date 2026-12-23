@@ -37,6 +37,11 @@ function fileBase(){
 }
 function savePNG(){
   if(!glReady()){ alertBox(gl ? 'The graphics context is being restored; try again in a moment.' : 'WebGL2 is not available, so there is nothing to save.'); return; }
+  const gaps = [...fontNeeds().needs].map(([fam, str]) => ({fam, letters: fontGaps(fam, str)})).filter(g => g.letters.length);
+  if(gaps.length && gapKey(gaps) !== fontsTold){
+    fontsTold = gapKey(gaps);
+    alertBox(`No PNG saved yet: ${gaps.map(g => g.fam).join(', ')} can’t draw all of the text, so a system font would stand in. Save again to go ahead.`); return;
+  }
   finishProgramsNow(scenesInUse());
   // Auto resolution may have lowered the live view: a PNG is always saved at full size
   const keep = autoIdx, scaled = autoRes() && autoIdx < AUTO_STEPS.length - 1;
