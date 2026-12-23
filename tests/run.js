@@ -2370,7 +2370,7 @@ section('flyers');
   ok(/if\(!flyerActive\(\) \|\| VIEW\) return;/.test(ov), 'the overlay skips Overview tiles and thumbnails');
   ok(/bindFramebuffer\(gl\.FRAMEBUFFER, OUT_FB\)/.test(ov) && /blendFunc\(gl\.ONE, gl\.ONE_MINUS_SRC_ALPHA\)/.test(ov) && /UNPACK_PREMULTIPLY_ALPHA_WEBGL, true/.test(ov) && /UNPACK_FLIP_Y_WEBGL, false/.test(ov), 'it goes over OUT_FB as premultiplied alpha and resets the unpack flags');
   ok(/key !== flyerKey/.test(ov), 'the 2D layout is redrawn only when the phase, size, details or fonts change');
-  ok(/await flyerFontsOrTimeout\(/.test(fnSource('startExport')), 'exports wait (briefly) for the flyer fonts');
+  ok(/await checkFonts\(needs, FONT_WAIT_MS\)/.test(fnSource('startExport')) && /flyerLetters\(/.test(fnSource('fontNeeds')), 'exports wait (briefly) for the flyer fonts');
   const boot = script.slice(script.indexOf('/* boot'));
   ok(/if\(!fromLink && FLYER\.on\) applyFlyerLook\(FLYER\.look\)/.test(boot) && !/S\.aspect = \.8/.test(boot), 'a fresh visit opens Gradient Forms as usual; someone who was making a flyer comes back to their look');
   ok(R.FLYER.on === false, 'the flyer is off until a look is picked');
@@ -8023,6 +8023,44 @@ section('layer boxes');
   ok(at({scale: 2}) === '98,98,204,204', 'a layer enlarged past the frame is drawn only where it shows');
   ok(at({x: 2.2}) === '', 'a layer moved out of the frame needs nothing');
   ok(/if\(DRAW_BOX\) gl\.disable\(gl\.SCISSOR_TEST\)/.test(fnSource('drawBoxed')), 'the scissor never outlives the draw it is for');
+}
+
+/* fonts inside the page (what they look like is checked in tests/render) */
+section('fonts');
+{
+  const FONT_LIMIT = 400*1024;   // what the normal build may spend on fonts, licences included
+  const dir = path.join(ROOT, 'src/fonts'), {families} = JSON.parse(fs.readFileSync(path.join(dir, 'fonts.json'), 'utf8'));
+  const TF = vm.runInContext('TEXT_FONTS', ctx), FW = vm.runInContext('FONT_WEIGHT', ctx), core = Object.keys(families).filter(f => families[f].core);
+  const block = h => { const i = h.indexOf('<!-- fonts: bundled'); return i < 0 ? '' : h.slice(i, h.indexOf('</style>', i)); };
+  const faces = h => [...block(h).matchAll(/@font-face\{font-family:"([^"]+)";font-weight:(\d+);src:url\(data:font\/woff2;base64,([A-Za-z0-9+/=]+)\)/g)].map(m => ({name: m[1], weight: m[2], data: m[3]}));
+  ok(TF.filter(f => f !== 'Arial Black').every(f => families[f]) && Object.keys(families).every(f => TF.includes(f)), 'src/fonts has every font in the menu, and no others');
+  for (const [name, f] of Object.entries(families)) {
+    ok(f.weight === (FW[name] || '400'), `${name}: embedded at the weight it is drawn in`);
+    const lic = path.join(dir, f.file + '.LICENSE'), text = fs.existsSync(lic) ? fs.readFileSync(lic, 'utf8') : '';
+    ok(f.license === 'OFL-1.1' ? /SIL OPEN FONT LICENSE/i.test(text) : f.license === 'Apache-2.0' && /Apache License/.test(text), `${name}: has its licence file (${f.license})`);
+    ok(f.subsets.includes('latin') && f.subsets.every(s => { const b = path.join(dir, `${f.file}-${s}.woff2`); return fs.existsSync(b) && fs.readFileSync(b).toString('latin1', 0, 4) === 'wOF2'; }), `${name}: has its font files`);
+  }
+  const got = faces(html);
+  ok(got.map(f => f.name).sort().join() === core.sort().join(), 'the normal build holds the core fonts, once each');
+  ok(got.every(f => Buffer.from(f.data, 'base64').equals(fs.readFileSync(path.join(dir, families[f.name].file + '-latin.woff2')))), 'each is its Latin file, unchanged');
+  ok(block(html).length <= FONT_LIMIT, `the fonts add ${(block(html).length/1024).toFixed(0)} KB, within ${FONT_LIMIT/1024}`);
+  ok(html.indexOf('<!-- fonts: bundled') > html.indexOf('fonts.googleapis.com/css2'), 'they come after the Google Fonts link, so they win where both have a letter');
+  const notice = h => { const b = block(h); return b.slice(0, b.indexOf('-->')); };
+  const carries = (h, names) => names.every(n => notice(h).split('\n').some(l => l === n || l.startsWith(n + ': '))) && /SIL OPEN FONT LICENSE/.test(notice(h)) && /Apache License/.test(notice(h));
+  ok(carries(html, core), 'their licences travel with them');
+  ok(Object.keys(R.FLYER_FONTS).every(f => core.includes(f)), 'every flyer font is a core font');
+  const c = {document: {}}; vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const EMBEDDED_FONTS'), script.indexOf('const FONT_WAIT_MS')) + ';globalThis.F = {EMBEDDED_FONTS, FONT_NEAR};', c);
+  ok([...c.F.EMBEDDED_FONTS].sort().join() === core.join(), 'the page knows which fonts it holds');
+  ok(TF.filter(f => !core.includes(f)).every(f => core.includes(c.F.FONT_NEAR[f])) && Object.keys(c.F.FONT_NEAR).every(f => TF.includes(f) && !core.includes(f)), 'every other font has a close one among them');
+  // the offline build
+  const os = require('os'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'offline-')), file = path.join(tmp, 'offline.html');
+  try {
+    require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'build.js'), '--fonts=all', '--out=' + file]);
+    const all = fs.readFileSync(file, 'utf8'), want = Object.entries(families).flatMap(([n, f]) => f.subsets.map(() => n));
+    ok(faces(all).map(f => f.name).sort().join() === want.sort().join(), '--fonts=all holds every script of every font');
+    ok(carries(all, Object.keys(families)) && !/<link[^>]+fonts\.g/.test(all), '--fonts=all carries every licence and asks Google Fonts for nothing');
+  } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
 }
 
 Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {

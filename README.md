@@ -28,7 +28,9 @@ Each seed produces nine numbered tiles. Choose a tile number under **Lock from**
 
 ## Typography
 
-In any text visualizer, open **Look → Text → Words**. Use the arrows beside **Font** to audition 49 choices in eight groups. Try Syne for a wide headline, Barlow Condensed for tight columns, Rubik Glitch for distressed lettering or Pirata One for gothic titles. The sample shows your words without the visualizer effects. Google Fonts needs a connection on first use. Arial Black uses the system font when installed.
+In any text visualizer, open **Look → Text → Words**. Use the arrows beside **Font** to audition 49 choices in eight groups. Try Syne for a wide headline, Barlow Condensed for tight columns, Rubik Glitch for distressed lettering or Pirata One for gothic titles. The sample shows your words without the visualizer effects. Seventeen of the fonts are inside the page and work offline: the ones the flyer looks use, plus Syne, Barlow Condensed and Pirata One. The rest, and letters outside Western European languages, come from Google Fonts and need a connection. Without one, the menu marks those fonts **(online)**. Arial Black uses the system font when installed.
+
+If a font or some of its letters can't be drawn, a note under the sample says so and offers the closest font that is inside the page. The export dialog does the same for everything in the export. An export that would use a stand-in font stops and tells you first; export again to go ahead anyway. A PNG does the same.
 
 In **Echo press**, select an ink plate and check **Edit matching type together** before typing. This changes words and font on the listed layers with identical text, including hidden layers. Locked peers and image layers are skipped. Spacing, colors, placement and motion stay independent. Switching layers resets the checkbox.
 
@@ -248,10 +250,14 @@ No dependencies beyond Node 18+.
 ```bash
 npm run build    # src/ → dist/index.html
 npm run watch    # rebuild on every change in src/
+npm run build:offline   # the same page with every font inside, in dist/offline.html
 npm test         # build, then check data, motion sets, scenes and the GIF encoder
 ```
 
-Open `dist/index.html` straight in a browser (no server needed). Web fonts may fall back offline.
+Open `dist/index.html` straight in a browser (no server needed). There are two builds:
+
+- `npm run build` writes `dist/index.html`, the one on the live site. It holds the Latin letters of 17 core fonts (about 400 KB, the limit `npm test` checks) and loads the others from Google Fonts.
+- `npm run build:offline` (`node build.js --fonts=all`) writes `dist/offline.html`, about 6.4 MB. It holds every script of all 48 fonts and never contacts Google Fonts.
 
 `npm run test:input` tries touch, modifier keys, image files, a stand-in microphone and MIDI controller, the output window and a browser with no video encoder. [Browser and hardware checks](docs/browser-checks.md) lists what has been tried and what still needs a real device. So far only Chromium has been checked.
 
@@ -266,6 +272,7 @@ The optional integration test `node tests/studio.cjs` runs after the build with 
 - `src/js/NN-*.js`: the script, in parts concatenated in name order into one `<script>`. They share one scope, so order matters: data first (shaders, scenes, presets, banks), then state, motion, layers, rendering, UI, export, keys and boot last.
 - `src/lib/gif-encoder.js`: the GIF encoder. `16-export.js` pulls it in with `/* @inline lib/gif-encoder.js */`, and the tests `require` it directly.
 - `src/vendor/`: third-party libraries bundled into the page (the MP4 and WebM muxers, MIT, with their licences). The build stores each one compressed in an inert block, and export unpacks it on first use, so export works offline.
+- `src/fonts/`: the web fonts as Google publishes them, each with its licence (SIL Open Font License or Apache 2.0). `fonts.json` marks the core ones. `node tools/fetch-fonts.js` refreshes the folder from npm, and needs running after you add a font to the link in `src/index.html`. The build puts the licences in the page with the fonts.
 - `build.js`: the build script.
 - `tests/run.js`: checks that need no browser.
 - `tests/render/`: checks that draw in a browser.

@@ -617,19 +617,21 @@ function showTypeSample(sec, font, str){
   sample.style.fontFamily = '"'+font+'", "Arial Black", sans-serif';
   sample.style.fontWeight = FONT_WEIGHT[font] || '400';
   sample.textContent = str.trim() || 'Aa 0123';
+  fontNote(sec.querySelector('#tFontNote'), font, str, near => { const fs = sec.querySelector('#tFont'); fs.value = near; fs.onchange(); });
 }
 function buildTextSection(){
-  const sec = section('Text', true), img = +S.text.useImage === 1;
+  const sec = section('Text', true), img = +S.text.useImage === 1, offline = offlineFonts();
   sec.innerHTML = `<div class="seg" id="tSrc"><button data-v="0" class="${img ? '' : 'on'}">Words</button><button data-v="1" class="${img ? 'on' : ''}">Image</button></div>
     <div id="tWords" ${img ? 'hidden' : ''}><textarea id="tStr" rows="2" maxlength="80" spellcheck="false" aria-label="Text to show"></textarea>
     <div class="typePicker">
       <label for="tFont">Font</label>
       <select id="tFont">${Object.entries(TEXT_FONT_GROUPS).map(([group, fonts])=>
-        `<optgroup label="${esc(group)}">${fonts.map(f=>`<option>${esc(f)}</option>`).join('')}</optgroup>`).join('')}</select>
+        `<optgroup label="${esc(group)}">${fonts.map(f=>`<option value="${esc(f)}">${esc(f)}${offline.includes(f) ? ' (online)' : ''}</option>`).join('')}</optgroup>`).join('')}</select>
       <button id="tPrev" aria-label="Previous font" title="Previous font">‹</button>
       <button id="tNext" aria-label="Next font" title="Next font">›</button>
     </div>
     <div id="tSample" aria-hidden="true"></div>
+    <div class="hint warn fontGaps" id="tFontNote" role="status" hidden></div>
     <div id="tBatch" hidden>
       <label><input type="checkbox" id="tTogether"> Edit matching type together</label>
       <div class="hint" id="tTargets"></div>
