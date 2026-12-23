@@ -4,7 +4,7 @@ function setPlaying(v){ playing = v; playBtn.textContent = v ? 'Pause' : 'Play';
 playBtn.onclick = ()=>setPlaying(!playing);
 scrub.oninput = ()=>{ setPlaying(false); phase = +scrub.value; };
 const aspectSel = document.getElementById('aspect'), resSel = document.getElementById('res');
-aspectSel.onchange = ()=>{ for(const l of LAYERS) l.st.aspect = +aspectSel.value; S.aspect = +aspectSel.value; resize(); saveHashSoon(); };
+aspectSel.onchange = ()=>{ for(const l of LAYERS) l.st.aspect = +aspectSel.value; S.aspect = +aspectSel.value; buildPanel(); resize(); saveHashSoon(); };
 resSel.onchange = ()=>{ for(const l of LAYERS) l.st.res = +resSel.value; S.res = +resSel.value; resize(); saveHashSoon(); };
 window.addEventListener('resize', ()=>resize());
 
@@ -31,7 +31,7 @@ async function saveFile(filename, blob){
 function fileBase(){
   let parts;
   if(typeof flyerActive === 'function' && flyerActive()) parts = flyerHeads(Object.assign({}, FLYER_DEFAULT, FLYER.fields)).map(h => h.name).concat(FLYER_LAYOUTS[FLYER.layout].name);   // a flyer: its headliners and look
-  else if(layered()){ const scn = sceneList()[CUR_SCENE]; parts = scn ? [scn.name] : LAYERS.filter(l=>l.on).map(l=>SCENES[l.st.scene].name); }
+  else if(layered()){ const scn = sceneList()[CUR_SCENE]; parts = scn ? [scn.name] : LAYERS.filter(l=>layerOn(l)).map(l=>SCENES[l.st.scene].name); }
   else { const ce = currentEntry(), vis = SCENES[S.scene].name, pre = ce ? ce.name : 'custom'; parts = pre.toLowerCase() === vis.toLowerCase() ? [vis] : [vis, pre]; }
   return parts.join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'gradient-forms';
 }

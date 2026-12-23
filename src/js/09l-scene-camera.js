@@ -13,6 +13,7 @@ function cleanCamera(input){
     c[key]=Math.max(lo,Math.min(hi,step===1 ? Math.round(v) : v));
   }
   if(input.paused===true) c.paused=true;
+  if(input.hold && Object.hasOwn(FORMATS,input.hold)) c.hold=input.hold;   // the format its focal point was set in (09n-format-layout.js)
   return c;
 }
 function placeCamera(stack,camera){
@@ -47,7 +48,7 @@ function buildCamera(box,owner){
   if(!toggle.checked) return;
   const note=document.createElement('p');
   note.className='hint';
-  note.textContent='One move for the whole scene. Increase the background scale if edges appear. Focal X and Y run from −1 to 1 with zero at the centre.';
+  note.textContent='One move for the whole scene. Increase the background scale if edges appear. '+(c.hold ? 'It turns and zooms around the focal point set in Format layout.' : 'Focal X and Y run from −1 to 1 with zero at the centre.');
   box.appendChild(note);
   function control(def,obj){
     const row=sliderRow(def,obj,()=>{
@@ -58,7 +59,7 @@ function buildCamera(box,owner){
     });
     box.appendChild(row);
   }
-  for(const def of CAMERA_CONTROLS) control(def,c);
+  for(const def of CAMERA_CONTROLS) if(!c.hold || !def[0].startsWith('focus')) control(def,c);
   const member=document.createElement('p');
   member.className='hint';
   member.textContent=isFx(owner.st.scene) ? 'Effects process the camera view in place.' :

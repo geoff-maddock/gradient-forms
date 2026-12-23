@@ -149,6 +149,11 @@ const HOW_TO=[
     'Choose Preview four formats. Check the flyer margins and click a proof to use that shape. Previewing restarts feedback trails.',
     'Choose Save sheet PNG to download the displayed stills together. If you changed your design, preview again before saving.'
   ],'#studioTools',['#studioTools','#previewProofs','#saveProofs']],
+  ['Fit one look to every format','focal point subject crop aspect ratio portrait landscape square layout override only in 16:9 9:16',[
+    'In Compose, pick the format you designed in. Under Layers, expand Format layout and turn on Keep a focal point in every format. Drag the ring onto your subject.',
+    'Switch format. The picture shifts so the subject keeps its place. To adjust one layer further, select it and turn on Only in that format, then change its scale and offsets or hide it.',
+    'Open Studio tools and choose Preview four formats to compare them. The other formats keep their own layout.'
+  ],'Layers',['#formatLayout','#formatLayout','#previewProofs']],
   ['Make a two-act poster','double bill lineup marquee type studies flyer ampersand',[
     'Open Double bill in Compose. Select Billing strip under Layers, then switch to Look.',
     'Under Text → Words, replace DOUBLE BILL with two names separated by a slash. Add a slash at the end so the last name stays separate when the line repeats.',

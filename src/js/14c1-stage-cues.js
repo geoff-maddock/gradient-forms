@@ -2,7 +2,7 @@
 // The tempo itself is typed, tapped or followed in 14c2-tempo.js.
 function stageBpm(){ return TEMPO.bpm; }
 function stageIds(slot){
-  return [...new Set(slot.look.layers.filter(l=>l.on!==false || l.matteId).map(l=>l.st.scene))];
+  return [...new Set(slot.look.layers.filter(l=>layerOn(l)!==false || l.matteId).map(l=>l.st.scene))];
 }
 function stageIsReady(slot){
   return !!slot && glReady() && stageIds(slot).every(id=>progCache[id]);

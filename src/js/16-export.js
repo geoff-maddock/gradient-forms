@@ -282,7 +282,7 @@ async function warmFeedback(plan){
     }
     return;
   }
-  if(plan.timeline || plan.sequence || !layered() || !LAYERS.some(l => l.on && SCENES[l.st.scene] && SCENES[l.st.scene].feedback)) return;
+  if(plan.timeline || plan.sequence || !layered() || !LAYERS.some(l => layerOn(l) && SCENES[l.st.scene] && SCENES[l.st.scene].feedback)) return;
   const n = Math.min(plan.perLoop, Math.ceil(plan.fps*WARM_SECONDS));
   for(let k = n; k >= 1; k--){
     if(exportJob.cancel) return;
@@ -369,7 +369,7 @@ async function encodeGif(plan){
 // what a PNG sequence of the current look keeps: transparency comes from a Transparent background,
 // on its own or on the bottom layer of a stack (a smaller, offset or masked bottom layer leaves see-through edges too)
 function alphaExport(){
-  const vis = layered() ? LAYERS.filter(l => l.on) : [{st: S, scale: 1, x: 0, y: 0, opacity: 1}];
+  const vis = layered() ? LAYERS.filter(l => layerOn(l)).map(l => formatLayer(l)) : [{st: S, scale: 1, x: 0, y: 0, opacity: 1}];
   if(!vis.length) return {on: false, text: 'Frames are opaque.'};
   const b = vis[0], tr = isTransparent(b.st), framed = layered() && ((+b.scale || 1) < 1 || +b.x || +b.y || (+b.opacity) < 1 || !!b.matte || !!(b.displace && b.warpEdge===0 && (b.warpX || b.warpY)) || +b.key > 0 || +b.mask > 0);
   const cam=LAYERS[0]?.camera;

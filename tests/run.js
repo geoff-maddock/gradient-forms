@@ -1493,7 +1493,7 @@ section('effect layers');
   const lib = script.slice(script.indexOf('const FX_LIB'), script.indexOf('const isFx'));
   ok(/uniform sampler2D uSrc/.test(lib) && /1\. - abs\(1\. - mod\(st, 2\.\)\)/.test(lib), 'effects sample the stack, mirrored outside the frame so warps show no edge');
   ok(/sc\.kind==='fx'\) return PRELUDE \+ uni \+ FX_LIB/.test(fnSource('buildSource')), 'effect shaders get the stack sampler');
-  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ DETAIL = DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
+  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ DETAIL = DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = \[0, 0\]; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
   const raw = fnSource('drawSceneRaw');
   ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /gl\.activeTexture\(gl\.TEXTURE4\);\n[^\n]*\n\s*gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
@@ -8154,11 +8154,36 @@ section('layer boxes');
   ok(/if\(DRAW_BOX\) gl\.disable\(gl\.SCISSOR_TEST\)/.test(fnSource('drawBoxed')), 'the scissor never outlives the draw it is for');
 }
 
+/* one look in four frame shapes (#334); what it draws is checked in tests/render */
+section('format layout');
+{
+  const src = fs.readFileSync(path.join(__dirname, '../src/js/09n-format-layout.js'), 'utf8');
+  const c = {isFx: s => s.startsWith('fx'), SCENES: {flower: {}, fxBloom: {}, spectrum: {}, textNeon: {text: 1}}, S: {aspect: 1.7778}, viewW: () => 90, viewH: () => 160};
+  vm.createContext(c);
+  vm.runInContext(fnSource('layerOrientation') + src + ';globalThis.F = {formatOf, cleanFormats, formatLayer, layerOn, placeOf, placesOf, setLayerOn, clearFormat, focalShift};', c);
+  const F = c.F, J = JSON.stringify, L = o => Object.assign({st: {scene: 'flower'}, x: 0, y: 0, scale: 1, on: true}, o);
+  ok([[236, 420, '9:16'], [336, 420, '4:5'], [1080, 1080, '1:1'], [1920, 1080, '16:9']].every(([w, h, n]) => F.formatOf(w, h) === n), 'a frame is matched to its format, whatever its rounding');
+  ok(F.cleanFormats({'2:1': {x: 1}, '1:1': 4}) === undefined && F.cleanFormats({}) === undefined, 'unknown formats are dropped');
+  ok(J(F.cleanFormats({'16:9': {x: 9, scale: 'big', on: 'no', opacity: 0}}, {x: .1, y: .2, scale: .5})) === J({'16:9': {scale: .5, x: 2, y: .2}}), 'only position, scale and visibility are kept, in range');
+  const l = L({formats: {'16:9': {x: .5, y: 0, scale: 2, on: false}}});
+  ok(F.formatLayer(l) === l && F.layerOn(l) && F.formatLayer(l, '16:9').x === .5 && !F.layerOn(l, '16:9') && l.x === 0, 'a layer differs in its own format only');
+  F.setLayerOn(l, true); ok(!('on' in l.formats['16:9']), 'shown again, it follows the shared visibility'); l.on = false; ok(!F.layerOn(l, '16:9'), 'and hides with it');
+  const pair = [L({formats: {'16:9': {x: .5, y: 0, scale: 1}}}), L({x: .2})];
+  F.placesOf(pair).forEach(p => { p.x += .1; }); ok(pair[1].x === .2 && Math.abs(pair[1].formats['16:9'].x - .3) < 1e-9, 'the parts of a figure are adjusted together');
+  F.clearFormat(pair[1], '16:9'); ok(!('formats' in pair[1]), 'nothing is left behind when an adjustment goes');
+  const cam = {focusX: .5, focusY: .2, hold: '9:16'}, at = (o, w, h, k = cam) => [...F.focalShift(L(o), L(o), k, w, h)];
+  ok(J(at({}, 160, 90, {focusX: .5, focusY: .2})) === '[0,0]' && J(at({}, 90, 160)) === '[0,0]', 'no focal point, or its own format: nothing moves');
+  ok(Math.abs(at({}, 160, 90)[0] - .5*(.5625 - 16/9)) < 1e-9 && Math.abs(at({}, 160, 90)[1]) < 1e-9, 'the point keeps its share of the width');
+  ok(Math.abs(at({x: 1, scale: .1}, 160, 90)[0]) <= 16/9 - .5625 + 1e-9, 'the shift stops at the difference between the frames');
+  ok(['fxBloom', 'textNeon', 'spectrum'].every(scene => J(at({st: {scene}}, 160, 90)) === '[0,0]') && J(at({cameraFixed: true}, 160, 90)) === '[0,0]', 'effects, lettering and overlays stay');
+  ok(J(at({mask: 5, mX: -.5, mW: .8, mSize: 2}, 160, 90)) === '[0,0]' && at({mask: 5, mX: .5, mW: 1, mSize: 2}, 160, 90)[0] !== 0, 'only the panel under the point follows it');
+}
+
 section('layer detail');
 {
   const c = {Math, SCENES: R.SCENES, isFx: id => R.SCENES[id].kind === 'fx', VIEW: null, simExact: false, recording: null};
   vm.createContext(c);
-  const consts = script.slice(script.indexOf('const DETAIL_CHOICES'), script.indexOf('let LAYERS = [], ACTIVE')) + script.slice(script.indexOf('const DETAIL_SIZES'), script.indexOf('const DETAIL_KEEP')) + 'let LAYER_DETAIL = true;';
+  const consts = script.slice(script.indexOf('const DETAIL_CHOICES'), script.indexOf('let LAYERS = [], ACTIVE')) + script.slice(script.indexOf('const DETAIL_SIZES'), script.indexOf('const DETAIL_KEEP')) + 'let LAYER_DETAIL = true, AUTO_DETAIL = true;';
   vm.runInContext(consts + ['cameraPose', 'trackPoint', 'trackPose', 'layerReach', 'autoDetail', 'detailSize', 'detailBox'].map(fnSource).join('') +
     ';globalThis.D = {DETAIL_FULL, DETAIL_SETTLE, detailSize, detailBox, reach: (L, cam) => layerReach(L, L, null, cam, .25, 400, 400)};', c);
   const {D} = c, L = (scene, o) => Object.assign({st: {scene}, detail: 0}, o), size = (scene, reach, o, displaced) => D.detailSize(L(scene, o), reach, displaced);
