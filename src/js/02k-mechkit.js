@@ -36,6 +36,8 @@ float gBgCover = 0.;                                                            
 // the nearest part: distance, id, and (for drawing on its faces) its own coordinates, half size and seed
 vec3 mR, mP, mB, mHP, mHB; float mS, mHS, mKit;
 void put(float d, float id){ if(d < mR.x){ mR = vec3(d, 0., id); mHP = mP; mHB = mB; mHS = mS; } }
+// skip what lies wholly inside a bound that is further than the nearest part so far: it could not be the nearest
+bool far(float bound){ return bound > mR.x; }
 void bare(vec3 p){ mP = p; mB = vec3(0.); mS = 0.; }                                                       // a part with nothing drawn on it
 // an armour block: a pill at 0, a box with cut corners at 1
 float hull(vec3 p, vec3 b, float seed){
@@ -76,6 +78,7 @@ void leg(vec3 q, int lt, float s, float sz, float hw, float hd, float hipY, floa
   if(lt == 3){                                                                                             // tracks: a pod each side, wheels and treads
     float R = .13 + .06*u_limb, len = .28 + .2*L, tw = .09 + .05*u_limb;
     vec3 c = p - vec3(hw + tw + .03 + u_stance*.12, G + R, 0.);
+    if(far(length(c) - len*1.25 - R - tw*1.2 - .06)) return;
     float along = clamp(c.z, -len, len), rr = length(vec2(c.y, c.z - along));
     float ang = abs(c.z) < len ? c.z : along + sign(c.z)*atan(abs(c.z) - len, abs(c.y))*R;
     float tread = .012*smoothstep(-.2, .2, sin(ang*sign(c.y)*TAU/.075 + w*4.));
@@ -101,6 +104,8 @@ void leg(vec3 q, int lt, float s, float sz, float hw, float hd, float hipY, floa
   }
   float l1 = L*(crab ? .52 : bird ? .5 : .5), l2 = L*(crab ? .78 : .52);
   vec3 K = bend(H, F, l1, l2, B);
+  float pad = bw*(1.9 + 1.1*u_taper) + .02, legD = min(sdTaper(p, H, K, pad, pad), sdTaper(p, K, F, pad, pad));
+  if(far(crab ? legD : min(legD, length(p - F) - bw*3.3 - .16*L - .1))) return;
   bare(p);
   put(sdTaper(p, H, K, bw*.55, bw*.42), .526);
   put(sdTaper(p, K, F, bw*.42, bw*.3), .526);
@@ -181,20 +186,26 @@ void arm(vec3 p, float s, vec3 S, int k, float kick, float sw){
   float L = .4*u_armLen, bw = .085*u_limb, up = u_aim + (s > 0. ? 0. : -.12);
   float ua = mix(.05, .7, up) + sw - kick*.15, fa = mix(.35, 1.57, up) + sw*.5 + kick*.12;
   vec3 X = vec3(1., 0., 0.), E = S + L*normalize(vec3(s*.22, -cos(ua), -.25 + sin(ua)*.6)), W = E + L*.9*vec3(0., -cos(fa), sin(fa));
-  bare(p);
-  put(sdTaper(p, S, E, bw*.6, bw*.5), .526);
-  put(sdTaper(p, E, W, bw*.5, bw*.45), .526);
-  joint(p, E, X, bw*.95, bw*1.05);
-  if(u_shell > .02){
-    put(limb(p, mix(S, E, .2), mix(S, E, .5 + .3*u_shell), X, vec2(bw*.95), vec2(bw*.9), 31. + s), .175);
-    float g = 1. + u_taper*.45;
-    put(limb(p, mix(E, W, .5 - .35*u_shell), mix(E, W, .55 + .4*u_shell), X, vec2(bw*1.1), vec2(bw*1.15*g, bw*1.2*g), 33. + s), 0.);
+  float pad = bw*(1.7 + .8*u_taper) + .02;
+  bool noArm = far(min(sdTaper(p, S, E, pad, pad), sdTaper(p, E, W, pad, pad)));
+  if(!noArm){
+    bare(p);
+    put(sdTaper(p, S, E, bw*.6, bw*.5), .526);
+    put(sdTaper(p, E, W, bw*.5, bw*.45), .526);
+    joint(p, E, X, bw*.95, bw*1.05);
+    if(u_shell > .02){
+      put(limb(p, mix(S, E, .2), mix(S, E, .5 + .3*u_shell), X, vec2(bw*.95), vec2(bw*.9), 31. + s), .175);
+      float g = 1. + u_taper*.45;
+      put(limb(p, mix(E, W, .5 - .35*u_shell), mix(E, W, .55 + .4*u_shell), X, vec2(bw*1.1), vec2(bw*1.15*g, bw*1.2*g), 33. + s), 0.);
+    }
   }
+  if(far(length(p - W) - (k == 1 ? .36 : k == 4 ? .6 : .66 + .3*kick) - .2*u_limb)) return;
   vec3 t = p - W, d = normalize(W - E); t.yz = vec2(t.y*d.z - t.z*d.y, t.y*d.y + t.z*d.z);
   tool(t, k, kick, s);
 }
 void heads(vec3 h, int k){
   float bk = .8 + .35*u_hullW;
+  if(far(length(h - vec3(0., .07*bk, 0.)) - .34*bk)) return;
   h /= bk; float R0 = mR.x; mR.x /= bk;
   bare(h);
   put(sdTaper(h, vec3(0., -.12, 0.), vec3(0., .02, 0.), .05, .045), .526);
@@ -248,10 +259,6 @@ vec3 map(vec3 p){
   vec3 b = bt == 0 ? vec3(.24, .2, .17) : bt == 1 ? vec3(.34, .17, .36) : bt == 2 ? vec3(.3, .3, .3) : vec3(.3, .46, .19);
   b *= vec3(u_hullW, u_hullH, u_hullD);
   float hw = lt == 2 ? b.x : max(.12 + .06*u_limb, b.x*.55), waist = bt == 0 ? .24 : bt == 2 ? .02 : .07;
-  for(int i = 0; i < 4; i++){
-    if(i >= (lt == 2 ? 4 : 2)) break;
-    leg(q, lt, (i & 1) == 0 ? -1. : 1., i < 2 ? 1. : -1., hw, b.z, hipY, w, G);
-  }
   if(lt < 2 || lt == 3) put(hull(q - vec3(0., hipY, 0.), vec3(hw + .02, .07, .09 + .03*u_limb), 1.), .526);
   else put(hull(q - vec3(0., hipY, 0.), vec3(b.x*.85, .07, b.z*.8), 1.), .526);
   vec3 u = q - vec3(0., hipY, 0.);
@@ -312,6 +319,7 @@ vec3 map(vec3 p){
   }
   // the back
   vec3 k = c - vec3(0., b.y*.35, -b.z); float ax = abs(k.x);
+  if(bp > 0 && far(length(k) - (bp == 1 ? .7 + .6*b.x : bp == 2 ? .5 + .75*b.x + .65*b.y : 1.25 + .4*b.x))) bp = 0;
   if(bp == 1){                                                                                             // jets
     put(hull(k - vec3(0., 0., -.06), vec3(b.x*.7, .14, .08), 61.), .175);
     vec3 a0 = vec3(b.x*.45, -.05, -.12), a1 = vec3(b.x*.55, -.24, -.2), e = vec3(ax, k.yz);
@@ -343,6 +351,7 @@ vec3 map(vec3 p){
     if(float(i) >= nc) break;
     float s = mod(float(i), 2.) < .5 ? -1. : 1., f = floor(float(i)*.5), r = .11 + .03*f + .02*hash11(mKit + float(i));
     vec3 e = c - vec3(s*b.x*(.7 - .4*f), -b.y*(.75 + .1*f), b.z*(.55 - .4*f)); e.xz = rot(s*.5)*e.xz;
+    if(far(length(e) - r - .025)) continue;
     bare(e);
     put(length(vec2(length(e.yz) - r, e.x)) - .017 - .003*sin(atan(e.y, e.z)*28.), .526);
   }
@@ -356,6 +365,10 @@ vec3 map(vec3 p){
   vec3 h = c - nk;
   h.xz = rot(u_look*sin(T*floor(u_lookCycles + .5)))*h.xz;
   heads(h, hk);
+  for(int i = 0; i < 4; i++){
+    if(i >= (lt == 2 ? 4 : 2)) break;
+    leg(q, lt, (i & 1) == 0 ? -1. : 1., i < 2 ? 1. : -1., hw, b.z, hipY, w, G);
+  }
   mR.y = (q.y - G)*.3;
   return mR;
 }

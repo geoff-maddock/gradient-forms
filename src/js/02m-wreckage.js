@@ -237,15 +237,15 @@ vec4 taffy(vec2 p, float k){
   return vec4(clamp(col, 0., 1.), in1);
 }
 vec3 image(vec2 uv){
-  gPx = 2./uRes.y/uZoom; vec3 col = background((uv*uZoom*vec2(uRes.y/uRes.x, 1.))*.5 + .5); vec2 p = uv - vec2(u_x, u_y);
+  gPx = 2./uRes.y/uZoom; vec4 col = vec4(background((uv*uZoom*vec2(uRes.y/uRes.x, 1.))*.5 + .5), 1.); vec2 p = uv - vec2(u_x, u_y);
   float f = fract(uPhase*floor(u_beats + .5)); gAmt = 1. - u_snap*exp(-f*5.)*cos(f*17.)*smoothstep(1., .8, f)*smoothstep(0., .03, f);
   int n = int(u_echoes + .5);
   for(int i = 8; i >= 0; i--){                                                                             // the last echo lies at the bottom
     if(i >= n) continue;
     float k = float(i); vec2 e = rot(k*u_echoTurn)*(p - k*vec2(u_echoX, u_echoY))/(1. + k*u_echoSize);
-    vec4 c = taffy(e, k); c.rgb *= 1. - .07*k; col = mix(col, c.rgb, c.a);
+    vec4 c = taffy(e, k); c.rgb *= 1. - .07*k; col = bgOver(col, c.rgb, c.a);
   }
-  if(u_keep > .01){ float d = inPicture(p); float v = field(p, 0.); col = mix(col, paintAt(v), u_keep*(1. - smoothstep(-gPx, gPx, d))); }
-  return col;
+  if(u_keep > .01){ float d = inPicture(p); float v = field(p, 0.); col = bgOver(col, paintAt(v), u_keep*(1. - smoothstep(-gPx, gPx, d))); }
+  return bgDone(col);
 }`
 };

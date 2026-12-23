@@ -12,7 +12,7 @@ Object.assign(SCENES, {
 vec3 image(vec2 uv){
   float r=length(uv), a=atan(uv.y,uv.x+1e-7);
   float aa=max(.0001,length(fwidth(uv))*.42);
-  vec3 c=background(gl_FragCoord.xy/uRes);
+  vec4 c =vec4(background(gl_FragCoord.xy/uRes), 1.);
   for(int i=0;i<48;i++){
     if(float(i)>=u_lines) break;
     float f=float(i)/(u_lines-1.), s=2.*f-1.;
@@ -23,9 +23,9 @@ vec3 image(vec2 uv){
     float slope=u_depth*(.78*u_lobes*sin(h)-.22*(u_lobes-1.)*cos(k));
     d*=inversesqrt(1.+slope*slope/max(.001,max(r*r,(r-d)*(r-d))));
     float ink=1.-smoothstep(u_width-aa,u_width+aa,abs(d));
-    c=mix(c,pal(u_offset+uPalScale*f+uPhase*uPalCycles),ink);
+    c=bgOver(c,pal(u_offset+uPalScale*f+uPhase*uPalCycles),ink);
   }
-  return c;
+  return bgDone(c);
 }`
   },
   ribbonLoom:{
@@ -49,11 +49,11 @@ vec3 image(vec2 uv){
   float t=u_offset+uPhase*uPalCycles;
   vec3 warp=pal(t+uPalScale*.17*cell.x)*light.x;
   vec3 weft=pal(t+uPalScale*(.5+.17*cell.y))*light.y;
-  vec3 paper=background(gl_FragCoord.xy/uRes);
+  vec4 paper =vec4(background(gl_FragCoord.xy/uRes), 1.);
   vec2 shade=.42+.58*smoothstep(u_width-.05,min(1.,u_width+.35),abs(v));
   if(mod(cell.x+cell.y,2.)<1.)
-    return mix(mix(paper,weft,cover.y)*shade.x,warp,cover.x);
-  return mix(mix(paper,warp,cover.x)*shade.y,weft,cover.y);
+    return bgDone(bgOver(bgOver(paper,weft,cover.y)*shade.x,warp,cover.x));
+  return bgDone(bgOver(bgOver(paper,warp,cover.x)*shade.y,weft,cover.y));
 }`
   },
   signalOrchard:{
@@ -81,7 +81,7 @@ vec3 image(vec2 uv){
   ink*=1.-smoothstep(.5-u_gap*.5-aa,.5-u_gap*.5+aa,line)*min(1.,u_gap/(2.*aa));
   float band=floor(level-.35)+.5;
   vec3 c=pal(u_offset+uPhase*uPalCycles+uPalScale*band/u_bands);
-  return mix(background(gl_FragCoord.xy/uRes),c,ink);
+  return bgDone(bgOver(vec4(background(gl_FragCoord.xy/uRes), 1.),c,ink));
 }`
   }
 });

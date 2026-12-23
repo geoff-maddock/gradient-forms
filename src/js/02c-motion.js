@@ -44,7 +44,7 @@ float stampD(vec2 p,float kind){
   return max(-y,max(length(p)-1.,1.-1.4*w-length(p)));
 }
 vec3 image(vec2 uv){
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   float pose=u_sync>.5 && uKickN>=0. ? mod(uKickN,u_cuts) : floor(fract(uPhase)*u_cuts);
   float px=1./(uRes.y*uZoom);
   vec2 p=rot(-T*u_orbit)*(uv-vec2(u_centre*uRes.x/uRes.y,0.));
@@ -74,9 +74,9 @@ vec3 image(vec2 uv){
     float d=stampD(q,kind);
     if(d>px/size) continue;
     float tint=u_offset+h.z*u_spread+u_gradient*(.5+.34*q.x+.28*q.y);
-    col=mix(col,pal(tint*uPalScale+uPhase*uPalCycles),1.-smoothstep(-px,px,d*size));
+    col=bgOver(col,pal(tint*uPalScale+uPhase*uPalCycles),1.-smoothstep(-px,px,d*size));
   }
-  return col;
+  return bgDone(col);
 }`
   },
   registration:{
@@ -95,7 +95,7 @@ vec3 image(vec2 uv){
     glsl:`
 float regBox(vec2 p,vec2 b){vec2 d=abs(p)-b;return max(d.x,d.y);}
 vec3 image(vec2 uv){
-  vec3 col=background(gl_FragCoord.xy/uRes);
+  vec4 col=vec4(background(gl_FragCoord.xy/uRes), 1.);
   float aspect=uRes.x/uRes.y, px=1./(uRes.y*uZoom);
   float w=max(u_line*.5,px*.55), side=u_left>.5?-1.:1.;
   vec2 p=vec2(side*uv.x,uv.y);
@@ -122,13 +122,13 @@ vec3 image(vec2 uv){
     d=min(d,length(v-vec2(l,min(l,.08)))-.015);
   }
   vec3 ink=pal(u_offset+uPhase*uPalCycles);
-  col=mix(col,ink,1.-smoothstep(-px,px,d));
+  col=bgOver(col,ink,1.-smoothstep(-px,px,d));
   if(u_swatches>0.){
     float pitch=min(.065,halfSize.x*.84/u_swatches);
     float k=(q.x+halfSize.x)/pitch;
     if(k>=0. && k<u_swatches){
       float chip=length(vec2((fract(k)-.5)*pitch,q.y+halfSize.y-.09));
-      col=mix(col,pal(floor(k)/u_swatches*uPalScale),1.-smoothstep(-px,px,chip-.43*pitch));
+      col=bgOver(col,pal(floor(k)/u_swatches*uPalScale),1.-smoothstep(-px,px,chip-.43*pitch));
     }
   }
   if(rail>0. && p.x>aspect-2.*rail){
@@ -140,9 +140,9 @@ vec3 image(vec2 uv){
     if(mod(id,3.)==0.) mark=min(abs(r.x),abs(r.y))-.19;
     else if(mod(id,3.)==1.) mark=max(abs(r.x)-.65,abs(r.y-.23*floor(3.*r.x))-.18);
     mark=min(mark,length(r)-.085);
-    col=mix(ink,pal(u_offset+.33+.3*id/u_slots),1.-smoothstep(-px,px,mark*min(rail,1./u_slots)));
+    col=vec4(mix(ink,pal(u_offset+.33+.3*id/u_slots),1.-smoothstep(-px,px,mark*min(rail,1./u_slots))), 0.);
   }
-  return col;
+  return bgDone(col);
 }`
   }
 });
