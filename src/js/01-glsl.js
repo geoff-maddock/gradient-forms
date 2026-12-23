@@ -22,6 +22,7 @@ uniform int uBgMode; uniform vec3 uBg0, uBg1; uniform float uBgShift, uBgCycles;
 uniform float uMRoll, uMSwirl, uMRipple, uMRippleF, uMKal, uMZoom, uMHue, uMBright, uMBulge, uMPixel, uMOrbit;
 uniform vec2 uMPan;
 uniform float uTransp, uMatte;
+uniform vec2 uShift;    // moves the picture under the frame, in half frame heights (a focal point held across formats); backgrounds stay
 uniform vec2 uJitter;   // sub-pixel sample offset (anti-aliasing passes); zero for a normal frame
 uniform float uSingleTr, uOpaqueOut;   // single-pass transparency (3D scenes without their own background)
 #define PI 3.14159265359
@@ -182,7 +183,7 @@ vec3 calcNormal(vec3 p){
 void main(){
   T = uPhase*TAU;
   vec2 fc = gl_FragCoord.xy + uJitter;
-  vec2 uv = motionUV((2.*fc - uRes)/uRes.y);
+  vec2 uv = motionUV((2.*fc - uRes)/uRes.y + uShift);
   vec3 col;
   float az = uAzim + T*uOrbit + uMOrbit;
   float dist = uCamDist/uZoom;
@@ -260,7 +261,7 @@ const MAIN2D = `
 void main(){
   T = uPhase*TAU;
   vec2 fc = gl_FragCoord.xy + uJitter;
-  vec2 uv = motionUV((2.*fc - uRes)/uRes.y);
+  vec2 uv = motionUV((2.*fc - uRes)/uRes.y + uShift);
   vec3 col = image(uv/uZoom), a = clamp(finishColor(col, fc), 0., 1.);
   if(uSingleTr > .5){   // as in MAIN3D: the same pixel over white, from how much of the background still shows
     vec3 b = clamp(finishColor(col + gBgLeft, fc), 0., 1.);

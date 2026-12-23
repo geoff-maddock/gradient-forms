@@ -39,11 +39,11 @@ function transformFigure(dx,dy,ratio){
   const parts = figureParts();
   if(!parts.length || parts.some(l=>l.lock) || !Number.isFinite(ratio)) return false;
   const root = parts.find(l=>l.st.scene==='boneOracle');
-  const x=root.x, y=root.y;
+  const places=parts.map(placeOf), {x,y}=placeOf(root);
   // Clamp the whole selection together to preserve relative offsets.
-  const next = parts.map(l=>({x:x+dx+(l.x-x)*ratio,y:y+dy+(l.y-y)*ratio,scale:l.scale*ratio}));
+  const next = places.map(l=>({x:x+dx+(l.x-x)*ratio,y:y+dy+(l.y-y)*ratio,scale:l.scale*ratio}));
   if(next.some(l=>Math.abs(l.x)>2 || Math.abs(l.y)>2 || l.scale<.1 || l.scale>3)) return false;
-  parts.forEach((l,i)=>Object.assign(l,next[i]));
+  placesOf(parts).forEach((l,i)=>Object.assign(l,next[i]));
   return true;
 }
 function fitShoulders(){
@@ -52,6 +52,7 @@ function fitShoulders(){
   const p=torso.st.p;
   for(const arm of parts.filter(l=>l.st.scene==='relicBearer' && !l.st.p.attach && !l.st.p.solo)){
     for(const k of ['x','y','scale','rate','off']) arm[k]=torso[k];
+    if(torso.formats) arm.formats=clone(torso.formats); else delete arm.formats;
     arm.st.g.zoom=torso.st.g.zoom;
     Object.assign(arm.st.p,{height:mouseClamp(p.height-.30*p.size,-.8,.8),
       root:mouseClamp(.21*p.size,.03,.65),breath:mouseClamp(p.breath,0,.16)});
@@ -77,6 +78,7 @@ function mousePlace(el, x, y){   // x, y: fractions of the frame, placed over th
 }
 // the chip, the cursor and touch handling follow the mode; called when it, the layer or the view changes
 function syncMouse(){
+  syncFocal();
   const on = mouseOn();
   canvas.style.touchAction = on ? 'none' : '';
   mouseChip.hidden = !on;
@@ -123,7 +125,7 @@ canvas.addEventListener('pointerdown', e=>{
   if(flyerPartAt(e)) return;   // flyer text keeps the press
   const st = mouseSt(); if(!st) return;
   const group = mouseModeFor(SETTINGS.mouseMode,e.altKey)==='drag' && movingFigure();
-  const snapshot = group ? ()=>JSON.stringify(figureParts().map(l=>[l.x,l.y,l.scale])) : undefined;
+  const snapshot = group ? ()=>JSON.stringify(figureParts().map(placeOf).map(l=>[l.x,l.y,l.scale])) : undefined;
   mouseG = mouseGesture(st, mouseLocked() || (group && figureParts().some(l=>l.lock)), saveHash, mouseRefresh, mouseSt, snapshot);   // saveHash: the link, undo (one step) and the clip on screen
   if(!mouseG){ syncMouse(); return; }
   e.preventDefault(); canvas.setPointerCapture(e.pointerId); cancelMorph();

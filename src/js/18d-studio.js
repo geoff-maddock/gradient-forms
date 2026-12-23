@@ -348,13 +348,18 @@ function proofFrames(container){
   const items=document.createDocumentFragment(), frames=[], filename=fileBase()+'-proofs.png';
   const now=performance.now()/1000;
   try{
-    const ids=scenesInUse().concat(xfScenes(),tlOverScenes());
+    // a layer can be shown in one format only, so ask each of them what it draws
+    const ids=[...aspectSel.options].flatMap(option=>{
+      VIEW=[+option.value,1];
+      try{ return scenesInUse().concat(xfScenes(),tlOverScenes()); }finally{ VIEW=null; }
+    }).concat(scenesInUse());
     finishProgramsNow(ids);
     if(ids.some(id=>!progCache[id])) throw new Error('Required shader unavailable');
     for(const option of aspectSel.options){
       const ar=+option.value;
       for(const layer of LAYERS) layer.st.aspect=ar;
       canvas.width=Math.round(420*Math.min(1,ar)); canvas.height=Math.round(420/Math.max(1,ar));
+      AUTO_DETAIL=false;
       draw(phase,now);
       const still=document.createElement('canvas');
       still.width=canvas.width; still.height=canvas.height;
@@ -371,6 +376,7 @@ function proofFrames(container){
     container.replaceChildren(items);
     return {frames,filename};
   }finally{
+    AUTO_DETAIL=true;
     LAYERS.forEach((l,i)=>l.st.aspect=saved[i]);
     canvas.width=w; canvas.height=h; flyerBoxes=box; flyerKey=''; requestDraw();
   }

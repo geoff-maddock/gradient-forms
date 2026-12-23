@@ -15,14 +15,15 @@ let drawAt = -1, drawing = null;   // which layer is being drawn on (its place i
 // where a point of the frame (fractions, y down) is in the selected layer's scene: back through the layer's moves, then its view
 function drawnMapper(L, ph){
   const w = canvas.width, h = canvas.height, st = L.st;
-  const now = routedLayer(keyedLayer(L), ph, 0), own = layered() || L.camera || L.track || L.repeater || L.turn || L.flipX || L.flipY || L.routes ? layerUnmap(now, now, L.track, LAYERS[0]?.camera, ph, w, h) : null;
+  const now = routedLayer(keyedLayer(L), ph, 0), own = layered() || L.camera || L.track || L.repeater || L.turn || L.flipX || L.flipY || L.routes || L.formats ? layerUnmap(now, now, L.track, LAYERS[0]?.camera, ph, w, h) : null;
+  const shift = own ? focalShift(L, L, LAYERS[0]?.camera, w, h) : [0, 0];
   const r = Math.max(1, Math.round(+now.rate || 1)), lp = own ? ((ph*r + (+now.off || 0)) % 1 + 1) % 1 : ph;   // the layer's own clock
   const M = motionOffsets(st, lp), mv = k => (M.m[k] || 0) + (MCH[k].base || 0), zoom = motionApply(keyed(st, 'g'), GLOBAL, M.g, true).zoom;
   const c = Math.cos(mv('roll')), s = Math.sin(mv('roll')), k = Math.exp(-mv('zoom'))/zoom;
   return f => {
     let x = f.x*w, y = (1 - f.y)*h;
     if(own) [x, y] = own.map(x, y, 0);
-    x = (2*x - w)/h + mv('panX'); y = (2*y - h)/h + mv('panY');
+    x = (2*x - w)/h + shift[0] + mv('panX'); y = (2*y - h)/h + shift[1] + mv('panY');
     return [(c*x + s*y)*k, (c*y - s*x)*k];   // as motionUV: rot() is written row by row
   };
 }

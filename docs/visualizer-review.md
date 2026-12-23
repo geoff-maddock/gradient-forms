@@ -38,7 +38,7 @@ Checked against the code. **Launch** means the change was already in the public 
 | Focus kept inside dialogs, reduced motion, flash reduction | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
 | **Controls to prototype** | | |
 | Proofs in four formats, with margin warnings | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b), [#269](https://github.com/geoff-maddock/gradient-forms/pull/269) |
-| One focal point for all formats, and per-format overrides | Open. The scene camera's Focal X and Y ([#290](https://github.com/geoff-maddock/gradient-forms/pull/290)) only set the centre of its moves | [#334](https://github.com/geoff-maddock/gradient-forms/issues/334) |
+| One focal point for all formats, and per-format overrides | Done. Layers → Format layout: the scene camera's Focal X and Y now hold their place in every format, and a layer can have its own scale, offsets and visibility in one | [#334](https://github.com/geoff-maddock/gradient-forms/issues/334) |
 | Stop positions and hard edges | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
 | Finish pass: black point, highlights, dithering | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
 | Loop length from bars and BPM | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |

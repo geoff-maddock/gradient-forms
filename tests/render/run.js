@@ -130,7 +130,7 @@ const CHECKS = {
         if(rnd() < .5) mid.st.bg.mode = 2;
         if(rnd() < .4) last.repeater = cleanRepeater({mode: pick(['ring', 'grid', 'spiral']), count: 5, size: span(.2, .8), orbit: 1, step: span(-60, 60), mirror: pick([0, 1])});
         if(rnd() < .4) mid.track = last.track = cleanTrack({id: 1, dx: span(-.5, .5), dy: span(-.5, .5), zoom: span(0, .5), roll: span(-80, 80)});
-        if(rnd() < .4) list[0].camera = cleanCamera({panX: span(-.5, .5), zoom: span(0, 1), roll: span(-80, 80), focusX: span(-1, 1)});
+        if(rnd() < .4) list[0].camera = cleanCamera({panX: span(-.5, .5), zoom: span(0, 1), roll: span(-80, 80), focusX: span(-1, 1), hold: pick([undefined, '9:16', '16:9'])});
         if(rnd() < .4) mid.routes = cleanRoutes({x: {source: 'wave'}, turn: {source: 'wave', from: -90, to: 90}, opacity: {source: 'wave', from: 0, to: 1}});
         const how = rnd(); mid.matteId = 5;
         if(how < .3) Object.assign(last, {matte: 5, matteLuma: pick([0, 1]), matteInvert: pick([0, 1]), matteBlur: .02});
@@ -141,6 +141,65 @@ const CHECKS = {
       }
     }
     return {fail, note: (saved*100).toFixed(0) + '% less drawing', shot: RT.shot()};
+  },
+  // a focal point keeps its place in every format, and a layer's own layout in one format shows there only (#334)
+  async formats(what){
+    const fail = [], shapes = Object.entries(FORMATS), H = 240, size = ar => { canvas.height = H; canvas.width = Math.round(H*ar); };
+    if(what === 'focal'){
+      // what is around the point in one format, all of them being as tall: 40 pixels square, averaged in fours, as the
+      // point can fall anywhere between two pixels
+      const patch = (ar, x, y) => {
+        size(ar); const px = RT.frame(.3, 1), W = canvas.width, x0 = Math.round((x + 1)/2*W) - 20, y0 = Math.round((y + 1)/2*H) - 20, out = new Array(300).fill(0);
+        for(let r = 0; r < 40; r++) for(let c = 0; c < 40; c++) for(let i = 0; i < 3; i++) out[((r >> 2)*10 + (c >> 2))*3 + i] += px[((y0 + r)*W + x0 + c)*4 + i]/16;
+        return out;
+      };
+      const stacks = {
+        plain: [{vis: 'flower'}], points: [{vis: 'attractors'}], solid: [{vis: 'sunReliquary'}], brush: [{vis: 'gradBrush', p: {pattern: 0, rings: 1}}],
+        placed: [{vis: 'sigil'}, {vis: 'flower', blend: 6, x: .2, y: -.15, scale: .9, turn: 35, flipX: 1}, {vis: 'flower', preset: 1, blend: 2, x: -.1, scale: 1.4}],
+      };
+      // the brush has a sharp edge at these points, so half a pixel of rounding shows more: up to 9.4, and 40 or more when it doesn't follow
+      let moved = 0;
+      for(const [name, defs] of Object.entries(stacks)) for(const [hold, from] of shapes) for(const [x, y] of [[.35, .2], [-.3, -.25]]){
+        setLayers(defs.map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d, g: {grain: 0}})), 0); await RT.compile(scenesInUse());
+        LAYERS[0].camera = cleanCamera({paused: true, focusX: x, focusY: y, hold});
+        const want = patch(from, x, y);
+        for(const [to, ar] of shapes){
+          const got = patch(ar, x, y), d = RT.diff(got, want); if(d > (name === 'brush' ? 12 : 7)) fail.push(`${name}: a point at ${x}, ${y} in ${hold} is off by ${d.toFixed(1)} in ${to}`);
+          delete LAYERS[0].camera.hold; const loose = RT.diff(patch(ar, x, y), want); LAYERS[0].camera.hold = hold; moved = Math.max(moved, loose);
+        }
+      }
+      // a small layer drawn into a smaller buffer (LAYER_DETAIL) is shifted as far as one drawn in full
+      setLayers([{vis: 'gradField'}, {vis: 'flower', scale: .5, x: .3}].map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d, g: {grain: 0}})), 1); await RT.compile(scenesInUse());
+      LAYERS[0].camera = cleanCamera({paused: true, focusX: .4, focusY: .1, hold: '9:16'}); size(1.7778);
+      const pics = [false, true].map(on => { LAYER_DETAIL = on; try{ draw(.3, 1); } finally { LAYER_DETAIL = true; } if(on && !detailFBs.size) fail.push('the small layer was drawn in full'); const px = new Uint8Array(canvas.width*H*4); gl.readPixels(0, 0, canvas.width, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; });
+      const small = RT.diff(...pics); if(small > 2.5) fail.push(`a small layer differs by ${small.toFixed(1)} from one drawn in full`);
+      if(moved < 15) fail.push('the point keeps its place without being held, so this shows nothing');
+      return {fail, note: 'off by up to ' + moved.toFixed(0) + ' without it', shot: RT.shot()};
+    }
+    // each format in the preview, the proofs and an export
+    const keep = {...EXP}, real = window.encodeVideo, save = window.saveFile; let frame = null;
+    window.saveFile = async () => 'saved';
+    window.encodeVideo = async plan => { renderFrame(plan.phaseAt(0), 0, plan); frame = new Uint8Array(plan.w*plan.h*4); gl.readPixels(0, 0, plan.w, plan.h, gl.RGBA, gl.UNSIGNED_BYTE, frame); return new Blob(['x']); };
+    const all = async () => {
+      const out = {}, box = document.createElement('div'); phase = 0;
+      for(const [name, ar] of shapes){ size(ar); out['preview ' + name] = RT.frame(0); }
+      proofFrames(box).frames.forEach((f, i) => { out['proof ' + shapes[i][0]] = f.still.getContext('2d').getImageData(0, 0, f.still.width, f.still.height).data; });
+      for(const [name, ar] of shapes){ for(const l of LAYERS) l.st.aspect = ar; Object.assign(EXP, {format: 'webm', long: 160, fps: 12, speed: 1, repeats: 1, aa: 1, blur: 0, bake: false, sound: false, seq: false, timeline: false}); frame = null; resize(); openExport(); await startExport(); closeExport(); if(!frame) throw new Error('no export'); out['export ' + name] = frame; }
+      return out;
+    };
+    try{
+      setLayers([{vis: 'gradField', blend: 0}, {vis: 'flower', blend: 0, scale: .5}].map(d => layerFromDef({preset: 0, key: 0, ...d, g: {grain: 0}})), 1);
+      await RT.compile(scenesInUse());
+      const L = LAYERS[1], before = await all();
+      for(const [how, own] of [['moved', {x: .5, y: 0, scale: .5}], ['scaled', {x: 0, y: 0, scale: .9}], ['hidden', {x: 0, y: 0, scale: .5, on: false}]]){
+        L.formats = {'16:9': own}; const after = await all();
+        for(const k of Object.keys(before)){ const d = RT.maxDiff(before[k], after[k]); if(k.endsWith('16:9') ? d < 20 : d > 0) fail.push(`${how} only in 16:9: ${k} differs by ${d}`); }
+      }
+      // shown in one format only: its shader may not be compiled yet when the proofs are drawn
+      L.on = false; delete L.formats; const without = await all(); L.formats = {'16:9': {x: 0, y: 0, scale: .5, on: true}}; const shown = await all();
+      for(const k of Object.keys(shown)) if((RT.maxDiff(shown[k], without[k]) > 20) !== k.endsWith('16:9')) fail.push('shown only in 16:9: wrong in ' + k);
+    } finally { window.encodeVideo = real; window.saveFile = save; Object.assign(EXP, keep); }
+    return {fail, shot: RT.shot()};
   },
   // a small layer drawn small (LAYER_DETAIL) looks like the same layer drawn in full: averaged over blocks, so that how
   // an edge is smoothed doesn't count, but a line that got wider or a glow that got brighter does
@@ -244,6 +303,16 @@ const CHECKS = {
       S.p.draw = 0; S.p.pattern = 0; LAYERS[0].on = false; RT.size(240, 1); await RT.compile(scenesInUse());
       const paint = RT.frame(.2); S.p.size = .001; const none = RT.frame(.2); S.p.size = .06; const on = (x, y) => { const i = (Math.round((1 - y)*240)*240 + Math.round(x*240))*4; return Math.abs(paint[i] - none[i]) + Math.abs(paint[i + 1] - none[i + 1]) + Math.abs(paint[i + 2] - none[i + 2]) > 20; };
       if(![[.31, .348], [.45, .325], [.59, .302], [.626, .48], [.648, .64]].every(p => on(...p)) || [[.3, .5], [.5, .5], [.75, .4]].some(p => on(...p))) fail.push('the paint is not where the line was drawn');
+      // a focal point held from another format, and a layer placed for this format alone, move the picture: the line lands under the pointer still
+      { const keep = clone(S.drawn), L = LAYERS[1], ends = () => { const f = drawnMapper(L, 0); return [f({x: .3, y: .35}), f({x: .65, y: .65})].flat(); }, at0 = ends();
+        L.formats = {'1:1': {x: -.3, y: .2, scale: .5}}; const own = ends(); delete L.formats;
+        LAYERS[0].camera = cleanCamera({paused: true, focusX: .6, focusY: .4, hold: '9:16'});
+        const w = canvas.width, h = canvas.height, sh = focalShift(L, L, LAYERS[0].camera, w, h), held = ends(); if(!(Math.hypot(...sh) > .05)) fail.push('the focal point does not move the brush');
+        if([own, held].some(v => Math.hypot(...v.map((n, i) => n - at0[i])) < .05)) fail.push('drawing ignores the focal point or the layout of this format');
+        S.drawn = undefined; delete S.drawn; S.p.size = .06; stroke(...line); S.p.draw = 0; S.p.pattern = 0; RT.size(240, 1);
+        paint.set(RT.frame(.2)); S.p.size = .001; none.set(RT.frame(.2)); S.p.size = .06;
+        if(![[.31, .348], [.45, .325], [.59, .302], [.626, .48], [.648, .64]].every(p => on(...p))) fail.push('with a focal point held, the paint is not where the line was drawn');
+        delete LAYERS[0].camera; S.drawn = keep; }
       LAYERS[0].on = true; saveHash(); stroke([.2, .8], [.8, .8]); at('pointerdown', .5, .5); at('pointerup', .5, .5);
       if(S.drawn.length !== 2) fail.push(`${S.drawn.length} strokes, not 2`);
       const two = JSON.stringify(S.drawn), link = await decodeHash(await encodeHash(linkObject())), back = expandLook(link.L[1].st);
@@ -647,6 +716,7 @@ async function plan(page){
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('truchet', ['edges', 'loops', 'clear']);
   add('hidden', ['layers']);
+  add('formats', ['focal', 'layers']);
   add('detailBuffers', ['layers']);
   add('detail', FULL ? all.sized : QUICK_DETAIL);
   add('brush', ['erase', 'letters', 'drawn']);
