@@ -1,8 +1,6 @@
 // The stage clock is local to the performer. It never starts an audio input.
-function stageBpm(){
-  const bpm=+document.getElementById('bpm').value;
-  return bpm>=30 && bpm<=300 ? bpm : 120;
-}
+// The tempo itself is typed, tapped or followed in 14c2-tempo.js.
+function stageBpm(){ return TEMPO.bpm; }
 function stageIds(slot){
   return [...new Set(slot.look.layers.filter(l=>l.on!==false || l.matteId).map(l=>l.st.scene))];
 }
@@ -60,8 +58,10 @@ function buildStageCue(sec){
   box.className='stageCue';
   box.innerHTML=`
     <label>Switch <select id="cueTiming">${STAGE_TIMING.map((t,i)=>`<option value="${i}">${t}</option>`).join('')}</select></label>
-    <div id="cueClock"><label>BPM <input id="cueBpm" type="number" min="30" max="300" value="${stageBpm()}"></label>
-      <button id="cueSync" title="Start a four-beat bar now">Downbeat now</button></div>
+    <div id="cueClock"><label>BPM <input id="cueBpm" type="number" min="30" max="300" step="0.1" value="${TEMPO.shown}"></label>
+      <button id="cueTap" title="Tap along with the music (P)">Tap</button>
+      <button id="cueSync" title="Start a four-beat bar now (⇧P)">Downbeat now</button>
+      <span class="beatDots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="cueTempo"></span></div>
     <div id="cueMonitor" hidden>
       <canvas id="cueImage" aria-label="Private scene preview"></canvas>
       <div><strong id="cueName"></strong><div id="cueStatus"></div>
@@ -85,13 +85,8 @@ function buildStageCue(sec){
     by('cueClock').hidden=![2,3].includes(SETTINGS.stageQuant);
     stageShow();
   };
-  by('cueBpm').onchange=()=>{
-    const input=by('cueBpm');
-    if(!input.checkValidity() || !input.value){ input.value=stageBpm(); return; }
-    document.getElementById('bpm').value=input.value;
-    stageSchedule(performance.now());
-  };
-  by('cueSync').onclick=()=>{ stageOrigin=performance.now(); stageSchedule(stageOrigin); };
+  by('cueBpm').onchange=()=>typedTempo(by('cueBpm'));
+  wireTap(by('cueTap'),tempoTap); wireTap(by('cueSync'),tempoDownbeat);
   by('cueGo').onclick=()=>stageFire(stagePending,true);
   by('cueCancel').onclick=()=>{ stagePending=-1; stageShow(); };
   by('takeRecord').onclick=()=>{

@@ -175,7 +175,7 @@ function loopLocked(){
   return !!(recording || seqPlay || (tlPlay && !tlPlay.cur));
 }
 function syncLoopControls(force=false){
-  const seconds=masterLoop(), locked=loopLocked();
+  const seconds=masterLoop(), follows=tempoFollows(), locked=loopLocked() || follows;
   if(editingLoop && (locked || editingLoop!==LAYERS[0].st.g)){ editingLoop=null; force=true; }
   if(!editingLoop && (force || shownLoop!==seconds)){
     loopField.value=String(+seconds.toFixed(3));
@@ -183,7 +183,7 @@ function syncLoopControls(force=false){
   }
   if(loopField.disabled!==locked){
     loopField.disabled=studioEl('barsApply').disabled=locked;
-    loopField.title=locked ? 'Stop playback of the sequence or select a timeline clip to edit timing' : 'Main loop length in seconds';
+    loopField.title=follows ? 'The loop follows the tempo. Turn that off under Tempo to set it here' : locked ? 'Stop playback of the sequence or select a timeline clip to edit timing' : 'Main loop length in seconds';
   }
   const halfDisabled=locked || seconds/2<loopMin, doubleDisabled=locked || seconds*2>loopMax;
   if(halfLoop.disabled!==halfDisabled) halfLoop.disabled=halfDisabled;
@@ -217,10 +217,7 @@ loopField.onkeydown=e=>{
 };
 halfLoop.onclick=()=>setLoopSeconds(masterLoop()/2);
 doubleLoop.onclick=()=>setLoopSeconds(masterLoop()*2);
-studioEl('bpm').addEventListener('change',()=>{
-  if(document.getElementById('cueBpm')) document.getElementById('cueBpm').value=stageBpm();
-  stageSchedule(performance.now());
-});
+studioEl('bpm').addEventListener('change',()=>typedTempo(studioEl('bpm')));
 studioEl('barsApply').onclick=()=>{
   const bpm=+studioEl('bpm').value, bars=+studioEl('bars').value, seconds=240*bars/bpm;
   if(!(bpm>=30 && bpm<=300 && bars>0 && seconds>=loopMin && seconds<=loopMax)){

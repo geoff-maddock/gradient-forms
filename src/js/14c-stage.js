@@ -14,7 +14,7 @@ let stageLocked = false;
 let stageMode = false;     // G: the number keys and [ ] fire slots instead of presets
 let stageAt = -1;          // the slot last fired (highlighted, and where [ ] step from)
 let stagePending = -1;
-let stageOrigin=0, stageDue=0, stageReady=false;
+let stageOrigin=0, stageDue=0, stageBeat=null, stageReady=false;   // stageBeat: the beat a cue waits for
 let stageEvents=[], stageCapture=null, stageReplay=null;
 const STAGE_TIMING=['Immediate','Next loop','Next beat','Next bar (4 beats)','Manual'];
 function stageBoundary(now,origin,bpm,beats){
@@ -23,7 +23,14 @@ function stageBoundary(now,origin,bpm,beats){
 }
 function stageSchedule(now){
   const mode=SETTINGS.stageQuant;
-  stageDue=mode===2 || mode===3 ? stageBoundary(now,stageOrigin,stageBpm(),mode===3?4:1) : Infinity;
+  stageBeat=null; stageDue=Infinity;
+  if(mode!==2 && mode!==3) return;
+  stageDue=stageBoundary(now,stageOrigin,stageBpm(),mode===3?4:1);
+  stageBeat=Math.round((stageDue-stageOrigin)*stageBpm()/60000);
+}
+// the tempo or its phase moved: the waiting cue keeps its beat
+function stageRetime(){
+  if(stagePending>=0 && stageBeat!==null) stageDue=stageOrigin+stageBeat*60000/stageBpm();
 }
 
 // a stored or imported slot made safe: layers whose visualizer is gone are dropped, a slot with none left is skipped
