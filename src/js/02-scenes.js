@@ -7841,6 +7841,8 @@ function gbParams(blend){
     ['pattern','Background: plain · dots · squares',0,2,1,1,I], ['patSize','Pattern cell',.01,.2,.001,.035],
     ['dot','Dot size (share of the cell)',0,1,.01,.45], ['patMix','Pattern strength',0,1,.01,.5], ['patCol','Pattern colour (palette pos)',0,1,.005,.85],
     ['wave','Wave intensity',0,1,.01,.4], ['waveSpeed','Wave cycles / loop',0,8,1,1,I], ['waveK','Wave length',.5,20,.1,6],
+    ['erase','Eraser strokes: none · top stroke · every other · all but the first',0,3,1,0,I], ['eraseSize','Eraser size (share of the brush)',.1,2,.01,.6],
+    ['eraseRing','Eraser hollow (0 solid, 1 thin ring)',0,1,.01,0], ['eraseGap','Erase with one stamp in every',1,32,1,1,I],
     ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ];
   if(!blend) return ps;
@@ -7853,7 +7855,8 @@ function gbGroups(){
   return {brush:'Shape', path:'Layout', sway:'Animation', light:'Colour & shading', shuffle:'Animation', strokes:'Layout', stamps:'Shape', size:'Shape', taper:'Shape', len:'Layout', wander:'Layout', curl:'Layout', spread:'Layout',
     drift:'Animation', draw:'Animation', drawCycles:'Animation', stagger:'Animation', symmetry:'Layout', rings:'Colour & shading', speed:'Animation',
     travel:'Colour & shading', rim:'Colour & shading', gloss:'Colour & shading', checks:'Shape', angle:'Shape', eye:'Details', eyeCol:'Details',
-    pattern:'Details', patSize:'Details', dot:'Details', patMix:'Details', patCol:'Details', wave:'Details', waveSpeed:'Details', waveK:'Details'};
+    pattern:'Details', patSize:'Details', dot:'Details', patMix:'Details', patCol:'Details', wave:'Details', waveSpeed:'Details', waveK:'Details',
+    erase:'Eraser', eraseSize:'Eraser', eraseRing:'Eraser', eraseGap:'Eraser'};
 }
 function gbGlsl(){
   return `
@@ -7874,6 +7877,10 @@ function gbGlsl(){
 // burst (2*curl+2 spokes from the centre, each its own tube with a round tip, coloured from base to tip and
 // tapering toward the centre; each further stroke adds a shorter ring of spokes set between them). The
 // closed shapes (star, knot) end where they start, so at full length the tube's end lies over its start.
+// Eraser strokes follow their own paths like any other, but cut through the strokes below them instead of
+// painting: a solid stamp cuts a hole and a hollow one a ring, down to the ground (or, on a transparent
+// background, to the layer below). Strokes above an eraser still paint over the cut. The first stroke is
+// never an eraser, since nothing lies under it.
 // Seamless: gradient flow, path drift, draw-on cycles, waves and colour flow are whole cycles per loop;
 // draw on and wipe runs from an empty stroke back to an empty one.
 vec3 gbBurst(float s, float cu, float j){                // burst at s: the spoke's angle, how far out (0 to 1), its length
@@ -7985,11 +7992,13 @@ vec3 image(vec2 p){
   bool burst = pth > 5.5;
   float NS = floor(u_strokes + .5), S = floor(u_stamps + .5), br = floor(u_brush + .5), sqB = br < .5 || (br > 2.5 && br < 4.5) ? 1. : 0.;
   float eyeR = u_eye > .001 ? u_eye : 0.;
+  float er = floor(u_erase + .5), gap = floor(u_eraseGap + .5);
   vec3 acc = vec3(0.);
-  float a = 0.;
+  float a = 0., cut = 0.;                                  // covered so far, and the part of that an eraser took: the ground shows there
   for(int jj = 3; jj >= 0; jj--){
     float j = float(jj);
     if(j >= NS) continue;
+    bool rub = j > .5 && (er > 2.5 || (er > 1.5 ? mod(j, 2.) > .5 : er > .5 && j > NS - 1.5));
     float t0 = 0., t1 = 1.;
     if(u_draw > .5){                                       // draw on over the first half, wipe from the start over the second
       float f = fract(uPhase*floor(u_drawCycles + .5) + j*u_stagger);
@@ -7998,7 +8007,7 @@ vec3 image(vec2 p){
     gbStroke(j, sym);
     // the stamps in stretches of 8, last first: a pixel out of reach of a whole stretch skips it (its stamps would draw
     // nothing here). A burst jumps from spoke to spoke, so there only the frame of the whole burst can rule stamps out
-    float dt = 1./max(S - 1., 1.), reach = u_size*max(1., eyeR) + px*2.;
+    float dt = 1./max(S - 1., 1.), reach = u_size*(rub ? u_eraseSize : max(1., eyeR)) + px*2.;
     for(int c = 19; c >= 0; c--){
       int lo = c*8, hi = min(lo + 7, int(S) - 1);
       if(hi < lo) continue;
@@ -8008,14 +8017,22 @@ vec3 image(vec2 p){
       for(int ii = hi; near && ii >= lo; ii--){
         float i = float(ii), t = i/max(S - 1., 1.);   // divided, not times dt: the last stamp has to land on exactly 1
         if(t > t1 || t < t0) continue;
-        bool isEye = u_eye > .001 && ii == int(S) - 1;
+        if(rub && mod(i, gap) > .5) continue;
+        bool isEye = !rub && u_eye > .001 && ii == int(S) - 1;
         vec3 bu = burst ? gbBurst(t*u_len, cu, j) : vec3(0.);
         float tt = burst ? .5*bu.y : t;                      // a burst's spokes taper toward the centre only
-        float r = u_size*(1. - u_taper*pow(abs(2.*tt - 1.), 2.))*(isEye ? u_eye : 1.);
+        float r = u_size*(1. - u_taper*pow(abs(2.*tt - 1.), 2.))*(rub ? u_eraseSize : isEye ? u_eye : 1.);
         vec2 q = m - gbPath(t);
         float sq = isEye ? 0. : sqB, d = sq > .5 ? max(abs(q.x), abs(q.y)) : length(q);
         float cv = 1. - smoothstep(r - px, r + px, d);
         if(cv <= 0.) continue;
+        if(rub){
+          if(u_eraseRing > .001) cv *= smoothstep(-px, px, d - r*u_eraseRing*.95);   // hollow: the middle stays
+          float w = (1. - a)*cv;
+          cut += w; a += w;
+          if(a > .995) break;
+          continue;
+        }
         float w = (1. - a)*cv;
         vec2 tg = burst ? gbTurn*vec2(cos(bu.x), sin(bu.x)) : br < 4.5 ? vec2(1., 0.)   // the stroke's direction, for zebra, the soft tube and a burst's colour
           : normalize(gbPath(min(t + .01, 1.)) - gbPath(max(t - .01, 0.)) + 1e-5);
@@ -8034,7 +8051,7 @@ vec3 image(vec2 p){
     }
     if(a > .995) break;
   }
-  return bgDone(vec4(acc, 0.) + col*(1. - a));
+  return bgDone(vec4(acc, 0.) + col*(1. - a + cut));
 }`;
 }
 

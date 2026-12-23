@@ -120,6 +120,21 @@ const CHECKS = {
     LAYERS.forEach(l => l.opacity = 0); is('all at zero', 0);
     return {fail, shot: RT.shot()};
   },
+  // the Gradient brush's extras, against pictures worked out another way
+  async brush(what){
+    const fail = [], set = (p, clear) => { RT.vis('gradBrush'); RT.size(200, 1); Object.assign(S.p, {brush: 6, path: 4, strokes: 2, stamps: 160, size: .2, taper: 0, wander: .7, len: 1, spread: 0, sway: 0, symmetry: 0, eye: 0, pattern: 0, shuffle: 1, ...p}); S.bg.mode = clear ? 2 : 0; S.g.grain = 0; };
+    await RT.compile(['gradBrush']);
+    if(what === 'erase'){   // an eraser as wide as the stroke under it, on the same path, leaves nothing but the ground
+      set({}); const paint = RT.frame(.2), painted = RT.spread(paint);
+      set({erase: 1, eraseSize: 1.1}); const bare = RT.frame(.2);
+      set({size: .02, wander: 0, erase: 1, eraseSize: 2}); const ground = RT.frame(.2);
+      if(painted < 5) fail.push('the strokes are blank'); if(RT.maxDiff(bare, ground) > 1) fail.push('the eraser leaves something of the stroke');
+      set({erase: 1, eraseSize: .5}, true); const cut = RT.frame(.2); set({}, true); const whole = RT.frame(.2); let holes = 0, extra = 0;
+      for(let i = 3; i < cut.length; i += 4){ if(whole[i] > 250 && cut[i] < 5) holes++; if(cut[i] > whole[i] + 1) extra++; }
+      if(holes < 300 || extra) fail.push(`${holes} clear pixels cut, ${extra} added, on a transparent background`);
+    }
+    return {fail, shot: RT.shot()};
+  },
   // part of a timeline or sequence: each frame is the full export's own frame, and the playhead stays where it was
   async part(what){
     const fail = [], keep = {...EXP}, tl = TL, seq = SEQ.steps, real = window.encodeVideo, save = window.saveFile; let frames = null;
@@ -444,6 +459,7 @@ async function plan(page){
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('hidden', ['layers']);
+  add('brush', ['erase']);
   add('part', ['timeline', 'sequence']);
   add('keys', ['draw', 'panel']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
