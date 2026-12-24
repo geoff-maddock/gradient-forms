@@ -108,6 +108,8 @@ Search **Shell collection** in Browse for three scenes built around the Seashell
 
 **Guardian** is a glossy face that fills the frame. Pick one to four eyes, a mouth (beak, trunk, tusks, grin or breathing mask) and a crown, then change the **Face number** for new proportions. **Soft to armoured** goes from moulded vinyl to cut plates, **Mood** tilts the brow and lids, and **Lacquer** sets the shine. Search **Guardians** for seven scenes built round it.
 
+To cut a figure out of its background, open **Background**, just under **Presets**, and choose **Transparent**. It stays on while you try other presets of the same visualizer; **Reset to preset** brings the background back.
+
 Guardian can also transform; the controls are under **Transform**:
 
 - **Times round the faces / loop** turns the face into others and back to the start each loop. **Faces in the chain** sets how many. Face B has its own eyes, mouth, crown and number; a third and fourth are worked out from B's number. **Time held on each face** sets how quick each change is.
