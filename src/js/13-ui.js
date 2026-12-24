@@ -286,7 +286,7 @@ function buildPanel(){
   rp.appendChild(keepRow);
   rp.insertAdjacentHTML('beforeend', `<div class="btns">${layered() ? '<button id="rndAll" title="Randomise every unlocked layer (Shift+R); lock a layer with 🔓 in the Layers tab">Randomise all layers</button>' : ''}<button id="rndPal">Random palette</button></div>`);
   if(layered()) head.querySelector('#rndAll').onclick = ()=>randomiseAll();
-  head.querySelector('#rndPal').onclick = ()=>{ randomPalette(); buildPanel(); saveHash(); };
+  head.querySelector('#rndPal').onclick = ()=>{ cancelMorph(); randomPalette(); buildPanel(); saveHash(); };
   head.querySelector('#rndMore').onclick = ()=>setHeadPop(headPop === 'rnd' ? null : 'rnd');
   head.querySelector('#more').onclick = ()=>setHeadPop(headPop === 'more' ? null : 'more');
   // menu items: Reset and Collapse close the menu; the copies stay open long enough to show "Copied"
@@ -341,7 +341,7 @@ function buildPanel(){
   const s2 = section('Colour', true);
   s2.innerHTML = `<canvas id="palStrip"></canvas>
     <div class="seg"><button data-m="1">Gradient stops</button><button data-m="0">Cosine (IQ)</button></div><div id="palBody"></div>`;
-  s2.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', +b.dataset.m===S.pal.mode); b.onclick=()=>{ S.pal.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
+  s2.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', +b.dataset.m===S.pal.mode); b.onclick=()=>{ cancelMorph(); S.pal.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
   const linkedL = layered() && ACTIVE > 0 && linkSpec(LAYERS[ACTIVE]) ? LAYERS[ACTIVE] : null;
   if(linkedL){
     const n = document.createElement('div'); n.className = 'hint linkNote';
@@ -356,26 +356,26 @@ function buildPanel(){
     sp.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on', +b.dataset.s === (S.pal.space === 1 ? 1 : 0)); b.onclick = ()=>{ cancelMorph(); S.pal.space = +b.dataset.s; buildPanel(); saveHashSoon(); }; });
     body.appendChild(sp);
     const wrap = document.createElement('div'); wrap.className='stops';
-    S.pal.stops.forEach((h,i)=>{ const inp=document.createElement('input'); inp.type='color'; inp.value=h; inp.oninput=()=>{ S.pal.stops[i]=inp.value; drawStrip(); saveHashSoon(); }; wrap.appendChild(inp); });
+    S.pal.stops.forEach((h,i)=>{ const inp=document.createElement('input'); inp.type='color'; inp.value=h; inp.oninput=()=>{ cancelMorph(); S.pal.stops[i]=inp.value; drawStrip(); saveHashSoon(); }; wrap.appendChild(inp); });
     body.appendChild(wrap);
     stopEditor(body);
     const bt = document.createElement('div'); bt.className='btns';
     bt.innerHTML = `<button id="addS">+ stop</button><button id="remS">− stop</button><button id="revS">Reverse</button><button id="rotS">Rotate</button>`;
-    bt.querySelector('#addS').onclick=()=>{ if(S.pal.stops.length<8){ delete S.pal.positions; S.pal.stops.push(rgb2hex(palJS(Math.random()))); buildPanel(); saveHashSoon(); } };
-    bt.querySelector('#remS').onclick=()=>{ if(S.pal.stops.length>2){ delete S.pal.positions; S.pal.stops.pop(); buildPanel(); saveHashSoon(); } };
-    bt.querySelector('#revS').onclick=()=>{ S.pal.stops.reverse(); buildPanel(); saveHashSoon(); };
-    bt.querySelector('#rotS').onclick=()=>{ S.pal.stops.push(S.pal.stops.shift()); buildPanel(); saveHashSoon(); };
+    bt.querySelector('#addS').onclick=()=>{ if(S.pal.stops.length<8){ cancelMorph(); delete S.pal.positions; S.pal.stops.push(rgb2hex(palJS(Math.random()))); buildPanel(); saveHashSoon(); } };
+    bt.querySelector('#remS').onclick=()=>{ if(S.pal.stops.length>2){ cancelMorph(); delete S.pal.positions; S.pal.stops.pop(); buildPanel(); saveHashSoon(); } };
+    bt.querySelector('#revS').onclick=()=>{ cancelMorph(); S.pal.stops.reverse(); buildPanel(); saveHashSoon(); };
+    bt.querySelector('#rotS').onclick=()=>{ cancelMorph(); S.pal.stops.push(S.pal.stops.shift()); buildPanel(); saveHashSoon(); };
     body.appendChild(bt);
     const h = document.createElement('div'); h.className='hint'; h.textContent='The gradient is cyclic: the last stop blends back into the first.'; body.appendChild(h);
   } else {
     const sel = document.createElement('select'); sel.innerHTML = '<option value="">Cosine preset…</option>' + Object.keys(COSINE_PRESETS).map(k=>`<option>${k}</option>`).join('');
-    sel.onchange = ()=>{ const v = COSINE_PRESETS[sel.value]; if(v){ [S.pal.a,S.pal.b,S.pal.c,S.pal.d] = clone(v); buildPanel(); saveHashSoon(); } };
+    sel.onchange = ()=>{ const v = COSINE_PRESETS[sel.value]; if(v){ cancelMorph(); [S.pal.a,S.pal.b,S.pal.c,S.pal.d] = clone(v); buildPanel(); saveHashSoon(); } };
     body.appendChild(sel);
     const hint = document.createElement('div'); hint.className='hint'; hint.textContent='colour(t) = a + b·cos(2π(c·t + d)), per RGB channel.'; body.appendChild(hint);
     for(const key of ['a','b','c','d']){
       const r = document.createElement('div'); r.className='tri';
       r.innerHTML = `<span>${key}</span>` + [0,1,2].map(i=>`<input type="range" min="${key==='c'?0:key==='d'?0:-0.5}" max="${key==='c'?3:key==='d'?1:1.5}" step="0.01" value="${S.pal[key][i]}" title="${'rgb'[i]}">`).join('');
-      r.querySelectorAll('input').forEach((inp,i)=>inp.oninput=()=>{ S.pal[key][i]=+inp.value; drawStrip(); saveHashSoon(); });
+      r.querySelectorAll('input').forEach((inp,i)=>inp.oninput=()=>{ cancelMorph(); S.pal[key][i]=+inp.value; drawStrip(); saveHashSoon(); });
       body.appendChild(r);
     }
   }
@@ -398,7 +398,7 @@ function buildPanel(){
     s4.innerHTML = paperOnly
       ? `<div class="seg"><button data-m="0">Paper colour</button><button data-m="2">Transparent</button></div>`
       : `<div class="seg"><button data-m="0">Fixed</button><button data-m="1">From palette</button><button data-m="2">Transparent</button></div>`;
-    s4.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', on(+b.dataset.m)); b.onclick=()=>{ S.bg.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
+    s4.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', on(+b.dataset.m)); b.onclick=()=>{ cancelMorph(); S.bg.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
     if(paperOnly && S.bg.mode!==2){
       const h = document.createElement('div'); h.className='hint';
       h.innerHTML = 'The paper is <b>Paper colour (palette pos)</b> under Form &amp; motion. <b>Transparent</b> drops it, keeping the ink, shadows and line work with soft edges.';
@@ -406,7 +406,7 @@ function buildPanel(){
     } else if(S.bg.mode===0){
       const w = document.createElement('div'); w.className='stops';
       w.innerHTML = `<label class="hint" style="margin-right:6px">top</label><input type="color" value="${S.bg.c0}"><label class="hint" style="margin:0 6px">bottom</label><input type="color" value="${S.bg.c1}">`;
-      const [a,b] = w.querySelectorAll('input'); a.oninput=()=>{S.bg.c0=a.value; saveHashSoon();}; b.oninput=()=>{S.bg.c1=b.value; saveHashSoon();};
+      const [a,b] = w.querySelectorAll('input'); a.oninput=()=>{cancelMorph(); S.bg.c0=a.value; saveHashSoon();}; b.oninput=()=>{cancelMorph(); S.bg.c1=b.value; saveHashSoon();};
       s4.appendChild(w);
     } else if(S.bg.mode===2){
       const h = document.createElement('div'); h.className='hint';

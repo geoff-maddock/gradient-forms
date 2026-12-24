@@ -219,9 +219,16 @@ function tlMove(c, start, track){
   c.track = tlClamp(track|0, 0, TL_TRACKS - 1);
   tlSort();
 }
-// trim one edge to time t; trimming the start keeps the picture where it was (the clip's loop carries on underneath)
-function tlTrim(c, edge, t){
-  if(edge === 'l'){ const s = tlTime(tlClamp(+t || 0, 0, c.end - TL_MIN)); c.off = tlTime(Math.max(0, c.off + s - c.start)); c.start = s; tlSort(); }
+// trim one edge to time t; trimming the start keeps the picture where it was (the clip's loop carries on underneath).
+// from: the clip as the drag began, so moving out and back in one drag changes nothing
+function tlTrim(c, edge, t, from = c){
+  if(edge === 'l'){
+    const s = tlTime(tlClamp(+t || 0, 0, c.end - TL_MIN)), L = stepLoopSec(c);
+    let off = from.off + s - from.start, add = 0;
+    if(off < 0){ add = tlTime(Math.ceil(-off/L - 1e-9)*L); off += add; }   // pulled out past where its look began: whole loops go in front, and the keys move along
+    if(add || from !== c) c.keys = (from.keys || []).map(k => ({...k, t: tlTime(k.t + add)}));
+    c.off = tlTime(Math.max(0, off)); c.start = s; tlSort();
+  }
   else c.end = tlTime(tlClamp(+t || 0, c.start + TL_MIN, TL_LONGEST));
 }
 function tlDel(i){
@@ -495,8 +502,10 @@ function tlStop(keep){
 function tlTick(dt){
   const len = tlLength();
   if(!(len > 0)){ tlStop(); return; }
+  const was = tlPlay.cur, prev = phase;
   tlHead = (tlHead + dt) % len;
   tlShow(tlHead); tlPlayhead();
+  if(tlPlay.cur !== was || phase < prev) stageOnLoop();   // the clip's loop came round, or another clip took over: a waiting stage slot goes
 }
 function tlStatus(){
   if(!tlPlay) return '';
@@ -711,7 +720,7 @@ function tlPointerDown(e){
   const c = TL.clips[+blk.dataset.i], mode = e.target.matches('.tlH, .tlFd') ? (e.target.classList.contains('tlFd') ? 'f' : '') + (e.target.classList.contains('l') ? 'l' : 'r') : 'move';
   tlSel = c;
   cv.querySelectorAll('.tlBlk.sel').forEach(b => b.classList.remove('sel')); blk.classList.add('sel');
-  const o = {start: c.start, end: c.end, track: c.track}, x0 = e.clientX, y0 = e.clientY;
+  const o = {start: c.start, end: c.end, track: c.track, off: c.off, keys: clone(c.keys || [])}, x0 = e.clientX, y0 = e.clientY;
   let moved = false;
   cv.onpointermove = ev=>{
     if(!moved && Math.abs(ev.clientX - x0) < 4 && Math.abs(ev.clientY - y0) < 4) return;
@@ -732,7 +741,7 @@ function tlPointerDown(e){
       tlMove(c, s, o.track - Math.round((ev.clientY - y0)/TL_LANE_H));
     } else if(mode === 'l'){
       const t = o.start + dt;
-      tlTrim(c, 'l', snap ? tlSnap(t, tg, tol) : t);
+      tlTrim(c, 'l', snap ? tlSnap(t, tg, tol) : t, o);
     } else {
       const t = o.end + dt;
       tlTrim(c, 'r', snap ? tlSnap(t, tg.concat(tlLoopMarks(c, t - 2*tol, t + 2*tol)), tol) : t);   // the end also snaps to where its loop comes round

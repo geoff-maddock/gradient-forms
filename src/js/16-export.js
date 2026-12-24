@@ -382,7 +382,7 @@ async function encodePngSequence(plan){
   await warmFeedback(plan);
   for(let i = 0; i < total; i++){
     if(exportJob.cancel) return null;
-    renderFrame(plan.phaseAt(i), i/plan.fps, plan);
+    renderFrame(plan.phaseAt(i), (plan.first + i)/plan.fps, plan);
     const png = await canvasPng();   // the canvas holds premultiplied colour; toBlob writes straight alpha, as PNG needs
     zip.add(`${base}_${String(i + 1).padStart(digits, '0')}.png`, new Uint8Array(await png.arrayBuffer()), png);
     setProgress((i + 1)/total, `Rendering frame ${i + 1} of ${total}${timeLeft(t0, i + 1, total)}`);
@@ -409,14 +409,15 @@ async function recordRealtime(plan){
     mr.onerror = e=>{ release(); reject(e.error); };
     mr.onstop = ()=>{ release(); resolve(exportJob && exportJob.cancel ? null : new Blob(chunks, {type:'video/webm'})); };
     try{ mr.start(); }catch(e){ release(); reject(e); return; }
-    let i = 0;
+    let i = 0, due = performance.now();   // each frame's time by the clock, so drawing it doesn't add to the length
     const step = ()=>{
       if(mr.state === 'inactive') return;
       try{
       if(i >= total || !exportJob || exportJob.cancel){ mr.stop(); return; }
       renderFrame(plan.phaseAt(i), (plan.first + i)/fps, plan); track.requestFrame && track.requestFrame();
       setProgress(i/total, `Recording frame ${i+1} of ${total} (real time)`);
-      i++; setTimeout(step, 1000/fps);
+      i++; due = Math.max(due + 1000/fps, performance.now());   // a slow frame delays the rest, never bunches them up
+      setTimeout(step, due - performance.now());
       }catch(e){ release(); reject(e); }
     };
     step();
