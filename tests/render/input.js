@@ -44,7 +44,7 @@ const CHECKS = {
   // can draw so few frames that they all miss the beeps, so stop drawing and read it on a timer
   async microphone({page}){
     await page.addScriptTag({path: path.join(__dirname, 'page.js')});
-    const top = await page.evaluate(async () => { RT.hold(); await audioStart(); let top = 0; for(const end = performance.now() + 10000; top <= .05 && performance.now() < end;){ await new Promise(r => setTimeout(r, 20)); audioStep(performance.now()); top = Math.max(top, AUDIO.level); } return top; });
+    const top = await page.evaluate(async () => { RT.hold(); await audioStart(); let top = 0; for(const end = performance.now() + 40000; top <= .05 && performance.now() < end;){ await new Promise(r => setTimeout(r, 20)); audioStep(performance.now()); top = Math.max(top, AUDIO.level); } return top; });
     assert(top > .05, 'no level from the microphone'); assert(await page.evaluate(() => { const t = AUDIO.stream.getTracks(); audioStop(); return t.every(x => x.readyState === 'ended'); }), 'the microphone stayed on after Stop');
   },
   async audioFile({page}){
@@ -71,7 +71,8 @@ const CHECKS = {
     assert(!r.length, r.join('; '));
   },
   // tap tempo from the keyboard and a pad, then a MIDI clock with jitter: lock on, unplug mid-set, come back.
-  // The panel changes once per drawn frame, so on slow machines wait for what should show, not for a fixed time
+  // The panel changes once per drawn frame, so on slow machines wait for what should show, not for a fixed time.
+  // One frame has taken over 5 s on GitHub while the software renderer prepares a shader, hence the long limits
   async tempo({page}){
     const r = await page.evaluate(async () => {
       const out = [], wait = ms => new Promise(r => setTimeout(r, ms)), until = async ok => { for(const end = performance.now() + 20000; !ok() && performance.now() < end;) await wait(20); return ok(); }, inputs = new Map(), pad = {id: 'p', name: 'Test pad'}, mixer = {id: 'm', name: 'Test mixer'};
@@ -87,7 +88,7 @@ const CHECKS = {
       await connectMidi(); buildPanel(); midiLearn = {target: {t: 'click', sel: '#tapTempo'}, once: true}; send(pad, [0x90, 40, 90]);
       let heard = 0; for(let i = 0; i < 4; i++){ const was = TEMPO.taps.at(-1); send(pad, [0x90, 40, 90]); send(pad, [0x80, 40, 0]); if(TEMPO.taps.at(-1) !== was) heard++; await wait(200); } if(heard !== 4) out.push('a learnt pad tapped ' + heard + ' times of 4');
       const pick = document.getElementById('clockIn'); pick.value = '1'; pick.onchange(); if(SETTINGS.clockIn?.name !== 'Test mixer') out.push('the clock input was not chosen');
-      const per = 60000/128/24, run = async ok => { const end = performance.now() + 20000; while(!ok() && performance.now() < end){ for(; n0 + k*per <= performance.now(); k++) send(mixer, [0xf8], n0 + k*per + (k*7919 % 13 - 6)/3); await wait(8); } return ok(); }; let n0 = performance.now(), k = 0;
+      const per = 60000/128/24, run = async ok => { const end = performance.now() + 60000; while(!ok() && performance.now() < end){ for(; n0 + k*per <= performance.now(); k++) send(mixer, [0xf8], n0 + k*per + (k*7919 % 13 - 6)/3); await wait(8); } return ok(); }; let n0 = performance.now(), k = 0;
       send(mixer, [0xfa], n0);
       if(!await run(() => k > 96 && TEMPO.source === 'midi' && Math.abs(TEMPO.bpm - 128) < .8 && /from MIDI clock/.test(text()) && document.getElementById('bpm').disabled)) out.push('no lock on the clock: ' + text());
       // a bar cue goes on the bar
