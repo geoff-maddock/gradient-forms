@@ -448,6 +448,43 @@ section('paper transparency');
   ok(/paperOnly/.test(fnSource('buildPanel')) && /Paper colour/.test(script), 'the Background section offers Paper colour or Transparent for them');
 }
 
+/* 15d. a background made transparent stays so from preset to preset */
+section('transparent across presets');
+{
+  const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
+  vm.createContext(c);
+  vm.runInContext(script.slice(0, cut) + '\n' + morphKind + ['keepTransparent', 'applyState', 'selectVisualizer', 'loadBank'].map(fnSource).join('\n') +
+    `\n;let morph = null, recording = null; LAYERS = []; const hasBg = id => SCENES[id].kind === '3d' || !!SCENES[id].bg;
+    function startMorph(to){ morph = {to}; S.bank = to.bank; } function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){}
+    globalThis.K = {BANKS, SETTINGS, USER, loadBank, selectVisualizer, morphTo: () => morph && morph.to, endMorph(){ S = morph.to; morph = null; }, get S(){ return S; },
+      open(id, i){ S = null; LAYERS = []; ACTIVE = 0; morph = null; applyState(stateFromEntry(BANKS[id][i], i)); }};`, c);
+  const K = c.K, own = (id, i) => K.BANKS[id][i].bg?.mode || 0;
+  K.open('guardian', 0); K.loadBank(1);
+  ok(K.S.bank === 1 && K.S.bg.mode === own('guardian', 1) && own('guardian', 1) !== 2, 'a preset brings its own background');
+  K.S.bg.mode = 2; K.loadBank(2); K.loadBank(3);
+  ok(K.S.bank === 3 && K.S.bg.mode === 2, 'made transparent, it stays so through other presets');
+  K.selectVisualizer('guardian', 4); ok(K.S.bank === 4 && K.S.bg.mode === 2, 'and through a favourite or a search match');
+  const c0 = K.S.bg.c0; K.S.bg.mode = 0; ok(c0 === K.BANKS.guardian[4].bg.c0, 'Fixed then shows this preset\'s own colours');
+  K.loadBank(5); ok(K.S.bg.mode === own('guardian', 5), 'choosing a background again ends it');
+  K.S.bg.mode = 2; K.loadBank(5, {instant: true}); ok(K.S.bg.mode === own('guardian', 5), 'Reset to preset brings the background back');
+  K.S.bg.mode = 2; K.selectVisualizer('flower', 0); ok(K.S.bg.mode === own('flower', 0), 'another visualizer starts with its own');
+  // a bank with both kinds: only your own choice carries over, not a preset's
+  const clear = K.BANKS.lines.findIndex(p => p.bg.mode === 2), solid = K.BANKS.lines.map((p, i) => i).filter(i => own('lines', i) !== 2);
+  K.open('lines', clear); K.loadBank(solid[0]); ok(K.S.bg.mode === 0, 'a preset that is transparent itself does not strip the next one');
+  K.S.bg.mode = 2; K.loadBank(clear); K.loadBank(solid[1]); ok(K.S.bg.mode === 2, 'your choice survives passing through one');
+  // morphing: the target keeps it, and stopping half way does not mistake a preset's for yours
+  K.SETTINGS.morph = true;
+  K.open('guardian', 0); K.S.bg.mode = 2; K.loadBank(1); ok(K.morphTo().bg.mode === 2, 'a morph ends transparent'); K.endMorph(); K.loadBank(2); ok(K.morphTo().bg.mode === 2, 'and so does the next');
+  K.open('lines', clear); K.loadBank(solid[0]); K.loadBank(solid[1]); ok(K.morphTo().bg.mode === 0, 'leaving a transparent preset half way through a morph is not a choice');
+  K.SETTINGS.morph = false;
+  // deleting a preset selects its neighbour as saved
+  ok(/loadBank\(Math\.max\(0, cur - 1\), \{instant:true, asSaved:true\}\)/.test(fnSource('buildBankSection')), 'deleting a preset shows its neighbour as saved');
+  K.open('guardian', 0); K.S.bg.mode = 2; K.loadBank(1, {instant: true, asSaved: true}); ok(K.S.bg.mode === 0, 'asSaved leaves the preset alone');
+  ok(/const \{stay, \.\.\.bg\} = clone\(S\.bg\)/.test(fnSource('buildBankSection')), 'a saved preset does not carry the choice to others');
+  const bp = fnSource('buildPanel'), at = t => bp.indexOf(t);
+  ok(at('buildBankSection()') < at('bgSection();') && at('bgSection();') < at('buildMotionSection()') && bp.split('bgSection();').length === 2, 'Background sits just under Presets, once');
+}
+
 /* 16. Randomise with locks */
 section('randomise');
 {

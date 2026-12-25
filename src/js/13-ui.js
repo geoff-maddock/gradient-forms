@@ -312,6 +312,7 @@ function buildPanel(){
   buildSequenceSection();
   buildStageSection();
   buildBankSection();
+  if(sc.kind !== 'fx' && hasBg(S.scene)) bgSection();   // near the top: below the form's sliders it was hard to find
   buildMotionSection();
   if(textShown(S)) buildTextSection();
   if(sc.drawn) buildDrawnSection(); else syncDrawPad();
@@ -385,11 +386,9 @@ function buildPanel(){
   if(sc.kind==='3d'){
     const s3 = section('Shading & camera', false);
     for(const d of GLOBAL.filter(d=>(sc.custom ? ['zoom','elev','azim','orbit'] : ['light','ao','spec','glow','zoom','elev','azim','orbit']).includes(d[0]))) s3.appendChild(sliderRow(d, S.g, saveHashSoon));
-    bgSection();
   } else {
     const s3 = section('View', false);
     s3.appendChild(sliderRow(GLOBAL.find(d=>d[0]==='zoom'), S.g, saveHashSoon));
-    if(sc.bg) bgSection();
   }
   function bgSection(){
     const s4 = section('Background', textShown(S) || S.bg.mode===2);
@@ -410,7 +409,7 @@ function buildPanel(){
       s4.appendChild(w);
     } else if(S.bg.mode===2){
       const h = document.createElement('div'); h.className='hint';
-      h.innerHTML = 'No background: only the visualizer itself is drawn, with soft edges on glows. <b>PNG</b> saves with transparency, and in <b>Layers</b> this layer blends by its own shape, so no key is needed. Video and GIF exports put it over black.';
+      h.innerHTML = 'No background: only the visualizer itself is drawn, with soft edges on glows. <b>PNG</b> saves with transparency, and in <b>Layers</b> this layer blends by its own shape, so no key is needed. Video and GIF exports put it over black. It stays on when you pick another preset of this visualizer; <b>Reset to preset</b> brings the background back.';
       s4.appendChild(h);
     } else {
       s4.appendChild(sliderRow(['shift','Palette offset',0,1,.005], S.bg, saveHashSoon));
@@ -602,7 +601,10 @@ function buildBankSection(){
   sec.querySelector('#pFav').onclick = ()=>{ const e = L[cur]; if(!e) return; toggleFav(favList(), S.scene, e.name); saveSettings(); buildPresetList(); buildPanel(); };
   sec.querySelector('#toTrans').onclick = ()=>{ setTab('live'); const t = panel.querySelector('details[data-title="Transitions"]'); if(t){ t.open = true; t.scrollIntoView({block: 'start'}); } };
   const msg = t=>{ sec.querySelector('#pMsg').textContent = t; };
-  const snapshot = name=>({name, p:clone(S.p), g:clone(S.g), pal:clone(S.pal), bg:clone(S.bg), txt:S.text ? clone(S.text) : undefined, drawn:S.drawn ? clone(S.drawn) : undefined});
+  const snapshot = name=>{
+    const {stay, ...bg} = clone(S.bg);   // whether Transparent carries over is about this session, not the preset
+    return {name, p:clone(S.p), g:clone(S.g), pal:clone(S.pal), bg, txt:S.text ? clone(S.text) : undefined, drawn:S.drawn ? clone(S.drawn) : undefined};
+  };
   sec.querySelector('#pSave').onclick = ()=>{
     cancelMorph();
     const inp = sec.querySelector('#pName');
@@ -624,7 +626,7 @@ function buildBankSection(){
     const e = L[cur]; if(!e || !e.user) return;
     confirmDelete(sec.querySelector('#pDel'), ()=>{
       USER[S.scene].splice(cur - BANKS[S.scene].length, 1); saveUser();
-      loadBank(Math.max(0, cur - 1), {instant:true});   // show the preset that is now selected, not the deleted one's look
+      loadBank(Math.max(0, cur - 1), {instant:true, asSaved:true});   // show the preset that is now selected, not the deleted one's look
     });
   };
 }
@@ -851,17 +853,28 @@ function applyState(next){
   if(LAYERS[ACTIVE]) LAYERS[ACTIVE].st = S; else { LAYERS = [newLayer(S, BOTTOM)]; ACTIVE = 0; }
   buildPresetList(); buildPanel(); resize(); saveHash();
 }
+// Another preset of the same visualizer keeps a background you made transparent. One that was transparent in the
+// preset itself is not your choice and stays behind; bg.stay remembers yours while passing through such a preset.
+// Loading the same preset again (Reset to preset) brings its own background back.
+function keepTransparent(next){
+  if(!S || S.scene !== next.scene || (S.bank|0) === next.bank || !hasBg(S.scene)) return next;
+  const now = morph ? morph.to.bg : S.bg, own = currentEntry().bg;
+  if(now.mode === 2 && (now.stay || !own || own.mode !== 2)) Object.assign(next.bg, {mode: 2, stay: 1});
+  return next;
+}
 function selectVisualizer(sc, idx){
+  const next = keepTransparent(stateFromEntry(bankList(sc)[idx||0], idx||0));
   cancelMorph();
   // with Morph on, a different visualizer crossfades in (Between visualizers) instead of cutting
   const from = SETTINGS.morph && SETTINGS.xfKind !== 'cut' && sc !== S.scene && !recording ? xfSnapshot() : null;
-  applyState(stateFromEntry(bankList(sc)[idx||0], idx||0));
+  applyState(next);
   if(from) startXfade(from, SETTINGS.xfKind, SETTINGS.morphDur*1000);
 }
 function loadBank(idx, opts){
   const L = bankList(S.scene);
   if(idx < 0 || idx >= L.length) return;
   const target = stateFromEntry(L[idx], idx);
+  if(!(opts && opts.asSaved)) keepTransparent(target);
   const instant = opts && opts.instant;
   if(SETTINGS.morph && !instant && target.scene === S.scene) startMorph(target);
   else { cancelMorph(); applyState(target); }
