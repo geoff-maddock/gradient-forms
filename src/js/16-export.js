@@ -290,6 +290,15 @@ async function warmFeedback(plan){
     renderFrame(plan.phaseAt(plan.perLoop - k), -k/plan.fps, plan);
   }
 }
+// webm-muxer gives a file the length at which its last frame starts, so a looping player cuts that frame off.
+// Write the real length over it: the Duration element (0x4489, an 8-byte float) sits in the header.
+function setWebmLength(buffer, ms){
+  const b = new Uint8Array(buffer), end = Math.min(b.length - 11, 4096);
+  for(let i = 0; i < end; i++) if(b[i] === 0x44 && b[i + 1] === 0x89 && b[i + 2] === 0x88){
+    const v = new DataView(buffer, i + 3, 8); v.setFloat64(0, Math.max(ms, v.getFloat64(0))); return true;
+  }
+  return false;
+}
 async function encodeVideo(plan, fmt){
   setProgress(0, 'Loading muxer…');
   const lib = await loadMuxer(fmt);
@@ -331,6 +340,7 @@ async function encodeVideo(plan, fmt){
     if(exportJob.cancel) return null;
   }finally{ if(enc.state !== 'closed') enc.close(); sound?.close(); }
   muxer.finalize();
+  if(fmt==='webm') setWebmLength(target.buffer, total/fps*1000);
   return new Blob([target.buffer], {type: fmt==='mp4' ? 'video/mp4' : 'video/webm'});
 }
 

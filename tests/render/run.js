@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(__dirname, 'out')
 const PAGE = pathToFileURL(path.resolve(typeof arg('page') === 'string' ? arg('page') : path.join(ROOT, 'dist/index.html'))).href;
 const FULL = !!arg('full'), ONLY = typeof arg('only') === 'string' ? arg('only').toLowerCase() : '';
 const JOBS = Math.max(1, +arg('jobs') || Math.min(4, Math.ceil(os.cpus().length/2)));
-const TIMEOUT = 8*60e3;   // one check, on a slow CPU renderer
+const TIMEOUT = (FULL ? 20 : 8)*60e3;   // one check, on a slow CPU renderer. GitHub's machines differ threefold, and the full set has the heavy scenes
 let chromium;
 try{ ({chromium} = require('playwright-core')); }
 catch(e){ console.error('The render tests need Playwright. Run:\n  npm install --prefix tests/render\n  npx --prefix tests/render playwright-core install chromium'); process.exit(2); }
@@ -505,8 +505,12 @@ const CHECKS = {
         for(let i = 0; i < d.tracks.selectedTrack.frameCount; i++){ const {image} = await d.decode({frameIndex: i}); out.push(pixels(image, image.displayWidth, image.displayHeight)); image.close(); }
         d.close();
       } else {
-        const el = await video(blob); if(Math.abs(el.duration - n/fps) > 1/fps + .01) fail.push(`${el.duration} s long, not ${n/fps}`);   // the muxer leaves the last frame's own length out
-        for(let i = 0; i < n; i++){ await new Promise(r => { el.onseeked = r; el.currentTime = (i + .5)/fps; }); out.push(pixels(el, el.videoWidth, el.videoHeight)); }
+        const el = await video(blob); if(Math.abs(el.duration - n/fps) > .002) fail.push(`${el.duration} s long, not ${n/fps}`);
+        // `seeked` can come before the picture changes, so wait for the frame itself
+        for(let i = 0; i < n; i++){
+          const shown = new Promise(r => { const see = (_, m) => Math.abs(m.mediaTime - i/fps) < .5/fps ? r() : el.requestVideoFrameCallback(see); el.requestVideoFrameCallback(see); setTimeout(r, 5000); });
+          await new Promise(r => { el.onseeked = r; el.currentTime = (i + .5)/fps; }); await shown; out.push(pixels(el, el.videoWidth, el.videoHeight));
+        }
         URL.revokeObjectURL(el.src);
       }
       return out;
