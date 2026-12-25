@@ -78,6 +78,7 @@ const CHECKS = {
       const fake = {inputs, onstatechange: null}; inputs.set('p', pad); inputs.set('m', mixer);
       Object.defineProperty(navigator, 'requestMIDIAccess', {configurable: true, value: async () => fake}); SETTINGS.midi = [];
       setLayers([layerFromDef({vis: 'truchet', preset: 0, blend: 0, key: 0})], 0); S.g.loop = 12; resize = () => {}; canvas.width = canvas.height = 64; setPlaying(true); document.querySelector('.ptabs [data-tab=live]').click();
+      await waitForPrograms(['truchet']);   // a cue waits for its shader, which can take a slow machine longer than the checks below allow
       const send = (inp, d, timeStamp) => inp.onmidimessage?.({data: d, timeStamp}), key = (k, t, shiftKey) => { const e = new KeyboardEvent('keydown', {key: k, shiftKey}); Object.defineProperty(e, 'timeStamp', {value: t}); window.dispatchEvent(e); };
       let t = performance.now() - 4000; for(let i = 0; i < 8; i++) key('p', t + i*500);
       const text = () => document.getElementById('tempoStatus').textContent;

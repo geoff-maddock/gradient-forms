@@ -478,6 +478,69 @@ const CHECKS = {
     } finally { recording = exportJob = null; }
     return {fail, shot: RT.shot()};
   },
+  // the files a timeline export saves: part of a timeline, with motion from an audio file, a transition and trails, holds
+  // the same pictures as that stretch of the whole timeline. (`part` checks the frames before they are encoded.)
+  async timelineFile(fmt){
+    const fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, realSave = saveFile, realEncode = encodeVideo, realFrame = renderFrame;
+    let got = null; window.saveFile = async (name, blob) => { got = {name, blob}; return 'saved'; };
+    const look = (...defs) => { setLayers(defs.map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d})), 0); LAYERS[0].routes = cleanRoutes({scale: {source: 'aBass', from: 1, to: 2.5}}); return lookOfNow(); };
+    const run = async o => { Object.assign(EXP, o); got = null; await startExport(); if(!got) throw new Error('nothing was saved: ' + expEl.querySelector('#eStatus').textContent); return got.blob; };
+    const pixels = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(src, 0, 0); return x.getImageData(0, 0, w, h).data; };
+    const video = async blob => {
+      const el = document.createElement('video'); el.muted = true; el.preload = 'auto'; el.src = URL.createObjectURL(blob);
+      await new Promise((r, j) => { el.onloadeddata = r; el.onerror = () => j(new Error('the file does not play')); });
+      return el;
+    };
+    // every picture in a saved file
+    const read = async (blob, fps, n) => {
+      const out = [];
+      if(fmt === 'png'){
+        const b = new Uint8Array(await blob.arrayBuffer()), v = new DataView(b.buffer);
+        for(let at = 0; v.getUint32(at, true) === 0x04034b50;){   // stored, not compressed: each file follows its header
+          const size = v.getUint32(at + 18, true), from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+          const img = await createImageBitmap(new Blob([b.subarray(from, from + size)], {type: 'image/png'})); out.push(pixels(img, img.width, img.height)); img.close(); at = from + size;
+        }
+      } else if(fmt === 'gif'){
+        const d = new ImageDecoder({data: await blob.arrayBuffer(), type: 'image/gif'}); await d.tracks.ready; await d.completed;
+        for(let i = 0; i < d.tracks.selectedTrack.frameCount; i++){ const {image} = await d.decode({frameIndex: i}); out.push(pixels(image, image.displayWidth, image.displayHeight)); image.close(); }
+        d.close();
+      } else {
+        const el = await video(blob); if(Math.abs(el.duration - n/fps) > 1/fps + .01) fail.push(`${el.duration} s long, not ${n/fps}`);   // the muxer leaves the last frame's own length out
+        for(let i = 0; i < n; i++){ await new Promise(r => { el.onseeked = r; el.currentTime = (i + .5)/fps; }); out.push(pixels(el, el.videoWidth, el.videoHeight)); }
+        URL.revokeObjectURL(el.src);
+      }
+      return out;
+    };
+    try{
+      S.aspect = 1; const a = look({vis: 'truchet'}), b = look({vis: 'rays'}, {vis: 'fxTrails'});
+      const clip = (look, start, end) => sanitizeClip({look, start, end, track: 0, trans: 'fade', off: 0});
+      TL = {v: 2, lanes: [0, 2, 2, 2], in: 1.5, out: 3, clips: [clip(a, 0, 2.2), clip(b, 1.8, 4)]};
+      await RT.compile(['truchet', 'rays', 'fxTrails']);
+      AUDIO.file = RT.wav(4, RT.thumps([.4, 1.7, 2.3, 2.6]));
+      const fps = 10, first = 15, n = 15;
+      Object.assign(EXP, {format: fmt === 'recorder' ? 'webm' : fmt, long: 96, gifLong: 96, fps, gifFps: fps, speed: 1, gifSpeed: 1, repeats: 1, mbps: 8, dither: 'none', palette: 'local', aa: 1, blur: 0, bake: true, sound: false, audioAt: 0, audioOnce: false});
+      tlSeek(0); setPlaying(false); openExport(); if(!EXP.timeline || EXP.tlPart !== 'marks') fail.push('the dialog did not choose the marked part of the timeline');
+      if(fmt === 'recorder'){   // what a browser without WebCodecs uses: drawing a frame must not add to the time each one lasts
+        const at = []; window.encodeVideo = plan => recordRealtime(plan);
+        window.renderFrame = (ph, now, o) => { if(now >= o.first/o.fps - 1e-6) at.push(performance.now()); realFrame(ph, now, o); for(const t = performance.now() + 60; performance.now() < t;); };
+        const el = await video(await run({})), gaps = at.slice(1).map((t, i) => t - at[i]).sort((x, y) => x - y), mid = gaps[gaps.length >> 1];
+        URL.revokeObjectURL(el.src);
+        if(at.length !== n) fail.push(`${at.length} frames, not ${n}`);
+        if(mid > 130 || mid < 80) fail.push(`a frame every ${mid.toFixed(0)} ms, not 100`);   // the middle one, so a stall on a busy machine doesn't count
+        return {fail, note: `a frame every ${mid.toFixed(0)} ms`};
+      }
+      const whole = await read(await run({tlPart: 'all'}), fps, 40), part = await read(await run({tlPart: 'marks'}), fps, n);
+      if(!/^timeline-1\.5-3s-96x96-10fps/.test(got.name)) fail.push('the file is called ' + got.name);
+      if(whole.length !== 40 || part.length !== n) fail.push(`${whole.length} and ${part.length} frames, not 40 and ${n}`);
+      const tol = fmt === 'webm' ? 6 : .5; let worst = 0, apart = 0;   // video is lossy
+      for(let i = 0; i < Math.min(n, part.length); i++){
+        const d = RT.diff(part[i], whole[first + i]); worst = Math.max(worst, d); apart += RT.diff(part[i], whole[i])/n;
+        if(!(d <= tol)) fail.push(`frame ${i} differs by ${d.toFixed(2)} from the whole timeline's`);
+      }
+      if(apart < 3*tol) fail.push(`the pictures hardly change (${apart.toFixed(2)}), so this proves nothing`);
+      return {fail, note: `differs by ${worst.toFixed(2)}, other frames by ${apart.toFixed(0)}`};
+    } finally { window.saveFile = realSave; window.encodeVideo = realEncode; window.renderFrame = realFrame; closeExport(); tlStop(); TL = tl; tlSel = null; AUDIO.file = file; Object.assign(EXP, keep); saveTl(); }
+  },
   // the soundtrack: a thump in the file and the frame that reacts to it are within one frame of each other
   async sound(what){
     const [fmt, source] = what.split(' '), fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, seq = SEQ.steps, realSave = saveFile, realFrame = renderFrame;
@@ -721,6 +784,7 @@ async function plan(page){
   add('detail', FULL ? all.sized : QUICK_DETAIL);
   add('brush', ['erase', 'letters', 'drawn']);
   add('part', ['timeline', 'sequence']);
+  add('timelineFile', ['png', 'gif', ...(all.webm ? ['webm', 'recorder'] : [])]);
   add('keys', ['draw', 'panel']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
   add('baked', ['audio']);

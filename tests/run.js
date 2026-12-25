@@ -3340,6 +3340,8 @@ section('more effect layers');
   const wf = fnSource('warmFeedback');
   ok(/resetFeedback\(\);/.test(wf) && /renderFrame\(plan\.phaseAt\(plan\.perLoop - k\), -k\/plan\.fps, plan\)/.test(wf), 'exports start trails afresh and render the end of the loop first, so frame 1 has its trails');
   for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'recordRealtime']) ok(/warmFeedback\(plan\);/.test(fnSource(fn)), `${fn} warms the trails up before its first frame`);
+  // a part of a timeline keeps its place in the whole export: baked audio and the trails follow this time
+  for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'recordRealtime']) ok(/renderFrame\(plan\.phaseAt\(i\), \(plan\.first \+ i\)\/(plan\.)?fps, plan\)/.test(fnSource(fn)), `${fn} times each frame from the start of the whole export`);
   // Dither: the Bayer matrix, the glyph ramp, blue noise
   const dg = R.SCENES.fxDither.glsl;
   const bayer = (x, y, bits) => { let v = 0; for (let b = 0; b < bits; b++) { const xb = (x >> b) & 1, yb = (y >> b) & 1; v = (v << 2) | ((xb ^ yb) << 1) | yb; } return v; };
@@ -6561,6 +6563,11 @@ section('stage');
   ok(/if\(!o \|\| o\.kind !== 'stage'\){ msg\('That is not a stage file\.'\); return; }/.test(fnSource('buildStageSection')), 'Load stage file only takes stage files');
   // wiring
   ok(/if\(phase < prev\)\{ seqOnLoop\(\); stageOnLoop\(\); \}/.test(fnSource('tick')), 'a slot waiting for the loop goes when it wraps');
+  {
+    const ui = script.slice(script.indexOf('function buildPanel(){'), script.indexOf('function buildLibrarySection'));
+    const edits = ui.split('\n').filter(l => /=>\{.*S\.(pal|bg)(\.\w+)?(\[\w+\])*(=|\.(push|pop|reverse)\()/.test(l));
+    ok(edits.length >= 9 && edits.every(l => /cancelMorph\(\)/.test(l)), 'editing the palette or background stops a running morph, which would undo the edit');
+  }
   ok(/stageThumbStep\(\)/.test(fnSource('thumbStep')) && /renderThumb\(st\)/.test(fnSource('stageThumbStep')), 'slots without a still (from a file or the sequence) get one drawn while idle');
   ok(/thumbData\(canvas, 0, 0, canvas\.width, canvas\.height\)/.test(fnSource('stageStill')), 'Add and Update keep a still of the picture on screen');
   ok(/body\.live #stgHint\{display:none\}/.test(html.replace(/#stgHint\[hidden\],/, '')) && /document\.getElementById\('stage'\)\.appendChild\(stageHint\)/.test(script), 'the stage-mode hint is a page element over the picture (never in exports or the output window), hidden in clean output');
@@ -6697,6 +6704,7 @@ section('timeline');
       `;let histRestoring = false, morph = null, phase = 0, playing = false, recording = false;
       function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){ globalThis.panels++; } function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
       function refreshKeys(){} let hist = [], histIdx = -1; function histRecord(){} function tlRender(){ globalThis.renders++; } function tlPlayhead(){} function requestDraw(){ globalThis.draws++; } function setTab(t){ globalThis.tab = t; }
+      let loops = 0; function stageOnLoop(){ loops++; }
       let stills = 0; function stageStill(){ return 'data:image/png;base64,' + (++stills); }
       const realSetLayers = setLayers; setLayers = function(list, a){ globalThis.histSeen = histRestoring; return realSetLayers(list, a); };
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
@@ -6704,7 +6712,7 @@ section('timeline');
       script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* the docked editor')) +
       `;globalThis.G = {timelinePlan, timelinePart, tlRange, tlMark, cleanMarks, cleanKeys, clipKeys, keyInfo, keyTracks, animateClip, keyed, keyedLayer, keyName, layersFromLook, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
-        get S(){ return S; }, get LAYERS(){ return LAYERS; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; }, get fade(){ return typeof TL_FADE === 'undefined' ? undefined : TL_FADE; }, tlFade: (...a) => typeof tlFade === 'function' ? tlFade(...a) : NaN,
+        get S(){ return S; }, get LAYERS(){ return LAYERS; }, get loops(){ return loops; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; }, get fade(){ return typeof TL_FADE === 'undefined' ? undefined : TL_FADE; }, tlFade: (...a) => typeof tlFade === 'function' ? tlFade(...a) : NaN,
         get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlZoneAt: (...a) => typeof tlZoneAt === 'function' ? tlZoneAt(...a) : undefined, tlAddVis: (...a) => typeof tlAddVis === 'function' ? tlAddVis(...a) : null, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
     return c;
   };
@@ -6765,6 +6773,14 @@ section('timeline');
     }
     ok(t.cleanKeys([{key:'unknown',v:1,t:0},{key:'scale',v:NaN,t:0}]).length===0,'discard invalid keys');
   }
+  // a stage slot waiting for the next loop hears of it from the timeline too
+  {
+    const t=mkTl({}).G;
+    for(const [start,end] of [[0,6],[6,9]]){ t.set(st('flower',0,4)); Object.assign(t.tlAdd(),{start,end}); }
+    t.head=0; t.tlStart();
+    const at=[1,2.5,1,2,.5].map(dt=>{ const n=t.loops; t.tlTick(dt); return t.loops-n; });
+    ok(at.join()==='0,0,1,1,0','while the timeline plays, a waiting stage slot goes when the clip on screen loops or another takes over ('+at+')');
+  }
   // keyframes on any slider (#306)
   {
     const f=mkTl({}), t=f.G, F=R.SCENES.flower.params;
@@ -6792,6 +6808,14 @@ section('timeline');
     const len=b.end-b.start, dup=t.tlDup(b);
     ok(near(val(dup,dup.start+.5),val(b,b.start+.5)),'a duplicate plays the same values');
     t.tlTrim(b,'l',3.2); ok(near(val(b,3.9),want[3]),'trimming the start leaves the rest in place');
+    // the start pulled out past where the look began, then back in: the picture and the keys stay put
+    c.start=5; c.end=13; c.off=0; c.keys=t.cleanKeys(keys,c.look);
+    const seen=()=>[t.clipPhase(c,6),t.clipPhase(c,8),val(c,6),val(c,8)], was=seen(), same=()=>seen().every((v,i)=>near(v,was[i]));
+    t.tlTrim(c,'l',2); ok(c.start===2 && same(),'pulling the start out past the beginning of the look keeps the picture and keys in place');
+    t.tlTrim(c,'l',5); ok(c.start===5 && same(),'and so does putting it back');
+    const from={start:5,off:0,keys:c.keys.map(k=>({...k,t:k.t-c.off}))};
+    for(const s of [4,2,.5,3,5]) t.tlTrim(c,'l',s,from);
+    ok(c.off===0 && JSON.stringify(c.keys)===JSON.stringify(from.keys) && same(),'one drag out and back leaves the clip exactly as it was');
   }
   // adding: at the playhead, in the lowest lane with room; the playhead moves to its end
   use('flower', 0, 6); const c0 = G.tlAdd();

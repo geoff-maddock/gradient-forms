@@ -10,6 +10,8 @@ Headless Chromium on Linux, with software WebGL2. `npm run test:render` and `npm
 | --- | --- |
 | First load, every shader, starter scenes | Drawn one by one; `--full` covers all of them |
 | WebM, GIF and PNG export | Size, frame count and length of a short file; cancelling one |
+| Part of a timeline as WebM, GIF and PNG | The saved file's pictures match the same stretch of the whole timeline, with motion from an audio file, a transition and trails |
+| WebM without a video encoder | Recorded in real time; each frame lasts as long as it should |
 | Sound in WebM and MP4 | Opus only: this Chromium has no AAC encoder |
 | No video encoder | MP4 is refused with a message, GIF still exports |
 | Project and gradient files | Saved, opened and compared |
