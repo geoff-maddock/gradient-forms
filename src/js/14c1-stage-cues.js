@@ -148,10 +148,38 @@ function showStageCue(slot){
 
 // The monitor has its own low-resolution render target. Never draw a cue into
 // the program canvas, even briefly, since the projector mirrors that canvas.
-const cuePreview={target:[],scratch:[],look:null,at:-Infinity};
+// The picture is read back once the GPU has finished it: a plain readPixels holds the page, and the cue,
+// until everything already queued is drawn, which took seconds on a slow machine.
+const cuePreview={target:[],scratch:[],look:null,at:-Infinity,read:null,pack:null};
 function resetStagePreview(){
   cuePreview.target.length=cuePreview.scratch.length=0;
   cuePreview.look=null; cuePreview.layers=null; cuePreview.at=-Infinity;
+  cuePreview.read=cuePreview.pack=null;
+}
+function cuePreviewRead(w,h){
+  if(!cuePreview.pack) cuePreview.pack=gl.createBuffer();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,cuePreview.pack);
+  try{
+    gl.bufferData(gl.PIXEL_PACK_BUFFER,w*h*4,gl.STREAM_READ);
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
+  }finally{ gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); }
+  cuePreview.read={sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),w,h,look:cuePreview.look};
+  gl.flush();
+}
+// true while a picture is still on its way; shows it once it is there, unless another look is queued by now
+function cuePreviewWaiting(monitor,look){
+  const read=cuePreview.read;
+  if(!read) return false;
+  if(gl.getSyncParameter(read.sync,gl.SYNC_STATUS)!==gl.SIGNALED) return true;
+  gl.deleteSync(read.sync); cuePreview.read=null;
+  if(read.look!==look) return false;
+  const {w,h}=read, ctx=monitor.getContext('2d'), image=ctx.createImageData(w,h);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,cuePreview.pack);
+  try{ gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,image.data); }
+  finally{ gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); }
+  if(monitor.width!==w || monitor.height!==h){ monitor.width=w; monitor.height=h; }
+  ctx.putImageData(image,0,0);
+  return false;
 }
 function stagePreviewStep(now){
   const slot=STAGE.slots[stagePending];
@@ -159,7 +187,7 @@ function stagePreviewStep(now){
   const ids=stageIds(slot);
   for(const id of ids) programState(id);
   const monitor=document.getElementById('cueImage');
-  if(!monitor?.offsetParent || !stageReady || now-cuePreview.at<180) return;
+  if(!monitor?.offsetParent || !stageReady || cuePreviewWaiting(monitor,slot.look) || now-cuePreview.at<180) return;
   cuePreview.at=now;
   if(cuePreview.look!==slot.look){
     if(cuePreview.layers) freeSceneBuild(cuePreview.layers);
@@ -167,8 +195,6 @@ function stagePreviewStep(now){
     cuePreview.look=slot.look;
   }
   const ar=S.aspect, w=Math.round(180*Math.min(1,ar)), h=Math.round(180/Math.max(1,ar));
-  const ctx=monitor.getContext('2d');
-  if(monitor.width!==w || monitor.height!==h){ monitor.width=w; monitor.height=h; }
   const keep={LAYERS,ACTIVE,S,VIEW,OUT_FB,drawPending,simWaiting};
   // Preserve the live stack's full-size buffers between preview frames.
   const buffers=[layerFBs,matteFBs,coverageFBs,fieldFBs];
@@ -181,9 +207,7 @@ function stagePreviewStep(now){
     OUT_FB=cuePreview.target[0].fb;
     drawStack((now/1000/masterLoop())%1,now/1000);
     gl.bindFramebuffer(gl.FRAMEBUFFER,OUT_FB);
-    const image=ctx.createImageData(w,h);
-    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(image.data.buffer));
-    ctx.putImageData(image,0,0);
+    cuePreviewRead(w,h);
   }catch(error){
     // A monitor failure must never stop the program's animation frame loop.
     cuePreview.at=Infinity;

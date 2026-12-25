@@ -102,6 +102,27 @@ const CHECKS = {
     });
     assert(!r.length, r.join('; '));
   },
+  // the private preview of a waiting cue shows its picture without ever holding the page up for the GPU
+  async cuePreview({page}){
+    const r = await page.evaluate(async () => {
+      const out = [], look = vis => { setLayers([layerFromDef({vis, preset: 0, blend: 0, key: 0})], 0); return lookOfNow(); }, looks = [look('tiles'), look('truchet')];
+      resize = () => {}; canvas.width = canvas.height = 64; setPlaying(true); document.querySelector('.ptabs [data-tab=live]').click(); await waitForPrograms(['tiles', 'truchet']);
+      STAGE.slots = looks.map((look, i) => ({name: 'Look ' + i, trans: 'cut', dur: 1, look, still: ''})); SETTINGS.stageQuant = 4;
+      let held = 0; const read = gl.readPixels.bind(gl); gl.readPixels = (...a) => { if(!gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING)) held++; return read(...a); };
+      const shown = async () => {   // the picture once it has more than one colour in it
+        for(const end = performance.now() + 60000; performance.now() < end;){
+          await new Promise(r => setTimeout(r, 30)); const c = document.getElementById('cueImage'); if(!c?.width) continue;
+          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for(let i = 0; i < d.length; i += 4){ lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } if(hi - lo > 40) return d;
+        }
+        return null;
+      };
+      stageFire(0); const a = await shown(); if(!a) out.push('no preview of the first cue');
+      stageFire(1); const b = await shown(); if(!b) out.push('no preview of the second cue');
+      if(a && b && a.length === b.length && !a.some((v, i) => Math.abs(v - b[i]) > 20)) out.push('the second cue shows the first one');
+      if(gl.getError()) out.push('a WebGL error'); if(held) out.push(`the page waited for the GPU ${held} times`); if(stagePending !== 1) out.push('the cue did not wait'); return out;
+    });
+    assert(!r.length, r.join('; '));
+  },
   async outputWindow({page}){
     for(let i = 0; i < 2; i++){
       const [pop] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { document.querySelector('.ptabs [data-tab=live]').click(); document.getElementById('outBtn').click(); })]);
