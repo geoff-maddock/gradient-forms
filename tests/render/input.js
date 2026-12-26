@@ -54,6 +54,25 @@ const CHECKS = {
     await page.evaluate(() => { document.getElementById('autoClear')?.click(); });
     assert(await page.evaluate(() => !LAYERS.some(hasPointerRoutes)), 'Stop following the pointer left routes');
   },
+  // Output effects: a held button and key, letting go anywhere, and Alt+numbers while the numbers and letters mean something else
+  async outputEffects({page}){
+    await small(page); await mouseLook(page);
+    await page.evaluate(() => { RACK.slots = []; setTab('live'); }); await page.selectOption('#fxAdd', 'fxKaleido'); await page.selectOption('#fxAdd', 'fxRgb');
+    const state = () => page.evaluate(() => RACK.slots.map(s => +rackWants(s)).join('')), hold = page.locator('#fxHold1');
+    await hold.scrollIntoViewIfNeeded(); await hold.hover(); await page.mouse.down(); assert(await state() === '01', 'Hold did not drop the effect out');
+    await page.evaluate(() => buildPanel()); await page.mouse.move(300, 300); await page.mouse.up(); assert(await state() === '11', 'letting go somewhere else left it held');
+    await hold.focus(); await page.keyboard.down('Space'); assert(await state() === '01', 'Space does not hold'); await page.keyboard.up('Space'); assert(await state() === '11', 'Space let go');
+    await page.evaluate(() => document.activeElement.blur());
+    for(const mode of ['plain', 'stage', 'keys']){
+      await page.evaluate(m => { setStageMode(m === 'stage'); setKeyPlay(m === 'keys'); }, mode);
+      const at = await page.evaluate(() => [stageAt, stagePending, S.bank].join());
+      await page.keyboard.press('Alt+Digit2'); assert(await state() === '10', `${mode}: Alt+2`); await page.keyboard.press('Alt+Digit2');
+      await page.keyboard.press('Alt+Digit0'); assert(await state() === '00', `${mode}: Alt+0`); await page.keyboard.press('Alt+Digit0'); assert(await state() === '11', `${mode}: Alt+0 again`);
+      assert(await page.evaluate(() => [stageAt, stagePending, S.bank].join()) === at, `${mode}: Alt and a number also did the number's own job`);
+    }
+    await page.evaluate(() => { setKeyPlay(false); rackSaveNow(); }); await page.reload(); await page.waitForFunction(() => typeof S !== 'undefined' && !!S);
+    assert(await page.evaluate(() => RACK.slots.map(s => s.L.st.scene).join()) === 'fxKaleido,fxRgb', 'a reload loses the effects');
+  },
   // keyboard play: hold, let go, pulse, chords, Shift, Esc, and the look as it was afterwards
   async keyPlay({page}){
     await small(page);

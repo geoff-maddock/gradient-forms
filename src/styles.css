@@ -161,6 +161,16 @@
   .stgBody{display:flex;flex-direction:column;gap:3px;min-width:0}
   .stgName{width:100%;min-width:0;font-size:12px;padding:2px 4px;background:none;border:1px solid transparent;border-radius:4px;color:var(--text)}
   .stgName:hover,.stgName:focus{border-color:var(--line);background:#0f1115}
+  .fxSlot{border:1px solid var(--line);border-radius:6px;padding:5px 6px;background:#15171c;margin-bottom:5px}
+  .fxSlot.on{border-color:#6a7fc0;background:#1d2233}
+  .fxList.off .fxSlot{opacity:.55}
+  .fxTop{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px;align-items:center}
+  .fxTop button{padding-left:6px;padding-right:6px;touch-action:none;user-select:none}
+  .fxName b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fxName select{width:100%;padding:2px 3px;font-size:11px;margin-top:2px}
+  .fxAct{display:flex;gap:3px}
+  .fxAct button{padding:0 6px;line-height:18px;font-size:12px}
+  .fxAct button[data-a="edit"]{margin-right:auto}
   .stgCtl{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--muted)}
   .stgCtl select{padding:2px 3px;font-size:11px;min-width:0;flex:1}
   .stgCtl input{width:48px;padding:2px 3px;font-size:11px}

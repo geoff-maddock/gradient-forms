@@ -9,6 +9,7 @@ const SHORTCUTS = [
   ['Keyboard play', [[K('`'), 'Play from the keyboard on / off'], [K('Q') + ' – ' + K('O'), 'While playing: push a slider up'], [K('A') + ' – ' + K('L'), 'While playing: push it down'], [K('Z') + ' – ' + K('M'), 'While playing: pulse a layer'], [K('⇧') + ' letter', 'While playing: the letter\'s usual shortcut']]],
   ['Tempo', [[K('P'), 'Tap the tempo: three taps or more'], [K('⇧P'), 'Downbeat: this is beat one']]],
   ['Stage', [[K('B'),'Fade to black or restore in Stage / Live'], [K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
+  ['Output effects', [[K('Alt/⌥') + ' ' + K('1') + ' – ' + K('8'), 'Switch an output effect on / off'], [K('Alt/⌥') + ' ' + K('0'), 'Bypass them all, or bring them back']]],
   ['Edit', [[K('D'), 'Mouse over the image: off · drag · X–Y'], [K('⇧') + ' drag / scroll', 'Fine control (mouse mode)'], [K('Alt/⌥') + ' drag / scroll', 'Use the other mouse mode for that drag'], [K('Ctrl') + ' scroll', 'Zoom (mouse mode), like a trackpad pinch'], [K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
   ['Save & export', [[K('S'), 'Save a PNG'], [K('E'), 'Export video, GIF or PNG frames']]],
   ['Timeline', [[K('Delete')+' / '+K('Backspace'), 'Remove selected clip with timeline focused'],[K('I')+' / '+K('O'), 'Mark In / Out for a partial export, with timeline focused'],[K('X'), 'Clear the In and Out markers, with timeline focused'],[K('Esc'),'Leave lane, then deselect clip']]],
@@ -83,7 +84,7 @@ window.addEventListener('keydown', e=>{
     else if(k === 'y'){ e.preventDefault(); histGo(1); }
     return;   // leave every other browser shortcut alone (Ctrl+S used to save a PNG too)
   }
-  if(e.altKey) return;
+  if(rackKey(e) || e.altKey) return;   // Output effects (12g-output-rack.js)
   if(e.code === 'Backquote' && !e.shiftKey){ e.preventDefault(); if(!e.repeat) setKeyPlay(!keyPlayOn); return; }
   if(e.key === 'Escape' && keyPlayOn){ setKeyPlay(false); return; }
   if(keyPlayDown(e)) return;   // keyboard play has the letters while it is on
