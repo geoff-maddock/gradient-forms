@@ -21,7 +21,7 @@ function stepMorph(now){
   if(!morph) return;
   const {from, to} = morph;
   const x = Math.min(1, (now - morph.t0)/morph.dur), k = x*x*(3 - 2*x);
-  morphBlendInto(from, to, k);   // shared with sequence exports (14b-sequence.js)
+  morphBlendInto(from, to, k);   // 14b-looks.js
   if(to.text) syncTextUI();
   refreshSliders();
   if(x >= 1){
@@ -257,7 +257,7 @@ function histPush(s){
   histIdx = hist.length - 1;
 }
 function histRecord(){
-  if(histRestoring || morph || seqPlay || !LAYERS.length) return;   // a playing sequence isn't an edit
+  if(histRestoring || morph || !LAYERS.length) return;
   histBase();
   const s = histSnap(); if(s === hist[histIdx]) return;
   histPush(s);

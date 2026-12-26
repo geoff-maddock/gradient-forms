@@ -40,7 +40,7 @@ w.document.querySelector('script:not([type])').append('\nwindow.recipes={recipeL
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={cameraPose,cleanCamera,cleanTrack,strokeHandles,strokePoint,routedLayer,cleanRoutes,routeValue,cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,setTab,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={cameraPose,cleanCamera,cleanTrack,strokeHandles,strokePoint,routedLayer,cleanRoutes,routeValue,cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,stageAdd,setTab,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -1295,7 +1295,7 @@ setImmediate(async()=>{
     assert.equal(pathBody().revealTrack,undefined);
     canvas.getBoundingClientRect=rect;
     g.setMouseMode('off');
-    g.selectVisualizer("flower",0); g.seqAdd(); g.stageAdd();
+    g.selectVisualizer("flower",0); g.stageAdd();
     by('stgLock').click(); assert.equal(by('stgAdd').disabled,true);
     assert.equal(w.document.querySelector('.stgFire').disabled,false);
     by('stgLock').click();
@@ -1432,12 +1432,33 @@ setImmediate(async()=>{
     const keys=g.cleanKeys([{t:0,key:'scale',v:1,ease:'linear'},{t:2,key:'scale',v:2}]);
     assert.equal(g.clipKeys(keys,1).scale,1.5);
     const project=JSON.parse(JSON.stringify(g.projectData()));
+    // a project from before has a sequence: beside a timeline it is kept under Saved, and by itself it opens as the timeline
     project.sequenceName='  Opening   set ';
+    project.sequence=[{name:'one',loops:2,trans:'cut',look:project.look},{name:'two',loops:1,trans:'fade',look:project.look}];
+    assert.match(g.openProject(project),/^Project opened\. Its sequence is in Timeline → Saved as "Opening set"\.$/);
+    assert.equal(g.clips.length,4);
+    const {clips}=project.timeline;
+    project.timeline.clips=[];
     assert.equal(g.openProject(project),'Project opened.');
-    assert.equal(g.projectData().sequenceName,'Opening set');
-    delete project.sequenceName;
+    assert.deepEqual([g.clips.map(c=>c.name).join(),g.projectData().timeline.name,g.projectData().sequence.length],['one,two','Opening set',0]);
+    {
+      const count=()=>w.document.querySelectorAll('.tlPick .tlLibRow').length;
+      if(by('tlDock').hidden) by('tlBtn').click();
+      by('tlSavedB').click();
+      assert.equal(count(),1);
+      assert.match(w.document.querySelector('.tlPick .tlLibRow').textContent,/Opening set2 clips · .* · open/);
+      const name=w.document.querySelector('.tlPick input');
+      name.value='Second'; w.document.querySelector('.tlPick [data-a="save"]').click();
+      assert.equal(count(),2);
+      w.document.querySelector('.tlPick [data-a="new"]').click();
+      assert.equal(g.clips.length,0);
+      w.document.querySelectorAll('.tlPick .tlLibRow')[1].querySelector('[data-a="open"]').click();
+      assert.equal(g.clips.length,2);
+      by('tlBtn').click();
+    }
+    delete project.sequenceName; delete project.sequence;
+    project.timeline.clips=clips;
     assert.equal(g.openProject(project),'Project opened.');
-    assert.equal(g.projectData().sequenceName,'');
     assert.equal(g.clips.length,4);
     {
       // the reusable layers guide above needed a hidden control, so it turned them on

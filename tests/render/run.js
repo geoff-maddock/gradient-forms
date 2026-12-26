@@ -427,9 +427,9 @@ const CHECKS = {
     }
     return {fail, shot: RT.shot()};
   },
-  // part of a timeline or sequence: each frame is the full export's own frame, and the playhead stays where it was
-  async part(what){
-    const fail = [], keep = {...EXP}, tl = TL, seq = SEQ.steps, real = window.encodeVideo, save = window.saveFile; let frames = null;
+  // part of a timeline: each frame is the full export's own frame, and the playhead stays where it was
+  async part(){
+    const fail = [], keep = {...EXP}, tl = TL, real = window.encodeVideo, save = window.saveFile; let frames = null;
     window.saveFile = async () => 'saved';
     window.encodeVideo = async plan => {   // the frames themselves instead of a video
       const out = []; await warmFeedback(plan);
@@ -443,26 +443,18 @@ const CHECKS = {
       S.aspect = 1;
       const a = look({vis: 'truchet'}), b = look({vis: 'tiles'}), c = look({vis: 'rays'}), t = look({vis: 'gradField'}, {vis: 'rays', blend: 2}, {vis: 'fxTrails'});
       Object.assign(EXP, {format: 'webm', long: 120, fps: 12, speed: 1, repeats: 1, aa: 1, blur: 0, bake: false, sound: false});
-      if(what === 'timeline'){
-        const clip = (look, start, end, track, more) => sanitizeClip({look, start, end, track, trans: 'fade', off: 0, ...more});
-        TL = {v: 2, lanes: [0, 2, 2, 2], in: null, out: null, clips: [clip(a, 0, 2, 0), clip(b, 1, 3, 0, {off: .7, keys: [{key: 'scale', t: .7, v: 1}, {key: 'scale', t: 2.7, v: 2}]}), clip(c, 1.5, 4, 1, {fadeIn: 1}), clip(t, 3, 5, 0)]};
-        await RT.compile([...new Set(TL.clips.flatMap(x => x.look.layers.map(l => l.st.scene)))]);
-        tlSeek(.5); setPlaying(false); openExport(); if(EXP.tlPart !== 'all') fail.push('a part was chosen without markers');
-        const whole = await run({timeline: true, tlPart: 'all'});
-        TL.in = 1.5; TL.out = 2.5; compare(whole, await run({tlPart: 'marks'}), 18, 0, 'mid-transition');
-        if(frames.length !== 12) fail.push(`${frames.length} frames, not 12`);
-        TL.in = 3.75; TL.out = null; compare(whole, await run({tlPart: 'marks'}), 45, .5, 'trails');
-        tlSel = TL.clips[2]; const n = (await run({tlPart: 'clip'})).length; if(n !== 30) fail.push(`${n} frames for the clip, not 30`);
-        const go = startExport(); setTimeout(() => { if(exportJob) exportJob.cancel = true; }, 30); await go;
-        if(tlHead !== .5 || !tlPlay || recording) fail.push('the playhead moved to ' + tlHead);
-      } else {
-        SEQ.steps = [a, b, c].map((look, i) => ({look, name: 'S' + i, loops: 1, trans: i ? 'fade' : 'cut'}));
-        for(const s of SEQ.steps) s.look.layers.forEach(l => { l.st.g.loop = 1; });
-        openExport(); const whole = await run({timeline: false, seq: true, seqFrom: 0, seqTo: Infinity});
-        compare(whole, await run({seqFrom: 1, seqTo: 1}), 12, 0, 'step 2');
-        if(whole.length !== 36 || frames.length !== 12) fail.push(`${whole.length} and ${frames.length} frames, not 36 and 12`);
-      }
-    } finally { window.encodeVideo = real; window.saveFile = save; closeExport(); tlStop(); TL = tl; tlSel = null; SEQ.steps = seq; Object.assign(EXP, keep); saveTl(); saveSeq(); }
+      const clip = (look, start, end, track, more) => sanitizeClip({look, start, end, track, trans: 'fade', off: 0, ...more});
+      TL = {v: 2, lanes: [0, 2, 2, 2], in: null, out: null, clips: [clip(a, 0, 2, 0), clip(b, 1, 3, 0, {off: .7, keys: [{key: 'scale', t: .7, v: 1}, {key: 'scale', t: 2.7, v: 2}]}), clip(c, 1.5, 4, 1, {fadeIn: 1}), clip(t, 3, 5, 0)]};
+      await RT.compile([...new Set(TL.clips.flatMap(x => x.look.layers.map(l => l.st.scene)))]);
+      tlSeek(.5); setPlaying(false); openExport(); if(EXP.tlPart !== 'all') fail.push('a part was chosen without markers');
+      const whole = await run({timeline: true, tlPart: 'all'});
+      TL.in = 1.5; TL.out = 2.5; compare(whole, await run({tlPart: 'marks'}), 18, 0, 'mid-transition');
+      if(frames.length !== 12) fail.push(`${frames.length} frames, not 12`);
+      TL.in = 3.75; TL.out = null; compare(whole, await run({tlPart: 'marks'}), 45, .5, 'trails');
+      tlSel = TL.clips[2]; const n = (await run({tlPart: 'clip'})).length; if(n !== 30) fail.push(`${n} frames for the clip, not 30`);
+      const go = startExport(); setTimeout(() => { if(exportJob) exportJob.cancel = true; }, 30); await go;
+      if(tlHead !== .5 || !tlPlay || recording) fail.push('the playhead moved to ' + tlHead);
+    } finally { window.encodeVideo = real; window.saveFile = save; closeExport(); tlStop(); TL = tl; tlSel = null; Object.assign(EXP, keep); saveTl(); }
     return {fail};
   },
   // keyframes on any slider: preview and export draw the same frame, and a keyed value draws as the slider set there would
@@ -715,7 +707,7 @@ const CHECKS = {
   },
   // the soundtrack: a thump in the file and the frame that reacts to it are within one frame of each other
   async sound(what){
-    const [fmt, source] = what.split(' '), fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, seq = SEQ.steps, realSave = saveFile, realFrame = renderFrame;
+    const [fmt, source] = what.split(' '), fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, realSave = saveFile, realFrame = renderFrame;
     let got = null, beats = [], cancelAt = -1; window.saveFile = async (name, blob) => { got = blob; return 'saved'; };
     window.renderFrame = (ph, now, o) => { bakeFrame(now, o); beats.push(recording.kicks); if(beats.length === cancelAt) exportJob.cancel = true; };   // only the timing matters here, so nothing is drawn
     try{
@@ -725,9 +717,8 @@ const CHECKS = {
       AUDIO.file = RT.wav(4, RT.thumps(times));
       Object.assign(EXP, {format: fmt, long: 64, speed: 1, repeats: 1, mbps: 4, aa: 1, blur: 0, bake: true, sound: true, audioAt: 0, audioOnce: false});
       if(source === 'timeline') TL = {v: 2, lanes: [0, 2, 2, 2], in: 1, out: 3, clips: [sanitizeClip({look, start: 0, end: 4, track: 0, trans: 'cut'})]};
-      SEQ.steps = [{look, name: 'one', loops: 1, trans: 'cut'}];
       openExport();
-      Object.assign(EXP, {timeline: source === 'timeline', seq: source === 'sequence', tlPart: 'marks'});
+      Object.assign(EXP, {timeline: source === 'timeline', tlPart: 'marks'});
       const run = async o => { Object.assign(EXP, o); got = null; beats = []; await startExport(); if(!got) throw new Error(expEl.querySelector('#eStatus').textContent); return (await decodeAudioFile(got)); };
       const start = source === 'timeline' ? 1 : 0;   // the marked part begins a second into the file
       for(const fps of [24, 30, 60]){
@@ -753,7 +744,7 @@ const CHECKS = {
         await run({speed: 1});
         let silent = true; try{ await run({sound: false}); silent = false; }catch(e){} if(!silent) fail.push('there is sound with Include sound off');
       }
-    } finally { window.saveFile = realSave; window.renderFrame = realFrame; closeExport(); AUDIO.file = file; TL = tl; SEQ.steps = seq; Object.assign(EXP, keep); }
+    } finally { window.saveFile = realSave; window.renderFrame = realFrame; closeExport(); AUDIO.file = file; TL = tl; Object.assign(EXP, keep); }
     return {fail};
   },
   // the benchmark times what it is asked to, names a shader that fails, stops when told, and puts the look back
@@ -959,13 +950,13 @@ async function plan(page){
   add('detailBuffers', ['layers']);
   add('detail', FULL ? all.sized : QUICK_DETAIL);
   add('brush', ['erase', 'letters', 'drawn']);
-  add('part', ['timeline', 'sequence']);
+  add('part', ['timeline']);
   add('timelineFile', ['png', 'gif', ...(all.webm ? ['webm', 'recorder'] : [])]);
   add('keys', ['draw', 'panel']);
   add('rack', ['draw', 'panel', 'effects', 'export']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
   add('baked', ['audio']);
-  if(all.webm) add('sound', ['webm look', 'webm sequence', 'webm timeline', 'mp4 look']);
+  if(all.webm) add('sound', ['webm look', 'webm timeline', 'mp4 look']);
   add('files', ['gradients']);
   add('fonts', ['embedded', 'missing', 'late']);
   add('benchmark', ['run', 'stop']);

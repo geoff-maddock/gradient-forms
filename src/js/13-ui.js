@@ -90,14 +90,13 @@ function loopNote(){
   return `<b>Main loop</b> is Layer 1's loop, shared by every layer; this layer plays ${n === 1 ? 'once' : n + ' times'} per main loop (<b>Loops per main loop</b>, in Layers).`;
 }
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
-const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live'], ['flyer', 'Flyer']];
-const TAB_OF = {'Character builder': 'layers', 'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live', 'Output effects': 'live'};
+const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['live', 'Live'], ['flyer', 'Flyer']];
+const TAB_OF = {'Character builder': 'layers', 'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live', 'Output effects': 'live'};
 const tabOf = title => TAB_OF[title] || 'look';
 const curTab = () => SETTINGS.tab === 'stage' ? 'live' : PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';   // Stage had a tab of its own before it joined Live
 function setTab(t){
   SETTINGS.tab = t; saveSettings();
   if(t==='layers') refreshCharacterControls();
-  if(t === 'sequence' && !SEQ.steps.length && !SETTINGS.allControls) SETTINGS.allControls = true, saveSettings(), syncAllControls();   // asked for by name (a guide, a link)
   panel.querySelectorAll(':scope > details[data-tab]').forEach(d => d.hidden = d.dataset.tab !== t);
   panel.querySelectorAll('.ptabs [role=tab]').forEach(b => { const on = b.dataset.tab === t; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; b.classList.toggle('on', on); });
   syncCollapseBtn();
@@ -105,7 +104,6 @@ function setTab(t){
 // a small count or dot on a tab, so what's going on in the others stays visible
 function tabBadge(t){
   if(t === 'layers') return LAYERS.length > 1 ? String(LAYERS.length) : '';
-  if(t === 'sequence') return SEQ.steps.length ? String(SEQ.steps.length) + (seqPlay ? ' ▶' : '') : '';
   if(t === 'live'){   // the stage's slot count, and a dot while something here is on
     const n = STAGE.slots.length, on = liveOn || (outWin && !outWin.closed) || midiState === 'on' || SETTINGS.morph || stageMode;
     return (n ? String(n) : '') + (n && on ? ' ' : '') + (on ? '●' : '');
@@ -115,7 +113,7 @@ function tabBadge(t){
 function buildTabBar(){
   const bar = document.createElement('div'); bar.className = 'ptabs'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Panel sections');
   const cur = curTab();
-  bar.innerHTML = PANEL_TABS.map(([id, name])=>{ const b = tabBadge(id); return `<button role="tab" data-tab="${id}" aria-selected="${id === cur}" tabindex="${id === cur ? 0 : -1}" class="${id === cur ? 'on' : ''}${id === 'sequence' && !SEQ.steps.length ? ' adv' : ''}">${name}${b ? ` <small>${esc(b)}</small>` : ''}</button>`; }).join('');
+  bar.innerHTML = PANEL_TABS.map(([id, name])=>{ const b = tabBadge(id); return `<button role="tab" data-tab="${id}" aria-selected="${id === cur}" tabindex="${id === cur ? 0 : -1}" class="${id === cur ? 'on' : ''}">${name}${b ? ` <small>${esc(b)}</small>` : ''}</button>`; }).join('');
   const tabs = [...bar.querySelectorAll('[role=tab]')];
   tabs.forEach((b, i)=>{
     b.onclick = ()=>setTab(b.dataset.tab);
@@ -310,7 +308,6 @@ function buildPanel(){
 
   buildFlyerSection();
   buildLayersSection();
-  buildSequenceSection();
   buildStageSection();
   buildRackSection();   // 12g-output-rack.js
   buildBankSection();
@@ -430,11 +427,11 @@ function buildPanel(){
    browser (File menu). Loading also opens a saved look, single or layered. */
 function libraryCount(){
   const total = o => Object.values(o).reduce((a, l)=>a + (l ? l.length : 0), 0), n = (k, w)=>`${k} ${w}${k === 1 ? '' : 's'}`;
-  return `Your library: ${n(total(USER), 'preset')}, ${n(total(USER_MO), 'motion set')}, ${n(USER_SCN.length, 'scene')}, ${n(SEQ_LIB.length, 'sequence')} and ${n(USER_PALS.length, 'gradient')}, kept only in this browser.`;
+  return `Your library: ${n(total(USER), 'preset')}, ${n(total(USER_MO), 'motion set')}, ${n(USER_SCN.length, 'scene')}, ${n(TL_LIB.length, 'saved timeline')} and ${n(USER_PALS.length, 'gradient')}, kept only in this browser.`;
 }
 document.getElementById('fileMenu').addEventListener('toggle', e=>{ if(e.target.open) document.getElementById('libMsg').textContent = libraryCount(); });
 document.getElementById('libSave').onclick = async ()=>{
-  const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN, sequences:SEQ_LIB, gradients:USER_PALS};
+  const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN, timelines:TL_LIB, gradients:USER_PALS};
   const res = await saveFile('gradient-forms-library.json', new Blob([JSON.stringify(lib, null, 1)], {type:'application/json'}));
   showLibraryMsg(res === 'saved' ? 'Saved gradient-forms-library.json.' : res === 'declined' ? 'Save cancelled.' : 'The library file could not be saved.');
 };
@@ -468,11 +465,11 @@ function openLibraryText(text){
     for(const [scn, list] of Object.entries(o.presets || {})) if(SCENES[scn]) nP += addAll(USER[scn] || (USER[scn] = []), list, e=>isEntry(e) && e.p && typeof e.p === 'object');
     for(const [scn, list] of Object.entries(o.motions || {})) if(SCENES[scn]) nM += addAll(USER_MO[scn] || (USER_MO[scn] = []), list, e=>isEntry(e) && Array.isArray(e.mods));
     nS = addAll(USER_SCN, o.scenes, e=>isEntry(e) && Array.isArray(e.layers) && e.layers.some(l=>l && l.st && SCENES[l.st.scene]));
-    const nQ = seqLibMerge(o.sequences).added;
+    const nQ = tlLibMerge(o.timelines).added + tlLibMerge(o.sequences).added;   // a library from before has sequences
     const pals = mergePals(o.gradients);
-    const stored = saveUserPals() & saveUser() & saveUserMo() & saveUserScn() & saveSeqLib();
+    const stored = saveUserPals() & saveUser() & saveUserMo() & saveUserScn() & saveTlLib();
     buildPresetList(); buildPanel();
-    return `Added ${nP} preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${nS} scene${nS === 1 ? '' : 's'} and ${nQ} sequence${nQ === 1 ? '' : 's'}.` + palsNote(pals) + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
+    return `Added ${nP} preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${nS} scene${nS === 1 ? '' : 's'} and ${nQ} timeline${nQ === 1 ? '' : 's'}.` + palsNote(pals) + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
   }
   if(o.kind === 'sequence'){ const t = seqImport(o); buildPanel(); return t; }
   if(o.v === 2 && Array.isArray(o.layers)){

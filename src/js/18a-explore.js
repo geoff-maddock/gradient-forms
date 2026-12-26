@@ -7,7 +7,7 @@
    palette. Back and the breadcrumb return to earlier generations exactly (kept
    for the session, never saved). Randomise re-rolls every tile by an amount,
    from small nudges to all-new combinations. A tile can be opened, saved as one
-   of your scenes, or added to the sequence or the stage.
+   of your scenes, or added to the timeline or the stage.
    A basis (#229): Overview's other modes offer "Explore combinations from this" on
    a visualizer or preset; every combination grown from it keeps that preset as its
    base, untouched, and only the layers over it vary.
@@ -19,7 +19,7 @@
    Steering: in many combinations one form, mostly hidden, turns the zoom, time or lines of a pattern (09o-steer.js), so
    the two make one figure instead of lying on top of each other. The Steering direction finds another way to do it, or
    links the layers of a combination that isn't steered yet.
-   A combination has the sequencer's look shape: {active, layers: [{...layer props, st}]}.
+   A combination has the shape of a look (14b-looks.js): {active, layers: [{...layer props, st}]}.
    Everything that rolls dice takes rnd (Math.random by default), so tests can repeat it.
    ========================================================================== */
 const EX_N = 9;          // tiles in a generation
@@ -500,16 +500,15 @@ function exFinish(g){
   return true;
 }
 
-/* using a combination: save it as one of your scenes, add it to the sequence or the stage */
+/* using a combination: save it as one of your scenes, add it to the timeline or the stage */
 function exSave(c, name){
   const nm = (typeof name === 'string' && name.replace(/\s+/g, ' ').trim() ? name.replace(/\s+/g, ' ').trim() : exName(c)).slice(0, 60);
   USER_SCN.push({name: nm, group: MY_GROUP, layers: clone(c.layers)});
   return {name: nm, ok: saveUserScn()};
 }
-function exToSeq(c){
-  const look = clone(c);
-  SEQ.steps.push({name: describeLook(look), loops: 2, trans: 'cut', look});
-  return saveSeq();
+function exToTl(c, still){
+  const r = tlAppend(clone(c), still); tlRender();
+  return r;
 }
 function exToStage(c, still){
   if(STAGE.slots.length >= STAGE_MAX) return false;
@@ -656,7 +655,7 @@ function exSyncTiles(rects){
     const c = g.tiles[i], nm = esc(exName(c));
     const acts = exSaving === i
       ? `<form class="exSave"><input value="${nm}" maxlength="60" aria-label="Scene name"><button>Save</button><button type="button" data-a="cancel" aria-label="Cancel">×</button></form>`
-      : `<div class="exActs"><button data-a="go" title="Explore combinations from this one (vary its ${esc(exDirLabel(EX.dir).toLowerCase())})">Explore from this</button><button data-a="open" title="Open it in the main view">Open</button><button data-a="save" title="Save it as one of your scenes">Save</button><button data-a="seq" title="Add it to the end of the sequence">+ Sequence</button><button data-a="stage" title="Add it to the stage">+ Stage</button></div>`;
+      : `<div class="exActs"><button data-a="go" title="Explore combinations from this one (vary its ${esc(exDirLabel(EX.dir).toLowerCase())})">Explore from this</button><button data-a="open" title="Open it in the main view">Open</button><button data-a="save" title="Save it as one of your scenes">Save</button><button data-a="tl" title="Add it to the end of the timeline">+ Timeline</button><button data-a="stage" title="Add it to the stage">+ Stage</button></div>`;
     return `<div class="exTile${g.parent && i === 0 ? ' parent' : ''}${exSaving === i ? ' saving' : ''}" data-i="${i}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px">
       <button class="exGo" data-a="${g.recipe?'open':'go'}" aria-label="${g.recipe?'Open recipe '+(i+1):'Explore from here'}: ${nm}" title="${g.recipe?'Open editable layers':'Explore from here (vary its '+esc(exDirLabel(EX.dir).toLowerCase())+')'}"></button>${acts}</div>`;
   }).join('');
@@ -669,7 +668,7 @@ function exSyncTiles(rects){
       else if(a === 'open'){ setOverview(false); CUR_SCENE = -1; const L = layersFromLook(c); if(L.length){ setLayers(L, Math.min(L.length - 1, c.active|0)); if(g.recipe) setTab('layers'); } }
       else if(a === 'save'){ exSaving = i; exLayoutKey = ''; exSyncTiles(rects); const inp = exTilesEl.querySelector('.exSave input'); if(inp){ inp.focus(); inp.select(); } }
       else if(a === 'cancel'){ exSaving = -1; exLayoutKey = ''; exSyncTiles(rects); }
-      else if(a === 'seq'){ const ok = exToSeq(c); exMsg(`Added to the sequence (${SEQ.steps.length} step${SEQ.steps.length === 1 ? '' : 's'})${ok ? '.' : ', for this session only: this browser is blocking storage.'}`); }
+      else if(a === 'tl'){ const r = exToTl(c, exStill(t)); exMsg(!r ? 'The timeline is full: delete a clip to add another.' : `Added to the end of the timeline (${TL.clips.length} clip${TL.clips.length === 1 ? '' : 's'})${r.ok ? '.' : ', for this session only: this browser is blocking storage.'}`); }
       else if(a === 'stage'){ exMsg(exToStage(c, exStill(t)) ? `Added to the stage (${STAGE.slots.length} of ${STAGE_MAX}).` : `The stage is full (${STAGE_MAX} looks).`); }
     };
     const f = el.querySelector('form');

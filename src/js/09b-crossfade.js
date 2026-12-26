@@ -2,7 +2,7 @@
    Crossfade: a transition between any two looks (different visualizers, layer
    stacks, starter scenes). For its length, draw() renders the outgoing look and
    the incoming one into offscreen buffers and blends them with one of a few
-   transitions. Live it runs for Morph time; a sequence step takes its first loop;
+   transitions. Live it runs for Morph time; a timeline transition takes the overlap;
    exports drive the amount directly (xfade.k), so every frame is exact.
    ========================================================================== */
 const XF_KINDS = [['fade', 'Crossfade'], ['wipe', 'Wipe'], ['luma', 'Luma fade'], ['iris', 'Iris'], ['dip', 'Dip to black']];

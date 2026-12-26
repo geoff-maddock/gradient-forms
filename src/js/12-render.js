@@ -409,7 +409,6 @@ function trackFrame(rawDt, now, drew){
 }
 function statusText(){
   let t = (phase*masterLoop()).toFixed(2) + ' / ' + masterLoop().toFixed(2) + 's';
-  if(seqPlay) t = seqStatus() + ' · ' + t;
   if(tlPlay) t = tlStatus() + ' · ' + t;
   if(SETTINGS.showFps) t += !playing ? ' · paused' : fpsNow ? ` · ${Math.round(fpsNow)} fps` : ' · … fps';   // '…' while the first frames are measured
   if(autoRes()) t += ` · ${AUTO_STEPS[autoIdx]}×`;
@@ -424,7 +423,7 @@ function tick(now){
   tempoStep(now);   // the beat clock, and loops that follow it (14c2-tempo.js)
   if(stagePending>=0) stageReady=stageIsReady(STAGE.slots[stagePending]);
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
-  else if(playing && !recording){ const prev = phase; phase = (phase + dt*tempoRate(now)/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
+  else if(playing && !recording){ const prev = phase; phase = (phase + dt*tempoRate(now)/masterLoop()) % 1; if(phase < prev) stageOnLoop(); }   // loop wrapped: a waiting stage slot goes
   stageCueTick(now);
   if(!recording && glReady()){
     startsThisFrame = 0; simWork = SIM_FRAME_WORK;   // simulations' shared steps for this frame (09e-sim.js)

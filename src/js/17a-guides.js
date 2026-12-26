@@ -134,11 +134,11 @@ const HOW_TO=[
     'Choose add a bass pulse to drive zoom and brightness, or pick an Audio wave on a transform. Adjust the amount while listening.',
     'Stop releases the input. Save project keeps the motion settings but does not embed the audio file.'
   ],'Motion',['Motion','Motion','#auStop']],
-  ['Sequence looks or edit a timeline','clips tracks transitions lanes arrange',[
-    'For a playlist, turn on All controls, open the Sequence tab and choose + Add current look. Load another look and repeat. Each step lasts its Loop seconds multiplied by its loop count.',
-    'For overlapping visuals, open Timeline in the top bar. Select a lane, position the playhead and choose + Add current look. Higher lanes draw over lower ones.',
-    'Use the ? button in Timeline for detailed editing instructions.'
-  ],'Sequence',['Sequence','#tlBtn','#tlHelpB']],
+  ['Play looks one after another','timeline sequence playlist saved clips tracks transitions lanes arrange',[
+    'Open Timeline in the top bar and choose + Add current look. Load another look and add it too: each goes after the last, two loops long. Drag a clip\'s end to change how long it plays.',
+    'Drag a clip over the one before it to make a transition, as long as the overlap. Pick a higher lane to lay looks over one another. Press ▶ to play.',
+    'Saved… keeps the timeline under a name. The ? button explains editing in detail.'
+  ],'#tlBtn',['#tlBtn','#tlBtn','#tlSavedB']],
   ['Queue a scene on the beat','stage cue live midi clock sync tap tempo bpm downbeat projector bar transition preview',[
     'In Live → Stage, add at least two looks. Choose Manual under Switch. Click a slot or fire a mapped MIDI pad to see the private preview. Take now switches immediately. Cancel leaves the output alone.',
     'Choose Next beat or Next bar. Type the BPM or press Tap (P) along with the music, three times or more. Press Downbeat now (Shift P) on the first beat of a four-beat bar. The countdown uses this clock. A scene still loading waits for another boundary.',
@@ -280,11 +280,11 @@ walkEl('Show').onclick=()=>{
   if(guideDestination(target)) return;
   // A control can be absent until the user selects a compatible layer.
   const [fallback,note]=({
-    '#tlHelpB':['#tlBtn','Open Timeline first'],
+    '#tlSavedB':['#tlBtn','Open Timeline first'],
     '#auStop':['Motion','Start audio first'],
     '#revealPad':['Character builder','Open the pad first'],
     '#playReveal':['Character builder','Record a drag first'],
-    '#loopSeconds':['Sequence','Stop the sequence first'],
+    '#loopSeconds':['#tlBtn','Stop the timeline first'],
     'Text':['Layers','Select a text layer'],
     '#previewField':['Layers','Select a layer with a displacement map'],
     '#steerSource':['Layers','Select the layer to steer'],
