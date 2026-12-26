@@ -8,7 +8,7 @@ if(!SETTINGS.mouseLimits || typeof SETTINGS.mouseLimits !== 'object' || Array.is
 const AUTO_SIZE = 72, AUTO_SLICE = 30;   // the long side of a test picture (px), and the most ms spent drawing between frames
 const autoFB = [], autoCache = new Map();
 const autoKeep = {};   // X–Y rows held through Shuffle: {x, y, w: true}
-let autoBusy = false, autoNote = '';
+let autoBusy = false, autoNote = '', autoNoteFor = 'mouse';   // the note under the buttons, and whose it is: 'mouse' or 'keys' (12e2-key-play.js)
 
 // the part of a slider's range that Auto setup found a picture in, for the preset it tested
 const mouseLimitsFor = st => { const m = SETTINGS.mouseLimits[st.scene]; return m && m.bank === (st.bank|0) && m.ids ? m.ids : null; };
@@ -97,11 +97,27 @@ function autoIsBackground(i){
   }
   return hit > edge*.3;
 }
-function autoSay(text){ autoNote = text; const n = document.getElementById('autoNote'); if(n) n.textContent = text; }
+async function autoBackgrounds(pace){
+  const back = new Set();
+  for(const [i, l] of LAYERS.entries()) if(layerOn(l) && !isFx(l.st.scene) && !autoUntested(l.st.scene)){ if(autoIsBackground(i)) back.add(l); await pace(); }
+  return back;
+}
+// the forms whose own sliders are worth playing: those in front of the background, or whatever there is; a single look plays itself
+const autoPlays = l => !layered() || (layerOn(l) && !l.lock && !isFx(l.st.scene) && l.st.scene !== 'registration' && !textShown(l.st));
+async function autoFront(pace, back){
+  if(!layered()) return LAYERS.slice();
+  back ||= await autoBackgrounds(pace);
+  const plays = LAYERS.filter(autoPlays), front = plays.filter(l => !back.has(l));
+  return front.length ? front : plays;
+}
+// a layer's sliders that can be moved without writing to the look, tested, or in the old order where a still can't judge them
+const autoRanked = scene => mouseRanked(scene).filter(id => routeTarget('p.' + id, scene)).slice(0, KEY_PUSH.length).map((id, i) => { const d = mouseParamDef(scene, id); return {id, v: KEY_PUSH.length - i, lim: [d[2], d[3]]}; });
+const autoScores = async (l, pace, say) => (await autoTest(LAYERS.indexOf(l), pace, say))?.filter(s => routeTarget('p.' + s.id, l.st.scene)) || autoRanked(l.st.scene);
+function autoSay(text){ autoNote = text; const n = document.getElementById(autoNoteFor === 'keys' ? 'keyNote' : 'autoNote'); if(n) n.textContent = text; }
 // runs one setup at a time; the buttons are off meanwhile
-async function autoRun(fn){
+async function autoRun(fn, whose = 'mouse'){
   if(autoBusy || recording || !glReady()) return;
-  autoBusy = true; autoSay('Testing the sliders…'); document.querySelectorAll('.autoSet button').forEach(b => b.disabled = true);
+  autoBusy = true; autoNoteFor = whose; autoSay('Testing the sliders…'); document.querySelectorAll('.autoSet button, #keyAuto, #keyShuffle, .keyRow select').forEach(b => b.disabled = true);
   let said = '';
   try{ said = await fn() || ''; }
   catch(e){ said = e.message === 'stopped' ? 'Stopped, because the look changed.' : 'The test failed: ' + e.message; }
@@ -130,19 +146,16 @@ function autoApply(list){
 }
 const autoStackSetup = kind => autoRun(async ()=>{
   await waitForPrograms(scenesInUse());
-  const pace = autoPacer(), back = new Set();
-  for(const [i, l] of LAYERS.entries()) if(layerOn(l) && !isFx(l.st.scene) && !autoUntested(l.st.scene)){ if(autoIsBackground(i)) back.add(l); await pace(); }
+  const pace = autoPacer(), back = await autoBackgrounds(pace);
   if(kind !== 'strongest'){
     const list = autoLayerRoutes(kind, autoUnits(LAYERS, l => back.has(l)));
     if(!list.length) return 'Nothing to move here: backgrounds, text, frame marks, effects and locked layers stay still.';
     autoApply(list);
     return 'Move over the image to play the layers.';
   }
-  const plays = l => layerOn(l) && !l.lock && !isFx(l.st.scene) && l.st.scene !== 'registration' && !textShown(l.st);
-  const front = LAYERS.filter(l => plays(l) && !back.has(l)), use = front.length ? front : LAYERS.filter(plays), list = [];
+  const use = await autoFront(pace, back), list = [];
   for(const [n, l] of use.entries()){
-    const scene = l.st.scene, routable = id => !!routeTarget('p.' + id, scene);
-    const scores = (await autoTest(LAYERS.indexOf(l), pace, f => autoSay(`Testing layer ${n + 1} of ${use.length}… ${Math.round(f*100)}%`)) || mouseRanked(scene).slice(0, 4).map((id, i) => { const d = mouseParamDef(scene, id); return {id, v: 4 - i, lim: [d[2], d[3]]}; })).filter(s => routable(s.id));
+    const scene = l.st.scene, scores = await autoScores(l, pace, f => autoSay(`Testing layer ${n + 1} of ${use.length}… ${Math.round(f*100)}%`));
     const on = src => Object.keys(l.routes || {}).find(k => k.startsWith('p.') && l.routes[k].source === src)?.slice(2), was = {x: on('pointerX'), y: on('pointerY')};
     const got = autoPick(scene, scores, {was: was.x && was.y ? was : null}), routes = {};
     for(const [k, source] of [['x', 'pointerX'], ['y', 'pointerY']]){
@@ -162,12 +175,12 @@ function buildAutoSetup(s){
   box.innerHTML = `<div class="btns"><button id="autoForm" title="Test this form's sliders and put the strongest on the mouse"${off || (mouseLocked() ? ' disabled' : '')}>Auto setup</button>${xy ? `<button id="autoShuffle" title="Another strong combination; locked rows stay"${off || (mouseLocked() ? ' disabled' : '')}>Shuffle</button>` : ''}</div>
     ${layered() ? `<div class="hint"><b>All layers together</b></div><div class="btns">${AUTO_LAYER_SETUPS.map(([k, name, what]) => `<button data-setup="${k}" title="${esc(what)}"${off}>${esc(name)}</button>`).join('')}</div>` : ''}
     ${playing ? `<div class="btns"><button id="autoClear" title="The layers stop following the pointer"${off}>Stop following the pointer</button></div>` : ''}
-    <div class="hint" id="autoNote" role="status">${esc(autoNote)}</div>`;
+    <div class="hint" id="autoNote" role="status">${esc(autoNoteFor === 'mouse' ? autoNote : '')}</div>`;
   s.insertBefore(box, s.querySelector('.mouseBody'));
   box.querySelector('#autoForm').onclick = ()=>autoFormSetup(false);
   const sh = box.querySelector('#autoShuffle'); if(sh) sh.onclick = ()=>autoFormSetup(true);
   box.querySelectorAll('[data-setup]').forEach(b => b.onclick = ()=>autoStackSetup(b.dataset.setup));
-  const clear = box.querySelector('#autoClear'); if(clear) clear.onclick = ()=>{ autoNote = LAYERS.some(l => l.lock && hasPointerRoutes(l)) ? 'Locked layers still follow it.' : ''; autoApply([]); buildPanel(); };
+  const clear = box.querySelector('#autoClear'); if(clear) clear.onclick = ()=>{ autoNoteFor = 'mouse'; autoNote = LAYERS.some(l => l.lock && hasPointerRoutes(l)) ? 'Locked layers still follow it.' : ''; autoApply([]); buildPanel(); };
 }
 // X–Y rows: a lock that holds the slider through Shuffle
 function autoLockRow(row, k, name){

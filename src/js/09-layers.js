@@ -1448,7 +1448,7 @@ function drawTlOver(ph, now){
 // Animation is transient. Never save a sampled value back into a clip's base look.
 const clipValues = new WeakMap(), keyValues = new WeakMap();   // st -> {opacity, scale, hue}, and st -> {p, g, bg, layer}: slider values from keyframes (14d-timeline.js)
 // a state's sliders in one group, and a layer's own settings, with the clip's keyframes in place
-// st -> {p}: slider values that hold for one draw, set by drawStack and gone after it (routes on a form's own sliders)
+// st -> {p, g}: slider values that hold for one draw, set by drawStack and gone after it (routes on a form's own sliders, and keys held in keyboard play)
 const liveValues = new WeakMap();
 const keyed = (st, scope) => { const k = keyValues.get(st)?.[scope], v = liveValues.get(st)?.[scope]; return k || v ? Object.assign({}, st[scope], k, v) : st[scope]; };
 const keyedLayer = L => { const k = keyValues.get(L.st)?.layer, F = L.formats ? formatLayer(L) : L; return k ? Object.assign({}, F, k) : F; };
@@ -1474,7 +1474,13 @@ function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
     const layer=LAYERS[0];
-    if(!layer?.camera && !layer?.formats && !layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null && !keyValues.get(S)?.layer){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); drawScene(S, ph, now); return; }
+    if(!layer?.camera && !layer?.formats && !layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null && !keyValues.get(S)?.layer){
+      const p = layer && liveParams(layer, ph, now), g = keyZoom(S);   // keys being played (12e2-key-play.js)
+      if(p || g) liveValues.set(S, {p, g});
+      gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB);
+      try{ drawScene(S, ph, now); } finally { liveValues.delete(S); }
+      return;
+    }
   }
   const w = viewW(), h = viewH();   // an Overview tile (VIEW) draws its stack at its own size
   ensureLayerFBs(w, h);
@@ -1489,7 +1495,7 @@ function drawStack(ph, now, over){
   }
   if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   let base = over ? over.tex : null;
-  for(const l of LAYERS){ const p = l.routes && routedParams(l, ph, now); if(p) liveValues.set(l.st, {p}); }
+  for(const l of LAYERS){ const p = liveParams(l, ph, now), g = keyZoom(l.st); if(p || g) liveValues.set(l.st, {p, g}); }
   // grain once for the whole stack: the strongest Grain among the visible layers (GIF exports turn it off)
   const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +keyed(l.st,'g').grain || 0));
   grainOverride = 0;

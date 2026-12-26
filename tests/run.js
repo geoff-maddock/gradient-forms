@@ -1564,6 +1564,31 @@ section('auto setup');
     ok(u.length === 1 && u[0].layers.length === 2, 'auto setup: a layer moves with its matte'); }
 }
 
+section('keyboard play');
+{
+  const A = vm.runInContext('({KEY_PUSH, KEY_HIT, KEY_CODES, keyEase, keyFade, keyPushed, keyBeatAt, keyAssign, keyCleanMap, keyHitLayers, keySignature})', ctx);
+  ok(A.KEY_PUSH.length === 9 && A.KEY_HIT.length === 7 && A.KEY_CODES.size === 25 && !A.KEY_CODES.has('KeyP'), 'keys: nine pairs, seven pulses, and P stays Tap tempo');
+  let v = 0; for (let i = 0; i < 30; i++) v = A.keyEase(v, 1, 1/60, .35); ok(v === 1, 'keys: a held key takes hold within half a second');
+  let a = 1, b = 1; for (let i = 0; i < 12; i++) a = A.keyEase(a, 0, 1/60, .35); for (let i = 0; i < 6; i++) b = A.keyEase(b, 0, 1/30, .35);
+  ok(Math.abs(a - b) < 1e-9 && a > .4 && a < .7, 'keys: the spring back is the same at any frame rate');
+  for (let i = 0; i < 200; i++) a = A.keyEase(a, 0, 1/60, .35); ok(a === 0, 'keys: it comes all the way back');
+  let p = 1; for (let i = 0; i < 90; i++) p = A.keyFade(p, 1/60); ok(p === 0, 'keys: a pulse ends');
+  const d = ['a', 'A', 0, 2, .01, 1];
+  ok(A.keyPushed(d, 1, 1, .25) === 1.5 && A.keyPushed(d, 1, -1, .25) === .5 && A.keyPushed(d, 1, 0, .25) === 1, 'keys: a push is a share of the range either way');
+  ok(A.keyPushed(d, 1.9, 1, .5) === 2 && A.keyPushed(d, 1, 1, .5, [.5, 1.2]) === 1.2 && A.keyPushed(d, 1.6, 0, .5, [.5, 1.2]) === 1.6, 'keys: a push stops at the end of the range, and never moves the look on its own');
+  ok(A.keyBeatAt(1050, 0, 60) === 1050 && A.keyBeatAt(1500, 0, 60) === 2000 && A.keyBeatAt(500, 5000, 60) === 1000, 'keys: a tap waits for the next beat, unless it is just late');
+  const sc = n => Array.from({length: n}, (_, i) => ({id: 's' + i, v: 10 - i, lim: [0, 1]})), sets = [{layer: 1, bank: 0, scores: sc(6)}, {layer: 2, bank: 0, scores: sc(2)}, {layer: 4, bank: 0, scores: sc(6)}];
+  const got = A.keyAssign(sets); ok(got.length === 9 && got.slice(0, 5).map(m => m.layer + m.id).join() === '1s0,2s0,4s0,1s1,2s1', 'keys: layers take turns, strongest sliders first');
+  ok(new Set(got.map(m => m.layer + m.id)).size === 9 && new Set(A.keyAssign(sets, () => .3).map(m => m.layer + m.id)).size === 9, 'keys: no slider is on two pairs, shuffled or not');
+  ok(A.keyAssign([{layer: 0, bank: 0, scores: []}]).length === 0, 'keys: a form with no sliders gets no keys');
+  const stack = [{st: {scene: 'cutup'}, on: true}, {st: {scene: 'flower'}, on: true, lock: true}, {st: {scene: 'flower'}, on: false}];
+  const m = A.keyCleanMap([{layer: 0, id: 'inkShift', bank: 1, lim: [0, .5]}, {layer: 0, id: 'nope'}, {layer: 9, id: 'inkShift'}, {layer: 1, id: 'inkShift'}, null, {layer: 0, id: 'spread', lim: [1, 0]}], stack);
+  ok(m.length === 9 && m[0].id === 'inkShift' && m[0].lim[1] === .5 && !m[1] && !m[2] && !m[3] && !m[4] && m[5].lim === null && !m[8], 'keys: stored keys that no longer fit are dropped');
+  ok(A.keyCleanMap('x', stack).every(x => x === null), 'keys: a broken store gives empty keys');
+  ok(A.keyHitLayers(stack).join() === '0' && A.keyHitLayers(Array.from({length: 9}, () => stack[0])).join() === '2,3,4,5,6,7,8' && A.keyHitLayers(Array.from({length: 3}, () => stack[0])).join() === '1,2,0', 'keys: visible, unlocked layers pulse, front ones first and the bottom one last');
+  ok(!/keyMaps|keyPlay/.test(fnSource('linkObject')) && /recording \? null/.test(script.slice(script.indexOf('const keyOf'), script.indexOf('const keyOf') + 80)), 'keys: links and exports leave them out');
+}
+
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');

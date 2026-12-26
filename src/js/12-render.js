@@ -417,6 +417,7 @@ function tick(now){
   let drew = false;
   if(recording){ requestAnimationFrame(tick); return; }
   stepTestBeat(now); stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
+  keyStep(now);   // keyboard play (12e2-key-play.js)
   tempoStep(now);   // the beat clock, and loops that follow it (14c2-tempo.js)
   if(stagePending>=0) stageReady=stageIsReady(STAGE.slots[stagePending]);
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
