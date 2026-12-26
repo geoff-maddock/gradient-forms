@@ -8,6 +8,9 @@ precision highp int;
 out vec4 fragColor;
 uniform vec2 uRes;
 uniform float uPhase, uTime, uSeed;
+// 0, but the compiler can't tell. Windows compiles through Direct3D, which copies a function out at every call and unrolls short
+// loops: a big function called from one place, in a loop that starts here, compiles once instead of many times over
+#define LOOP0 min(0, int(uPhase*.5))
 uniform int uPalMode, uNStops;
 uniform float uPalSpace;   // 1: uStops hold OKLab and are blended perceptually
 uniform vec3 uPa, uPb, uPc, uPd;
@@ -177,9 +180,15 @@ const MAIN3D = `
 #ifndef NEPS
 #define NEPS .0008
 #endif
-vec3 calcNormal(vec3 p){
-  const vec2 e = vec2(1.,-1.)*NEPS;
-  return normalize(e.xyy*map(p+e.xyy).x + e.yyx*map(p+e.yyx).x + e.yxy*map(p+e.yxy).x + e.xxx*map(p+e.xxx).x);
+// the normal, and what map says at the point itself. That one comes last: scenes read what it left in their globals
+vec3 surfaceAt(vec3 p, out vec3 n){
+  const vec2 e = vec2(1.,-1.)*NEPS; vec3 m; n = vec3(0.);
+  for(int i = LOOP0; i < 5; i++){
+    vec3 k = i == 0 ? e.xyy : i == 1 ? e.yyx : i == 2 ? e.yxy : i == 3 ? e.xxx : vec3(0.);
+    m = map(p + k); n += k*m.x;
+  }
+  n = normalize(n);
+  return m;
 }
 void main(){
   T = uPhase*TAU;
@@ -218,7 +227,7 @@ void main(){
   }
   if(hit > 0.){
     cover = 1.;
-    vec3 p = ro + rd*hit; gMarchT = hit; vec3 n = calcNormal(p); vec3 m = map(p);
+    vec3 p = ro + rd*hit; gMarchT = hit; vec3 n; vec3 m = surfaceAt(p, n);
 #ifdef CUSTOM_SHADE
     col = sceneShade(p, n, rd, m);
 #else
@@ -230,7 +239,8 @@ void main(){
     float dif = clamp(dot(n,L),0.,1.);
     col *= mix(1., .4+.6*dif, uLight);
     if(uAO > 0.){
-      float ao = .5*clamp(map(p+n*.05).x/.05,0.,1.) + .5*clamp(map(p+n*.14).x/.14,0.,1.);
+      float ao = 0.;
+      for(int i = LOOP0; i < 2; i++){ float h = i == 0 ? .05 : .14; ao += .5*clamp(map(p + n*h).x/h, 0., 1.); }
       col *= mix(1., ao, uAO);
     }
     col += uSpec*pow(clamp(dot(reflect(rd,n),L),0.,1.), 24.);

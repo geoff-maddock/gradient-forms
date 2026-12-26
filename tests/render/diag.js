@@ -1,7 +1,7 @@
 const path=require('path'),{launch}=require('./browser.js');const PAGE='file://'+path.join(__dirname,'../../dist/index.html');
 const Z='min(0, int(uPhase*.5))';
 const V={
- none:s=>s,
+ none:s=>s, plain:s=>s.replace(/#define LOOP0 [^\n]*/,'#define LOOP0 0'),
  // the normal from one map call in a loop
  normal:s=>s.replace(/return normalize\(e\.xyy\*map\(p\+e\.xyy\)[^\n]*/,`vec3 n = vec3(0.); for(int i = ${Z}; i < 4; i++){ vec3 k = i == 0 ? e.xyy : i == 1 ? e.yyx : i == 2 ? e.yxy : e.xxx; n += k*map(p + k).x; } return normalize(n);`),
  // and mecha's edges and shadowing the same way

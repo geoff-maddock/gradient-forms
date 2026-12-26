@@ -306,7 +306,7 @@ vec3 map(vec3 p){
   }
   // shoulders and arms
   float sw = .25*u_stride*sin(w);
-  for(int i = 0; i < 2; i++){
+  for(int i = LOOP0; i < 2; i++){
     float s = i == 0 ? -1. : 1.; int k = int((i == 0 ? u_armL : u_armR) + .5);
     vec3 Sh = C + vec3(s*S.x, S.yz);
     if(k > 0){ joint(u, Sh, vec3(1., 0., 0.), .085*u_limb + .02, .06); arm(u, s, Sh + vec3(s*.06, 0., 0.), k, k == 2 || k == 3 ? kick : 0., s*sw); }
@@ -372,15 +372,16 @@ vec3 map(vec3 p){
   mR.y = (q.y - G)*.3;
   return mR;
 }
-// how far the distance field's slope falls off from a small step to a wider one: 0 on flat faces, towards 1 on corners and creases
-float edgeAt(vec3 p){
-  vec3 a = vec3(0.), b = vec3(0.);
-  for(int i = 0; i < 8; i++){                                                                              // one call in a loop: the shader holds one copy of the model here, not eight
+// x: how open the surface is, from two steps out along the normal. y: how far the distance field's slope falls off from a small
+// step to a wider one: 0 on flat faces, towards 1 on corners and creases
+vec2 lookAt(vec3 p, vec3 n){
+  float ao = 0.; vec3 a = vec3(0.), b = vec3(0.);
+  for(int i = LOOP0; i < 10; i++){                                                                         // one call in a loop: the shader holds one copy of the model here, not ten
     int k = i & 3; vec3 e = k == 0 ? vec3(1., -1., -1.) : k == 1 ? vec3(-1., -1., 1.) : k == 2 ? vec3(-1., 1., -1.) : vec3(1.);
-    float d = map(p + e*(i < 4 ? .0012 : .006)).x;
-    if(i < 4) a += e*d; else b += e*d;
+    float d = map(p + (i < 4 ? e*.0012 : i < 8 ? e*.006 : n*(i == 8 ? .05 : .16))).x;
+    if(i < 4) a += e*d; else if(i < 8) b += e*d; else ao += .5*clamp(d/(i == 8 ? .04 : .12), 0., 1.);
   }
-  return 1. - min(length(b)/.006/max(length(a)/.0012, .01), 1.);
+  return vec2(ao, 1. - min(length(b)/.006/max(length(a)/.0012, .01), 1.));
 }
 // the ground is only a cast shadow, so the background stays the user's own (and still exports transparent)
 vec3 sceneBackground(vec2 uv, vec3 rd){
@@ -391,7 +392,7 @@ vec3 sceneBackground(vec2 uv, vec3 rd){
   vec3 g = ro + rd*(MK_GROUND - ro.y)/rd.y;
   if(ro.y < MK_GROUND || length(g.xz) > 2.6) return c;
   vec3 L = normalize(vec3(.5, 1., .45)); float t = .02, s = 1.;
-  for(int i = 0; i < 18; i++){
+  for(int i = LOOP0; i < 18; i++){
     float d = map(g + L*t).x; s = min(s, 14.*d/t);
     if(s < .02 || t > 2.8) break;
     t += clamp(d*.9, .025, .6);
@@ -408,7 +409,7 @@ float digit(int n, vec2 c){                                                     
 vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   vec3 l = mHP, b = mHB; float seed = mHS, id = m.z, kit = mKit;                                           // read before map runs again
   float fr = 1. - clamp(dot(n, -rd), 0., 1.), cyc = uPhase*uPalCycles, ys = m.y;
-  float edge = edgeAt(p);
+  vec2 look = lookAt(p, n); float edge = look.y;
   float line = smoothstep(.12, .25, edge), dark = 0., chip = 0., tone = 0.;
   if(seed > .5 && b.x > 0.){
     // the face this point is on, and where on it
@@ -458,8 +459,7 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   vec3 st = p*vec3(9., 30., 9.); st.xy = rot(.6)*st.xy;
   float br = (vnoise3(st) - .5)*2.*u_paint;
   vec3 L = normalize(vec3(.35, .8, .7));
-  float ao = 1.;
-  if(uAO > 0.){ float o = 0.; for(int i = 0; i < 2; i++) o += .5*clamp(map(p + n*(i == 0 ? .05 : .16)).x/(i == 0 ? .04 : .12), 0., 1.); ao = mix(1., o, uAO); }
+  float ao = mix(1., look.x, uAO);
   float dif = dot(n, L), sp = pow(clamp(dot(reflect(rd, n), L), 0., 1.), id > .8 || abs(id - .702) < .01 ? 30. : 10.);
   vec3 base = pal((fr*uFres*.6 + ys*uCoord + id*uIdMix)*uPalScale + cyc);
   float lit = smoothstep(-.03, .03 + .25*(1. - u_ink), dif*.8 + .12 - (1. - ao)*.55 + br*.16);

@@ -5,7 +5,7 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 20
-    strategy: {fail-fast: false, matrix: {part: ["mecha:normal mecha:calls", "mecha:loops mecha:legs", "mecha:legs mecha:loops", "mecha:bare guardian:bare", "guardian:normal guardian:loops", "guardian:loops", "mechkit:normal mechkit:loops", "mechkit:bare mechkit:loops", "glyphSynth:none glyphSynth:loops gradBlend:loops", "gridWreck:loops prism:loops patternRoom:loops carvedRelief:loops"]}}
+    strategy: {fail-fast: false, matrix: {part: ["mecha:none mecha:plain", "guardian:none guardian:plain", "mechkit:none", "mechkit:plain", "glyphSynth:none glyphSynth:plain gradBlend:none", "gridWreck:none gridWreck:plain gradBrush:none", "flower:none shell:none maw:none ferrofluid:none molten:none boneOracle:none sigil:none gyroid:none iridescent:none taffy:none"]}}
     defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v4

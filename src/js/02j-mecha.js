@@ -253,7 +253,7 @@ vec3 map(vec3 p){
     }
   }
   // shoulders and arms (the right hand holds the blade)
-  for(int i = 0; i < 2; i++){
+  for(int i = LOOP0; i < 2; i++){
     float s = i == 0 ? -1. : 1., raise = clamp(u_guard + kick*(u_guard > .5 ? -1. : 1.), 0., 1.);
     vec3 S = vec3(s*(cw*1.28 + .04 + fl*.03), .54, 0.);
     float sw = -s*.35*u_stride*sin(w);
@@ -266,8 +266,7 @@ vec3 map(vec3 p){
       mkPlate(l, .42 + .25*u_flare + (s > 0. ? raise*.5 : 0.) + .04*sin(T + s), .3*so, .1*so, .135*so, 1.1, .16);
     }
   }
-  mkLeg(q, -1., hipY, liftA, fl);
-  mkLeg(q, 1., hipY, liftB, fl);
+  for(int i = LOOP0; i < 2; i++) mkLeg(q, i == 0 ? -1. : 1., hipY, i == 0 ? liftA : liftB, fl);
   // the scabbard, slung at the left hip
   if(u_blade > 0.){
     mkP = pu;
@@ -287,18 +286,25 @@ vec3 map(vec3 p){
   }
   return mkRes;
 }
-float mkSlope(vec3 p, float h){
-  const vec2 e = vec2(1., -1.);
-  return length(e.xyy*map(p + e.xyy*h).x + e.yyx*map(p + e.yyx*h).x + e.yxy*map(p + e.yxy*h).x + e.xxx*map(p + e.xxx*h).x)/h;
+// x: how open the surface is, from two steps out along the normal. y: edges, by how far the slope falls off from a small
+// step to a wider one: 0 on flat faces, towards 1 on corners and creases. One loop, so the shader holds one copy of the figure here
+vec2 mkLook(vec3 p, vec3 n){
+  float ao = 0.; vec3 a = vec3(0.), b = vec3(0.); int last = u_ink > 0. ? 10 : 2;
+  for(int i = LOOP0; i < 10; i++){
+    if(i >= last) break;
+    int k = i & 3; vec3 e = k == 0 ? vec3(1., -1., -1.) : k == 1 ? vec3(-1., -1., 1.) : k == 2 ? vec3(-1., 1., -1.) : vec3(1.);
+    float d = map(p + (i < 2 ? n*(i == 0 ? .05 : .14) : e*(i < 6 ? .0055 : .0012))).x;
+    if(i < 2) ao += .5*clamp(d/(i == 0 ? .04 : .1), 0., 1.); else if(i < 6) a += e*d; else b += e*d;
+  }
+  return vec2(ao, 1. - min(length(a)/.0055/max(length(b)/.0012, .01), 1.));
 }
-// edges by how far the slope falls off from a small step to a wider one: 0 on flat faces, towards 1 on corners and creases
-float mkEdge(vec3 p){ return 1. - min(mkSlope(p, .0055)/max(mkSlope(p, .0012), .01), 1.); }
 vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   float fr = 1. - clamp(dot(n, -rd), 0., 1.), cyc = uPhase*uPalCycles;
   if(u_panels > 0.) cyc += .17*step(.5, fract(m.y/.3*u_panels));                                         // bands of the next colour up the figure
   vec3 L = normalize(vec3(.5, .8, .6));
-  float dif = clamp(dot(n, L), 0., 1.), sp = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 24.), ao = 1.;
-  if(uAO > 0.) ao = mix(1., .5*clamp(map(p + n*.05).x/.04, 0., 1.) + .5*clamp(map(p + n*.14).x/.1, 0., 1.), uAO);
+  float dif = clamp(dot(n, L), 0., 1.), sp = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 24.);
+  vec2 look = mkLook(p, n);
+  float ao = mix(1., look.x, uAO);
   vec3 soft = pal((fr*uFres + m.y*uCoord + m.z*uIdMix)*uPalScale + cyc);
   soft = soft*mix(1., .4 + .6*dif, uLight)*ao + uSpec*sp;
   if(u_ink <= 0.) return soft;
@@ -306,7 +312,7 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   vec3 flat0 = pal((m.y*uCoord + m.z*uIdMix)*uPalScale + cyc);
   float lit = smoothstep(.3, .33, dot(n, normalize(vec3(.3, .75, .85)))*ao + .1);
   vec3 wb = flat0*mix(1., mix(.5, 1.04, lit), .35 + .65*uLight) + uSpec*smoothstep(.45, .5, sp);
-  float line = smoothstep(.1, .22, mkEdge(p)) + smoothstep(.74, .84, fr);
+  float line = smoothstep(.1, .22, look.y) + smoothstep(.74, .84, fr);
   wb = mix(wb, wb*.1, clamp(line, 0., 1.)*.9);
   return mix(soft, wb, u_ink);
 }`

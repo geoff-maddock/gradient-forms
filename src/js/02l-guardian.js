@@ -250,17 +250,25 @@ vec3 map(vec3 p){
   float jw = clamp(u_jaw + .06*br + gBite*u_bite*.8, 0., 1.);
   vec3 mp = q - vec3(0., -.38 - .06*gV[4] - .1*one, .26 - .62*gTuck);
   int ma = gMa, mb = gMb;
-  if(ma == mb || gW < .002) mouth(mp, ma, jw);
-  else if(gW > .998) mouth(mp, mb, jw);
-  else { vec3 o = gR; mouth(mp, ma, jw); vec3 a = gR; gR = o; mouth(mp, mb, jw); gR = vec3(mix(a.x, gR.x, gW), 0., a.x + (gW - .5)*.5 < gR.x ? a.z : gR.z); }   // half way, one mouth melts into the other
+  bool only = ma == mb || gW < .002, both = !only && gW <= .998; vec3 o = gR, a0;
+  for(int i = LOOP0; i < 2; i++){
+    if(i == 1){ if(!both) break; a0 = gR; gR = o; }
+    mouth(mp, only || (both && i == 0) ? ma : mb, jw);
+  }
+  if(both) gR = vec3(mix(a0.x, gR.x, gW), 0., a0.x + (gW - .5)*.5 < gR.x ? a0.z : gR.z);                   // half way, one mouth melts into the other
   int ca = gCa, cb = gCb; vec3 q0 = q; q.y += .75*gTuck; q.z += .35*gTuck;
-  if(ca == cb || gW < .002) crown(q, ca);
-  else if(gW > .998) crown(q, cb);
-  else { vec3 o = gR; crown(q, ca); vec3 a = gR; gR = o; crown(q, cb); gR = vec3(mix(a.x, gR.x, gW), 0., a.x + (gW - .5)*.5 < gR.x ? a.z : gR.z); }
+  only = ca == cb || gW < .002; both = !only && gW <= .998; o = gR;
+  for(int i = LOOP0; i < 2; i++){
+    if(i == 1){ if(!both) break; a0 = gR; gR = o; }
+    crown(q, only || (both && i == 0) ? ca : cb);
+  }
+  if(both) gR = vec3(mix(a0.x, gR.x, gW), 0., a0.x + (gW - .5)*.5 < gR.x ? a0.z : gR.z);
   q = q0;
-  eyeAt(q, e0, er, md*(1. - one), 0.);
-  if(tri > .05) eyeAt(q, vec3(0., ey + er*1.75 + .16, .24 - .1*(1. - tri)), er*.6*tri, 0., 1.);
-  if(quad > .05) eyeAt(q, vec3(ex*1.72, ey - er*1.5, -.04), er*.62*quad, md, 1.);
+  for(int i = LOOP0; i < 3; i++){
+    if((i == 1 && tri <= .05) || (i == 2 && quad <= .05)) continue;
+    eyeAt(q, i == 0 ? e0 : i == 1 ? vec3(0., ey + er*1.75 + .16, .24 - .1*(1. - tri)) : vec3(ex*1.72, ey - er*1.5, -.04),
+      i == 0 ? er : i == 1 ? er*.6*tri : er*.62*quad, i == 0 ? md*(1. - one) : i == 1 ? 0. : md, i == 0 ? 0. : 1.);
+  }
   // the open head: each half is cut along the middle and hollow, round one large eye
   if(gOpen > .001){
     float cut = max(-p.x, .74 - length((p - vec3(0., .02, -.32))*vec3(1., .86, 1.)));
@@ -342,8 +350,16 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   vec3 L = normalize(vec3(-.35, .8, .62)), base = eye ? vec3(0.) : pal((lamp ? .702 : id) + cyc);
   // light held off by nearby shells
   float ao = 1., sh = 1.;
-  { float s = 0., w = 1.; for(int i = 1; i <= 4; i++){ float h = .035*float(i*i); s += max(0., h - map(p + n*h).x)*w/h; w *= .62; } ao = clamp(1. - .5*s*u_deep, 0., 1.); }
-  { float t = .03; for(int i = 0; i < 12; i++){ float d = map(p + n*.012 + L*t).x; sh = min(sh, 9.*d/t); if(sh < .02) break; t += clamp(d, .03, .22); } sh = clamp(sh, 0., 1.); }
+  // and, last, how much of the room the coat can see. All in one loop, so the shader holds one copy of the head here
+  vec3 rf = reflect(rd, n); float s = 0., w = 1., t = .03, occ = 0.;
+  for(int i = LOOP0; i < 17; i++){
+    if(i > 3 && i < 16 && sh < .02) continue;
+    float h = .035*float((i + 1)*(i + 1)), d = map(p + (i < 4 ? n*h : i < 16 ? n*.012 + L*t : rf*.16)).x;
+    if(i < 4){ s += max(0., h - d)*w/h; w *= .62; }
+    else if(i < 16){ sh = min(sh, 9.*d/t); t += clamp(d, .03, .22); }
+    else occ = clamp(d/.13, 0., 1.);
+  }
+  ao = clamp(1. - .5*s*u_deep, 0., 1.); sh = clamp(sh, 0., 1.);
   if(abs(id - .003) < .001 || abs(id - .178) < .001){ ao = max(ao, .7); sh = max(sh, .45); }                  // lids sit deep in the sockets: keep them readable
   float bump = 0.;
   if(paint){
@@ -379,8 +395,8 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   col += base*base*u_sub*.55*wrap*(1. - dif)*mix(.4, 1., sh)*ao*(eye || dark ? 0. : 1.);                      // skin glows where light only grazes it
   col = mix(base, col, clamp(uLight, 0., 1.5));
   // lacquer: a clear coat over the colour
-  vec3 rf = reflect(rd, n); float coat = eye || lamp ? 1. : dark ? .25 : .82;
-  float occ = clamp(map(p + rf*.16).x/.13, 0., 1.)*mix(.35, 1., ao);
+  float coat = eye || lamp ? 1. : dark ? .25 : .82;
+  occ *= mix(.35, 1., ao);
   float kr = (.085 + .85*fr)*u_lacquer*(eye ? 1.5 : 1.)*mix(1., .35, u_deep*.3);
   col += studio(rf, coat, ca, cb)*kr*occ*2.1*(dark ? .3 : 1.);
   col += vec3(1., .97, .92)*pow(clamp(dot(rf, L), 0., 1.), eye ? 420. : 130.)*(eye ? 1.6 : .75)*min(u_lacquer, 1.2)*sh*(uSpec*2. + .35);
