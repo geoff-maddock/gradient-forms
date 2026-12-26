@@ -8,7 +8,7 @@ fxFold: {
   params:[
     ['mode','Fold: inside out · petals · double spiral · hyperbolic disc · ball · arches',0,5,1,3,I],
     ['folds','Repeats (petals, spiral, ball, arches)',1,12,1,3,I], ['arms','Spiral arms',-8,8,1,1,I], ['gap','Distance between spiral ends',.1,2.5,.01,1.1],
-    ['sides','Disc: sides of a tile',3,12,1,5,I], ['corner','Disc: tiles round a corner',3,12,1,4,I], ['mirror','Disc: mirror inside each tile',0,1,1,1,B],
+    ['sides','Tile sides (disc)',3,12,1,5,I], ['corner','Tiles round a corner (disc)',3,12,1,4,I], ['mirror','Mirror inside each tile (disc)',0,1,1,1,B],
     ['scale','Source zoom',.1,6,.01,1], ['size','Size on screen',.2,3,.005,.95], ['turn','Turn',-3.142,3.142,.01,0], ['tilt','Tilt (ball)',-1.57,1.57,.01,.4],
     ['cx','Centre X',-1.5,1.5,.005,0], ['cy','Centre Y',-1,1,.005,0], ['srcX','Aim at X',-2,2,.005,0], ['srcY','Aim at Y',-2,2,.005,0],
     ['edge','Outside the disc or ball: dark · unfolded picture · mirrored',0,2,1,0,I], ['shade','Shading (disc, ball)',0,1,.01,.5],

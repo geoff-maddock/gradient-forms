@@ -48,7 +48,7 @@ function freeSceneBuild(L){
 function sceneStill(t, rw, rh){
   let L = SCN_BUILDS.get(t.key);
   if(!L){ try{ L = sceneLayers(t.e); }catch(e){ return false; } if(!L.length) return false; SCN_BUILDS.set(t.key, L); }
-  const states = [...new Set(L.map(l => l.st.scene))].map(programState);
+  const states = layerPrograms(L).map(programState);
   if(states.includes('failed')){ SCN_BUILDS.delete(t.key); freeSceneBuild(L); return false; }
   if(states.includes('pending')){ drawPending = true; return null; }
   const ar = +t.e.aspect || S.aspect;

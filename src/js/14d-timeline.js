@@ -40,7 +40,8 @@ const keyLimits = {opacity:[0,1],scale:[.1,3],hue:[-1,1]};
 const KEY_LAYER_DEFS = LAYER_DEFS.filter(d => d[0] !== 'rate').concat([
   ['turn','Rotation (°)',-180,180,1,0], ['flipX','Flip horizontal',0,1,1,0,B], ['flipY','Flip vertical',0,1,1,0,B],
   ['matteLuma','Matte channel: Alpha · Luminance',0,1,1,0,I], ['matteInvert','Invert matte',0,1,1,0,B], ['matteBlur','Matte edge softness',0,.025,.001,0],
-  ['warpX','Displacement: horizontal',-.5,.5,.005,0], ['warpY','Displacement: vertical',-.5,.5,.005,0], ['warpEdge','Displacement edges: Clip · Mirror · Wrap',0,2,1,1,I]]);
+  ['warpX','Displacement: horizontal',-.5,.5,.005,0], ['warpY','Displacement: vertical',-.5,.5,.005,0], ['warpEdge','Displacement edges: Clip · Mirror · Wrap',0,2,1,1,I]],
+  STEER_AMOUNTS.map(([k,n,...r]) => [k,'Steering: '+n.toLowerCase(),...r]), [['steerSoft','Steering: softness',...STEER_SOFT.slice(2)]]);
 // a slider that keys can move: {label, min, max, step, hold: it can only hold}, or null
 function keyInfo(scene, key){
   const sc = SCENES[scene]; if(!sc || typeof key !== 'string') return null;
@@ -395,7 +396,7 @@ function tlShow(t, quiet){
 // Sample the same lanes and transitions used by the editor, without moving its playhead.
 function timelinePlan(fps, speed){
   const total = Math.max(1, Math.round(tlLength()*fps/speed));
-  const scenes = [...new Set(TL.clips.flatMap(c=>c.look.layers.filter(l=>layerOn(l) !== false || l.matteId).map(l=>l.st.scene)))];
+  const scenes = [...new Set(TL.clips.flatMap(c=>layerPrograms(drawnLayers(c.look.layers),c.look.layers)))];
   function sample(index){
     const t = tlClamp(index, 0, total - .00001)*speed/fps;
     const a = tlShow(t, true);

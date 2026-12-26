@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 174 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 180 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -65,6 +65,8 @@ Open **Glass harbour** and expand **Compose → Layers → Scene camera**. Pan, 
 To make one look work in 9:16, 4:5, 1:1 and 16:9, expand **Compose → Layers → Format layout**. Turn on **Keep a focal point in every format** and drag the ring onto the subject. The format you set it in stays as it is; the others shift each layer's picture so the subject keeps its place. It is the point the scene camera turns around, too. Backgrounds, effects, fixed overlays, lettering and visualizers that already spread themselves across the frame are not shifted. For anything else, pick a format, select a layer and turn on **Only in 16:9** (or whichever format is showing) to give it its own scale, offsets and visibility there. Keyframes and layer modulation still replace those values while they run. Links, projects, stage slots, clips, proofs and exports all carry both.
 
 Open **Night shift** for a kinetic poster. The headline enters letter by letter and the lower line moves word by word. Select either layer, edit **Text → Letter spacing**, then open **Form & motion** in Letter reveal. Adjust **Path bend** and **Baseline offset** to shape the title. Under **Animation**, choose **Path** for Entrance, set the direction and stagger, and leave enough **Hold** to read the whole title. Bounce applies to Ease out.
+
+In **Engraved guardian**, select **Engraving** and open **Layers → Steering**. A hidden form turns this layer's own sliders at every point: here its brightness sets how thick each line is and how far it shifts. Steering can turn up to three things, from any smooth slider to zoom, position or time, and a 3D form can steer by its depth. Lines stay sharp, because the pattern is drawn with new numbers instead of being bent afterwards. Search **Steered figures** for six scenes, some of them folded with the **Fold** effect.
 
 In **Pressure type**, select **Headline** and open **Layers → Displacement map**. The hidden **Current** layer bends only the scrolling text. Check **Preview field** to see its brightness, then uncheck it and try negative Horizontal or Vertical values to reverse the bend. Clip leaves gaps at the edges, Mirror reflects the image and Wrap brings it back from the opposite edge. Set both strengths to zero to bypass the map.
 

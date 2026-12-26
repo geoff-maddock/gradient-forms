@@ -440,7 +440,7 @@ function exEntries(){
 EX.canScore = typeof gl !== 'undefined' && !!gl;
 // a candidate drawn small (two moments, and its base alone) and scored; null while a shader compiles
 function exMeasure(c, now){
-  const ids = [...new Set(c.layers.map(l => l.st.scene))], states = ids.map(programState);
+  const ids = layerPrograms(c.layers), states = ids.map(programState);
   if(states.includes('failed')) return {s: -1};
   if(states.includes('pending')) return null;
   const L = layersFromLook(c); if(L.length !== c.layers.length) return {s: -1};
@@ -474,7 +474,7 @@ function exScoreStep(now){
 }
 // one tile's stack into the bottom-left VIEW corner of the canvas; false while a shader compiles
 function exDrawTile(c, ph, now){
-  const L = exLayersOf(c), ids = L.map(l => l.st.scene);
+  const L = exLayersOf(c), ids = layerPrograms(L);
   const states = ids.map(programState);
   if(states.some(s => s !== 'ready')){ if(!states.includes('failed')) drawPending = true; return false; }
   const keep = {L: LAYERS, A: ACTIVE, S, out: OUT_FB};

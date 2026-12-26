@@ -203,7 +203,7 @@ section('shader compile');
       getProgramParameter: (p, k) => k === 99 ? p.done : k === 3 ? p.ok : 0, getShaderParameter: () => false,
       getShaderInfoLog: () => 'ERROR: 0:2: oops', getProgramInfoLog: () => 'link failed', getActiveUniform: () => null, getUniformLocation: () => null,
       getExtension: n => n === 'KHR_parallel_shader_compile' && ext ? {COMPLETION_STATUS_KHR: 99} : null};
-    const c = {console, gl, VS: 'vs', progCache: {}, buildSource: id => 'void main(){}\n' + id, SCENES: new Proxy({sim1: {sim: {}}}, {get: (t, k) => t[k] || {}}), simProgs: {},
+    const c = {console, gl, VS: 'vs', progCache: {}, programSource: id => 'void main(){}\n' + id, progScene: id => id, SCENES: new Proxy({sim1: {sim: {}}}, {get: (t, k) => t[k] || {}}), simProgs: {},
       // the simulation passes (09e-sim.js), faked: one program each, collected or failed as the fake GL says
       simStart: () => [gl.createProgram(), gl.createProgram()], simCompiled: (list) => list.every(p => p.done),
       simFinish(id, list){ if(list.some(p => !p.ok)) return 'sim pass failed'; c.simProgs[id] = list; return ''; }};
@@ -1530,7 +1530,7 @@ section('effect layers');
   const lib = script.slice(script.indexOf('const FX_LIB'), script.indexOf('const isFx'));
   ok(/uniform sampler2D uSrc/.test(lib) && /1\. - abs\(1\. - mod\(st, 2\.\)\)/.test(lib), 'effects sample the stack, mirrored outside the frame so warps show no edge');
   ok(/sc\.kind==='fx'\) return PRELUDE \+ uni \+ FX_LIB/.test(fnSource('buildSource')), 'effect shaders get the stack sampler');
-  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ DETAIL = DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = \[0, 0\]; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
+  ok(/FX_SRC = base;/.test(fnSource('drawStack')) && /finally \{ STEER = DETAIL = DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = \[0, 0\]; \}/.test(fnSource('drawStack')), 'the stack hands each effect its picture so far, and lets go afterwards');
   const raw = fnSource('drawSceneRaw');
   ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /gl\.activeTexture\(gl\.TEXTURE4\);\n[^\n]*\n\s*gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
@@ -2663,6 +2663,34 @@ section('fold');
   // the smallest number of tiles round a corner that is still hyperbolic: (p - 2)(q - 2) > 4
   for (let p = 3; p <= 12; p++){ const q = Math.floor(4 / (p - 2) + 1e-4) + 3; ok((p - 2) * (q - 2) > 4 && (p - 2) * (q - 3) <= 4, `${p}-sided tiles: at least ${q} round a corner`); }
   ok(/floor\(4\.\/\(P - 2\.\) \+ 1e-4\) \+ 3\./.test(g), 'the shader keeps to that');
+}
+
+section('steering');
+{
+  // the part of the script before WebGL is in ctx; its source builder is added here
+  const Q = vm.runInContext('(() => {' + script.match(/const IMAGE_LIB = .*/)[0] + '\n' + fnSource('buildSource') +
+    ';globalThis.buildSource = buildSource; return {steerTargets, steerOf, layerPrograms, drawnLayers, layerProps, layerFromDef, programSource, progScene, canSupplyMatte, remapMattes, clone: x => JSON.parse(JSON.stringify(x))}; })()', ctx);
+  vm.runInContext("S = S || {aspect: 1, res: 1};", ctx);
+  const L = o => Q.layerFromDef({preset: 0, blend: 0, key: 0, ...o}), src = L({vis: 'flower', matteId: 3, on: false}), hit = L({vis: 'opArt', steer: 3, steerTo: ['p.duty', 'zoom'], steer1: .5, steer2: -.2, steerBy: 1});
+  const all = Object.keys(R.SCENES), can = all.filter(id => Q.steerTargets(id).length);
+  ok(all.every(id => !!Q.steerTargets(id).length === !(R.SCENES[id].sim || R.SCENES[id].points)), 'everything but simulations and point clouds can be steered');
+  ok(can.every(id => Q.steerTargets(id).every(([k]) => !k.startsWith('p.') || !R.SCENES[id].params.find(d => 'p.' + d[0] === k)[6])), 'whole numbers and switches are never steered, so loops keep closing');
+  const known = Q.steerTargets('opArt').map(t => t[0]).filter(k => k.startsWith('p.'));
+  hit.steerTo = [known[0], 'zoom'];
+  const s = Q.steerOf(hit, [src, hit]);
+  ok(s && s.src === src && s.depth && s.prog === `opArt~${known[0]},zoom`, 'a steered layer has its own program, named after what is steered');
+  ok(Q.layerPrograms(Q.drawnLayers([src, hit]), [src, hit]).sort().join() === ['flower', 'flower#depth', s.prog].sort().join(), 'everything the stack draws with is compiled first: the steered program and the depth of its source');
+  ok(Q.progScene(s.prog) === 'opArt' && Q.progScene('flower#depth') === 'flower', 'and each names its visualizer');
+  ok(Q.steerOf({...hit, steerTo: ['p.nothing']}, [src, hit]) === null && Q.steerOf({...hit, steer: 9}, [src, hit]) === null, 'no source or no known slider: drawn as usual');
+  ok(!Q.canSupplyMatte(hit) && Q.canSupplyMatte(src), 'a steered layer cannot steer another in turn');
+  const p = Q.layerProps({...hit, steerTo: ['zoom', 'zoom', 'p.x); evil', 4, 'time', 'x', 'y'], steer1: 9, steer2: 'a', steerSoft: -1, steerBy: 7, steerFlip: 1});
+  ok(p.steerTo.join() === 'zoom,time,x' && p.steer1 === 1 && p.steer2 === 0 && p.steerSoft === 0 && p.steerBy === 0 && p.steerFlip === 1, 'a loaded scene\'s steering is cleaned: three known targets at most, amounts in range');
+  ok(Q.layerProps(src).steerTo === undefined, 'layers that are not steered save nothing about it');
+  const parts = [L({vis: 'flower', matteId: 3}), L({vis: 'opArt', steer: 3, steerTo: ['zoom']})]; Q.remapMattes(parts, [src, hit]);
+  ok(parts[0].matteId !== 3 && parts[1].steer === parts[0].matteId, 'a pasted group steers from its own copy');
+  const G = Q.programSource(s.prog), id = known[0].slice(2);
+  ok(G.includes(`uniform float u_${id}_; float u_${id};`) && G.indexOf(`u_${id} = clamp(`) > G.lastIndexOf('T = uPhase*TAU;'), 'a steered slider becomes a variable, set before the picture is worked out');
+  ok(R.SCENE_DEFS.filter(d => d.layers.some(l => l.steer)).length === 6, 'six starter scenes are steered');
 }
 
 section('ferrofluid');
@@ -6394,7 +6422,7 @@ section('reaction-diffusion');
     ok(S5.p.feed === to.p.feed && S5.p.kill === to.p.kill && S5.g.loop === 20, 'after halfway: the second preset\'s simulation');
   }
   // wiring
-  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simBuffer') + fnSource('simFormats'), ctxReset = script.slice(script.indexOf('function forgetGLResources'), script.indexOf('function forgetGLResources') + 900);
+  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simBuffer') + fnSource('simFormats'), ctxReset = script.slice(script.indexOf('function forgetGLResources'), script.indexOf('function forgetGLResources') + 1000);
   ok(/sc\.sim \? SIM_LIB : ''/.test(bs), 'simulation scenes get the state uniforms');
   ok(prep.includes('gl.getParameter(gl.FRAMEBUFFER_BINDING)') && prep.indexOf('gl.getParameter(gl.FRAMEBUFFER_BINDING)') < prep.indexOf('simFor(') && prep.includes('gl.bindFramebuffer(gl.FRAMEBUFFER, keepFB)'), 'save the layer target before allocating simulation buffers and restore it for the first frame');
   ok(raw.indexOf('simPrepare(st, ph)') > 0 && raw.indexOf('simPrepare(st, ph)') < raw.indexOf('gl.useProgram') && /TEXTURE6\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.a\)/.test(raw) && /TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.b\)/.test(raw) && /f\('uSimMix', sim\.mix\)/.test(raw), 'the scene steps its simulation before drawing, then reads both runs and the blend');
@@ -6468,7 +6496,7 @@ section('slime mould');
   // wiring: formats, background compile, stills that wait, exact PNGs
   const fm = fnSource('simFormats');
   ok(/blend: f && gl\.getExtension\('EXT_float_blend'\) \? F32 : f \? F16 : U8/.test(fm), 'a trail is 32-bit only where float blending is allowed, else 16-bit');
-  ok(/sim: SCENES\[id\]\.sim && !simProgs\[id\] \? simStart\(id\) : null/.test(fnSource('startProgram')) && /simCompiled\(P\.sim, pscExt\)/.test(fnSource('pollPrograms')) && /const simErr = P\.sim \? simFinish\(id, P\.sim\) : '';/.test(fnSource('finishProgram')), 'a simulation\'s passes compile in the background with its scene, which is ready only when they all are');
+  ok(/sim: sc\.sim && !simProgs\[id\] \? simStart\(id\) : null/.test(fnSource('startProgram')) && /simCompiled\(P\.sim, pscExt\)/.test(fnSource('pollPrograms')) && /const simErr = P\.sim \? simFinish\(id, P\.sim\) : '';/.test(fnSource('finishProgram')), 'a simulation\'s passes compile in the background with its scene, which is ready only when they all are');
   ok(/return Object\.assign\(\{pass, vsrc, fsrc\}, beginProgram\(vsrc, fsrc\)\);/.test(fnSource('simStart')), 'passes start compiling through the shared helper');
   const rt = fnSource('renderThumb'), ps = fnSource('presetStill'), ov = fnSource('drawOverview');
   ok(/simWaiting = false;/.test(rt) && /if\(simWaiting\) return null;/.test(rt), 'a still isn\'t taken while a simulation is still catching up');
@@ -7325,7 +7353,7 @@ section('points');
   ok(draw.indexOf('pointsPass(P.pts, st, sc, set)') > 0 && draw.indexOf('pointsPass(P.pts') < draw.indexOf('gl.useProgram(pr)') && draw.indexOf("gl.bindTexture(gl.TEXTURE_2D, FX_SRC)") < draw.indexOf('pointsPass('), 'the points are drawn first, with the stack below already bound');
   ok(/if\(pts\)\{ gl\.activeTexture\(gl\.TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, pts\);[^\n]*i1\('uPts', 7\);/.test(draw) && /if\(sim \|\| pts\)\{ for\(const u of \[gl\.TEXTURE6, gl\.TEXTURE7\]\)/.test(draw), 'the points are read on unit 7 and unbound after');
   ok(/PTS_FB\.length = 0; PTS_DATA\.clear\(\); ptsVAO = null;/.test(fnSource('forgetGLResources')), 'a restored context rebuilds the points buffers');
-  ok(/pts: SCENES\[id\]\.points \? pointsStart\(id\) : null/.test(fnSource('startProgram')) && /pointsFinish\(P\.pts\)/.test(fnSource('finishProgram')), 'the points program compiles with the scene and fails with it');
+  ok(/pts: sc\.points \? pointsStart\(id\) : null/.test(fnSource('startProgram')) && /pointsFinish\(P\.pts\)/.test(fnSource('finishProgram')), 'the points program compiles with the scene and fails with it');
 }
 
 section('metamorphoses');

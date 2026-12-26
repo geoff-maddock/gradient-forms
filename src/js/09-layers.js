@@ -45,11 +45,12 @@ function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== und
   if(o.detail!==undefined && ![1,2,3].includes(o.detail)) o.detail=0;
   for(const k of ['flipX','flipY']) if(o[k]!==undefined) o[k]=o[k]===1?1:0;
   if(typeof l.label==='string' && l.label.trim()) o.label=l.label.trim().slice(0,48);
-  for(const k of ['matteId','keyId','matte','displace']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
+  for(const k of ['matteId','keyId','matte','displace','steer']) if(Number.isSafeInteger(l[k]) && l[k]>0) o[k]=l[k];
   if(o.displace){
     for(const key of ['warpX','warpY']) o[key]=Number.isFinite(l[key])?Math.max(-.5,Math.min(.5,l[key])):0;
     o.warpEdge=[0,1,2].includes(l.warpEdge)?l.warpEdge:1;
   }
+  if(o.steer) cleanSteer(l,o);
   if(o.matte){
     o.matteLuma=l.matteLuma===1?1:0;
     o.matteInvert=l.matteInvert===1?1:0;
@@ -698,6 +699,7 @@ const SCENE_DEFS = [
   ...shellScenes(),
   ...guardianScenes(),
   ...wreckScenes(),
+  ...steeredScenes(),
   ...brushScenes(),
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
@@ -713,6 +715,7 @@ const STARTER_GROUPS = [
   ['Mech yard', ['Dust convoy', 'Red sun duel', 'Turnaround sheet', 'Kit box art', 'Squad cards', 'Neon patrol']],
   ['Guardians', ['Lamp warden', 'Mirror temple', 'Signal loss', 'Idol poster', 'Three wardens', 'Changing of the guard', 'Inner sanctum']],
   ['Wreckage', ['Glitch totem', 'Shard gate', 'Liquid on wire', 'Dragged portrait', 'Wreck sheet', 'Square burst']],
+  ['Steered figures', ['Engraved guardian', 'Pressed rings', 'Hyperbolic rings', 'Ribbon under the spiral', 'Two suns of checks', 'Late petals']],
   ['Brush studies', ['Rubbed out', 'Punched rings', 'Letter ribbon', 'Rolling word', 'Drawn flower', 'Loose scrawl']],
   ['Type', ['Neon over vortex', 'Type window', 'Synth sphere', 'Rave stack', 'Glitch fringe']],
   ['Tunnels & vortices', ['Storm in space', 'LED wall rave', 'Wireframe tunnel', 'Spotlit vortex', 'Ripple rings', 'Halftone vortex', 'Tunnel EQ',
@@ -882,7 +885,7 @@ function sanitizeState(o){
 function setLayers(list, active){
   cancelMorph();
   const aspect = S ? S.aspect : .5625, res = S ? S.res : 1;
-  for(const l of list) for(const key of ['matte','displace']){
+  for(const l of list) for(const key of ['matte','displace','steer']){
     if(l[key] && !matteSource(l,list,key)) delete l[key];
   }
   list.forEach((l,i)=>{ if(l.keyId && list.findIndex(x=>x.keyId===l.keyId)<i) delete l.keyId; });   // a copy doesn't share the original's keyframes
@@ -1374,12 +1377,12 @@ function previewDisplacement(){
 function scenesInUse(){
   if(!layered()) return [S.scene];
   const vis=previewDisplacement() ? [LAYERS[ACTIVE]] : soloLayers() || LAYERS.filter(l=>layerOn(l));
-  return [...new Set(vis.flatMap(l=>[l,matteSource(l,LAYERS),matteSource(l,LAYERS,'displace')].filter(Boolean).map(x=>x.st.scene)))];
+  return layerPrograms(vis.flatMap(l=>[l,matteSource(l,LAYERS),matteSource(l,LAYERS,'displace')].filter(Boolean)),LAYERS);
 }
 let TL_BLANK = false;   // a gap in the playing timeline (14d-timeline.js): draw() shows black
 let TL_FADE = 1;        // how far the timeline's base clip has faded in (1: fully; 0: black)
 let TL_OVER = [];       // clips on the timeline's blended lanes, bottom to top: {look: {layers, active, s}, ph, blend, op}, and in a transition from: {look, ph, op}, kind, k
-const tlOverScenes = () => [].concat(...TL_OVER.flatMap(o => o.from ? [o.from, o] : [o]).map(o => o.look.layers.filter(l => layerOn(l) || l.matteId).map(l => l.st.scene)));
+const tlOverScenes = () => [].concat(...TL_OVER.flatMap(o => o.from ? [o.from, o] : [o]).map(o => layerPrograms(drawnLayers(o.look.layers), o.look.layers)));
 function draw(ph, now){
   if(!scenesReady(scenesInUse().concat(xfScenes(), tlOverScenes()))) return;   // keep the last picture until every shader is compiled
   const finish = (!TL_BLANK || TL_OVER.length) && !VIEW && (GRADE.black || GRADE.shoulder || GRADE.dither);
@@ -1518,9 +1521,10 @@ function drawStack(ph, now, over){
       LAYER_LOOP = masterLoop()/r;   // this layer's own loop length (Strobe's safety cap)
       DRAW_BOX = box && box[2]*box[3] < w*h ? (D ? detailBox(box, D, w, h) : box) : null;
       DETAIL = D;
+      STEER = P.steer || null;
       VIEW_SHIFT = focalShift(P.parent || L, P.owner, LAYERS[0]?.camera, w, h);
       try{ if(box !== null || keepsState(L)) withLinkedPal(L, ()=>drawScene(L.st, lp, now, P.parent?.st, wingDrift(L,LAYERS,ph))); }
-      finally { DETAIL = DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = [0, 0]; }
+      finally { STEER = DETAIL = DRAW_BOX = FX_SRC = FX_PREV = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = [0, 0]; }
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = capture ? capture[0] : k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
       gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : OUT_FB);
@@ -1529,12 +1533,15 @@ function drawStack(ph, now, over){
     }
     // One capture suffices unless the target has two different input maps.
     const cached=new Map();
-    function captureSource(src,k,buffers){
+    function captureSource(src,k,buffers,depth=false){
       if(!src) return null;
-      if(cached.get(buffers)!==src){
+      const last=cached.get(buffers);
+      if(last?.src!==src || last.depth!==depth){
         ensureFBSet(buffers,1,w,h);
-        pass(src,k,buffers,null,null,placed(src,k,true));
-        cached.set(buffers,src);
+        const P=placed(src,k,true);
+        if(depth) P.steer={prog:src.st.scene+'#depth',depth};
+        pass(src,k,buffers,null,null,P);
+        cached.set(buffers,{src,depth});
       }
       return buffers[0].tex;
     }
@@ -1545,6 +1552,10 @@ function drawStack(ph, now, over){
       const map=shows((preview || P.layer.warpX || P.layer.warpY) && matteSource(L,LAYERS,'displace'));
       const coverage=captureSource(src,k,coverageFBs);
       const field=captureSource(map,k,src && map!==src ? fieldFBs : coverageFBs);
+      const steer=preview || hidden && !keepsState(L) ? null : steerOf(L,LAYERS);
+      if(steer) P.steer={prog:steer.prog,...steerField(captureSource(steer.src,k,steerFBs,steer.depth),P.layer,h),
+        amounts:[0,1,2].map(i=>steer.to[i] ? +P.layer['steer'+(steer.to[i][1]+1)] || 0 : 0),
+        ...steerPlace(P.layer,P.pivot,P.owner.track,LAYERS[0]?.camera,ph,w,h)};
       pass(L,k,false,coverage,field,P);
     });
   } finally { grainOverride = keepGrain; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
@@ -1794,6 +1805,7 @@ function buildLayersSection(){
     }
     buildMatteControls(box,L);
     buildDisplacement(box,L);
+    buildSteering(box,L);
     for(const d of LAYER_DEFS){
       if(ACTIVE === 0 && ['rate'].includes(d[0])) continue;
       if(L.formats?.[format] && FORMAT_PLACE.some(p => p[0] === d[0])) continue;   // in Format layout, above

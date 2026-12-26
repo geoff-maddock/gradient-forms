@@ -215,7 +215,7 @@ async function startExport(){
     if(need.some(id => !progCache[id] && !progFailed[id])){ setProgress(0, 'Compiling shaders…'); await waitForPrograms(need); }
     if(exportJob.cancel) throw new Error('Cancelled');
     const failed = need.find(id => !progCache[id]);
-    if(failed) throw new Error((SCENES[failed]?.name || failed) + ' · ' + (progFailed[failed] || 'Shader unavailable'));
+    if(failed) throw new Error((SCENES[progScene(failed)]?.name || failed) + ' · ' + (progFailed[failed] || 'Shader unavailable'));
     const {needs} = fontNeeds(plan);
     if(needs.size){
       setProgress(0, 'Loading fonts…');
