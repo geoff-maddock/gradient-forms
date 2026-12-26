@@ -299,6 +299,17 @@ function setWebmLength(buffer, ms){
   }
   return false;
 }
+/* The canvas as a video frame. Safari's page crashes when its H.264 encoder is given a frame taken straight from a
+   canvas, so there the pixels are read back into memory first (copy: its two buffers), turned the right way up. */
+const APPLE_BROWSER = /^Apple/.test(navigator.vendor || '');
+function videoFrame(copy, times){
+  if(!copy) return new VideoFrame(canvas, {...times, alpha:'discard'});
+  const {px, out, w, h} = copy, row = w*4;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  for(let y = 0; y < h; y++) out.set(px.subarray(y*row, (y + 1)*row), (h - 1 - y)*row);
+  return new VideoFrame(out, {...times, format:'RGBX', codedWidth: w, codedHeight: h});
+}
 async function encodeVideo(plan, fmt){
   setProgress(0, 'Loading muxer…');
   const lib = await loadMuxer(fmt);
@@ -321,6 +332,7 @@ async function encodeVideo(plan, fmt){
   let encErr = null;
   const enc = new VideoEncoder({ output:(chunk, meta)=>muxer.addVideoChunk(chunk, meta), error:e=>{ encErr = e; } });
   try{
+    const copy = fmt==='mp4' && APPLE_BROWSER ? {px: new Uint8Array(w*h*4), out: new Uint8Array(w*h*4), w, h} : null;
     enc.configure(config); sound?.start(muxer);
     const dur = 1e6/fps, gop = Math.max(1, Math.round(fps*2)), t0 = performance.now();
     await warmFeedback(plan);
@@ -328,7 +340,7 @@ async function encodeVideo(plan, fmt){
       if(exportJob.cancel) return null;
       if(encErr) throw encErr;
       renderFrame(plan.phaseAt(i), (plan.first + i)/fps, plan);
-      const vf = new VideoFrame(canvas, {timestamp: Math.round(i*dur), duration: Math.round(dur), alpha:'discard'});
+      const vf = videoFrame(copy, {timestamp: Math.round(i*dur), duration: Math.round(dur)});
       try{ enc.encode(vf, {keyFrame: i % gop === 0}); }finally{ vf.close(); }
       if(sound) await sound.upTo((i + 1)/fps, () => exportJob.cancel);
       while(enc.encodeQueueSize > 6 && !encErr && !exportJob.cancel) await new Promise(r=>setTimeout(r, 4));

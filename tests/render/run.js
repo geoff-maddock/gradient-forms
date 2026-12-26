@@ -605,7 +605,7 @@ const CHECKS = {
         // `seeked` can come before the picture changes, so wait for the frame itself
         for(let i = 0; i < n; i++){
           const shown = new Promise(r => { const see = (_, m) => Math.abs(m.mediaTime - i/fps) < .5/fps ? r() : el.requestVideoFrameCallback(see); el.requestVideoFrameCallback(see); setTimeout(r, 5000); });
-          await new Promise(r => { el.onseeked = r; el.currentTime = (i + .5)/fps; }); await shown; out.push(pixels(el, el.videoWidth, el.videoHeight));
+          await new Promise(r => { el.onseeked = r; el.currentTime = (i + .2)/fps; }); await shown; out.push(pixels(el, el.videoWidth, el.videoHeight));
         }
         URL.revokeObjectURL(el.src);
       }
@@ -632,7 +632,7 @@ const CHECKS = {
       const whole = await read(await run({tlPart: 'all'}), fps, 40), part = await read(await run({tlPart: 'marks'}), fps, n);
       if(!/^timeline-1\.5-3s-96x96-10fps/.test(got.name)) fail.push('the file is called ' + got.name);
       if(whole.length !== 40 || part.length !== n) fail.push(`${whole.length} and ${part.length} frames, not 40 and ${n}`);
-      const tol = fmt === 'webm' ? 6 : .5; let worst = 0, apart = 0;   // video is lossy
+      const tol = fmt === 'webm' || fmt === 'mp4' ? 6 : .5; let worst = 0, apart = 0;   // video is lossy
       for(let i = 0; i < Math.min(n, part.length); i++){
         const d = RT.diff(part[i], whole[first + i]); worst = Math.max(worst, d); apart += RT.diff(part[i], whole[i])/n;
         if(!(d <= tol)) fail.push(`frame ${i} differs by ${d.toFixed(2)} from the whole timeline's`);
@@ -828,7 +828,9 @@ const CHECKS = {
   // a short export: size, frame count and length; then cancel one and draw again
   async export(fmt){
     RT.vis('truchet'); S.aspect = 1; S.g.loop = 2; resize(); await RT.compile(scenesInUse());
-    const fail = [], keep = {...EXP}, realSave = saveFile;
+    const fail = [], keep = {...EXP}, realSave = saveFile, realFrame = renderFrame;
+    const small = (src, flip) => { const c = document.createElement('canvas'); c.width = c.height = 60; const x = c.getContext('2d'); if(flip) x.setTransform(1, 0, 0, -1, 0, 60); x.drawImage(src, 0, 0, 60, 60); return x.getImageData(0, 0, 60, 60).data; };
+    let first = null, note; window.renderFrame = (ph, now, o) => { realFrame(ph, now, o); if(!first && o.first !== undefined && now >= 0) first = [small(canvas), small(canvas, true)]; };
     let got = null; window.saveFile = async (name, blob) => { got = {name, blob}; return 'saved'; };
     const status = () => expEl.querySelector('#eStatus').textContent;
     try{
@@ -847,33 +849,38 @@ const CHECKS = {
         await new Promise((r, j) => { el.onloadedmetadata = r; el.onerror = () => j(new Error('the file does not play')); });
         if(el.videoWidth !== 240 || el.videoHeight !== 240) fail.push(`${el.videoWidth}×${el.videoHeight}, not 240×240`);
         if(Math.abs(el.duration - 2) > .06) fail.push(`${el.duration} s long, not 2`);
+        // its first picture is the one that was drawn, the right way up
+        await new Promise(r => { el.onseeked = r; el.currentTime = .02; }); await new Promise(r => { el.requestVideoFrameCallback(r); setTimeout(r, 500); });
+        const see = small(el), right = RT.diff(see, first[0]), over = RT.diff(see, first[1]); note = `differs by ${right.toFixed(1)}, upside down by ${over.toFixed(1)}`;
+        if(!(right < 16 && over > right*1.5)) fail.push('the first picture ' + note);
         URL.revokeObjectURL(el.src);
       }
       got = null;
       const run = startExport(); setTimeout(() => { if(exportJob) exportJob.cancel = true; }, 150); await run;
       if(got) fail.push('a cancelled export was saved');
       if(!/cancelled/i.test(status())) fail.push('after cancelling, the status says: ' + status());
-    } finally { window.saveFile = realSave; closeExport(); Object.assign(EXP, keep); }
+    } finally { window.saveFile = realSave; window.renderFrame = realFrame; closeExport(); Object.assign(EXP, keep); }
     if(recording || exportJob) fail.push('still recording after cancelling');
     RT.size(160, 1); const s = RT.spread(RT.frame(.3)); if(s < 4) fail.push('blank after an export');
-    return {fail, shot: RT.shot()};
+    return {fail, note, shot: RT.shot()};
   },
 };
 
 async function plan(page){
-  const all = await page.evaluate(() => ({
+  const all = await page.evaluate(async () => ({
     vis: Object.keys(SCENES), scenes: SCENE_DEFS.map(s => s.name),
     loops: Object.keys(SCENES).filter(id => !SCENES[id].feedback), one: Object.keys(SCENES).filter(singlePassTransparency),
     boxed: SCENE_DEFS.filter(s => s.layers.some(l => l.mask || l.scale || l.x || l.y)).map(s => s.name),
     sized: Object.keys(SCENES).filter(id => SCENES[id].kind !== 'fx' && !SCENES[id].feedback),
-    steered: Object.keys(SCENES).filter(id => steerTargets(id).length), webm: hasWebCodecs}));
+    steered: Object.keys(SCENES).filter(id => steerTargets(id).length), webm: hasWebCodecs,
+    mp4: hasWebCodecs && await VideoEncoder.isConfigSupported({codec: 'avc1.640034', width: 240, height: 240, avc: {format: 'avc'}}).then(r => r.supported, () => false)}));
   for(const id of [...QUICK_LOOPS, ...QUICK_TRANSPARENT, ...QUICK_DETAIL, ...Object.keys(KNOWN_JUMPS)]) if(!all.vis.includes(id)) throw new Error('tests/render names a visualizer that is gone: ' + id);
   for(const n of [...QUICK_SCENES]) if(!all.scenes.includes(n)) throw new Error('tests/render names a scene that is gone: ' + n);
   const list = [];
   const add = (kind, names) => { for(const name of names) list.push({kind, name}); };
   add('firstLoad', ['Porthole']);
   add('contextLoss', ['flyer', 'trails', 'timeline']);
-  add('export', ['gif', 'png', ...(all.webm ? ['webm'] : [])]);
+  add('export', ['gif', 'png', ...(all.webm ? ['webm'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('draws', all.vis);   // every shader compiles, in both sets
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
@@ -888,7 +895,7 @@ async function plan(page){
   add('detail', FULL ? all.sized : QUICK_DETAIL);
   add('brush', ['erase', 'letters', 'drawn']);
   add('part', ['timeline', 'sequence']);
-  add('timelineFile', ['png', 'gif', ...(all.webm ? ['webm', 'recorder'] : [])]);
+  add('timelineFile', ['png', 'gif', ...(all.webm ? ['webm', 'recorder'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('keys', ['draw', 'panel']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
   add('baked', ['audio']);
