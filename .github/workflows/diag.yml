@@ -2,13 +2,23 @@ name: Diagnose
 on: [pull_request]
 permissions: {contents: read}
 jobs:
-  webkit:
+  h264:
     runs-on: macos-latest
-    timeout-minutes: 12
-    strategy: {fail-fast: false, matrix: {part: ['--first']}}
+    timeout-minutes: 10
+    strategy: {fail-fast: false, matrix: {case: ['{"src":"gl","lat":"quality","hw":"prefer-software"}', '{"src":"2d","codec":"avc1.42001f"}', '{"src":"buf","lat":"quality"}', '{"src":"gl","lat":"quality","codec":"vp09.00.41.08"}']}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm ci --prefix tests/render && npx --prefix tests/render playwright-core install webkit && node build.js
-      - run: node tests/render/diag2.js --browser=webkit ${{ matrix.part }}
+      - run: node tests/render/diag.js --browser=webkit; sleep 12; ls ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports; for f in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips | head -2); do echo "REPORT $f"; python3 tests/render/crash.py "$f"; done; true
+        env: {CASE: '${{ matrix.case }}'}
+  auto:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm ci --prefix tests/render && npx --prefix tests/render playwright-core install webkit && node build.js
+      - run: for i in 1 2 3; do echo "ALONE $i"; node tests/render/input.js --browser=webkit --only=autoSetup; done; for i in 1 2 3; do echo "ONE BY ONE $i"; node tests/render/input.js --browser=webkit --jobs=1; echo "THREE $i"; node tests/render/input.js --browser=webkit; done; true

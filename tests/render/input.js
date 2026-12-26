@@ -1,7 +1,7 @@
 /* Real input in headless Chrome (#310): touch, modifier keys, the file picker, drag and drop, a microphone and
    MIDI stand-in, the output window, files and a browser with no video encoder. It can't replace a phone, a
    controller or another browser: docs/browser-checks.md lists what still needs those.
-   node tests/render/input.js [--only=touch] [--soak=60] [--browser=firefox] (run node build.js first) */
+   node tests/render/input.js [--only=touch] [--soak=60] [--jobs=1] [--browser=firefox] (run node build.js first) */
 const path = require('path'), {ENGINE, launch} = require('./browser.js');
 const PAGE = 'file://' + path.join(__dirname, '../../dist/index.html'), arg = n => (process.argv.find(a => a.startsWith(`--${n}=`)) || '').split('=')[1];
 const ONLY = arg('only') || '', SOAK = +(arg('soak') || 0);
@@ -233,6 +233,6 @@ async function open(page){ await page.addInitScript(quiet); await page.route(/^h
     finally{ clearTimeout(timer); await browser.close(); }
   };
   const list = Object.entries(CHECKS).filter(([n]) => ENGINE === 'chromium' || !CHROMIUM_ONLY.includes(n)).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) list.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
-  await Promise.all(Array.from({length: 3}, async () => { for(let c; (c = list.shift());) await run(...c); }));
+  await Promise.all(Array.from({length: +(arg('jobs') || 3)}, async () => { for(let c; (c = list.shift());) await run(...c); }));
   process.exitCode = failed ? 1 : 0;
 })();

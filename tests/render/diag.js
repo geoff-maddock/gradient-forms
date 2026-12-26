@@ -16,7 +16,7 @@ const auto=async(n,quiet)=>{const b=await launch();try{const p=await(quiet?open(
    return out.concat(JSON.stringify(bad),ops.join('; '),'failed '+Object.keys(progFailed),'lost '+gl.isContextLost());
   }),70000);console.log('AUTO '+n+(quiet?' quiet':' busy')+'\n   '+r.join('\n   '));
  }catch(e){console.log('AUTO',n,'THROW',e.message.slice(0,300));}await Promise.race([b.close(),new Promise(r=>setTimeout(r,3000))]);};
-const h264=async o=>{const b=await launch();let last='';try{const p=await b.newPage();p.on('console',m=>{last=m.text();});p.on('crash',()=>{last+=' CRASH';});
+const h264=async o=>{const b=await launch();let last='';try{const p=await b.newPage();p.on('console',m=>{last=m.text();console.log('   |',Date.now()%1e6,last.slice(0,200));});p.on('crash',()=>{last+=' CRASH';});
   await p.goto('about:blank');await p.route(/^https?:/,r=>r.abort());await p.goto(PAGE);
   const r=await T(p.evaluate(async o=>{const n=o.n||240,c=document.createElement('canvas');c.width=c.height=n;let g,x;if(o.src==='gl'){g=c.getContext('webgl2',{preserveDrawingBuffer:true});}else x=c.getContext('2d');
    let out=0,err='';const e=new VideoEncoder({output:()=>{out++;},error:e=>{err=e.message;}});
@@ -28,11 +28,4 @@ const h264=async o=>{const b=await launch();let last='';try{const p=await b.newP
    console.log('flush');await e.flush();console.log('flushed');e.close();return out+' chunks '+err;
   },o),12000);console.log('H264',JSON.stringify(o),'OK',r);
  }catch(e){console.log('H264',JSON.stringify(o),'FAILED after:',last,'|',e.message.slice(0,150));}await Promise.race([b.close().catch(()=>{}),new Promise(r=>setTimeout(r,3000))]);};
-(async()=>{
- if(process.argv.includes('--h264')){
-  const list=[{lat:'quality'},{},{lat:'realtime'},{lat:'quality',src:'2d'},{lat:'quality',src:'buf'},{lat:'quality',hw:'prefer-software'},{lat:'quality',hw:'prefer-hardware'},{lat:'realtime',hw:'prefer-software'},{hw:'prefer-software'},
-   {lat:'quality',codec:'avc1.42001f'},{lat:'realtime',codec:'avc1.42001f'},{lat:'quality',codec:'avc1.4d0034'},{lat:'quality',annexb:1},{lat:'quality',noalpha:1},{lat:'realtime',src:'2d'},{lat:'quality',codec:'vp09.00.41.08'},{lat:'quality',codec:'hvc1.1.6.L123.B0',annexb:1}].map(o=>({src:'gl',...o}));
-  for(const o of list)await h264(o);
- }else{for(let i=0;i<2;i++)await auto(i,false);for(let r=0;r<2;r++)await Promise.all([0,1,2].map(i=>auto('three at once '+r+i,false)));await Promise.all([0,1,2].map(i=>auto('three at once '+i,true)));}
- process.exit(0);
-})();
+(async()=>{const o=JSON.parse(process.env.CASE);for(let i=0;i<2;i++)await h264(o);process.exit(0);})();
