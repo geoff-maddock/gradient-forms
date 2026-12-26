@@ -426,6 +426,7 @@ function tick(now){
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
   else if(playing && !recording){ const prev = phase; phase = (phase + dt*tempoRate(now)/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
   stageCueTick(now);
+  perfStep(now/1000);   // a performance being recorded (12e3-performance.js)
   if(!recording && glReady()){
     startsThisFrame = 0; simWork = SIM_FRAME_WORK;   // simulations' shared steps for this frame (09e-sim.js)
     pollPrograms();

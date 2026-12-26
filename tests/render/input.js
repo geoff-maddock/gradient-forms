@@ -105,6 +105,47 @@ const CHECKS = {
       assert(await looks() === was && await steps(page) === n, name + ': playing changed the look or the undo history');
     }
   },
+  // recording a performance: keys on one form, the pointer on a stack, and X–Y; then what is played back, saved and undone
+  async performance({page}){
+    await small(page);
+    const start = name => page.evaluate(async name => { perfStop(); setKeyPlay(false); SETTINGS.mouseMode = 'off'; if(name) loadScene(sceneList().findIndex(s => s.name === name)); else setLayers([layerFromDef({vis: 'cutup', preset: 0, blend: 0, key: 0})], 0); (layered() ? LAYERS[0].st : S).g.loop = 3; saveHash(); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
+    // the look without its curves, and pictures at three moments, drawn as an export draws them (bench: with the smaller buffers the screen uses)
+    const look = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => { const {perf, ...o} = layerProps(l); return [o, l.st.p, l.st.g]; })));
+    const pics = (live = false) => page.evaluate(live => { setPlaying(false); if(!live) recording = {bench: true}; try{ return [.1, .4, .7].map(ph => { draw(ph, 1); const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 40, 40); return [...x.getImageData(0, 0, 40, 40).data]; }); } finally { recording = null; } }, live);
+    const far = (a, b) => a.map((p, k) => p.reduce((s, v, i) => s + Math.abs(v - b[k][i]), 0)/p.length);
+    const on = () => page.waitForFunction(() => perfRun?.on, null, {timeout: 30000}), done = () => page.waitForFunction(() => !perfRun, null, {timeout: 60000});
+    const kept = () => page.evaluate(() => LAYERS.map(l => Object.keys(l.perf || {})));
+
+    await start(); const was = await look(), calm = await pics();
+    await page.keyboard.press('Shift+Backquote');   // turns the keys on by itself
+    await page.waitForFunction(() => keyPlayOn && !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000});
+    assert(await page.evaluate(() => perfRun && !perfRun.on), 'the slider test started the take');
+    const n = await steps(page);
+    await page.keyboard.down('q'); await on(); await page.waitForFunction(() => perfRun.prog > .35); await page.keyboard.up('q'); await page.keyboard.press('z'); await done();
+    let k = (await kept())[0]; assert(k.length === 2 && k.includes('g.zoom') && k.some(x => x.startsWith('p.')), 'one form recorded ' + k);
+    assert(await look() === was && await steps(page) === n + 1, 'the take changed the look, or was not one undo step');
+    const played = await pics(), moved = far(calm, played); assert(Math.max(...moved) > .5, 'the take does not show: ' + moved);
+    assert(Math.max(...far(played, await pics(true))) < .01, 'an export would differ from the screen');
+    const again = await page.evaluate(async () => { const o = JSON.stringify(LAYERS[0].perf); location.hash = '#' + await encodeHash(linkObject()); LAYERS = []; await loadHash(); const link = JSON.stringify(LAYERS[0].perf) === o; setLayers(LAYERS, 0); return link && JSON.stringify(layersFromLook(lookOfNow())[0].perf) === o; }); assert(again, 'a link or a project lost the take');
+    assert(Math.max(...far(played, await pics())) < .01, 'the link plays it differently');
+    await page.evaluate(() => { while(LAYERS[0].perf && histGo(-1)); }); assert(Math.max(...far(calm, await pics())) < .01, 'Undo did not take it away');
+
+    await start(); await page.evaluate(() => { SETTINGS.mouseMode = 'xy'; SETTINGS.mouseHold = true; buildPanel(); perfArm(); });
+    const b = await page.locator('#stage canvas').first().boundingBox(), at = (x, y) => page.mouse.move(b.x + b.width*x, b.y + b.height*y);
+    const before = await look(); await at(.2, .2); await page.mouse.down(); await at(.8, .7); await on(); await at(.4, .9); await page.mouse.up(); await done();
+    k = (await kept())[0]; assert(k.length === 2 && await look() === before, 'X–Y recorded ' + k + ', or left the sliders moved');
+
+    await start('Relay bloom'); await page.evaluate(() => autoStackSetup('parallax')); await at(.5, .5); const rest = await look(); await page.evaluate(() => perfArm());
+    await at(.1, .2); await on(); for(let i = 1; i < 6; i++){ await page.waitForFunction(i => !perfRun || perfRun.prog > i/6, i); await at(.1 + i*.15, .2 + (i%2)*.6); } await done();
+    const layers = await kept(); assert(layers.filter(x => x.includes('x') && x.includes('y')).length >= 5 && !layers[0].length, 'the stack recorded ' + JSON.stringify(layers));
+    assert(await look() === rest, 'the stack was left moved');
+    const here = await pics(true); await at(.9, .9); assert(Math.max(...far(here, await pics(true))) < .01, 'a recorded layer still follows the pointer');
+    assert(Math.max(...far(here, await pics())) < .01, 'an export of the stack would differ from the screen');
+    assert(new Set((await pics()).map(String)).size === 3, 'the recorded stack does not move');
+    // starting over, and stopping early, keep what was there
+    const all = JSON.stringify(layers); await page.evaluate(() => { document.activeElement.blur(); perfArm(); }); await at(.3, .3); await on(); await page.keyboard.press('Escape'); assert(JSON.stringify(await kept()) === all && await look() === rest, 'Esc did not leave things as they were');
+    await page.evaluate(() => { perfArm(); }); await at(.4, .3); await on(); await page.evaluate(() => loadScene(0)); await done(); assert(await page.evaluate(() => /look changed/.test(perfNote) && !LAYERS.some(l => l.perf)), 'loading another look did not stop the take');
+  },
   async images({page}){
     const png = Buffer.from((await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutout', preset: 0, blend: 0, key: 0})], 0); const c = document.createElement('canvas'); c.width = 1200; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f40'; x.fillRect(300, 0, 600, 600); return c.toDataURL(); })).split(',')[1], 'base64');
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => document.getElementById('iPick').click())]);

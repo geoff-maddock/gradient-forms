@@ -69,20 +69,20 @@ function routeValue(r,ph,now){
   return r.from+(r.to-r.from)*Math.max(0,Math.min(1,v));
 }
 function routedLayer(layer,ph,now){
-  if(!layer.routes) return keyPulsed(layer);   // 12e2-key-play.js
+  if(!layer.routes) return keyPulsed(perfLayer(layer,ph));   // 12e3-performance.js, 12e2-key-play.js
   const out={...layer};
   for(const [key,r] of Object.entries(layer.routes)){
-    if(!Object.hasOwn(ROUTE_TARGETS,key)) continue;
+    if(!Object.hasOwn(ROUTE_TARGETS,key) || perfTakes(layer,key,r)) continue;
     const value=routeValue(r,ph,now);
     if(value!==undefined) out[key]=value;
   }
-  return keyPulsed(out);
+  return keyPulsed(perfLayer(out,ph));
 }
 // the form's own sliders as routed now: {slider: value}, or null when none is
 function routedParams(layer,ph,now){
   let out=null;
   for(const [key,r] of Object.entries(layer.routes)){
-    if(!key.startsWith('p.') || !routeTarget(key,layer.st.scene)) continue;
+    if(!key.startsWith('p.') || !routeTarget(key,layer.st.scene) || perfTakes(layer,key,r)) continue;
     const value=routeValue(r,ph,now);
     if(value!==undefined) (out ||= {})[key.slice(2)]=value;
   }

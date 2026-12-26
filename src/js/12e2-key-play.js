@@ -16,6 +16,7 @@ let keyLive = new Map();   // st → {push: [[assignment, amount]], hit}: what t
 const keyOf = st => recording ? null : keyLive.get(st);
 function liveParams(l, ph, now){
   let out = l.routes ? routedParams(l, ph, now) : null;
+  const own = perfParams(l, ph, id => out?.[id] ?? keyed(l.st, 'p')[id]); if(own) out = {...out, ...own};   // 12e3-performance.js
   for(const [m, v] of keyOf(l.st)?.push || []){
     const d = mouseParamDef(l.st.scene, m.id); if(!d) continue;
     const at = +(out?.[m.id] ?? keyed(l.st, 'p')[m.id]);
@@ -28,11 +29,7 @@ function keyPulsed(layer){
   const hit = layered() && keyOf(layer.st)?.hit; if(!hit) return layer;
   return isFx(layer.st.scene) ? {...layer, opacity: layer.opacity*(1 - hit)} : {...layer, scale: layer.scale*(1 + KEY_PULSE*hit)};
 }
-// a form by itself pulses through its own Zoom, so it is still drawn straight to the canvas
-function keyZoom(st){
-  const hit = !layered() && keyOf(st)?.hit; if(!hit) return null;
-  return {zoom: +keyed(st, 'g').zoom*(1 + KEY_PULSE*hit)};
-}
+// (a form by itself pulses through its own Zoom, so it is still drawn straight to the canvas: liveView, 12e3-performance.js)
 
 /* each frame (tick, 12-render.js) */
 function keyStep(now){

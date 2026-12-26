@@ -140,7 +140,10 @@ const autoFormSetup = shuffle => autoRun(async ()=>{
 /* every layer: pointer routes on the layers themselves, so they are saved with the look and undo takes them off */
 function autoApply(list){
   flushPendingSave(); cancelMorph();
-  for(const l of LAYERS) if(!l.lock) autoWriteRoutes(l, list.find(x => x.layer === l)?.routes);
+  for(const l of LAYERS) if(!l.lock) {
+    autoWriteRoutes(l, list.find(x => x.layer === l)?.routes);
+    for(const k of Object.keys(l.perf || {})) if(isPointerRoute(l.routes?.[k])) delete l.perf[k];   // it follows the pointer now, not what was recorded
+  }
   SETTINGS.mouseMode = 'off'; saveSettings();   // the layers follow the pointer now, so it shouldn't move sliders as well
   requestDraw(); saveHash();
 }
