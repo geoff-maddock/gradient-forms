@@ -44,7 +44,7 @@ const CHECKS = {
   // can draw so few frames that they all miss the beeps, so stop drawing and read it on a timer
   async microphone({page}){
     await page.addScriptTag({path: path.join(__dirname, 'page.js')});
-    const top = await page.evaluate(async () => { RT.hold(); await audioStart(); let top = 0; for(const end = performance.now() + 10000; top <= .05 && performance.now() < end;){ await new Promise(r => setTimeout(r, 20)); audioStep(performance.now()); top = Math.max(top, AUDIO.level); } return top; });
+    const top = await page.evaluate(async () => { RT.hold(); await audioStart(); let top = 0; for(const end = performance.now() + 40000; top <= .05 && performance.now() < end;){ await new Promise(r => setTimeout(r, 20)); audioStep(performance.now()); top = Math.max(top, AUDIO.level); } return top; });
     assert(top > .05, 'no level from the microphone'); assert(await page.evaluate(() => { const t = AUDIO.stream.getTracks(); audioStop(); return t.every(x => x.readyState === 'ended'); }), 'the microphone stayed on after Stop');
   },
   async audioFile({page}){
@@ -71,7 +71,8 @@ const CHECKS = {
     assert(!r.length, r.join('; '));
   },
   // tap tempo from the keyboard and a pad, then a MIDI clock with jitter: lock on, unplug mid-set, come back.
-  // The panel changes once per drawn frame, so on slow machines wait for what should show, not for a fixed time
+  // The panel changes once per drawn frame, so on slow machines wait for what should show, not for a fixed time.
+  // One frame has taken over 5 s on GitHub while the software renderer prepares a shader, hence the long limits
   async tempo({page}){
     const r = await page.evaluate(async () => {
       const out = [], wait = ms => new Promise(r => setTimeout(r, ms)), until = async ok => { for(const end = performance.now() + 20000; !ok() && performance.now() < end;) await wait(20); return ok(); }, inputs = new Map(), pad = {id: 'p', name: 'Test pad'}, mixer = {id: 'm', name: 'Test mixer'};
@@ -87,7 +88,7 @@ const CHECKS = {
       await connectMidi(); buildPanel(); midiLearn = {target: {t: 'click', sel: '#tapTempo'}, once: true}; send(pad, [0x90, 40, 90]);
       let heard = 0; for(let i = 0; i < 4; i++){ const was = TEMPO.taps.at(-1); send(pad, [0x90, 40, 90]); send(pad, [0x80, 40, 0]); if(TEMPO.taps.at(-1) !== was) heard++; await wait(200); } if(heard !== 4) out.push('a learnt pad tapped ' + heard + ' times of 4');
       const pick = document.getElementById('clockIn'); pick.value = '1'; pick.onchange(); if(SETTINGS.clockIn?.name !== 'Test mixer') out.push('the clock input was not chosen');
-      const per = 60000/128/24, run = async ok => { const end = performance.now() + 20000; while(!ok() && performance.now() < end){ for(; n0 + k*per <= performance.now(); k++) send(mixer, [0xf8], n0 + k*per + (k*7919 % 13 - 6)/3); await wait(8); } return ok(); }; let n0 = performance.now(), k = 0;
+      const per = 60000/128/24, run = async ok => { const end = performance.now() + 60000; while(!ok() && performance.now() < end){ for(; n0 + k*per <= performance.now(); k++) send(mixer, [0xf8], n0 + k*per + (k*7919 % 13 - 6)/3); await wait(8); } return ok(); }; let n0 = performance.now(), k = 0;
       send(mixer, [0xfa], n0);
       if(!await run(() => k > 96 && TEMPO.source === 'midi' && Math.abs(TEMPO.bpm - 128) < .8 && /from MIDI clock/.test(text()) && document.getElementById('bpm').disabled)) out.push('no lock on the clock: ' + text());
       // a bar cue goes on the bar
@@ -99,6 +100,27 @@ const CHECKS = {
       if(!await until(() => /stopped. Holding 12[78]/.test(text()) && !document.getElementById('bpm').disabled)) out.push('no word that the clock stopped: ' + text()); if(!await until(() => phase !== frozen)) out.push('the picture stopped with the clock');
       inputs.set('m', mixer); fake.onstatechange?.(); n0 = performance.now(); k = 0; if(!await run(() => /from MIDI clock/.test(text()))) out.push('the clock was not picked up again: ' + text());
       document.getElementById('loopFollow').click(); return out;
+    });
+    assert(!r.length, r.join('; '));
+  },
+  // the private preview of a waiting cue shows its picture without ever holding the page up for the GPU
+  async cuePreview({page}){
+    const r = await page.evaluate(async () => {
+      const out = [], look = vis => { setLayers([layerFromDef({vis, preset: 0, blend: 0, key: 0})], 0); return lookOfNow(); }, looks = [look('tiles'), look('truchet')];
+      resize = () => {}; canvas.width = canvas.height = 64; setPlaying(true); document.querySelector('.ptabs [data-tab=live]').click(); await waitForPrograms(['tiles', 'truchet']);
+      STAGE.slots = looks.map((look, i) => ({name: 'Look ' + i, trans: 'cut', dur: 1, look, still: ''})); SETTINGS.stageQuant = 4;
+      let held = 0; const read = gl.readPixels.bind(gl); gl.readPixels = (...a) => { if(!gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING)) held++; return read(...a); };
+      const shown = async () => {   // the picture once it has more than one colour in it
+        for(const end = performance.now() + 60000; performance.now() < end;){
+          await new Promise(r => setTimeout(r, 30)); const c = document.getElementById('cueImage'); if(!c?.width) continue;
+          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for(let i = 0; i < d.length; i += 4){ lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } if(hi - lo > 40) return d;
+        }
+        return null;
+      };
+      stageFire(0); const a = await shown(); if(!a) out.push('no preview of the first cue');
+      stageFire(1); const b = await shown(); if(!b) out.push('no preview of the second cue');
+      if(a && b && a.length === b.length && !a.some((v, i) => Math.abs(v - b[i]) > 20)) out.push('the second cue shows the first one');
+      if(gl.getError()) out.push('a WebGL error'); if(held) out.push(`the page waited for the GPU ${held} times`); if(stagePending !== 1) out.push('the cue did not wait'); return out;
     });
     assert(!r.length, r.join('; '));
   },
