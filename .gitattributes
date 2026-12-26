@@ -1,0 +1,2 @@
+# The build and the tests look for \n, also in a checkout on Windows
+* text=auto eol=lf

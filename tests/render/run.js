@@ -643,11 +643,11 @@ const CHECKS = {
   },
   // the soundtrack: a thump in the file and the frame that reacts to it are within one frame of each other
   async sound(what){
-    const [fmt, source] = what.split(' '), fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, seq = SEQ.steps, realSave = saveFile, realFrame = renderFrame;
+    let codec = ''; const [fmt, source] = what.split(' '), fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, seq = SEQ.steps, realSave = saveFile, realFrame = renderFrame;
     let got = null, beats = [], cancelAt = -1; window.saveFile = async (name, blob) => { got = blob; return 'saved'; };
     window.renderFrame = (ph, now, o) => { bakeFrame(now, o); beats.push(recording.kicks); if(beats.length === cancelAt) exportJob.cancel = true; };   // only the timing matters here, so nothing is drawn
     try{
-      const found = await soundCodec(fmt); if(!found) return {fail: [`no sound encoder for ${fmt}`]};
+      const found = await soundCodec(fmt); if(!found) return {fail: [`no sound encoder for ${fmt}`]}; codec = found.name;
       RT.vis('truchet'); S.aspect = 1; S.g.loop = 2; await RT.compile(['truchet']);
       const look = lookOfNow(), times = [.5, 1.1, 1.75, 2.5, 3.3];
       AUDIO.file = RT.wav(4, RT.thumps(times));
@@ -682,7 +682,7 @@ const CHECKS = {
         let silent = true; try{ await run({sound: false}); silent = false; }catch(e){} if(!silent) fail.push('there is sound with Include sound off');
       }
     } finally { window.saveFile = realSave; window.renderFrame = realFrame; closeExport(); AUDIO.file = file; TL = tl; SEQ.steps = seq; Object.assign(EXP, keep); }
-    return {fail};
+    return {fail, note: codec};
   },
   // the benchmark times what it is asked to, names a shader that fails, stops when told, and puts the look back
   async benchmark(how){
