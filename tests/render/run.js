@@ -266,6 +266,25 @@ const CHECKS = {
     setLayers([LAYERS[1]], 0); if(LAYERS[0].steer) fail.push('steering outlives its source'); RT.frame(.3);
     return {fail, shot: RT.shot()};
   },
+  // Explore's linked combinations: the hidden form changes the pattern it steers, and Best picks can score them
+  async explore(what){
+    const fail = [], changes = [], seen = new Set(); let seed = 5, shot = '';
+    const rnd = () => { seed = (seed*16807) % 2147483647; return seed/2147483647; };
+    for(let t = 0; t < 400 && seen.size < 6; t++){
+      const c = exRandomCombo(rnd, what === 'basis' ? {scene: 'flower', bank: 0} : undefined), at = c.layers.findIndex(l => l.steer);
+      if(at < 0 || seen.has(c.layers[at].st.scene)) continue;
+      seen.add(c.layers[at].st.scene); setLayers(layersFromLook(c), 0); RT.size(160, 1);
+      const name = exName(c), T = LAYERS[at], pic = () => { resetFeedback(); return RT.frame(.3); };
+      if(LAYERS.length !== c.layers.length || !steerOf(T, LAYERS)){ fail.push(name + ': the link is lost when it opens'); continue; }
+      await RT.compile([...scenesInUse(), T.st.scene, c.layers[0].st.scene]);
+      const on = pic(), score = exMeasure(c, 0), link = T.steer; shot = RT.shot();
+      T.steer = 0; const d = RT.diff(on, pic()); T.steer = link; changes.push(d);
+      if(d < .1) fail.push(`${name}: steering changes nothing (${d.toFixed(2)})`);
+      if(!score || !(score.s >= 0)) fail.push(name + ': cannot be scored');
+    }
+    if(seen.size < 6) fail.push('too few linked combinations');
+    return {fail, note: 'changes ' + changes.map(d => d.toFixed(1)).join(' '), shot};
+  },
   // Fold: every map closes its loop, and the spiral has no seam where its angle wraps
   async fold(mode){
     const fail = [], m = +mode.split(' ')[0]; RT.vis('fxFold'); RT.size(240, 1.5); await RT.compile(scenesInUse());
@@ -861,6 +880,7 @@ async function plan(page){
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('steer', FULL ? all.steered : QUICK_STEER);
   add('steering', ['place', 'depth', 'keeps']);
+  add('explore', ['linked', 'basis']);
   add('fold', ['0 inside out', '1 petals', '2 spiral', '3 disc', '4 ball', '5 arches']);
   add('truchet', ['edges', 'loops', 'clear']);
   add('hidden', ['layers']);

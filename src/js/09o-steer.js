@@ -40,7 +40,8 @@ function layerPrograms(layers, stack = layers){
     return s ? [s.prog, s.src.st.scene + (s.depth ? '#depth' : '')] : [l.st.scene];
   }))];
 }
-const drawnLayers = layers => layers.filter(l => layerOn(l) !== false || l.matteId);
+// the layers whose own programs are needed: the ones shown, and hidden ones that mask or displace (what a hidden one steers with is in steerOf)
+const drawnLayers = layers => layers.filter(l => layerOn(l) !== false || (l.matteId && layers.some(t => t.matte === l.matteId || t.displace === l.matteId)));
 
 const STEER_LIB = `
 uniform highp sampler2D uSteer;   // the layer that steers, as it stands in the frame: its brightness or depth in green

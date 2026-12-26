@@ -2679,7 +2679,8 @@ section('steering');
   hit.steerTo = [known[0], 'zoom'];
   const s = Q.steerOf(hit, [src, hit]);
   ok(s && s.src === src && s.depth && s.prog === `opArt~${known[0]},zoom`, 'a steered layer has its own program, named after what is steered');
-  ok(Q.layerPrograms(Q.drawnLayers([src, hit]), [src, hit]).sort().join() === ['flower', 'flower#depth', s.prog].sort().join(), 'everything the stack draws with is compiled first: the steered program and the depth of its source');
+  ok(Q.layerPrograms(Q.drawnLayers([src, hit]), [src, hit]).sort().join() === ['flower#depth', s.prog].sort().join(), 'everything the stack draws with is compiled first: the steered program and the depth of its source, not a hidden form nobody sees');
+  ok(Q.layerPrograms(Q.drawnLayers([src, {...hit, steer: 0, matte: src.matteId}]), [src, hit]).includes('flower'), 'a hidden form that masks is compiled');
   ok(Q.progScene(s.prog) === 'opArt' && Q.progScene('flower#depth') === 'flower', 'and each names its visualizer');
   ok(Q.steerOf({...hit, steerTo: ['p.nothing']}, [src, hit]) === null && Q.steerOf({...hit, steer: 9}, [src, hit]) === null, 'no source or no known slider: drawn as usual');
   ok(!Q.canSupplyMatte(hit) && Q.canSupplyMatte(src), 'a steered layer cannot steer another in turn');
@@ -7777,7 +7778,8 @@ section('explore combinations (#229)');
     script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
     script.slice(script.indexOf("const STAGE_KEY"), script.indexOf('// the picture on screen now')) +
     script.slice(script.indexOf('const EX_N'), script.indexOf('/* drawing: each tile')) +
-    ';globalThis.X = {EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exLookOk, exFromLook, exFrame, exMove, exInRange, exLabel, exFeatures, exScore, exChoose, exFinish, exPoolN, EX_POOL, LAYER_DEFS, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
+    script.match(/const IMAGE_LIB = [^\n]*\n/)[0] + fnSource('buildSource') +
+    ';globalThis.X = {EX_PATTERNS, EX_STEERERS, exPatterns, exSteerers, exSteererOf, steerTargets, steerOf, EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exLookOk, exFromLook, exFrame, exMove, exInRange, exLabel, exFeatures, exScore, exChoose, exFinish, exPoolN, EX_POOL, LAYER_DEFS, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
   const X = c.X, J = JSON.stringify;
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
   const r = rng(229);
@@ -7800,11 +7802,25 @@ section('explore combinations (#229)');
   ok(combos.some(k => k.layers.some(l => X.groupOf(l.st.scene) === 'text')), 'sometimes words on top');
   ok(combos.every(k => k.layers.every(l => !('aspect' in l.st) && !('res' in l.st) && l.st.mo && !l.st.mo.on)), 'layers carry no frame shape, and their motion is off');
   ok(combos.every(k => k.layers.every((l, i) => i === 0 || l.blend !== 0 || l.key > 0 || l.st.bg.mode === 2 || X.isFx(l.st.scene))), 'a Normal layer over others keys out its darks or drops its background');
-  ok(X.exName(combos[0]) === combos[0].layers.map(l => X.SCENES[l.st.scene].name).join(' + '), 'a combination is named after its layers');
+  const linkedCombo = k => k.layers.some(l => l.steer), nameOf = l => X.SCENES[l.st.scene].name;
+  { const plain = combos.filter(k => !linkedCombo(k)), li = combos.filter(linkedCombo), src = k => k.layers.map(l => X.exSteererOf(l, k.layers)).find(Boolean);
+    ok(plain.every(k => X.exName(k) === k.layers.map(nameOf).join(' + ')), 'a combination is named after its layers');
+    ok(li.length > 120 && li.length < 280, 'about half the new combinations have one form steering another: ' + li.length);
+    ok(li.every(k => k.layers.filter(l => l.steer).length === 1 && src(k)), 'and in each the steering works');
+    ok(li.every(k => k.layers[0].steer && k.layers[1] === src(k) && src(k).on === false && k.layers.filter(l => l.on === false).length === 1), 'a pattern at the bottom is steered by a hidden form');
+    ok(li.every(k => X.EX_PATTERNS[k.layers[0].st.scene] && X.EX_STEERERS[src(k).st.scene]), 'from the lists of patterns and forms that suit it');
+    ok(li.every(k => k.layers.every(l => !l.steer || (l.steerTo.length && l.steerTo.every((t, i) => Math.abs(l['steer' + (i + 1)]) >= .05) && (!l.steerBy || X.SCENES[src(k).st.scene].kind === '3d')))), 'each steers something by enough to see, by depth only where there is depth');
+    ok(li.every(k => X.exName(k).startsWith(nameOf(k.layers[0]) + ' (' + nameOf(src(k)) + ')')), 'and is named for both: ' + X.exName(li[0]));
+    const fold = l => l.filter(k => k.layers.some(q => q.st.scene === 'fxFold')).length;
+    ok(fold(li) > fold(plain), 'Fold goes over steered patterns most');
+    ok(!li.some(k => k.layers.some(l => ['fxDust', 'fxDither', 'fxPatternInk'].includes(l.st.scene))), 'and effects that would hide the form never do');
+    ok(Object.keys(X.EX_PATTERNS).every(id => X.exPatterns().includes(id) && X.EX_PATTERNS[id].every(a => a.every(([t, lo, hi]) => X.steerTargets(id).some(q => q[0] === t) && lo > 0 && hi > lo && hi <= 1))) && Object.keys(X.EX_STEERERS).every(id => X.exSteerers().includes(id)), 'everything on the lists exists and can be steered as listed');
+    const no = f => { const k = JSON.parse(J(li[0])); f(k.layers); return !X.exValid(k); };
+    ok(no(l => { l[1].matteId = 7; }) && no(l => { delete l[0].steer; }) && no(l => { l[0].on = false; }), 'refused: a link to nothing, a hidden layer with no use, a hidden base'); }
   // what exValid refuses
   const base = clone => JSON.parse(J(clone));
-  const two = combos.find(k => k.layers.length === 3 && !X.isFx(k.layers[2].st.scene));
-  const withFx = combos.find(k => k.layers.length === 3 && X.isFx(k.layers[2].st.scene));
+  const two = combos.find(k => !linkedCombo(k) && k.layers.length === 3 && !X.isFx(k.layers[2].st.scene));
+  const withFx = combos.find(k => !linkedCombo(k) && k.layers.length === 3 && X.isFx(k.layers[2].st.scene));
   const bad = f => { const k = base(f === 1 ? withFx : two); return k; };
   let k;
   k = bad(1); k.layers.reverse(); k.layers[0].blend = 0; ok(!X.exValid(k), 'refused: an effect at the bottom');
@@ -7822,13 +7838,13 @@ section('explore combinations (#229)');
   const noP = st => J(Object.assign({}, st, {p: null}));
   const noPal = st => J(Object.assign({}, st, {pal: null}));
   const props = l => J(X.layerProps(l));
-  let res = {layers: 1, presets: 1, blends: 1, params: 1, effects: 1, palette: 1, framing: 1, motion: 1, changed: {}};
+  let res = {layers: 1, presets: 1, blends: 1, params: 1, effects: 1, palette: 1, framing: 1, motion: 1, steering: 1, changed: {}};
   for(const d of X.EX_DIRS.map(x => x[0])) res.changed[d] = 0;
   for(const p of parents){
     const before = J(p);
-    const L = X.exVary(p, 'layers', r), Pr = X.exVary(p, 'presets', r), Bl = X.exVary(p, 'blends', r), Pa = X.exVary(p, 'params', r), Ef = X.exVary(p, 'effects', r), Pl = X.exVary(p, 'palette', r), Fr = X.exVary(p, 'framing', r), Mo = X.exVary(p, 'motion', r);
+    const L = X.exVary(p, 'layers', r), Pr = X.exVary(p, 'presets', r), Bl = X.exVary(p, 'blends', r), Pa = X.exVary(p, 'params', r), Ef = X.exVary(p, 'effects', r), Pl = X.exVary(p, 'palette', r), Fr = X.exVary(p, 'framing', r), Mo = X.exVary(p, 'motion', r), St = X.exVary(p, 'steering', r);
     if(J(p) !== before) res.mutates = 1;
-    for(const [d, v] of Object.entries({layers: L, presets: Pr, blends: Bl, params: Pa, effects: Ef, palette: Pl, framing: Fr, motion: Mo})){ if(!X.exValid(v)) res[d] = 0; if(J(v) !== before) res.changed[d]++; }
+    for(const [d, v] of Object.entries({layers: L, presets: Pr, blends: Bl, params: Pa, effects: Ef, palette: Pl, framing: Fr, motion: Mo, steering: St})){ if(!X.exValid(v)) res[d] = 0; if(J(v) !== before) res.changed[d]++; }
     // layers: one visualizer swapped, every layer's settings kept
     const sw = L.layers.filter((l, i) => l.st.scene !== p.layers[i].st.scene);
     if(L.layers.length !== p.layers.length || sw.length > 1 || L.layers.some((l, i) => props(l) !== props(p.layers[i]) && !(l.st.scene !== p.layers[i].st.scene)) || L.layers.some((l, i) => l.st.scene === p.layers[i].st.scene && J(l.st) !== J(p.layers[i].st))) res.layers = 0;
@@ -7838,7 +7854,7 @@ section('explore combinations (#229)');
     if(J(Pr) !== before && !Pr.layers.some((l, i) => l.st.bank !== p.layers[i].st.bank)) res.presets = 0;
     // blends: only blend, opacity and keying of layers over the base; the pictures untouched
     if(Bl.layers.some((l, i) => J(l.st) !== J(p.layers[i].st)) || props(Bl.layers[0]) !== props(p.layers[0])) res.blends = 0;
-    if(Bl.layers.some((l, i) => Object.keys(X.layerProps(l)).some(key => !['blend', 'opacity', 'key', 'soft'].includes(key) && J(l[key]) !== J(p.layers[i][key])))) res.blends = 0;
+    if(Bl.layers.some((l, i) => Object.keys(X.layerProps(l)).some(key => !['blend', 'opacity', 'key', 'soft', ...(p.layers[i].on === false ? ['on'] : [])].includes(key) && J(l[key]) !== J(p.layers[i][key])))) res.blends = 0;
     if(Bl.layers.some((l, i) => X.isFx(l.st.scene) && props(l) !== props(p.layers[i]))) res.blends = 0;
     // parameters: only sliders
     if(Pa.layers.some((l, i) => stOnly(l) !== stOnly(p.layers[i]) || noP(l.st) !== noP(p.layers[i].st))) res.params = 0;
@@ -7860,6 +7876,14 @@ section('explore combinations (#229)');
     if(Mo.layers.some((l, i) => Object.keys(X.layerProps(l)).some(key => !['rate', 'off'].includes(key) && J(l[key]) !== J(p.layers[i][key])))) res.motion = 0;
     if(Mo.layers.some((l, i) => X.isFx(l.st.scene) && props(l) !== props(p.layers[i])) || Mo.layers.some(l => !Number.isInteger(l.rate) || l.rate < 1 || l.rate > 4 || !(l.off >= 0 && l.off < 1))) res.motion = 0;
   }
+  // steering: a link where there was none, or another way or form for the one there is; the pictures of the rest untouched
+  for(const p of parents){
+    const v = X.exVary(p, 'steering', r), was = linkedCombo(p), kept = v.layers.filter(l => l.on !== false);
+    if(!linkedCombo(v) || J(kept.map(l => l.st)) !== J(p.layers.filter(l => l.on !== false).map(l => l.st))) res.steering = 0;
+    if(was && v.layers.length !== p.layers.length) res.steering = 0;
+    if(linkedCombo(p) && !['layers', 'presets', 'params', 'effects', 'palette', 'framing', 'motion', 'blends'].every(d => { const q = X.exVary(p, d, r); return X.exSteererOf(q.layers[0], q.layers); })) res.steering = 0;
+  }
+  ok(res.steering, 'Steering links the layers, and every other direction keeps the link');
   ok(!res.mutates, 'varying a combination leaves it as it was');
   ok(res.layers, 'Layers swaps one visualizer for another, keeping every layer setting');
   ok(res.presets, 'Presets keeps the visualizers and layer settings and changes presets');
@@ -7936,35 +7960,35 @@ section('explore combinations (#229)');
     ok(X.exBaseOk(base) && X.exBaseOk({scene: 'petalVortex', bank: 0}) && X.exBaseOk({scene: 'textNeon', bank: 1}), 'a visualizer and one of its presets can be a basis');
     ok(![null, {scene: 'reactDiff', bank: 0}, {scene: 'cutout', bank: 0}, {scene: 'fxKaleido', bank: 0}, {scene: 'flower', bank: 6}, {scene: 'flower', bank: -1}, {scene: 'flower', bank: 1.5}, {scene: 'nothing', bank: 0}, {scene: 'flower'}].some(X.exBaseOk), 'but not a simulation, a picture, an effect or a preset that is not there');
     ok(X.exBaseName(base) === 'Flower · ' + pname, 'a basis is named by visualizer and preset');
-    const on = Array.from({length: 120}, () => X.exRandomCombo(r, base)), b0 = J(on[0].layers[0]);
-    ok(on.every(X.exValid) && on.every(k => J(k.layers[0]) === b0) && on[0].layers[0].st.scene === 'flower' && on[0].layers[0].st.bank === 2, 'every combination on a basis has that preset as its untouched base');
+    const on = Array.from({length: 120}, () => X.exRandomCombo(r, base)), bare = l => J(Object.assign({}, l, {matteId: 0})), b0 = bare(on[0].layers[0]);   // (steering from the base only gives it an id)
+    ok(on.every(X.exValid) && on.every(k => bare(k.layers[0]) === b0) && on[0].layers[0].st.scene === 'flower' && on[0].layers[0].st.bank === 2, 'every combination on a basis has that preset as its untouched base');
     ok(new Set(on.map(k => J(k.layers.slice(1)))).size > 100 && on.every(k => k.layers.slice(1).every(l => l.st.scene !== 'flower' || l.st.bank !== 2)), 'the layers over it still vary, and never repeat the base');
     ok(X.exRandomCombo(r, {scene: 'reactDiff', bank: 0}).layers[0].st.scene !== 'reactDiff', 'a basis that cannot be used is ignored');
     let kept = 1, changed = {};
     for(const k of on.slice(0, 80)) for(const [d] of X.EX_DIRS){
       const v = X.exVary(k, d, r, {keepBase: true});
-      if(!X.exValid(v) || J(v.layers[0]) !== b0) kept = 0;
+      if(!X.exValid(v) || bare(v.layers[0]) !== b0) kept = 0;
       if(J(v) !== J(k)) changed[d] = (changed[d] || 0) + 1;
     }
     ok(kept, 'with a basis, no direction touches the base');
     ok(X.EX_DIRS.every(([d]) => changed[d] >= 72), 'and every direction still finds something to change: ' + J(changed));
-    ok(on.slice(0, 80).every(k0 => { const k = X.exVary(k0, 'palette', r, {keepBase: true}), v = X.exVary(k, 'palette', r, {keepBase: true}); return J(v.layers[0]) === b0 && v.layers.every((l, i) => i === 0 || X.isFx(l.st.scene) || l.palLink !== k.layers[i].palLink); }), 'Palette on a basis keeps its colours and links every layer over it in a new way');
-    ok(on.slice(0, 80).every(k => { const v = X.exVary(k, 'params', r, {keepBase: true, group: 'Shape'}); return J(v.layers[0]) === b0; }), 'a slider group never reaches the base either');
-    ok(on.slice(0, 60).every(k => [.1, .6, .95, 1].every(a => { const v = X.exRandomise(k, a, r, base); return X.exValid(v) && J(v.layers[0]) === b0; })), 'Randomise at any amount keeps the basis');
-    ok(on.slice(0, 60).filter(k => J(X.exRandomise(k, .95, r).layers[0]) !== b0).length > 20, 'without one, Randomise may change the base');
+    ok(on.slice(0, 80).every(k0 => { const k = X.exVary(k0, 'palette', r, {keepBase: true}), v = X.exVary(k, 'palette', r, {keepBase: true}); return bare(v.layers[0]) === b0 && v.layers.every((l, i) => i === 0 || X.isFx(l.st.scene) || l.palLink !== k.layers[i].palLink); }), 'Palette on a basis keeps its colours and links every layer over it in a new way');
+    ok(on.slice(0, 80).every(k => { const v = X.exVary(k, 'params', r, {keepBase: true, group: 'Shape'}); return bare(v.layers[0]) === b0; }), 'a slider group never reaches the base either');
+    ok(on.slice(0, 60).every(k => [.1, .6, .95, 1].every(a => { const v = X.exRandomise(k, a, r, base); return X.exValid(v) && bare(v.layers[0]) === b0; })), 'Randomise at any amount keeps the basis');
+    ok(on.slice(0, 60).filter(k => bare(X.exRandomise(k, .95, r).layers[0]) !== b0).length > 20, 'without one, Randomise may change the base');
     // the chain
     X.EX.gens = []; X.EX.idx = -1; X.EX.amt = .5; X.EX.dir = 'layers'; X.EX.group = '';
     const free = X.exStart(r), gb = X.exBased(base, r);
-    ok(gb && X.EX.gens.length === 2 && J(gb.base) === J(base) && gb.base !== base && gb.label === 'On ' + pname && gb.from === -1 && gb.tiles.length === X.EX_N && gb.tiles.every(k => J(k.layers[0]) === b0), 'Explore combinations on a preset: a new generation built on it');
+    ok(gb && X.EX.gens.length === 2 && J(gb.base) === J(base) && gb.base !== base && gb.label === 'On ' + pname && gb.from === -1 && gb.tiles.length === X.EX_N && gb.tiles.every(k => bare(k.layers[0]) === b0), 'Explore combinations on a preset: a new generation built on it');
     ok(free.base === null && X.exBack() && X.exCur() === free && X.exJump(1), 'Back returns to what you were exploring before');
     const ge = X.exExplore(4, r);
-    ok(J(ge.base) === J(base) && ge.tiles.every(k => J(k.layers[0]) === b0) && J(ge.tiles[0]) === J(gb.tiles[4]), 'exploring from it keeps the basis');
+    ok(J(ge.base) === J(base) && ge.tiles.every(k => bare(k.layers[0]) === b0) && J(ge.tiles[0]) === J(gb.tiles[4]), 'exploring from it keeps the basis');
     X.EX.amt = 1; const gs = X.exShuffle(r);
-    ok(J(gs.base) === J(base) && gs.tiles.every(k => J(k.layers[0]) === b0 && X.exValid(k)) && gs.tiles.every((k, i) => J(k) !== J(ge.tiles[i])), 'Randomise keeps it, even at 1');
+    ok(J(gs.base) === J(base) && gs.tiles.every(k => bare(k.layers[0]) === b0 && X.exValid(k)) && gs.tiles.every((k, i) => J(k) !== J(ge.tiles[i])), 'Randomise keeps it, even at 1');
     const gr = X.exRestart(r);
-    ok(J(gr.base) === J(base) && X.EX.gens.length === 1 && gr.tiles.every(k => J(k.layers[0]) === b0), 'Start over keeps the basis');
+    ok(J(gr.base) === J(base) && X.EX.gens.length === 1 && gr.tiles.every(k => bare(k.layers[0]) === b0), 'Start over keeps the basis');
     const ga = X.exBased(null, r);
-    ok(ga && ga.base === null && ga.label === 'Any base' && X.EX.gens.length === 2 && ga.tiles.filter(k => J(k.layers[0]) === b0).length < 2, '× goes back to any base, as a new generation');
+    ok(ga && ga.base === null && ga.label === 'Any base' && X.EX.gens.length === 2 && ga.tiles.filter(k => bare(k.layers[0]) === b0).length < 2, '× goes back to any base, as a new generation');
     ok(X.exBased({scene: 'reactDiff', bank: 0}, r) === null && X.EX.gens.length === 2, 'a basis that cannot be used adds nothing');
     ok(X.exExplore(0, r).base === null, 'and exploring from there has no basis'); }
   // Framing and Motion always change something; new combinations are sometimes framed or moving, and stay in range
@@ -7983,20 +8007,20 @@ section('explore combinations (#229)');
     { const fk = l => J([l.scale, l.x, l.y, l.mask, l.mPos, l.rate, l.off]); let fm = 0;
       for(let t = 0; t < 200; t++){ const v = X.exRandomise(two, .9, r); if(fk(v.layers[1]) !== fk(two.layers[1])) fm++; }
       ok(fm > 40, 'Randomise sometimes reframes or retimes layers too'); }
-    const many = Array.from({length: 300}, () => X.exRandomCombo(r)), over = many.flatMap(c => c.layers.slice(1).filter(l => !X.isFx(l.st.scene)));
+    const many = Array.from({length: 300}, () => X.exRandomCombo(r)).filter(k => !linkedCombo(k)), over = many.flatMap(c => c.layers.slice(1).filter(l => !X.isFx(l.st.scene)));
     ok(over.some(l => l.scale > 1 || l.mask) && over.some(l => l.rate > 1 || l.off) && over.filter(l => l.scale === 1 && !l.mask && l.rate === 1 && !l.off).length > over.length/2 && many.every(X.exValid), 'some new combinations come framed or moving, most plain, all valid');
     const k = JSON.parse(J(two)); k.layers[1].scale = 9; const k2 = JSON.parse(J(two)); k2.layers[1].rate = 0;
     ok(!X.exValid(k) && !X.exValid(k2) && X.exValid(two), 'refused: layer settings outside their sliders'); }
   // locked layers are left alone, whatever the direction
   { const lk = JSON.parse(J(withFx)); lk.layers[1].lock = true; let kept = 1, moved = 0;
-    for(let t = 0; t < 60; t++) for(const [d] of X.EX_DIRS){ const v = X.exVary(lk, d, r); if(J(v.layers[1]) !== J(lk.layers[1]) || !v.layers.some(l => J(l) === J(lk.layers[1]))) kept = 0; if(J(v) !== J(lk)) moved++; }
+    for(let t = 0; t < 60; t++) for(const [d] of X.EX_DIRS){ const v = X.exVary(lk, d, r); if(!v.layers.some(l => J(l) === J(lk.layers[1]))) kept = 0; if(J(v) !== J(lk)) moved++; }
     ok(kept && moved > 60*(X.EX_DIRS.length - 2)*.9, 'a locked layer never changes, while the rest still vary (here Blends and Motion have nothing else to change)');
     const lb = JSON.parse(J(two)); lb.layers[0].lock = true; lb.layers[1].palLink = 3; let pal = 1;
     for(let t = 0; t < 50; t++){ const v = X.exVary(lb, 'palette', r); if(J(v.layers[0]) !== J(lb.layers[0]) || v.layers[1].palLink === lb.layers[1].palLink) pal = 0; }
     ok(pal, 'with the base locked, Palette relinks the layers over it to its colours');
     const lf = JSON.parse(J(withFx)); lf.layers[2].lock = true;
     ok(J(X.exVary(lf, 'effects', r)) === J(lf), 'a locked effect stays');
-    let fxk = 1; for(let t = 0; t < 40; t++) for(const [d] of X.EX_DIRS){ const v = X.exVary(lf, d, r); if(J(v.layers[2]) !== J(lf.layers[2])) fxk = 0; }
+    let fxk = 1; for(let t = 0; t < 40; t++) for(const [d] of X.EX_DIRS){ const v = X.exVary(lf, d, r); if(J(v.layers[v.layers.length - 1]) !== J(lf.layers[2])) fxk = 0; }
     ok(fxk, 'whatever the direction (its sliders and mask included)');
     const all = JSON.parse(J(two)); all.layers.forEach(l => l.lock = true);
     ok(X.EX_DIRS.every(([d]) => J(X.exVary(all, d, r)) === J(all) || d === 'effects'), 'with every layer locked only an effect can be added');

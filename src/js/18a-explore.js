@@ -16,12 +16,15 @@
    Explore combinations from this) are never touched. Best picks: with a canvas to draw on, each generation is
    made three times over, every candidate is drawn small and scored on contrast, colour, detail, movement and
    whether its layers and its base both show, and the strongest, most varied ones become the tiles.
+   Steering: in many combinations one form, mostly hidden, turns the zoom, time or lines of a pattern (09o-steer.js), so
+   the two make one figure instead of lying on top of each other. The Steering direction finds another way to do it, or
+   links the layers of a combination that isn't steered yet.
    A combination has the sequencer's look shape: {active, layers: [{...layer props, st}]}.
    Everything that rolls dice takes rnd (Math.random by default), so tests can repeat it.
    ========================================================================== */
 const EX_N = 9;          // tiles in a generation
 const EX_GENS_MAX = 40;  // generations kept in the chain (the oldest go first)
-const EX_DIRS = [['layers', 'Layers'], ['presets', 'Presets'], ['blends', 'Blends'], ['params', 'Parameters'], ['framing', 'Framing'], ['motion', 'Motion'], ['effects', 'Effects'], ['palette', 'Palette']];
+const EX_DIRS = [['layers', 'Layers'], ['presets', 'Presets'], ['blends', 'Blends'], ['params', 'Parameters'], ['framing', 'Framing'], ['motion', 'Motion'], ['steering', 'Steering'], ['effects', 'Effects'], ['palette', 'Palette']];
 const EX_POOL = 3;       // Best picks: candidates made per tile
 // blends for a layer over the base, weighted [blend, weight]: Screen and Add lay brights over darks, Normal keys out darks
 const EX_BLENDS = [[2, 5], [1, 2], [3, 1], [4, 2], [5, 2], [6, 1], [8, 2], [0, 2]];
@@ -88,6 +91,55 @@ function exMove(l, rnd){
   if(Math.max(1, l.rate|0) === r0 && o === o0) o = (o0 + .5) % 1;
   l.off = o;
 }
+/* Steering. Patterns that fill the frame, each with what shows another shape best when it is steered, as a list of
+   [what, from, to] (amounts either way), chosen by eye from pictures of every visualizer steered by zoom, time and place;
+   and the forms that steer well: a clear outline or relief, with the scale that fills the frame. */
+const EX_Z = [['zoom', .25, .6]], EX_T = [['time', .15, .5]];
+const EX_PATTERNS = {
+  lines: [[['p.duty', .5, .8], ['y', .05, .12]], EX_Z], opArt: [EX_Z], jaggedRings: [EX_Z, [['zoom', .5, .8]]], droste: [EX_Z, EX_T], petalVortex: [EX_T, EX_Z],
+  bands: [EX_Z, EX_T, [['y', .15, .35]]], tiles: [EX_Z], truchet: [EX_Z], marbling: [EX_Z, EX_T], voronoi: [EX_Z], ribbonLoom: [EX_Z], hyperbolic: [EX_Z], cymatics: [EX_Z],
+  signalOrchard: [EX_Z, EX_T], streaks: [EX_Z, EX_T, [['y', .15, .35]]], rays: [EX_T], iridescent: [EX_T], julia: [EX_T, EX_Z],
+  gradBrush: [EX_Z], patternRoom: [EX_Z], portal: [EX_Z], cutup: [EX_T], streakTunnel: [EX_Z, EX_T], markerVortex: [EX_Z], specimen: [EX_Z], gridWreck: [EX_Z, EX_T],
+};
+const EX_STEERERS = {
+  guardian: 1.05, stack: 1.5, flower: 1.5, seashell: 1.9, mecha: 1.5, mechkit: 1.8, maw: 1.6, shell: 1.6, hug: 1.1, chains: 1, pills: 1, bubbles: 1.1, disco: 1.2, ribbonTorus: 1.6,
+  electricCube: 1.8, minimalLattice: 1.8, retroGrid: 2, ferrofluid: 1.5, molten: 1.5, metaballs: 1, eclipse: 1, sigil: 1, kineticStamps: 1, boneOracle: 1.2, shape: 1.8,
+};
+// the fine ruled lines that engrave a form: their thickness and place follow its light, the clearest link of all
+const exRule = rnd => ({mode: 0, angle: exQ(1.571 + exPick([0, 0, .35, -.35], rnd)), spacing: exQ(.02 + rnd()*.014), duty: .12, scroll: 1, spin: 0, pulse: 0});
+const exPatterns = () => Object.keys(EX_PATTERNS).filter(id => exOk(id) && steerTargets(id).length);
+const exSteerers = () => Object.keys(EX_STEERERS).filter(exOk);
+const exSteerId = L => { let id = 1; while(L.some(l => l.matteId === id)) id++; return id; };
+// what steers layer l of a combination, or null
+const exSteererOf = (l, L) => steerOf(l, L)?.src || null;
+// a way for layer l to be steered by src: what turns, how far, by light or depth, and how softly
+function exAim(l, src, rnd){
+  const can = steerTargets(l.st.scene).map(t => t[0]), aims = (EX_PATTERNS[l.st.scene] || [EX_Z, EX_T]).filter(a => a.every(([k]) => can.includes(k)));
+  const aim = aims.length ? exPick(aims, rnd) : EX_Z, solid = SCENES[src.st.scene].kind === '3d', lines = aim[0][0].startsWith('p.');
+  const o = {steerTo: aim.map(([k]) => k), steer1: 0, steer2: 0, steer3: 0, steerBy: solid && rnd() < (lines ? .3 : .7) ? 1 : 0, steerFlip: lines && rnd() < .5 ? 1 : 0,
+    steerSoft: exPick(lines ? [.004, .006, .01] : [.008, .015, .03, .05], rnd)};
+  aim.forEach(([k, lo, hi], i) => { o['steer' + (i + 1)] = exQ((lo + rnd()*(hi - lo))*(!k.startsWith('p.') && rnd() < .3 ? -1 : 1)); });
+  // a slider already high has no room to rise: turn it down instead
+  if(lines){ const id = aim[0][0].slice(2), [, , lo, hi] = SCENES[l.st.scene].params.find(d => d[0] === id); if((l.st.p[id] - lo)/(hi - lo) > .5) o.steer1 = -o.steer1; }
+  return o;
+}
+// a form that only steers: in the stack, but not shown. Its frame is its size, so the pattern it steers is filled
+function exSteererLayer(scene, preset, id){ return exLayer(scene, preset, {blend: 2, opacity: 1, key: 0, on: false, scale: EX_STEERERS[scene] || 1, matteId: id}); }
+// link a layer of L to a form: a layer that is there and can steer, or a hidden one added under it. False if neither can be done
+function exLink(L, at, used, rnd){
+  const l = L[at], here = L.filter((s, i) => i !== at && canSupplyMatte(s) && EX_STEERERS[s.st.scene]);
+  let src = here.length ? exPick(here, rnd) : null;
+  if(src?.lock && !src.matteId) src = null;   // a locked layer stays exactly as it is
+  if(!src && L.length < 5 && !suppliesIn(l, L)){
+    const f = exFresh(exSteerers(), used, rnd, l.st.scene); if(!f) return false;
+    src = exSteererLayer(f[0], f[1], exSteerId(L)); used.add(exKey(src)); L.splice(at + 1, 0, src);
+  }
+  if(!src || suppliesIn(l, L)) return false;
+  if(!src.matteId) src.matteId = exSteerId(L);
+  Object.assign(l, {steer: src.matteId}, exAim(l, src, rnd));
+  return true;
+}
+const suppliesIn = (l, L) => !!l.matteId && L.some(t => [t.matte, t.displace, t.steer].includes(l.matteId));
 // a visualizer and preset from the pool that the combination doesn't have yet (null if none is left)
 function exFresh(pool, used, rnd, not){
   for(let t = 0; t < 60; t++){
@@ -109,11 +161,21 @@ function exBaseLayer(b){
 }
 // a new combination: a base (the basis, if given), one or two layers over it (sometimes words on top), and sometimes an effect last
 function exRandomCombo(rnd = Math.random, base){
-  const forms = exForms(), texts = exTexts(), fxs = exFxList(), used = new Set(), layers = [];
+  const forms = exForms(), texts = exTexts(), used = new Set(), layers = [];
   const add = l => { used.add(exKey(l)); layers.push(l); };
+  // steered: a pattern and the hidden form that steers it; on a basis they lie over it, and the basis stays as it is
+  const steered = rnd() < .5 && exPatterns().length > 0;
   if(exBaseOk(base)) add(exBaseLayer(base));
-  else { const [b, bp] = exFresh(forms, used, rnd); add(exLayer(b, bp, BOTTOM)); }
-  const over = 1 + (rnd() < .45 ? 1 : 0);
+  if(steered){
+    const ruled = rnd() < .2 && exOk('lines'), f = exFresh(ruled ? ['lines'] : exPatterns(), used, rnd);
+    if(f){
+      const l = layers.length ? exOverLayer(f[0], f[1], rnd) : exLayer(f[0], f[1], BOTTOM);
+      if(ruled) Object.assign(l.st.p, exRule(rnd));
+      add(l); exLink(layers, layers.length - 1, used, rnd);
+      if(layers.length > 3 || rnd() < .75) return exTopped(layers, used, rnd, .6);
+    }
+  } else if(!layers.length){ const [b, bp] = exFresh(forms, used, rnd); add(exLayer(b, bp, BOTTOM)); }
+  const over = steered ? 1 : 1 + (rnd() < .45 ? 1 : 0);
   for(let k = 0; k < over; k++){
     const words = k === over - 1 && texts.length && rnd() < .15;
     const f = exFresh(words ? texts : forms, used, rnd);
@@ -124,26 +186,39 @@ function exRandomCombo(rnd = Math.random, base){
       add(l);
     }
   }
-  if(fxs.length && rnd() < .45){ const f = exFresh(fxs, used, rnd); if(f) add(exLayer(f[0], f[1], FX_PROPS)); }
+  return exTopped(layers, used, rnd, .45);
+}
+// a combination of these layers, sometimes with an effect last. Over a steered pattern that is mostly Fold, and never
+// one that breaks the picture up so far that the form is lost
+const EX_ROUGH = ['fxDust', 'fxDither', 'fxPatternInk', 'fxPixel', 'fxMarks'];
+function exTopped(layers, used, rnd, chance){
+  if(layers.length < 4 && exFxList().length && rnd() < chance){
+    const linked = layers.some(l => l.steer), all = exFxList();
+    const f = exFresh(!linked ? all : rnd() < .6 && all.includes('fxFold') ? ['fxFold'] : all.filter(id => !EX_ROUGH.includes(id)), used, rnd); if(f) layers.push(exLayer(f[0], f[1], FX_PROPS));
+  }
   return {active: layers.length - 1, layers};
 }
 // the rules a combination keeps: 2–4 layers, at least two visualizers, an untouched base, at most one effect and
 // only last, known blends, and no visualizer twice unless with a different preset
 function exValid(c){
   const L = c && c.layers;
-  if(!Array.isArray(L) || L.length < 2 || L.length > 4 || !L.every(l => l && l.st && SCENES[l.st.scene])) return false;
+  if(!Array.isArray(L) || L.length < 2 || L.length > 5 || L.filter(l => l && l.on !== false).length > 4 || !L.every(l => l && l.st && SCENES[l.st.scene])) return false;
   const fx = L.map(l => isFx(l.st.scene)), nfx = fx.filter(Boolean).length;
   if(nfx > 1 || (nfx && !fx[L.length - 1]) || L.length - nfx < 2) return false;   // (an effect at the bottom isn't last)
   if(L[0].blend !== 0 || +L[0].key) return false;
   if(new Set(L.map(exKey)).size !== L.length) return false;
+  if(L[0].on === false || L.some(l => (l.steer && !exSteererOf(l, L)) || (l.on === false && !suppliesIn(l, L)))) return false;   // a hidden layer is there to steer
   return L.every(l => Number.isInteger(l.blend) && l.blend >= 0 && l.blend < BLENDS.length && l.opacity > 0 && l.opacity <= 1 && exInRange(l))
     && c.active >= 0 && c.active < L.length;
 }
 // every layer setting it has within its slider's range
 const exInRange = l => LAYER_DEFS.every(([id, , min, max]) => l[id] === undefined || (+l[id] >= min && +l[id] <= max));
-const exName = c => c.layers.map(l => SCENES[l.st.scene] ? SCENES[l.st.scene].name : '?').join(' + ');
-// a tile's label: its visualizers, locked ones marked
-const exLabel = c => c.layers.map(l => (l.lock ? '🔒 ' : '') + (SCENES[l.st.scene] ? SCENES[l.st.scene].name : '?')).join(' + ');
+// its visualizers, locked ones marked in a tile's label; a form that only steers is named with what it steers: "Lines (Guardian) + Fold"
+const exNames = (c, lock) => c.layers.filter(l => l.on !== false || !suppliesIn(l, c.layers)).map(l => {
+  const src = l.steer ? exSteererOf(l, c.layers) : null, name = x => SCENES[x.st.scene] ? SCENES[x.st.scene].name : '?';
+  return (lock && l.lock ? '🔒 ' : '') + name(l) + (src && src.on === false ? ` (${name(src)})` : '');
+}).join(' + ');
+const exName = c => exNames(c, false), exLabel = c => exNames(c, true);
 const exFxAt = c => c.layers.findIndex(l => isFx(l.st.scene));
 // a palette as gradient stops, like Randomise's: dark, light and hue-spread colours
 function exPalette(rnd){
@@ -181,6 +256,7 @@ const exGroups = c => PARAM_GROUPS.filter(g => c.layers.some(l => SCENES[l.st.sc
    layers: one visualizer swapped for another (its layer settings kept); presets: other presets of the same
    visualizers; blends: blend modes and opacities; params: the sliders (optionally one group's); effects: the
    effect on top added, changed or removed; palette: a new palette on the base, linked across the layers;
+   steering: another way for the form to steer its pattern, or a link where there is none;
    framing: layers over the base zoomed, shifted or masked; motion: their loop speed and start.
    Fixed layers are never touched, whatever the direction: locked ones, and the base with opt.keepBase (a
    generation with a basis). With the base fixed, the palette direction links the layers over it to the base's
@@ -194,9 +270,12 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
     if(!free.length) return out;
     const i = exPick(free, rnd), old = L[i], text = groupOf(old.st.scene) === 'text';
     used.delete(exKey(old));
-    const f = exFresh(text ? exTexts() : exForms(), used, rnd, old.st.scene);
+    const src = exSteererOf(old, L), steers = suppliesIn(old, L);   // both ends of a link are swapped for one that suits it
+    const f = exFresh(src ? exPatterns() : steers && !text ? exSteerers() : text ? exTexts() : exForms(), used, rnd, old.st.scene);
     if(f){
       const n = exLayer(f[0], f[1], layerProps(old));
+      if(src) Object.assign(n, exAim(n, src, rnd));
+      if(steers && old.on === false) n.scale = EX_STEERERS[f[0]];
       if(i > 0 && old.blend === 0 && hasBgScene(f[0])) n.st.bg.mode = 2;
       L[i] = n;
     }
@@ -213,7 +292,8 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
       l.st = fresh; used.add(exKey(l));
     }
   } else if(dir === 'blends'){
-    const over = free.filter(i => i > 0);
+    let over = free.filter(i => i > 0 && L[i].on !== false);
+    if(!over.length){ over = free.filter(i => i > 0); for(const i of over) if(suppliesIn(L[i], L)) L[i].on = true; }   // only a hidden form to blend: show it
     for(const i of some(over, 2)){
       const l = L[i], b = exBlend(rnd, l.blend), p = exOverProps(l.st.scene, rnd, b);
       if(b === 0 && hasBgScene(l.st.scene) && l.st.bg.mode !== 2) p.key = .12;   // its own background stays, so its darks are keyed out
@@ -231,13 +311,25 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
     for(const i of some(L.map((l, k) => k).filter(k => k > 0 && !fixed(k)), 2)) exFrame(L[i], rnd, isFx(L[i].st.scene));
   } else if(dir === 'motion'){
     for(const i of some(free.filter(i => i > 0), 2)) exMove(L[i], rnd);
+  } else if(dir === 'steering'){
+    const linked = free.filter(i => exSteererOf(L[i], L));
+    if(linked.length){   // the same pattern, turned another way, and as often by another form
+      const l = L[exPick(linked, rnd)], old = exSteererOf(l, L), i = L.indexOf(old);
+      const f = rnd() < .6 && !fixed(i) ? exFresh(exSteerers(), used, rnd, old.st.scene) : null;
+      if(f) L[i] = exLayer(f[0], f[1], {...layerProps(old), ...(old.on === false ? {scale: EX_STEERERS[f[0]]} : {})});
+      Object.assign(l, exAim(l, exSteererOf(l, L), rnd));
+    } else {
+      const can = free.filter(i => !L[i].matte && !L[i].displace && steerTargets(L[i].st.scene).length && !suppliesIn(L[i], L)), good = can.filter(i => EX_PATTERNS[L[i].st.scene]);
+      const pool = good.length ? good : can;
+      if(pool.length) exLink(L, exPick(pool, rnd), used, rnd);
+    }
   } else if(dir === 'effects'){
     const at = exFxAt(out), fxs = exFxList();
     if(at >= 0 && L[at].lock) return out;
     if(at >= 0 && (rnd() < .3 || fxs.length < 2)){ L.splice(at, 1); }
     else {
       if(at >= 0) used.delete(exKey(L[at]));
-      const f = exFresh(fxs, used, rnd, at >= 0 ? L[at].st.scene : undefined);
+      const now = at >= 0 ? L[at].st.scene : undefined, f = exFresh(L.some(l => l.steer) && now !== 'fxFold' && rnd() < .4 ? ['fxFold'] : fxs, used, rnd, now);
       if(f){ const n = exLayer(f[0], f[1], FX_PROPS); if(at >= 0) L[at] = n; else L.push(n); }
     }
     out.active = L.length - 1;
@@ -278,7 +370,7 @@ function exRandomise(c, amt, rnd = Math.random, base){
   const keepBase = exBaseOk(base);
   let out = exVary(c, 'params', rnd, {span: .35*a, keepBase});
   for(const d of ['presets', 'blends', 'palette', 'layers', 'effects']) if(rnd() < a*.8) out = exVary(out, d, rnd, {keepBase});
-  for(const d of ['framing', 'motion']) if(rnd() < a*.4) out = exVary(out, d, rnd, {keepBase});
+  for(const d of ['framing', 'motion', 'steering']) if(rnd() < a*.4) out = exVary(out, d, rnd, {keepBase});
   return out;
 }
 
@@ -440,7 +532,7 @@ function exEntries(){
 EX.canScore = typeof gl !== 'undefined' && !!gl;
 // a candidate drawn small (two moments, and its base alone) and scored; null while a shader compiles
 function exMeasure(c, now){
-  const ids = layerPrograms(c.layers), states = ids.map(programState);
+  const ids = layerPrograms([...drawnLayers(c.layers), {st: c.layers[0].st}], c.layers), states = ids.map(programState);
   if(states.includes('failed')) return {s: -1};
   if(states.includes('pending')) return null;
   const L = layersFromLook(c); if(L.length !== c.layers.length) return {s: -1};
@@ -453,6 +545,7 @@ function exMeasure(c, now){
     const frames = EX_PH.map(ph => { LAYERS = L; S = L[ACTIVE].st; drawStack(ph, now); return grab(); });
     LAYERS = [L[0]]; ACTIVE = 0; S = L[0].st; drawStack(EX_PH[0], now);
     const f = exFeatures(frames, grab(), EX_SW, EX_SH);
+    if(c.layers[0].steer) f.corr = 1;   // a steered base is meant to look unlike itself
     return {s: exScore(f), v: f.vec};
   } catch(e){ return {s: -1}; }
   finally {
@@ -474,7 +567,7 @@ function exScoreStep(now){
 }
 // one tile's stack into the bottom-left VIEW corner of the canvas; false while a shader compiles
 function exDrawTile(c, ph, now){
-  const L = exLayersOf(c), ids = layerPrograms(L);
+  const L = exLayersOf(c), ids = layerPrograms(drawnLayers(L), L);
   const states = ids.map(programState);
   if(states.some(s => s !== 'ready')){ if(!states.includes('failed')) drawPending = true; return false; }
   const keep = {L: LAYERS, A: ACTIVE, S, out: OUT_FB};
