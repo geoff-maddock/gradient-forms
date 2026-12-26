@@ -4,7 +4,7 @@ What has been tried, and what still needs a person with a device ([#310](https:/
 
 ## Tried automatically
 
-Headless Chromium on Linux, with software WebGL2. `npm run test:render` and `npm run test:input` repeat these. They stand in for real devices, so a tick here doesn't close the matching line below.
+`npm run test:render` and `npm run test:input` repeat these in headless Chromium on Linux, with software WebGL2. `.github/workflows/browsers.yml` runs the same tests on GitHub's machines in Firefox, WebKit (the engine Safari is built on) and Chrome on a Mac, and in Chrome on Windows, where shaders compile through Direct3D. Add `-- --browser=firefox`, `webkit` or `chrome` to run them in another browser here. They stand in for real devices, so a tick here doesn't close the matching line below.
 
 | What | How it was tried |
 | --- | --- |
@@ -12,7 +12,7 @@ Headless Chromium on Linux, with software WebGL2. `npm run test:render` and `npm
 | WebM, GIF and PNG export | Size, frame count and length of a short file; cancelling one |
 | Part of a timeline as WebM, GIF and PNG | The saved file's pictures match the same stretch of the whole timeline, with motion from an audio file, a transition and trails |
 | WebM without a video encoder | Recorded in real time; each frame lasts as long as it should |
-| Sound in WebM and MP4 | Opus only: this Chromium has no AAC encoder |
+| Sound in WebM and MP4 | Opus everywhere; AAC in Chrome and Safari's engine on a Mac. Chromium on Linux has no AAC encoder |
 | No video encoder | MP4 is refused with a message, GIF still exports |
 | Project and gradient files | Saved, opened and compared |
 | Touch: drag and pinch in mouse mode | Emulated touch points; each gesture is one undo step |
@@ -33,7 +33,7 @@ Write the browser, version and device beside each line.
 - [ ] Firefox on desktop: the same list
 - [ ] Chrome on Android: the same list
 - [ ] Chrome on Windows: the same list. Shaders compile through Direct3D there
-- [ ] MP4 with sound in Chrome or Safari, played in QuickTime, a phone and an editor. AAC adds a short delay at the start that the app measures and removes, and that has never run on a real AAC encoder
+- [ ] MP4 with sound in Chrome or Safari, played in QuickTime, a phone and an editor. AAC adds a short delay at the start that the app measures and removes, which has only run on GitHub's Macs
 - [ ] Pinch and drag in mouse mode on a phone and a tablet
 - [ ] A real microphone
 - [ ] A real MIDI controller: learn, pickup, unplug and reconnect

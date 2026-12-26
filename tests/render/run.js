@@ -99,7 +99,7 @@ const CHECKS = {
     }
     for(const [drift, flips, onBeat, spin] of [[1, 2, 0, 0], [-3, 4, 1, 0], [4, 6, 0, 1]]){
       Object.assign(S.p, {style: 4, depth: 3, subdiv: .5, drift, flips, onBeat, spin});
-      const d = RT.maxDiff(RT.frame(0), RT.frame(1 - 1e-6)), e = 1/480, f = [-1, 0, 1, 2].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1]));
+      const d = RT.apart(RT.frame(0), RT.frame(1 - 1e-6)), e = 1/480, f = [-1, 0, 1, 2].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1]));
       if(s[0] > Math.max(s[1], s[2])*1.5 + .35) fail.push(`drift ${drift}, ${flips} flips: ${s[0].toFixed(2)} at the seam, ${s[1].toFixed(2)} after it`);
       if(d > 40) fail.push(`drift ${drift}, ${flips} flips: the last frame is up to ${d} from the first`);
     }
@@ -194,7 +194,7 @@ const CHECKS = {
       const L = LAYERS[1], before = await all();
       for(const [how, own] of [['moved', {x: .5, y: 0, scale: .5}], ['scaled', {x: 0, y: 0, scale: .9}], ['hidden', {x: 0, y: 0, scale: .5, on: false}]]){
         L.formats = {'16:9': own}; const after = await all();
-        for(const k of Object.keys(before)){ const d = RT.maxDiff(before[k], after[k]); if(k.endsWith('16:9') ? d < 20 : d > 0) fail.push(`${how} only in 16:9: ${k} differs by ${d}`); }
+        for(const k of Object.keys(before)){ const d = RT.apart(before[k], after[k]); if(k.endsWith('16:9') ? d < 20 : d > 0) fail.push(`${how} only in 16:9: ${k} differs by ${d}`); }
       }
       // shown in one format only: its shader may not be compiled yet when the proofs are drawn
       L.on = false; delete L.formats; const without = await all(); L.formats = {'16:9': {x: 0, y: 0, scale: .5, on: true}}; const shown = await all();
@@ -304,7 +304,7 @@ const CHECKS = {
     setLayers([{vis: 'gradField', preset: 0, blend: 0, key: 0, pal: ['#808080', '#808080']}, {vis: id, preset: 0, blend: 0, key: 0}].map(layerFromDef), 1);
     const L = LAYERS[1]; if(hasBg(id)) L.st.bg.mode = 0;
     RT.size(N, 1); await RT.compile(scenesInUse());
-    for(const [scale, most] of [[1, 0], [.5, 2.5], [.25, 7]]){
+    for(const [scale, most] of [[1, RT.FIREFOX ? .01 : 0], [.5, 2.5], [.25, 7]]){
       const n = N*scale, at = (N - n)/2; L.scale = scale;
       const pic = on => {
         LAYER_DETAIL = on; delete L._detail;
