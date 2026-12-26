@@ -982,9 +982,10 @@ async function plan(page){
 async function openPage(browser){
   const page = await browser.newPage({viewport: {width: 900, height: 700}}), errors = [];
   page.setDefaultTimeout(120000);   // a software renderer on a busy machine can hold a page up for a minute
-  page.on('pageerror', e => errors.push(e.message));
+  const NOTE = /^InternalAudioEncoderCocoa encoding failed$/;   // from inside WebKit after a cancelled export; when sound really fails, the export itself fails
+  page.on('pageerror', e => { if(!NOTE.test(e.message)) errors.push(e.message); });
   // (WebKit's console also notes the sound a cancelled export threw away)
-  page.on('console', m => { if(m.type() === 'error' && !/net::|Failed to load resource|^InternalAudioEncoderCocoa encoding failed$/.test(m.text())) errors.push(m.text().slice(0, 400)); });
+  page.on('console', m => { if(m.type() === 'error' && !/net::|Failed to load resource/.test(m.text()) && !NOTE.test(m.text())) errors.push(m.text().slice(0, 400)); });
   await page.route(/^https?:/, r => r.abort());   // offline: web fonts are the only thing it would fetch
   await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0);
   if(!await page.evaluate(() => glReady())) throw new Error('WebGL2 is not available in this browser');
