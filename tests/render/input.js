@@ -233,6 +233,6 @@ async function open(page){ await page.addInitScript(quiet); await page.route(/^h
     finally{ clearTimeout(timer); await browser.close(); }
   };
   const list = Object.entries(CHECKS).filter(([n]) => ENGINE === 'chromium' || !CHROMIUM_ONLY.includes(n)).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) list.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
-  await Promise.all(Array.from({length: +(arg('jobs') || 3)}, async () => { for(let c; (c = list.shift());) await run(...c); }));
+  await Promise.all(Array.from({length: +arg('jobs') || (ENGINE === 'webkit' ? 1 : 3)}, async () => { for(let c; (c = list.shift());) await run(...c); }));
   process.exitCode = failed ? 1 : 0;
 })();

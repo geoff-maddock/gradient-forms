@@ -15,9 +15,9 @@ const arg = k => { const a = process.argv.find(a => a === '--' + k || a.startsWi
 const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(__dirname, 'out');
 const PAGE = pathToFileURL(path.resolve(typeof arg('page') === 'string' ? arg('page') : path.join(ROOT, 'dist/index.html'))).href;
 const FULL = !!arg('full'), ONLY = typeof arg('only') === 'string' ? arg('only').toLowerCase() : '';
-const JOBS = Math.max(1, +arg('jobs') || Math.min(4, Math.ceil(os.cpus().length/2)));
+const JOBS = Math.max(1, +arg('jobs') || (ENGINE === 'webkit' ? 1 : Math.min(4, Math.ceil(os.cpus().length/2))));   // several WebKits sharing GitHub's virtual graphics card drop drawings
 const TIMEOUT = (FULL ? 20 : 8)*60e3;   // one check, on a slow CPU renderer. GitHub's machines differ threefold, and the full set has the heavy scenes
-const {BROWSER, launch} = require('./browser.js');
+const {BROWSER, ENGINE, launch} = require('./browser.js');
 
 // The quick set: scenes that between them use masks, panels, mattes or stencils, effects, feedback, text,
 // transparent 3D and shaped frames.
