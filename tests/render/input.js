@@ -93,9 +93,10 @@ const CHECKS = {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => document.getElementById('iPick').click())]);
     await chooser.setFiles({name: 'a.png', mimeType: 'image/png', buffer: png}); await page.waitForFunction(() => S.img);
     const read = () => page.evaluate(async () => { const i = new Image(); i.src = S.img; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return {type: S.img.slice(5, 15), w: i.width, h: i.height, side: x.getImageData(20, 160, 1, 1).data[3], mid: x.getImageData(320, 160, 1, 1).data[3]}; });
-    const picked = await read(); assert(picked.type === 'image/webp' && picked.w === 640 && picked.h === 320 && picked.side === 0 && picked.mid === 255, 'the picked image became ' + JSON.stringify(picked));
+    const type = await page.evaluate(() => document.createElement('canvas').toDataURL('image/webp').slice(5, 15));   // Safari can't write WebP and gives a PNG
+    const picked = await read(); assert(picked.type === type && picked.w === 640 && picked.h === 320 && picked.side === 0 && picked.mid === 255, 'the picked image became ' + JSON.stringify(picked));
     await page.evaluate(b64 => { S.img = ''; const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'b.png', {type: 'image/png'}), d = new DataTransfer(); d.items.add(f); for(const t of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, {bubbles: true, cancelable: true, dataTransfer: d})); }, png.toString('base64'));
-    await page.waitForFunction(() => S.img); assert((await read()).type === 'image/webp', 'a dropped image was not converted');
+    await page.waitForFunction(() => S.img); assert((await read()).type === type, 'a dropped image was not converted');
   },
   // Chrome's fake microphone beeps once a second. The app reads it once per frame, and a slow software renderer
   // can draw so few frames that they all miss the beeps, so stop drawing and read it on a timer
