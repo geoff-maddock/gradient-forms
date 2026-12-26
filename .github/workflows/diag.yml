@@ -5,10 +5,10 @@ jobs:
   webkit:
     runs-on: macos-latest
     timeout-minutes: 12
-    strategy: {fail-fast: false, matrix: {part: ['--h264', '--auto']}}
+    strategy: {fail-fast: false, matrix: {part: ['--first']}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm ci --prefix tests/render && npx --prefix tests/render playwright-core install webkit && node build.js
-      - run: node tests/render/diag.js --browser=webkit ${{ matrix.part }}
+      - run: node tests/render/diag2.js --browser=webkit ${{ matrix.part }}
