@@ -2904,7 +2904,7 @@ section('gradBrush');
     ok(P(id)[4] === 1 && P(id)[6] === 'int', `${id} is a whole number`);
     ok(new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g) || (id === 'draw' && /u_draw > \.5/.test(g)), `${id} is rounded in the shader`);
   }
-  ok(P('strokes')[3] <= 4 && /for\(int jj = 3; jj >= 0; jj--\)/.test(g) && P('stamps')[3] <= 160 && /for\(int c = 19; c >= 0; c--\)/.test(g) && /int lo = c\*8, hi = min\(lo \+ 7, int\(S\) - 1\);/.test(g) && /t = i\/max\(S - 1\., 1\.\);/.test(g), 'the loops cover every stroke and stamp the sliders allow');
+  ok(P('strokes')[3] <= 4 && /for\(int jj = 3 \+ LOOP0; jj >= 0; jj--\)/.test(g) && P('stamps')[3] <= 160 && /for\(int c = 19 \+ LOOP0; c >= 0; c--\)/.test(g) && /int lo = c\*8, hi = min\(lo \+ 7, int\(S\) - 1\);/.test(g) && /t = i\/max\(S - 1\., 1\.\);/.test(g), 'the loops cover every stroke and stamp the sliders allow');
   // stamps are composited front to back: the last stroke's last stamp on top, stopping once covered
   ok(/float w = \(1\. - a\)\*cv;/.test(g) && /a \+= w;/.test(g) && /if\(a > \.995\) break;/.test(g) && /return bgDone\(vec4\(acc, 0\.\) \+ col\*\(1\. - a \+ cut\)\);/.test(g), 'stamps are laid front to back (later stamps on top), antialiased, over the ground');
   const comp = covers => { let a = 0, out = []; for (const c of covers) { const w = (1 - a) * c; out.push(w); a += w; } return {a, out}; };
@@ -5746,7 +5746,7 @@ section('mech kit');
   }
   ok(reach && /float a = \(l1\*l1 - l2\*l2 \+ D\*D\)\/\(2\.\*D\);/.test(g), 'the knee keeps both bones their own length at every leg length, crouch and step');
   ok(/i >= \(lt == 2 \? 4 : 2\)/.test(g) && !/abs\(q\.x\) \+ \.05/.test(g), 'each leg is drawn in its own pose (mirroring them made frames 20 times slower)');
-  ok(/for\(int i = 0; i < 8; i\+\+\)\{/.test(g) && (gc.match(/\bmap\(/g) || []).length <= 5, 'the model is copied into the shader only a few times');
+  ok(/for\(int i = LOOP0; i < 10; i\+\+\)\{/.test(g) && (gc.match(/\bmap\(/g) || []).length <= 3, 'the model is copied into the shader only a few times');
   // the unit number: every digit is a readable 3 x 5 numeral, all different
   const F = g.match(/int\[10\]\(([^)]*)\)/)[1].split(',').map(Number);
   ok(F.length === 10 && new Set(F).size === 10 && F.every(x => x > 0 && x < 32768) && P('kit')[2] === 0 && P('kit')[3] === 99, 'the kit number is painted on as two digits');
