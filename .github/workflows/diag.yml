@@ -5,11 +5,12 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 20
-    strategy: {fail-fast: false, matrix: {part: ['0/4', '1/4', '2/4', '3/4']}}
+    strategy: {fail-fast: false, matrix: {part: ["mecha:normal mecha:calls", "mecha:loops mecha:legs", "mecha:legs mecha:loops", "mecha:bare guardian:bare", "guardian:normal guardian:loops", "guardian:loops", "mechkit:normal mechkit:loops", "mechkit:bare mechkit:loops", "glyphSynth:none glyphSynth:loops gradBlend:loops", "gridWreck:loops prism:loops patternRoom:loops carvedRelief:loops"]}}
     defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm ci --prefix tests/render && node build.js
-      - run: node tests/render/diag.js --browser=chrome --angle=d3d11-warp ${{ matrix.part }}
+      - run: node tests/render/diag.js --browser=chrome --angle=d3d11-warp
+        env: {CASE: '${{ matrix.part }}'}

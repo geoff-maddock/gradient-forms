@@ -1,13 +1,24 @@
 const path=require('path'),{launch}=require('./browser.js');const PAGE='file://'+path.join(__dirname,'../../dist/index.html');
-(async()=>{const [part,of]=(process.argv.find(a=>/^\d\/\d$/.test(a))||'0/1').split('/').map(Number);
- const b=await launch(),p=await b.newPage({viewport:{width:900,height:700}});p.setDefaultTimeout(600000);let t=Date.now();
- await p.addInitScript(()=>{const G=WebGL2RenderingContext.prototype;window.SLOW=[];for(const k of ['getProgramParameter','getShaderParameter','linkProgram','compileShader','drawArrays','drawArraysInstanced','readPixels','texImage2D','getUniformLocation','getActiveUniform']){const f=G[k];G[k]=function(...a){const t=performance.now(),r=f.apply(this,a),d=performance.now()-t;if(d>300)window.SLOW.push(k+' '+Math.round(d)+' at '+Math.round(t)+' '+(new Error().stack.split('\n').slice(2,5).map(s=>s.trim().split(' ')[1]).join('<')));return r;};}});
- await p.route(/^https?:/,r=>r.abort());await p.goto(PAGE);console.log('loaded',Date.now()-t);await p.waitForFunction(()=>typeof S!=='undefined'&&!!S&&LAYERS.length>0);console.log('started',Date.now()-t);
- console.log(await p.evaluate(()=>SLOW.splice(0).join('\n')));
- const ids=await p.evaluate(()=>{window.thumbStep=()=>false;window.prewarmStep=()=>{};setPlaying(false);return Object.keys(SCENES);});
- for(const id of ids.filter((_,i)=>i%of===part)){
-  const r=await p.evaluate(async id=>{const t=performance.now();startsThisFrame=0;while(!progCache[id]&&!progFailed[id]&&performance.now()-t<240000){startsThisFrame=0;programState(id);pollPrograms();await new Promise(r=>setTimeout(r,30));}const c=performance.now()-t,o=[];
-   for(let i=0;i<2;i++){const t=performance.now();try{setLayers([layerFromDef({vis:id,preset:0,blend:0,key:0})],0);setPlaying(false);canvas.width=canvas.height=160;draw(.3,1);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));}catch(e){o.push(e.message.slice(0,60));}o.push(Math.round(performance.now()-t));}
-   return [Math.round(c),...o,progFailed[id]?'FAILED':'',SLOW.splice(0).join(' | ')];},id).catch(e=>['THROW',e.message.slice(0,100)]);
-  if(r[0]==='THROW'||r[0]>1500||r[1]>1500)console.log('SLOW',id,...r);else console.log('ok',id,r[0],r[1],r[2]);}
+const Z='min(0, int(uPhase*.5))';
+const V={
+ none:s=>s,
+ // the normal from one map call in a loop
+ normal:s=>s.replace(/return normalize\(e\.xyy\*map\(p\+e\.xyy\)[^\n]*/,`vec3 n = vec3(0.); for(int i = ${Z}; i < 4; i++){ vec3 k = i == 0 ? e.xyy : i == 1 ? e.yyx : i == 2 ? e.yxy : e.xxx; n += k*map(p + k).x; } return normalize(n);`),
+ // and mecha's edges and shadowing the same way
+ calls:s=>V.normal(s).replace(/float mkSlope[\s\S]*?\n}\n/,'').replace(/float mkEdge\(vec3 p\)\{[^\n]*/,`float mkEdge(vec3 p){ vec3 a = vec3(0.), b = vec3(0.); for(int i = ${Z}; i < 8; i++){ int k = i & 3; vec3 e = k == 0 ? vec3(1., -1., -1.) : k == 1 ? vec3(-1., -1., 1.) : k == 2 ? vec3(-1., 1., -1.) : vec3(1.); float d = map(p + e*(i < 4 ? .0055 : .0012)).x; if(i < 4) a += e*d; else b += e*d; } return 1. - min(length(a)/.0055/max(length(b)/.0012, .01), 1.); }`)
+   .replace(/ao = mix\(1\., \.5\*clamp\(map\(p \+ n\*\.05\)[^\n]*/,`{ float o = 0.; for(int i = ${Z}; i < 2; i++) o += .5*clamp(map(p + n*(i == 0 ? .05 : .14)).x/(i == 0 ? .04 : .1), 0., 1.); ao = mix(1., o, uAO); }`),
+ // every loop starts at a number the compiler can't know, so it can't unroll it
+ loops:s=>V.calls(s).replace(/for\((int \w+) = (-?\d+); /g,(m,v,n)=>`for(${v} = ${n} + ${Z}; `),
+ // the pair of legs from one call
+ legs:s=>V.loops(s).replace(/mkLeg\(q, -1\., hipY, liftA, fl\);\s*mkLeg\(q, 1\., hipY, liftB, fl\);/,`for(int i = ${Z}; i < 2; i++) mkLeg(q, i == 0 ? -1. : 1., hipY, i == 0 ? liftA : liftB, fl);`),
+ // how long one copy of the model takes by itself: no normal, no shading
+ bare:s=>s.replace(/return normalize\(e\.xyy\*map\(p\+e\.xyy\)[^\n]*/,'return vec3(0., 0., 1.);').replace('col = sceneShade(p, n, rd, m);','col = m;'),
+};
+(async()=>{
+ const p=await (await launch()).newPage({viewport:{width:900,height:700}});p.setDefaultTimeout(900000);
+ await p.route(/^https?:/,r=>r.abort());await p.goto(PAGE);await p.waitForFunction(()=>typeof S!=='undefined'&&!!S&&LAYERS.length>0);
+ await p.evaluate(()=>{window.thumbStep=()=>false;window.prewarmStep=()=>{};setPlaying(false);});await p.waitForTimeout(3000);
+ for(const c of process.env.CASE.split(' ')){const [id,v]=c.split(':'),was=await p.evaluate(i=>programSource(i),id),src=V[v](was);
+  const r=await p.evaluate(async([src])=>{const t=performance.now(),{pr,fs}=beginProgram(VS,src+'\n//'+Math.random());while(pscExt&&!gl.getProgramParameter(pr,pscExt.COMPLETION_STATUS_KHR)&&performance.now()-t<300000)await new Promise(r=>setTimeout(r,50));gl.getProgramParameter(pr,gl.LINK_STATUS);const d=performance.now()-t;return d>=300000?'over 300 s':(d/1000).toFixed(1)+' s '+(gl.getProgramParameter(pr,gl.LINK_STATUS)?'':'FAILED '+gl.getShaderInfoLog(fs));},[src]);
+  console.log('TIME',id,v,src===was&&v!=='none'?'UNCHANGED':'',r);}
  process.exit(0);})();
