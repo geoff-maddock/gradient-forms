@@ -8,10 +8,18 @@ const ROUTE_TARGETS={
 const ROUTE_SOURCES={wave:'Oscillator',aBass:'Bass',aMid:'Mid',aTreble:'Treble',aLevel:'Level',aOnset:'Onset',pointerX:'Pointer X',pointerY:'Pointer Y'};
 const routeMemory=new WeakMap();
 let routePointer=null;
-function cleanRoutes(input){
+// 'p.<slider>' drives one of the form's own sliders: those motion can move too (tgtInfo leaves out switches, whole numbers
+// and what a simulation reads once). Returns a row like ROUTE_TARGETS', or null when the form has no such slider.
+function routeTarget(key,scene){
+  if(Object.hasOwn(ROUTE_TARGETS,key)) return ROUTE_TARGETS[key];
+  const d=key.startsWith('p.') && tgtInfo(scene,key)?.d;
+  return d ? [d[1],d[2],d[3],d[4],d[2],d[3]] : null;
+}
+function cleanRoutes(input,scene){
   const routes={};
-  for(const [key,[,lo,hi,,start,end]] of Object.entries(ROUTE_TARGETS)){
-    const r=input?.[key];
+  const own=Object.keys(input || {}).filter(k=>k.startsWith('p.') && routeTarget(k,scene)).slice(0,24);
+  for(const key of [...Object.keys(ROUTE_TARGETS),...own]){
+    const [,lo,hi,,start,end]=routeTarget(key,scene), r=input?.[key];
     if(typeof r?.source!=='string' || !Object.hasOwn(ROUTE_SOURCES,r.source)) continue;
     const limit=(x,min,max,fallback)=>Number.isFinite(x)?Math.min(max,Math.max(min,x)):fallback;
     routes[key]={source:r.source,from:limit(r.from,lo,hi,start),to:limit(r.to,lo,hi,end),
@@ -64,8 +72,19 @@ function routedLayer(layer,ph,now){
   if(!layer.routes) return layer;
   const out={...layer};
   for(const [key,r] of Object.entries(layer.routes)){
+    if(!Object.hasOwn(ROUTE_TARGETS,key)) continue;
     const value=routeValue(r,ph,now);
     if(value!==undefined) out[key]=value;
+  }
+  return out;
+}
+// the form's own sliders as routed now: {slider: value}, or null when none is
+function routedParams(layer,ph,now){
+  let out=null;
+  for(const [key,r] of Object.entries(layer.routes)){
+    if(!key.startsWith('p.') || !routeTarget(key,layer.st.scene)) continue;
+    const value=routeValue(r,ph,now);
+    if(value!==undefined) (out ||= {})[key.slice(2)]=value;
   }
   return out;
 }
@@ -77,7 +96,14 @@ function buildLayerRoutes(box,layer){
   box.innerHTML='<summary>Layer modulation</summary><div class="btns"><select id="routeTarget" aria-label="Layer parameter"></select><button id="routeAdd">Add route</button></div>';
   const pick=box.querySelector('select'), add=box.querySelector('button'), meters=[];
   for(const k of targets) if(!routes[k]) pick.add(new Option(ROUTE_TARGETS[k][0],k));
-  pick.disabled=add.disabled=!pick.length;
+  const sliders=document.createElement('optgroup');
+  sliders.label='This form’s sliders';
+  for(const d of SCENES[layer.st.scene].params){
+    const k='p.'+d[0];
+    if(!routes[k] && routeTarget(k,layer.st.scene)) sliders.append(new Option(d[1],k));
+  }
+  if(sliders.children.length) pick.append(sliders);
+  pick.disabled=add.disabled=!pick.options.length;
   function edit(fn){
     flushPendingSave(); cancelMorph(); fn();
     if(Object.keys(routes).length) layer.routes=routes;
@@ -85,9 +111,11 @@ function buildLayerRoutes(box,layer){
     buildPanel(); requestDraw(); saveHash();
     document.getElementById('layerRoutes').open=true;
   }
-  add.onclick=()=>edit(()=>{ routes[pick.value]=cleanRoutes({[pick.value]:{source:'wave'}})[pick.value]; });
+  add.onclick=()=>edit(()=>{ routes[pick.value]=cleanRoutes({[pick.value]:{source:'wave'}},layer.st.scene)[pick.value]; });
   for(const [key,r] of Object.entries(routes)){
-    const [label,min,max,step,start,end]=ROUTE_TARGETS[key];
+    const target=routeTarget(key,layer.st.scene);
+    if(!target) continue;   // left by a visualizer this layer no longer shows
+    const [name0,min,max,step,start,end]=target, label=esc(name0);
     const row=document.createElement('div');
     row.className='layerRoute';
     row.innerHTML=`<div class="erow"><strong>${label}</strong><output></output></div>
