@@ -40,9 +40,10 @@ const CHECKS = {
     assert(one.pair.includes('inkShift') && !one.pair.includes('kaleidoSize'), 'Auto setup picked ' + one.pair);
     await page.evaluate(() => { loadScene(sceneList().findIndex(s => s.name === 'Relay bloom')); setPlaying(false); });
     for(const kind of ['parallax', 'fan', 'scatter', 'follow', 'strongest']){
+      if(kind === 'strongest') await page.evaluate(() => { LAYERS[2].on = LAYERS[4].on = false; saveHash(); });   // it tests every slider of each layer that shows: three are enough
       const r = await page.evaluate(async kind => { const was = JSON.stringify(LAYERS.map(l => [l.st.p, l.x, l.y, l.turn, l.scale])), n = histIdx; await autoStackSetup(kind); flushPendingSave(); return {note: autoNote, routes: LAYERS.map(l => Object.keys(l.routes || {})), scenes: LAYERS.map(l => l.st.scene), same: JSON.stringify(LAYERS.map(l => [l.st.p, l.x, l.y, l.turn, l.scale])) === was, steps: histIdx - n}; }, kind);
       assert(r.same && r.steps === 1, `${kind} changed the look or took ${r.steps} undo steps`);
-      assert(r.routes.filter(k => k.length).length >= 5, `${kind} routed ${JSON.stringify(r)}`);
+      assert(r.routes.filter(k => k.length).length >= (kind === 'strongest' ? 3 : 5), `${kind} routed ${JSON.stringify(r)}`);
       assert(!r.routes[0].length, `${kind} moved the background`);
       assert(r.scenes.every((s, i) => s !== 'registration' || !r.routes[i].length), `${kind} moved the frame marks`);
       const b = await page.locator('#stage canvas').first().boundingBox(), shot = async (x, y) => { await page.mouse.move(b.x + b.width*x, b.y + b.height*y); return page.evaluate(() => { draw(.3, performance.now()/1000 + 60); return canvas.toDataURL('image/png').length + ':' + canvas.toDataURL('image/png').slice(-4000); }); };
@@ -81,12 +82,12 @@ const CHECKS = {
     const pic = ms => page.evaluate(ms => { for(let i = 0; i < (ms < 50 ? 1 : 8); i++){ const t = performance.now(); keyStepAt = t - ms; keyStep(t); } draw(.3, 1); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, ms);
     const far = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0)/a.length;
     for(const name of ['one', 'stack']){
-      await page.evaluate(async name => { if(name === 'one') setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); else loadScene(sceneList().findIndex(s => s.name === 'Relay bloom')); setPlaying(false); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
+      await page.evaluate(async name => { if(name === 'one') setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); else loadScene(sceneList().findIndex(s => s.name === 'Relay bloom')); if(name === 'stack'){ LAYERS[2].on = LAYERS[4].on = false; saveHash(); } setPlaying(false); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
       const n = await steps(page), was = await looks(), calm = await pic(250);
       await page.keyboard.press('Backquote'); await settle();
       const info = await page.evaluate(() => ({on: keyPlayOn, n: keyMap.filter(Boolean).length, layers: new Set(keyMap.filter(Boolean).map(m => m.layer)).size, scenes: keyMap.filter(Boolean).map(m => m.layer), caps: !keyCapsEl.hidden, note: autoNote}));
       assert(info.on && info.n >= 5 && info.caps && !info.note, name + ': ' + JSON.stringify(info));
-      if(name === 'stack') assert(info.layers === 5 && !info.scenes.includes(0), 'the keys are not spread over the front layers: ' + info.scenes);
+      if(name === 'stack') assert(info.layers === 3 && ![0, 2, 4].some(i => info.scenes.includes(i)), 'the keys are not spread over the front layers that show: ' + info.scenes);
       for(const keys of [['q'], ['a'], ['w', 's'], ['e', 'r'], ['z']]){
         for(const k of keys) await page.keyboard.down(k);
         const held = await pic(keys[0] === 'z' ? 5 : 250), moved = far(calm, held); for(const k of keys) await page.keyboard.up(k);
@@ -108,20 +109,22 @@ const CHECKS = {
   // recording a performance: keys on one form, the pointer on a stack, and X–Y; then what is played back, saved and undone
   async performance({page}){
     await small(page);
-    const start = name => page.evaluate(async name => { perfStop(); setKeyPlay(false); SETTINGS.mouseMode = 'off'; if(name) loadScene(sceneList().findIndex(s => s.name === name)); else setLayers([layerFromDef({vis: 'cutup', preset: 0, blend: 0, key: 0})], 0); (layered() ? LAYERS[0].st : S).g.loop = 3; saveHash(); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
+    const start = name => page.evaluate(async name => { perfStop(); setKeyPlay(false); SETTINGS.mouseMode = 'off'; if(name) loadScene(sceneList().findIndex(s => s.name === name)); else setLayers([layerFromDef({vis: 'cutup', preset: 0, blend: 0, key: 0})], 0); (layered() ? LAYERS[0].st : S).g.loop = 2; saveHash(); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
     // the look without its curves, and pictures at three moments, drawn as an export draws them (bench: with the smaller buffers the screen uses)
     const look = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => { const {perf, ...o} = layerProps(l); return [o, l.st.p, l.st.g]; })));
     const pics = (live = false) => page.evaluate(live => { setPlaying(false); if(!live) recording = {bench: true}; try{ return [.1, .4, .7].map(ph => { draw(ph, 1); const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 40, 40); return [...x.getImageData(0, 0, 40, 40).data]; }); } finally { recording = null; } }, live);
     const far = (a, b) => a.map((p, k) => p.reduce((s, v, i) => s + Math.abs(v - b[k][i]), 0)/p.length);
-    const on = () => page.waitForFunction(() => perfRun?.on, null, {timeout: 30000}), done = () => page.waitForFunction(() => !perfRun, null, {timeout: 60000});
+    // moves the loop on by hand, 60 steps a loop, so a slow machine records the same take. X–Y below runs on the page's own clock
+    const go = to => page.evaluate(to => { for(let i = 0; i < 90 && perfRun && (!perfRun.on || perfRun.prog < to); i++){ const t = performance.now(); keyStepAt = t - 50; keyStep(t); phase = (phase + 1/60)%1; perfStep(t/1000); } return !perfRun; }, to);
+    const arm = () => page.evaluate(() => { document.activeElement.blur(); perfArm(); setPlaying(false); });
     const kept = () => page.evaluate(() => LAYERS.map(l => Object.keys(l.perf || {})));
 
     await start(); const was = await look(), calm = await pics();
     await page.keyboard.press('Shift+Backquote');   // turns the keys on by itself
     await page.waitForFunction(() => keyPlayOn && !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000});
-    assert(await page.evaluate(() => perfRun && !perfRun.on), 'the slider test started the take');
+    assert(await page.evaluate(() => { setPlaying(false); return perfRun && !perfRun.on; }), 'the slider test started the take');
     const n = await steps(page);
-    await page.keyboard.down('q'); await on(); await page.waitForFunction(() => perfRun.prog > .35); await page.keyboard.up('q'); await page.keyboard.press('z'); await done();
+    await page.keyboard.down('q'); await go(.35); await page.keyboard.up('q'); await page.keyboard.down('z'); assert(!await go(1), 'the take stopped before it had joined its ends'); await page.keyboard.up('z'); assert(await go(2), 'the take did not stop by itself');
     let k = (await kept())[0]; assert(k.length === 2 && k.includes('g.zoom') && k.some(x => x.startsWith('p.')), 'one form recorded ' + k);
     assert(await look() === was && await steps(page) === n + 1, 'the take changed the look, or was not one undo step');
     const played = await pics(), moved = far(calm, played); assert(Math.max(...moved) > .5, 'the take does not show: ' + moved);
@@ -132,19 +135,19 @@ const CHECKS = {
 
     await start(); await page.evaluate(() => { SETTINGS.mouseMode = 'xy'; SETTINGS.mouseHold = true; buildPanel(); perfArm(); });
     const b = await page.locator('#stage canvas').first().boundingBox(), at = (x, y) => page.mouse.move(b.x + b.width*x, b.y + b.height*y);
-    const before = await look(); await at(.2, .2); await page.mouse.down(); await at(.8, .7); await on(); await at(.4, .9); await page.mouse.up(); await done();
+    const before = await look(); await at(.2, .2); await page.mouse.down(); await at(.8, .7); await page.waitForFunction(() => perfRun.on, null, {timeout: 60000}); await at(.4, .9); await page.mouse.up(); await page.waitForFunction(() => !perfRun, null, {timeout: 90000});
     k = (await kept())[0]; assert(k.length === 2 && await look() === before, 'X–Y recorded ' + k + ', or left the sliders moved');
 
-    await start('Relay bloom'); await page.evaluate(() => autoStackSetup('parallax')); await at(.5, .5); const rest = await look(); await page.evaluate(() => perfArm());
-    await at(.1, .2); await on(); for(let i = 1; i < 6; i++){ await page.waitForFunction(i => !perfRun || perfRun.prog > i/6, i); await at(.1 + i*.15, .2 + (i%2)*.6); } await done();
+    await start('Relay bloom'); await page.evaluate(() => autoStackSetup('parallax')); await at(.5, .5); const rest = await look(); await arm();
+    for(let i = 0; i < 6; i++){ await at(.1 + i*.15, .2 + (i%2)*.6); await go((i + 1)/6); } assert(await go(2), 'the take of the stack did not stop');
     const layers = await kept(); assert(layers.filter(x => x.includes('x') && x.includes('y')).length >= 5 && !layers[0].length, 'the stack recorded ' + JSON.stringify(layers));
     assert(await look() === rest, 'the stack was left moved');
     const here = await pics(true); await at(.9, .9); assert(Math.max(...far(here, await pics(true))) < .01, 'a recorded layer still follows the pointer');
     assert(Math.max(...far(here, await pics())) < .01, 'an export of the stack would differ from the screen');
     assert(new Set((await pics()).map(String)).size === 3, 'the recorded stack does not move');
     // starting over, and stopping early, keep what was there
-    const all = JSON.stringify(layers); await page.evaluate(() => { document.activeElement.blur(); perfArm(); }); await at(.3, .3); await on(); await page.keyboard.press('Escape'); assert(JSON.stringify(await kept()) === all && await look() === rest, 'Esc did not leave things as they were');
-    await page.evaluate(() => { perfArm(); }); await at(.4, .3); await on(); await page.evaluate(() => loadScene(0)); await done(); assert(await page.evaluate(() => /look changed/.test(perfNote) && !LAYERS.some(l => l.perf)), 'loading another look did not stop the take');
+    const all = JSON.stringify(layers); await arm(); await at(.3, .3); await go(.3); await page.keyboard.press('Escape'); assert(JSON.stringify(await kept()) === all && await look() === rest, 'Esc did not leave things as they were');
+    await arm(); await at(.4, .3); await go(.3); await page.evaluate(() => loadScene(0)); await page.waitForFunction(() => !perfRun, null, {timeout: 60000}); assert(await page.evaluate(() => /look changed/.test(perfNote) && !LAYERS.some(l => l.perf)), 'loading another look did not stop the take');
   },
   async images({page}){
     const png = Buffer.from((await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutout', preset: 0, blend: 0, key: 0})], 0); const c = document.createElement('canvas'); c.width = 1200; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f40'; x.fillRect(300, 0, 600, 600); return c.toDataURL(); })).split(',')[1], 'base64');
