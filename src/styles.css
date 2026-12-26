@@ -579,6 +579,17 @@ body.live #focalMark,body.live #mouseChip,body.live #mouseCross{display:none}
 .autoSet .btns{flex-wrap:wrap}
 .autoSet #autoNote:empty{display:none}
 .autoLock{padding:2px 6px}
+/* keyboard play (12e2-key-play.js) */
+#keyCaps{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;max-width:calc(100% - 48px);padding:6px 8px;border-radius:10px;background:rgba(12,13,17,.9);color:#ddd;font-size:10px;pointer-events:none;z-index:3}
+#keyCaps[hidden],body.live #keyCaps{display:none}
+#keyCaps div{display:flex;gap:4px;justify-content:center}
+#keyCaps span{display:flex;flex-wrap:wrap;gap:2px;width:62px;justify-content:center;text-align:center}
+#keyCaps small{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+#keyCaps kbd{min-width:20px;text-align:center}
+#keyCaps kbd.on{background:#9fb4ff;color:#10131c}
+#keyNote:empty{display:none}
+.row.playRow{grid-template-columns:64px minmax(0,1fr)}
+.row.playRow select{width:100%;min-width:0}
 .row.mouseRow select{width:100%;min-width:0}
 
 #characterBuilder .charChoice{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:6px;margin:5px 0;font-size:12px;color:var(--muted)}

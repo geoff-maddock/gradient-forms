@@ -6,6 +6,7 @@ const SHORTCUTS = [
   ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('/'), 'Search visualizers and presets'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")'], [K('⇧R'), 'Randomise every unlocked layer (lock layers with 🔓)']]],
   ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧0'), 'Motion set 1–10 when available'], [K('{', '}'), 'Previous / next motion set']]],
   ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer'], [K(',', '.'), 'Previous / next scene (the Layers tab\'s list, as filtered)']]],
+  ['Keyboard play', [[K('`'), 'Play from the keyboard on / off'], [K('Q') + ' – ' + K('O'), 'While playing: push a slider up'], [K('A') + ' – ' + K('L'), 'While playing: push it down'], [K('Z') + ' – ' + K('M'), 'While playing: pulse a layer'], [K('⇧') + ' letter', 'While playing: the letter\'s usual shortcut']]],
   ['Tempo', [[K('P'), 'Tap the tempo: three taps or more'], [K('⇧P'), 'Downbeat: this is beat one']]],
   ['Stage', [[K('B'),'Fade to black or restore in Stage / Live'], [K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
   ['Edit', [[K('D'), 'Mouse over the image: off · drag · X–Y'], [K('⇧') + ' drag / scroll', 'Fine control (mouse mode)'], [K('Alt/⌥') + ' drag / scroll', 'Use the other mouse mode for that drag'], [K('Ctrl') + ' scroll', 'Zoom (mouse mode), like a trackpad pinch'], [K('Ctrl/⌘ Z'), 'Undo'], [K('Ctrl/⌘ ⇧Z') + ' or ' + K('Ctrl Y'), 'Redo'], ['Double-click a slider', 'Reset it to the preset']]],
@@ -83,6 +84,9 @@ window.addEventListener('keydown', e=>{
     return;   // leave every other browser shortcut alone (Ctrl+S used to save a PNG too)
   }
   if(e.altKey) return;
+  if(e.code === 'Backquote' && !e.shiftKey){ e.preventDefault(); if(!e.repeat) setKeyPlay(!keyPlayOn); return; }
+  if(e.key === 'Escape' && keyPlayOn){ setKeyPlay(false); return; }
+  if(keyPlayDown(e)) return;   // keyboard play has the letters while it is on
   if(quickKey){ e.preventDefault(); setHelp(true,true); return; }
   if(e.key === '?'){ e.preventDefault(); setHelp(true); return; }
   if(e.key === '/'){ e.preventDefault(); const b = document.getElementById('visSearch'); if(b && !b.offsetParent && !liveOn) studioEl('browse').click(); if(b && b.offsetParent){ b.focus(); b.select(); } return; }

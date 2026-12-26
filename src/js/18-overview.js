@@ -88,6 +88,7 @@ function setOverview(v){
   if(v) syncOverviewBar(); else syncExplore();
   syncDrawPad();
   syncFocal();
+  keyLetGo(); keyShowCaps();
 }
 ovBar.querySelectorAll('button').forEach(b=>b.onclick = ()=>{ ovMode = b.dataset.m; SETTINGS.ovMode = ovMode; saveSettings(); syncOverviewBar(); requestDraw(); });
 document.getElementById('ovBtn').onclick = ()=>setOverview(!overviewOn);
