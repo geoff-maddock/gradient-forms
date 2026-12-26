@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: browsers-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   browser:
@@ -27,7 +27,7 @@ jobs:
           - {name: Firefox on Mac, os: macos-latest, browser: firefox}   # GitHub's Linux machines give Firefox no WebGL
           - {name: Safari engine on Mac, os: macos-latest, browser: webkit}
           - {name: Chrome on Mac, os: macos-latest, browser: chrome}
-          - {name: Chrome on Windows, os: windows-latest, browser: chrome, flags: --angle=d3d11-warp}
+          - {name: Chrome on Windows, os: windows-latest, browser: chrome, flags: --angle=d3d11-warp --jobs=2}
     defaults:
       run:
         shell: bash
