@@ -147,7 +147,7 @@ const CHECKS = {
   // a focal point keeps its place in every format, and a layer's own layout in one format shows there only (#334)
   async formats(what){
     const fail = [], shapes = Object.entries(FORMATS), H = 240, size = ar => { canvas.height = H; canvas.width = Math.round(H*ar); };
-    if(what === 'focal'){
+    if(what.startsWith('focal')){   // one kind of stack per check: together they came close to the time limit on GitHub's slower machines
       // what is around the point in one format, all of them being as tall: 40 pixels square, averaged in fours, as the
       // point can fall anywhere between two pixels
       const patch = (ar, x, y) => {
@@ -161,7 +161,7 @@ const CHECKS = {
       };
       // the brush has a sharp edge at these points, so half a pixel of rounding shows more: up to 9.4, and 40 or more when it doesn't follow
       let moved = 0;
-      for(const [name, defs] of Object.entries(stacks)) for(const [hold, from] of shapes) for(const [x, y] of [[.35, .2], [-.3, -.25]]){
+      for(const [name, defs] of Object.entries(stacks).filter(([n]) => what.endsWith(n))) for(const [hold, from] of shapes) for(const [x, y] of [[.35, .2], [-.3, -.25]]){
         setLayers(defs.map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d, g: {grain: 0}})), 0); await RT.compile(scenesInUse());
         LAYERS[0].camera = cleanCamera({paused: true, focusX: x, focusY: y, hold});
         const want = patch(from, x, y);
@@ -884,7 +884,7 @@ async function plan(page){
   add('fold', ['0 inside out', '1 petals', '2 spiral', '3 disc', '4 ball', '5 arches']);
   add('truchet', ['edges', 'loops', 'clear']);
   add('hidden', ['layers']);
-  add('formats', ['focal', 'layers']);
+  add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
   add('detailBuffers', ['layers']);
   add('detail', FULL ? all.sized : QUICK_DETAIL);
   add('brush', ['erase', 'letters', 'drawn']);
