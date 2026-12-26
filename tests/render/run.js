@@ -1004,7 +1004,7 @@ async function openPage(browser){
       try{
         if(!P){ b = await launch(); P = await openPage(b); used = 0; }
         used++; P.errors.length = 0;
-        if(c.kind !== 'firstLoad') await P.page.evaluate(() => { RT.hold(); setPlaying(false); SETTINGS.morph = 0; grainOverride = 0; });
+        if(c.kind !== 'firstLoad') await P.page.evaluate(() => { RT.hold(); setPlaying(false); SETTINGS.morph = 0; grainOverride = 0; RACK.slots = []; RACK.bypass = false; });
         r = await Promise.race([
           P.page.evaluate(`(${CHECKS[c.kind].toString().replace(/^async \w+/, 'async function')})(${JSON.stringify(c.name)}, ${JSON.stringify({known: KNOWN_JUMPS[c.name] || ''})})`),
           new Promise((_, j) => { timer = setTimeout(() => j(new Error('timed out')), TIMEOUT); })]);
