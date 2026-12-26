@@ -6,6 +6,7 @@
 //   ... --only=mechkit                  only checks whose name contains the text
 //   ... --shard=2/4 --jobs=3            split across machines, and across browsers on this one
 //   ... --page=path/to/index.html       test another build
+//   ... --browser=firefox               another browser: chrome, firefox or webkit (see browser.js)
 // First time:  npm install --prefix tests/render && npx --prefix tests/render playwright-core install chromium
 // or set CHROME=/path/to/chrome. Pictures of failures go to tests/render/out/.
 'use strict';
@@ -16,9 +17,7 @@ const PAGE = pathToFileURL(path.resolve(typeof arg('page') === 'string' ? arg('p
 const FULL = !!arg('full'), ONLY = typeof arg('only') === 'string' ? arg('only').toLowerCase() : '';
 const JOBS = Math.max(1, +arg('jobs') || Math.min(4, Math.ceil(os.cpus().length/2)));
 const TIMEOUT = (FULL ? 20 : 8)*60e3;   // one check, on a slow CPU renderer. GitHub's machines differ threefold, and the full set has the heavy scenes
-let chromium;
-try{ ({chromium} = require('playwright-core')); }
-catch(e){ console.error('The render tests need Playwright. Run:\n  npm install --prefix tests/render\n  npx --prefix tests/render playwright-core install chromium'); process.exit(2); }
+const {BROWSER, launch} = require('./browser.js');
 
 // The quick set: scenes that between them use masks, panels, mattes or stencils, effects, feedback, text,
 // transparent 3D and shaped frames.
@@ -912,11 +911,12 @@ async function openPage(browser){
   return {page, errors};
 }
 (async () => {
-  const t0 = Date.now(), launch = () => chromium.launch({executablePath: process.env.CHROME || undefined,
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog']});
+  const t0 = Date.now();
   fs.rmSync(OUT, {recursive: true, force: true});
   let browser = await launch();
-  let list = await plan((await openPage(browser)).page);
+  const {page: first} = await openPage(browser);
+  console.log(`${BROWSER} ${browser.version()}, drawing with ${await first.evaluate(() => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER); })}`);
+  let list = await plan(first);
   await browser.close();
   if(ONLY) list = list.filter(c => (c.kind + ' ' + c.name).toLowerCase().includes(ONLY));
   const [part, of] = String(arg('shard') || '1/1').split('/').map(Number);

@@ -1,0 +1,52 @@
+# Runs the drawing and input tests (tests/render/) in the browsers render.yml doesn't cover: Firefox, WebKit (the
+# engine Safari is built on) and Chrome on a Mac, and Chrome on Windows, where shaders compile through Direct3D.
+name: Browser tests
+
+on:
+  pull_request:
+  schedule:
+    - cron: '47 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Firefox, os: ubuntu-latest, browser: firefox}
+          - {name: Safari engine on Mac, os: macos-latest, browser: webkit}
+          - {name: Chrome on Mac, os: macos-latest, browser: chrome}
+          - {name: Chrome on Windows, os: windows-latest, browser: chrome, flags: --angle=d3d11-warp}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tests/render
+      # Chrome is already on GitHub's machines
+      - if: matrix.browser != 'chrome'
+        run: npx --prefix tests/render playwright-core install --with-deps ${{ matrix.browser }}
+      - run: node build.js
+      - run: node tests/render/input.js --browser=${{ matrix.browser }} ${{ matrix.flags }}
+      - if: ${{ !cancelled() }}
+        run: node tests/render/run.js --browser=${{ matrix.browser }} ${{ matrix.flags }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: failed-pictures-${{ matrix.browser }}-${{ matrix.os }}
+          path: tests/render/out
+          if-no-files-found: ignore

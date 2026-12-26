@@ -1,11 +1,13 @@
 /* Real input in headless Chrome (#310): touch, modifier keys, the file picker, drag and drop, a microphone and
    MIDI stand-in, the output window, files and a browser with no video encoder. It can't replace a phone, a
    controller or another browser: docs/browser-checks.md lists what still needs those.
-   node tests/render/input.js [--only=touch] [--soak=60] (run node build.js first) */
-const path = require('path'), {chromium} = require('playwright-core');
+   node tests/render/input.js [--only=touch] [--soak=60] [--browser=firefox] (run node build.js first) */
+const path = require('path'), {ENGINE, launch} = require('./browser.js');
 const PAGE = 'file://' + path.join(__dirname, '../../dist/index.html'), arg = n => (process.argv.find(a => a.startsWith(`--${n}=`)) || '').split('=')[1];
 const ONLY = arg('only') || '', SOAK = +(arg('soak') || 0);
 const assert = (ok, what) => { if(!ok) throw new Error(what); };
+// touch points are sent through Chrome's own protocol, and WebKit has no stand-in microphone
+const CHROMIUM_ONLY = ['touch', ...(ENGINE === 'webkit' ? ['microphone'] : [])];
 const mouseLook = page => page.evaluate(() => { setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); SETTINGS.mouseMode = 'drag'; syncMouse(); });
 const middle = async page => { const b = await page.locator('canvas#c, #stage canvas').first().boundingBox(); return [b.x + b.width/2, b.y + b.height/2]; };
 const steps = page => page.evaluate(() => { flushPendingSave(); return histIdx; });
@@ -218,18 +220,18 @@ const quiet = () => document.addEventListener('DOMContentLoaded', () => { window
 const small = page => page.evaluate(() => { resize = () => {}; canvas.width = canvas.height = 200; });
 async function open(page){ await page.addInitScript(quiet); await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); }
 (async () => {
-  let failed = 0; const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];
+  let failed = 0; const args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];
   const run = async (name, fn) => {
-    const browser = await chromium.launch({executablePath: process.env.CHROME || undefined, args}), t = Date.now(); let timer;
+    const browser = await launch(args), t = Date.now(); let timer;
     try{
       const context = await browser.newContext({viewport: {width: 1300, height: 850}, hasTouch: true}), page = await context.newPage(), errors = [];
       page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); await open(page);   // opening a project asks first
-      const note = await Promise.race([fn({page, context, cdp: await context.newCDPSession(page)}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), 150000 + SOAK*1500); })]);
+      const note = await Promise.race([fn({page, context, cdp: ENGINE === 'chromium' ? await context.newCDPSession(page) : null}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), 150000 + SOAK*1500); })]);
       assert(!errors.length, 'page error: ' + errors[0]); console.log(`ok   ${name}  ${typeof note === 'object' ? '\n' + note.map(m => '     ' + JSON.stringify(m)).join('\n') : note || ''} (${((Date.now() - t)/1000).toFixed(1)} s)`);
     }catch(e){ failed++; console.log(`FAIL ${name}: ${e.message.split('\n')[0].slice(0, 500)}`); }
     finally{ clearTimeout(timer); await browser.close(); }
   };
-  const list = Object.entries(CHECKS).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) list.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
+  const list = Object.entries(CHECKS).filter(([n]) => ENGINE === 'chromium' || !CHROMIUM_ONLY.includes(n)).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) list.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
   await Promise.all(Array.from({length: 3}, async () => { for(let c; (c = list.shift());) await run(...c); }));
   process.exitCode = failed ? 1 : 0;
 })();
