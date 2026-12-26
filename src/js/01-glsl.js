@@ -180,16 +180,25 @@ const MAIN3D = `
 #ifndef NEPS
 #define NEPS .0008
 #endif
-// the normal, and what map says at the point itself. That one comes last: scenes read what it left in their globals
-vec3 surfaceAt(vec3 p, out vec3 n){
-  const vec2 e = vec2(1.,-1.)*NEPS; vec3 m; n = vec3(0.);
-  for(int i = LOOP0; i < 5; i++){
-    vec3 k = i == 0 ? e.xyy : i == 1 ? e.yyx : i == 2 ? e.yxy : i == 3 ? e.xxx : vec3(0.);
-    m = map(p + k); n += k*m.x;
-  }
-  n = normalize(n);
-  return m;
-}
+/* Probes: extra looks at the distance field round the point a ray found, for soft shadows, occlusion or edges. A scene with
+   CUSTOM_SHADE says how many it wants, where each one goes and what to keep of the answer; it can move k on to skip the rest of a
+   kind. sceneShade then reads what it kept. That way map is called from one place only, in main's loop. Direct3D's compiler
+   copies a function out at every call, and with a big map each copy more than doubles its time: minutes, on Windows.
+   n is the normal; with SCENE_MISS, rays that find nothing get probes too (hit is false), then sceneMiss for the background. */
+#ifndef PROBES
+#ifdef CUSTOM_SHADE
+#define PROBES 0
+int probeCount(bool hit){ return 0; }
+vec3 probeAt(int k, vec3 p, vec3 n, vec3 rd, bool hit){ return p; }
+void probeTake(inout int k, float d, bool hit){}
+#else
+#define PROBES 2
+float gAO = 0.;
+int probeCount(bool hit){ return uAO > 0. ? 2 : 0; }
+vec3 probeAt(int k, vec3 p, vec3 n, vec3 rd, bool hit){ return p + n*(k == 0 ? .05 : .14); }
+void probeTake(inout int k, float d, bool hit){ gAO += .5*clamp(d/(k == 0 ? .05 : .14), 0., 1.); }
+#endif
+#endif
 void main(){
   T = uPhase*TAU;
   vec2 fc = gl_FragCoord.xy + uJitter;
@@ -206,28 +215,50 @@ void main(){
   col = background(fc/uRes);
 #endif
   float cover = 0.;   // 1 where the ray hit a surface (the background can't show through)
-#ifdef SCENE_BG_COVER
-  cover = gBgCover;   // a scene whose background is the user's own, darkened by a cast shadow: how much of it the shadow hides
-#endif
   float t = max(0., dist-6.), hit = -1., minD = 1e9, tmax = dist + FAR;
 #ifdef SCENE_GLOW
   float glowAcc = 0.;
 #endif
-  for(int i=0;i<MAX_STEPS;i++){
-    vec3 p = ro + rd*t; gMarchT = t; float d = map(p).x;
-    minD = min(minD, d);
+  // the march; then, round the point it found, four looks for the normal, the scene's probes and the point itself. That one
+  // comes last, because sceneShade reads what map left in the scene's globals
+  const vec2 e = vec2(1.,-1.)*NEPS;
+  vec3 p = vec3(0.), n = vec3(0.), m = vec3(0.); int k = -1, last = 0;
+  for(int i = 0; i < MAX_STEPS + PROBES + 5; i++){
+    bool found = hit > 0.; vec3 q;
+    if(k < 0){ q = ro + rd*t; gMarchT = t; }
+    else if(k < 4) q = p + (k == 0 ? e.xyy : k == 1 ? e.yyx : k == 2 ? e.yxy : e.xxx);
+    else if(k < last) q = probeAt(k - 4, p, n, rd, found);
+    else if(found) q = p;
+    else break;
+    vec3 r = map(q); float d = r.x;
+    if(k < 0){
+      minD = min(minD, d);
 #ifdef SCENE_GLOW
-    glowAcc += exp(-gGlowD*sceneGlowFall()) * min(d*STEP, .08);
+      glowAcc += exp(-gGlowD*sceneGlowFall()) * min(d*STEP, .08);
 #endif
 #ifdef SCENE_GLOW_CUSTOM
-    sceneGlowStep(min(d*STEP, .08));
+      sceneGlowStep(min(d*STEP, .08));
 #endif
-    if(d < .0004*t){ hit = t; break; }
-    t += d*STEP; if(t > tmax) break;
+      if(d < .0004*t){ hit = t; p = q; k = 0; last = 4 + probeCount(true); continue; }
+      t += d*STEP;
+      if(t > tmax || i == MAX_STEPS - 1){
+#ifdef SCENE_MISS
+        k = 4; last = 4 + probeCount(false); continue;
+#else
+        break;
+#endif
+      }
+    } else if(k < 4){
+      n += (k == 0 ? e.xyy : k == 1 ? e.yyx : k == 2 ? e.yxy : e.xxx)*d;
+      if(++k == 4) n = normalize(n);
+    } else if(k < last){ int j = k - 4; probeTake(j, d, found); k = j + 5; }
+    else { m = r; break; }
   }
+#ifdef SCENE_MISS
+  if(hit <= 0.){ col = sceneMiss(col); cover = gBgCover; }   // a background darkened by a cast shadow: how much of it the shadow hides
+#endif
   if(hit > 0.){
     cover = 1.;
-    vec3 p = ro + rd*hit; gMarchT = hit; vec3 n; vec3 m = surfaceAt(p, n);
 #ifdef CUSTOM_SHADE
     col = sceneShade(p, n, rd, m);
 #else
@@ -238,11 +269,7 @@ void main(){
     vec3 L = normalize(vec3(.5,.8,.6));
     float dif = clamp(dot(n,L),0.,1.);
     col *= mix(1., .4+.6*dif, uLight);
-    if(uAO > 0.){
-      float ao = 0.;
-      for(int i = LOOP0; i < 2; i++){ float h = i == 0 ? .05 : .14; ao += .5*clamp(map(p + n*h).x/h, 0., 1.); }
-      col *= mix(1., ao, uAO);
-    }
+    if(uAO > 0.) col *= mix(1., gAO, uAO);
     col += uSpec*pow(clamp(dot(reflect(rd,n),L),0.,1.), 24.);
 #endif
   } else if(uGlow > 0.){

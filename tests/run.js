@@ -5746,7 +5746,7 @@ section('mech kit');
   }
   ok(reach && /float a = \(l1\*l1 - l2\*l2 \+ D\*D\)\/\(2\.\*D\);/.test(g), 'the knee keeps both bones their own length at every leg length, crouch and step');
   ok(/i >= \(lt == 2 \? 4 : 2\)/.test(g) && !/abs\(q\.x\) \+ \.05/.test(g), 'each leg is drawn in its own pose (mirroring them made frames 20 times slower)');
-  ok(/for\(int i = LOOP0; i < 10; i\+\+\)\{/.test(g) && (gc.match(/\bmap\(/g) || []).length <= 3, 'the model is copied into the shader only a few times');
+  for (const id of ['mechkit', 'mecha', 'guardian']) ok((R.SCENES[id].glsl.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '').match(/\bmap\(/g) || []).length === 1, id + ': only main calls map, or Direct3D takes minutes to compile it');
   // the unit number: every digit is a readable 3 x 5 numeral, all different
   const F = g.match(/int\[10\]\(([^)]*)\)/)[1].split(',').map(Number);
   ok(F.length === 10 && new Set(F).size === 10 && F.every(x => x > 0 && x < 32768) && P('kit')[2] === 0 && P('kit')[3] === 99, 'the kit number is painted on as two digits');

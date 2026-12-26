@@ -286,25 +286,22 @@ vec3 map(vec3 p){
   }
   return mkRes;
 }
-// x: how open the surface is, from two steps out along the normal. y: edges, by how far the slope falls off from a small
-// step to a wider one: 0 on flat faces, towards 1 on corners and creases. One loop, so the shader holds one copy of the figure here
-vec2 mkLook(vec3 p, vec3 n){
-  float ao = 0.; vec3 a = vec3(0.), b = vec3(0.); int last = u_ink > 0. ? 10 : 2;
-  for(int i = LOOP0; i < 10; i++){
-    if(i >= last) break;
-    int k = i & 3; vec3 e = k == 0 ? vec3(1., -1., -1.) : k == 1 ? vec3(-1., -1., 1.) : k == 2 ? vec3(-1., 1., -1.) : vec3(1.);
-    float d = map(p + (i < 2 ? n*(i == 0 ? .05 : .14) : e*(i < 6 ? .0055 : .0012))).x;
-    if(i < 2) ao += .5*clamp(d/(i == 0 ? .04 : .1), 0., 1.); else if(i < 6) a += e*d; else b += e*d;
-  }
-  return vec2(ao, 1. - min(length(a)/.0055/max(length(b)/.0012, .01), 1.));
+// probes: how open the surface is, from two steps out along the normal, then its slope from a small step and a wider one.
+// Edges are where the wider slope falls off: 0 on flat faces, towards 1 on corners and creases
+#define PROBES 10
+float mkOpen = 0.; vec3 mkWide = vec3(0.), mkNear = vec3(0.);
+vec3 mkTet(int k){ k &= 3; return k == 0 ? vec3(1., -1., -1.) : k == 1 ? vec3(-1., -1., 1.) : k == 2 ? vec3(-1., 1., -1.) : vec3(1.); }
+int probeCount(bool hit){ return u_ink > 0. ? 10 : 2; }
+vec3 probeAt(int k, vec3 p, vec3 n, vec3 rd, bool hit){ return p + (k < 2 ? n*(k == 0 ? .05 : .14) : mkTet(k)*(k < 6 ? .0055 : .0012)); }
+void probeTake(inout int k, float d, bool hit){
+  if(k < 2) mkOpen += .5*clamp(d/(k == 0 ? .04 : .1), 0., 1.); else if(k < 6) mkWide += mkTet(k)*d; else mkNear += mkTet(k)*d;
 }
 vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   float fr = 1. - clamp(dot(n, -rd), 0., 1.), cyc = uPhase*uPalCycles;
   if(u_panels > 0.) cyc += .17*step(.5, fract(m.y/.3*u_panels));                                         // bands of the next colour up the figure
   vec3 L = normalize(vec3(.5, .8, .6));
   float dif = clamp(dot(n, L), 0., 1.), sp = pow(clamp(dot(reflect(rd, n), L), 0., 1.), 24.);
-  vec2 look = mkLook(p, n);
-  float ao = mix(1., look.x, uAO);
+  float ao = mix(1., mkOpen, uAO);
   vec3 soft = pal((fr*uFres + m.y*uCoord + m.z*uIdMix)*uPalScale + cyc);
   soft = soft*mix(1., .4 + .6*dif, uLight)*ao + uSpec*sp;
   if(u_ink <= 0.) return soft;
@@ -312,7 +309,7 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   vec3 flat0 = pal((m.y*uCoord + m.z*uIdMix)*uPalScale + cyc);
   float lit = smoothstep(.3, .33, dot(n, normalize(vec3(.3, .75, .85)))*ao + .1);
   vec3 wb = flat0*mix(1., mix(.5, 1.04, lit), .35 + .65*uLight) + uSpec*smoothstep(.45, .5, sp);
-  float line = smoothstep(.1, .22, look.y) + smoothstep(.74, .84, fr);
+  float line = smoothstep(.1, .22, 1. - min(length(mkWide)/.0055/max(length(mkNear)/.0012, .01), 1.)) + smoothstep(.74, .84, fr);
   wb = mix(wb, wb*.1, clamp(line, 0., 1.)*.9);
   return mix(soft, wb, u_ink);
 }`

@@ -342,24 +342,31 @@ vec3 eyeCol(vec3 e, float r, vec3 rd, vec3 n, float cyc, vec3 L){
   float v = abs(vnoise3(vec3(a*5., d*3., 4.)) - .5); white = mix(white, vec3(.65, .12, .1), .35*smoothstep(.035, .0, v)*smoothstep(.6, .95, d));
   return mix(iris, white, smoothstep(ir - .015, ir + .02, d))*(q.z > 0. ? 1. : .5);
 }
+// probes: four for shells close by, twelve towards the lamp, and one for how much of the room the coat can see
+#define PROBES 17
+const vec3 LAMP = vec3(-.35, .8, .62);
+float gNearS = 0., gNearW = 1., gShade = 1., gShadeT = .03, gRoom = 0.;
+int probeCount(bool hit){ return 17; }
+vec3 probeAt(int k, vec3 p, vec3 n, vec3 rd, bool hit){
+  gLit = true;
+  return p + (k < 4 ? n*.035*float((k + 1)*(k + 1)) : k < 16 ? n*.012 + normalize(LAMP)*gShadeT : reflect(rd, n)*.16);
+}
+void probeTake(inout int k, float d, bool hit){
+  gLit = false;
+  if(k < 4){ float h = .035*float((k + 1)*(k + 1)); gNearS += max(0., h - d)*gNearW/h; gNearW *= .62; }
+  else if(k < 16){ gShade = min(gShade, 9.*d/gShadeT); gShadeT += clamp(d, .03, .22); if(gShade < .02) k = 15; }   // dark already: on to the last one
+  else gRoom = clamp(d/.13, 0., 1.);
+}
 vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   gLit = true;
   vec3 q = gQ, e = gEye; float id = m.z, er = gEyeR, cyc = uPhase*uPalCycles, side = gSide;                 // read before map runs again
   float front = gFront;
   bool core = abs(id - .72) < .002, eye = abs(id - .702) < .002 && er > 0., lamp = abs(id - .71) < .002, dark = abs(id - .526) < .002, ivory = abs(id - .877) < .002, paint = !eye && !lamp && !dark && !ivory && !core;
-  vec3 L = normalize(vec3(-.35, .8, .62)), base = eye ? vec3(0.) : pal((lamp ? .702 : id) + cyc);
+  vec3 L = normalize(LAMP), base = eye ? vec3(0.) : pal((lamp ? .702 : id) + cyc);
   // light held off by nearby shells
   float ao = 1., sh = 1.;
-  // and, last, how much of the room the coat can see. All in one loop, so the shader holds one copy of the head here
-  vec3 rf = reflect(rd, n); float s = 0., w = 1., t = .03, occ = 0.;
-  for(int i = LOOP0; i < 17; i++){
-    if(i > 3 && i < 16 && sh < .02) continue;
-    float h = .035*float((i + 1)*(i + 1)), d = map(p + (i < 4 ? n*h : i < 16 ? n*.012 + L*t : rf*.16)).x;
-    if(i < 4){ s += max(0., h - d)*w/h; w *= .62; }
-    else if(i < 16){ sh = min(sh, 9.*d/t); t += clamp(d, .03, .22); }
-    else occ = clamp(d/.13, 0., 1.);
-  }
-  ao = clamp(1. - .5*s*u_deep, 0., 1.); sh = clamp(sh, 0., 1.);
+  vec3 rf = reflect(rd, n); float occ = gRoom;
+  ao = clamp(1. - .5*gNearS*u_deep, 0., 1.); sh = clamp(gShade, 0., 1.);
   if(abs(id - .003) < .001 || abs(id - .178) < .001){ ao = max(ao, .7); sh = max(sh, .45); }                  // lids sit deep in the sockets: keep them readable
   float bump = 0.;
   if(paint){
