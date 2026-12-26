@@ -1518,6 +1518,52 @@ if (M) {
   ok(/menu\('mouseX'/.test(mf) && /menu\('mouseY'/.test(mf) && /<select id="\$\{id\}">/.test(mf), 'mouse: X and Y parameter menus');
 }
 
+section('auto setup');
+{
+  vm.runInContext(['shoulderParent','trackOwner'].map(n => script.includes('function ' + n + '(') ? fnSource(n) : '').join('') + script.slice(script.indexOf('const PARAM_GROUPS'), script.indexOf('function paramGroup(')) + fnSource('paramGroup'), ctx);
+  const A = vm.runInContext('({autoScore, autoPick, autoCandidates, autoUntested, autoLayerRoutes, autoWriteRoutes, autoUnits, cleanRoutes, mouseLimited, mouseParamDef, mouseXYApply, mouseWheelStep, layerFromDef, AUTO_LAYER_SETUPS})', ctx);
+  const d = ['a', 'A', 0, 1, .01, .5];
+  const s = A.autoScore(d, [2, 4, 6, 100], [10, 10, 10, 10, 0], 10, .5);
+  ok(s.v === 4 && s.lim[0] === 0 && s.lim[1] === .75, `auto setup: a blank end is left out of the range and the score (${JSON.stringify(s)})`);
+  const s2 = A.autoScore(d, [1, 1, 1, 1], [10, 10, 0, 10, 10], 10, .9);
+  ok(s2.lim[0] === .75 && s2.lim[1] === 1, 'auto setup: of two runs, the one the slider is in is kept');
+  ok(A.autoScore(d, [1, 1, 1, 1], [0, 0, 0, 0, 0], 10, .5).v === 0, 'auto setup: a slider with no picture anywhere is never strong');
+  for (const id of R.VIS_ORDER) {
+    const c = A.autoCandidates(id), scores = c.map((d, i) => ({id: d[0], v: i + 1, lim: [d[2], d[3]]})), got = A.autoPick(id, scores), ids = Object.values(got);
+    ok(got.x && got.y && new Set(ids).size === ids.length, `auto setup: ${id} gets two different sliders`);
+    const keep = {x: got.y}, next = A.autoPick(id, scores, {keep, was: got});
+    ok(next.x === got.y && next.y !== next.x, `auto setup: ${id} keeps a locked axis through Shuffle`);
+    const none = A.autoPick(id, []);
+    ok(none.x && none.y && none.x !== none.y, `auto setup: ${id} still gets a pair without a test`);
+  }
+  { const id = 'cutup', scores = [{id: 'kaleidoSize', v: 0}, {id: 'inkShift', v: 80}, {id: 'spread', v: 44}, {id: 'glitch', v: 14}].map(s => ({...s, lim: [0, 1]}));
+    const got = A.autoPick(id, scores); ok(got.y === 'inkShift' && !Object.values(got).includes('kaleidoSize'), 'auto setup: a colour slider goes on Y and a dead one is never picked'); }
+  { const st = {scene: 'cutup', p: {inkShift: .5, spread: .5}, g: {}}, lim = {inkShift: [.25, .75]};
+    A.mouseXYApply(st, ['inkShift', 'spread'], 1, 0, lim); ok(st.p.inkShift === .75 && st.p.spread === 1, 'auto setup: X–Y stops at the end of the tested range');
+    A.mouseWheelStep(st, 'inkShift', -1000, lim); ok(st.p.inkShift === .75, 'auto setup: so does the wheel');
+    const def = A.mouseParamDef('cutup', 'inkShift'); ok(A.mouseLimited(def, {inkShift: [5, 9]}) === def && A.mouseLimited(def, {inkShift: 'x'}) === def, 'auto setup: a range that makes no sense is ignored'); }
+  { const r = vm.runInContext('autoReach', ctx), n = ['a', 'A', 0, 1, .01, .5]; ok(r(n, [0, 1], .5).join() === '0.25,0.75' && r(n, [0, 1], .9).join() === '0.65,1' && r(n, [.5, 1], .5).join() === '0.5,0.75', 'auto setup: in a stack a slider plays either side of its own value'); }
+  const layer = (scene, o) => ({st: {scene, p: {}, g: {}}, on: true, x: .1, y: 0, scale: 1, turn: 0, ...o}), place = l => ({x: l.x, y: l.y, scale: l.scale});
+  const flowers = [0, 1, 2].map(() => layer('flower')), units = flowers.map(l => ({layers: [l], places: [place(l)], turns: true, grows: true}));
+  for (const [k] of A.AUTO_LAYER_SETUPS) if (k !== 'strongest') {
+    const list = A.autoLayerRoutes(k, units); ok(list.length === 3, `auto setup: ${k} routes every layer`);
+    for (const {routes} of list) ok(JSON.stringify(A.cleanRoutes(routes, 'flower')) === JSON.stringify(Object.fromEntries(['opacity', 'scale', 'x', 'y', 'turn'].filter(t => routes[t]).map(t => [t, routes[t]]))), `auto setup: ${k} writes routes inside their limits`);
+    if (k !== 'fan') ok(list.every(({routes: r, layer: l}) => Math.abs((r.x.from + r.x.to)/2 - l.x) < 1e-9), `auto setup: ${k} leaves the layers where they are with the pointer in the middle`);
+  }
+  const travel = A.autoLayerRoutes('parallax', units).map(x => x.routes.x.to - x.routes.x.from); ok(travel[0] < travel[1] && travel[1] < travel[2], 'auto setup: parallax moves near layers more');
+  ok(A.autoLayerRoutes('fan', units.slice(0, 1))[0].routes.turn, 'auto setup: fan turns a single layer');
+  { const l = layer('flower', {routes: {x: {source: 'aBass', from: 0, to: 1, cycles: 1, smooth: 0, bypass: false}, y: {source: 'pointerY', from: 0, to: 1, cycles: 1, smooth: 0, bypass: false}}});
+    A.autoWriteRoutes(l, A.autoLayerRoutes('fan', units)[0].routes); ok(l.routes.x.source === 'aBass' && !l.routes.y && l.routes.turn, 'auto setup: audio routes stay and pointer routes are replaced');
+    A.autoWriteRoutes(l); ok(Object.keys(l.routes).join() === 'x', 'auto setup: stopping takes only the pointer routes off'); }
+  { const back = layer('flower'), a = layer('flower'), locked = layer('flower', {lock: true}), hid = layer('flower', {on: false}), marks = layer('registration'), fx = layer('fxBoil'), masked = layer('flower', {mask: 5});
+    const u = A.autoUnits([back, a, locked, hid, marks, fx, masked], l => l === back); ok(u.length === 1 && u[0].layers[0] === a, 'auto setup: backgrounds, frame marks, effects, masked, locked and hidden layers stay still'); }
+  { const body = layer('boneOracle'), wings = layer('thornWings'), arm = layer('relicBearer'), stack = [body, wings, arm], u = A.autoUnits(stack, () => false);
+    ok(u.length === 1 && u[0].layers.length === 3 && !u[0].grows, 'auto setup: a figure moves as one'); body.lock = true;
+    ok(A.autoUnits(stack, () => false).length === 0, 'auto setup: a figure with a locked part stays put'); }
+  { const src = layer('flower', {matteId: 1, on: false}), top = layer('flower', {matte: 1}), u = A.autoUnits([src, top], () => false);
+    ok(u.length === 1 && u[0].layers.length === 2, 'auto setup: a layer moves with its matte'); }
+}
+
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');

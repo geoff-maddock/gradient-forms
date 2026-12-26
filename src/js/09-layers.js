@@ -38,7 +38,7 @@ function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== und
   if(l.camera) o.camera=cleanCamera(l.camera);
   if(Number.isFinite(l.cameraDepth)) o.cameraDepth=Math.min(2,Math.max(0,l.cameraDepth));
   if(l.cameraFixed===true) o.cameraFixed=true;
-  if(l.routes) o.routes=cleanRoutes(l.routes);
+  if(l.routes) o.routes=cleanRoutes(l.routes,l.st ? l.st.scene || l.st.s : l.vis);
   const formats=l.formats && cleanFormats(l.formats,l);
   if(formats) o.formats=formats;
   if(o.turn!==undefined) o.turn=Number.isFinite(o.turn)?Math.max(-180,Math.min(180,o.turn)):0;
@@ -1448,7 +1448,9 @@ function drawTlOver(ph, now){
 // Animation is transient. Never save a sampled value back into a clip's base look.
 const clipValues = new WeakMap(), keyValues = new WeakMap();   // st -> {opacity, scale, hue}, and st -> {p, g, bg, layer}: slider values from keyframes (14d-timeline.js)
 // a state's sliders in one group, and a layer's own settings, with the clip's keyframes in place
-const keyed = (st, scope) => { const k = keyValues.get(st)?.[scope]; return k ? Object.assign({}, st[scope], k) : st[scope]; };
+// st -> {p}: slider values that hold for one draw, set by drawStack and gone after it (routes on a form's own sliders)
+const liveValues = new WeakMap();
+const keyed = (st, scope) => { const k = keyValues.get(st)?.[scope], v = liveValues.get(st)?.[scope]; return k || v ? Object.assign({}, st[scope], k, v) : st[scope]; };
 const keyedLayer = L => { const k = keyValues.get(L.st)?.layer, F = L.formats ? formatLayer(L) : L; return k ? Object.assign({}, F, k) : F; };
 // the current look (one visualizer or the layer stack) into OUT_FB; over: lay it over a picture already drawn
 // ({fb, tex, blend, op}: its bottom layer blends with the lane's mode, at the clip's opacity)
@@ -1487,6 +1489,7 @@ function drawStack(ph, now, over){
   }
   if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   let base = over ? over.tex : null;
+  for(const l of LAYERS){ const p = l.routes && routedParams(l, ph, now); if(p) liveValues.set(l.st, {p}); }
   // grain once for the whole stack: the strongest Grain among the visible layers (GIF exports turn it off)
   const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +keyed(l.st,'g').grain || 0));
   grainOverride = 0;
@@ -1547,7 +1550,7 @@ function drawStack(ph, now, over){
       const field=captureSource(map,k,src && map!==src ? fieldFBs : coverageFBs);
       pass(L,k,false,coverage,field,P);
     });
-  } finally { grainOverride = keepGrain; gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+  } finally { grainOverride = keepGrain; for(const l of LAYERS) liveValues.delete(l.st); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
 }
 
 /* Feedback (Trails): each such layer keeps its own last two frames on the layer object (never saved).

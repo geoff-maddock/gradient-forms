@@ -108,6 +108,11 @@ const HOW_TO=[
     'In Layers, choose Left accent, Centre or Right accent under Place character. Try a different portrait to keep that placement.',
     'Choose Remove character to leave the other visuals in place. Unlock the character parts first. At least one other visualizer must remain.'
   ],'Layers',['Character builder','#figurePlace','Layers'],'Signal pilgrim'],
+  ['Set up the mouse automatically','auto setup shuffle pointer parallax fan scatter follow strongest layers',[
+    'Open Look → Mouse over the image and choose Auto setup. It tests this form’s sliders and puts the strongest on X, Y and the wheel. Press and move over the image to play them.',
+    'Choose Shuffle for another combination. The lock beside a row keeps that slider.',
+    'With several layers, choose Parallax, Fan, Scatter, Follow or All strongest, then move over the image. Fine-tune the routes under Layers → Layer modulation. Stop following the pointer takes them off. Exports leave out pointer movement.'
+  ],'Mouse over the image'],
   ['Animate with the mouse','drag touch interaction x y pointer',[
     'Select the layer you want to move, then open Look → Mouse over the image.',
     'Use Drag to move or turn the visualizer. In X–Y mode, assign a different parameter to each axis and move across the canvas.',

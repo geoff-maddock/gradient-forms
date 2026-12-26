@@ -575,7 +575,10 @@ body.live #studioDrawer{display:none}
 #focalMark:active{cursor:grabbing}
 #focalMark[hidden]{display:none}
 body.live #focalMark,body.live #mouseChip,body.live #mouseCross{display:none}
-.row.mouseRow{grid-template-columns:118px minmax(0,1fr)}
+.row.mouseRow{grid-template-columns:118px minmax(0,1fr) auto}
+.autoSet .btns{flex-wrap:wrap}
+.autoSet #autoNote:empty{display:none}
+.autoLock{padding:2px 6px}
 .row.mouseRow select{width:100%;min-width:0}
 
 #characterBuilder .charChoice{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:6px;margin:5px 0;font-size:12px;color:var(--muted)}
