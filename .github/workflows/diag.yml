@@ -2,16 +2,14 @@ name: Diagnose
 on: [pull_request]
 permissions: {contents: read}
 jobs:
-  video:
-    runs-on: macos-latest
-    timeout-minutes: 12
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy: {fail-fast: false, matrix: {part: ['0/4', '1/4', '2/4', '3/4']}}
+    defaults: {run: {shell: bash}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - run: npm ci --prefix tests/render && npx --prefix tests/render playwright-core install webkit && node build.js
-      - run: |
-          set +e
-          sed -i '' "s/got = null; beats = \[\]; cancelAt = 20; await startExport(); cancelAt = -1;/console.error('MARK before cancel'); got = null; beats = []; cancelAt = 20; await startExport(); cancelAt = -1; console.error('MARK after cancel');/" tests/render/run.js
-          for i in 1 2 3 4 5 6; do echo "ROUND $i"; node tests/render/run.js --browser=webkit --only="sound webm look"; node tests/render/run.js --browser=webkit --only="timelineFile"; done
-          true
+      - run: npm ci --prefix tests/render && node build.js
+      - run: node tests/render/diag.js --browser=chrome --angle=d3d11-warp ${{ matrix.part }}
