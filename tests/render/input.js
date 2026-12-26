@@ -105,6 +105,11 @@ const CHECKS = {
       await page.keyboard.press('Escape'); assert(await page.evaluate(() => !keyPlayOn && keyCapsEl.hidden), 'Esc did not stop it');
       assert(await looks() === was && await steps(page) === n, name + ': playing changed the look or the undo history');
     }
+    // a sequence or the timeline swaps the layers without building the panel: the keys follow, and the page keeps drawing
+    const swap = await page.evaluate(async () => { SETTINGS.keyMaps = {}; setKeyPlay(true); while(autoBusy) await benchFrame(); await benchFrame(); while(autoBusy) await benchFrame();
+      const last = keyMap.filter(Boolean).at(-1).layer; tlApply({active: 0, layers: [lookOfNow().layers[1]]}, true); for(let i = 0; i < 3; i++) await new Promise(r => setTimeout(r, 60)); const t = lastNow; await new Promise(r => setTimeout(r, 500));
+      const out = {last, moving: lastNow > t, layers: [...new Set(keyMap.filter(Boolean).map(m => m.layer))]}; setKeyPlay(false); return out; });
+    assert(swap.last > 0 && swap.moving && swap.layers.join() === '0', 'the keys did not follow a change of layers: ' + JSON.stringify(swap));
   },
   // recording a performance: keys on one form, the pointer on a stack, and X–Y; then what is played back, saved and undone
   async performance({page}){
@@ -115,19 +120,23 @@ const CHECKS = {
     // quick keys can be played at once; the slider test waits for the take, then carries on
     assert(await page.evaluate(() => { setPlaying(false); return keyPlayOn && perfRun && !perfRun.on && keyMap.some(Boolean); }), 'the take was not ready to start');
     const n = await steps(page);
-    await page.keyboard.down('q'); await go(.35); await page.keyboard.up('q'); await page.keyboard.down('z'); assert(!await go(1), 'the take stopped before it had joined its ends'); await page.keyboard.up('z'); assert(await page.evaluate(async () => { for(let i = 0; i < 10; i++) await benchFrame(); return autoBusy && !Object.hasOwn(SETTINGS.keyMaps, keySig); }), 'the slider test changed the keys during the take'); assert(await go(2), 'the take did not stop by itself');
+    await page.keyboard.down('q'); await go(.35); await page.keyboard.up('q'); await page.keyboard.down('z'); assert(!await go(1), 'the take stopped before it had joined its ends'); await page.keyboard.up('z'); assert(await page.evaluate(async () => { const was = JSON.stringify(keyMap); for(let i = 0; i < 10; i++) await benchFrame(); return JSON.stringify(keyMap) === was; }), 'the slider test changed the keys during the take'); assert(await go(2), 'the take did not stop by itself');
     let k = (await kept())[0]; assert(k.length === 2 && k.includes('g.zoom') && k.some(x => x.startsWith('p.')), 'one form recorded ' + k);
     mark('slider test'); await wait('tested keys after the take', () => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean));
     assert(await look() === was && await steps(page) === n + 1, 'the take changed the look, or was not one undo step');
     mark('playback'); const played = await pics(), moved = far(calm, played); assert(Math.max(...moved) > .5, 'the take does not show: ' + moved);
     assert(Math.max(...far(played, await pics(true))) < .01, 'an export would differ from the screen');
-    mark('link and undo'); const again = await page.evaluate(async () => { const o = JSON.stringify(LAYERS[0].perf); location.hash = '#' + await encodeHash(linkObject()); LAYERS = []; await loadHash(); const link = JSON.stringify(LAYERS[0].perf) === o; setLayers(LAYERS, 0); return link && JSON.stringify(layersFromLook(lookOfNow())[0].perf) === o; }); assert(again, 'a link or a project lost the take');
+    mark('link and undo'); const again = await page.evaluate(async () => { const o = JSON.stringify(LAYERS[0].perf); const link = await encodeHash(linkObject()); setLayers([layerFromDef({vis: 'cutup', preset: 0, blend: 0, key: 0})], 0); location.hash = '#' + link; await loadHash(); const same = JSON.stringify(LAYERS[0].perf) === o; setLayers(LAYERS, 0); return same && JSON.stringify(layersFromLook(lookOfNow())[0].perf) === o; }); assert(again, 'a link or a project lost the take');
     assert(Math.max(...far(played, await pics())) < .01, 'the link plays it differently');
     await page.evaluate(() => { while(LAYERS[0].perf && histGo(-1)); }); assert(Math.max(...far(calm, await pics())) < .01, 'Undo did not take it away');
 
-    mark('X–Y take'); await start(); await page.evaluate(() => { S.g.loop = 1; saveHash(); SETTINGS.mouseMode = 'xy'; SETTINGS.mouseHold = true; buildPanel(); perfArm(); });
-    const before = await look(); await at(.2, .2); await page.mouse.down(); await at(.8, .7); await wait('start of the X–Y take', () => perfRun?.on); await at(.4, .9); await page.mouse.up(); await wait('end of the X–Y take', () => !perfRun);
+    mark('X–Y take'); await start(); await page.evaluate(() => { SETTINGS.mouseMode = 'xy'; SETTINGS.mouseHold = true; buildPanel(); perfArm(); setPlaying(false); });
+    const before = await look(); await at(.2, .2); await page.mouse.down(); await at(.8, .7); await go(.5); await at(.4, .9); await go(.8); await page.mouse.up(); assert(await go(2), 'the X–Y take did not stop');
     k = (await kept())[0]; assert(k.length === 2 && await look() === before, 'X–Y recorded ' + k + ', or left the sliders moved');
+    // once on the page's own clock: Q stays down until the take has stopped by itself
+    mark('take in real time'); await start(); await page.evaluate(() => { S.g.loop = 1; saveHash(); setKeyPlay(true); perfArm(); });
+    await page.keyboard.down('q'); await wait('end of a take in real time', () => !perfRun); await page.keyboard.up('q');
+    k = (await kept())[0]; assert(k.length === 1 && k[0].startsWith('p.'), 'the take in real time recorded ' + k);
     return stepsOf(page);
   },
   // the same on a stack that follows the pointer, and stopping early
@@ -287,7 +296,7 @@ async function takeTools(page){
   const look = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => { const {perf, ...o} = layerProps(l); return [o, l.st.p, l.st.g]; })));
   const pics = (live = false) => page.evaluate(live => { setPlaying(false); if(!live) recording = {bench: true}; try{ return [.1, .4, .7].map(ph => { draw(ph, 1); const c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 40, 40); return [...x.getImageData(0, 0, 40, 40).data]; }); } finally { recording = null; } }, live);
   const far = (a, b) => a.map((p, k) => p.reduce((s, v, i) => s + Math.abs(v - b[k][i]), 0)/p.length);
-  // moves the loop on by hand, 60 steps a loop, so a slow machine records the same take. X–Y below runs on the page's own clock
+  // moves the loop on by hand, 60 steps a loop, so a slow machine records the same take. One take below runs on the page's own clock
   const go = to => page.evaluate(to => { for(let i = 0; i < 90 && perfRun && (!perfRun.on || perfRun.prog < to); i++){ const t = performance.now(); keyStepAt = t - 50; keyStep(t); phase = (phase + 1/60)%1; perfStep(t/1000); } return !perfRun; }, to);
   const wait = (what, fn) => page.waitForFunction(fn, null, {timeout: 60000}).catch(() => { throw new Error('no ' + what + ' after a minute'); });
   const arm = () => page.evaluate(() => { document.activeElement.blur(); perfArm(); setPlaying(false); });

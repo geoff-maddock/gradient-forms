@@ -35,6 +35,7 @@ function keyPulsed(layer){
 function keyStep(now){
   const dt = Math.min(.25, Math.max(0, now - keyStepAt)/1000); keyStepAt = now;
   if(!keyPlayOn && !keyLive.size) return;
+  if(keyPlayOn && keySignature(LAYERS) !== keySig) keySync();   // a sequence or the timeline changed the layers without building the panel
   const live = new Map(), of = st => { if(!live.has(st)) live.set(st, {push: [], hit: 0}); return live.get(st); };
   KEY_PUSH.forEach(([up, down], i)=>{
     keyPush[i] = keyEase(keyPush[i], (keyHeld.has(up) ? 1 : 0) - (keyHeld.has(down) ? 1 : 0), dt, SETTINGS.keyRelease);
