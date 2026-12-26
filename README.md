@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 20 layer effects and 174 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 174 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -130,6 +130,7 @@ Search **Wreckage** in Browse for six glitch collages. They are built from three
 - **Grid wreck** tears flat slabs of paint over bent wire grids. **Held steps** makes it move in jumps like stop-motion, and **Flood of one colour** pours over the frame and drains away.
 - **Splinters** cuts one marbled sheet into hundreds of shards that burst, rake or whirl. **Held to a square** turns it into a picture bursting its edges.
 - **Taffy pull** drags a square picture out into long tongues, as a smear tool would. **Echoes** repeats it in steps.
+- **Fold** is an effect that bends the layers below through a mathematical map: inside out, petals, a two-ended spiral, a hyperbolic disc, a ball or arches. Plain stripes and grids turn into figures, so start with something simple.
 - **Pixel pull** is an effect: it stretches the pixels of the layers below into curtains, drips or outward streaks. Add it over anything, and a mirror from **Kaleidoscope** after it.
 
 Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).

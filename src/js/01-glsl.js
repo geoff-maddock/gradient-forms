@@ -110,7 +110,8 @@ float sdCapsuleY(vec3 p, float h, float r){ p.y -= clamp(p.y,-h,h); return lengt
 float sdBoxR(vec3 p, vec3 b, float r){ vec3 q = abs(p) - b + r; return length(max(q,0.)) + min(max(q.x,max(q.y,q.z)),0.) - r; }
 float noise1(float x, float s){ float i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(hash11(i + s*57.3), hash11(i + 1. + s*57.3), f); }
 float sdTaper(vec3 p, vec3 a, vec3 b, float r1, float r2){ vec3 pa=p-a, ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); return length(pa-ba*h)-mix(r1,r2,h); }
-float smin(float a, float b, float k){ float h=clamp(.5+.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
+// smooth minimum. Written round min() so that a 1e9 "nothing here yet" costs the other distance no precision (mix() may compute b + (a - b)*h)
+float smin(float a, float b, float k){ float h = max(k - abs(a - b), 0.); return min(a, b) - h*h*.25/max(k, 1e-6); }
 vec3 background(vec2 u){
   if(uTransp > .5) return vec3(uMatte);
   vec3 a=uBg0, b=uBg1;

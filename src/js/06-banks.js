@@ -280,7 +280,7 @@ const VARIANTS = {
     {n:'Star burst', p:{fold:8,lobes:8,lobeOut:.55,lobeSharp:4,lobeIn:0,lobeCycles:2,rings:14,gamma:.5,jag:.4,flowCycles:3}},
     {n:'Fine moire', p:{fold:10,lobes:10,lobeOut:.15,lobeIn:0,rings:30,gamma:.45,jag:.2,jagFreq:120,jagGrow:.6,pulse:.1,beats:0}},
     {n:'Thick spikes', p:{fold:6,lobes:6,lobeIn:.2,rings:4,gamma:.9,jag:1.1,jagSharp:2.5,jagFreq:40,duty:.45,beats:4,kickJag:1,kickZoom:.3,pulse:.1}},
-    {n:'Neon rings', p:{ringShift:1/3,radShift:0,jag:.5,rings:11,fold:6,lobes:12,lobeOut:.2}, pal:['#ff2d95','#05010a','#20e3b2','#05010a','#ffb000','#05010a'], g:{stopSoft:0}},
+    {n:'Neon rings', p:{flowCycles:3,ringShift:1/3,radShift:0,jag:.5,rings:11,fold:6,lobes:12,lobeOut:.2}, pal:['#ff2d95','#05010a','#20e3b2','#05010a','#ffb000','#05010a'], g:{stopSoft:0}},
     {n:'Spiral spikes', p:{twist:1.4,spinCycles:1,fold:5,lobes:5,lobeIn:.15,rings:10,gamma:.7,jag:.7,flowCycles:-2,beats:0}, pal:['#fff1c1','#1a0300']},
   ],
   cutup:[
@@ -406,6 +406,13 @@ const VARIANTS = {
     {n:'Reverse twist', p:{strands:1, flip:1, ratio:4, zoomCycles:-1}},
     {n:'Tight coil', p:{strands:4, ratio:1.8, size:.7, spin:1}},
     {n:'Off-centre', p:{strands:1, ratio:3, cx:.3, cy:-.3, size:1.2}},
+  ],
+  fxFold:[
+    {n:'Inside out', p:{mode:0, size:1, scale:.6, spin:0, flow:1}},
+    {n:'Two-ended spiral', p:{mode:2, folds:1, arms:1, gap:1, size:1, spin:0, flow:1}},
+    {n:'Slow hyperbolic drift', p:{mode:3, sides:6, corner:4, mirror:0, scale:.9, edge:2, spin:0, wander:.5, shade:.7}},
+    {n:'Petal lens', p:{mode:1, folds:2, scale:.9, size:.9, wander:.25}},
+    {n:'Worn ball', p:{mode:4, folds:1, size:.85, tilt:.35, edge:0, shade:.8}},
   ],
   fxTrails:[
     {n:'Echo smear', p:{mode:1, length:.35, zoom:0}},

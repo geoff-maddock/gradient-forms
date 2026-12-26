@@ -1521,7 +1521,7 @@ if (M) {
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxPull,fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk', `twenty effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxPull,fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxFold,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk', `twenty-one effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -2636,6 +2636,33 @@ section('iridescent');
   ok(new Set(R.BANKS.iridescent.map(p => p.p.style)).size === 4 && R.BANKS.iridescent.some(p => p.p.colourMode === 1), 'the presets cover all four modes and the palette colour');
   ok(R.BANKS.iridescent.some(p => p.p.style === 1 && p.bg.mode === 2), 'bubbles on a transparent background, to float over other layers');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'iridescent')), 'a starter scene uses the Iridescent film');
+}
+
+section('precision and loops');
+{
+  // smin with a 1e9 "nothing yet" on either side, in 32-bit floats, with mix() as x + (y - x)*a, the way software renderers and some GPUs do it
+  const f = Math.fround, body = script.match(/float smin\(float a, float b, float k\)\{(.*)\}/)[1].replace(/float /g, 'let ');
+  const env = {clamp: (x, a, b) => Math.min(Math.max(x, a), b), mix: (x, y, a) => f(x + f(f(y - x) * a)), min: Math.min, max: Math.max, abs: Math.abs};
+  const smin = new Function(...Object.keys(env), 'a', 'b', 'k', body).bind(null, ...Object.values(env));
+  for (const [a, b] of [[.3, 1e9], [1e9, .3]]) ok(Math.abs(smin(a, b, .1) - .3) < 1e-6, `smin(${a}, ${b}) keeps the near distance exactly (${smin(a, b, .1)})`);
+  ok(Math.abs(smin(.3, .3, .1) - .275) < 1e-9 && Math.abs(smin(.3, .35, .1) - .29375) < 1e-9 && Math.abs(smin(.2, .4, .1) - .2) < 1e-9, 'smin blends as before: k/4 deep where the two meet, nothing past k');
+  // rings that flow take their neighbours' colours: over a loop that adds up to a whole turn of the palette
+  const rings = [...R.BANKS.jaggedRings.map(b => [b.name, b.p, b.g || {}]), ...[...R.SCENE_DEFS, ...R.FLYER_LOOKS].flatMap(s => s.layers.filter(l => l.vis === 'jaggedRings').map(l => [s.name, {...R.BANKS.jaggedRings[l.preset].p, ...l.p}, {...R.BANKS.jaggedRings[l.preset].g, ...l.g}]))];
+  ok(rings.length > 6, 'the ring presets and the flyer looks with rings');
+  for (const [n, p, g] of rings){ const turn = p.flowCycles * p.ringShift * (g.palScale ?? 1); ok(Math.abs(turn - Math.round(turn)) < 1e-9, `${n}: the rings end the loop in the colours they started in (${turn} turns)`); }
+  ok(/k \+= uPhase\*\(turn - floor\(turn \+ \.5\)\);/.test(R.SCENES.jaggedRings.glsl), 'and at any other setting the colours make up the difference');
+}
+
+section('fold');
+{
+  const sc = R.SCENES.fxFold, g = sc.glsl, P = id => sc.params.find(d => d[0] === id);
+  ok(R.BANKS.fxFold.length === 6 && R.MOTION_DEFS.fxFold.length === 6, 'six presets and six motion sets');
+  ok(P('mode')[3] === 5 && P('mode')[1].split(' · ').length === 6 && new Set(R.BANKS.fxFold.map(b => b.p.mode)).size === 5, 'six folds, five of them among the presets');
+  for (const id of ['folds', 'arms', 'sides', 'corner', 'spin', 'flow', 'wanderCycles']) ok(P(id)[6] === 'int' && new RegExp('floor\\(u_' + id + ' \\+ \\.5\\)').test(g), `${id} is a whole number, so the fold has no seam and the loop closes`);
+  ok(sc.mips === true && /textureLod\(uSrc, srcST\(w\), clamp\(log2\(max\(foS/.test(g), 'the picture is read at the mip level that fits how much the fold shrinks it');
+  // the smallest number of tiles round a corner that is still hyperbolic: (p - 2)(q - 2) > 4
+  for (let p = 3; p <= 12; p++){ const q = Math.floor(4 / (p - 2) + 1e-4) + 3; ok((p - 2) * (q - 2) > 4 && (p - 2) * (q - 3) <= 4, `${p}-sided tiles: at least ${q} round a corner`); }
+  ok(/floor\(4\.\/\(P - 2\.\) \+ 1e-4\) \+ 3\./.test(g), 'the shader keeps to that');
 }
 
 section('ferrofluid');
@@ -5398,8 +5425,8 @@ section('voronoi cartoon stones');
   ok(/mt = st > 4\.5 \? 0\. : floor\(u_metric \+ \.5\)/.test(g), 'stones always use euclidean distance, so their outlines are exact');
   ok(/bdR = smin\(bdR, d, rk\)/.test(g) && /rk = max\(u_round, 1e-4\)/.test(g), 'stones round their corners with a smooth minimum over the bisectors (never dividing by zero)');
   // the shader's smooth minimum rounds a corner: at a 90° corner exactly "gap" from both edges the point is cut away, but the middle of an edge is not
-  const smin = (a, b, k) => { const h = Math.min(Math.max(.5 + .5 * (b - a) / k, 0), 1); return b * (1 - h) + a * h - k * h * (1 - h); };
-  ok(/float smin\(float a, float b, float k\)\{ float h=clamp\(\.5\+\.5\*\(b-a\)\/k,0\.,1\.\); return mix\(b,a,h\)-k\*h\*\(1\.-h\); \}/.test(R.GLSL_COMMON || require('fs').readFileSync(__dirname + '/../src/js/01-glsl.js', 'utf8')), 'the smooth minimum is the one modelled here');
+  const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0); return Math.min(a, b) - h * h * .25 / Math.max(k, 1e-6); };
+  ok(/float smin\(float a, float b, float k\)\{ float h = max\(k - abs\(a - b\), 0\.\); return min\(a, b\) - h\*h\*\.25\/max\(k, 1e-6\); \}/.test(script), 'the smooth minimum is the one modelled here');
   const gap = .04;
   ok(smin(gap + .01, gap + .01, .12) < gap && Math.abs(smin(gap + .01, .9, .12) - (gap + .01)) < 1e-12 && smin(gap + .01, gap + .01, 1e-4) > gap, 'rounding cuts the corners away but leaves the edges alone; with rounding 0 the corners stay sharp');
   // seamless wobble: a circle through noise, whole times a loop
