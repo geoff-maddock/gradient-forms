@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 20 layer effects and 174 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 180 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Help and reusable layers
 
@@ -66,6 +66,8 @@ To make one look work in 9:16, 4:5, 1:1 and 16:9, expand **Compose → Layers �
 
 Open **Night shift** for a kinetic poster. The headline enters letter by letter and the lower line moves word by word. Select either layer, edit **Text → Letter spacing**, then open **Form & motion** in Letter reveal. Adjust **Path bend** and **Baseline offset** to shape the title. Under **Animation**, choose **Path** for Entrance, set the direction and stagger, and leave enough **Hold** to read the whole title. Bounce applies to Ease out.
 
+In **Engraved guardian**, select **Engraving** and open **Layers → Steering**. A hidden form turns this layer's own sliders at every point: here its brightness sets how thick each line is and how far it shifts. Steering can turn up to three things, from any smooth slider to zoom, position or time, and a 3D form can steer by its depth. Lines stay sharp, because the pattern is drawn with new numbers instead of being bent afterwards. Search **Steered figures** for six scenes, some of them folded with the **Fold** effect.
+
 In **Pressure type**, select **Headline** and open **Layers → Displacement map**. The hidden **Current** layer bends only the scrolling text. Check **Preview field** to see its brightness, then uncheck it and try negative Horizontal or Vertical values to reverse the bend. Clip leaves gaps at the edges, Mirror reflects the image and Wrap brings it back from the opposite edge. Set both strengths to zero to bypass the map.
 
 Try **Echo press**, an eight-second 4∶5 poster. The cyan and vermilion type drift around a fixed black impression. Select a plate, change its name under the stack and press Enter. Clear the field and press Enter to restore the visualizer name. **Duplicate** puts an editable copy above the selection. Copies keep shared motion and matte inputs. Existing layers continue to use the original matte source.
@@ -94,7 +96,7 @@ Placement moves the body, wings and held objects together. Unlock the figure par
 
 [![The Overview grid: every visualizer and layer effect](site/visualizers.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes.
+Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes. In about half of them a hidden form steers the pattern, named like “Lines & grids (Guardian)”. Set **Click a tile to vary its** to **Steering** to try other links, or to link the layers of a tile that has none.
 
 ## Dark revelations
 
@@ -130,6 +132,7 @@ Search **Wreckage** in Browse for six glitch collages. They are built from three
 - **Grid wreck** tears flat slabs of paint over bent wire grids. **Held steps** makes it move in jumps like stop-motion, and **Flood of one colour** pours over the frame and drains away.
 - **Splinters** cuts one marbled sheet into hundreds of shards that burst, rake or whirl. **Held to a square** turns it into a picture bursting its edges.
 - **Taffy pull** drags a square picture out into long tongues, as a smear tool would. **Echoes** repeats it in steps.
+- **Fold** is an effect that bends the layers below through a mathematical map: inside out, petals, a two-ended spiral, a hyperbolic disc, a ball or arches. Plain stripes and grids turn into figures, so start with something simple.
 - **Pixel pull** is an effect: it stretches the pixels of the layers below into curtains, drips or outward streaks. Add it over anything, and a mirror from **Kaleidoscope** after it.
 
 Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).

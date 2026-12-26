@@ -879,6 +879,7 @@ vec3 image(vec2 p){
     Object.assign(FX('Glass grid', 'fxWire', {shape:0, cells:8, sides:6, angle:0, tilt:0, line:.15, warp:.35, lens:0, jitter:0, glow:.2, lineCol:0, morph:0, morphCycles:1, spin:0, pulse:0, pulseCycles:2}),
       {pal:{mode:1, stops:['#e0fbfc','#5bc0be','#9bb1ff']}}),   // the wireframe's palette lines need colours, not the default white-to-black
     FX('Spiral copy', 'fxDroste', {strands:1, flip:0, ratio:3, size:.9, seam:.35, zoomCycles:1, spin:0, cx:0, cy:0}),
+    FX('Hyperbolic mirrors', 'fxFold', {mode:3, folds:3, arms:1, gap:1.1, sides:5, corner:4, mirror:1, scale:1, size:.95, turn:0, tilt:.4, cx:0, cy:0, srcX:0, srcY:0, edge:0, shade:.5, spin:1, flow:0, wander:0, wanderCycles:1, mix:1}),
     FX('Glow trails', 'fxTrails', {mode:0, length:.8, zoom:.25, spin:0, driftX:0, driftY:0, cx:0, cy:0, hue:0, mix:1}),
     Object.assign(FX('1-bit Bayer', 'fxDither', {mode:1, cell:3, levels:2, colourMode:0, posA:0, posB:1, contrast:1, bright:0, noiseCycles:0, flow:0}),
       {pal:{mode:1, stops:['#0b0c1a','#f2e9d8']}}),

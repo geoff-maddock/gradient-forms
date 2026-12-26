@@ -1199,6 +1199,9 @@ vec3 image(vec2 p){
   float e = abs(fract(u) - .5);
   float white = 1. - smoothstep(u_duty*.5 - w, u_duty*.5 + w, e);
   float k = (u_inkShift + floor(u)*u_ringShift + r*u_radShift)*uPalScale + uPhase*uPalCycles;
+  // the flow moves every ring on to its neighbour's colour: make up the rest of a whole turn, so the loop closes at any setting
+  float turn = u_flowCycles*u_ringShift*uPalScale;
+  k += uPhase*(turn - floor(turn + .5));
   return mix(pal(k + .5), pal(k), white);
 }`
 },cutup: {

@@ -2,7 +2,7 @@
 // The tempo itself is typed, tapped or followed in 14c2-tempo.js.
 function stageBpm(){ return TEMPO.bpm; }
 function stageIds(slot){
-  return [...new Set(slot.look.layers.filter(l=>layerOn(l)!==false || l.matteId).map(l=>l.st.scene))];
+  return layerPrograms(drawnLayers(slot.look.layers),slot.look.layers);
 }
 function stageIsReady(slot){
   return !!slot && glReady() && stageIds(slot).every(id=>progCache[id]);
@@ -197,7 +197,7 @@ function stagePreviewStep(now){
   const ar=S.aspect, w=Math.round(180*Math.min(1,ar)), h=Math.round(180/Math.max(1,ar));
   const keep={LAYERS,ACTIVE,S,VIEW,OUT_FB,drawPending,simWaiting};
   // Preserve the live stack's full-size buffers between preview frames.
-  const buffers=[layerFBs,matteFBs,coverageFBs,fieldFBs];
+  const buffers=[layerFBs,matteFBs,coverageFBs,fieldFBs,steerFBs];
   const live=buffers.map((pool,i)=>pool.splice(0,pool.length,...(cuePreview.scratch[i]||[])));
   try{
     LAYERS=cuePreview.layers; ACTIVE=slot.look.active; S=LAYERS[ACTIVE].st;

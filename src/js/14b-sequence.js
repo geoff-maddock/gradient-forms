@@ -198,7 +198,7 @@ function seqExportPlan(fps, speed){
     xfade = fading && xfFrom ? {from: xfFrom, kind: step.trans, k: x*x*(3 - 2*x)} : null;   // draw() blends; k is exact per frame
     return (j % g.perLoop)/g.perLoop;
   };
-  plan.scenes = [...new Set(SEQ.steps.flatMap(s => s.look.layers.map(l => l.st.scene)))].filter(id => SCENES[id]);
+  plan.scenes = [...new Set(SEQ.steps.flatMap(s => layerPrograms(s.look.layers.filter(l => SCENES[l.st.scene]), s.look.layers)))];
   return plan;
 }
 
@@ -210,7 +210,7 @@ function seqPart(fps, speed, a, b){
   if(from === 0 && to === last) return Object.assign(plan, {from, to, whole: plan.total});
   const first = plan.segs[from].start;
   let warm = from; while(warm > 0 && first - plan.segs[warm].start < WARM_SECONDS*fps) warm--;
-  const scenes = SEQ.steps.slice(Math.max(0, warm - 1), to + 1).flatMap(s => s.look.layers.map(l => l.st.scene));
+  const scenes = SEQ.steps.slice(Math.max(0, warm - 1), to + 1).flatMap(s => layerPrograms(s.look.layers));
   return Object.assign(cropPlan(plan, first, plan.segs[to].start + plan.segs[to].n - first), {from, to, whole: plan.total, scenes: plan.scenes.filter(id => scenes.includes(id))});
 }
 

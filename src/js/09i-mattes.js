@@ -2,7 +2,7 @@
 // coverage, so no layer can recursively depend on the composited picture.
 const coverageFBs=[], fieldFBs=[];
 function canSupplyMatte(l){
-  return !l.matte && !l.displace && !isFx(l.st.scene) && !SCENES[l.st.scene].feedback;
+  return !l.matte && !l.displace && !l.steer && !isFx(l.st.scene) && !SCENES[l.st.scene].feedback;
 }
 function matteSource(target,stack,key='matte'){
   if(!target[key]) return null;
@@ -11,7 +11,7 @@ function matteSource(target,stack,key='matte'){
 }
 function remapMattes(parts,base){
   const used=new Set(base.map(l=>l.matteId));
-  const links=parts.flatMap(l=>['matte','displace'].map(key=>({l,key,src:matteSource(l,parts,key)})));
+  const links=parts.flatMap(l=>['matte','displace','steer'].map(key=>({l,key,src:matteSource(l,parts,key)})));
   for(const part of parts) delete part.matteId;
   links.forEach(({l,key,src})=>{
     if(!src){ delete l[key]; return; }
@@ -25,7 +25,7 @@ function remapMattes(parts,base){
   });
 }
 function suppliesField(layer){
-  return layer.matteId && LAYERS.some(l=>l.matte===layer.matteId || l.displace===layer.matteId);
+  return layer.matteId && LAYERS.some(l=>l.matte===layer.matteId || l.displace===layer.matteId || l.steer===layer.matteId);
 }
 function sourceId(source){
   let id=1;
@@ -43,7 +43,7 @@ function buildMatteControls(box,L){
   }
   if(suppliesField(L)){
     pick.disabled=true;
-    hint('This layer supplies a matte or displacement map. Disconnect its targets before giving it a matte.');
+    hint('This layer supplies a matte, a displacement map or steering. Disconnect its targets before giving it a matte.');
     return;
   }
   LAYERS.forEach((l,i)=>{

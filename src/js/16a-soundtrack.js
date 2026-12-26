@@ -210,5 +210,5 @@ async function prepareAudio(plan, fmt){
   if(sound) plan.audio = buffer;
   if(!EXP.bake) return;
   plan.envelopes = await bakeBands(buffer, plan.audioOnce ? plan.audioAt + (plan.first + plan.total)/plan.fps + 1 : 0);
-  if((plan.scenes || scenesInUse()).includes('spectrum')) plan.spectrum = spectrumBaker(buffer, plan.audioOnce);
+  if((plan.scenes || scenesInUse()).some(id => progScene(id) === 'spectrum')) plan.spectrum = spectrumBaker(buffer, plan.audioOnce);
 }

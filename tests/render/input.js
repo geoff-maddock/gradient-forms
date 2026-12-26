@@ -33,6 +33,7 @@ const CHECKS = {
   },
   // Auto setup: strong sliders on the mouse for one form, and pointer routes for a stack, without touching the look
   async autoSetup({page}){
+    await small(page);
     await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutup', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); delete SETTINGS.mouseXY.cutup; SETTINGS.mouseMode = 'off'; });
     const one = await page.evaluate(async () => { const was = JSON.stringify(S.p); await autoFormSetup(false); return {pair: SETTINGS.mouseXY.cutup, mode: SETTINGS.mouseMode, same: JSON.stringify(S.p) === was, note: autoNote, busy: autoBusy, gl: gl.getError()}; });
     assert(one.mode === 'xy' && one.same && !one.busy && !one.gl && !one.note, 'Auto setup: ' + JSON.stringify(one));
@@ -179,6 +180,8 @@ async function soak({page}, seconds){
 // No list thumbnails or shaders made ahead in the background, from before the first frame: in the software renderer each heavy 3D
 // form takes seconds, and the queue of them starves the page of frames. These checks are about input, not drawing.
 const quiet = () => document.addEventListener('DOMContentLoaded', () => { window.thumbStep = () => false; window.prewarmStep = () => {}; });
+// a small canvas, for checks that draw layered scenes many times: at full size they took over two minutes on GitHub's machines
+const small = page => page.evaluate(() => { resize = () => {}; canvas.width = canvas.height = 200; });
 async function open(page){ await page.addInitScript(quiet); await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); }
 (async () => {
   let failed = 0; const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];
