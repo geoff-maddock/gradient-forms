@@ -72,7 +72,7 @@
         </div>
       </div>
     </section>
-    <div id="stage"><canvas id="c" role="img" aria-label="Animation preview"></canvas><div id="guides" hidden aria-hidden="true"></div><canvas id="ov" hidden aria-label="Overview of every visualizer: click a tile to open it, Escape to close"></canvas><div id="exTiles" hidden></div><div id="ovBar" hidden><div class="seg"><button data-m="all">All visualizers</button><button data-m="presets">Presets of this visualizer</button><button data-m="explore">Explore combinations</button><button data-m="scenes">Scenes</button></div><div id="ovScBar" hidden><input type="search" class="pfilter" id="ovScFilter" placeholder="Filter scenes…" aria-label="Filter scenes (the same filter as the Layers tab)"><span id="ovScCount" class="hint"></span></div><div id="exBar" hidden aria-label="Explore combinations"></div></div><div id="err"></div><div id="busy" hidden>Compiling shaders…</div>
+    <div id="stage"><canvas id="c" role="img" aria-label="Animation preview"></canvas><div id="guides" hidden aria-hidden="true"></div><canvas id="ov" hidden aria-label="Overview of every visualizer: click a tile to open it, Escape to close"></canvas><div id="exTiles" hidden></div><div id="ovBar" hidden><div class="seg"><button data-m="all">All visualizers</button><button data-m="presets">Presets of this visualizer</button><button data-m="explore">Explore combinations</button><button data-m="scenes">Scenes</button></div><div id="ovScBar" hidden><input type="search" class="pfilter" id="ovScFilter" placeholder="Filter scenes…" aria-label="Filter scenes (the same filter as in Browse)"><span id="ovScCount" class="hint"></span></div><div id="exBar" hidden aria-label="Explore combinations"></div></div><div id="err"></div><div id="busy" hidden>Compiling shaders…</div>
       <div id="help" hidden role="dialog" aria-modal="true" aria-label="Gradient Forms help">
         <div class="card">
           <div class="helpHeading"><h2>Gradient Forms help</h2><button id="helpClose">Close</button></div>
@@ -85,7 +85,7 @@
             <details id="helpOverview"><summary>Start here · How the studio works</summary>
               <p><b>Pick</b> something in Browse. A form draws a picture, its presets are starting styles, and a scene combines several layers.</p>
               <p><b>Change it</b> in the Look tab: shape, colours and motion. The Layers tab stacks more forms and effects on top.</p>
-              <p><b>Show more</b> with All controls at the top. It adds the advanced settings, such as steering, camera moves and the Sequence tab. Anything a look already uses is shown either way.</p>
+              <p><b>Show more</b> with All controls at the top. It adds the advanced settings, such as steering, camera moves and the Sequence tab. Anything the selected layer already uses is shown either way.</p>
               <p><b>Arrange</b> looks over time in Timeline. <button id="timelineGuide" class="linkish">Read the timeline guide</button></p>
               <p><b>Perform</b> from the Live tab, or choose Export for a video or GIF. File → Save project keeps an editable copy.</p>
             </details>

@@ -511,6 +511,7 @@ body.allControls .moreControls{display:none}
 .barMenu>summary{border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px;font-weight:400;min-height:30px;background:#20232b}
 .barMenu>summary::after{content:'▾';margin-left:6px;color:var(--muted)}
 .barMenu[open]>summary{border-color:var(--accent)}
+.barMenu[open]>summary::after{content:'▾'}
 .barMenu>div{position:absolute;top:calc(100% + 4px);left:0;z-index:20;width:230px;padding:6px;background:#1a1d24;border:1px solid #3a4050;border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.55);display:flex;flex-direction:column}
 .barMenu>div>button{border:0;background:none;text-align:left;padding:7px 10px}
 .barMenu>div>button:hover,.barMenu>div>button:focus-visible{background:#262a35}
@@ -520,6 +521,11 @@ body.allControls .moreControls{display:none}
 .barMenu .hint{margin:4px 10px}
 #browseTabs{margin:10px 14px 4px}
 #scenePick{padding:4px 14px 14px}
+#scenePick .saveRow:not([hidden]){display:flex;flex-wrap:wrap}
+#scenePick .saveRow input[type=text]{flex:1 1 100%}
+#scenePick .saveRow select{flex:1;min-width:0}
+.saveRow[hidden]{display:none}
+#layerLabel,#loopSeconds,#tempo input[type=number]{background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:12px}
 #projectStatus,#tempo,.positions{font-size:12px;color:#adb4c4}
 #storageWarning{color:#ffc479}
 #tempo summary,.positions summary{cursor:pointer;padding:6px}
@@ -548,6 +554,7 @@ body.hideBrowser:not(.live) #app{grid-template-columns:minmax(0,1fr) 330px}
   body:not(.hideBrowser):not(.live) #panel{display:none}
   #studioBar,#transport{flex-wrap:nowrap;overflow-x:auto;padding:6px}
   #studioBar>*,#transport>*{flex-shrink:0;white-space:nowrap}
+  .barMenu>div{position:fixed;top:52px;left:6px;white-space:normal}   /* the bar scrolls sideways here, which would clip it */
   #studioBar button,#transport button{min-height:36px}
   #tlDock{max-height:25dvh;overflow:auto}
 }

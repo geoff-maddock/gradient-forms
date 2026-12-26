@@ -1439,6 +1439,31 @@ setImmediate(async()=>{
     assert.equal(g.openProject(project),'Project opened.');
     assert.equal(g.projectData().sequenceName,'');
     assert.equal(g.clips.length,4);
+    {
+      // the reusable layers guide above needed a hidden control, so it turned them on
+      const all=()=>w.document.body.classList.contains('allControls');
+      const hidden=id=>!!by(id).closest('.adv');
+      assert.ok(all()); by('allControls').click(); assert.ok(!all());
+      g.loadScene(g.SCENE_DEFS.findIndex(s=>s.name==='Phase loom'));
+      assert.ok(hidden('sharedMotion') && hidden('layerRepeater') && hidden('sceneCamera'));
+      g.loadScene(g.SCENE_DEFS.findIndex(s=>s.name==='Relay bloom'));
+      assert.ok(!hidden('sharedMotion') && hidden('layerRepeater'));
+      g.loadScene(g.SCENE_DEFS.findIndex(s=>s.name==='Glass harbour'));
+      assert.ok(!hidden('sceneCamera'));
+      // the scenes are in Browse, once, and the forms make way for them
+      assert.equal(w.document.querySelectorAll('#scGroups').length,1);
+      assert.ok(by('scenePick').contains(by('scGroups')));
+      w.document.querySelector('#browseTabs [data-b=scenes]').click();
+      assert.ok(by('presets').hidden && !by('scenePick').hidden);
+      w.document.querySelector('#browseTabs [data-b=forms]').click();
+      assert.ok(!by('presets').hidden && by('scenePick').hidden);
+      // a formula palette is edited as stops, and stays a formula until it is
+      g.selectVisualizer('bands',0); g.state.pal.mode=0; by('aspect').onchange();
+      const stop=w.document.querySelector('.stops input');
+      assert.ok(stop); assert.equal(g.state.pal.mode,0);
+      stop.value='#123456'; stop.oninput();
+      assert.equal(g.state.pal.mode,1); assert.equal(g.state.pal.stops.length,6); assert.equal(g.state.pal.stops[0],'#123456');
+    }
     const bad=structuredClone(project); bad.timeline.clips[0].look.layers[0].st.scene='missing';
     assert.match(g.openProject(bad),/Cannot/); assert.equal(g.clips.length,4);
     const ramp={mode:1,stops:['#000000','#ffffff','#ff0000'],positions:[0,.5,.5]};

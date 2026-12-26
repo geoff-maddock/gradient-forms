@@ -1606,7 +1606,7 @@ function feedbackEnd(L, w, h){
 // how many scene renders one frame of the stack takes (some transparent layers render twice: singlePassTransparency)
 function layerCostText(){
   const vis = LAYERS.filter(l=>layerOn(l, editFormat())), tr = vis.filter(l=>isTransparent(l.st) && !singlePassTransparency(l.st.scene)).length, passes = vis.length + tr;
-  return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (${tr} of them to work out transparency)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try Resolution: Auto' : ''}.`;
+  return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (${tr} of them to work out transparency)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try View → Preview quality → Auto' : ''}.`;
 }
 // the Add-a-layer search: every visualizer and effect the query matches (the sidebar search's rules: by
 // visualizer or preset name), in list order (forms, then text, then effects), each with the preset to start
@@ -1743,15 +1743,17 @@ function buildLayersSection(){
     <div class="lyPanels"><select id="lyPanels" aria-label="Panels" title="Split the frame into panels, one layer in each (each with its own look). Missing layers are added from the selected one, on its next presets"><option value="">Panels: lay out as…</option>${PANEL_LAYOUTS.map((p, i)=>`<option value="${i}">${esc(p[0])}</option>`).join('')}${LAYERS.some(l => Math.round(+l.mask || 0) === 5) ? '<option value="-1">Off (whole frame again)</option>' : ''}</select><select id="lyGap" aria-label="Gap between panels" title="Gap between panels">${PANEL_GAPS.map((g, i)=>`<option value="${i}"${i === PANEL_GAP ? ' selected' : ''}>${g[0]}</option>`).join('')}</select></div>
     <div id="sceneBox">
     <input type="search" class="pfilter" id="scFilter" placeholder="Filter scenes…" aria-label="Filter scenes" value="${esc(SC_FILTER)}">
+    <details class="sub" id="scManage"${SETTINGS.sections?.[SC_MANAGE] ? ' open' : ''}><summary>Save and organize</summary>
     <div class="saveRow"><input type="text" id="scName" placeholder="Save this as a scene…" maxlength="40"><select id="scInto" aria-label="Save into group" title="Save into this group">${ugs.map(g=>`<option${g === intoG ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><button id="scSave">Save</button></div>
     ${curUser ? `<div class="erow"><label for="scMove">This scene's group</label><select id="scMove">${ugs.map(g=>`<option${g === (curUser.group || MY_GROUP) ? ' selected' : ''}>${esc(g)}</option>`).join('')}<option value="__new">New group…</option></select></div>` : ''}
     <div class="saveRow" id="scNewRow" hidden><input type="text" id="scNewName" placeholder="Name for a new group" maxlength="30"><button id="scNewAdd">Add group</button></div>
     <div class="btns">${curUser ? '<button id="scOver">Overwrite this scene</button><button id="scDel">Delete</button>' : ''}${curStarter ? `<button id="scFav" aria-pressed="${favs.includes(curStarter.name) ? 'true' : 'false'}" title="Show this starter in Favourites">${favs.includes(curStarter.name) ? '★ Favourite' : '☆ Favourite'}</button>` : ''}<button id="scNew" title="Make a group for your scenes">New group</button></div>
+    </details>
     <div class="hint" id="scMsg"></div>
     <div id="scGroups"></div></div>
-    ${N > 1 ? '<div class="btns"><button id="lyFlat">Keep only this layer</button></div>' : ''}
+    ${N > 1 ? '<div class="btns"><button id="lySave" title="Keep this stack in Browse → Scenes">Save as a scene…</button><button id="lyFlat">Keep only this layer</button></div>' : ''}
     <div class="hint" id="lyHint">${N > 1
-      ? `Everything below this section edits the highlighted layer; clicking a visualizer on the left swaps that layer. <kbd>L</kbd> selects the next layer. ${layerCostText()}`
+      ? `The Look tab edits the highlighted layer, and picking a form in Browse swaps it. <kbd>L</kbd> selects the next layer. ${layerCostText()}`
       : 'Add a layer to stack another form or an effect on this one, or start from a scene (Browse → Scenes).'}</div>`;
   const scs = sec.querySelector('#sceneBox');   // the scene list lives in Browse: it is built here and moved there below
   layerActions(sec);
@@ -1777,7 +1779,7 @@ function buildLayersSection(){
   adv(at('#layerRepeater'), !!pivot.repeater);
   adv(at('#layerRoutes'), !!Object.keys(selected.routes || {}).length);
   adv(at('#sceneCamera'), !!cam && !cam.paused && !cam.hold);
-  adv(at('#sharedMotion'), !!pivot.track);
+  adv(at('#sharedMotion'), LAYERS.some(l => l.track));
   adv(at('#layerGroups')); adv(at('.lyPanels'), LAYERS.some(l => Math.round(+l.mask || 0) === 5)); adv(at('#lyExplore').parentNode);
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;
@@ -1858,6 +1860,10 @@ function buildLayersSection(){
     const e = scn[CUR_SCENE]; if(!e || !e.user) return;
     confirmDelete(scs.querySelector('#scDel'), ()=>{ USER_SCN.splice(CUR_SCENE - SCENE_DEFS.length, 1); saveUserScn(); CUR_SCENE = -1; buildPanel(); });
   };
+  const manage = scs.querySelector('#scManage'), keepOpen = v => { (SETTINGS.sections || (SETTINGS.sections = {}))[SC_MANAGE] = v; saveSettings(); };
+  manage.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>keepOpen(manage.open), 0));
+  const saveAs = sec.querySelector('#lySave');
+  if(saveAs) saveAs.onclick = ()=>{ showBrowse('scenes'); manage.open = true; keepOpen(true); const n = scs.querySelector('#scName'); n.focus(); n.scrollIntoView({block:'nearest'}); };
   const flat = sec.querySelector('#lyFlat');
   if(flat) flat.onclick = ()=>{ const st = S; CUR_SCENE = -1; setLayers([newLayer(st, BOTTOM)], 0); };
   // favourites (starters), new groups, and moving the current scene between your groups
@@ -1884,6 +1890,7 @@ function buildLayersSection(){
 
 // filter text and the group new scenes go into survive panel rebuilds
 let SC_FILTER = '', SC_INTO = MY_GROUP;
+const SC_MANAGE = 'Scenes › Save and organize';
 // move your scene k (into group g, before your scene `before`), keep the current scene current, save, redraw
 function placeUserScene(k, g, before){
   if(k < 0) return;

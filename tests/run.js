@@ -1306,6 +1306,22 @@ section('panel tabs');
   ok(/buildTransitionsSection\(\)/.test(fnSource('buildPanel').split("sc.kind === 'fx'")[1]), 'effect-layer panels keep the Live tab complete');
 }
 
+/* essentials first (12h-simple.js) */
+section('all controls');
+{
+  const cls = new Set(), el = {classList: {toggle: (k, on) => on ? cls.add(k) : cls.delete(k)}}, c = {};
+  vm.createContext(c); vm.runInContext(script.match(/const adv = .*/)[0] + ';globalThis.adv = adv;', c);
+  c.adv(el, 0); ok(cls.has('adv'), 'an advanced control is marked');
+  c.adv(el, {id: 1}); ok(!cls.has('adv'), 'and is not once the look uses it');
+  ok(c.adv(null) === null, 'a control that is not there is left alone');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
+  ok(/body:not\(\.allControls\) \.adv\{display:none!important\}/.test(css), 'marked controls are hidden until All controls is on');
+  ok(/setAllControls\(true\)/.test(fnSource('guideDestination')), 'a guide that needs a hidden control turns them on');
+  ok(/buildMoreControls\(\)/.test(fnSource('buildPanel').split("sc.kind === 'fx'")[1]) && /setAllControls\(true\)/.test(fnSource('buildMoreControls')), 'the panel says where the rest is');
+  for(const id of ['workspace', 'pinFrame', 'compareFrame', 'reference', 'helpBtn', 'quickKeys', 'libPaste', 'json'])
+    ok(!new RegExp(`id="${id}"|studioEl\\('${id}'\\)|getElementById\\('${id}'\\)|querySelector\\('#${id}'\\)`).test(html), `nothing looks for ${id}, which is gone`);
+}
+
 /* 53. effect layers */
 section('mouse mode');
 ok(!!M, 'mouse mode: 09g-mouse-map.js defines the mouse functions');

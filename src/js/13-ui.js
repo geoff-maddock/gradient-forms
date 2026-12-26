@@ -352,7 +352,7 @@ function buildPanel(){
   }
   const body = s2.querySelector('#palBody');
   body.before(palPresetsUI());
-  // some presets carry a cosine palette, a formula: it is shown as the stops it passes through, and becomes them on the first edit
+  // Randomise and older looks can carry a cosine palette, a formula: it is shown as the stops it passes through, and becomes them on the first edit
   const own = ()=>{ cancelMorph(); if(S.pal.mode === 1) return; S.pal.stops = ownStops(); S.pal.mode = 1; delete S.pal.positions; };
   const redo = change => ()=>{ own(); change(); buildPanel(); saveHashSoon(); };
   if(S.pal.mode === 1){

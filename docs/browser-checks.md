@@ -41,7 +41,7 @@ Write the browser, version and device beside each line.
 - [ ] The output window full screen on a projector: close it and open it again
 - [ ] Thirty minutes of scene changes with audio on a real graphics card (`node tests/render/input.js --soak=1800` does it on the software renderer)
 - [ ] Sleep and wake, or a graphics driver reset
-- [ ] The benchmark on a real graphics card: Studio tools → Open benchmark
+- [ ] The benchmark on a real graphics card: View → Speed test (turn on All controls)
 
 ## Supported browsers
 

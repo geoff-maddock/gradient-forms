@@ -43,6 +43,11 @@ function syncBrowse(){
   document.getElementById('presets').hidden = scenes; document.getElementById('scenePick').hidden = !scenes;
   document.querySelectorAll('#browseTabs button').forEach(b => { const on = (b.dataset.b === 'scenes') === scenes; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
 }
+// open the Browse column on one of its lists
+function showBrowse(which){
+  document.body.classList.remove('hideBrowser'); document.getElementById('browse').setAttribute('aria-expanded', 'true');
+  setBrowse(which); resize();
+}
 document.querySelectorAll('#browseTabs button').forEach(b => b.onclick = ()=>setBrowse(b.dataset.b));
 document.getElementById('visSearch').addEventListener('input', ()=>{ if(SETTINGS.browse === 'scenes') setBrowse('forms'); });   // its results are in the forms list
 syncBrowse();

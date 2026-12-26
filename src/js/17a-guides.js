@@ -295,7 +295,7 @@ walkEl('Show').onclick=()=>{
 };
 walkEl('Example').onclick=()=>{
   if(overviewOn) setOverview(false);
-  document.body.classList.remove('hideBrowser'); studioEl('browse').setAttribute('aria-expanded','true'); setBrowse('scenes'); resize();
+  showBrowse('scenes');
   const index=SCENE_DEFS.findIndex(s=>s.name===lesson.scene);
   const find=()=>document.querySelector('#scGroups .bank button[data-i="'+index+'"]');
   if(!find()){
