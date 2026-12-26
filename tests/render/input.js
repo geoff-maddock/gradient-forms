@@ -41,7 +41,9 @@ const CHECKS = {
       history.replaceState(null, '', h); const ok = await loadHash(), got = LAYERS.map(l => l.st.scene).join(); put('flower'); history.replaceState(null, '', was || '#'); return ok && got;
     });
     assert(back === 'julia,fxGlitter', 'a link to hidden forms opened ' + back);
-    await page.evaluate(() => setSets(SETS_START));
+    // a guide's Find button reaches its example scene when that scene's set is off
+    await page.evaluate(() => { setSets(SETS_START); lesson = {title: 'Build a layered scene', steps: [''], scene: 'Phase loom'}; walkEl('Example').onclick(); });
+    assert(await page.evaluate(() => document.activeElement.textContent.includes('Phase loom')), 'a guide could not find its scene in a set that is off');
   },
   async modifiers({page}){
     const drag = async key => { await mouseLook(page); const [x, y] = await middle(page), a = await page.evaluate(() => S.g.azim); if(key) await page.keyboard.down(key); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, {steps: 4}); const mode = await page.evaluate(() => mouseGMode); await page.mouse.up(); if(key) await page.keyboard.up(key); return [Math.abs(await page.evaluate(() => S.g.azim) - a), mode]; };
