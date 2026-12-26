@@ -79,11 +79,11 @@ async function runBenchmark(what, say, job){
     let L = [];
     try{
       L = build();
-      const ids = [...new Set(L.map(l => l.st.scene))]; let compile;
+      const ids = layerPrograms(L); let compile;
       if(kind === 'visualizers') compile = await benchCompile(name, job);
       if(!job.cancel) await waitForPrograms(ids);
       const bad = ids.find(id => progFailed[id]);
-      if(bad) throw new Error((bad === name ? '' : SCENES[bad].name + ': ') + progFailed[bad].split('\n')[0]);
+      if(bad) throw new Error((bad === name ? '' : SCENES[progScene(bad)].name + ': ') + progFailed[bad].split('\n')[0]);
       const r = job.cancel ? null : await benchDraw(L, aspect, timer, job);
       if(r) out[kind][name] = compile === undefined ? r : {...r, compile};
     }catch(e){ out.failed.push({name: label, error: String(e.message || e)}); }

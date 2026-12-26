@@ -9,7 +9,7 @@ function forgetGLResources(){
   // the old handles belong to the lost context: drop them (deleting is pointless), they are recreated on use
   for(const o of [progCache, progPending, progFailed]) for(const k of Object.keys(o)) delete o[k];
   resetStagePreview();
-  compProg = null; layerFBs.length = 0; coverageFBs.length = 0; fieldFBs.length = 0; fbFloat = null;
+  compProg = null; layerFBs.length = 0; coverageFBs.length = 0; fieldFBs.length = 0; steerFBs.length = 0; fbFloat = null;
   matteProg = null; matteFBs.length = 0;
   forgetXfade();
   tlFBs.length = tlMixFBs.length = tlDimFB.length = gradeBuffers.length = 0; gradeProgram = null;

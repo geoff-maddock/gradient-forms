@@ -43,9 +43,9 @@ function beginProgram(vsrc, fsrc){
 function startProgram(id){
   if(progCache[id] || progPending[id] || progFailed[id] || startsThisFrame >= startsPerFrame()) return;
   startsThisFrame++;
-  const src = buildSource(id), {pr, vs, fs} = beginProgram(VS, src);
-  progPending[id] = {pr, vs, fs, src, polls: 0, sim: SCENES[id].sim && !simProgs[id] ? simStart(id) : null,   // a simulation's passes compile alongside (09e-sim.js)
-    pts: SCENES[id].points ? pointsStart(id) : null};                                                            // and a point visualizer's points pass (09f-points.js)
+  const sc = SCENES[progScene(id)], src = programSource(id), {pr, vs, fs} = beginProgram(VS, src);
+  progPending[id] = {pr, vs, fs, src, polls: 0, sim: sc.sim && !simProgs[id] ? simStart(id) : null,   // a simulation's passes compile alongside (09e-sim.js)
+    pts: sc.points ? pointsStart(id) : null};                                                            // and a point visualizer's points pass (09f-points.js)
 }
 // a linked program's uniform locations, by name (arrays by their base name)
 function activeLocs(pr){
@@ -64,6 +64,7 @@ function finishProgram(id){
     return;
   }
   const loc = activeLocs(P.pr);
+  for(const n of Object.keys(loc)) if(n.endsWith('_')) loc[n.slice(0, -1)] = loc[n];   // a steered slider, set under its own name (09o-steer.js)
   gl.detachShader(P.pr, P.vs); gl.detachShader(P.pr, P.fs); gl.deleteShader(P.vs); gl.deleteShader(P.fs);
   const simErr = P.sim ? simFinish(id, P.sim) : '';
   const pts = P.pts && !simErr ? pointsFinish(P.pts) : null;
@@ -197,7 +198,7 @@ function shoulderPose(parent, ph){
 }
 function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   let P;
-  try { P = getProgram(st.scene); }
+  try { P = getProgram(STEER?.prog || st.scene); }
   catch(e){ if(recording) throw e; errBox.style.display='block'; errBox.textContent = e.message; return; }
   if(!P){ drawPending = true; return; }
   errBox.style.display='none';
@@ -245,7 +246,9 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
     i1('uSimA', 6); i1('uSimB', 7); f('uSimMix', sim.mix); if(loc.uSimSize) gl.uniform2f(loc.uSimSize, sim.w, sim.h);
   }
   if(pts){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, pts); gl.activeTexture(gl.TEXTURE0); i1('uPts', 7); }   // the points, drawn
+  if(STEER?.tex) bindSteer(loc);
   drawBoxed();
+  if(STEER?.tex) unbindSteer();
   if(sim || pts){ for(const u of [gl.TEXTURE6, gl.TEXTURE7]){ gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); }
   if(fx){   // unbound before that buffer is drawn into again; plain filtering back, since its mip levels go stale
     gl.activeTexture(gl.TEXTURE4);
@@ -325,7 +328,7 @@ const singlePassTransparency = id => singlePassCache[id] ?? (singlePassCache[id]
   : /SCENE_BG_COVER/.test(SCENES[id].glsl) || !/SCENE_BG|background\(/.test(SCENES[id].glsl));
 const isTransparent = st => !!(st && st.bg && st.bg.mode === 2 && hasBg(st.scene));
 function drawScene(st, ph, now, parent, wingLift=0){
-  if(!isTransparent(st)){ drawSceneRaw(st, ph, now, -1, undefined, parent, wingLift); return; }
+  if(!isTransparent(st) || STEER?.depth){ drawSceneRaw(st, ph, now, -1, undefined, parent, wingLift); return; }
   const target = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = drawW(), h = drawH(), pair = DETAIL ? DETAIL.matte : matteFBs;
   const opaque = !!recording && !recording.alpha && target === OUT_FB;   // the final video / GIF image is flattened over black (a PNG sequence keeps alpha)
   if(singlePassTransparency(st.scene)){ drawSceneRaw(st, ph, now, 0, opaque ? 2 : 1, parent, wingLift); return; }

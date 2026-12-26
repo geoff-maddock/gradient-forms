@@ -83,6 +83,12 @@ const HOW_TO=[
     'Check Preview field. Gray leaves pixels in place. Light and dark move them in opposite directions. Uncheck it and adjust Horizontal and Vertical. Set both to zero to see the original.',
     'Choose Clip for open edges, Mirror for reflections or Wrap to sample the opposite side. Select Current to edit the swirl without moving the frame.'
   ],'Layers',['Layers','#previewField','#displaceSource'],'Pressure type'],
+  ['Let one layer steer another','steering steer drive modulate pattern lines depth brightness slider per pixel hidden form engraving relief',[
+    'Open Engraved guardian and select Engraving in Layers. Expand Steering. The hidden guardian thickens the lines and shifts them, so its face appears in them.',
+    'Change the amounts, or choose another slider under Turns. Each target can go either way. Softness smooths the steering picture. For a 3D source, choose depth to follow its relief instead of its light.',
+    'To start your own, add a plain pattern and a form, select the pattern and pick the form as its Steering source. Uncheck the form in the stack to hide it. Add the Fold effect on top to multiply the result.',
+    'For ideas, press O and choose Explore combinations. A tile named like Lines & grids (Guardian) has a hidden form steering its pattern. Choose Steering under Click a tile to vary its, then click a tile to see other links.'
+  ],'Layers',['Layers','#steerSource','#steerSource'],'Engraved guardian'],
   ['Fill moving type with a texture','animated matte mask silhouette alpha luminance',[
     'Open Liquid type. In Layers, select layer 3, then expand Animated matte below the blend menu. The scrolling type on layer 2 reveals the texture on layer 3.',
     'Choose Alpha for transparent shapes or Luminance for bright areas. Try Invert matte and Edge softness. Uncheck the source layer to hide the original artwork while keeping its matte.',
@@ -270,6 +276,7 @@ walkEl('Show').onclick=()=>{
     '#loopSeconds':['Sequence','Stop the sequence first'],
     'Text':['Layers','Select a text layer'],
     '#previewField':['Layers','Select a layer with a displacement map'],
+    '#steerSource':['Layers','Select the layer to steer'],
     '#matteSource':['Layers','Select the texture layer']
   })[target] || ['Layers','Check the current layer'];
   guideDestination(fallback);

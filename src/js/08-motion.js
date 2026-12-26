@@ -454,6 +454,14 @@ const MOTION_DEFS = {
     'Wander centre | p.cx sin 1 .15; p.cy sin 2 .1',
     'Ratio sway | p.ratio sin 1 .3',
   ],
+  fxFold:[
+    'Turn | m.roll ramp 1 6.2832',
+    'Breathe zoom | p.scale sin 2 .25',
+    'Size swell | p.size swell 2 .3',
+    'Tile steps | p.sides step 4 3',
+    'Wander centre | p.cx sin 1 .25; p.cy sin 2 .15',
+    'Beat kick | m.zoom kick 4 .06',
+  ],
   fxTrails:[
     'Zoom breathe | p.zoom sin 1 .3',
     'Spin sway | p.spin sin 1 .6',

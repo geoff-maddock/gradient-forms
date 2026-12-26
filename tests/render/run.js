@@ -22,9 +22,10 @@ catch(e){ console.error('The render tests need Playwright. Run:\n  npm install -
 
 // The quick set: scenes that between them use masks, panels, mattes or stencils, effects, feedback, text,
 // transparent 3D and shaped frames.
-const QUICK_SCENES = ['Rave stack', 'Split horizon', 'Blend panels', 'Porthole', 'Light painting', 'Gallery wall', 'Mercury seal', 'Night watcher'];
+const QUICK_SCENES = ['Rave stack', 'Split horizon', 'Blend panels', 'Porthole', 'Light painting', 'Gallery wall', 'Mercury seal', 'Night watcher', 'Engraved guardian', 'Hyperbolic rings'];
 const QUICK_LOOPS = ['flower', 'truchet', 'kineticStamps', 'textNeon', 'fxKaleido'];
 const QUICK_TRANSPARENT = ['flower', 'portal', 'boneOracle', 'lissajous', 'textReveal'];
+const QUICK_STEER = ['opArt', 'flower', 'droste', 'fxFold', 'textNeon'];   // 2D, 3D, a spiral, an effect, text
 const QUICK_DETAIL = ['flower', 'mechkit', 'truchet', 'textNeon', 'lines'];   // 3D, a line pattern, text, and one that Auto draws in full
 const {KNOWN_JUMPS} = require('./exempt.js');
 
@@ -135,6 +136,7 @@ const CHECKS = {
         const how = rnd(); mid.matteId = 5;
         if(how < .3) Object.assign(last, {matte: 5, matteLuma: pick([0, 1]), matteInvert: pick([0, 1]), matteBlur: .02});
         else if(how < .5) Object.assign(last, {displace: 5, warpX: .2, warpY: -.1, warpEdge: pick([0, 1, 2])});
+        else if(how < .7) Object.assign(last, {steer: 5, steerTo: pick([['zoom'], ['time', 'x'], ['y', 'zoom', 'time']]), steer1: .3, steer2: -.2, steer3: .1, steerSoft: pick([0, .03]), steerBy: pick([0, 1]), steerFlip: pick([0, 1])});
         const desc = list.map(l => l.st.scene + ' mask ' + l.mask + ' opacity ' + l.opacity).join(', ');
         setLayers(list, 0); RT.size(144, pick([.5625, 1, 1.7778])); await RT.compile(scenesInUse());
         same(`stack ${n} (${desc})`); saved += share()/6;
@@ -200,6 +202,101 @@ const CHECKS = {
       for(const k of Object.keys(shown)) if((RT.maxDiff(shown[k], without[k]) > 20) !== k.endsWith('16:9')) fail.push('shown only in 16:9: wrong in ' + k);
     } finally { window.encodeVideo = real; window.saveFile = save; Object.assign(EXP, keep); }
     return {fail, shot: RT.shot()};
+  },
+  // every smooth slider can be steered: one program steers them all, so none of their names is missing or used too early.
+  // Steering then changes the picture, at zero it changes nothing, and with time steered the loop still closes
+  async steer(id){
+    const fail = [], keys = steerTargets(id).map(k => k[0]);
+    const src = steerSource(buildSource(id), id, keys), {pr, fs: sh} = beginProgram(VS, src);
+    if(!gl.getProgramParameter(pr, gl.LINK_STATUS)) return {fail: ['does not compile with everything steered: ' + shaderError(sh, src).message]};
+    gl.deleteProgram(pr);
+    const below = isFx(id) ? [{vis: 'streakTunnel'}] : [];
+    setLayers([{vis: 'metaballs', matteId: 1, on: false}, ...below, {vis: id, steer: 1, steerTo: ['zoom', 'time', keys[0]], steer1: 0, steer2: 0, steer3: 0, steerSoft: .03}].map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d})), below.length + 1);
+    const L = LAYERS[LAYERS.length - 1]; RT.size(160, 1); await RT.compile([...scenesInUse(), id]);
+    const pic = (ph, now = 0) => { resetFeedback(); return RT.frame(ph, now); };
+    const still = pic(.3); L.steer = 0; const plain = pic(.3); L.steer = 1;
+    if(RT.diff(still, plain) > .5) fail.push(`steered by nothing, the picture changes by ${RT.diff(still, plain).toFixed(2)}`);
+    L.steer1 = .3; L.steer2 = .15; L.steer3 = .4; const on = pic(.3), shot = RT.shot(), d = RT.diff(on, plain);
+    if(d < .3) fail.push('steering changes nothing');
+    if(!SCENES[id].feedback){
+      const e = 1/480, f = [-2, -1, 0, 1, 2].map(k => pic(k*e)), s = [0, 1, 2, 3].map(i => RT.diff(f[i], f[i + 1])), beside = Math.max(s[0], s[2], s[3]);
+      L.steer = 0; const g = [-1, 0].map(k => pic(k*e)), own = RT.diff(...g);   // a loop that cuts on the beat does so steered or not
+      if(s[1] > Math.max(beside*2.5, own*1.5) + .5) fail.push(`steered, the loop jumps: ${s[1].toFixed(2)} at the seam, ${beside.toFixed(2)} beside it`);
+    }
+    return {fail, note: `changes ${d.toFixed(1)}`, shot};
+  },
+  // where the steering picture falls, what it may read, and what else draws with it
+  async steering(what){
+    const fail = [], set = (src, tgt, more = []) => { setLayers([{vis: 'gradField', ...src, matteId: 1}, {vis: 'lines', ...tgt, steer: 1}, ...more].map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d, g: {grain: 0, ...d.g}})), 1); };
+    const white = {vis: 'gradField', pal: ['#ffffff', '#ffffff'], on: false};
+    if(what === 'place'){
+      // a white panel steers a flat colour: what changes is the panel, wherever the steered layer itself was moved to
+      const flat = {vis: 'lines', p: {mode: 0, spacing: .5, duty: 0, soft: 0, scroll: 0, colStep: 0, inkPos: 0, paperPos: .5}, pal: ['#000000', '#ffffff'], steerTo: ['p.duty'], steer1: 1, steerSoft: 0};
+      for(const move of [{}, {turn: 40}, {x: .3, y: -.2, scale: .8}, {flipX: 1, turn: -70, scale: 1.4}]){
+        set({...white, mask: 5, mX: .1, mPos: .2, mW: .4, mSize: .4, mSoft: 0}, {...flat, ...move}); RT.size(200, 1); await RT.compile(scenesInUse());
+        const at = (x, y, px) => px[(Math.round(y*200)*200 + Math.round(x*200))*4], px = RT.frame(0);
+        if(at(.55, .6, px) > 60) fail.push(`${JSON.stringify(move)}: the panel does not steer what is under it (${at(.55, .6, px)})`);
+        if(at(.55, .4, px) < 200 || at(.3, .6, px) < 200) fail.push(`${JSON.stringify(move)}: something outside the panel is steered`);
+      }
+      return {fail, shot: RT.shot()};
+    }
+    if(what === 'depth'){   // every 3D form gives a depth picture: black round it, lighter where it is nearer
+      let shot = '';
+      for(const id of Object.keys(SCENES).filter(id => SCENES[id].kind === '3d')){
+        const src = programSource(id + '#depth'); if(!src.includes('fragColor = vec4(vec3(hit > 0.')) fail.push(id + ' has no depth program');
+      }
+      for(const vis of ['flower', 'molten', 'guardian']) for(const mode of [0, 2]){
+        set({vis, on: false, bg: {mode}}, {steerTo: ['y'], steerBy: 1, steer1: .2}); RT.size(160, 1); await RT.compile(scenesInUse()); RT.frame(.3);
+        const D = steerFBs[0], px = new Float32Array(160*160*4); gl.bindFramebuffer(gl.FRAMEBUFFER, D.fb); gl.readPixels(0, 0, 160, 160, gl.RGBA, gl.FLOAT, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        const v = px.filter((_, i) => i % 4 === 1), none = v.filter(x => x < .01).length/v.length, near = Math.max(...v), far = Math.min(...v.filter(x => x > .02));
+        if(!(none > .02 && near > .4 && near - far > .15)) fail.push(`${vis}, background ${mode}: ${(none*100).toFixed(0)}% empty, from ${far.toFixed(2)} to ${near.toFixed(2)}`);
+        shot = RT.shot();
+      }
+      return {fail, shot};
+    }
+    // a steered clear 3D layer keeps its transparency, a saved scene keeps its steering, and a lost context brings it back
+    set({...white}, {vis: 'flower', bg: {mode: 2}, steerTo: ['zoom'], steer1: .4}); RT.size(200, 1); await RT.compile(scenesInUse());
+    const L = LAYERS[1], one = RT.frame(.3); let two; singlePassCache.flower = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.flower; }
+    if(RT.diff(one, two) > 1) fail.push(`one pass and two differ by ${RT.diff(one, two).toFixed(2)}`);
+    const copy = LAYERS.map(l => newLayer(sanitizeState(clone(l.st)), JSON.parse(JSON.stringify(layerProps(l))))); setLayers(copy, 1); RT.size(200, 1); if(RT.diff(one, RT.frame(.3)) > .2) fail.push('a saved scene is steered differently');
+    const parts = LAYERS.map(l => newLayer(clone(l.st), layerProps(l))); remapMattes(parts, LAYERS); if(parts[1].steer !== parts[0].matteId || parts[1].steer === L.steer) fail.push('an inserted copy does not follow its own source');
+    const ext = gl.getExtension('WEBGL_lose_context'), wait = n => new Promise(r => canvas.addEventListener(n, () => setTimeout(r, 50), {once: true}));
+    let w = wait('webglcontextlost'); ext.loseContext(); await w; w = wait('webglcontextrestored'); ext.restoreContext(); await w;
+    await RT.compile(scenesInUse()); RT.size(200, 1); if(RT.diff(one, RT.frame(.3)) > .5) fail.push('the picture changed after the context came back');
+    setLayers([LAYERS[1]], 0); if(LAYERS[0].steer) fail.push('steering outlives its source'); RT.frame(.3);
+    return {fail, shot: RT.shot()};
+  },
+  // Explore's linked combinations: the hidden form changes the pattern it steers, and Best picks can score them
+  async explore(what){
+    const fail = [], changes = [], seen = new Set(); let seed = 5, shot = '';
+    const rnd = () => { seed = (seed*16807) % 2147483647; return seed/2147483647; };
+    for(let t = 0; t < 400 && seen.size < 6; t++){
+      const c = exRandomCombo(rnd, what === 'basis' ? {scene: 'flower', bank: 0} : undefined), at = c.layers.findIndex(l => l.steer);
+      if(at < 0 || seen.has(c.layers[at].st.scene)) continue;
+      seen.add(c.layers[at].st.scene); setLayers(layersFromLook(c), 0); RT.size(160, 1);
+      const name = exName(c), T = LAYERS[at], pic = () => { resetFeedback(); return RT.frame(.3); };
+      if(LAYERS.length !== c.layers.length || !steerOf(T, LAYERS)){ fail.push(name + ': the link is lost when it opens'); continue; }
+      await RT.compile([...scenesInUse(), T.st.scene, c.layers[0].st.scene]);
+      const on = pic(), score = exMeasure(c, 0), link = T.steer; shot = RT.shot();
+      T.steer = 0; const d = RT.diff(on, pic()); T.steer = link; changes.push(d);
+      if(d < .1) fail.push(`${name}: steering changes nothing (${d.toFixed(2)})`);
+      if(!score || !(score.s >= 0)) fail.push(name + ': cannot be scored');
+    }
+    if(seen.size < 6) fail.push('too few linked combinations');
+    return {fail, note: 'changes ' + changes.map(d => d.toFixed(1)).join(' '), shot};
+  },
+  // Fold: every map closes its loop, and the spiral has no seam where its angle wraps
+  async fold(mode){
+    const fail = [], m = +mode.split(' ')[0]; RT.vis('fxFold'); RT.size(240, 1.5); await RT.compile(scenesInUse());
+    Object.assign(S.p, {mode: m, spin: 1, flow: 1, wander: .3, edge: 2, folds: 2, arms: 3, scale: 1});
+    const e = 1/960, f = [-2, -1, 0, 1].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1]));
+    if(s[1] > Math.max(s[0], s[2])*1.6 + .35) fail.push(`the loop jumps: ${s.map(x => x.toFixed(2)).join(' ')}`);
+    if(m === 2){   // a smooth picture stays smooth across the wrap, which runs along the line between the two ends
+      LAYERS[0].st = sanitizeState(stateFromEntry(BANKS.gradField[0], 0)); Object.assign(S.p, {spin: 0, wander: 0, flow: 0, gap: 1.2, size: 1}); setLayers(LAYERS, 1); RT.size(240, 1); await RT.compile(scenesInUse());
+      const px = RT.frame(.3), row = y => px.slice(y*960 + 4*84, y*960 + 4*156), step = y => RT.diff(row(y), row(y + 1)), wrap = Math.max(step(118), step(119), step(120)), near = Math.max(step(114), step(115), step(124), step(125));
+      if(wrap > near*2 + 2) fail.push(`a seam between the ends: ${wrap.toFixed(1)}, ${near.toFixed(1)} beside it`);
+    }
+    return {fail, note: s.map(x => x.toFixed(2)).join(' '), shot: RT.shot()};
   },
   // a small layer drawn small (LAYER_DETAIL) looks like the same layer drawn in full: averaged over blocks, so that how
   // an edge is smoothed doesn't count, but a line that got wider or a glow that got brighter does
@@ -770,7 +867,7 @@ async function plan(page){
     loops: Object.keys(SCENES).filter(id => !SCENES[id].feedback), one: Object.keys(SCENES).filter(singlePassTransparency),
     boxed: SCENE_DEFS.filter(s => s.layers.some(l => l.mask || l.scale || l.x || l.y)).map(s => s.name),
     sized: Object.keys(SCENES).filter(id => SCENES[id].kind !== 'fx' && !SCENES[id].feedback),
-    webm: hasWebCodecs}));
+    steered: Object.keys(SCENES).filter(id => steerTargets(id).length), webm: hasWebCodecs}));
   for(const id of [...QUICK_LOOPS, ...QUICK_TRANSPARENT, ...QUICK_DETAIL, ...Object.keys(KNOWN_JUMPS)]) if(!all.vis.includes(id)) throw new Error('tests/render names a visualizer that is gone: ' + id);
   for(const n of [...QUICK_SCENES]) if(!all.scenes.includes(n)) throw new Error('tests/render names a scene that is gone: ' + n);
   const list = [];
@@ -781,6 +878,10 @@ async function plan(page){
   add('draws', all.vis);   // every shader compiles, in both sets
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
+  add('steer', FULL ? all.steered : QUICK_STEER);
+  add('steering', ['place', 'depth', 'keeps']);
+  add('explore', ['linked', 'basis']);
+  add('fold', ['0 inside out', '1 petals', '2 spiral', '3 disc', '4 ball', '5 arches']);
   add('truchet', ['edges', 'loops', 'clear']);
   add('hidden', ['layers']);
   add('formats', ['focal', 'layers']);
