@@ -1386,21 +1386,23 @@ const tlOverScenes = () => [].concat(...TL_OVER.flatMap(o => o.from ? [o.from, o
 function draw(ph, now){
   if(!scenesReady(scenesInUse().concat(xfScenes(), tlOverScenes()))) return;   // keep the last picture until every shader is compiled
   const finish = (!TL_BLANK || TL_OVER.length) && !VIEW && (GRADE.black || GRADE.shoulder || GRADE.dither);
-  const target = OUT_FB;
-  if(finish){
-    ensureFBSet(gradeBuffers,1,canvas.width,canvas.height);
-    OUT_FB = gradeBuffers[0].fb;
-  }
+  const target = OUT_FB, effects = TL_BLANK && !TL_OVER.length ? [] : rackLayers(now);   // Output effects (12g-output-rack.js)
+  if(finish) ensureFBSet(gradeBuffers,1,canvas.width,canvas.height);
+  if(effects.length) ensureFBSet(rackFBs,1,canvas.width,canvas.height);
+  const graded = finish ? gradeBuffers[0].fb : target;
+  OUT_FB = effects.length ? rackFBs[0].fb : graded;
   try{
     if(!TL_OVER.length || !drawTlOver(ph, now)){
       if(TL_BLANK){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
       drawTlBase(ph, now);
     }
-  }finally{
-    if(finish){ OUT_FB = target; gl.bindFramebuffer(gl.FRAMEBUFFER,target); }
-  }
-  if(finish) drawGrade();
-  drawFlyerOverlay(ph);   // the show's type on top (12c-flyer-overlay.js)
+    if(effects.length){
+      if(RACK.type) drawFlyerOverlay(ph);
+      drawRack(effects, ph, now, graded);
+    }
+  }finally{ OUT_FB = target; }
+  if(finish){ gl.bindFramebuffer(gl.FRAMEBUFFER,target); drawGrade(); }
+  if(!(effects.length && RACK.type)) drawFlyerOverlay(ph);   // the show's type on top (12c-flyer-overlay.js)
 }
 // the timeline's base, dimmed towards black while its clip fades in or out (TL_FADE)
 const tlDimFB = [];

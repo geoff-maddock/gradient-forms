@@ -518,6 +518,77 @@ const CHECKS = {
     return {fail};
   },
   // twenty Robot poster results: no robot is blank, cut off by the frame or standing in the title bar
+  // Output effects (Live tab): over any look, in order, one switch each, and out of the way when off
+  async rack(what){
+    const fail = [], chk = (c, m) => { if(!c) fail.push(m); }, q = s => document.querySelector(s), key = (code, o = {}) => window.dispatchEvent(new KeyboardEvent('keydown', {code, key: code.slice(-1), altKey: true, bubbles: true, cancelable: true, ...o}));
+    window.saveFile = async () => 'saved';
+    RACK.fade = 0; let t = 1; const put = (...ids) => { RACK.slots = ids.map(id => rackSlot(rackState(id))); rackShow(); }, pic = (ph = .3) => RT.frame(ph, t += 1/30);
+    RT.scene('Rave stack'); RT.size(160, 1); await RT.compile([...scenesInUse(), 'fxKaleido', 'fxRgb', 'fxTrails', 'fxDither', 'flower']);
+    const clean = pic();
+    if(what === 'effects'){
+      for(const id of rackEffects()){ await RT.compile([id]); put(id); resetFeedback(); for(let k = 6; k; k--) pic(.3 - k/240); chk(RT.diff(clean, pic()) > .4, SCENES[id].name + ' changes nothing'); }
+      return {fail, note: rackEffects().length + ' effects'};
+    }
+    if(what === 'draw'){
+      put('fxKaleido', 'fxRgb'); const both = pic(), shot = RT.shot();
+      chk(RT.diff(both, clean) > 5, 'two effects leave the picture as it was');
+      rackBypass(); chk(RT.maxDiff(pic(), clean) <= 2, 'bypass is not the clean picture'); rackBypass(); chk(RT.maxDiff(pic(), both) <= 1, 'bypass and back changes the picture');
+      rackToggle(0); const one = pic(); rackToggle(0); chk(RT.diff(one, both) > 3 && RT.diff(one, clean) > .5, 'one switch does not switch one effect');
+      RACK.slots.reverse(); chk(RT.diff(pic(), both) > 1, 'the order makes no difference'); RACK.slots.reverse();
+      RACK.slots[0].amt = 0; RACK.slots[1].amt = 0; chk(RT.maxDiff(pic(), clean) <= 2, 'Amount 0 is not the clean picture'); RACK.slots[0].amt = RACK.slots[1].amt = 1;
+      // over one form, and the look itself is never touched
+      RT.vis('flower'); const before = JSON.stringify(lookOfNow()), plain = withoutRack(() => pic()); chk(RT.diff(pic(), plain) > 1, 'nothing happens over a single form'); chk(JSON.stringify(lookOfNow()) === before, 'drawing changed the look'); chk(LAYERS.length === 1, 'drawing changed the layers');
+      // Trails keep a history here too; the still of a slot is of the look alone
+      put('fxTrails'); resetFeedback(); for(const p of [.1, .15, .2, .25]) pic(p); chk(RT.diff(pic(), plain) > .5, 'Trails leave no trail');
+      put('fxDither'); const still = stageStill(); RACK.slots = []; pic(phase); chk(still === stageStill(), 'a slot still has the effects in it');
+      // Finish comes after the effects: a crushed black can only darken what they drew
+      put('fxKaleido'); GRADE.black = 1; const graded = pic(); GRADE.black = 0; const un = pic(); chk(RT.diff(graded, un) > .5 && graded.every((v, i) => i % 4 === 3 || v <= un[i] + 2), 'Finish is not applied after the effects');
+      // the flyer's type stays clear of them unless asked
+      const flyer = clone(FLYER); FLYER.on = true; flyerGen++; RT.size(320, 1); RACK.slots = []; const look0 = pic(); FLYER.on = false; const bare = pic(); FLYER.on = true; put('fxDither');
+      const over = pic(); RACK.type = true; const under = pic(); RACK.type = false; FLYER = flyer; flyerGen++;
+      chk(RT.diff(look0, bare) > .5, 'the flyer draws nothing here, so this checks nothing'); chk(RT.diff(over, under) > .5, 'the type switch does nothing');
+      // a gap in the timeline stays black
+      TL_BLANK = true; try{ const f = pic(); chk(f.every((v, i) => i % 4 === 3 || v === 0), 'a gap in the timeline is not black'); } finally { TL_BLANK = false; }
+      // fades run on the clock, and Hold flips a switch
+      put('fxKaleido'); RACK.fade = .2; RACK.slots[0].on = false; pic(); t += .5; const off = pic(); rackHold(0, 'pointer', true); pic(); pic(); const mid = RACK.slots[0].ease; for(let k = 0; k < 9; k++) pic();
+      chk(mid > 0 && mid < 1 && RACK.slots[0].ease === 1, 'the fade does not run: ' + mid); window.dispatchEvent(new Event('pointerup')); for(let k = 0; k < 9; k++) pic(); chk(RT.maxDiff(pic(), off) <= 1, 'letting go does not bring the picture back');
+      return {fail, shot};
+    }
+    if(what === 'panel'){
+      setTab('live'); const add = id => { const s = q('#fxAdd'); s.value = id; s.dispatchEvent(new Event('change')); };
+      RACK.slots = []; rackShow(); add('fxKaleido'); add('fxRgb'); add('fxTrails');
+      chk(RACK.slots.length === 3 && document.querySelectorAll('.fxSlot').length === 3, 'adding effects');
+      q('#fxOn2').click(); chk(!RACK.slots[1].on, 'the switch'); key('Digit2'); chk(RACK.slots[1].on, 'Alt+2'); key('Digit2', {repeat: true}); chk(RACK.slots[1].on, 'a held Alt+2 repeats');
+      const bank = S.bank; key('Digit7'); chk(S.bank === bank, 'Alt+7 with no seventh effect loads a preset'); key('Digit0'); chk(RACK.bypass, 'Alt+0'); q('#fxBypass').click(); chk(!RACK.bypass, 'the bypass button');
+      q('#fxDn1').click(); chk(RACK.slots.map(s => s.L.st.scene).join() === 'fxRgb,fxKaleido,fxTrails', 'moving an effect'); q('#fxEdit2').click(); chk(document.querySelectorAll('.fxParams .row').length === SCENES.fxKaleido.params.length, 'Edit shows its sliders');
+      const pre = q('#fxPre2'); pre.value = '2'; pre.dispatchEvent(new Event('change')); chk((RACK.slots[1].L.st.bank|0) === 2, 'the preset menu');
+      // MIDI: a pad on a switch, a pad that holds, a knob on Amount and on one of the effect's sliders
+      const amt = document.querySelectorAll('.fxAmt .row')[1], param = q('.fxParams input[type=range]'), tgs = [targetOf(q('#fxOn1')), targetOf(q('#fxHold2')), targetOf(amt), targetOf(param)];
+      chk(tgs.every(Boolean), 'MIDI cannot reach every control'); const midi = SETTINGS.midi, pick = SETTINGS.pickup; SETTINGS.pickup = false; SETTINGS.midi = tgs.map((target, i) => ({key: i < 2 ? 'note:0:' + (40 + i) : 'cc:0:' + (18 + i), target}));
+      onMidi([0x90, 40, 100]); onMidi([0x80, 40, 0]); chk(!RACK.slots[0].on, 'a pad on the switch'); onMidi([0x90, 41, 100]); chk(RACK.slots[1].hold.size === 1, 'a pad that holds'); onMidi([0x80, 41, 0]); chk(!RACK.slots[1].hold.size, 'the pad let go');
+      onMidi([0xb0, 20, 0]); chk(RACK.slots[1].amt === 0, 'a knob on Amount'); onMidi([0xb0, 21, 127]); chk(RACK.slots[1].L.st.p[tgs[3].id] === tgs[3].max, 'a knob on a slider');
+      chk(presetValueFor(tgs[2], stateFromEntry(currentEntry(), 0)) === 1 && presetValueFor(tgs[3], stateFromEntry(currentEntry(), 0)) !== undefined, 'Reset to preset'); SETTINGS.midi = midi; SETTINGS.pickup = pick;
+      // they outlast the look, the project carries them, and a damaged file is made safe
+      loadScene(0); chk(RACK.slots.length === 3, 'a new scene drops the effects'); rackSaveNow(); const want = JSON.stringify(rackData()); chk(localStorage.getItem(RACK_KEY) === want, 'the browser does not remember them');
+      const file = JSON.parse(JSON.stringify(projectData())); RACK.slots = []; window.confirm = () => true; const said = openProject(file); chk(/opened/.test(said) && JSON.stringify(rackData()) === want, 'a project does not bring them back: ' + said);
+      delete file.rack; openProject(file); chk(!RACK.slots.length, 'an older project keeps the last effects');
+      rackLoad({slots: [null, {}, {st: {scene: 'flower'}}, {st: {scene: '__proto__'}}, {st: {scene: 'fxKaleido', bank: 99, p: {segments: 1e9, angle: 'x'}, pal: {stops: ['<b>']}}, amt: 7}, ...Array(12).fill({st: {scene: 'fxRgb'}})], fade: -1});
+      chk(RACK.slots.length <= RACK_MAX && RACK.slots.every(s => isFx(s.L.st.scene)) && RACK.slots[0].amt === 1 && RACK.slots[0].L.st.p.segments === 24 && Number.isFinite(RACK.slots[0].L.st.p.angle) && RACK.fade === .25, 'a damaged file');
+      // Copy to layers: the same picture, now part of the look
+      RT.scene('Rave stack'); RT.size(160, 1); RACK.fade = 0; put('fxKaleido', 'fxRgb'); RACK.slots[1].amt = .6; RACK.slots[1].on = true; const live = pic(), n = LAYERS.length; await RT.compile(scenesInUse()); rackToLayers(); await RT.compile(scenesInUse());
+      chk(LAYERS.length === n + 2 && RACK.bypass, 'Copy to layers'); RT.size(160, 1); chk(RT.diff(pic(), live) < 3, 'the copied layers look different: ' + RT.diff(pic(), live).toFixed(1)); RACK.bypass = false; RACK.slots = []; rackShow();
+      return {fail};
+    }
+    // export: in by default, out when unticked, Trails grown before frame one, and the shaders waited for
+    Object.assign(EXP, {format: 'png', long: 240, fps: 24, speed: 4, aa: 1, blur: 0, seq: false, timeline: false});
+    const run = async () => { let first = null, second = null, last = null, calls = 0; const rf = renderFrame; window.renderFrame = (...a) => { rf(...a); calls++; if(a[1] >= 0){ const px = new Uint8Array(canvas.width*canvas.height*4); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px); if(!first) first = px; else second = second || px; last = px; } };
+      try{ await startExport(); } finally { window.renderFrame = rf; } return {first, second, last, calls, said: q('#eStatus').textContent}; };
+    RT.vis('flower'); S.g.loop = 4; RACK.slots = []; openExport(); const a = await run(); chk(!q('#eFx'), 'a tick box with no effects');
+    closeExport(); delete progCache.fxPoster; put('fxPoster'); openExport(); chk(q('#eFx')?.checked, 'the tick box'); const b = await run(); chk(/^Saved/.test(b.said), 'the export: ' + b.said); chk(RT.diff(a.first, b.first) > 1, 'the export leaves the effects out');
+    q('#eFx').checked = false; q('#eFx').dispatchEvent(new Event('change')); const c = await run(); chk(RT.maxDiff(a.first, c.first) <= 1, 'unticked, the export still has them'); EXP.fx = true;
+    closeExport(); put('fxTrails'); openExport(); const d = await run(); chk(d.calls > a.calls, 'Trails are not grown before the first frame'); chk(RT.diff(d.first, d.last) < RT.diff(d.first, d.second)*1.6 + .35, `the loop jumps with Trails: ${RT.diff(d.first, d.last).toFixed(1)} at the seam, ${RT.diff(d.first, d.second).toFixed(1)} after it`); closeExport(); RACK.slots = []; rackShow();
+    return {fail, note: `${a.calls} and ${d.calls} frames`};
+  },
   async posters(id0){
     const [shape, half] = id0.split(' '), fail = [], id = EX_RECIPES.findIndex(r => r.name === 'Robot poster'), sheet = document.createElement('canvas'), ar = {tall: .5625, wide: 1.7778}[shape];
     RT.size(shape === 'tall' ? 160 : 220, ar); const w = canvas.width, h = canvas.height, x = sheet.getContext('2d'); sheet.width = w*5; sheet.height = h*2;
@@ -891,6 +962,7 @@ async function plan(page){
   add('part', ['timeline', 'sequence']);
   add('timelineFile', ['png', 'gif', ...(all.webm ? ['webm', 'recorder'] : [])]);
   add('keys', ['draw', 'panel']);
+  add('rack', ['draw', 'panel', 'effects', 'export']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
   add('baked', ['audio']);
   if(all.webm) add('sound', ['webm look', 'webm sequence', 'webm timeline', 'mp4 look']);
@@ -932,7 +1004,7 @@ async function openPage(browser){
       try{
         if(!P){ b = await launch(); P = await openPage(b); used = 0; }
         used++; P.errors.length = 0;
-        if(c.kind !== 'firstLoad') await P.page.evaluate(() => { RT.hold(); setPlaying(false); SETTINGS.morph = 0; grainOverride = 0; });
+        if(c.kind !== 'firstLoad') await P.page.evaluate(() => { RT.hold(); setPlaying(false); SETTINGS.morph = 0; grainOverride = 0; RACK.slots = []; RACK.bypass = false; });
         r = await Promise.race([
           P.page.evaluate(`(${CHECKS[c.kind].toString().replace(/^async \w+/, 'async function')})(${JSON.stringify(c.name)}, ${JSON.stringify({known: KNOWN_JUMPS[c.name] || ''})})`),
           new Promise((_, j) => { timer = setTimeout(() => j(new Error('timed out')), TIMEOUT); })]);

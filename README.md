@@ -222,6 +222,18 @@ The rooms follow the techniques in [darren.computer](https://www.instagram.com/d
 5. **Export** offers Current look, Sequence and Timeline when available. Play or seek the timeline first to select it automatically. Exporting a timeline covers its entire duration, including black gaps. To export part of one, set **In** and **Out** in the timeline or select a clip, then pick the **Part**. A sequence has a first and last step. Sequence and Timeline ignore loop repeats. MP4 and WebM use WebCodecs where available. The WebM recorder fallback runs in real time. GIF and zipped PNG frames omit grain.
 6. **Perform** opens Live. Prepare named Stage slots, choose a switch time and watch the private preview. Lock slots disables slot editing while leaving triggers available. Enable MIDI pickup to wait for mapped knobs to cross the current value. In Stage or clean output use B to fade the monitor and projector to black or restore them. Blackout does not affect exported files.
 
+### Effects over everything
+
+**Perform → Output effects** applies up to eight effects, in order, to whatever is playing: one form, a stack of layers, a transition or the timeline. They stay when you change presets, scenes or Stage slots. Every layer effect is available, with its presets and sliders under **Edit**.
+
+- **On / Off** switches one effect, over the **Fade** time. **Alt+1** to **Alt+8** do the same.
+- **Hold** flips an effect only while you press it.
+- **Amount** blends an effect with the clean picture. **Bypass all** (**Alt+0**) shows the clean picture and keeps every switch as it is.
+- Right-click a switch, **Hold** or a slider to learn a MIDI control.
+- **Copy to layers** adds the effects that are on to the look, as ordinary layers.
+
+Flyer type stays on top, unless you turn on **Affect the flyer type too**. PNGs include the effects, and so do exports unless you untick **Output effects** in the export dialog. The browser remembers them and project files carry them. Look links and Stage slots leave them out.
+
 ### Cue a scene during a set
 
 In **Perform → Stage**, set **Switch** to **Manual** to audition a slot privately. Pick the destination transition and duration beside the slot. Click a slot, use a number key in Stage mode or trigger a learned MIDI pad. **Take now** fires immediately and **Cancel** clears the cue. Right-click either button to map it to MIDI.

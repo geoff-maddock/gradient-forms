@@ -60,7 +60,7 @@ function projectData(flush=true){
   const flyer = clone(FLYER);
   for(const k of Object.keys(FLYER_PACK.images)) flyer.images[k] = flyerImageUrl(k) || '';
   return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), layerGroups, aspect:S.aspect, res:S.res,
-    sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, stage:STAGE.slots, flyer, output:EXP, gradients:USER_PALS};
+    sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, rack:rackData(), stage:STAGE.slots, flyer, output:EXP, gradients:USER_PALS};
 }
 function parseProjectLook(input){
   const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
@@ -97,6 +97,7 @@ function parseProject(o){
     aa:AA_CHOICES.map(a=>a[0]), blur:BLUR_CHOICES.map(a=>a[0])};
   for(const [k,values] of Object.entries(options)) if(values.includes(o.output?.[k])) output[k]=o.output[k];
   for(const k of ['long','gifLong']) if(Number.isInteger(o.output?.[k]) && o.output[k]>=240 && o.output[k]<=3840) output[k]=o.output[k];
+  if(typeof o.output?.fx === 'boolean') output.fx=o.output.fx;
   return {current, steps, slots, clips, layerGroups:parseLayerGroups(o.layerGroups), lanes:sanitizeLanes(o.timeline.lanes,o.timeline.v), marks:cleanMarks(o.timeline), flyer:parseFlyer(o.flyer), output, gradients:o.gradients};
 }
 function openProject(o){
@@ -114,6 +115,7 @@ function openProject(o){
   layerGroups=p.layerGroups;
   const pals=mergePals(p.gradients); saveUserPals();   // added to yours, never replacing them
   Object.assign(EXP,p.output);
+  rackLoad(o.rack); rackSave();
   for(const k of Object.keys(GRADE)) GRADE[k]=tlClamp(+o.grade?.[k]||0,0,1);
   S.aspect=o.aspect; S.res=o.res; aspectSel.value=o.aspect; resSel.value=o.res;
   CUR_SCENE=-1; phase=0; hist=[]; histIdx=-1;

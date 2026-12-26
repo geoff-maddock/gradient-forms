@@ -96,7 +96,7 @@ function targetOf(el){
     const ctl = row.querySelector('input[type=range], input[type=checkbox]');
     const reg = sliderReg.find(r => r.row === row) || (ctl && sliderReg.find(r => r.r === ctl || r.cb === ctl));
     if(!reg) return null;
-    const scope = reg.obj === S.p ? 'p' : reg.obj === S.g ? 'g' : reg.obj === S.bg ? 'bg' : reg.obj === S.text ? 'text' : LAYERS[ACTIVE] && reg.obj === LAYERS[ACTIVE] ? 'layer' : null;
+    const scope = reg.obj === S.p ? 'p' : reg.obj === S.g ? 'g' : reg.obj === S.bg ? 'bg' : reg.obj === S.text ? 'text' : LAYERS[ACTIVE] && reg.obj === LAYERS[ACTIVE] ? 'layer' : rackScope(reg.obj);
     if(!scope) return null;
     const label = row.querySelector('label').textContent;
     if(reg.def) return {t: 'slider', scope, id: reg.id, min: reg.def[2], max: reg.def[3], step: 1, label};   // a mode row: a knob steps through the modes
@@ -106,11 +106,15 @@ function targetOf(el){
   const slot = el.closest('.stgSlot .stgFire');
   if(slot){ const i = +slot.closest('.stgSlot').dataset.i; return {t: 'stage', i, label: `Stage slot ${i + 1}`}; }
   if(vis){ const name = vis.querySelector('span').textContent, id = VIS_ORDER.find(v => SCENES[v].name === name); return id ? {t: 'vis', id, label: name} : null; }
+  const held = el.closest('.fxSlot [data-a=hold]');
+  if(held){ const i = +held.closest('.fxSlot').dataset.i; return {t: 'fxHold', i, label: `Hold effect ${i + 1}`}; }
+  const sw = el.closest('.fxSlot button[id^=fxOn]');
+  if(sw){ const i = +sw.closest('.fxSlot').dataset.i; return {t: 'click', sel: '#' + sw.id, label: `Effect ${i + 1} on / off`}; }
   const btn = el.closest('button[id], input[type=checkbox][id]');
   if(btn && !['midiLearn', 'midiConnect'].includes(btn.id) && !btn.id.startsWith('midiX')) return {t: 'click', sel: '#' + btn.id, label: (btn.textContent || btn.closest('label')?.textContent || btn.id).trim().slice(0, 40)};
   return null;
 }
-function targetObj(scope){ return scope === 'p' ? S.p : scope === 'g' ? S.g : scope === 'bg' ? S.bg : scope === 'text' ? S.text : scope === 'layer' ? LAYERS[ACTIVE] : null; }
+function targetObj(scope){ return scope === 'p' ? S.p : scope === 'g' ? S.g : scope === 'bg' ? S.bg : scope === 'text' ? S.text : scope === 'layer' ? LAYERS[ACTIVE] : rackObj(scope); }
 // set a mapped slider from a 0..1 amount, using the current visualizer's range where it has the same control
 function applySlider(tg, v){
   const obj = targetObj(tg.scope); if(!obj || obj[tg.id] === undefined) return false;
@@ -119,6 +123,7 @@ function applySlider(tg, v){
   let x = min + (max - min)*Math.max(0, Math.min(1, v));
   if(step > 0) x = Math.round((x - min)/step)*step + min;
   obj[tg.id] = +x.toFixed(6);
+  if(/^fx/.test(tg.scope)) rackSave();   // an output effect: 12g-output-rack.js
   return true;
 }
 const pickupState = new Map();
@@ -138,6 +143,7 @@ function runTarget(tg, m){
     return;
   }
   if(tg.t === 'slider'){ if(applySlider(tg, m.v)){ cancelMorph(); refreshSliders(); requestDraw(); saveHashSoon(); } return; }
+  if(tg.t === 'fxHold'){ rackHold(tg.i, 'midi', m.key.startsWith('cc') ? m.v >= .5 : !!m.on); return; }   // down and up both count
   if(!m.press && !(m.key.startsWith('cc') && m.on)) return;   // buttons fire on a pad hit (or a CC pressed past half)
   if(tg.t === 'preset') loadBank(tg.i);
   else if(tg.t === 'vis' && SCENES[tg.id]) selectVisualizer(tg.id);
@@ -179,7 +185,8 @@ const midiFor = (maps, tg) => maps.filter(x => sameTarget(x.target, tg));
 function forgetMidi(maps, tg){ return maps.filter(x => !sameTarget(x.target, tg)); }
 // a slider's value in the preset as saved (layer settings go back to their defaults); undefined when there's nothing to reset to
 function presetValueFor(tg, ps){
-  if(!tg) return undefined;   // only sliders and switches carry a scope
+  if(!tg) return undefined;
+  if(/^fx/.test(tg.scope)) return rackReset(tg.scope, tg.id);   // only sliders and switches carry a scope
   const src = tg.scope === 'p' ? ps.p : tg.scope === 'g' ? ps.g : tg.scope === 'bg' ? ps.bg : tg.scope === 'text' ? ps.text : tg.scope === 'layer' ? LAYER_DEFAULTS : null;
   return src ? src[tg.id] : undefined;
 }
@@ -217,7 +224,7 @@ function openCtlMenu(tg, el, x, y){
     closeCtlMenu();
     const a = b.dataset.a;
     if(a === 'forget'){ SETTINGS.midi = forgetMidi(SETTINGS.midi, tg); saveSettings(); buildPanel(); buildPresetList(); learnHint(`Forgot MIDI for ${tg.label}`, 1500); }
-    else if(a === 'reset'){ cancelMorph(); obj[tg.id] = pv; keyDrag(obj, tg.id); refreshSliders(); requestDraw(); saveHashSoon(); }
+    else if(a === 'reset'){ cancelMorph(); obj[tg.id] = pv; keyDrag(obj, tg.id); if(/^fx/.test(tg.scope)) rackSave(); refreshSliders(); requestDraw(); saveHashSoon(); }
     else if(a.startsWith('key')) keyMenuDo(a, tg, obj);
     else if(a === 'learn'){
       if(midiState !== 'on') await connectMidi();   // this click is the gesture the browser asks for
@@ -233,6 +240,7 @@ function midiSel(tg){
   if(tg.t === 'preset') return `#bank button[data-i="${tg.i}"]`;
   if(tg.t === 'vis') return `#presets li[data-sc="${tg.id}"]`;
   if(tg.t === 'click') return tg.sel;
+  if(tg.t === 'fxHold') return `#fxHold${(tg.i|0) + 1}`;
   if(tg.t === 'stage') return `.stgSlot[data-i="${tg.i|0}"] .stgFire`;
   if(tg.t === 'slider'){
     const reg = sliderReg.find(r => r.id === tg.id && r.obj === targetObj(tg.scope)), el = reg && (reg.row || (reg.r && reg.r.closest && reg.r.closest('.row')) || (reg.cb && reg.cb.closest('.row')));
