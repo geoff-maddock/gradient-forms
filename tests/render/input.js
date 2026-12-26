@@ -108,7 +108,9 @@ const CHECKS = {
   },
   // recording a performance: keys on one form, the pointer on a stack, and X–Y; then what is played back, saved and undone
   async performance({page}){
-    await small(page);
+    const mark = what => step(page, what); mark('small'); await small(page);
+    // the slider test itself is checked by autoSetup and keyPlay; here only when it runs matters
+    await page.evaluate(() => { autoTest = async (i, pace) => { for(let k = 0; k < 4; k++){ await benchFrame(); await pace(); } return null; }; });
     const start = name => page.evaluate(async name => { perfStop(); setKeyPlay(false); SETTINGS.mouseMode = 'off'; if(name) loadScene(sceneList().findIndex(s => s.name === name)); else setLayers([layerFromDef({vis: 'cutup', preset: 0, blend: 0, key: 0})], 0); (layered() ? LAYERS[0].st : S).g.loop = 2; saveHash(); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
     // the look without its curves, and pictures at three moments, drawn as an export draws them (bench: with the smaller buffers the screen uses)
     const look = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => { const {perf, ...o} = layerProps(l); return [o, l.st.p, l.st.g]; })));
@@ -120,33 +122,35 @@ const CHECKS = {
     const arm = () => page.evaluate(() => { document.activeElement.blur(); perfArm(); setPlaying(false); });
     const kept = () => page.evaluate(() => LAYERS.map(l => Object.keys(l.perf || {})));
 
-    await start(); const was = await look(), calm = await pics();
+    mark('first form'); await start(); const was = await look(), calm = await pics();
     await page.keyboard.press('Shift+Backquote');   // turns the keys on by itself
+    mark('keys take');
     // quick keys can be played at once; the slider test waits for the take, then carries on
     assert(await page.evaluate(() => { setPlaying(false); return keyPlayOn && perfRun && !perfRun.on && keyMap.some(Boolean); }), 'the take was not ready to start');
     const n = await steps(page);
-    await page.keyboard.down('q'); await go(.35); await page.keyboard.up('q'); await page.keyboard.down('z'); assert(!await go(1), 'the take stopped before it had joined its ends'); await page.keyboard.up('z'); assert(await page.evaluate(() => !Object.hasOwn(SETTINGS.keyMaps, keySig)), 'the slider test changed the keys during the take'); assert(await go(2), 'the take did not stop by itself');
+    await page.keyboard.down('q'); await go(.35); await page.keyboard.up('q'); await page.keyboard.down('z'); assert(!await go(1), 'the take stopped before it had joined its ends'); await page.keyboard.up('z'); assert(await page.evaluate(async () => { for(let i = 0; i < 10; i++) await benchFrame(); return autoBusy && !Object.hasOwn(SETTINGS.keyMaps, keySig); }), 'the slider test changed the keys during the take'); assert(await go(2), 'the take did not stop by itself');
     let k = (await kept())[0]; assert(k.length === 2 && k.includes('g.zoom') && k.some(x => x.startsWith('p.')), 'one form recorded ' + k);
-    await wait('tested keys after the take', () => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean));
+    mark('slider test'); await wait('tested keys after the take', () => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean));
     assert(await look() === was && await steps(page) === n + 1, 'the take changed the look, or was not one undo step');
-    const played = await pics(), moved = far(calm, played); assert(Math.max(...moved) > .5, 'the take does not show: ' + moved);
+    mark('playback'); const played = await pics(), moved = far(calm, played); assert(Math.max(...moved) > .5, 'the take does not show: ' + moved);
     assert(Math.max(...far(played, await pics(true))) < .01, 'an export would differ from the screen');
-    const again = await page.evaluate(async () => { const o = JSON.stringify(LAYERS[0].perf); location.hash = '#' + await encodeHash(linkObject()); LAYERS = []; await loadHash(); const link = JSON.stringify(LAYERS[0].perf) === o; setLayers(LAYERS, 0); return link && JSON.stringify(layersFromLook(lookOfNow())[0].perf) === o; }); assert(again, 'a link or a project lost the take');
+    mark('link and undo'); const again = await page.evaluate(async () => { const o = JSON.stringify(LAYERS[0].perf); location.hash = '#' + await encodeHash(linkObject()); LAYERS = []; await loadHash(); const link = JSON.stringify(LAYERS[0].perf) === o; setLayers(LAYERS, 0); return link && JSON.stringify(layersFromLook(lookOfNow())[0].perf) === o; }); assert(again, 'a link or a project lost the take');
     assert(Math.max(...far(played, await pics())) < .01, 'the link plays it differently');
     await page.evaluate(() => { while(LAYERS[0].perf && histGo(-1)); }); assert(Math.max(...far(calm, await pics())) < .01, 'Undo did not take it away');
 
-    await start(); await page.evaluate(() => { SETTINGS.mouseMode = 'xy'; SETTINGS.mouseHold = true; buildPanel(); perfArm(); });
+    mark('X–Y take'); await start(); await page.evaluate(() => { S.g.loop = 1; saveHash(); SETTINGS.mouseMode = 'xy'; SETTINGS.mouseHold = true; buildPanel(); perfArm(); });
     const b = await page.locator('#stage canvas').first().boundingBox(), at = (x, y) => page.mouse.move(b.x + b.width*x, b.y + b.height*y);
     const before = await look(); await at(.2, .2); await page.mouse.down(); await at(.8, .7); await wait('start of the X–Y take', () => perfRun?.on); await at(.4, .9); await page.mouse.up(); await wait('end of the X–Y take', () => !perfRun);
     k = (await kept())[0]; assert(k.length === 2 && await look() === before, 'X–Y recorded ' + k + ', or left the sliders moved');
 
-    await start('Relay bloom'); await page.evaluate(() => autoStackSetup('parallax')); await at(.5, .5); const rest = await look(); await arm();
+    mark('stack'); await start('Relay bloom'); mark('stack setup'); await page.evaluate(() => autoStackSetup('parallax')); await at(.5, .5); const rest = await look(); mark('stack take'); await arm();
     for(let i = 0; i < 6; i++){ await at(.1 + i*.15, .2 + (i%2)*.6); await go((i + 1)/6); } assert(await go(2), 'the take of the stack did not stop');
     const layers = await kept(); assert(layers.filter(x => x.includes('x') && x.includes('y')).length >= 5 && !layers[0].length, 'the stack recorded ' + JSON.stringify(layers));
     assert(await look() === rest, 'the stack was left moved');
-    const here = await pics(true); await at(.9, .9); assert(Math.max(...far(here, await pics(true))) < .01, 'a recorded layer still follows the pointer');
+    mark('stack playback'); const here = await pics(true); await at(.9, .9); assert(Math.max(...far(here, await pics(true))) < .01, 'a recorded layer still follows the pointer');
     assert(Math.max(...far(here, await pics())) < .01, 'an export of the stack would differ from the screen');
     assert(new Set((await pics()).map(String)).size === 3, 'the recorded stack does not move');
+    mark('cancelling');
     // starting over, and stopping early, keep what was there
     const all = JSON.stringify(layers); await arm(); await at(.3, .3); await go(.3); await page.keyboard.press('Escape'); assert(JSON.stringify(await kept()) === all && await look() === rest, 'Esc did not leave things as they were');
     await arm(); await at(.4, .3); await go(.3); await page.evaluate(() => loadScene(0)); await wait('stop when another look loads', () => !perfRun); assert(await page.evaluate(() => /look changed/.test(perfNote) && !LAYERS.some(l => l.perf)), 'loading another look did not stop the take');
@@ -279,6 +283,9 @@ async function soak({page}, seconds){
 // No list thumbnails or shaders made ahead in the background, from before the first frame: in the software renderer each heavy 3D
 // form takes seconds, and the queue of them starves the page of frames. These checks are about input, not drawing.
 const quiet = () => document.addEventListener('DOMContentLoaded', () => { window.thumbStep = () => false; window.prewarmStep = () => {}; });
+// how far a check got and when, for the message if it runs out of time
+const stepLog = new WeakMap(), step = (page, what) => { if(!stepLog.has(page)) stepLog.set(page, []); stepLog.get(page).push([what, Date.now()]); };
+const stepsOf = page => { const l = stepLog.get(page); return l ? ' after ' + l.map(([w, t], i) => `${w} ${(((l[i + 1]?.[1] ?? Date.now()) - t)/1000).toFixed(1)} s`).join(', ') : ''; };
 // a small canvas, for checks that draw layered scenes many times: at full size they took over two minutes on GitHub's machines
 const small = page => page.evaluate(() => { resize = () => {}; canvas.width = canvas.height = 200; });
 async function open(page){ await page.addInitScript(quiet); await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); }
@@ -289,9 +296,9 @@ async function open(page){ await page.addInitScript(quiet); await page.route(/^h
     try{
       const context = await browser.newContext({viewport: {width: 1300, height: 850}, hasTouch: true}), page = await context.newPage(), errors = [];
       page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); await open(page);   // opening a project asks first
-      const note = await Promise.race([fn({page, context, cdp: await context.newCDPSession(page)}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), 150000 + SOAK*1500); })]);
+      const note = await Promise.race([fn({page, context, cdp: await context.newCDPSession(page)}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out' + stepsOf(page))), 150000 + SOAK*1500); })]);
       assert(!errors.length, 'page error: ' + errors[0]); console.log(`ok   ${name}  ${typeof note === 'object' ? '\n' + note.map(m => '     ' + JSON.stringify(m)).join('\n') : note || ''} (${((Date.now() - t)/1000).toFixed(1)} s)`);
-    }catch(e){ failed++; console.log(`FAIL ${name}: ${e.message.split('\n')[0].slice(0, 500)}`); }
+    }catch(e){ failed++; console.log(`FAIL ${name}: ${e.message.split('\n')[0].slice(0, 700)}`); }
     finally{ clearTimeout(timer); await browser.close(); }
   };
   const list = Object.entries(CHECKS).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) list.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
