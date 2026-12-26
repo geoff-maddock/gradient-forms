@@ -1,6 +1,6 @@
 /* transport */
 const playBtn = document.getElementById('play');
-function setPlaying(v){ playing = v; playBtn.textContent = v ? 'Pause' : 'Play'; }
+function setPlaying(v){ playing = v; playBtn.textContent = v ? 'Pause' : 'Play'; if(!v) musicHold(); }
 playBtn.onclick = ()=>setPlaying(!playing);
 scrub.oninput = ()=>{ setPlaying(false); phase = +scrub.value; };
 const aspectSel = document.getElementById('aspect'), resSel = document.getElementById('res');

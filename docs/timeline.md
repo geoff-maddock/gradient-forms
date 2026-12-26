@@ -45,6 +45,18 @@ Two clips in the same lane hand over where they overlap. The one that starts lat
 
 A clip can also fade in and out by itself, where it doesn't overlap another clip in its lane. Point at the clip and drag the round handle at its top left or top right corner, or type the seconds in **Edit timing & keys…**. The lowest lane playing fades from and to black; a lane above it fades from and to the lanes below. **Split** leaves the fades on the outer ends.
 
+## Music and beats
+
+Press **♪ Add music…** in the header, or drop an audio file on the page while the timeline is open. A file already loaded in Motion shows up by itself.
+
+- The waveform runs under the ruler, and the track plays along with the timeline. Moving the playhead moves the track. ■ gives the track back to Motion.
+- The tempo and the first beat are found for you when the track has a steady beat. Faint lines through the lanes mark the beats, and brighter ones the bars. Zoomed out, only bars show.
+- While **Snap** is on, clips, their ends and the playhead snap to beats. Hold `Alt` to place them freely.
+- Click **♪** at the left of the waveform to type the tempo, halve or double it, or choose **Beat one at playhead** if the bars start in the wrong place. **Track starts at** begins the timeline partway into the track.
+- The beats expect one steady tempo. For a track that speeds up or slows down, turn **Snap** off or clear the tempo.
+- To hear the track in an MP4 or WebM, tick **Include sound** in the Export dialog. It starts at the same place. At a playback speed other than 1× the sound keeps its own speed, so the beats no longer match.
+- The track itself isn't saved in the browser or in project files, only its name and beat settings. Load the file again after opening a project.
+
 ## Loop lines
 
 The thin dashed lines inside a clip mark where its look loops round, once per Loop length. They are only a guide and can't be edited. Trimming a clip's end snaps to them, so you can end a clip on a whole loop.

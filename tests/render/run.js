@@ -779,6 +779,32 @@ const CHECKS = {
     RT.size(160, S.aspect); if(RT.spread(RT.frame(.3)) < 4) fail.push('blank afterwards');
     return {fail, shot: RT.shot()};
   },
+  // a track on the timeline: its tempo is found, clips snap to its beats, it plays along, and the export starts it at the same place
+  async music(){
+    const fail = [], tl = TL, zoom = SETTINGS.tlZoom, snap = SETTINGS.tlSnap, wait = async (f, what) => { for(const end = performance.now() + 60000; !f();){ if(performance.now() > end) throw new Error('waited too long for ' + what); await new Promise(r => setTimeout(r, 20)); } };
+    try{
+      RT.vis('truchet'); S.g.loop = 4; RT.size(64, 1); await RT.compile(['truchet']); const look = lookOfNow(), per = 60/125, times = Array.from({length: 40}, (_, i) => .3 + i*per);
+      TL = {v: 2, lanes: [0, 2, 2, 2], in: null, out: null, clips: [sanitizeClip({look, start: 0, end: 4, track: 0, trans: 'cut'})]}; SETTINGS.tlZoom = 60; SETTINGS.tlSnap = 1; tlOpen(true); tlSeek(0);
+      await musicLoad(RT.wav(times.length*per, RT.thumps(times))); if(!AUDIO.file) throw new Error('the track did not load');
+      if(!AUDIO.el.paused) fail.push('loading the track plays it'); await wait(() => musicOf() && !musicOf().busy, 'the tempo');
+      if(Math.abs(TL.music.bpm - 125) > .05 || Math.abs(TL.music.first - .3) > .02) fail.push('found ' + JSON.stringify(TL.music));
+      const wave = tlDock.querySelector('.tlWave'), px = wave.getContext('2d').getImageData(0, 0, wave.width, wave.height).data; if(!px.some(v => v)) fail.push('no waveform');
+      // drag the clip by its middle to just past a beat, then its end, then with Alt held
+      const drag = (el, dx, altKey) => { const cv = tlDock.querySelector('.tlCv'), r = el.getBoundingClientRect(), at = (type, x) => el.dispatchEvent(new PointerEvent(type, {bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: r.top + r.height/2, altKey})), x = r.left + r.width/2; cv.setPointerCapture = () => {}; at('pointerdown', x); at('pointermove', x + dx/2); at('pointermove', x + dx); at('pointerup', x + dx); };
+      const beat = t => Math.abs((t - TL.music.first)/per - Math.round((t - TL.music.first)/per))*per < .011, c = TL.clips[0], blk = () => tlDock.querySelector('.tlBlk');
+      TL.clips[0].end = c.start + 3.9; tlHead = 0; tlRender(); drag(blk(), 60*(.3 + per) + 4); if(!beat(c.start) && !beat(c.end) || c.start < .5) fail.push('a moved clip is off the beat: ' + c.start);
+      drag(blk().querySelector('.tlH.r'), 60*per*2 + 3); if(!beat(c.end)) fail.push('a trimmed end is off the beat: ' + c.end);
+      const was = c.start; drag(blk(), 13, true); if(Math.abs(c.start - was - 13/60) > .011) fail.push('Alt does not place it freely');
+      // playing: the track runs with the playhead, and stops with it
+      c.start = 0; c.end = 60; TL.music.at = 1; tlSeek(2); RT.release(); tlStart(); const el = AUDIO.el; await wait(() => !el.paused && tlHead > 2.5 || musicOff, 'the track to play');
+      if(musicOff) fail.push('the browser would not play the track'); else { let off = 9; for(let i = 0; i < 40 && off > .12; i++){ await new Promise(r => setTimeout(r, 50)); off = Math.abs(el.currentTime - tlHead - 1); } if(off > .12) fail.push('the track is ' + off.toFixed(2) + ' s from the playhead'); }
+      setPlaying(false); if(!el.paused) fail.push('it plays on when paused'); RT.hold();
+      const keep = EXP.bake; EXP.bake = true; openExport(); if(expEl.querySelector('#eAt').value !== '0:01.00') fail.push('the export dialog starts the track at ' + expEl.querySelector('#eAt').value);
+      const plan = exportPlan(); exportJob = {cancel: false}; try{ await prepareAudio(plan, 'gif'); } finally { exportJob = null; closeExport(); EXP.bake = keep; EXP.timeline = false; } if(plan.audioAt !== 1) fail.push('an export starts the track at ' + plan.audioAt);
+      const saved = JSON.parse(JSON.stringify(projectData())).timeline.music; if(saved?.bpm !== TL.music.bpm || saved.at !== 1 || saved.name !== 'test.wav') fail.push('a project file has ' + JSON.stringify(saved));
+      return {fail, note: `${TL.music.bpm} BPM`};
+    } finally { RT.hold(); tlStop(); audioStop(); TL = tl; tlSel = null; SETTINGS.tlZoom = zoom; SETTINGS.tlSnap = snap; saveTl(); tlOpen(false); }
+  },
   // saved gradients travel in library and project files, and files from before they did still open
   async files(){
     const fail = [], keep = USER_PALS, ask = window.confirm; window.confirm = () => true;
@@ -972,6 +998,7 @@ async function plan(page){
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
   add('baked', ['audio']);
   if(all.webm) add('sound', ['webm look', 'webm sequence', 'webm timeline', 'mp4 look']);
+  add('music', ['beats']);
   add('files', ['gradients']);
   add('fonts', ['embedded', 'missing', 'late']);
   add('benchmark', ['run', 'stop']);

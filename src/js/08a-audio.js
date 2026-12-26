@@ -114,7 +114,7 @@ function audioWave(kind){
 }
 // Stop invalidates in-flight permission, context resume and playback requests.
 let audioRequest = 0;
-async function audioConnect(kind, id){
+async function audioConnect(kind, id, held){
   const ctx = AUDIO.ctx || (AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)());
   await ctx.resume();
   if(id !== audioRequest) return false;
@@ -123,7 +123,8 @@ async function audioConnect(kind, id){
   src.connect(an);
   if(kind === 'file'){
     src.connect(ctx.destination);
-    await AUDIO.el.play();
+    if(!held) await AUDIO.el.play();
+    else if(!(AUDIO.el.duration > 0)) await new Promise((r, no) => { AUDIO.el.onloadedmetadata = r; AUDIO.el.onerror = () => no(new Error('the browser can’t read it')); });
     if(id !== audioRequest) return false;
   }
   Object.assign(AUDIO, {analyser:an, kind, pending:'', data:new Uint8Array(an.frequencyBinCount)});
@@ -140,7 +141,8 @@ function audioStop(){
   for(const k of AUDIO_KEYS){ AUDIO[k]=0; AUDIO.peaks[k]=.05; }
   for(const buffer of [AUDIO.spec,AUDIO.slow,AUDIO.peak,AUDIO.hold]) buffer.fill(0);
 }
-async function audioStart(file){
+// held: load the file without playing it, for the timeline to start
+async function audioStart(file, held){
   audioStop();
   const id = audioRequest, kind = file ? 'file' : 'mic';
   AUDIO.pending = kind;
@@ -159,7 +161,7 @@ async function audioStart(file){
         if(id === audioRequest){ audioStop(); buildPanel(); }
       });
     }
-    return await audioConnect(kind,id);
+    return await audioConnect(kind,id,held);
   }catch(e){
     if(id !== audioRequest) return false;
     audioStop();
