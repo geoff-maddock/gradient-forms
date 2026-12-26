@@ -130,6 +130,15 @@ studioEl('saveProject').onclick = async ()=>{
   studioEl('projectStatus').textContent = res==='saved' ? 'Project downloaded' : 'Project not saved';
 };
 studioEl('openProject').onclick = ()=>studioEl('projectFile').click();
+studioEl('autosave').checked=!!SETTINGS.autoProject;
+studioEl('autosave').onchange=e=>{ SETTINGS.autoProject=e.target.checked; saveSettings(); scheduleProject(); };
+studioEl('recoverProject').onclick=()=>{
+  try{
+    const backup=localStorage.getItem(RECOVERY_KEY);
+    studioEl('projectStatus').textContent=backup ? openProject(JSON.parse(backup)) : 'No local backup yet.';
+  }catch(e){ storageWarning(); }
+};
+studioEl('benchBtn').onclick=()=>openBenchmark();
 studioEl('projectFile').onchange = async e=>{
   const f=e.target.files[0]; e.target.value='';
   if(!f) return;
@@ -137,17 +146,6 @@ studioEl('projectFile').onchange = async e=>{
   catch(err){ studioEl('projectStatus').textContent='Could not open file.'; }
 };
 
-function workspace(mode){
-  document.body.dataset.workspace=mode;
-  studioEl('workspace').value=mode;
-  if(mode==='perform') setTab('live');
-  if(mode==='compose') setTab('layers');
-  if(mode==='explore') setTab('look');
-  studioEl('browse').setAttribute('aria-expanded',String(mode==='explore'));
-  document.body.classList.toggle('hideBrowser',mode!=='explore');
-  resize();
-}
-studioEl('workspace').onchange=e=>workspace(e.target.value);
 studioEl('browse').onclick=()=>{
   const closed=document.body.classList.toggle('hideBrowser');
   studioEl('browse').setAttribute('aria-expanded',String(!closed)); resize();
@@ -157,16 +155,6 @@ studioEl('guideToggle').onclick=e=>{
   studioEl('guides').hidden=!on;
   e.currentTarget.setAttribute('aria-pressed',String(on));
 };
-studioEl('pinFrame').onclick=()=>{
-  const ref=studioEl('reference');
-  ref.width=canvas.width; ref.height=canvas.height;
-  ref.getContext('2d').drawImage(canvas,0,0);
-  studioEl('compareFrame').disabled=false;
-};
-const compareFrame=studioEl('compareFrame');
-compareFrame.onpointerdown=e=>{ compareFrame.setPointerCapture(e.pointerId); studioEl('reference').hidden=false; };
-compareFrame.onkeydown=e=>{ if(e.key===' ' || e.key==='Enter') studioEl('reference').hidden=false; };
-compareFrame.onlostpointercapture=compareFrame.onkeyup=compareFrame.onblur=()=>studioEl('reference').hidden=true;
 // Display rounded seconds, but keep beat-derived timing exact until explicitly edited.
 const loopField=studioEl('loopSeconds'), halfLoop=studioEl('loopHalf'), doubleLoop=studioEl('loopDouble');
 const [, ,loopMin,loopMax]=LOOP_DEF;
@@ -408,37 +396,20 @@ studioEl('studioTools').onclick=()=>{
   if(old){ old.remove(); return; }
   const drawer=document.createElement('section');
   drawer.id='studioDrawer';
-  drawer.innerHTML=`<button class="closeTools" aria-label="Close studio tools">×</button>
+  drawer.innerHTML=`<button class="closeTools" aria-label="Close finish and proofs">×</button>
     <h2>Output finish</h2><p>Applied below flyer type. Saved in the project.</p>
     <div class="gradeRows"></div><button class="clearGrade">Reset finish</button>
     <h2>Preview</h2>
     <label>Reduce flashes<input class="reduceFlash" type="checkbox" ${SETTINGS.reduceFlash?'checked':''}></label>
     <p>Mutes Strobe intensity and brightness modulation in preview only. Other scenes may still flash.</p>
-    <h2>Project recovery</h2>
-    <label>Autosave<input class="autosave" type="checkbox" ${SETTINGS.autoProject?'checked':''}></label>
-    <p>Keep one local backup including images. A new save replaces the previous project.</p>
-    <button class="recover">Recover backup</button>
-    <h2>Variations</h2><p>Four takes on the current layer using the same locks.</p>
-    <label>Seed <input type="number" step="1" value="412" class="seed"></label>
-    <div class="btns takes"></div>
-    <h2>Benchmark</h2><p>Find out which visualizers and scenes are heavy on this computer.</p>
-    <button class="bench">Open benchmark</button>
     <h2>Frame proofs</h2><button class="proof" id="previewProofs">Preview four formats</button>
     <button id="saveProofs" disabled>Save sheet PNG</button>
     <div class="hint" role="status" id="proofStatus"></div>
     <p>Click a proof to apply its format. Rendering proofs restarts trails.</p><div class="proofs"></div>`;
   document.body.appendChild(drawer);
   const q=s=>drawer.querySelector(s);
-  q('.bench').onclick=()=>{ drawer.remove(); openBenchmark(); };
   q('.closeTools').onclick=()=>drawer.remove();
   q('.reduceFlash').onchange=e=>{ SETTINGS.reduceFlash=e.target.checked; saveSettings(); requestDraw(); };
-  q('.autosave').onchange=e=>{ SETTINGS.autoProject=e.target.checked; saveSettings(); scheduleProject(); };
-  q('.recover').onclick=()=>{
-    try{
-      const backup=localStorage.getItem(RECOVERY_KEY);
-      studioEl('projectStatus').textContent=backup ? openProject(JSON.parse(backup)) : 'No local backup yet.';
-    }catch(e){ storageWarning(); }
-  };
   for(const [key,name] of [['black','Black point'],['shoulder','Highlights'],['dither','Dither']]){
     const label=document.createElement('label');
     label.innerHTML=name+' <input type="range" min="0" max="1" step=".01" value="'+GRADE[key]+'">';
@@ -447,21 +418,6 @@ studioEl('studioTools').onclick=()=>{
     q('.gradeRows').appendChild(label);
   }
   q('.clearGrade').onclick=()=>q('.gradeRows').querySelectorAll('input').forEach(i=>{i.value=0;i.oninput();});
-  let source=null, layer=null;
-  for(let i=0;i<4;i++){
-    const button=document.createElement('button');
-    button.textContent='ABCD'[i];
-    button.onclick=()=>{
-      if(recording || LAYERS[ACTIVE].lock) return;
-      flushPendingSave(); cancelMorph();
-      if(layer!==LAYERS[ACTIVE]){ layer=LAYERS[ACTIVE]; source=clone(S); }
-      const st=clone(source);
-      st.aspect=S.aspect; st.res=S.res;
-      randomiseState(st,layer,variationRng(+q('.seed').value+i));
-      clipValues.delete(S); S=layer.st=st; finishMotionFade(); buildPanel(); saveHash(); requestDraw();
-    };
-    q('.takes').appendChild(button);
-  }
   const preview=q('#previewProofs'), save=q('#saveProofs'), status=q('#proofStatus');
   let proofs;
   preview.onclick=()=>{
@@ -512,5 +468,5 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('click',e=>{
   if(e.target.closest('.clearGrade')) scheduleProject();
-  if(window.innerWidth<=980 && e.target.closest('#presets li[role=button]') && !document.body.classList.contains('hideBrowser')) studioEl('browse').click();
+  if(window.innerWidth<=980 && e.target.closest('#presets li[role=button], #scGroups .bank button') && !document.body.classList.contains('hideBrowser')) studioEl('browse').click();
 });

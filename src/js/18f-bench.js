@@ -1,5 +1,5 @@
 /* ============================================================================
-   Benchmark (#300), in Studio tools: draws each visualizer's first preset and each
+   Benchmark (#300), in the View menu: draws each visualizer's first preset and each
    starter scene at one size and times the frames. The graphics card's own timer is
    used where the browser offers it; otherwise each frame is timed until a pixel can be
    read back, which is less exact. Shader compiling is timed apart from drawing. The

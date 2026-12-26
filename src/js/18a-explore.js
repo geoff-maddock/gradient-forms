@@ -666,7 +666,7 @@ function exSyncTiles(rects){
       const b = e.target.closest('button'); if(!b || b.type === 'submit' && b.closest('form')) return;
       const a = b.dataset.a;
       if(a === 'go'){ if(exExplore(i)) exRefresh(); }
-      else if(a === 'open'){ setOverview(false); CUR_SCENE = -1; const L = layersFromLook(c); if(L.length){ setLayers(L, Math.min(L.length - 1, c.active|0)); if(g.recipe) workspace('compose'); } }
+      else if(a === 'open'){ setOverview(false); CUR_SCENE = -1; const L = layersFromLook(c); if(L.length){ setLayers(L, Math.min(L.length - 1, c.active|0)); if(g.recipe) setTab('layers'); } }
       else if(a === 'save'){ exSaving = i; exLayoutKey = ''; exSyncTiles(rects); const inp = exTilesEl.querySelector('.exSave input'); if(inp){ inp.focus(); inp.select(); } }
       else if(a === 'cancel'){ exSaving = -1; exLayoutKey = ''; exSyncTiles(rects); }
       else if(a === 'seq'){ const ok = exToSeq(c); exMsg(`Added to the sequence (${SEQ.steps.length} step${SEQ.steps.length === 1 ? '' : 's'})${ok ? '.' : ', for this session only: this browser is blocking storage.'}`); }

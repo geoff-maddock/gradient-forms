@@ -775,7 +775,7 @@ section('shortcuts');
   ok(/Space/.test(text) && /Ctrl\/⌘ Z/.test(text) && /ArrowRight/.test(handler), 'Space, undo and the arrow keys are documented');
   ok(/else if\(e\.key === ',' \|\| e\.key === '\.'\) stepScene\(e\.key === '\.' \? 1 : -1\);/.test(handler) && /Previous \/ next scene/.test(text), ', and . step through the scenes, and the list says so');
   ok(c.SC.every(([g, items]) => typeof g === 'string' && items.length && items.every(([k, d]) => k && d)), 'every group has entries with keys and descriptions');
-  ok(/id="helpBtn"/.test(html) && !/<kbd>space<\/kbd> play\/pause/.test(html), 'the sidebar has a shortcuts button instead of the dense list');
+  ok(/id="studioHelp"/.test(html) && !/id="(helpBtn|quickKeys)"/.test(html) && !/<kbd>space<\/kbd> play\/pause/.test(html), 'one Help button opens the guides and the shortcuts');
 }
 
 /* 23. audio-reactive motion (synthetic spectra) */
@@ -1033,7 +1033,7 @@ section('saved sequences (#228)');
   ok(/confirmDelete\(del, /.test(bs) && /saveOnEnter\(nameIn, save\)/.test(bs) && /o\.kind !== 'sequence'/.test(bs), 'delete asks first, Enter saves, and only sequence files load');
   ok(/open, changed/.test(bs) && /value="\$\{esc\(SEQ\.name\)\}"/.test(bs) && /\$\{esc\(e\.name\)\}/.test(bs), 'the open sequence is marked (and whether it has changed), and names are escaped');
   ok(/SEQ\.steps = \[\]; SEQ\.name = ''/.test(bs) && /SEQ\.steps = stageToSteps\(STAGE\.slots\); SEQ\.name = ''/.test(script), 'Clear and Stage → Send to sequence start an unnamed sequence');
-  ok(/sequences:SEQ_LIB, gradients:USER_PALS\}/.test(fnSource('buildLibrarySection')), 'the library file carries the saved sequences and gradients');
+  ok(/sequences:SEQ_LIB, gradients:USER_PALS\}/.test(script), 'the library file carries the saved sequences and gradients');
 }
 
 /* 18. short share links (async, so run after the synchronous checks) */
@@ -1266,7 +1266,7 @@ section('panel header');
   const pop = hd.slice(hd.indexOf('id="rndPop"'));
   ok(/rp\.appendChild\(keepRow\)/.test(hd) && /id="rndPal"/.test(hd) && /sliderRow\(\['variation'/.test(hd), 'the Keeps toggles, Variation and Random palette live in the Randomise pop-up');
   const menu = hd.slice(hd.indexOf('id="moreMenu"'), hd.indexOf('</div>`', hd.indexOf('id="moreMenu"')));
-  ok(['reset', 'share', 'json', 'collapse'].every(id => menu.includes(`role="menuitem" id="${id}"`)), 'Reset, Copy link, Copy JSON and Collapse all are in the ⋯ menu');
+  ok(['reset', 'share', 'shortShare', 'collapse'].every(id => menu.includes(`role="menuitem" id="${id}"`)), 'Reset, both copy links and Collapse all are in the ⋯ menu');
   const bar = hd.slice(hd.indexOf('class="sec headBar"'), hd.indexOf('id="rndPop"'));
   ok((bar.match(/<button/g) || []).length === 5, 'the header bar is down to five buttons (was eight plus a row of toggles)');
   ok(/syncHeadPop\(\)/.test(hd) && /let headPop = null/.test(script), 'an open pop-up stays open when a Keeps toggle rebuilds the panel');
@@ -6728,9 +6728,9 @@ section('stage');
   // wiring
   ok(/if\(phase < prev\)\{ seqOnLoop\(\); stageOnLoop\(\); \}/.test(fnSource('tick')), 'a slot waiting for the loop goes when it wraps');
   {
-    const ui = script.slice(script.indexOf('function buildPanel(){'), script.indexOf('function buildLibrarySection'));
+    const ui = script.slice(script.indexOf('function buildPanel(){'), script.indexOf('/* library file: your presets'));
     const edits = ui.split('\n').filter(l => /=>\{.*S\.(pal|bg)(\.\w+)?(\[\w+\])*(=|\.(push|pop|reverse)\()/.test(l));
-    ok(edits.length >= 9 && edits.every(l => /cancelMorph\(\)/.test(l)), 'editing the palette or background stops a running morph, which would undo the edit');
+    ok(edits.length >= 6 && edits.every(l => /cancelMorph\(\)|own\(\);|redo\(/.test(l)) && /const own = \(\)=>\{ cancelMorph\(\);/.test(ui) && /const redo = change => \(\)=>\{ own\(\);/.test(ui), 'editing the palette or background stops a running morph, which would undo the edit');
   }
   ok(/stageThumbStep\(\)/.test(fnSource('thumbStep')) && /renderThumb\(st\)/.test(fnSource('stageThumbStep')), 'slots without a still (from a file or the sequence) get one drawn while idle');
   ok(/thumbData\(canvas, 0, 0, canvas\.width, canvas\.height\)/.test(fnSource('stageStill')), 'Add and Update keep a still of the picture on screen');

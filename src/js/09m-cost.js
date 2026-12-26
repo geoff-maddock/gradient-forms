@@ -1,6 +1,6 @@
 /* ============================================================================
    How much each visualizer and starter scene costs to draw (#300), measured by the
-   benchmark in Studio tools (18f-bench.js). The lists mark the medium and heavy ones.
+   speed test in the View menu (18f-bench.js). The lists mark the medium and heavy ones.
    The marks come from the run saved in this browser, or else from the one committed as
    src/benchmark.json, which build.js puts in place of the string below.
    ========================================================================== */
