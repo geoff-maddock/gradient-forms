@@ -113,6 +113,11 @@ const HOW_TO=[
     'Choose Shuffle for another combination. The lock beside a row keeps that slider.',
     'With several layers, choose Parallax, Fan, Scatter, Follow or All strongest, then move over the image. Fine-tune the routes under Layers → Layer modulation. Stop following the pointer takes them off. Exports leave out pointer movement.'
   ],'Mouse over the image'],
+  ['Play from the keyboard','keys hold push slider pulse beat live perform spring auto setup',[
+    'Press the ` key, or open Look → Play from the keyboard and turn it on. The strongest sliders are put on the keys and shown over the image.',
+    'Hold Q to O to push a slider up, or A to L to push it down. Let go and it springs back. Tap Z to M to pulse a layer. Several keys work together.',
+    'Change what a key plays in its menu, or choose Shuffle. Pulses can wait for the beat. Press ` or Esc to stop. Exports leave out what you play.'
+  ],'Play from the keyboard'],
   ['Animate with the mouse','drag touch interaction x y pointer',[
     'Select the layer you want to move, then open Look → Mouse over the image.',
     'Use Drag to move or turn the visualizer. In X–Y mode, assign a different parameter to each axis and move across the canvas.',

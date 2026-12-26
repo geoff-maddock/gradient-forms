@@ -69,14 +69,14 @@ function routeValue(r,ph,now){
   return r.from+(r.to-r.from)*Math.max(0,Math.min(1,v));
 }
 function routedLayer(layer,ph,now){
-  if(!layer.routes) return layer;
+  if(!layer.routes) return keyPulsed(layer);   // 12e2-key-play.js
   const out={...layer};
   for(const [key,r] of Object.entries(layer.routes)){
     if(!Object.hasOwn(ROUTE_TARGETS,key)) continue;
     const value=routeValue(r,ph,now);
     if(value!==undefined) out[key]=value;
   }
-  return out;
+  return keyPulsed(out);
 }
 // the form's own sliders as routed now: {slider: value}, or null when none is
 function routedParams(layer,ph,now){

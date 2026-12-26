@@ -51,6 +51,38 @@ const CHECKS = {
     await page.evaluate(() => { document.getElementById('autoClear')?.click(); });
     assert(await page.evaluate(() => !LAYERS.some(hasPointerRoutes)), 'Stop following the pointer left routes');
   },
+  // keyboard play: hold, let go, pulse, chords, Shift, Esc, and the look as it was afterwards
+  async keyPlay({page}){
+    const settle = () => page.waitForFunction(() => !autoBusy && keyMap.some(Boolean), null, {timeout: 60000});
+    const looks = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => [layerProps(l), l.st])));
+    // the picture for the keys as they are now, once the pushes have had time to act
+    const pic = ms => page.evaluate(ms => { const t = performance.now(); keyStepAt = t - ms; keyStep(t); draw(.3, 1); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, ms);
+    const far = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0)/a.length;
+    for(const name of ['one', 'stack']){
+      await page.evaluate(async name => { if(name === 'one') setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); else loadScene(sceneList().findIndex(s => s.name === 'Relay bloom')); setPlaying(false); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
+      const n = await steps(page), was = await looks(), calm = await pic(250);
+      await page.keyboard.press('Backquote'); await settle();
+      const info = await page.evaluate(() => ({on: keyPlayOn, n: keyMap.filter(Boolean).length, layers: new Set(keyMap.filter(Boolean).map(m => m.layer)).size, scenes: keyMap.filter(Boolean).map(m => m.layer), caps: !keyCapsEl.hidden, note: autoNote}));
+      assert(info.on && info.n >= 5 && info.caps && !info.note, name + ': ' + JSON.stringify(info));
+      if(name === 'stack') assert(info.layers === 5 && !info.scenes.includes(0), 'the keys are not spread over the front layers: ' + info.scenes);
+      for(const keys of [['q'], ['a'], ['w', 's'], ['e', 'r'], ['z']]){
+        for(const k of keys) await page.keyboard.down(k);
+        const held = await pic(keys[0] === 'z' ? 5 : 250), moved = far(calm, held); for(const k of keys) await page.keyboard.up(k);
+        if(keys[1] === 's') assert(moved < .5, `${name}: W and S together do not cancel (${moved})`);
+        else if(keys[0] === 'q' || keys[0] === 'a'){ if(name === 'stack' || keys[0] === 'q') info[keys[0]] = moved; }
+        else assert(moved > .3, `${name}: ${keys} changed the picture by only ${moved}`);
+        for(let i = 0; i < 12; i++) await pic(250);
+        assert(far(calm, await pic(250)) < .05, `${name}: the look did not come back after ${keys}`);
+      }
+      assert(Math.max(info.q || 0, info.a || 0) > .3, `${name}: neither Q nor A does anything`);
+      await page.keyboard.down('q'); await page.evaluate(() => window.dispatchEvent(new Event('blur'))); assert(await page.evaluate(() => !keyHeld.size), 'a key stays down when the window loses focus'); await page.keyboard.up('q');
+      assert(await page.evaluate(() => { keyHeld.add('KeyQ'); for(let i = 0; i < 4; i++){ keyStepAt = performance.now() - 250; keyStep(performance.now()); } const live = !!keyOf(LAYERS[keyMap[0].layer].st); recording = {}; const off = !keyOf(LAYERS[keyMap[0].layer].st); recording = null; keyHeld.clear(); return live && off; }), 'an export would take the held keys');
+      const mode = await page.evaluate(() => SETTINGS.mouseMode); await page.keyboard.press('d'); assert(await page.evaluate(() => SETTINGS.mouseMode) === mode, 'D still changed the mouse mode');
+      await page.keyboard.press('Shift+D'); assert(await page.evaluate(() => SETTINGS.mouseMode) !== mode, 'Shift+D did not pass through');
+      await page.keyboard.press('Escape'); assert(await page.evaluate(() => !keyPlayOn && keyCapsEl.hidden), 'Esc did not stop it');
+      assert(await looks() === was && await steps(page) === n, name + ': playing changed the look or the undo history');
+    }
+  },
   async images({page}){
     const png = Buffer.from((await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutout', preset: 0, blend: 0, key: 0})], 0); const c = document.createElement('canvas'); c.width = 1200; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f40'; x.fillRect(300, 0, 600, 600); return c.toDataURL(); })).split(',')[1], 'base64');
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => document.getElementById('iPick').click())]);
