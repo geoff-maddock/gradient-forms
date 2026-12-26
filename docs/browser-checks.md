@@ -4,7 +4,7 @@ What has been tried, and what still needs a person with a device ([#310](https:/
 
 ## Tried automatically
 
-`npm run test:render` and `npm run test:input` repeat these in headless Chromium on Linux, with software WebGL2. `.github/workflows/browsers.yml` runs the same tests on GitHub's machines in Firefox, WebKit (the engine Safari is built on) and Chrome on a Mac, and in Chrome on Windows, where shaders compile through Direct3D. Add `-- --browser=firefox`, `webkit` or `chrome` to run them in another browser here. They stand in for real devices, so a tick here doesn't close the matching line below.
+`npm run test:render` and `npm run test:input` repeat these in headless Chromium on Linux, with software WebGL2. `.github/workflows/browsers.yml` runs the same tests on GitHub's machines in Firefox, WebKit (the engine Safari is built on) and Chrome on a Mac, and in Chrome on Windows, where shaders compile through Direct3D. Firefox's drawing tests are slow there, so they run nightly and not on pull requests. Add `-- --browser=firefox`, `webkit` or `chrome` to run them in another browser here. They stand in for real devices, so a tick here doesn't close the matching line below.
 
 | What | How it was tried |
 | --- | --- |
@@ -45,4 +45,4 @@ Write the browser, version and device beside each line.
 
 ## Supported browsers
 
-Only Chromium has been checked so far. The app needs WebGL2. MP4 and frame-by-frame WebM export also need WebCodecs. Other browsers are listed in the README once they have passed the list above.
+No person has checked a browser other than Chromium yet; the tests above run in the others. The app needs WebGL2. MP4 and frame-by-frame WebM export also need WebCodecs. Other browsers are listed in the README once they have passed the list above.
