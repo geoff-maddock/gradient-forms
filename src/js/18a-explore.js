@@ -106,7 +106,8 @@ const EX_STEERERS = {
   electricCube: 1.8, minimalLattice: 1.8, retroGrid: 2, ferrofluid: 1.5, molten: 1.5, metaballs: 1, eclipse: 1, sigil: 1, kineticStamps: 1, boneOracle: 1.2, shape: 1.8,
 };
 // the fine ruled lines that engrave a form: their thickness and place follow its light, the clearest link of all
-const exRule = rnd => ({mode: 0, angle: exQ(1.571 + exPick([0, 0, .35, -.35], rnd)), spacing: exQ(.02 + rnd()*.014), duty: .12, scroll: 1, spin: 0, pulse: 0});
+const exRule = rnd => ({mode: 0, angle: exQ(1.571 + exPick([0, 0, .35, -.35], rnd)), spacing: exQ(.02 + rnd()*.014), duty: .12, scroll: 1, spin: 0, pulse: 0, inkPos: 0, paperPos: .5, colStep: 0});
+const EX_INKS = [['#0b0b0d', '#f4f1e8'], ['#f4f1e8', '#0b0b0d'], ['#0c1c52', '#f3ead6'], ['#ffb52e', '#130a2e'], ['#b3121d', '#f6ecdc'], ['#54f0d0', '#06131c']];   // ink and paper, far enough apart to read
 const exPatterns = () => Object.keys(EX_PATTERNS).filter(id => exOk(id) && steerTargets(id).length);
 const exSteerers = () => Object.keys(EX_STEERERS).filter(exOk);
 const exSteerId = L => { let id = 1; while(L.some(l => l.matteId === id)) id++; return id; };
@@ -170,7 +171,7 @@ function exRandomCombo(rnd = Math.random, base){
     const ruled = rnd() < .2 && exOk('lines'), f = exFresh(ruled ? ['lines'] : exPatterns(), used, rnd);
     if(f){
       const l = layers.length ? exOverLayer(f[0], f[1], rnd) : exLayer(f[0], f[1], BOTTOM);
-      if(ruled) Object.assign(l.st.p, exRule(rnd));
+      if(ruled){ Object.assign(l.st.p, exRule(rnd)); l.st.pal = {mode: 1, stops: exPick(EX_INKS, rnd).slice(), space: 0}; l.st.g.palCycles = 0; }
       add(l); exLink(layers, layers.length - 1, used, rnd);
       if(layers.length > 3 || rnd() < .75) return exTopped(layers, used, rnd, .6);
     }
