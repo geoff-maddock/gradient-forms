@@ -301,6 +301,7 @@ walkEl('Example').onclick=()=>{
   if(!find()){
     const field=document.getElementById('scFilter');
     field.value=''; field.oninput();
+    if(!find()){ field.value=lesson.scene; field.oninput(); }   // its set may be off: a search looks through every scene
   }
   const button=find();
   if(!button) return;
