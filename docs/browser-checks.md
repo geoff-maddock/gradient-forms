@@ -4,7 +4,7 @@ What has been tried, and what still needs a person with a device ([#310](https:/
 
 ## Tried automatically
 
-`npm run test:render` and `npm run test:input` repeat these in headless Chromium on Linux, with software WebGL2. `.github/workflows/browsers.yml` runs the same tests on GitHub's machines in Firefox, WebKit (the engine Safari is built on) and Chrome on a Mac, and in Chrome on Windows, where shaders compile through Direct3D. Firefox's drawing tests are slow there, so they run nightly and not on pull requests. Add `-- --browser=firefox`, `webkit` or `chrome` to run them in another browser here. They stand in for real devices, so a tick here doesn't close the matching line below.
+`npm run test:render` and `npm run test:input` repeat these in headless Chromium on Linux, with software WebGL2. `.github/workflows/browsers.yml` runs the same tests on GitHub's machines in Firefox, WebKit (the engine Safari is built on) and Chrome on a Mac, and in Chrome on Windows, where shaders compile through Direct3D. Firefox's drawing tests take over an hour there, so they run only when started by hand. Add `-- --browser=firefox`, `webkit` or `chrome` to run them in another browser here. They stand in for real devices, so a tick here doesn't close the matching line below.
 
 | What | How it was tried |
 | --- | --- |
