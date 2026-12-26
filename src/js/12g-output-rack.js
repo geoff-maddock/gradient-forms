@@ -144,7 +144,7 @@ function rackShow(){
   const n = RACK.slots.length, focus = sec.contains(document.activeElement) ? document.activeElement.id : '';
   for(let i = sliderReg.length - 1; i >= 0; i--) if([sliderReg[i].r, sliderReg[i].cb, sliderReg[i].row].some(el => el && sec.contains(el))) sliderReg.splice(i, 1);
   sec.innerHTML = `
-    <div class="btns"><select id="fxAdd" aria-label="Add an output effect" ${n >= RACK_MAX ? 'disabled' : ''}><option value="">${n >= RACK_MAX ? RACK_MAX + ' effects at most' : '+ Add effect…'}</option>${rackEffects().map(id => `<option value="${id}">${esc(SCENES[id].name)}</option>`).join('')}</select>${n ? `<button id="fxBypass" class="${RACK.bypass ? 'on' : ''}" aria-pressed="${RACK.bypass}" title="The clean picture, keeping every switch as it is (Alt+0)">Bypass all</button>` : ''}</div>
+    <div class="btns"><select id="fxAdd" aria-label="Add an output effect" ${n >= RACK_MAX ? 'disabled' : ''}><option value="">${n >= RACK_MAX ? RACK_MAX + ' effects at most' : '+ Add effect…'}</option>${rackEffects().filter(offered).map(id => `<option value="${id}">${esc(SCENES[id].name)}</option>`).join('')}${rackEffects().every(offered) ? '' : '<option value="sets">More effects: choose sets…</option>'}</select>${n ? `<button id="fxBypass" class="${RACK.bypass ? 'on' : ''}" aria-pressed="${RACK.bypass}" title="The clean picture, keeping every switch as it is (Alt+0)">Bypass all</button>` : ''}</div>
     <div class="hint">${n ? RACK.bypass ? '<b>Bypassed:</b> the picture is clean until you press Bypass all again.' : 'Applied from top to bottom to whatever is playing. They stay when the look changes.' : 'Effects over whatever is playing, one look or many layers. They stay when the look changes, and each has its own switch.'}</div>
     <div class="fxList${RACK.bypass ? ' off' : ''}">${RACK.slots.map((s, i) => `<div class="fxSlot${s.on ? ' on' : ''}" data-i="${i}">
       <div class="fxTop"><button id="fxOn${i + 1}" class="${s.on ? 'on' : ''}" aria-pressed="${s.on}" aria-label="${esc(rackName(s))}: ${s.on ? 'on' : 'off'}" title="Alt+${i + 1}">${s.on ? 'On' : 'Off'}</button>
@@ -157,7 +157,7 @@ function rackShow(){
     <div class="hint" id="fxSlow" hidden>The picture is playing slowly. Switch an effect off, or set Resolution to Auto.</div>
     <div class="hint">Right-click a switch, Hold or a slider to learn a MIDI control. Exports include these effects unless you untick them there.</div>` : ''}`;
   const q = s => sec.querySelector(s);
-  q('#fxAdd').onchange = e => { if(e.target.value){ RACK.slots.push(rackSlot(rackState(e.target.value))); rackChanged(); } };
+  q('#fxAdd').onchange = e => { if(e.target.value === 'sets'){ e.target.value = ''; openSets(); } else if(e.target.value){ RACK.slots.push(rackSlot(rackState(e.target.value))); rackChanged(); } };
   sec.querySelectorAll('.fxSlot').forEach((row, i)=>{
     const s = RACK.slots[i], a = k => row.querySelector(`[data-a=${k}]`), hold = a('hold');
     q('#fxOn' + (i + 1)).onclick = () => rackToggle(i);

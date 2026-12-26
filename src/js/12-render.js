@@ -372,11 +372,10 @@ const prewarmQueue = [];
 let prewarmFor = null, prewarmAt = 0, prewarmSeeded = false;
 function prewarmStep(now){
   if(!pscExt || recording || !S) return;
-  if(!prewarmSeeded){ prewarmSeeded = true; for(const d of SCENE_DEFS) for(const l of d.layers) prewarmQueue.push(l.vis); }
+  if(!prewarmSeeded){ prewarmSeeded = true; for(const d of SCENE_DEFS.filter(sceneOffered)) for(const l of d.layers) prewarmQueue.push(l.vis); }
   if(S.scene !== prewarmFor){
     prewarmFor = S.scene;
-    const L = PICK_ORDER(), i = L.indexOf(S.scene), n = L.length;
-    if(i >= 0) prewarmQueue.unshift(L[(i + 1) % n], L[(i + n - 1) % n]);
+    prewarmQueue.unshift(stepForm(S.scene, 1), stepForm(S.scene, -1));
   }
   if(now - prewarmAt < 250 || Object.keys(progPending).length) return;
   while(prewarmQueue.length){

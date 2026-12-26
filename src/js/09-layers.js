@@ -803,8 +803,13 @@ function sceneStep(tiles, cur, d){
   const k = tiles.findIndex(t => t.i === cur);
   return tiles[k < 0 ? (d > 0 ? 0 : tiles.length - 1) : (k + d + tiles.length) % tiles.length].i;
 }
+// the groups the scene lists show: starters whose sets are off stay out until a filter looks for them (06c-sets.js)
+function sceneGroupsShown(){
+  const all = groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav);
+  return SC_FILTER.trim() ? all : offeredScenes(all, SCENE_DEFS, CUR_SCENE);
+}
 // the live list: your scenes and groups, your favourites, and the filter typed in the Layers tab or Overview
-const sceneTileList = () => sceneTiles(sceneList(), groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav), SC_FILTER);
+const sceneTileList = () => sceneTiles(sceneList(), sceneGroupsShown(), SC_FILTER);
 function stepScene(d){ const i = sceneStep(sceneTileList(), CUR_SCENE, d); if(i >= 0) loadScene(i); }
 // move your scene k into group g, just before your scene `before` (or to the end of g); returns its new index
 function moveUserScene(user, k, g, before){
@@ -1610,16 +1615,17 @@ function layerCostText(){
 }
 // the Add-a-layer search: every visualizer and effect the query matches (the sidebar search's rules: by
 // visualizer or preset name), in list order (forms, then text, then effects), each with the preset to start
-// on: the first preset the query named, else the visualizer's first
+// on: the first preset the query named, else the visualizer's first. With nothing typed only the sets that are on are
+// listed (06c-sets.js); a search looks through all of them, and what is in a set that is off comes last, marked off
 const LAYER_ADD_GROUPS = [['forms', 'Forms'], ['text', 'Text'], ['fx', 'Effects (change the layers below)']];
 function layerAddMatches(q){
   const out = [];
   for(const [g] of LAYER_ADD_GROUPS) for(const v of VIS_ORDER){
     if((SCENES[v].section || 'forms') !== g) continue;
     const list = bankList(v), m = visMatch(q, SCENES[v].name, list.map(e => e.name));
-    if(m) out.push({vis: v, group: g, preset: Math.max(m.preset, 0), presetName: m.preset >= 0 ? list[m.preset].name : ''});
+    if(m) out.push({vis: v, group: g, off: !offered(v), preset: Math.max(m.preset, 0), presetName: m.preset >= 0 ? list[m.preset].name : ''});
   }
-  return out;
+  return out.filter(h => !h.off).concat(q && String(q).trim() ? out.filter(h => h.off) : []);
 }
 // the search box: focus it to list everything, type to filter, ↑/↓ to move, Enter or a click picks the
 // highlighted match (by default adding it as a new layer on top; the timeline's lane picker passes its own), Esc clears (then leaves)
@@ -1632,15 +1638,17 @@ function layerAddSearch(box, ul, onPick = (vis, preset) => addLayer(vis, preset)
     hits = layerAddMatches(box.value); hi = 0; ul.innerHTML = '';
     let g = null;
     hits.forEach((h, k) => {
-      if(h.group !== g){ g = h.group; const li = document.createElement('li'); li.className = 'grp'; li.setAttribute('role', 'presentation'); li.textContent = LAYER_ADD_GROUPS.find(x => x[0] === g)[1]; ul.appendChild(li); }
+      const head = h.off ? 'off' : h.group;
+      if(head !== g){ g = head; const li = document.createElement('li'); li.className = 'grp'; li.setAttribute('role', 'presentation'); li.textContent = h.off ? 'From sets that are off' : LAYER_ADD_GROUPS.find(x => x[0] === g)[1]; ul.appendChild(li); }
       const li = document.createElement('li');
       li.id = 'lyAddO' + k; li.dataset.k = k; li.setAttribute('role', 'option');
-      li.innerHTML = `<span>${esc(SCENES[h.vis].name)}</span>${h.presetName ? `<small>${esc(h.presetName)}</small>` : ''}`;
+      li.innerHTML = `<span>${esc(SCENES[h.vis].name)}</span>${h.off && !h.presetName ? `<small>${esc(homeSet(h.vis).name)}</small>` : ''}${h.presetName ? `<small>${esc(h.presetName)}</small>` : ''}`;
       li.onpointerdown = e => e.preventDefault();   // keep the focus in the box
       li.onclick = () => onPick(h.vis, h.preset);
       ul.appendChild(li);
     });
     if(!hits.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No visualizer or preset matches.'; ul.appendChild(li); }
+    else if(!box.value.trim() && hits.length < VIS_ORDER.length){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'These are the sets you have on. Type to search all of them.'; ul.appendChild(li); }
     show(true); mark();
   };
   box.onfocus = render;
@@ -1906,7 +1914,7 @@ function sceneDragStart(e, b){
 function renderSceneGroups(box){
   if(!box) return;
   const scn = sceneList(), q = SC_FILTER.trim().toLowerCase(), mem = SETTINGS.sections || {};
-  const groups = groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav);
+  const groups = sceneGroupsShown();
   const cost = i => scn[i].user ? '' : sceneCost(scn[i].name);   // measured by the benchmark (09m-cost.js)
   box.innerHTML = '';
   groups.forEach((G, gi)=>{
@@ -1966,6 +1974,12 @@ function renderSceneGroups(box){
     box.appendChild(d);
   });
   if(q && !box.children.length) box.innerHTML = '<div class="hint">No scenes match.</div>';
+  const hid = q ? 0 : SCENE_DEFS.length - new Set(groups.flatMap(G => G.kind === 'starter' ? G.items : [])).size;
+  if(hid > 0){
+    const m = document.createElement('div'); m.className = 'hint scMore';
+    m.innerHTML = `${hid} more scenes use sets that are off. <button class="linkish">Choose sets</button>`;
+    m.querySelector('button').onclick = openSets; box.appendChild(m);
+  }
 }
 // rows run top (layer N-1) to bottom (layer 0); dropping layer i into gap g (above row g, or g = N below the
 // last row) gives the layer index it ends up with

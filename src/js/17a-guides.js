@@ -8,13 +8,18 @@ const HOW_TO=[
     'For music, open Tempo beside playback. Enter BPM and Bars, then choose Set loop. Four bars at 120 BPM give eight seconds. Tick Loop follows tempo to keep the loop at that many bars when the tempo changes.',
     'For a faster foreground, select an upper layer in Layers. Set Loops per main loop to 2. The background still plays once.'
   ],'Timing & output',['#loopSeconds','#bpm','Layers']],
+  ['Choose which forms and effects are listed','sets hide show enable disable missing find more visualizers essentials everything simple',[
+    'Press Sets over the Browse list. Tick the kinds you want to pick from. The app starts with Essentials, a few of each kind.',
+    'Choose Only this to work from one set, or Everything on to list them all. Open one picks a form from a set without switching it on.',
+    'Can’t find something? Search Browse. A search looks through every set, on or off. Saved work always opens, whatever is on.'
+  ],'#setsBtn',['#setsBtn','#setsBtn','#visSearch']],
   ['Build a layered scene','compose background blend opacity abstract overlay',[
     'Start with a scene such as Phase loom. Choose Compose to see the stack. Layer 1 is the background. The top row draws last.',
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',
     'Select the new row. Try Screen for bright lines over a dark base, then lower Opacity. Toggle its checkbox to compare. Drag the thumbnail to reorder.'
   ],'Layers',['Layers','#lyAdd','#lyBlend'],'Phase loom'],
   ['Build a robot','robot mech mecha machine kit parts legs body head arms pose swap randomise lock colours',[
-    'Choose Mech kit in Browse and load the preset closest to what you want. In Form & motion → Layout, set Legs, Body, Head, Right arm, Left arm and Back one at a time. Kit number changes the panels, hatches and proportions of the same parts.',
+    'Search Browse for Mech kit, or switch on Robots & guardians under Sets, and load the preset closest to what you want. In Form & motion → Layout, set Legs, Body, Head, Right arm, Left arm and Back one at a time. Kit number changes the panels, hatches and proportions of the same parts.',
     'Set the pose with Turn, Crouch, Stance width, Lean and Raise the arms. Steps / loop at 0 makes it stand still. Then change Hull width, Leg length and Limb bulk to give it a silhouette.',
     'When you like the colours, open the arrow beside Randomise and keep Colour. Randomise then changes only the form. Press Ctrl+Z to go back, and Save new to keep one.'
   ],'Form & motion',['Form & motion','Form & motion','#rnd'],'Kit box art'],

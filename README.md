@@ -4,7 +4,18 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 180 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 180 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+
+## Sets of forms and effects
+
+The app opens with 20 forms and 7 effects listed, not all of them. Press **Sets** over the Browse list to choose what you pick from:
+
+- **Forms**: Essentials, 3D shapes, Tunnels & spaces, Liquid & glass, Maths & growth, Light & rhythm, Graphic design, Collage & illustration, Type, Robots & guardians, Painted rituals.
+- **Effects**: Essential effects, Mirror & bend, Print & paint, Glitch & time.
+
+Tick as many as you like, press **Only this** to work from one, or use **Essentials only** and **Everything on**. **Open one** picks a form straight from a set without switching it on.
+
+The choice applies to the Browse list, the arrow keys, Overview, Add a layer, the output effects menu, the starter scenes and Explore combinations. A starter scene is listed when the forms it uses are on. Nothing is removed: links, projects, saved scenes and favourites that use a hidden form open as before, and a search looks through every set. The choice is kept in this browser.
 
 ## Help and reusable layers
 
@@ -96,7 +107,7 @@ Placement moves the body, wings and held objects together. Unlock the figure par
 
 [![The Overview grid: every visualizer and layer effect](site/visualizers.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes. In about half of them a hidden form steers the pattern, named like “Lines & grids (Guardian)”. Set **Click a tile to vary its** to **Steering** to try other links, or to link the layers of a tile that has none.
+Switch **Sets → Everything on**, then open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes. In about half of them a hidden form steers the pattern, named like “Lines & grids (Guardian)”. Set **Click a tile to vary its** to **Steering** to try other links, or to link the layers of a tile that has none.
 
 ## Dark revelations
 
@@ -317,4 +328,5 @@ The optional integration test `node tests/studio.cjs` runs after the build with 
 ## Adding things
 
 - **A visualizer**: add its entry to `SCENES` (`02-scenes.js` for forms, `05-text-scenes.js` for text). Each parameter `[id, label, min, max, step, default, type]` becomes the uniform `u_<id>`. Then give it a preset bank in `06-banks.js` and motion sets in `MOTION_DEFS` (`08-motion.js`). `npm test` reports anything missing.
+- **Its set**: put the id of a new visualizer or effect in one themed set in `06c-sets.js`, or `npm test` fails.
 - **A starter layer scene**: `SCENE_DEFS` in `09-layers.js`.

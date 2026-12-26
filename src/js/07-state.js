@@ -53,6 +53,7 @@ if(!(SETTINGS.variation >= 0)) SETTINGS.variation = .5;
 if(!(SETTINGS.audioSens >= 0)) SETTINGS.audioSens = .5;
 // Legacy 1 means wait for a loop. The other choices are beat, bar and manual.
 SETTINGS.stageQuant = [1,2,3,4].includes(+SETTINGS.stageQuant) ? +SETTINGS.stageQuant : 0;
+SETTINGS.sets = cleanSets(SETTINGS.sets);   // which sets of forms and effects are listed (06c-sets.js)
 if(!['fade', 'wipe', 'luma', 'iris', 'dip', 'cut'].includes(SETTINGS.xfKind)) SETTINGS.xfKind = 'fade';   // how Morph switches between visualizers
 function saveSettings(){ try{ localStorage.setItem(SET_KEY, JSON.stringify(SETTINGS)); }catch(e){} }
 function bankList(scene){ return BANKS[scene].concat((USER[scene] || []).map(u=>Object.assign({}, u, {scene, user:true}))); }

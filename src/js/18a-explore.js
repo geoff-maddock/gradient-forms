@@ -37,9 +37,12 @@ function exBlend(rnd, not){
 }
 // what may go into a combination: no simulations (Overview tiles share a few), no pictures (none to cut out), no strobing
 const exOk = id => !!SCENES[id] && !SCENES[id].sim && !SCENES[id].image && !SCENES[id].strobe;
-const exForms = () => PICK_ORDER().filter(id => exOk(id) && groupOf(id) !== 'text');
-const exTexts = () => PICK_ORDER().filter(id => exOk(id) && groupOf(id) === 'text');
-const exFxList = () => VIS_ORDER.filter(id => isFx(id) && exOk(id));
+// the sets that are on (06c-sets.js), unless they hold too few to make combinations from
+const exOffered = (ids, min) => { const on = ids.filter(offered); return on.length >= min ? on : ids; };
+const exForms = () => exOffered(PICK_ORDER().filter(id => exOk(id) && groupOf(id) !== 'text'), 6);
+const exTexts = () => exOffered(PICK_ORDER().filter(id => exOk(id) && groupOf(id) === 'text'), 1);
+const exFxAll = () => VIS_ORDER.filter(id => isFx(id) && exOk(id));
+const exFxList = () => exFxAll().filter(offered);   // none when every set of effects is off
 const exKey = l => l.st.scene + '|' + (l.st.bank|0);
 const exWords = () => typeof S !== 'undefined' && S && textShown(S) && S.text.str ? S.text.str : '';
 // a fresh layer from a visualizer's preset (motion off), with the layer settings given
@@ -108,8 +111,8 @@ const EX_STEERERS = {
 // the fine ruled lines that engrave a form: their thickness and place follow its light, the clearest link of all
 const exRule = rnd => ({mode: 0, angle: exQ(1.571 + exPick([0, 0, .35, -.35], rnd)), spacing: exQ(.02 + rnd()*.014), duty: .12, scroll: 1, spin: 0, pulse: 0, inkPos: 0, paperPos: .5, colStep: 0});
 const EX_INKS = [['#0b0b0d', '#f4f1e8'], ['#f4f1e8', '#0b0b0d'], ['#0c1c52', '#f3ead6'], ['#ffb52e', '#130a2e'], ['#b3121d', '#f6ecdc'], ['#54f0d0', '#06131c']];   // ink and paper, far enough apart to read
-const exPatterns = () => Object.keys(EX_PATTERNS).filter(id => exOk(id) && steerTargets(id).length);
-const exSteerers = () => Object.keys(EX_STEERERS).filter(exOk);
+const exPatterns = () => exOffered(Object.keys(EX_PATTERNS).filter(id => exOk(id) && steerTargets(id).length), 3);
+const exSteerers = () => exOffered(Object.keys(EX_STEERERS).filter(exOk), 3);
 const exSteerId = L => { let id = 1; while(L.some(l => l.matteId === id)) id++; return id; };
 // what steers layer l of a combination, or null
 const exSteererOf = (l, L) => steerOf(l, L)?.src || null;
@@ -325,12 +328,12 @@ function exVary(c, dir, rnd = Math.random, opt = {}){
       if(pool.length) exLink(L, exPick(pool, rnd), used, rnd);
     }
   } else if(dir === 'effects'){
-    const at = exFxAt(out), fxs = exFxList();
+    const at = exFxAt(out), fxs = exOffered(exFxAll(), 1);   // asked for by name, so there is always one to try
     if(at >= 0 && L[at].lock) return out;
     if(at >= 0 && (rnd() < .3 || fxs.length < 2)){ L.splice(at, 1); }
     else {
       if(at >= 0) used.delete(exKey(L[at]));
-      const now = at >= 0 ? L[at].st.scene : undefined, f = exFresh(L.some(l => l.steer) && now !== 'fxFold' && rnd() < .4 ? ['fxFold'] : fxs, used, rnd, now);
+      const now = at >= 0 ? L[at].st.scene : undefined, f = exFresh(L.some(l => l.steer) && now !== 'fxFold' && fxs.includes('fxFold') && rnd() < .4 ? ['fxFold'] : fxs, used, rnd, now);
       if(f){ const n = exLayer(f[0], f[1], FX_PROPS); if(at >= 0) L[at] = n; else L.push(n); }
     }
     out.active = L.length - 1;

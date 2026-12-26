@@ -776,7 +776,9 @@ const THUMBS = {};   // scene id -> data URL of its still
 const thumbStyle = sc => THUMBS[sc] ? ` style="background-image:url(${THUMBS[sc]})"` : '';
 function buildPresetList(){
   const ul = document.getElementById('presets'); ul.innerHTML='';
-  let lastGrp = null, shown = 0;
+  let shown = 0;
+  syncSetsButton();
+  const hdr = t => { const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = t; ul.appendChild(h); };
   // your starred presets first (#74), from any visualizer
   const favs = favEntries(favList(), visQuery);
   if(favs.length){ const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = 'Favourites'; ul.appendChild(h); }
@@ -794,11 +796,15 @@ function buildPresetList(){
     li.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectVisualizer(f.sc, f.i); } };
     ul.appendChild(li); shown++;
   }
-  PICK_ORDER().forEach(sc=>{
+  // then the forms, set by set (06c-sets.js). The one that is open is always listed; a search also finds those in sets that are off
+  const on = offeredSets(), all = on.flatMap(s => s.ids), off = PICK_ORDER().filter(sc => !all.includes(sc));
+  const lists = on.map(s => [s.name, s.ids]);
+  if(visQuery.trim()) lists.push(['From sets that are off', off]);
+  else if(S && off.includes(S.scene)) lists.unshift(['Open now', [S.scene]]);
+  for(const [head, ids] of lists){ let headed = false; for(const sc of ids){
     const names = bankList(sc).map(e => e.name), m = visMatch(visQuery, SCENES[sc].name + ' ' + (DISCOVERY[sc] || ''), names);
-    if(!m) return;
-    const grp = groupOf(sc);
-    if(grp !== lastGrp){ const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = groupLabel(grp); ul.appendChild(h); lastGrp = grp; }
+    if(!m) continue;
+    if(!headed){ headed = true; hdr(head); }
     const li = document.createElement('li'), on = !!S && S.scene===sc, n = names.length, pi = Math.max(0, m.preset);
     const sub = m.preset >= 0 ? '\u21b3 ' + esc(names[m.preset]) : `${n} presets`;   // a search that matched a preset opens it
     li.dataset.sc = sc;
@@ -814,7 +820,7 @@ function buildPresetList(){
     li.onclick = ()=>selectVisualizer(sc, pi);
     li.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectVisualizer(sc, pi); const n = document.querySelector('#presets li.on'); if(n) n.focus(); } };
     ul.appendChild(li); shown++;
-  });
+  } }
   // matching scenes (starters and yours) follow the visualizers; clicking one loads it
   const scn = sceneList(), hits = sceneMatches(visQuery, scn, groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav));
   if(hits.length){ const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = 'Scenes'; ul.appendChild(h); }
@@ -832,6 +838,11 @@ function buildPresetList(){
     ul.appendChild(li); shown++;
   }
   if(!shown){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No visualizer, preset or scene matches.'; ul.appendChild(li); }
+  else if(!visQuery.trim() && off.length){
+    const li = document.createElement('li'); li.className = 'none';
+    li.innerHTML = `${off.length} more forms are in sets that are off. <button class="linkish">Choose sets</button>`;
+    li.querySelector('button').onclick = openSets; ul.appendChild(li);
+  }
   markMidi();
 }
 // the search box: type to filter, Enter opens the first match, \u2193 moves into the list, Esc clears

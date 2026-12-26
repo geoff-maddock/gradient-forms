@@ -31,7 +31,7 @@ const morphKind = fnSource('morphKind');
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {GLYPH_LIB, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -654,14 +654,14 @@ section('overview');
   const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
   vm.createContext(c);
   vm.runInContext(script.slice(0, cut) + morphKind + script.slice(script.indexOf('let ovMode'), script.indexOf('// Tiles render at one pixel')) +
-    `;let picked = null; function loadBank(i){ picked = 'bank ' + i; } function selectVisualizer(sc){ picked = 'vis ' + sc; }
+    `;SETTINGS.sets = SETS.map(s => s.id); let picked = null; function loadBank(i){ picked = 'bank ' + i; } function selectVisualizer(sc){ picked = 'vis ' + sc; }
     globalThis.O = {overviewEntries, setMode(m){ ovMode = m; }, setS(st){ S = st; }, stateFromEntry, motionFromSet, BANKS, USER, get picked(){ return picked; }};`, c);
   const O = c.O;
   const st = O.stateFromEntry(O.BANKS.textBloom[2], 2); st.mo = O.motionFromSet('textBloom', 1, true); st.text.str = 'MY WORDS'; O.setS(st);
   O.setMode('all');
   let e = O.overviewEntries();
   ok(e.length === R.VIS_ORDER.filter(id => R.SCENES[id].kind !== 'fx').length && e.filter(x => x.current).length === 1 && e.find(x => x.current).scene === 'textBloom', 'All visualizers: one tile each, the current one marked');
-  e[3].pick(); ok(O.picked === 'vis ' + R.VIS_ORDER[3], 'clicking a visualizer tile opens that visualizer');
+  e[3].pick(); ok(O.picked === 'vis ' + e[3].scene, 'clicking a visualizer tile opens that visualizer');
   O.USER.textBloom = [{name: 'Mine', p: {tsize: .5}, g: {}, bg: {}, pal: {mode: 1, stops: ['#fff', '#000']}}];
   O.setMode('presets');
   e = O.overviewEntries();
@@ -681,7 +681,7 @@ section('overview scenes');
   const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
   vm.createContext(c);
   vm.runInContext(script.slice(0, cut) + morphKind + script.slice(script.indexOf('let ovMode'), script.indexOf('// Tiles render at one pixel')) +
-    `;let picked = null; function loadScene(i){ picked = 'scene ' + i; CUR_SCENE = i; } function sceneStillKey(src){ return 'k:' + src.name; }
+    `;SETTINGS.sets = SETS.map(s => s.id); let picked = null; function loadScene(i){ picked = 'scene ' + i; CUR_SCENE = i; } function sceneStillKey(src){ return 'k:' + src.name; }
     globalThis.O = {overviewEntries, sceneTiles, sceneStep, sceneTileList, stepScene, sceneFilterHit, groupScenes, sceneList, SCENE_DEFS, STARTER_GROUPS, MY_GROUP,
       setMode(m){ ovMode = m; }, setCur(i){ CUR_SCENE = i; }, setFilter(q){ SC_FILTER = q; }, setFav(f){ SETTINGS.scFav = f; }, setUser(u){ USER_SCN.length = 0; USER_SCN.push(...u); },
       get picked(){ return picked; }};`, c);
@@ -1201,6 +1201,33 @@ section('mode settings');
   ok(/r\.row === row/.test(fnSource('targetOf')) && /reg\.def\) return \{t: 'slider'.*step: 1/.test(fnSource('targetOf')), 'MIDI learn maps a mode row to a knob that steps through the modes');
 }
 
+/* sets of forms and effects (06c-sets.js) */
+section('sets');
+{
+  const was = R.SETTINGS.sets, themed = R.SETS.filter(s => !R.isStartSet(s)), use = l => { R.SETTINGS.sets = l; };
+  for (const s of R.SETS) ok(s.ids.length && new Set(s.ids).size === s.ids.length && s.ids.every(id => R.SCENES[id] && R.isFx(id) === (s.kind === 'fx')), `${s.name}: holds only ${s.kind === 'fx' ? 'effects' : 'forms'} that exist, once each`);
+  for (const id of R.VIS_ORDER) ok(themed.filter(s => s.ids.includes(id)).length === 1, `${id}: in exactly one themed set (add it to SETS in 06c-sets.js)`);
+  ok(was.join() === R.SETS_START.join(), 'a new browser starts with the two Essentials sets');
+  use(R.SETS_START.slice());
+  const start = R.SCENE_DEFS.filter(R.sceneOffered).length;
+  ok(R.offeredForms().length <= 24 && start >= 15 && start < 60, `it opens on a short list (${R.offeredForms().length} forms, ${start} starter scenes)`);
+  ok(R.offered('fxKaleido') && !R.offered('fxGlitter') && !R.offered('guardian'), 'what is in no set that is on is not offered');
+  ok(R.layerAddMatches('').every(h => R.offered(h.vis)), 'Add a layer lists only the sets that are on');
+  const g = R.layerAddMatches('guardian'); ok(g.some(h => h.vis === 'guardian' && h.off), 'a search finds a form in a set that is off, and marks it');
+  const mix = R.layerAddMatches('t'), k = mix.findIndex(h => h.off); ok(k > 0 && mix.slice(k).every(h => h.off), 'those come after everything that is on');
+  use(['essentials', 'shapes']);
+  const L = R.offeredSets(); ok(L.map(s => s.id).join() === 'essentials,shapes' && L[1].ids.includes('flower') && !L[0].ids.includes('flower'), 'a form in two sets that are on is listed once, under its themed set');
+  use(R.SETS.map(s => s.id));
+  const all = R.offeredForms(); ok(all.length === R.PICK_ORDER().length && new Set(all).size === all.length && R.SCENE_DEFS.every(R.sceneOffered), 'everything on lists every form once and every starter scene');
+  use(['machines']);
+  ok(R.stepForm('mecha', 1) === 'mechkit' && R.stepForm('mecha', -1) === 'guardian' && R.stepForm('flower', 1) === 'mecha' && R.stepForm('flower', -1) === 'guardian', 'the arrow keys go round the listed forms, and come in from one that is not listed');
+  const defs = [{layers: [{vis: 'mecha'}, {vis: 'gradField'}, {vis: 'fxDust'}]}, {layers: [{vis: 'mecha'}, {vis: 'flower'}]}, {layers: [{vis: 'flower'}]}];
+  const G = [{name: 'Favourites', kind: 'fav', items: [1]}, {name: 'A', kind: 'starter', items: [0, 1, 2]}, {name: 'B', kind: 'starter', items: [1]}, {name: 'Mine', kind: 'user', items: []}];
+  ok(JSON.stringify(R.offeredScenes(G, defs, 2).map(g => [g.name, g.items])) === '[["Favourites",[1]],["A",[0,2]],["Mine",[]]]', 'starter scenes follow their forms; favourites, your groups and the open scene stay');
+  ok(R.cleanSets(undefined).join() === R.SETS_START.join() && R.cleanSets(['nope', 'type', 'type']).join() === 'type' && R.cleanSets(['fxBend']).join() === 'essentials,fxBend' && R.cleanSets([]).join() === 'essentials', 'a damaged list is repaired, and there is always a set of forms');
+  use(was);
+}
+
 /* 56. visualizer list: groups, search, thumbnails */
 section('visualizer list');
 {
@@ -1219,7 +1246,7 @@ section('visualizer list');
   ok(m('flower bloom', 'Flower', names).preset === 1, 'words can span the visualizer and preset names');
   ok(m('tulip', 'Flower', names) === null && m('bloom thorns', 'Flower', names) === null, 'no match when a word is missing (every word must match one name)');
   const bl = fnSource('buildPresetList');
-  ok(/visMatch\(visQuery/.test(bl) && /groupLabel\(grp\)/.test(bl) && /selectVisualizer\(sc, pi\)/.test(bl), 'the list filters by the search, heads each group, and opens a matched preset');
+  ok(/visMatch\(visQuery/.test(bl) && /hdr\(head\)/.test(bl) && /selectVisualizer\(sc, pi\)/.test(bl), 'the list filters by the search, heads each group, and opens a matched preset');
   ok(/esc\(names\[m\.preset\]\)/.test(bl) && /esc\(SCENES\[sc\]\.name\)/.test(bl), 'names are escaped (your own presets can be called anything)');
   ok(/class="thumb"/.test(bl) && /No visualizer, preset or scene matches/.test(bl), 'each entry has a thumbnail, and an empty search says so');
   ok(/id="visSearch"/.test(html) && /e\.key === '\/'/.test(script) && /K\('\/'\)/.test(script), 'a search box, focused with /, listed in the shortcuts');
@@ -1605,10 +1632,11 @@ section('effect layers');
   const raw = fnSource('drawSceneRaw');
   ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /gl\.activeTexture\(gl\.TEXTURE4\);\n[^\n]*\n\s*gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
-  ok(/PICK_ORDER\(\)\.forEach/.test(fnSource('buildPresetList')) && /PICK_ORDER\(\)\.map/.test(script.slice(script.indexOf('/* ===') , script.length)) && /const L = PICK_ORDER\(\)/.test(script), 'effects stay out of the visualizer list, Overview and the arrow keys');
+  ok(/offeredSets\(\)/.test(fnSource('buildPresetList')) && /return offeredForms\(\)\.map/.test(fnSource('overviewEntries')) && /selectVisualizer\(stepForm\(/.test(script) && R.offeredForms().every(id => !R.isFx(id)), 'effects stay out of the visualizer list, Overview and the arrow keys');
   ok(R.LAYER_ADD_GROUPS.map(g => g[1]).join('|') === 'Forms|Text|Effects (change the layers below)', 'the add-a-layer list has Forms, Text and Effects groups');
   {
     // the add-a-layer search
+    R.SETTINGS.sets = R.SETS.map(s => s.id);
     const all = R.layerAddMatches(''), gi = h => R.LAYER_ADD_GROUPS.findIndex(g => g[0] === h.group);
     ok(all.length === R.VIS_ORDER.length && new Set(all.map(h => h.vis)).size === all.length, 'with nothing typed, the add-a-layer list offers every visualizer and effect once');
     ok(all.every((h, k) => k === 0 || gi(all[k - 1]) <= gi(h)) && all.some(h => h.group === 'fx' && R.isFx(h.vis)) && all.every(h => (h.group === 'fx') === R.isFx(h.vis)), 'grouped in order: forms, text, then effects');
@@ -4413,7 +4441,7 @@ section('scene search');
   ok(uh.length === 1 && uh[0].i === defs.length && uh[0].group === 'Gigs' && find('portal texture', mine).includes('Gig opener'), 'your saved scenes are found too, by name, group or the visualizers in them');
   const bl = fnSource('buildPresetList');
   ok(/sceneMatches\(visQuery, scn, groupScenes\(/.test(bl) && /textContent = 'Scenes'/.test(bl) && /li\.dataset\.scn = i/.test(bl) && /li\.onclick = \(\)=>loadScene\(i\)/.test(bl), 'the sidebar list ends with a Scenes group; clicking a scene loads it');
-  ok(bl.indexOf("textContent = 'Scenes'") > bl.indexOf('PICK_ORDER().forEach') && /'No visualizer, preset or scene matches\.'/.test(bl), 'scenes follow the visualizers; the empty message names scenes');
+  ok(bl.indexOf("textContent = 'Scenes'") > bl.indexOf('offeredSets()') && /'No visualizer, preset or scene matches\.'/.test(bl), 'scenes follow the visualizers; the empty message names scenes');
   ok(/i === CUR_SCENE/.test(bl) && /aria-label', `Scene \$\{e\.name\}/.test(bl), 'the loaded scene is marked, and screen readers hear it is a scene');
   ok(script.includes("document.querySelector('#presets li[data-sc], #presets li[data-scn]')"), 'Enter in the search opens the first match, visualizer or scene');
   ok(html.includes('aria-label="Search visualizers, presets and scenes (/)"'), 'the search box says it finds scenes');
@@ -6320,11 +6348,11 @@ section('preset stills and favourites');
   ok(/isFav\(favs, S\.scene, e\.name\)\?'<b class="pstar" aria-label="favourite">★<\/b>'/.test(bb), 'starred presets carry a star');
   ok(/id="pFav" aria-pressed="\$\{curFav\}"/.test(bb) && /toggleFav\(favList\(\), S\.scene, e\.name\); saveSettings\(\); buildPresetList\(\); buildPanel\(\);/.test(bb), 'the Favourite button stars the current preset, saves it and refreshes the list');
   const bl = fnSource('buildPresetList');
-  ok(bl.indexOf("textContent = 'Favourites'") > 0 && bl.indexOf("textContent = 'Favourites'") < bl.indexOf('PICK_ORDER().forEach'), 'a Favourites group heads the visualizer list');
+  ok(bl.indexOf("textContent = 'Favourites'") > 0 && bl.indexOf("textContent = 'Favourites'") < bl.indexOf('offeredSets()'), 'a Favourites group heads the visualizer list');
   ok(/const favs = favEntries\(favList\(\), visQuery\);/.test(bl) && /li\.onclick = \(\)=>selectVisualizer\(f\.sc, f\.i\);/.test(bl) && /PTHUMBS\[f\.key\] \|\| THUMBS\[f\.sc\]/.test(bl), 'each opens its visualizer at that preset, showing its still (or the visualizer\'s until it has one)');
   // making the stills
   const ts = fnSource('thumbStep'), ps = fnSource('presetThumbStep'), st = fnSource('presetStill');
-  ok(ts.indexOf('layerThumbStep()') < ts.indexOf('presetThumbStep()') && ts.indexOf('presetThumbStep()') < ts.indexOf('PICK_ORDER()'), 'stills are made while idle: layer rows, then preset buttons, then the visualizer list');
+  ok(ts.indexOf('layerThumbStep()') < ts.indexOf('presetThumbStep()') && ts.indexOf('presetThumbStep()') < ts.indexOf('thumbsWanted()'), 'stills are made while idle: layer rows, then preset buttons, then the visualizer list');
   ok(/bank && bank\.offsetParent && programState\(S\.scene\) === 'ready'/.test(ps) && /!PTHUMBS\[presetThumbKey\(S\.scene, j, e\)\]/.test(ps), 'only while the presets are on screen, one missing still at a time');
   ok(/favEntries\(favList\(\), ''\)\.find\(f => !PTHUMBS\[f\.key\] && programState\(f\.sc\) === 'ready'\)/.test(ps), 'favourites from other visualizers get stills once their shaders are ready');
   ok(/Object\.assign\(stateFromEntry\(e, i\), \{aspect: 1, mo: null\}\)/.test(st) && /PTHUMBS\[key\] = d;/.test(st), 'a still is the preset itself (square, no motion), cached for the session');
@@ -7850,11 +7878,16 @@ section('explore combinations (#229)');
     script.slice(script.indexOf("const STAGE_KEY"), script.indexOf('// the picture on screen now')) +
     script.slice(script.indexOf('const EX_N'), script.indexOf('/* drawing: each tile')) +
     script.match(/const IMAGE_LIB = [^\n]*\n/)[0] + fnSource('buildSource') +
-    ';globalThis.X = {EX_PATTERNS, EX_STEERERS, exPatterns, exSteerers, exSteererOf, steerTargets, steerOf, EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exLookOk, exFromLook, exFrame, exMove, exInRange, exLabel, exFeatures, exScore, exChoose, exFinish, exPoolN, EX_POOL, LAYER_DEFS, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
+    ';SETTINGS.sets = SETS.map(s => s.id); globalThis.X = {setSets: l => { SETTINGS.sets = l; }, EX_PATTERNS, EX_STEERERS, exPatterns, exSteerers, exSteererOf, steerTargets, steerOf, EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exLookOk, exFromLook, exFrame, exMove, exInRange, exLabel, exFeatures, exScore, exChoose, exFinish, exPoolN, EX_POOL, LAYER_DEFS, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
   const X = c.X, J = JSON.stringify;
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
   const r = rng(229);
   // the pools
+  { const all = X.exForms().length;
+    X.setSets(['essentials']); ok(X.exForms().length < all && X.exForms().length >= 6 && X.exFxList().length === 0, 'combinations draw on the sets that are on');
+    X.setSets(['machines']); ok(X.exForms().length === all && X.exPatterns().length > 2, 'a set too small to combine falls back to every form');
+    for(let i = 0; i < 40; i++) ok(X.exValid(X.exRandomCombo(rng(i))), 'and still makes valid combinations');
+    X.setSets(R.SETS.map(s => s.id)); }
   ok(X.exForms().length > 30 && X.exFxList().length > 5 && X.exTexts().length > 3, 'combinations draw on the visualizers, effects and text visualizers');
   ok(['reactDiff', 'slimeMould', 'pictureDust', 'cutout', 'strobe'].every(id => !X.exOk(id)) && X.exOk('flower'), 'no simulations, pictures or strobing');
   ok(X.exForms().every(id => !X.isFx(id) && X.groupOf(id) !== 'text') && X.exFxList().every(X.isFx), 'forms and effects are kept apart');

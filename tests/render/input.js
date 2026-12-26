@@ -23,6 +23,26 @@ const CHECKS = {
     assert(zoomed.zoom > turned.zoom*1.3, `a pinch from 60 to 120 px zoomed from ${turned.zoom} to ${zoomed.zoom}`);
     assert(await steps(page) === n + 2, 'a pinch is not one undo step');
   },
+  // sets of forms and effects: what is on is what is listed, and nothing that is off is lost
+  async sets({page}){
+    const list = () => page.evaluate(() => ({ids: [...document.querySelectorAll('#presets li[data-sc]')].map(l => l.dataset.sc), saved: JSON.parse(localStorage.getItem(SET_KEY) || '{}').sets, scene: S.scene}));
+    await page.evaluate(() => { setPlaying(false); setSets(SETS_START); selectVisualizer('flower'); });
+    const start = await list(); assert(start.ids.length <= 24 && !start.ids.includes('guardian'), `a new browser lists ${start.ids.length} forms`);
+    await page.click('#setsBtn'); await page.click('#setsDlg [data-set=machines] input'); assert((await list()).ids.includes('guardian'), 'switching a set on did not list its forms');
+    await page.click('#setsDlg [data-set=machines] .only'); const only = await list(); assert(only.ids.join() === 'flower,mecha,mechkit,guardian' && only.saved.join() === 'machines,fxEssentials', 'Only this lists ' + only.ids);
+    await page.click('#setsDlg [data-set=machines] input'); assert(await page.isChecked('#setsDlg [data-set=machines] input'), 'the last set of forms could be switched off');
+    await page.click('#setsDlg [data-set=light] summary'); await page.click('#setsDlg [data-pick=bands]'); const open = await list();
+    assert(open.scene === 'bands' && !await page.locator('#setsDlg').count() && !open.saved.includes('light'), 'picking from a set that is off did not just open the form');
+    await page.fill('#visSearch', 'voronoi cells'); assert((await list()).ids.includes('voronoi'), 'the search missed a form in a set that is off'); await page.fill('#visSearch', '');
+    // a link to a stack of hidden forms and effects opens whole
+    const back = await page.evaluate(async () => {
+      const put = (...v) => setLayers(v.map(vis => layerFromDef({vis, preset: 0, blend: 0, key: 0})), 0), was = location.hash;
+      setSets(SETS_START); put('julia', 'fxGlitter'); await linkForNow(); const h = location.hash; put('flower'); await linkForNow();
+      history.replaceState(null, '', h); const ok = await loadHash(), got = LAYERS.map(l => l.st.scene).join(); put('flower'); history.replaceState(null, '', was || '#'); return ok && got;
+    });
+    assert(back === 'julia,fxGlitter', 'a link to hidden forms opened ' + back);
+    await page.evaluate(() => setSets(SETS_START));
+  },
   async modifiers({page}){
     const drag = async key => { await mouseLook(page); const [x, y] = await middle(page), a = await page.evaluate(() => S.g.azim); if(key) await page.keyboard.down(key); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, {steps: 4}); const mode = await page.evaluate(() => mouseGMode); await page.mouse.up(); if(key) await page.keyboard.up(key); return [Math.abs(await page.evaluate(() => S.g.azim) - a), mode]; };
     const [plain] = await drag(), [fine] = await drag('Shift'), [, alt] = await drag('Alt');
