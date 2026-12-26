@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Firefox's drawing tests run only when started by hand: on GitHub's Mac they take over an hour, and the heaviest
+  # Firefox's drawing tests run only when started by hand: on GitHub's Mac it draws in software, and the heaviest
   # visualizers run out of time (docs/browser-checks.md)
   pick:
     runs-on: ubuntu-latest

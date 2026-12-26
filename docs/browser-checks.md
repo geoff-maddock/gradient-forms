@@ -4,7 +4,7 @@ What has been tried, and what still needs a person with a device ([#310](https:/
 
 ## Tried automatically
 
-`npm run test:render` and `npm run test:input` repeat these in headless Chromium on Linux, with software WebGL2. `.github/workflows/browsers.yml` runs the same tests on GitHub's machines in Firefox, WebKit (the engine Safari is built on) and Chrome on a Mac, and in Chrome on Windows, where shaders compile through Direct3D. Firefox's drawing tests take over an hour there, so they run only when started by hand. Add `-- --browser=firefox`, `webkit` or `chrome` to run them in another browser here. They stand in for real devices, so a tick here doesn't close the matching line below.
+`npm run test:render` and `npm run test:input` repeat these in headless Chromium on Linux, with software WebGL2. `.github/workflows/browsers.yml` runs the same tests on GitHub's machines in Firefox, WebKit (the engine Safari is built on) and Chrome on a Mac, and in Chrome on Windows, where shaders compile through Direct3D. Firefox draws in software there: the first picture of Guardian, Mecha kit or Bone oracle takes 8 to 14 minutes. So its drawing tests run only when started by hand, and those three run out of time. Add `-- --browser=firefox`, `webkit` or `chrome` to run them in another browser here. They stand in for real devices, so a tick here doesn't close the matching line below.
 
 | What | How it was tried |
 | --- | --- |
@@ -30,7 +30,7 @@ What has been tried, and what still needs a person with a device ([#310](https:/
 Write the browser, version and device beside each line.
 
 - [ ] Safari on macOS and on iOS: first load, ten starter scenes with Mech yard, exports, project and library files, text and flyers with web fonts
-- [ ] Firefox on desktop: the same list
+- [ ] Firefox on desktop: the same list. On a Mac, see how long Bone oracle, Guardian and Mecha kit take to appear
 - [ ] Chrome on Android: the same list
 - [ ] Chrome on Windows: the same list. Shaders compile through Direct3D there
 - [ ] MP4 with sound in Chrome or Safari, played in QuickTime, a phone and an editor. AAC adds a short delay at the start that the app measures and removes, which has only run on GitHub's Macs
