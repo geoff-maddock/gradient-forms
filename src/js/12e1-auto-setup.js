@@ -17,7 +17,7 @@ const mouseLimitsFor = st => { const m = SETTINGS.mouseLimits[st.scene]; return 
 function autoCopies(list, only){
   return list.map((l, i)=>{
     const c = Object.assign({}, l, {st: Object.assign({}, l.st, {p: {...l.st.p}})});
-    delete c.routes;
+    delete c.routes; delete c.perf;
     if(only === undefined) return c;
     delete c.formats;
     const under = isFx(list[only].st.scene) && i < only && layerOn(l);   // an effect needs the picture below it
@@ -46,11 +46,13 @@ function autoSpread(px){   // the contrast of the busiest colour channel
   return top;
 }
 // lets the app draw once the time slice is used up; throws when the look has been replaced meanwhile
+// a performance being recorded has the machine, and its keys, to itself: a test goes on after it (12e3-performance.js)
+const autoHold = async ()=>{ while(perfRun?.on) await benchFrame(); };
 function autoPacer(){
   const list = LAYERS, states = list.map(l => l.st); let t = performance.now();
   return async ()=>{
-    if(performance.now() - t < AUTO_SLICE) return;
-    await benchFrame(); t = performance.now();
+    if(performance.now() - t < AUTO_SLICE && !perfRun?.on) return;
+    await benchFrame(); await autoHold(); t = performance.now();
     if(LAYERS !== list || list.some((l, i) => l.st !== states[i]) || recording || !glReady()) throw new Error('stopped');
   };
 }

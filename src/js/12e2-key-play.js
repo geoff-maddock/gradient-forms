@@ -93,6 +93,7 @@ const keySetup = shuffle => autoRun(async ()=>{
   const pace = autoPacer(), use = await autoFront(pace), sets = [];
   for(const [n, l] of use.entries()) sets.push({layer: LAYERS.indexOf(l), bank: l.st.bank|0, scores: await autoScores(l, pace, f => autoSay(`Testing ${use.length > 1 ? `layer ${n + 1} of ${use.length}` : 'the sliders'}… ${Math.round(f*100)}%`))});
   const map = keyAssign(sets, shuffle ? Math.random : null);
+  await autoHold(); await pace();
   if(!map.length) return 'Nothing here has a slider to push. The bottom row still pulses the layers.';
   keyStore(map);
   return '';

@@ -76,7 +76,6 @@ function perfStep(now){
   const run = perfRun; if(!run) return;
   if(run.was.length !== LAYERS.length || run.was.some((w, i) => LAYERS[i] !== w.l || w.l.st !== w.st)){ perfStop('Stopped, because the look changed.'); return; }
   if(tlPlay || seqPlay || overviewOn){ perfStop('Stopped.'); return; }
-  if(!run.on && autoBusy){ perfShow(); return; }   // the slider test moves sliders too
   const played = run.was.map(w => perfPlayed(w, phase, now));
   if(!run.on){
     run.last = phase;
@@ -118,7 +117,7 @@ window.addEventListener('pagehide', ()=>perfStop());
 function perfShow(){
   const run = perfRun, loop = masterLoop();
   perfBadge.hidden = !run;
-  const text = !run ? '' : !run.on && autoBusy ? 'Setting up the keys…' : !run.on ? 'Ready: play a key or move over the image' : run.prog < 1 ? `Recording ${(run.prog*loop).toFixed(1)} of ${loop.toFixed(1)} s` : 'Joining the ends…';
+  const text = !run ? '' : !run.on ? 'Ready: play a key or move over the image' : run.prog < 1 ? `Recording ${(run.prog*loop).toFixed(1)} of ${loop.toFixed(1)} s` : 'Joining the ends…';
   if(perfBadge.textContent !== text) perfBadge.textContent = text;
   perfBadge.classList.toggle('on', !!run?.on);
 }

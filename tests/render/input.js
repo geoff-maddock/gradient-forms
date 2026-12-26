@@ -116,16 +116,18 @@ const CHECKS = {
     const far = (a, b) => a.map((p, k) => p.reduce((s, v, i) => s + Math.abs(v - b[k][i]), 0)/p.length);
     // moves the loop on by hand, 60 steps a loop, so a slow machine records the same take. X–Y below runs on the page's own clock
     const go = to => page.evaluate(to => { for(let i = 0; i < 90 && perfRun && (!perfRun.on || perfRun.prog < to); i++){ const t = performance.now(); keyStepAt = t - 50; keyStep(t); phase = (phase + 1/60)%1; perfStep(t/1000); } return !perfRun; }, to);
+    const wait = (what, fn) => page.waitForFunction(fn, null, {timeout: 60000}).catch(() => { throw new Error('no ' + what + ' after a minute'); });
     const arm = () => page.evaluate(() => { document.activeElement.blur(); perfArm(); setPlaying(false); });
     const kept = () => page.evaluate(() => LAYERS.map(l => Object.keys(l.perf || {})));
 
     await start(); const was = await look(), calm = await pics();
     await page.keyboard.press('Shift+Backquote');   // turns the keys on by itself
-    await page.waitForFunction(() => keyPlayOn && !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000});
-    assert(await page.evaluate(() => { setPlaying(false); return perfRun && !perfRun.on; }), 'the slider test started the take');
+    // quick keys can be played at once; the slider test waits for the take, then carries on
+    assert(await page.evaluate(() => { setPlaying(false); return keyPlayOn && perfRun && !perfRun.on && keyMap.some(Boolean); }), 'the take was not ready to start');
     const n = await steps(page);
-    await page.keyboard.down('q'); await go(.35); await page.keyboard.up('q'); await page.keyboard.down('z'); assert(!await go(1), 'the take stopped before it had joined its ends'); await page.keyboard.up('z'); assert(await go(2), 'the take did not stop by itself');
+    await page.keyboard.down('q'); await go(.35); await page.keyboard.up('q'); await page.keyboard.down('z'); assert(!await go(1), 'the take stopped before it had joined its ends'); await page.keyboard.up('z'); assert(await page.evaluate(() => !Object.hasOwn(SETTINGS.keyMaps, keySig)), 'the slider test changed the keys during the take'); assert(await go(2), 'the take did not stop by itself');
     let k = (await kept())[0]; assert(k.length === 2 && k.includes('g.zoom') && k.some(x => x.startsWith('p.')), 'one form recorded ' + k);
+    await wait('tested keys after the take', () => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean));
     assert(await look() === was && await steps(page) === n + 1, 'the take changed the look, or was not one undo step');
     const played = await pics(), moved = far(calm, played); assert(Math.max(...moved) > .5, 'the take does not show: ' + moved);
     assert(Math.max(...far(played, await pics(true))) < .01, 'an export would differ from the screen');
@@ -135,7 +137,7 @@ const CHECKS = {
 
     await start(); await page.evaluate(() => { SETTINGS.mouseMode = 'xy'; SETTINGS.mouseHold = true; buildPanel(); perfArm(); });
     const b = await page.locator('#stage canvas').first().boundingBox(), at = (x, y) => page.mouse.move(b.x + b.width*x, b.y + b.height*y);
-    const before = await look(); await at(.2, .2); await page.mouse.down(); await at(.8, .7); await page.waitForFunction(() => perfRun.on, null, {timeout: 60000}); await at(.4, .9); await page.mouse.up(); await page.waitForFunction(() => !perfRun, null, {timeout: 90000});
+    const before = await look(); await at(.2, .2); await page.mouse.down(); await at(.8, .7); await wait('start of the X–Y take', () => perfRun?.on); await at(.4, .9); await page.mouse.up(); await wait('end of the X–Y take', () => !perfRun);
     k = (await kept())[0]; assert(k.length === 2 && await look() === before, 'X–Y recorded ' + k + ', or left the sliders moved');
 
     await start('Relay bloom'); await page.evaluate(() => autoStackSetup('parallax')); await at(.5, .5); const rest = await look(); await arm();
@@ -147,7 +149,7 @@ const CHECKS = {
     assert(new Set((await pics()).map(String)).size === 3, 'the recorded stack does not move');
     // starting over, and stopping early, keep what was there
     const all = JSON.stringify(layers); await arm(); await at(.3, .3); await go(.3); await page.keyboard.press('Escape'); assert(JSON.stringify(await kept()) === all && await look() === rest, 'Esc did not leave things as they were');
-    await arm(); await at(.4, .3); await go(.3); await page.evaluate(() => loadScene(0)); await page.waitForFunction(() => !perfRun, null, {timeout: 60000}); assert(await page.evaluate(() => /look changed/.test(perfNote) && !LAYERS.some(l => l.perf)), 'loading another look did not stop the take');
+    await arm(); await at(.4, .3); await go(.3); await page.evaluate(() => loadScene(0)); await wait('stop when another look loads', () => !perfRun); assert(await page.evaluate(() => /look changed/.test(perfNote) && !LAYERS.some(l => l.perf)), 'loading another look did not stop the take');
   },
   async images({page}){
     const png = Buffer.from((await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutout', preset: 0, blend: 0, key: 0})], 0); const c = document.createElement('canvas'); c.width = 1200; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f40'; x.fillRect(300, 0, 600, 600); return c.toDataURL(); })).split(',')[1], 'base64');
