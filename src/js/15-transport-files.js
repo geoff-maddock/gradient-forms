@@ -42,7 +42,7 @@ function savePNG(){
     fontsTold = gapKey(gaps);
     alertBox(`No PNG saved yet: ${gaps.map(g => g.fam).join(', ')} can’t draw all of the text, so a system font would stand in. Save again to go ahead.`); return;
   }
-  finishProgramsNow(scenesInUse());
+  finishProgramsNow(scenesInUse().concat(rackScenes()));
   // Auto resolution may have lowered the live view: a PNG is always saved at full size
   const keep = autoIdx, scaled = autoRes() && autoIdx < AUTO_STEPS.length - 1;
   if(scaled){ autoIdx = AUTO_STEPS.length - 1; resize(); }

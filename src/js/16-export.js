@@ -35,7 +35,7 @@ function loadScript(src){
   return scriptLoads[src];
 }
 const hasWebCodecs = typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
-const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global', aa:1, blur:0, seq:false };   // anti-aliasing / motion blur are opt-in: each multiplies render time
+const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global', aa:1, blur:0, seq:false, fx:true };   // anti-aliasing / motion blur are opt-in: each multiplies render time
 const expEl = document.getElementById('exp');
 const yieldUI = ()=>new Promise(r=>setTimeout(r, 0));
 const even = v => Math.max(2, Math.round(v/2)*2);
@@ -95,6 +95,7 @@ function buildExportDialog(){
     <div class="erow"><label for="eAA">Anti-aliasing</label><select id="eAA">${AA_CHOICES.map(([v, t])=>`<option value="${v}" ${v===EXP.aa?'selected':''}>${t}</option>`).join('')}</select></div>
     <div class="erow"><label for="eBlur">Motion blur</label><select id="eBlur">${BLUR_CHOICES.map(([v, t])=>`<option value="${v}" ${v===EXP.blur?'selected':''}>${t}</option>`).join('')}</select></div>
     <div class="erow"><label for="eSpeed">Playback speed</label><select id="eSpeed">${[.5,.75,1,1.5,2,3,4,6].map(v=>`<option value="${v}" ${v===(gif?EXP.gifSpeed:EXP.speed)?'selected':''}>${v}×</option>`).join('')}</select></div>
+    ${rackUsed().length ? `<div class="erow"><label for="eFx">Output effects</label><span><input type="checkbox" id="eFx" ${EXP.fx ? 'checked' : ''}> ${esc(rackUsed().map(rackName).join(', '))}</span></div>` : ''}
     ${gif ? `
     <div class="erow"><label for="eDither">Dithering</label><select id="eDither">
       <option value="ordered">Ordered (steady between frames)</option><option value="diffuse">Error diffusion (finer, can shimmer)</option><option value="none">None (smallest, banded)</option></select></div>
@@ -123,6 +124,7 @@ function buildExportDialog(){
     if(id === 'eFrom'){ EXP.seqFrom = v; EXP.seqTo = Math.max(v, plan.to); } else { EXP.seqTo = v; EXP.seqFrom = Math.min(v, plan.from); }
     buildExportDialog();
   };
+  if(q('#eFx')) q('#eFx').onchange = e=>{ EXP.fx = e.target.checked; buildExportDialog(); };
   q('#eAA').onchange = e=>{ EXP.aa = +e.target.value; buildExportDialog(); };
   q('#eBlur').onchange = e=>{ EXP.blur = +e.target.value; buildExportDialog(); };
   q('#eSpeed').onchange = e=>{ if(gif) EXP.gifSpeed=+e.target.value; else EXP.speed=+e.target.value; buildExportDialog(); };
@@ -211,7 +213,7 @@ async function startExport(){
   const t0 = performance.now();
   let blob = null, err = null, gaps = null;
   try{
-    const need = plan.scenes || scenesInUse();
+    const need = (plan.scenes || scenesInUse()).concat(rackScenes());
     if(need.some(id => !progCache[id] && !progFailed[id])){ setProgress(0, 'Compiling shaders…'); await waitForPrograms(need); }
     if(exportJob.cancel) throw new Error('Cancelled');
     const failed = need.find(id => !progCache[id]);
@@ -273,7 +275,7 @@ async function startExport(){
 // has the trails it would have had coming round from the last frame (a whole sequence or timeline just starts afresh)
 async function warmFeedback(plan){
   resetFeedback();
-  if(plan.first > 0 && plan.scenes.some(id => SCENES[id] && SCENES[id].feedback)){   // a part: draw what comes just before it
+  if(plan.first > 0 && plan.scenes.concat(rackScenes()).some(id => SCENES[id] && SCENES[id].feedback)){   // a part: draw what comes just before it
     const n = Math.min(plan.first, Math.ceil(plan.fps*WARM_SECONDS));
     for(let k = n; k >= 1; k--){
       if(exportJob.cancel) return;
@@ -282,7 +284,7 @@ async function warmFeedback(plan){
     }
     return;
   }
-  if(plan.timeline || plan.sequence || !layered() || !LAYERS.some(l => layerOn(l) && SCENES[l.st.scene] && SCENES[l.st.scene].feedback)) return;
+  if(plan.timeline || plan.sequence || !(layered() ? LAYERS.filter(l => layerOn(l)).map(l => l.st.scene) : []).concat(rackScenes()).some(id => SCENES[id] && SCENES[id].feedback)) return;
   const n = Math.min(plan.perLoop, Math.ceil(plan.fps*WARM_SECONDS));
   for(let k = n; k >= 1; k--){
     if(exportJob.cancel) return;
@@ -379,6 +381,7 @@ async function encodeGif(plan){
 // what a PNG sequence of the current look keeps: transparency comes from a Transparent background,
 // on its own or on the bottom layer of a stack (a smaller, offset or masked bottom layer leaves see-through edges too)
 function alphaExport(){
+  if(EXP.fx && rackUsed().length) return {on: false, text: 'Frames are opaque while Output effects are included.'};
   const vis = layered() ? LAYERS.filter(l => layerOn(l)).map(l => formatLayer(l)) : [{st: S, scale: 1, x: 0, y: 0, opacity: 1}];
   if(!vis.length) return {on: false, text: 'Frames are opaque.'};
   const b = vis[0], tr = isTransparent(b.st), framed = layered() && ((+b.scale || 1) < 1 || +b.x || +b.y || (+b.opacity) < 1 || !!b.matte || !!(b.displace && b.warpEdge===0 && (b.warpX || b.warpY)) || +b.key > 0 || +b.mask > 0);

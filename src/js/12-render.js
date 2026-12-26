@@ -449,7 +449,7 @@ function tick(now){
   document.getElementById('sharedMotion')?.updatePlot?.(phase);
   document.getElementById('layerRoutes')?.updateMeters?.(phase,now/1000);
   canvas.classList.toggle('transp', !layered() && isTransparent(S));
-  trackFrame(rawDt, now, drew);
+  trackFrame(rawDt, now, drew); rackSlowHint();
   syncLoopControls();
   tc.textContent = statusText();
   if(stagePending>=0 && glReady()) stagePreviewStep(now);

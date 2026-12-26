@@ -7,7 +7,8 @@ const fmt = (v, step) => { const d = step>=1 ? 0 : Math.min(3, (String(step).spl
 // the value a double-click restores: the loaded preset's value when the slider edits the
 // current look, else the control's own default
 function resetValue(def, obj){
-  const id = def[0];
+  const id = def[0], fx = rackScope(obj);
+  if(fx) return rackReset(fx, id) ?? null;   // an output effect: its own preset
   let ref = null;
   const ce = currentEntry();
   if(ce && S && (obj === S.p || obj === S.g || obj === S.text || obj === S.bg)){
@@ -90,7 +91,7 @@ function loopNote(){
 }
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
 const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live'], ['flyer', 'Flyer']];
-const TAB_OF = {'Character builder': 'layers', 'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live'};
+const TAB_OF = {'Character builder': 'layers', 'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live', 'Output effects': 'live'};
 const tabOf = title => TAB_OF[title] || 'look';
 const curTab = () => SETTINGS.tab === 'stage' ? 'live' : PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';   // Stage had a tab of its own before it joined Live
 function setTab(t){
@@ -311,6 +312,7 @@ function buildPanel(){
   buildLayersSection();
   buildSequenceSection();
   buildStageSection();
+  buildRackSection();   // 12g-output-rack.js
   buildBankSection();
   if(sc.kind !== 'fx' && hasBg(S.scene)) bgSection();   // near the top: below the form's sliders it was hard to find
   buildMotionSection();

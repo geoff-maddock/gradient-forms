@@ -52,8 +52,8 @@ const sanitizeSlots = list => (Array.isArray(list) ? list : []).map(sanitizeSlot
 try{ const o = JSON.parse(localStorage.getItem(STAGE_KEY) || 'null'); if(o) STAGE.slots = sanitizeSlots(o.slots); }catch(e){}
 function saveStage(){ if(SETTINGS.autoProject) scheduleProject(); try{ localStorage.setItem(STAGE_KEY, JSON.stringify({slots: STAGE.slots})); return true; }catch(e){ storageWarning(); return false; } }
 
-// the picture on screen now, as a small still (the canvas keeps its last frame)
-function stageStill(){ try{ return canvas.width && canvas.height ? thumbData(canvas, 0, 0, canvas.width, canvas.height) || '' : ''; }catch(e){ return ''; } }
+// the picture on screen now, as a small still (the canvas keeps its last frame). A still is of the look, so Output effects are left out
+function stageStill(){ try{ if(rackUsed().length && glReady()){ withoutRack(()=>draw(phase, performance.now()/1000)); requestDraw(); } return canvas.width && canvas.height ? thumbData(canvas, 0, 0, canvas.width, canvas.height) || '' : ''; }catch(e){ return ''; } }
 function stageAdd(){
   if(STAGE.slots.length >= STAGE_MAX) return false;
   const look = lookOfNow();

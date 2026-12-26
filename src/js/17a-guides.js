@@ -150,6 +150,11 @@ const HOW_TO=[
     'Press Stop recording, then Replay. Firing a slot interrupts replay. Live input, knob moves and microphone audio are not recorded.',
     'Use Save take for a separate JSON file. Load take restores those scene snapshots even if you have changed the slots. Choose Replay to run it.'
   ],'#takeControls',['#takeControls','#takeReplay','#takeSave']],
+  ['Put effects over everything','output effects stack kaleidoscope trails glitch live perform vj hold bypass midi',[
+    'Choose Perform to reach the Live tab and open Output effects. Pick one under + Add effect. It covers whatever is playing, one look or many layers, and stays when the look changes.',
+    'Add more, up to eight. They apply from top to bottom, and the arrows change the order. Turn each one on or off with its switch or Alt+1 to Alt+8. Hold flips one only while you press it. Amount blends it with the clean picture.',
+    'Bypass all, or Alt+0, shows the clean picture. Flyer type stays on top unless you turn on Affect the flyer type too. Exports include the effects unless you untick them in the export dialog. Copy to layers keeps them in the look itself.'
+  ],'Output effects',['#fxAdd','Output effects','Output effects']],
   ['Perform full screen','vj projector live clean output stage',[
     'Choose Perform to reach the Live tab. Prepare Stage slots before the show if you want to switch looks.',
     'Press F outside a text field to show clean output. In Live, B fades to black and B restores the image.',
