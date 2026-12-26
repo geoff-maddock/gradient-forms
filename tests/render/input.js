@@ -80,7 +80,7 @@ const CHECKS = {
     const settle = () => page.waitForFunction(() => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000});
     const looks = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => [layerProps(l), l.st])));
     // the picture for the keys as they are now, once the pushes have had time to act
-    const pic = ms => page.evaluate(ms => { for(let i = 0; i < (ms < 50 ? 1 : 8); i++){ const t = performance.now(); keyStepAt = t - ms; keyStep(t); } draw(.3, 1); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, ms);
+    const pic = ms => page.evaluate(ms => { if(window.ownStep){ keyStep = ownStep; ownStep = null; } for(let i = 0; i < (ms < 50 ? 1 : 8); i++){ const t = performance.now(); keyStepAt = t - ms; keyStep(t); } draw(.3, 1); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, ms);
     const far = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0)/a.length;
     for(const name of ['one', 'stack']){
       await page.evaluate(async name => { if(name === 'one') setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); else loadScene(sceneList().findIndex(s => s.name === 'Relay bloom')); setPlaying(false); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
@@ -90,6 +90,8 @@ const CHECKS = {
       assert(info.on && info.n >= 5 && info.caps && !info.note, name + ': ' + JSON.stringify(info));
       if(name === 'stack') assert(info.layers === 5 && !info.scenes.includes(0), 'the keys are not spread over the front layers: ' + info.scenes);
       for(const keys of [['q'], ['a'], ['w', 's'], ['e', 'r'], ['z']]){
+        // a pulse fades within a few frames: the page doesn't step the keys itself, so a slow machine sees it at full strength too
+        if(keys[0] === 'z') await page.evaluate(() => { window.ownStep = keyStep; keyStep = () => {}; });
         for(const k of keys) await page.keyboard.down(k);
         const held = await pic(keys[0] === 'z' ? 5 : 250), moved = far(calm, held); for(const k of keys) await page.keyboard.up(k);
         if(keys[1] === 's') assert(moved < .5, `${name}: W and S together do not cancel (${moved})`);
