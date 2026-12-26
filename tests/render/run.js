@@ -981,6 +981,7 @@ async function plan(page){
 }
 async function openPage(browser){
   const page = await browser.newPage({viewport: {width: 900, height: 700}}), errors = [];
+  page.setDefaultTimeout(120000);   // a software renderer on a busy machine can hold a page up for a minute
   page.on('pageerror', e => errors.push(e.message));
   // (WebKit's console also notes the sound a cancelled export threw away)
   page.on('console', m => { if(m.type() === 'error' && !/net::|Failed to load resource|^InternalAudioEncoderCocoa encoding failed$/.test(m.text())) errors.push(m.text().slice(0, 400)); });

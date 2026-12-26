@@ -24,7 +24,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: Firefox on Mac, os: macos-latest, browser: firefox}   # GitHub's Linux machines give Firefox no WebGL
+          # GitHub's Linux machines give Firefox no WebGL, and on a Mac it is slow, so three share its drawing tests
+          - {name: Firefox on Mac (input), os: macos-latest, browser: firefox, part: input, flags: --jobs=1}
+          - {name: Firefox on Mac (1/3), os: macos-latest, browser: firefox, part: drawing, flags: --jobs=1 --shard=1/3}
+          - {name: Firefox on Mac (2/3), os: macos-latest, browser: firefox, part: drawing, flags: --jobs=1 --shard=2/3}
+          - {name: Firefox on Mac (3/3), os: macos-latest, browser: firefox, part: drawing, flags: --jobs=1 --shard=3/3}
           - {name: Safari engine on Mac, os: macos-latest, browser: webkit}
           - {name: Chrome on Mac, os: macos-latest, browser: chrome}
           - {name: Chrome on Windows, os: windows-latest, browser: chrome, flags: --angle=d3d11-warp --jobs=2}
@@ -41,12 +45,13 @@ jobs:
       - if: matrix.browser != 'chrome'
         run: npx --prefix tests/render playwright-core install --with-deps ${{ matrix.browser }}
       - run: node build.js
-      - run: node tests/render/input.js --browser=${{ matrix.browser }} ${{ matrix.flags }}
-      - if: ${{ !cancelled() }}
+      - if: matrix.part != 'drawing'
+        run: node tests/render/input.js --browser=${{ matrix.browser }} ${{ matrix.flags }}
+      - if: ${{ !cancelled() && matrix.part != 'input' }}
         run: node tests/render/run.js --browser=${{ matrix.browser }} ${{ matrix.flags }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: failed-pictures-${{ matrix.browser }}-${{ matrix.os }}
+          name: failed-pictures-${{ strategy.job-index }}
           path: tests/render/out
           if-no-files-found: ignore

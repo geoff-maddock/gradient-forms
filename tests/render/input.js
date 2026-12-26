@@ -245,8 +245,9 @@ async function open(page){ await page.addInitScript(quiet); await page.route(/^h
     const browser = await launch(args), t = Date.now(); let timer;
     try{
       const context = await browser.newContext({viewport: {width: 1300, height: 850}, hasTouch: true}), page = await context.newPage(), errors = [];
+      page.setDefaultTimeout(120000);   // a software renderer on a busy machine can hold a page up for a minute
       page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); await open(page);   // opening a project asks first
-      const note = await Promise.race([fn({page, context, cdp: ENGINE === 'chromium' ? await context.newCDPSession(page) : null}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), 150000 + SOAK*1500); })]);
+      const note = await Promise.race([fn({page, context, cdp: ENGINE === 'chromium' ? await context.newCDPSession(page) : null}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out')), 240000 + SOAK*1500); })]);
       assert(!errors.length, 'page error: ' + errors[0]); console.log(`ok   ${name}  ${typeof note === 'object' ? '\n' + note.map(m => '     ' + JSON.stringify(m)).join('\n') : note || ''} (${((Date.now() - t)/1000).toFixed(1)} s)`);
     }catch(e){ failed++; console.log(`FAIL ${name}: ${e.message.split('\n')[0].slice(0, 500)}`); }
     finally{ clearTimeout(timer); await browser.close(); }
