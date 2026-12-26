@@ -77,14 +77,16 @@ function mouseNudgeTo(d, v){ v = mouseClamp(v, d[2], d[3]); return d[6] === I ? 
 // f: 0 at the left/bottom edge, 1 at the right/top edge; outside the canvas stays at the ends
 function mouseValue(d, f){ return mouseSnap(d, d[2] + mouseClamp(f, 0, 1)*(d[3] - d[2])); }
 // fx, fy: the pointer's place on the frame, 0..1, y down
-function mouseXYApply(st, pair, fx, fy){
-  const dx = mouseParamDef(st.scene, pair[0]), dy = mouseParamDef(st.scene, pair[1]);
+// lim: {slider: [low, high]}, a shorter range than the slider's own (Auto setup leaves out the ends that blank the picture)
+function mouseLimited(d, lim){ const r = d && lim && Object.hasOwn(lim, d[0]) && lim[d[0]]; if(!Array.isArray(r) || !(r[0] < r[1])) return d; const o = d.slice(); o[2] = Math.max(d[2], r[0]); o[3] = Math.min(d[3], r[1]); return o[2] < o[3] ? o : d; }
+function mouseXYApply(st, pair, fx, fy, lim){
+  const dx = mouseLimited(mouseParamDef(st.scene, pair[0]), lim), dy = mouseLimited(mouseParamDef(st.scene, pair[1]), lim);
   if(dx) st.p[pair[0]] = mouseValue(dx, fx);
   if(dy) st.p[pair[1]] = mouseValue(dy, 1 - fy);
 }
 // Shift in X–Y: move both sliders from where they are by the pointer's movement (dx, dy: fractions of the frame), k as fast
-function mouseXYNudge(st, pair, dx, dy, k){
-  const ex = mouseParamDef(st.scene, pair[0]), ey = mouseParamDef(st.scene, pair[1]);
+function mouseXYNudge(st, pair, dx, dy, k, lim){
+  const ex = mouseLimited(mouseParamDef(st.scene, pair[0]), lim), ey = mouseLimited(mouseParamDef(st.scene, pair[1]), lim);
   if(ex) st.p[pair[0]] = mouseNudgeTo(ex, (+st.p[pair[0]] || 0) + dx*k*(ex[3] - ex[2]));
   if(ey) st.p[pair[1]] = mouseNudgeTo(ey, (+st.p[pair[1]] || 0) - dy*k*(ey[3] - ey[2]));
 }
@@ -125,9 +127,9 @@ function mouseWheelTarget(scene, saved){
   return mouseRanked(scene).find(k => !pair.includes(k)) || mouseRanked(scene)[0] || null;
 }
 // one wheel movement (px; negative is up) on that target: 'zoom' zooms; a slider moves 5% of its range per 100 px, at least a step
-function mouseWheelStep(st, target, deltaPx){
+function mouseWheelStep(st, target, deltaPx, lim){
   if(target === 'zoom') return mouseWheelApply(st, deltaPx);
-  const d = mouseParamDef(st.scene, target); if(!d || !deltaPx) return false;
+  const d = mouseLimited(mouseParamDef(st.scene, target), lim); if(!d || !deltaPx) return false;
   const was = +st.p[target] || 0;
   let dv = -deltaPx/100*.05*(d[3] - d[2]);
   if(d[6] === I) dv = Math.sign(dv)*Math.max(1, Math.round(Math.abs(dv)));

@@ -108,8 +108,8 @@ function mouseApplyAt(st, f, k){
   const mode = mouseGMode || SETTINGS.mouseMode;
   if(mode === 'xy'){
     const pair = mouseXYPair(st.scene, SETTINGS.mouseXY);
-    if(k !== 1){ if(mouseAt) mouseXYNudge(st, pair, f.x - mouseAt.x, f.y - mouseAt.y, k); }
-    else mouseXYApply(st, pair, f.x, f.y);
+    if(k !== 1){ if(mouseAt) mouseXYNudge(st, pair, f.x - mouseAt.x, f.y - mouseAt.y, k, mouseLimitsFor(st)); }
+    else mouseXYApply(st, pair, f.x, f.y, mouseLimitsFor(st));
   } else if(mouseAt && movingFigure()) transformFigure(2*k*(f.x-mouseAt.x),2*k*(mouseAt.y-f.y),1);
   else if(mouseAt) mouseDragApply(st, mouseDragKind(st.scene), mouseAt, f, canvas.width/(canvas.height || 1), k);
 }
@@ -195,7 +195,7 @@ canvas.addEventListener('wheel', e=>{
     if(transformFigure(0,0,Math.exp(-px*.001))){ mouseRefresh(); saveHashSoon(); }
     return;
   }
-  if(mouseWheelStep(st, target, px)){ mouseRefresh(); saveHashSoon(); mouseFlash(st, target); }
+  if(mouseWheelStep(st, target, px, mouseLimitsFor(st))){ mouseRefresh(); saveHashSoon(); mouseFlash(st, target); }
 }, {passive: false});
 window.addEventListener('resize', ()=>{ if(!mouseChip.hidden) mousePlace(mouseChip, 0, 0); });
 
@@ -209,7 +209,8 @@ function buildMouseSection(){
   const body = s.querySelector('.mouseBody'), hint = h => { const n = document.createElement('div'); n.className = 'hint'; n.innerHTML = h; body.appendChild(n); };
   syncMouse();
   if(!scene) return;
-  if(SETTINGS.mouseMode === 'off'){ hint('The mouse leaves the image alone. Pick <b>Drag</b> to turn, move or zoom the form with the mouse, or <b>X–Y</b> to play two sliders by moving over the image.'); return; }
+  buildAutoSetup(s);   // 12e1-auto-setup.js
+  if(SETTINGS.mouseMode === 'off'){ hint(LAYERS.some(hasPointerRoutes) ? 'The layers follow the pointer. <b>Drag</b> and <b>X–Y</b> play the selected layer as well.' : 'The mouse leaves the image alone. Pick <b>Drag</b> to turn, move or zoom the form with the mouse, or <b>X–Y</b> to play two sliders by moving over the image.'); return; }
   if(mouseLocked()) hint('<b>This layer is locked</b> in Layers, so the mouse leaves it alone.');
   if(SETTINGS.mouseMode === 'drag'){
     const parts=figureParts();
@@ -264,19 +265,21 @@ function buildMouseSection(){
   const wheel = `<div class="row mouseRow"><label for="mouseW">Wheel</label><select id="mouseW">${noZoom ? '' : `<option value="zoom"${wt === 'zoom' ? ' selected' : ''}>Zoom</option>`}${opts.map(p => `<option value="${esc(p[0])}"${p[0] === wt ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></div>`;
   body.insertAdjacentHTML('beforeend', menu('mouseX', 'X (left → right)', pair[0]) + menu('mouseY', 'Y (bottom → top)', pair[1]) + wheel +
     `<div class="row chk"><label for="mouseHold">Only while pressed</label><input type="checkbox" id="mouseHold"${SETTINGS.mouseHold ? ' checked' : ''}></div>`);
+  for(const [id, k, name] of [['mouseX', 'x', 'X'], ['mouseY', 'y', 'Y'], ['mouseW', 'w', 'the wheel']]) autoLockRow(body.querySelector('#' + id).parentNode, k, name);
   const xs = body.querySelector('#mouseX'), ys = body.querySelector('#mouseY');
   const pick = (mine, other)=>{
     const was = mouseXYPair(scene, SETTINGS.mouseXY), x = xs.value, y = ys.value;
     let next = [x, y];
     if(x === y) next = mine === xs ? [x, was[0]] : [was[1], y];   // picking the other menu's slider swaps them
+    delete SETTINGS.mouseLimits[scene];   // picked by hand: the whole range
     SETTINGS.mouseXY[scene] = next; saveSettings(); xs.value = next[0]; ys.value = next[1]; syncMouse();
   };
   xs.onchange = ()=>pick(xs, ys); ys.onchange = ()=>pick(ys, xs);
-  body.querySelector('#mouseW').onchange = e=>{ SETTINGS.mouseWheel[scene] = e.target.value; saveSettings(); syncMouse(); };
+  body.querySelector('#mouseW').onchange = e=>{ delete SETTINGS.mouseLimits[scene]; SETTINGS.mouseWheel[scene] = e.target.value; saveSettings(); syncMouse(); };
   body.querySelector('#mouseHold').onchange = e=>{ SETTINGS.mouseHold = e.target.checked; saveSettings(); buildPanel(); };
   const custom = Array.isArray(SETTINGS.mouseXY[scene]);
   hint(`${SETTINGS.mouseHold ? 'Press and move' : 'Move'} over the image to play these two sliders, and scroll to play the wheel's. Each visualizer remembers its own pair${custom ? ' · <a href="#" class="mouseReset">back to the default pair</a>' : ''}.`);
   hint(MOUSE_KEYS_HINT);
   const rs = body.querySelector('.mouseReset');
-  if(rs) rs.onclick = e=>{ e.preventDefault(); delete SETTINGS.mouseXY[scene]; saveSettings(); buildPanel(); syncMouse(); };
+  if(rs) rs.onclick = e=>{ e.preventDefault(); delete SETTINGS.mouseXY[scene]; delete SETTINGS.mouseLimits[scene]; saveSettings(); buildPanel(); syncMouse(); };
 }

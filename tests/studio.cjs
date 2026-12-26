@@ -463,7 +463,7 @@ setImmediate(async()=>{
         assert.equal(body.flipX,1);
         assert.equal(g.layers[wing].flipX,0);
       }
-      const textScenes=Object.keys(g.SCENES).filter(id=>g.SCENES[id].text);
+      const textScenes=Object.keys(g.SCENES).filter(id=>g.SCENES[id].text && !g.SCENES[id].textFor);   // textFor: the Text section shows only with one of its settings
       assert.ok(textScenes.length>=13);
       for(const id of textScenes){
         g.selectVisualizer(id,0);
@@ -712,6 +712,17 @@ setImmediate(async()=>{
         assert.equal(layer().repeater.mode,'ring');
         assert.equal(route('opacity').from,1);
         assert.equal(g.linkObject().L[4].routes.scale.source,'pointerX');
+        // a route on one of the form's own sliders: listed, saved, and dropped for a form without that slider
+        const scene=layer().st.scene, own=g.SCENES[scene].params.map(d=>'p.'+d[0]).find(k=>g.cleanRoutes({[k]:{source:'wave'}},scene));
+        assert.ok([...by('routeTarget').options].some(o=>o.value===own));
+        add(own);
+        const [,,lo,hi]=g.SCENES[scene].params.find(d=>'p.'+d[0]===own);
+        assert.equal(route(own).from,lo); assert.equal(route(own).to,hi);
+        assert.equal(g.linkObject().L[4].routes[own].to,hi);
+        assert.equal(g.openProject(g.projectData()),'Project opened.');
+        assert.equal(route(own).source,'wave');
+        assert.equal(g.cleanRoutes({'p.noSuchSlider':{source:'wave'},'p.constructor':{source:'wave'}},scene),undefined);
+        assert.equal(g.cleanRoutes({[own]:{source:'wave'}}),undefined);
       }
       loadNamed('Counterform');
       g.workspace('compose'); g.setActiveLayer(4);

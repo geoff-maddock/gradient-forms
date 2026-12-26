@@ -31,6 +31,26 @@ const CHECKS = {
     await page.keyboard.down('Control'); await page.mouse.wheel(0, -120); await page.keyboard.up('Control'); await page.waitForTimeout(100);
     assert(await page.evaluate(() => S.g.zoom) > z, 'Ctrl and the wheel did not zoom');
   },
+  // Auto setup: strong sliders on the mouse for one form, and pointer routes for a stack, without touching the look
+  async autoSetup({page}){
+    await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutup', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); delete SETTINGS.mouseXY.cutup; SETTINGS.mouseMode = 'off'; });
+    const one = await page.evaluate(async () => { const was = JSON.stringify(S.p); await autoFormSetup(false); return {pair: SETTINGS.mouseXY.cutup, mode: SETTINGS.mouseMode, same: JSON.stringify(S.p) === was, note: autoNote, busy: autoBusy, gl: gl.getError()}; });
+    assert(one.mode === 'xy' && one.same && !one.busy && !one.gl && !one.note, 'Auto setup: ' + JSON.stringify(one));
+    assert(one.pair.includes('inkShift') && !one.pair.includes('kaleidoSize'), 'Auto setup picked ' + one.pair);
+    await page.evaluate(() => { loadScene(sceneList().findIndex(s => s.name === 'Relay bloom')); setPlaying(false); });
+    for(const kind of ['parallax', 'fan', 'scatter', 'follow', 'strongest']){
+      const r = await page.evaluate(async kind => { const was = JSON.stringify(LAYERS.map(l => [l.st.p, l.x, l.y, l.turn, l.scale])), n = histIdx; await autoStackSetup(kind); flushPendingSave(); return {note: autoNote, routes: LAYERS.map(l => Object.keys(l.routes || {})), scenes: LAYERS.map(l => l.st.scene), same: JSON.stringify(LAYERS.map(l => [l.st.p, l.x, l.y, l.turn, l.scale])) === was, steps: histIdx - n}; }, kind);
+      assert(r.same && r.steps === 1, `${kind} changed the look or took ${r.steps} undo steps`);
+      assert(r.routes.filter(k => k.length).length >= 5, `${kind} routed ${JSON.stringify(r)}`);
+      assert(!r.routes[0].length, `${kind} moved the background`);
+      assert(r.scenes.every((s, i) => s !== 'registration' || !r.routes[i].length), `${kind} moved the frame marks`);
+      const b = await page.locator('#stage canvas').first().boundingBox(), shot = async (x, y) => { await page.mouse.move(b.x + b.width*x, b.y + b.height*y); return page.evaluate(() => { draw(.3, performance.now()/1000 + 60); return canvas.toDataURL('image/png').length + ':' + canvas.toDataURL('image/png').slice(-4000); }); };
+      assert(await shot(.1, .8) !== await shot(.9, .2), `${kind} does not follow the pointer`);
+      assert(await page.evaluate(() => LAYERS.every(l => !liveValues.has(l.st))), `${kind} left live values behind`);
+    }
+    await page.evaluate(() => { document.getElementById('autoClear')?.click(); });
+    assert(await page.evaluate(() => !LAYERS.some(hasPointerRoutes)), 'Stop following the pointer left routes');
+  },
   async images({page}){
     const png = Buffer.from((await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutout', preset: 0, blend: 0, key: 0})], 0); const c = document.createElement('canvas'); c.width = 1200; c.height = 600; const x = c.getContext('2d'); x.fillStyle = '#f40'; x.fillRect(300, 0, 600, 600); return c.toDataURL(); })).split(',')[1], 'base64');
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => document.getElementById('iPick').click())]);
