@@ -33,6 +33,7 @@ const CHECKS = {
   },
   // Auto setup: strong sliders on the mouse for one form, and pointer routes for a stack, without touching the look
   async autoSetup({page}){
+    await small(page);
     await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutup', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); delete SETTINGS.mouseXY.cutup; SETTINGS.mouseMode = 'off'; });
     const one = await page.evaluate(async () => { const was = JSON.stringify(S.p); await autoFormSetup(false); return {pair: SETTINGS.mouseXY.cutup, mode: SETTINGS.mouseMode, same: JSON.stringify(S.p) === was, note: autoNote, busy: autoBusy, gl: gl.getError()}; });
     assert(one.mode === 'xy' && one.same && !one.busy && !one.gl && !one.note, 'Auto setup: ' + JSON.stringify(one));
@@ -53,10 +54,12 @@ const CHECKS = {
   },
   // keyboard play: hold, let go, pulse, chords, Shift, Esc, and the look as it was afterwards
   async keyPlay({page}){
-    const settle = () => page.waitForFunction(() => !autoBusy && keyMap.some(Boolean), null, {timeout: 60000});
+    await small(page);
+    // quick keys come at once, then the tested ones are stored
+    const settle = () => page.waitForFunction(() => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000});
     const looks = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => [layerProps(l), l.st])));
     // the picture for the keys as they are now, once the pushes have had time to act
-    const pic = ms => page.evaluate(ms => { const t = performance.now(); keyStepAt = t - ms; keyStep(t); draw(.3, 1); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, ms);
+    const pic = ms => page.evaluate(ms => { for(let i = 0; i < (ms < 50 ? 1 : 8); i++){ const t = performance.now(); keyStepAt = t - ms; keyStep(t); } draw(.3, 1); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, ms);
     const far = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0)/a.length;
     for(const name of ['one', 'stack']){
       await page.evaluate(async name => { if(name === 'one') setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); else loadScene(sceneList().findIndex(s => s.name === 'Relay bloom')); setPlaying(false); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
@@ -71,7 +74,7 @@ const CHECKS = {
         if(keys[1] === 's') assert(moved < .5, `${name}: W and S together do not cancel (${moved})`);
         else if(keys[0] === 'q' || keys[0] === 'a'){ if(name === 'stack' || keys[0] === 'q') info[keys[0]] = moved; }
         else assert(moved > .3, `${name}: ${keys} changed the picture by only ${moved}`);
-        for(let i = 0; i < 12; i++) await pic(250);
+        await page.evaluate(() => { for(let i = 0; i < 12; i++){ const t = performance.now(); keyStepAt = t - 250; keyStep(t); } });
         assert(far(calm, await pic(250)) < .05, `${name}: the look did not come back after ${keys}`);
       }
       assert(Math.max(info.q || 0, info.a || 0) > .3, `${name}: neither Q nor A does anything`);
@@ -211,6 +214,8 @@ async function soak({page}, seconds){
 // No list thumbnails or shaders made ahead in the background, from before the first frame: in the software renderer each heavy 3D
 // form takes seconds, and the queue of them starves the page of frames. These checks are about input, not drawing.
 const quiet = () => document.addEventListener('DOMContentLoaded', () => { window.thumbStep = () => false; window.prewarmStep = () => {}; });
+// a small canvas, for checks that draw layered scenes many times: at full size they took over two minutes on GitHub's machines
+const small = page => page.evaluate(() => { resize = () => {}; canvas.width = canvas.height = 200; });
 async function open(page){ await page.addInitScript(quiet); await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); }
 (async () => {
   let failed = 0; const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];

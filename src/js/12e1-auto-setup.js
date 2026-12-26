@@ -117,7 +117,7 @@ function autoSay(text){ autoNote = text; const n = document.getElementById(autoN
 // runs one setup at a time; the buttons are off meanwhile
 async function autoRun(fn, whose = 'mouse'){
   if(autoBusy || recording || !glReady()) return;
-  autoBusy = true; autoNoteFor = whose; autoSay('Testing the sliders…'); document.querySelectorAll('.autoSet button, #keyAuto, #keyShuffle, .keyRow select').forEach(b => b.disabled = true);
+  autoBusy = true; autoNoteFor = whose; autoSay('Testing the sliders…'); document.querySelectorAll('.autoSet button, #keyAuto, #keyShuffle, .playRow select').forEach(b => b.disabled = true);
   let said = '';
   try{ said = await fn() || ''; }
   catch(e){ said = e.message === 'stopped' ? 'Stopped, because the look changed.' : 'The test failed: ' + e.message; }
