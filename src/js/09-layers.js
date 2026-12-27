@@ -710,7 +710,7 @@ const SCENE_DEFS = [
     {vis:'texture', preset:5, blend:4, key:0, opacity:.3}]},
   {name:'The fortune wheel', layers:[
     {vis:'glyphs', preset:3, ...BOTTOM, p:{eyeSize:.5, rays:48, rayLen:1.5, spin:1, boil:0, goldPos:0, flow:0}, pal:['#f7c548', '#ff7a3f'], bg:{mode:0, c0:'#ff4f3a', c1:'#c22f4a'}},
-    {vis:'glyphs', preset:22, blend:0, key:0, bg:{mode:2}, scale:.86, p:{disc:1, beat:1}},
+    {vis:'glyphs', preset:22, blend:0, key:0, bg:{mode:2}, scale:.86, p:{disc:1, beat:1, symScale:1}},
     {vis:'texture', preset:4, blend:4, key:0, opacity:.5}]},
   {name:'Knock on the beat', layers:[
     {vis:'portal', preset:12, ...BOTTOM, p:{rows:2, slide:4, doors:1, beat:1, swaps:4, crest:.5, family:11}},
