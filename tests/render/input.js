@@ -63,7 +63,8 @@ const CHECKS = {
     const visit = async (url = home, google = true) => { step(page, `${mode} visit`); const p = await context.newPage(); p.on('framenavigated', f => step(page, 'opened ' + f.url().replace(home, '/').slice(0, 20))); p.on('crash', () => step(page, 'crashed')); p.on('pageerror', e => step(page, 'error ' + e.message)); await p.addInitScript(quiet); await p.addInitScript(still); if(!google) await p.route(/fonts\.g/, r => r.abort()); await p.goto(url, {waitUntil: 'commit'}); return p; }, ready = p => p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0, null, {polling: 100});
     try{
       await page.goto('about:blank');   // the page every check starts with would go on drawing, and take the graphics process from the visits
-      const first = await visit(home, false);   // Google's answer isn't what this is about, and a slow one holds the page up await ready(first); if(!await first.evaluate(() => 'serviceWorker' in navigator)) return 'this browser has no service workers here';
+      // without Google: its answer isn't what this is about, and a slow one holds the page up
+      const first = await visit(home, false); await ready(first); if(!await first.evaluate(() => 'serviceWorker' in navigator)) return 'this browser has no service workers here';
       step(page, 'keep files'); await first.waitForFunction(() => appKept !== null, null, {polling: 200}); assert(await first.evaluate(() => appKept), 'some files were not kept');
       await first.evaluate(() => { document.getElementById('fileMenu').open = true; }); assert(await first.isVisible('#installApp') && /^Works offline/.test(await first.textContent('#appMsg')), 'the File menu does not say so');
       await first.evaluate(() => { appPrompt = null; }); await first.click('#installApp'); assert(await first.isVisible('#appMsg') && !/^Works offline/.test(await first.textContent('#appMsg')), 'no steps to install');
