@@ -1800,9 +1800,13 @@ float automataD(vec2 q, float sA, float sB){
 float glyphD(vec2 q, float base){
   float sA = base*17.3 + gC*3.1, sB = base*17.3 + gCn*3.1;
   if(u_automata > .5) return automataD(q, sA, sB);
-  gSeed = sA; float d = bladeGlyph(q);
   // blending two distance fields erodes thin parts half way, so swell the blend by the same amount
-  if(gEase > 0.){ gSeed = sB; d = mix(d, bladeGlyph(q), gEase) - .17*u_width*sin(PI*gEase); }
+  float d = 0.;
+  for(int i = LOOP0; i < 2; i++){
+    if(i == 1 && gEase <= 0.) break;
+    gSeed = i == 0 ? sA : sB; float g = bladeGlyph(q);
+    d = i == 0 ? g : mix(d, g, gEase) - .17*u_width*sin(PI*gEase);
+  }
   return d;
 }
 // the layout: distance to the nearest glyph, in screen units
@@ -1810,26 +1814,23 @@ float sceneD(vec2 p){
   float lay = floor(u_layout + .5), asp = uRes.x/uRes.y;
   float cols = max(1., floor(u_cols + .5)), rows = max(1., floor(u_rows + .5));
   vec2 cs = vec2(2.*asp/cols, 2./rows), id = clamp(floor((p + vec2(asp, 1.))/cs), vec2(0.), vec2(cols - 1., rows - 1.));
-  if(lay == 1.){
-    float s = min(cs.x, cs.y)*.5*u_size;
-    return glyphD((p - ((id + .5)*cs - vec2(asp, 1.)))/s, 1. + id.x + id.y*cols)*s;
+  // where the glyph sits, its scale and its seed; one glyph unless the layout is rows
+  vec2 at = vec2(0.), sc = vec2(u_size*.5); float base = 1.; bool row = lay == 2.;
+  if(lay == 1. || row){
+    at = (id + .5)*cs - vec2(asp, 1.); base = 1. + id.x + id.y*cols;
+    sc = row ? vec2(cs.x*.62, cs.y*.36)*u_size : vec2(min(cs.x, cs.y)*.5*u_size);
+  } else if(lay == 3.){   // close-up: a crop out along the modules, moving to a new spot with each re-synthesis
+    float oa = hash12(vec2(gC, 5.3))*TAU, ob = hash12(vec2(gCn, 5.3))*TAU;
+    sc = vec2(u_size*2.6); at = -mix(vec2(cos(oa), sin(oa)), vec2(cos(ob), sin(ob)), gEase)*.42*u_reach*sc;
   }
-  if(lay == 2.){   // rows of glyph text: squashed glyphs that overlap their neighbours
-    vec2 sc = vec2(cs.x*.62, cs.y*.36)*u_size;
-    float d = 1e3;
-    for(int k = -1; k <= 1; k++){
-      float x = id.x + float(k); if(x < 0. || x > cols - 1.) continue;
-      d = min(d, glyphD((p - ((vec2(x, id.y) + .5)*cs - vec2(asp, 1.)))/sc, 1. + x + id.y*cols)*min(sc.x, sc.y));
-    }
-    return d;
+  float d = 1e3;
+  for(int i = LOOP0; i < 3; i++){   // rows of glyph text: squashed glyphs that overlap their neighbours
+    float k = row ? float(i - 1) : 0., x = id.x + k;
+    if(row && (x < 0. || x > cols - 1.)) continue;
+    d = min(d, glyphD((p - at - vec2(k*cs.x, 0.))/sc, base + k)*min(sc.x, sc.y));
+    if(!row) break;
   }
-  if(lay == 3.){   // close-up: a crop out along the modules, moving to a new spot with each re-synthesis
-    float s = u_size*2.6, oa = hash12(vec2(gC, 5.3))*TAU, ob = hash12(vec2(gCn, 5.3))*TAU;
-    vec2 off = mix(vec2(cos(oa), sin(oa)), vec2(cos(ob), sin(ob)), gEase)*.42*u_reach;
-    return glyphD(p/s + off, 1.)*s;
-  }
-  float s = u_size*.5;
-  return glyphD(p/s, 1.)*s;
+  return d;
 }
 float hair(float d, float w){ return 1. - smoothstep(w - px, w + px, abs(d)); }
 // a specimen tag: an ink block with rows of tiny data bits
@@ -1849,15 +1850,16 @@ vec3 image(vec2 p){
   gEase = u_morph > .001 ? smoothstep(1. - u_morph, 1., cT) : 0.;
   vec3 paper = pal(u_paperPos + uPhase*uPalCycles), inkC = pal(u_inkPos + uPhase*uPalCycles), shd = pal(u_shadowPos + uPhase*uPalCycles);
   if(u_invert > .5){ vec3 t = paper; paper = inkC; inkC = t; }
-  float shM = 0.;
-  if(u_shadow > 0.){ vec2 so = vec2(cos(u_shadowAng), sin(u_shadowAng))*u_shadow; shM = 1. - smoothstep(-px, px, sceneD(p - so)); }
-  float inkM = 0., midM = 0., st = floor(u_style + .5);
+  float shM = 0., inkM = 0., midM = 0., st = floor(u_style + .5), g = u_pix, d = 0.; vec2 pc = (floor(p/g) + .5)*g;
+  for(int i = LOOP0; i < 2; i++){   // the shadow, then the glyphs: one call, so the shader holds one copy of them
+    if(i == 0 && u_shadow <= 0.) continue;
+    d = sceneD(i == 0 ? p - vec2(cos(u_shadowAng), sin(u_shadowAng))*u_shadow : st == 1. ? pc : p);
+    if(i == 0) shM = 1. - smoothstep(-px, px, d);
+  }
   if(st == 1.){   // pixel grid: one square per cell, grey inside, ink along the edge
-    float g = u_pix; vec2 pc = (floor(p/g) + .5)*g;
-    float dc = sceneD(pc), sq = 1. - smoothstep(-px, px, boxD(p - pc, vec2(g*.4))), inside = step(dc, 0.), edge = step(-g*1.6, dc);
+    float dc = d, sq = 1. - smoothstep(-px, px, boxD(p - pc, vec2(g*.4))), inside = step(dc, 0.), edge = step(-g*1.6, dc);
     inkM = sq*inside*edge; midM = sq*inside*(1. - edge);
   } else {
-    float d = sceneD(p);
     if(st == 2.){   // contour lines: the outline plus nested lines inside the thick parts
       float sp = u_contourGap, k = clamp(floor(-d/sp + .5), 0., floor(u_contours + .5) - 1.);
       inkM = hair(d + k*sp, max(px*1.2, .0018));
@@ -8090,7 +8092,7 @@ vec3 image(vec2 p){
   float er = floor(u_erase + .5), gap = floor(u_eraseGap + .5);
   vec3 acc = vec3(0.);
   float a = 0., cut = 0.;                                  // covered so far, and the part of that an eraser took: the ground shows there
-  for(int jj = 3; jj >= 0; jj--){
+  for(int jj = 3 + LOOP0; jj >= 0; jj--){
     float j = float(jj);
     if(j >= NS) continue;
     bool rub = j > .5 && (er > 2.5 || (er > 1.5 ? mod(j, 2.) > .5 : er > .5 && j > NS - 1.5));
@@ -8103,7 +8105,7 @@ vec3 image(vec2 p){
     // the stamps in stretches of 8, last first: a pixel out of reach of a whole stretch skips it (its stamps would draw
     // nothing here). A burst jumps from spoke to spoke, so there only the frame of the whole burst can rule stamps out
     float dt = 1./max(S - 1., 1.), reach = u_size*(rub ? u_eraseSize*lb : max(lb, eyeR)) + px*2.;
-    for(int c = 19; c >= 0; c--){
+    for(int c = 19 + LOOP0; c >= 0; c--){
       int lo = c*8, hi = min(lo + 7, int(S) - 1);
       if(hi < lo) continue;
       float ta = float(lo)*dt, tb = float(hi)*dt;

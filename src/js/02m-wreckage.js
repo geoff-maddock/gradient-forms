@@ -66,7 +66,8 @@ vec3 wreckage(vec2 p, vec2 s01){
       vec2 q = rot(u_rake + .25*sin(k*2.4))*p; vec3 c = stopCol(o + k);
       float st = wn(vec2(q.x*2.2, q.y*70.), k + 60.), st2 = wn(vec2(q.x*.8, q.y*19.), k + 61.);
       c = mix(c, stopCol(o + k + 1.), u_streak*smoothstep(.5, .72, st2)*(.5 + .5*st));
-      float e = .012, hx = slab(p + vec2(e, 0.), k) - h, hy = slab(p + vec2(0., e), k) - h;
+      float e = .012, hx, hy;
+      for(int j = LOOP0; j < 2; j++){ float s = slab(p + (j == 0 ? vec2(e, 0.) : vec2(0., e)), k) - h; if(j == 0) hx = s; else hy = s; }
       vec3 nn = normalize(vec3(-hx, -hy, e*2.2)); float lit = dot(nn, normalize(vec3(-.5, .7, .6)));
       c *= mix(1., .62 + .62*lit + .12*(st - .5), u_relief); c += u_relief*.35*pow(clamp(lit, 0., 1.), 14.);
       if(hash11(k*5.3 + o) < u_gridOn){ float k2; c = gridAt(p, c, mix(c, stopCol(o + k + 3.), .75), bend.y, mod(k, 2.) < .5 ? 1. : 2., k2); }
@@ -93,10 +94,14 @@ vec3 image(vec2 p){
   float f = fract(uPhase*floor(u_floods + .5)); float n = floor(u_steps + .5); if(n > .5) f = floor(f*n)/n;
   gFl = u_flood*smoothstep(.0, .3, f)*smoothstep(.75, .45, f);
   vec2 s = (p*uZoom*vec2(uRes.y/uRes.x, 1.))*.5 + .5;
-  if(u_fringe < .01) return wreckage(p, s);
-  vec2 d = vec2(cos(u_rake), -sin(u_rake))*u_fringe*.012;
-  vec3 a = wreckage(p + d, s), b = wreckage(p, s), c = wreckage(p - d, s);
-  return vec3(a.r, b.g, c.b);
+  // the fringe: each colour channel from its own copy, a little along the rake
+  vec2 d = vec2(cos(u_rake), -sin(u_rake))*u_fringe*.012; vec3 col = vec3(0.);
+  for(int i = LOOP0; i < 3; i++){
+    bool flat1 = u_fringe < .01; vec3 c = wreckage(flat1 ? p : p + d*float(1 - i), s);
+    if(flat1) return c;
+    col += c*(i == 0 ? vec3(1., 0., 0.) : i == 1 ? vec3(0., 1., 0.) : vec3(0., 0., 1.));
+  }
+  return col;
 }`
 };
 SCENES.splinters = {
