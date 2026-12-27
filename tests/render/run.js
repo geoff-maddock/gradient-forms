@@ -928,6 +928,28 @@ const CHECKS = {
     }
     return {fail, note, shot: RT.shot()};
   },
+  // Collage glyphs cut up, on printed paper and as torn scraps
+  async fragments(name){
+    const fail = []; let note = '';
+    RT.vis('glyphs', BANKS.glyphs.findIndex(b => b.name === 'Torn scraps')); RT.size(192, 1); await RT.compile(['glyphs']);
+    if(name === 'cuts' || name === 'papers'){   // every kind of cut, paper and outline looks different from the others
+      const lists = name === 'cuts' ? {frag: [0, 1, 2, 3, 4], cut: [1, 2, 3, 4, 5, 6]} : {paper: [0, 1, 2, 3, 4, 5, 6, 7, 8]};
+      for(const id in lists){
+        Object.assign(S.p, {layout: 2, tiles: 2, split: 0, tilt: 0, swaps: 0, boil: 0, frag: 0, fragShare: 1, paper: 0, paperShare: 1, cut: 1, bare: 0});
+        const f = lists[id].map(v => { S.p[id] = v; return RT.frame(.3); });
+        for(let a = 0; a < f.length; a++) for(let b = a + 1; b < f.length; b++) if(RT.diff(f[a], f[b]) < 1.5) fail.push(`${id} ${lists[id][a]} and ${lists[id][b]} look the same`);
+      }
+    } else if(name === 'loops') for(const layout of [1, 2, 3]){
+      Object.assign(S.p, {layout, frag: 5, fragShare: 1, paper: 9, swaps: 5, swapShare: 1, sync: 0, land: 1, boil: .5});
+      const d = RT.diff(RT.frame(0), RT.frame(1)); note += d.toFixed(2) + ' '; if(d > .1) fail.push(`layout ${layout} does not close its loop (${d.toFixed(2)})`);
+    } else {
+      Object.assign(S.p, {stack: 1, gaps: .3}); S.bg.mode = 2;
+      const one = RT.frame(.3); let two; singlePassCache.glyphs = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.glyphs; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
+      if(!one.some((v, i) => i % 4 === 3 && v < 60)) fail.push('nothing is see-through between scraps');
+    }
+    return {fail, note, shot: RT.shot()};
+  },
   // open a scene the moment the page has loaded, with the app's own frame loop running
   async firstLoad(name){
     RT.scene(name);
@@ -1027,6 +1049,7 @@ async function plan(page){
   add('fold', ['0 inside out', '1 petals', '2 spiral', '3 disc', '4 ball', '5 arches']);
   add('truchet', ['edges', 'loops', 'clear']);
   add('symbols', ['draws', 'loops', 'clear']);
+  add('fragments', ['cuts', 'papers', 'loops', 'clear']);
   add('corridor', ['loops', 'clear', 'doorways']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);

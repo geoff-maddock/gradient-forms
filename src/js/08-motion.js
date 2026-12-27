@@ -819,7 +819,7 @@ const MOTION_DEFS = {
     'Die colour sweep | p.panelPos ramp 1 1',
     'Colour drift | p.offset ramp 1 1',
     'Flicker swell | p.flicker sin 1 .2; p.tilt sin 1 .3',
-    'Boil pulse | p.boil sin 2 .2',
+    'Boil pulse | p.boil sin 2 .2; p.slip sin 1 .3',
     'Ray breathe | p.rayLen sin 1 .2; p.tone sin 1 .3',
   ],
   beadCoils:[

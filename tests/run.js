@@ -3670,7 +3670,7 @@ section('collage glyphs');
   ok(/vec2 c = \(NE < 1\.5 \? vec2\(0\.\)/.test(g), 'a single radiant sits in the middle of the frame');
   ok(/if\(ec > 1\.5\) continue;/.test(g) && /\/\/ an eyeball/.test(g), 'radiants can have an eye, an eyeball or nothing (a bare sunburst)');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
-  ok(R.BANKS.glyphs.length === 12 && R.MOTION_DEFS.glyphs.length === 6 && R.MOTION_DEFS.glyphs.every(m => !/p\.(panelSize|flicker|rayLen)/.test(m) || /p\.(symScale|tilt|tone)/.test(m)), 'twelve presets, and six motion sets that move the drawn layouts too');
+  ok(R.BANKS.glyphs.length === 20 && R.MOTION_DEFS.glyphs.length === 6 && R.MOTION_DEFS.glyphs.every(m => !/p\.(panelSize|flicker|rayLen)/.test(m) || /p\.(symScale|tilt|tone)/.test(m)), 'twenty presets, and six motion sets that move the drawn layouts too');
   const B = R.BANKS.glyphs;
   ok(B.some(p => p.p.symSet === 5) && B.some(p => p.p.panelShape === 3) && B.some(p => p.p.eyeCentre === 2) && B.some(p => p.p.panelShape === 4), 'presets show an eyeball swarm, a circuit wall, a bare sunburst and circuit chips');
   ok(B.some(p => p.bg.mode === 2), 'a preset shows the transparent background (for stacking)');
@@ -3683,21 +3683,24 @@ section('drawn symbols');
   const sc = R.SCENES.glyphs, g = sc.glsl, B = R.BANKS.glyphs, lib = R.SYMBOL_LIB, ids = sc.params.map(d => d[0]), def = id => sc.params.find(d => d[0] === id)[5];
   // the library
   const cases = [...lib.matchAll(/^  case (\d+):/gm)].map(m => +m[1]);
-  ok(R.SYMBOLS.length === 24 && cases.length === 23 && cases.every((c, i) => c === i) && /^  default: \{/m.test(lib), 'every one of the 24 symbols is drawn, in the order of the list');
-  ok(R.SYMBOL_FAMILIES.every(([, from, many]) => from >= 0 && many > 0 && from + many <= 24), 'families are runs of the list');
-  const used = new Set(); for (const [, from, many] of R.SYMBOL_FAMILIES.slice(1)) for (let i = 0; i < many; i++) used.add(from + i);
-  ok(used.size === 24, 'every symbol belongs to a family');
+  const more = cases.slice(23).filter(c => c >= 24);
+  ok(R.SYMBOLS.length === 64 && new Set(R.SYMBOLS).size === 64 && cases.slice(0, 23).every((c, i) => c === i) && /^  default: \{/m.test(lib), 'the first 24 symbols are drawn in the order of the list');
+  ok(more.length === 32 && more.every((c, i) => c === i + 24) && /default: +\/\/ letters/.test(lib) && /float syType\(int k/.test(lib), 'so are the next 32, and the last eight are letters');
+  ok(R.SYMBOL_FAMILIES.every(([, from, many]) => from >= 0 && many > 0 && from + many <= 64), 'families are runs of the list');
+  const used = new Set(); for (const [, from, many] of R.SYMBOL_FAMILIES.slice(1, -1)) for (let i = 0; i < many; i++) used.add(from + i);
+  ok(JSON.stringify(R.SYMBOL_FAMILIES.slice(0, 5)) === '[["classics",0,24],["mystic",0,8],["night sky",12,7],["garden",7,5],["pop",19,5]]', 'the first five families keep their runs, so saved looks keep their symbols');
+  ok(used.size === 64 && R.SYMBOL_FAMILIES.at(-1).join() === 'everything,0,64', 'every symbol belongs to a family');
   ok(sc.params.find(d => d[0] === 'family')[1] === 'Symbols: ' + R.SYMBOL_FAMILIES.map(f => f[0]).join(' · ') && sc.params.find(d => d[0] === 'family')[3] === R.SYMBOL_FAMILIES.length - 1, 'the control lists the families');
   R.SYMBOL_FAMILIES.forEach(([, from, many], i) => ok(g.includes(`f < ${i}.5 ? vec2(${from}., ${many}.)`), `the shader knows family ${i}`));
   ok((g.match(/syDraw\(/g) || []).length === 2 && (lib.match(/syParts\(/g) || []).length === 2, 'the big drawing function is called from one place, so it compiles once');
   // old looks
   ok(def('layout') === 0 && B.slice(0, 6).every(p => !p.p.layout) && ['Collage scatter', 'Eyeball swarm', 'Circuit wall', 'Sunburst', 'Chip wall', 'Chip spine'].every((n, i) => B[i].name === n), 'saved looks, which have no layout, stay a scatter, and the first six presets keep their places');
-  ok(B.slice(6).length === 6 && B.slice(6).every(p => p.p.layout > 0) && [1, 2].every(l => B.some(p => p.p.layout === l)) && [2, 3, 4].every(f => B.some(p => p.p.family === f)), 'six new presets show both layouts and the families');
+  ok(B.slice(6).length === 14 && B.slice(6).every(p => p.p.layout > 0) && [1, 2].every(l => B.some(p => p.p.layout === l)) && [2, 3, 4].every(f => B.some(p => p.p.family === f)), 'the presets after them show both layouts and the families');
   // which controls show
   const h = l => sc.hides({layout: l});
-  ok([0, 1, 2].every(l => h(l).every(id => ids.includes(id)) && !h(l).includes('layout')), 'only real controls are hidden, and never the layout');
+  ok([0, 1, 2, 3].every(l => h(l).every(id => ids.includes(id)) && !h(l).includes('layout')), 'only real controls are hidden, and never the layout');
   ok(h(0).includes('tiles') && !h(0).includes('panels') && h(1).includes('panels') && h(1).includes('cut') && !h(2).includes('cut') && !h(1).includes('blink'), 'each layout shows its own controls');
-  ok(ids.every(id => [0, 1, 2].some(l => !h(l).includes(id))), 'every control shows in some layout');
+  ok(ids.every(id => [0, 1, 2, 3].some(l => !h(l).includes(id))), 'every control shows in some layout');
   // swaps close the loop: at the end of it every piece is back on its first symbol
   ok(/x = uPhase\*n \+ w\*\(1\. - u_sync\)/.test(g) && /st = mod\(floor\(x\), n\);/.test(g), 'pieces swap a whole number of times per loop');
   // the ground's colour is never used for the first two colours or the third
@@ -3708,6 +3711,21 @@ section('drawn symbols');
     if ([ia, ib, ic].some(i => i % N === gr)) clash++;
   }
   ok(clash === 0 && /ic = ia \+ ib - g; if\(mod\(ic - g, N\) < \.5\) ic = ib;/.test(g), 'a symbol never takes the colour of its own ground');
+}
+
+section('collage fragments');
+{
+  const sc = R.SCENES.glyphs, g = sc.glsl, B = R.BANKS.glyphs, prm = id => sc.params.find(d => d[0] === id), opts = id => prm(id)[1].split(': ')[1].split(' · ');
+  ok(prm('frag')[5] === 0 && prm('paper')[5] === 0 && prm('bare')[5] === 0 && B.slice(6, 12).every(p => !p.p.frag && !p.p.paper && !p.p.bare && p.p.layout < 3 && !(p.p.cut > 4)), 'looks saved before fragments stay whole, on plain paper');
+  for (const id of ['layout', 'family', 'paper', 'frag', 'cut']) ok(opts(id).length === prm(id)[3] + 1, `${id}: a name for each setting`);
+  ok(/1\. \+ floor\(e\.y\*4\.\)/.test(g) && opts('frag').length === 6 && /1\. \+ floor\(e2\.y\*8\.\)/.test(g) && opts('paper').length === 10, 'mixed picks from every kind of cut and every paper');
+  const h = p => sc.hides({layout: 2, paper: 0, frag: 0, ...p});
+  ok(h({}).includes('slip') && h({}).includes('paperShare') && h({}).includes('stack') && !h({frag: 2, paper: 1}).some(id => ['slip', 'cuts', 'splice', 'fragShare', 'paperShare'].includes(id)), 'cutting and paper details show once they are used');
+  ok(h({frag: 1}).includes('cuts') && !h({frag: 1}).includes('slip') && !h({layout: 3}).includes('stack') && !h({layout: 3}).includes('cut'), 'halves need no count of cuts; scraps show their layers');
+  ok([1, 2, 3, 4, 5].every(f => B.some(p => p.p.frag === f)) && B.some(p => p.p.layout === 3) && B.some(p => p.p.bare === 1 && p.bg.mode === 2) && B.some(p => p.p.family === 9), 'presets show every kind of cut, scraps, bare paper over a clear ground, and letters');
+  // the shards' uneven sectors: the drawn middle angle, found in four steps, undoes the bend closely
+  let bad = 0; for (let m = 0; m < 6.28; m += .05) { let th = m; for (let j = 0; j < 4; j++) th = m - .45 * Math.sin(th * 2); if (Math.abs(th + .45 * Math.sin(th * 2) - m) > .5) bad++; }
+  ok(bad === 0, 'shards fly out along their own middle');
 }
 
 section('scene groups');

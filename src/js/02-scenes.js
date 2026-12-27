@@ -5780,10 +5780,13 @@ vec3 image(vec2 p){
 glyphs: {
   name:'Collage glyphs', kind:'2d', bg:true,
   params:[
-    ['layout','Layout: scatter · mosaic · stickers',0,2,1,0,I], ['family','Symbols: all · mystic · night sky · garden · pop',0,4,1,0,I],
+    ['layout','Layout: scatter · mosaic · stickers · scraps',0,3,1,0,I], ['family','Symbols: ' + SYMBOL_FAMILIES.map(f => f[0]).join(' · '),0,SYMBOL_FAMILIES.length - 1,1,0,I],
+    ['stack','Layers of paper',1,6,1,4,I],
     ['tiles','Big pieces across the short side',1,6,1,2,I], ['split','Split into smaller pieces',0,1,.01,.55], ['gaps','Empty spaces',0,1,.01,0],
     ['symScale','Symbol scale',.5,1.3,.01,1], ['tilt','Tilt',0,1,.01,.3], ['line','Ink line weight',.3,2.5,.05,1], ['tone','Printed dots',0,1,.01,.6],
-    ['cut','Sticker shape: mixed · square · circle · arch · starburst',0,4,1,0,I], ['wobble','Wobbly cut edge',0,1,.01,.5], ['edge','White border',0,1,.01,.5], ['shadow','Drop shadow',0,1,.01,.6],
+    ['paper','Printed paper: none · newsprint · sheet music · graph paper · map · stripes · checks · barcode · big dots · mixed',0,9,1,0,I], ['paperShare','Share on printed paper',0,1,.01,.5], ['bare','Share with no symbol',0,1,.01,0],
+    ['frag','Fragments: whole · halves · strips · shuffled squares · shards · mixed',0,5,1,0,I], ['fragShare','Share cut up',0,1,.01,.7], ['cuts','Cuts',2,9,1,5,I], ['slip','Slip apart',0,1,.01,.5], ['splice','Splice in other symbols',0,1,.01,.35],
+    ['cut','Cut shape: mixed · square · circle · arch · starburst · torn paper · shard',0,6,1,0,I], ['wobble','Wobbly cut edge',0,1,.01,.5], ['edge','White border',0,1,.01,.5], ['shadow','Drop shadow',0,1,.01,.6],
     ['swaps','Swaps / loop (0 = still)',0,32,1,4,I], ['swapShare','Share that swap',0,1,.01,.6], ['sync','Swap together',0,1,.01,0], ['land','Landing bounce',0,1,.01,.4],
     ['symbols','Symbol scatter',0,1,.01,.8], ['symSet','Symbols: all · eyes · targets · plus & rings · squares · eyeballs',0,5,1,0,I],
     ['symDensity','Symbols across the frame',4,60,.5,22], ['symFill','Symbol fill (share of cells)',0,1,.01,.45],
@@ -5799,10 +5802,11 @@ glyphs: {
     ['ink','Ink darkness',0,1,.01,.9], ['colSpan','Colour span',0,1,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
   // the scatter and the drawn layouts share only their eyes' movement, the boil and the ink
-  hides:p => p.layout < .5 ? ['family', 'tiles', 'split', 'gaps', 'symScale', 'tilt', 'line', 'tone', 'cut', 'wobble', 'edge', 'shadow', 'swaps', 'swapShare', 'sync', 'land']
+  hides:p => p.layout < .5 ? ['family', 'stack', 'tiles', 'split', 'gaps', 'symScale', 'tilt', 'line', 'tone', 'paper', 'paperShare', 'bare', 'frag', 'fragShare', 'cuts', 'slip', 'splice', 'cut', 'wobble', 'edge', 'shadow', 'swaps', 'swapShare', 'sync', 'land']
     : ['symbols', 'symSet', 'symDensity', 'symFill', 'symSize', 'symJitter', 'flicker', 'flickerSteps', 'panels', 'panelShape', 'placement', 'panelSize', 'pixel', 'panelSteps', 'panelPos',
-      'eyes', 'eyeCentre', 'eyeSize', 'rays', 'rayLen', 'spin', 'irisPos', 'goldPos', 'colSpan'].concat(p.layout < 1.5 ? ['cut', 'wobble', 'edge', 'shadow'] : []),
-  groups:{layout:'Shape', family:'Shape', tiles:'Layout', split:'Layout', gaps:'Layout', symScale:'Shape', tilt:'Layout', line:'Shape', tone:'Colour & shading',
+      'eyes', 'eyeCentre', 'eyeSize', 'rays', 'rayLen', 'spin', 'irisPos', 'goldPos', 'colSpan'].concat(p.layout < 1.5 ? ['cut', 'wobble', 'edge', 'shadow'] : [], p.layout < 2.5 ? ['stack'] : [],
+        p.paper < .5 ? ['paperShare'] : [], p.frag < .5 ? ['fragShare', 'cuts', 'slip', 'splice'] : p.frag < 1.5 ? ['cuts'] : []),
+  groups:{layout:'Shape', family:'Shape', stack:'Layout', paper:'Shape', paperShare:'Shape', bare:'Shape', frag:'Shape', fragShare:'Shape', cuts:'Shape', slip:'Shape', splice:'Shape', tiles:'Layout', split:'Layout', gaps:'Layout', symScale:'Shape', tilt:'Layout', line:'Shape', tone:'Colour & shading',
     cut:'Shape', wobble:'Shape', edge:'Shape', shadow:'Colour & shading', swaps:'Animation', swapShare:'Animation', sync:'Animation', land:'Animation', symbols:'Shape', symSet:'Shape', symDensity:'Shape', symFill:'Shape', symSize:'Shape', symJitter:'Layout', flicker:'Animation', flickerSteps:'Animation',
     panels:'Shape', panelShape:'Shape', placement:'Layout', panelSize:'Shape', pixel:'Shape', panelSteps:'Animation', panelPos:'Colour & shading',
     eyes:'Shape', eyeCentre:'Shape', eyeSize:'Shape', rays:'Shape', rayLen:'Shape', blink:'Animation', blinkCycles:'Animation', look:'Animation', lookCycles:'Animation', spin:'Animation',
@@ -5821,9 +5825,12 @@ glyphs: {
 // Everything boils: jitters to a new spot each step, like stop-motion.
 // Or, in place of the scatter, drawn symbols (01a-symbols.js) in pieces of mixed sizes: a square is split in four,
 // and some of those again. A mosaic fills the frame edge to edge; stickers are cut shapes with a border and a shadow.
+// Scraps are several sheets of stickers, each on its own turned grid, so torn pieces overlap. A piece can be printed
+// paper, and can be cut up: its halves, strips, squares or shards slip apart and may each show another symbol.
 // Each piece swaps for another symbol a whole number of times per loop, at its own moment or all together.
 // Seamless: flicker, redraws and boil step a whole number of times per loop; blinks, glances and
 // halo turns are whole cycles.
+float glSeed;   // this piece's own number, for torn edges
 bool glPanelIn(float sh, vec2 q, vec2 hs){       // inside a panel: rectangle, cross, arch (a full wall is a big rectangle)
   if(sh < .5 || sh > 2.5) return abs(q.x) <= hs.x && abs(q.y) <= hs.y;
   if(sh < 1.5) return (abs(q.x) <= hs.x*.32 && abs(q.y) <= hs.y) || (abs(q.y - hs.y*.4) <= hs.y*.14 && abs(q.x) <= hs.x);
@@ -5867,11 +5874,78 @@ float glCut(float k, vec2 v){
   if(k < 1.5) return syBox(v, vec2(.88));
   if(k < 2.5) return length(v) - .94;
   if(k < 3.5) return v.y > .1 ? length(v - vec2(0., .1)) - .82 : syBox(v + vec2(0., .4), vec2(.82, .52));
-  return syStar(v, 16., 1.02, .86);
+  if(k < 4.5) return syStar(v, 16., 1.02, .86);
+  if(k < 5.5){                                    // torn paper: four uneven sides, each with a rough edge
+    float d = syBox(rot(.1*sin(glSeed*40.))*v, vec2(.84, .66 + .16*sin(glSeed*70.)));
+    return d + .05*sin(v.x*5. + glSeed*50.)*sin(v.y*4. + glSeed*90.) + .05*(noise1(v.x*13. + v.y*4., glSeed + 1.) + noise1(v.y*13. - v.x*4., glSeed + 2.) - 1.) + .03*(noise1((v.x - v.y)*45., glSeed + 3.) - .5);
+  }
+  float d = -9.;                                  // a shard: a crooked triangle
+  for(int i = 0; i < 3; i++){ float a = float(i)*TAU/3. + glSeed*TAU + .5*sin(glSeed*30. + float(i)*2.); d = max(d, dot(v, vec2(cos(a), sin(a))) - .5); }
+  return d;
 }
-vec4 glPieces(vec2 p, float px, float asp, float off, float bst){
-  syCol = vec4(background(gl_FragCoord.xy/uRes), 1.); syInk = glInk();
-  bool stick = floor(u_layout + .5) > 1.5;
+// printed paper over the whole piece v, in the ground's colour g with print in a and b
+vec3 glPaper(float k, vec2 v, vec3 g, vec3 a, vec3 b, float s){
+  vec3 old = mix(SY_PAPER, g, .16); float w = syLw*.5;
+  if(k < 1.5){                                    // newsprint: columns of words under a headline
+    float hl = step(.52, v.y), rows = mix(17., 4.6, hl), col = floor((v.x + 1.5)*1.6), cx = fract((v.x + 1.5)*1.6), ry = v.y*rows, row = floor(ry);
+    float wx = v.x*mix(11., 5., hl) + row*3.7, word = step(.13 + .3*noise1(floor(wx), row + s*9.), fract(wx));
+    float line = syCov((abs(fract(ry) - .5) - mix(.2, .33, hl))/rows)*word*mix(step(.07, cx)*step(cx, .93 - .4*step(.8, hash12(vec2(row, col + s*31.)))), 1., hl);
+    vec2 ph = v - vec2(.42, -.1); float pic = syCov(syBox(ph, vec2(.3, .24)));   // a photograph, in dots
+    vec3 c = mix(old, syInk, line*.82*(1. - pic));
+    return mix(c, mix(old, a, syCov((length(fract(rot(.78)*ph*14.) - .5) - .3 - .5*ph.y)/14.)), pic);
+  }
+  if(k < 2.5){                                    // sheet music: staves with notes
+    float y = v.y*1.7, st = floor(y), f = (fract(y) - .5)/1.7, line = syCov(abs(mod(f + .0275, .055) - .0275) - w)*step(abs(f), .13);
+    float x = v.x*5.5 + st*.37, i = floor(x); vec2 n = vec2((fract(x) - .4)/5.5, f - (floor(hash12(vec2(i + s*17., st))*7.) - 3.)*.0275);
+    float note = min(syOval(rot(.4)*n, vec2(.042, .03)), sySeg(n, vec2(.035, 0.), vec2(.035, .17)) - w*1.5);
+    return mix(old, syInk, max(line*.75, syCov(note)*step(hash12(vec2(i, st + s*23.)), .8)));
+  }
+  if(k < 3.5){                                    // graph paper
+    vec2 q = abs(fract(v*7.) - .5)/7., Q = abs(fract(v*1.4) - .5)/1.4;
+    return mix(mix(old, a, .55*syCov(min(q.x, q.y) - w*.5)), a, syCov(min(Q.x, Q.y) - w*1.2));
+  }
+  if(k < 4.5){                                    // a map: land, water and height lines
+    vec2 q = v*1.7 + s*20.; float h = sin(q.x + 1.3*sin(q.y*.9)) + sin(q.y*1.4 + 1.1*sin(q.x*1.2)), e = h*4.;
+    vec3 c = h < -.5 ? mix(SY_PAPER, b, .7) : mix(SY_PAPER, g, .45);
+    c = mix(c, a, .7*syCov((abs(fract(e) - .5)/4. - w)*.5)*step(-.5, h)); return mix(c, syInk, syCov((abs(h + .5) - w*2.)*.5));
+  }
+  if(k < 5.5) return mix(g, a, syCov((abs(fract((v.x + v.y)*2.6) - .5) - .25)/3.7));
+  if(k < 6.5){ vec2 q = sin(v*PI*2.5); return mix(g, a, clamp(.5 + q.x*q.y/(PI*2.5*syPx*max(length(cos(v*PI*2.5)*q.yx), .1)), 0., 1.)); }
+  if(k < 7.5){                                    // a barcode
+    float x = v.x*17., bar = syCov((abs(fract(x) - .5) - .08 - .4*hash12(vec2(floor(x), s*29.)))/17.)*step(-.62, v.y)*step(.12, hash12(vec2(floor(x), s*37.)));
+    vec2 q = vec2(fract(v.x*7.) - .5, (v.y + .76)*7.); float dig = step(max(abs(q.x)*1.3, abs(q.y)*.8), .4)*step(.4, hash12(floor(vec2(v.x*28., v.y*24.)) + s*11.));
+    return mix(SY_PAPER, syInk, max(bar, dig*step(v.y, -.62)));
+  }
+  float n = 4.; vec2 q = rot(.5)*v*n; return mix(g, a, syCov((length(fract(q) - .5) - .28 - .24*sin(v.y*1.6 + s*6.))/n));
+}
+// cut the piece at v into fragments (halves, strips, squares or shards): moves v to where its fragment came from, gives
+// the distance to the fragment's own edge in fd, and returns the fragment's number
+float glFrag(float k, inout vec2 v, float s, float n, float slip, out float fd){
+  float a = hash12(vec2(s*91., 3.))*TAU;
+  if(k < 1.5){                                    // two halves, slid along the cut and pulled apart
+    a = floor(a*8./TAU + .5)*TAU/8. + .3*(hash12(vec2(s*53., 9.)) - .5); vec2 nn = vec2(cos(a), sin(a)); float o = .2*(hash12(vec2(s*37., 5.)) - .5), h = dot(v, nn) > o ? 1. : -1.;
+    v -= h*slip*(.05*nn + .3*vec2(-nn.y, nn.x)); fd = -h*(dot(v, nn) - o); return h*.5 + .5;
+  }
+  if(k < 2.5){                                    // strips, each slid its own way
+    mat2 m = rot(floor(a*4./TAU)*PI*.25); vec2 q = m*v; float y = (q.y + 1.2)*n/2.4, i = floor(y);
+    q.x -= slip*(mod(i, 2.)*2. - 1.)*(.12 + .4*hash12(vec2(i, s*47.))); fd = (abs(fract(y) - .5) - .5)*2.4/n + .025*slip; v = q*m; return i;
+  }
+  if(k < 3.5){                                    // squares, some swapped for one nearer the middle, where the symbol is, and turned
+    n = ceil(n*.6); float c = 2./n; vec2 i = floor((v + 1.)/c), l = v + 1. - (i + .5)*c; float id = i.x + i.y*n; vec3 h = hash33(vec3(i, s*61.));
+    fd = max(abs(l.x), abs(l.y)) - c*.5 + .02*slip;
+    if(h.x < slip && max(abs(v.x), abs(v.y)) < 1.){ float t = floor(h.y*4.); l = t < 1. ? l : t < 2. ? vec2(-l.y, l.x) : t < 3. ? -l : vec2(l.y, -l.x); vec3 g = hash33(vec3(i + 40., s*67.)); v = clamp((floor(g.xy*n) + .5)*c - 1., vec2(c*.5 - .72), vec2(.72 - c*.5)) + l; }
+    return id;
+  }
+  // shards round a point off the middle, flung outward
+  vec2 o = .3*(hash33(vec3(s*71., 2., 7.)).xy - .5), q = v - o; float t = atan(q.y, q.x) + a, w = t + .45*sin(t*2.) + TAU, i = mod(floor(w/TAU*n), n), mid = (i + .5)/n*TAU, th = mid;
+  for(int j = 0; j < 4; j++) th = mid - .45*sin(th*2.);
+  vec3 h = hash33(vec3(i, s*83., 4.)); vec2 e = vec2(cos(th - a), sin(th - a)); q = rot(slip*.5*(h.y - .5))*(q - e*slip*(.05 + .22*h.x));
+  t = atan(q.y, q.x) + a; w = t + .45*sin(t*2.); fd = (abs(mod(w - mid + PI, TAU) - PI) - PI/n)*length(q)/(1. + .9*max(cos(t*2.), -.5)); fd = max(fd, -length(q)); v = q + o; return i;
+}
+// one sheet of pieces, painted onto syCol; sheet 0 is all there is in a mosaic or stickers
+void glPieces(vec2 p, float px, float asp, float off, float bst, float sheet){
+  float lay = floor(u_layout + .5); bool stick = lay > 1.5, scrap = lay > 2.5;
+  if(scrap){ vec3 o = hash33(vec3(sheet, 6.1, 2.7)); p = rot(o.z*TAU)*p + (o.xy - .5)*2.; }
   // find the piece: a grid centred on the frame, its squares split up to three times
   float s = 2.*min(asp, 1.)/floor(u_tiles + .5), lv = 0.;
   vec2 q = p + s*.5*ceil(2.*vec2(asp, 1.)/s - .001), id = floor(q/s);
@@ -5879,42 +5953,62 @@ vec4 glPieces(vec2 p, float px, float asp, float off, float bst){
     if(hash12(id*1.7 + lv*13.1) >= u_split*(1. - .18*lv)) break;
     s *= .5; id = floor(q/s); lv += 1.;
   }
-  vec2 l = q - (id + .5)*s; float R = s*.5*(stick ? .92 : 1.); id += lv*31.;
-  if(hash12(id*2.3 + 5.) < u_gaps) return syCol;
+  vec2 l = q - (id + .5)*s; float R = s*.5*(stick ? .92 : 1.); id += lv*31. + sheet*57.;
+  if(hash12(id*2.3 + 5.) < u_gaps) return;
   // which symbol and colours: a new pick each swap
   float n = floor(u_swaps + .5), w = hash12(id + 3.7), x = uPhase*n + w*(1. - u_sync), st = 0., since = 1.;
   if(n > .5 && hash12(id + 8.1) < u_swapShare){ st = mod(floor(x), n); since = fract(x); }
   vec3 z = hash33(vec3(id, st*7.7 + 1.)), y = hash33(vec3(id + 4.4, st*3.7 + 2.));
-  float N = float(uNStops), g = floor(z.x*N), ia = g + 1. + floor(z.y*(N - 1.)), ib = g + 1. + mod(ia - g + floor(z.z*max(N - 2., 1.)), max(N - 1., 1.));
+  // cut up, or on printed paper
+  float N = float(uNStops), fk = floor(u_frag + .5), pk = floor(u_paper + .5), fd = -9., pick = y.z; vec3 e = hash33(vec3(id + 9.2, st*5.3 + 3.)), e2 = hash33(vec3(id + 2.6, st*9.1 + 5.)); glSeed = e.z;
+  bool cutUp = fk > .5 && e.x < u_fragShare;
+  vec2 jit = glJit(vec3(id, 3.), bst), u = rot(scrap ? e2.z*TAU : 0.)*rot(u_tilt*(y.x - .5) + jit.x*.12)*l/R + jit*.05;
+  if(scrap) u *= 1.12;
+  if(cutUp){
+    if(fk > 4.5) fk = 1. + floor(e.y*4.);
+    if(stick) u *= 1. + .3*u_slip;
+    float fi = glFrag(fk, u, e.z, floor(u_cuts + .5), u_slip, fd); vec3 h = hash33(vec3(id + fi*3.1, st + 70.));
+    if(h.x < u_splice*(fk > 2.5 && fk < 3.5 ? .5 : 1.)){ pick = h.y; z = fract(z + h); }   // this one is from another piece
+  }
+  pk = pk > .5 && e2.x < u_paperShare ? pk > 8.5 ? 1. + floor(e2.y*8.) : pk : 0.;
+  float g = floor(z.x*N), ia = g + 1. + floor(z.y*(N - 1.)), ib = g + 1. + mod(ia - g + floor(z.z*max(N - 2., 1.)), max(N - 1., 1.));
   float ic = ia + ib - g; if(mod(ic - g, N) < .5) ic = ib;   // no colour matches the ground
   vec3 ground = glStop(g, off), ca = glStop(ia, off), cb = glStop(ib, off), cc = glStop(ic, off);
-  vec2 jit = glJit(vec3(id, 3.), bst);
-  vec2 u = rot(u_tilt*(y.x - .5) + jit.x*.12)*l/R + jit*.05;
   syPx = px*.75/R; syLw = max(.024*u_line, syPx*.6);
-  vec2 d = u; vec4 was; float edge = -9.;
+  vec2 d = u; vec4 was = syCol; float edge = -9., rim = .07;
   if(stick){
-    float k = floor(u_cut + .5); if(k < .5) k = 1. + floor(y.y*4.);
+    float k = floor(u_cut + .5); if(k < .5) k = scrap ? y.y < .55 ? 5. : y.y < .8 ? 6. : 1. + floor(y.y*50. - 40.)*.2 : 1. + floor(y.y*4.);
+    if(k > 4.5) rim = .02 + .12*noise1(u.x*9. + u.y*7., glSeed + 5.);   // torn paper shows an uneven white edge
     float wob = u_wobble*(.024*sin(u.x*23. + z.x*9.) + .02*sin(u.y*31. + z.y*9.));
-    syCol = bgOver(syCol, vec3(0.), .62*u_shadow*smoothstep(.07, -.05, glCut(k, u - vec2(.05, -.07)) + wob));
-    edge = glCut(k, u) + wob; syFill(edge - .07*u_edge, SY_PAPER); was = syCol; syFill(edge, ground);
+    syCol = bgOver(syCol, vec3(0.), .62*u_shadow*smoothstep(.07, -.05, max(glCut(k, u - vec2(.05, -.07)) + wob, fd)));
+    edge = glCut(k, u) + wob; if(cutUp) edge = max(edge, fd + rim*u_edge); syFill(edge - rim*u_edge, SY_PAPER); was = syCol; syFill(edge, ground);
     d = u*1.42; if(k > 2.5 && k < 3.5) d.y += .1;
-  } else { syFill(-9., ground); d = u*1.17; }
+  } else {
+    if(cutUp){ syFill(-9., mix(ground, syInk, .8)); syFill(fd, SY_PAPER); edge = fd + .025; was = syCol; }
+    syFill(edge, ground); d = u*1.17;
+  }
+  if(pk > .5) syFill(edge, glPaper(pk, u, ground, ca, cb, e.z));
   float dots = length(fract(rot(.78)*u*8.) - .5) - .48*u_tone*smoothstep(1., -1.1, u.y);
-  syCol = bgOver(syCol, mix(ground, cb, .5), clamp(.5 - dots/(8.*syPx), 0., 1.)*step(.01, u_tone));
-  if(stick) syCol = mix(was, syCol, syCov(edge));
+  syCol = bgOver(syCol, mix(ground, cb, .5), clamp(.5 - dots/(8.*syPx), 0., 1.)*step(.01, u_tone)*step(pk, .5));
+  bool clip = cutUp || scrap || (stick && floor(u_cut + .5) > 4.5);
+  vec4 sheetCol = was; if(stick) syCol = mix(was, syCol, syCov(edge));
   // the symbol, landing with a bounce after a swap
   float grow = u_symScale*(1. + u_land*.7*exp(-since*9.)*cos(since*26.)*smoothstep(1., .9, since));
   d /= grow; syPx /= grow; syPx *= stick ? 1.42 : 1.17; syLw = max(.024*u_line, syPx*.6);
   float f = floor(u_family + .5); vec2 run = ${SYMBOL_FAMILIES.map(([, from, many], i) => `f < ${i}.5 ? vec2(${from}., ${many}.)`).join(' : ')} : vec2(0., 24.);
   float lid = 1. - u_blink*pow(max(0., cos(T*floor(u_blinkCycles + .5) + z.x*TAU)), 60.), lc = T*floor(u_lookCycles + .5);
-  if(max(abs(d.x), abs(d.y)) < 1.15) syDraw(int(run.x + min(floor(y.z*run.y), run.y - 1.)), d, ca, cb, cc, lid, u_look*vec2(cos(lc + z.y*TAU), sin(2.*lc + z.z*TAU)));
+  if(max(abs(d.x), abs(d.y)) < 1.15 && e2.z >= u_bare) syDraw(int(run.x + min(floor(pick*run.y), run.y - 1.)), d, ca, cb, cc, lid, u_look*vec2(cos(lc + z.y*TAU), sin(2.*lc + z.z*TAU)));
+  if(clip){ syPx = px*.75/R; syCol = mix(sheetCol, syCol, syCov(edge)); }   // a cut symbol ends where its paper does
   if(!stick){ syPx = px*.75; syFill(-(max(abs(l.x), abs(l.y)) - s*.5 + .006*u_line), syInk); }   // the line between tiles
-  return syCol;
 }
 vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
-  if(floor(u_layout + .5) > .5) return bgDone(glPieces(p, px, asp, off, floor(uPhase*floor(u_boilSteps + .5))));
+  if(floor(u_layout + .5) > .5){
+    syCol = vec4(background(gl_FragCoord.xy/uRes), 1.); syInk = glInk();
+    for(int i = LOOP0; i < 6; i++){ if(i > 0 && (u_layout < 2.5 || float(i) >= floor(u_stack + .5))) break; glPieces(p, px, asp, off, floor(uPhase*floor(u_boilSteps + .5)), float(i)); }
+    return bgDone(syCol);
+  }
   float bst = floor(uPhase*floor(u_boilSteps + .5));
   vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 ink = glInk();
   // pixel panels (at the back): rectangles, crosses, arches, or one wall filling the frame

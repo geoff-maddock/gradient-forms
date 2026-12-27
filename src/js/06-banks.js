@@ -788,6 +788,15 @@ const VARIANTS = {
     {n:'Garden stamps', p:{layout:2, family:3, tiles:3, split:.2, cut:1, wobble:.25, tilt:.5, edge:1, swaps:3}, pal:['#e8593b','#2f7d4f','#f6d8a8','#f4a7b9','#24524a','#f2b632'], bg:'warm'},
     {n:'Beat stamps', p:{layout:1, family:4, tiles:2, split:.35, swaps:8, swapShare:1, sync:1, land:.8, line:1.4, tone:0}, pal:['#ffe600','#ff2e93','#00c2d1','#ffffff','#7a3cff']},
     {n:'Loose stickers', p:{layout:2, tiles:3, split:.4, gaps:.45, cut:4, tilt:1, boil:.6, boilSteps:24, shadow:.4}, pal:['#ff5d5d','#34c3a0','#ffd23f','#f7f3e8','#3d5afe','#ff9f5a'], bg:'clear'},
+    // torn, cut up and on printed paper
+    {n:'Torn scraps', p:{layout:3, family:10, stack:5, tiles:2, split:.45, paper:9, paperShare:.45, bare:.2, frag:5, fragShare:.2, swaps:3, swapShare:.4, shadow:.8, boil:.2}, pal:['#e4452f','#1d5c63','#f0b73a','#efe3cb','#23284f','#f08fa8'], bg:'warm'},
+    {n:'Picture dictionary', p:{layout:1, family:10, tiles:3, split:.6, swaps:4, tone:.35}, pal:['#f3e6cf','#ff4f3a','#1f6f78','#f7c548','#ff9ac1','#2b2f77']},
+    {n:'Odd halves', p:{layout:1, family:10, tiles:2, split:.4, frag:1, fragShare:1, splice:1, slip:.12, swaps:6, swapShare:.7}, pal:['#ffcf33','#e8356d','#133c55','#f8f1e3','#28b59b','#ff7f3f']},
+    {n:'Shredded strips', p:{layout:2, family:10, tiles:2, split:.35, cut:1, frag:2, fragShare:1, cuts:6, slip:.4, splice:.15, paper:9, paperShare:.35, tilt:.2, swaps:3}, pal:['#ff5a36','#0f4c5c','#fbe6c2','#e36bae','#f4b942','#5f0f40'], bg:'warm'},
+    {n:'Shuffled squares', p:{layout:1, family:10, tiles:2, split:.3, frag:3, fragShare:1, cuts:6, slip:.4, splice:.2, tone:.3, swaps:6}, pal:['#f5efe0','#d7263d','#1b998b','#2e294e','#f4d35e']},
+    {n:'Shattered plates', p:{layout:2, family:10, tiles:2, split:.5, cut:2, wobble:0, frag:4, fragShare:1, cuts:7, slip:.6, splice:.2, swaps:4, land:.6}, pal:['#2447b8','#f6f0e2','#7fb2e5','#e9573f','#14213d'], bg:'warm'},
+    {n:'Ransom note', p:{layout:2, family:9, tiles:4, split:.25, gaps:.05, cut:5, paper:9, paperShare:.6, tilt:.5, tone:0, edge:.3, swaps:8, swapShare:.8, shadow:.8, line:.8}, pal:['#e23b2e','#f4efe2','#111318','#f2c230','#3b6ea8'], bg:'warm'},
+    {n:'Paper scraps', p:{layout:3, stack:5, tiles:2, split:.35, paper:9, paperShare:1, bare:1, frag:4, fragShare:.12, swaps:0, shadow:.7, edge:.7, boil:.1}, pal:['#d9b48a','#7a4b3a','#efe2c6','#5b7a78','#c4553b'], bg:'clear'},
   ],
   beadCoils:[
     {n:'Eyelet loops', p:{path:1, style:1, coils:2, beads:96, beadSize:.034, tight:1.1, loopSize:.3, hole:.55, tube:.3, bands:2, crawl:3}, bg:'clear'},
