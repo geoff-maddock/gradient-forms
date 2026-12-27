@@ -5778,17 +5778,17 @@ vec3 image(vec2 p){
 }`
 },
 glyphs: {
-  name:'Collage glyphs', kind:'2d', bg:true,
+  name:'Collage glyphs', kind:'2d', bg:true, kicks:true,
   params:[
     ['layout','Layout: scatter · mosaic · stickers · scraps · mandala · totem',0,5,1,0,I], ['family','Symbols: ' + SYMBOL_FAMILIES.map(f => f[0]).join(' · '),0,SYMBOL_FAMILIES.length - 1,1,0,I],
     ['stack','Layers of paper',1,6,1,4,I],
-    ['rings','Rings',1,7,1,3,I], ['petals','Pieces round the first ring',4,16,2,8,I], ['turn','Rings turn (pairs of pieces / loop)',-8,8,1,1,I], ['wings','Reach of the wings',0,1,.01,.5], ['climb','Totem climbs (rows / loop)',-8,8,1,0,I],
+    ['rings','Rings',1,7,1,3,I], ['petals','Pieces round the first ring',4,16,2,8,I], ['turn','Rings turn (pairs of pieces / loop)',-8,8,1,1,I], ['disc','Stop at the last ring (a round piece)',0,1,1,0,B], ['wings','Reach of the wings',0,1,.01,.5], ['climb','Totem climbs (rows / loop)',-8,8,1,0,I],
     ['tiles','Big pieces across the short side',1,6,1,2,I], ['split','Split into smaller pieces',0,1,.01,.55], ['gaps','Empty spaces',0,1,.01,0],
     ['symScale','Symbol scale',.5,1.3,.01,1], ['tilt','Tilt',0,1,.01,.3], ['line','Ink line weight',.3,2.5,.05,1], ['tone','Printed dots',0,1,.01,.6],
     ['paper','Printed paper: none · newsprint · sheet music · graph paper · map · stripes · checks · barcode · big dots · mixed',0,9,1,0,I], ['paperShare','Share on printed paper',0,1,.01,.5], ['bare','Share with no symbol',0,1,.01,0],
     ['frag','Fragments: whole · halves · strips · shuffled squares · shards · mixed',0,5,1,0,I], ['fragShare','Share cut up',0,1,.01,.7], ['cuts','Cuts',2,9,1,5,I], ['slip','Slip apart',0,1,.01,.5], ['splice','Splice in other symbols',0,1,.01,.35],
     ['cut','Cut shape: mixed · square · circle · arch · starburst · torn paper · shard',0,6,1,0,I], ['wobble','Wobbly cut edge',0,1,.01,.5], ['edge','White border',0,1,.01,.5], ['shadow','Drop shadow',0,1,.01,.6],
-    ['swaps','Swaps / loop (0 = still)',0,32,1,4,I], ['swapShare','Share that swap',0,1,.01,.6], ['sync','Swap together',0,1,.01,0], ['land','Landing bounce',0,1,.01,.4],
+    ['swaps','Swaps / loop (0 = still)',0,32,1,4,I], ['swapShare','Share that swap',0,1,.01,.6], ['sync','Swap together',0,1,.01,0], ['beat','Swap on the beat (live audio or an audio file)',0,1,1,0,B], ['land','Landing bounce',0,1,.01,.4],
     ['symbols','Symbol scatter',0,1,.01,.8], ['symSet','Symbols: all · eyes · targets · plus & rings · squares · eyeballs',0,5,1,0,I],
     ['symDensity','Symbols across the frame',4,60,.5,22], ['symFill','Symbol fill (share of cells)',0,1,.01,.45],
     ['symSize','Symbol size',.1,1,.01,.55], ['symJitter','Layout: rows → scattered',0,1,.01,.3],
@@ -5803,12 +5803,12 @@ glyphs: {
     ['ink','Ink darkness',0,1,.01,.9], ['colSpan','Colour span',0,1,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
   // the scatter and the drawn layouts share only their eyes' movement, the boil and the ink
-  hides:p => p.layout < .5 ? ['rings', 'petals', 'turn', 'wings', 'climb', 'family', 'stack', 'tiles', 'split', 'gaps', 'symScale', 'tilt', 'line', 'tone', 'paper', 'paperShare', 'bare', 'frag', 'fragShare', 'cuts', 'slip', 'splice', 'cut', 'wobble', 'edge', 'shadow', 'swaps', 'swapShare', 'sync', 'land']
+  hides:p => p.layout < .5 ? ['beat', 'disc', 'rings', 'petals', 'turn', 'wings', 'climb', 'family', 'stack', 'tiles', 'split', 'gaps', 'symScale', 'tilt', 'line', 'tone', 'paper', 'paperShare', 'bare', 'frag', 'fragShare', 'cuts', 'slip', 'splice', 'cut', 'wobble', 'edge', 'shadow', 'swaps', 'swapShare', 'sync', 'land']
     : ['symbols', 'symSet', 'symDensity', 'symFill', 'symSize', 'symJitter', 'flicker', 'flickerSteps', 'panels', 'panelShape', 'placement', 'panelSize', 'pixel', 'panelSteps', 'panelPos',
       'eyes', 'eyeCentre', 'eyeSize', 'rays', 'rayLen', 'spin', 'irisPos', 'goldPos', 'colSpan'].concat(p.layout < 1.5 || p.layout > 3.5 ? ['cut', 'wobble', 'edge', 'shadow'] : [], p.layout < 2.5 || p.layout > 3.5 ? ['stack'] : [],
-        p.layout > 3.5 && p.layout < 4.5 ? ['tiles', 'split'] : ['rings', 'petals', 'turn'], p.layout < 4.5 ? ['wings', 'climb'] : [],
+        p.layout > 3.5 && p.layout < 4.5 ? ['tiles', 'split'] : ['rings', 'petals', 'turn', 'disc'], p.layout < 4.5 ? ['wings', 'climb'] : [],
         p.paper < .5 ? ['paperShare'] : [], p.frag < .5 ? ['fragShare', 'cuts', 'slip', 'splice'] : p.frag < 1.5 ? ['cuts'] : []),
-  groups:{layout:'Shape', rings:'Layout', petals:'Layout', turn:'Animation', wings:'Layout', climb:'Animation', family:'Shape', stack:'Layout', paper:'Shape', paperShare:'Shape', bare:'Shape', frag:'Shape', fragShare:'Shape', cuts:'Shape', slip:'Shape', splice:'Shape', tiles:'Layout', split:'Layout', gaps:'Layout', symScale:'Shape', tilt:'Layout', line:'Shape', tone:'Colour & shading',
+  groups:{layout:'Shape', beat:'Animation', disc:'Shape', rings:'Layout', petals:'Layout', turn:'Animation', wings:'Layout', climb:'Animation', family:'Shape', stack:'Layout', paper:'Shape', paperShare:'Shape', bare:'Shape', frag:'Shape', fragShare:'Shape', cuts:'Shape', slip:'Shape', splice:'Shape', tiles:'Layout', split:'Layout', gaps:'Layout', symScale:'Shape', tilt:'Layout', line:'Shape', tone:'Colour & shading',
     cut:'Shape', wobble:'Shape', edge:'Shape', shadow:'Colour & shading', swaps:'Animation', swapShare:'Animation', sync:'Animation', land:'Animation', symbols:'Shape', symSet:'Shape', symDensity:'Shape', symFill:'Shape', symSize:'Shape', symJitter:'Layout', flicker:'Animation', flickerSteps:'Animation',
     panels:'Shape', panelShape:'Shape', placement:'Layout', panelSize:'Shape', pixel:'Shape', panelSteps:'Animation', panelPos:'Colour & shading',
     eyes:'Shape', eyeCentre:'Shape', eyeSize:'Shape', rays:'Shape', rayLen:'Shape', blink:'Animation', blinkCycles:'Animation', look:'Animation', lookCycles:'Animation', spin:'Animation',
@@ -5834,6 +5834,7 @@ glyphs: {
 // Each piece swaps for another symbol a whole number of times per loop, at its own moment or all together.
 // Seamless: flicker, redraws and boil step a whole number of times per loop; blinks, glances and
 // halo turns are whole cycles.
+uniform float uKickN, uKickAge;   // audio kicks so far (-1: none), and the seconds since the last
 float glSeed;   // this piece's own number, for torn edges
 bool glPanelIn(float sh, vec2 q, vec2 hs){       // inside a panel: rectangle, cross, arch (a full wall is a big rectangle)
   if(sh < .5 || sh > 2.5) return abs(q.x) <= hs.x && abs(q.y) <= hs.y;
@@ -5952,7 +5953,7 @@ void glPieces(vec2 p, float px, float asp, float off, float bst, float sheet){
   if(scrap){ vec3 o = hash33(vec3(sheet, 6.1, 2.7)); p = rot(o.z*TAU)*p + (o.xy - .5)*2.; }
   float s = 2.*min(asp, 1.)/floor(u_tiles + .5), lv = 0., seam, R; vec2 q, id, l;
   if(lay > 3.5 && lay < 4.5){                     // a mandala: which ring, then which piece round it
-    float b = min(asp, 1.)/(floor(u_rings + .5) + 1.3), r = length(p), c0 = 1.3*b, j = floor((r - c0)/b);
+    float b = min(asp, 1.)/(floor(u_rings + .5) + 1.3), r = length(p), c0 = 1.3*b, j = floor((r - c0)/b); if(u_disc > .5 && j > floor(u_rings + .5) - .5) return;
     if(r < c0){ l = p; R = c0*.86; id = vec2(-7., 3.); seam = c0 - r; }
     else {
       float P = 2.*floor(floor(u_petals + .5)*.5 + .5), m = P*max(1., floor(TAU*(j + 1.8)/P + .35)), a = atan(p.x, p.y)*m/TAU + uPhase*2.*floor(u_turn + .5)*(mod(j, 2.) < .5 ? 1. : -1.), k = floor(a + .5), da = (a - k)*TAU/m;
@@ -5980,7 +5981,11 @@ void glPieces(vec2 p, float px, float asp, float off, float bst, float sheet){
   if(hash12(id*2.3 + 5.) < u_gaps) return;
   // which symbol and colours: a new pick each swap
   float n = floor(u_swaps + .5), w = hash12(id + 3.7), x = uPhase*n + w*(1. - u_sync), st = 0., since = 1.;
-  if(n > .5 && hash12(id + 8.1) < u_swapShare){ st = mod(floor(x), n); since = fract(x); }
+  if(hash12(id + 8.1) < u_swapShare){
+    if(u_beat > .5 && uKickN >= 0.){               // on the beat: all together, or each piece on its own beat of four
+      float every = u_sync > .5 ? 1. : 4., b = uKickN + (u_sync > .5 ? 0. : floor(w*4.)); st = mod(floor(b/every), 64.); since = mod(b, every) < .5 ? clamp(uKickAge*1.6, 0., 1.) : 1.;
+    } else if(n > .5){ st = mod(floor(x), n); since = fract(x); }
+  }
   vec3 z = hash33(vec3(id, st*7.7 + 1.)), y = hash33(vec3(id + 4.4, st*3.7 + 2.));
   // cut up, or on printed paper
   float N = float(uNStops), fk = floor(u_frag + .5), pk = floor(u_paper + .5), fd = -9., pick = y.z; vec3 e = hash33(vec3(id + 9.2, st*5.3 + 3.)), e2 = hash33(vec3(id + 2.6, st*9.1 + 5.)); glSeed = e.z;
@@ -6349,7 +6354,7 @@ vec3 image(vec2 p){
 }`
 },
 portal: {
-  name:'Portal', kind:'2d', bg:true,
+  name:'Portal', kind:'2d', bg:true, kicks:true,
   params:[
     ['view','View: gate · corridor · arcade wall',0,2,1,0,I],
     ['rows','Rows of doorways',1,6,1,3,I], ['slide','Slide (doorways / loop)',-12,12,1,4,I], ['counter','Rows slide opposite ways',0,1,1,1,B], ['stagger','Rows staggered',0,1,.01,1], ['fill','In each doorway: glyph · sun · moon & stars · open',0,3,1,0,I],
@@ -6358,7 +6363,7 @@ portal: {
     ['bend','Bend',0,1.2,.01,.25], ['bends','Bends / loop',1,4,1,1,I],
     ['walls','Walls: brick · echo lines · painted rays · plain',0,3,1,0,I], ['standing','Gates stand alone',0,1,1,0,B], ['ground','Ground: checker · water · plain',0,2,1,0,I],
     ['inside','At the far end: nothing · sun · moon & stars · glyph',0,3,1,0,I],
-    ['crest','Glyph over the arch (0 = none)',0,1,.01,0], ['family','Glyphs: ' + SYMBOL_FAMILIES.map(f => f[0]).join(' · '),0,SYMBOL_FAMILIES.length - 1,1,0,I], ['glyphSize','Glyph size',.4,1.4,.01,1], ['floats','Glyph float',0,1,.01,.4], ['swaps','Glyph changes / loop (0 = still)',0,16,1,3,I],
+    ['crest','Glyph over the arch (0 = none)',0,1,.01,0], ['family','Glyphs: ' + SYMBOL_FAMILIES.map(f => f[0]).join(' · '),0,SYMBOL_FAMILIES.length - 1,1,0,I], ['glyphSize','Glyph size',.4,1.4,.01,1], ['floats','Glyph float',0,1,.01,.4], ['doors','Doors that open and shut',0,1,1,0,B], ['swaps','Glyph changes / loop (0 = still)',0,16,1,3,I], ['beat','Change on the beat (live audio or an audio file)',0,1,1,0,B],
     ['light','Light from the far end',0,1.5,.01,.8], ['haze','Haze',0,1,.01,.4],
     ['arches','Nested arches',1,8,1,4,I], ['archShape','Doorway: round · pointed · horseshoe · moon gate · stepped · trefoil · keyhole · eye',0,7,1,0,I], ['shapeK','Pointed sharpness · horseshoe flare',0,1,.01,.5],
     ['archW','Arch width (share of the frame)',.15,.95,.005,.54], ['spring','Arch spring height',-.7,.7,.005,.12], ['base','Doorway threshold',-1.1,-.2,.005,-1.05],
@@ -6381,12 +6386,12 @@ portal: {
     const gate = ['arches', 'archW', 'spring', 'base', 'depth', 'vanish', 'column', 'capital', 'frameW', 'frameTop', 'stairs', 'stairTop', 'panels', 'panelSize', 'border', 'inlay', 'checker', 'scroll', 'floor',
       'shade', 'breathe', 'breatheCycles', 'echo', 'echoGap', 'panelPos', 'columnPos', 'stairPos'], both = ['mixed', 'gateW', 'gateH', 'thick', 'stone', 'walls', 'light'],
       corridor = ['travel', 'gates', 'eyeLevel', 'bend', 'bends', 'standing', 'ground', 'haze'], arcade = ['rows', 'slide', 'counter', 'stagger', 'fill'];
-    const glyph = p.view > 1.5 ? p.fill < .5 : p.inside > 2.5, none = ['family', 'swaps'];
-    return (p.view > 1.5 ? [...gate, ...corridor, 'inside'] : p.view > .5 ? [...gate, ...arcade] : [...both, ...corridor, ...arcade].concat(p.inside < .5 && !(p.crest > 0) ? ['lightPos'] : []))
-      .concat(glyph ? [] : ['glyphSize', 'floats'], glyph || p.crest > 0 ? [] : none);
+    const glyph = p.view > 1.5 ? p.fill < .5 : p.inside > 2.5, shut = p.doors > .5 && p.view > .5, some = glyph || p.crest > 0;
+    return (p.view > 1.5 ? [...gate, ...corridor, 'inside'] : p.view > .5 ? [...gate, ...arcade] : [...both, ...corridor, ...arcade, 'doors'].concat(p.inside < .5 && !(p.crest > 0) ? ['lightPos'] : []))
+      .concat(glyph ? [] : ['glyphSize', 'floats'], some ? [] : ['family'], some || (shut && p.view > 1.5) ? [] : ['swaps'], some || shut ? [] : ['beat']);
   },
   icons:p => p.crest > 0 || (p.view > 1.5 ? p.fill < .5 : p.inside > 2.5),   // no glyph showing: nothing to bake
-  groups:{view:'Shape', rows:'Layout', slide:'Animation', counter:'Animation', stagger:'Layout', fill:'Shape', crest:'Shape', family:'Shape', glyphSize:'Shape', floats:'Animation', swaps:'Animation', travel:'Animation', gates:'Layout', mixed:'Shape', gateW:'Layout', gateH:'Layout', eyeLevel:'Layout', thick:'Shape', stone:'Shape', bend:'Layout', bends:'Layout', walls:'Shape', standing:'Shape',
+  groups:{view:'Shape', rows:'Layout', slide:'Animation', counter:'Animation', stagger:'Layout', fill:'Shape', crest:'Shape', family:'Shape', glyphSize:'Shape', floats:'Animation', swaps:'Animation', doors:'Shape', beat:'Animation', travel:'Animation', gates:'Layout', mixed:'Shape', gateW:'Layout', gateH:'Layout', eyeLevel:'Layout', thick:'Shape', stone:'Shape', bend:'Layout', bends:'Layout', walls:'Shape', standing:'Shape',
     ground:'Shape', inside:'Shape', light:'Colour & shading', haze:'Colour & shading', lightPos:'Colour & shading', arches:'Shape', archShape:'Shape', shapeK:'Shape', archW:'Layout', spring:'Layout', base:'Layout', depth:'Layout', vanish:'Layout',
     column:'Shape', capital:'Shape', frameW:'Layout', frameTop:'Layout', stairs:'Shape', stairTop:'Layout', panels:'Shape', panelSize:'Shape',
     border:'Shape', inlay:'Shape', checker:'Shape', scroll:'Animation', floor:'Shape', shade:'Colour & shading', ringStep:'Colour & shading',
@@ -6414,11 +6419,31 @@ float ptBox(vec2 q, vec2 c, vec2 h){ vec2 d = abs(q - c) - h; return length(max(
 float ptFill(float d, float px){ return clamp(.5 - d/px, 0., 1.); }
 float ptLine(float d, float px){ return u_lineW > 0. ? 1. - smoothstep(u_lineW*.5, u_lineW*.5 + px, abs(d)) : 0.; }
 // the arch opening (q.x ≥ 0), < 0 inside: jambs from the threshold yb up to the spring ys, then the top
+uniform float uKickN, uKickAge;   // audio kicks so far (-1: none), and the seconds since the last
 float ptSh;   // which doorway to cut
 // how far above the spring a doorway reaches, and how far out, in half widths
 vec2 ptReach(){
   float K = u_shapeK, R = 1.1 + 1.9*K, H = 1.05 + .35*K;
   return ptSh < .5 ? vec2(1.) : ptSh < 1.5 ? vec2(1., sqrt(2.*R - 1.)) : ptSh < 2.5 ? vec2(H, sqrt(H*H - 1.) + H) : ptSh < 3.5 ? vec2(1.25, 1.1) : ptSh < 4.5 ? vec2(1., .72) : ptSh < 5.5 ? vec2(1.15, 1.34) : ptSh < 6.5 ? vec2(1., 1.3) : vec2(1.1, 1.55);
+}
+// what a doorway is doing now: which glyph it is on, how long since that came (0 to 1), and how far its doors are open.
+// The glyph changes while they are shut. On the beat, each doorway takes four: open, stay, stay, shut
+vec3 ptTurn(float id){
+  float n = floor(u_swaps + .5), w = hash12(vec2(id, 3.7)), x = uPhase*n + w, f = fract(x);
+  if(u_beat > .5 && uKickN >= 0.){
+    float b = uKickN + floor(w*4.), m = mod(b, 4.), a = clamp(uKickAge*1.6, 0., 1.);
+    return vec3(mod(floor(b/4.), 64.), m < .5 ? a : 1., m < .5 ? smoothstep(0., .5, a) : m < 2.5 ? 1. : 1. - smoothstep(0., .5, a));
+  }
+  return n > .5 ? vec3(mod(floor(x), n), f, smoothstep(0., .12, f)*(1. - smoothstep(.84, .96, f))) : vec3(0., 1., 1.);
+}
+// a pair of plank doors in the opening d, slid apart by open; how much of the pixel they cover, and their colour in c
+float ptDoors(vec2 q, float d, float open, float w, float h, float px, float lw, vec3 wood, vec3 brass, vec3 line, out vec3 c){
+  float x = q.x - open*w*ptReach().x*1.05, pw = w*.36, e = x/pw, i = floor(e);
+  c = wood*(.84 + .16*mod(i, 2.)); vec2 k = vec2(x - pw*.5, q.y - h*.62); float ring = abs(length(k) - w*.1) - w*.028, band = abs(abs(q.y - h*.62) - h*.36) - h*.045;
+  c = mix(c, wood*.62, ptFill(band, px));
+  if(u_lineW > 0.) c = mix(c, line, max(ptFill((.5 - abs(fract(e) - .5))*pw - lw*.35, px), ptFill(abs(band) - lw*.35, px)));
+  c = mix(c, brass, ptFill(ring, px)); if(u_lineW > 0.) c = mix(c, line, ptFill(abs(ring) - lw*.3, px));
+  return ptFill(-x, px)*ptFill(d, px);
 }
 // The one glyph this pixel shows: it is only noted while the view is painted and drawn once at the end (ptGlyph), so the
 // shader holds one copy of the drawing. u: its place in the glyph; w: how much of it shows; id: which; g: the ground's
@@ -6427,7 +6452,7 @@ vec2 ptGu; float ptGp, ptGw, ptGi, ptGg; vec4 ptGc;
 void ptPut(vec2 u, float px, float w, float id, float g, vec4 under){ if(w > ptGw && max(abs(u.x), abs(u.y)) < 1.15){ ptGu = u; ptGp = px; ptGw = w; ptGi = id; ptGg = g; ptGc = under; } }
 vec4 ptGlyph(vec4 col, float off, vec3 ink){
   if(ptGw <= 0.) return col;
-  float N = float(uNStops), n = floor(u_swaps + .5), w = hash12(vec2(ptGi, 3.7)), x = uPhase*n + w, st = n > .5 ? mod(floor(x), n) : 0., since = n > .5 ? fract(x) : 1.;
+  float N = float(uNStops), w = hash12(vec2(ptGi, 3.7)); vec3 turn = ptTurn(ptGi); float st = turn.x, since = turn.y;
   vec3 z = hash33(vec3(ptGi, st*7.7 + 1., 4.)); float ia = ptGg + 1. + floor(z.x*(N - 1.)), ib = ptGg + 1. + mod(ia - ptGg + floor(z.y*max(N - 2., 1.)), max(N - 1., 1.)), ic = ia + ib - ptGg; if(mod(ic - ptGg, N) < .5) ic = ib;
   vec2 grow = vec2(1. + .3*exp(-since*9.)*cos(since*26.)*smoothstep(1., .9, since)); float f = floor(u_family + .5);
   vec2 run = ${SYMBOL_FAMILIES.map(([, from, many], i) => `f < ${i}.5 ? vec2(${from}., ${many}.)`).join(' : ')} : vec2(0., 24.);
@@ -6530,8 +6555,11 @@ vec4 ptCorridor(vec2 p, float px, float asp, float off){
       if(u_standing > .5) size = ptBox(q, vec2(0.), vec2(w + u_stone + .28, h + w*1.55 + u_stone + .2 + cr*2.));
       out1 *= ptFill(size - lw*.5, pz);
       vec2 k = vec2(sx, q.y - h - w*ptReach().y - u_stone*.5 - cr*.35); if(cr > 0.) out1 = max(out1, ptFill(length(k) - cr - lw*.5, pz));   // a disc on the keystone, hanging a little into the opening
+      vec3 leaf; float shut = 0.;
+      if(u_doors > .5){ float open = 1. - smoothstep(.95, 1.9, z); if(u_beat > .5 && uKickN >= 0.) open = max(open, ptTurn(n + 90.).z); shut = ptDoors(q, d, open, w, h, pz, lw, mix(stoneB, wallC, .2)*.72, light, line0, leaf)*(1. - ptFill(q.y, pz)); out1 = max(out1, shut); }   // they open as you come near
       if(out1 > 0. && ptRem > .004){
         vec3 line = mix(line0, far, hz), c = ptFace(q, d, h, pz, lw, n, wallC, stoneA, stoneB, light, line);
+        if(shut > 0.) c = mix(c, leaf, shut);
         c = mix(c, far, hz);
         if(u_lineW > 0.) c = mix(c, line, max(ptFill(abs(d) - lw*.5, pz), u_standing*ptFill(abs(size) - lw*.5, pz)));
         if(cr > 0.){ c = ptDisc(c, k, cr, pz, mix(light, far, hz), line, lw); ptPut(k/(cr*.72), pz/(cr*.72), ptRem*out1*show*(1. - hz), n + 40., ptStop(u_lightPos), vec4(c, 0.)); }
@@ -6599,8 +6627,9 @@ vec4 ptArcade(vec2 p, float px, float off){
     }
     vec3 side = mix(wallC, stoneB, .35)*(mix(.75, .31, u_ink) + .12*clamp(1. - q.y/(h + w), 0., 1.)); side = mix(side, light, clamp(u_light*.45*exp(-max(db, 0.)*9.), 0., 1.));
     if(u_thick > 0.){ deep = mix(vec4(side, 0.), deep, ptFill(db, px)); if(u_lineW > 0.) deep = mix(deep, vec4(line, 0.), ptFill(abs(db) - lw*.35, px)); }
-    col = mix(col, deep, in0);
-    if(fill < .5) ptPut(c/gs, px/gs, ptFill(d + lw*.5, px), id, gi, col);
+    float shut = 0.; vec3 leaf; if(u_doors > .5) shut = ptDoors(q, d, ptTurn(id).z, w, h, px, lw, mix(stoneA, wallC, .2)*.72, light, line, leaf);
+    col = mix(col, deep, in0); if(shut > 0.) col = mix(col, vec4(leaf, 0.), shut);
+    if(fill < .5) ptPut(c/gs, px/gs, ptFill(d + lw*.5, px)*(1. - shut), id, gi, col);
   }
   if(u_lineW > 0.) col = mix(col, vec4(line, 0.), ptFill(abs(d) - lw*.5, px));
   return ptGlyph(col, off, ink);

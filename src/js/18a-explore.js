@@ -101,7 +101,7 @@ const EX_Z = [['zoom', .25, .6]], EX_T = [['time', .15, .5]];
 const EX_PATTERNS = {
   lines: [[['p.duty', .5, .8], ['y', .05, .12]], EX_Z], opArt: [EX_Z], jaggedRings: [EX_Z, [['zoom', .5, .8]]], droste: [EX_Z, EX_T], petalVortex: [EX_T, EX_Z],
   bands: [EX_Z, EX_T, [['y', .15, .35]]], tiles: [EX_Z], truchet: [EX_Z], marbling: [EX_Z, EX_T], voronoi: [EX_Z], ribbonLoom: [EX_Z], hyperbolic: [EX_Z], cymatics: [EX_Z],
-  signalOrchard: [EX_Z, EX_T], streaks: [EX_Z, EX_T, [['y', .15, .35]]], rays: [EX_T], iridescent: [EX_T], julia: [EX_T, EX_Z],
+  glyphs: [[['zoom', .12, .3]]], signalOrchard: [EX_Z, EX_T], streaks: [EX_Z, EX_T, [['y', .15, .35]]], rays: [EX_T], iridescent: [EX_T], julia: [EX_T, EX_Z],
   gradBrush: [EX_Z], patternRoom: [EX_Z], portal: [EX_Z], cutup: [EX_T], streakTunnel: [EX_Z, EX_T], markerVortex: [EX_Z], specimen: [EX_Z], gridWreck: [EX_Z, EX_T],
 };
 const EX_STEERERS = {

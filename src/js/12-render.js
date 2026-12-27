@@ -158,6 +158,8 @@ function strobeKick(ep){
 }
 // how many beats live audio has hit so far, for scenes that cut on kicks (-1: no audio, or an export without it, so loops stay seamless)
 function kickCount(){ return recording ? recording.kicks ?? -1 : audioActive() ? AUDIO.hits : -1; }
+// and how many seconds ago the last one was
+function kickAge(){ return recording ? recording.kick ? recording.kick(0, recording.audioTime) : 1e3 : audioActive() ? (performance.now() - AUDIO.lastHit)/1000 : 1e3; }
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 // DRAW_BOX: only this part of the target needs drawing, [x, y, width, height] (09-layers.js). It goes round a scene's own
 // draw and its transparency merge, never round the passes that feed them (simulations, points, mip levels).
@@ -300,7 +302,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uIcons) bindIcons(loc, ep.family, sc.icons && !sc.icons(ep));
   if(sc.kind === 'fx') i1('uSrc', 4);
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
-  if(sc.kicks) f('uKickN', kickCount());
+  if(sc.kicks){ f('uKickN', kickCount()); f('uKickAge', kickAge()); }
 }
 
 /* transparent background: render over black and over white, alpha = 1 - (white - black). Most 3D

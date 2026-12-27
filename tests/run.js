@@ -1270,6 +1270,11 @@ if (M) {
     ok(pr.length === 2 && pr[0] !== pr[1], `${id}: X–Y needs two different parameters, got ${pr}`);
     for (const k of pr) { const d = M.mouseParamDef(id, k); ok(!!d && d[6] !== M.B && d[2] < d[3], `${id}: X–Y parameter ${k} isn't a slider`); }
   }
+  // a pair that follows the look's layout or view names sliders that look shows
+  for (const [id, key, n] of [['glyphs', 'layout', 6], ['portal', 'view', 3]]) for (let v = 0; v < n; v++) {
+    const sc = R.SCENES[id], p = {...Object.fromEntries(sc.params.map(d => [d[0], d[5]])), [key]: v}, pr = M.mouseXYPair(id, {}, p), hid = sc.hides(p);
+    ok(pr.length === 2 && pr[0] !== pr[1] && pr.every(k => { const d = M.mouseParamDef(id, k); return d && d[6] !== M.B && !hid.includes(k); }), `${id}, ${key} ${v}: X–Y uses two sliders on show (got ${pr})`);
+  }
   // defaults lean on what the motion sets move: Petal vortex's motion sets move ringR, cup, twist…
   const pv = M.mouseXYDefault('petalVortex');
   ok(pv.every(k => (R.MOTION_DEFS.petalVortex || []).some(m => m.includes('p.' + k + ' '))), `the default X–Y pair comes from the motion sets (got ${pv})`);
@@ -4452,6 +4457,16 @@ section('mandala and totem');
   const count = (P0, j) => { const P = 2*Math.floor(P0*.5 + .5); return P*Math.max(1, Math.floor(2*Math.PI*(j + 1.8)/P + .35)); };
   let bad = 0; for (let P = 4; P <= 16; P++) for (let j = 0; j < 14; j++) { const m = count(P, j); if (m % 2 || m < 4) bad++; }
   ok(!bad && /m = P\*max\(1\., floor\(TAU\*\(j \+ 1\.8\)\/P \+ \.35\)\)/.test(g) && /uPhase\*2\.\*floor\(u_turn \+ \.5\)/.test(g), 'every ring has an even count and turns whole pairs a loop');
+}
+
+section('glyphs and doors on the beat');
+{
+  const G = R.SCENES.glyphs, P = R.SCENES.portal, d = (sc, id) => (sc.params.find(p => p[0] === id) || [])[5];
+  ok(G.kicks && P.kicks && d(G, 'beat') === 0 && d(G, 'disc') === 0 && d(P, 'beat') === 0 && d(P, 'doors') === 0, 'both follow the beat only when asked, and older looks have no doors');
+  ok(/u_beat > \.5 && uKickN >= 0\./.test(G.glsl) && /u_beat > \.5 && uKickN >= 0\./.test(P.glsl), 'with no beat coming in, both turn with the loop');
+  ok(P.hides({view: 0}).includes('doors') && !P.hides({view: 1, walls: 0, inside: 0, crest: 0}).includes('doors') && !P.hides({view: 2, walls: 0, inside: 0, crest: 0}).includes('doors'), 'doors show in the corridor and on the wall, not at the single gate');
+  const names = ['Hall of wonders', 'The fortune wheel', 'Knock on the beat', 'Moon procession', 'Totem dance', 'Window shopping'], defs = R.SCENE_DEFS.slice(-6);
+  ok(defs.map(s => s.name).join() === names.join() && defs.every(s => s.layers.some(l => l.vis === 'glyphs' || l.vis === 'portal')), 'six starter scenes come last and use the two forms');
 }
 
 section('arcade portal');
@@ -7924,7 +7939,7 @@ section('specimen sheet and beat recut (#225)');
   ok(/if\(hash11\(now\*1\.37 \+ 5\.3\) < u_blackout\) col = vec3\(0\.\);/.test(fc), 'a share of steps black out');
   ok(/smoothstep\(t - \.12 - w, t - \.12 \+ w, l\) \+ \.5\*smoothstep\(t \+ \.12 - w, t \+ \.12 \+ w, l\)/.test(fc), '1-bit with grey has three levels');
   // kicks reach the shader live, never in exports
-  ok(/function kickCount\(\)\{ return recording \? recording\.kicks \?\? -1 : audioActive\(\) \? AUDIO\.hits : -1; \}/.test(script) && /if\(sc\.kicks\) f\('uKickN', kickCount\(\)\);/.test(script), 'kick scenes get the live kick count, and none while exporting');
+  ok(/function kickCount\(\)\{ return recording \? recording\.kicks \?\? -1 : audioActive\(\) \? AUDIO\.hits : -1; \}/.test(script) && /if\(sc\.kicks\)\{ f\('uKickN', kickCount\(\)\); f\('uKickAge', kickAge\(\)\); \}/.test(script), 'kick scenes get the live kick count, and none while exporting');
   ok(/AUDIO\.lastHit = now; AUDIO\.hits\+\+; \}/.test(script), 'each detected beat counts one kick');
   // presets, motion sets and starters
   for (const id of ['specimen', 'fxRecut']) {

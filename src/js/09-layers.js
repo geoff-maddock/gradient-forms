@@ -703,6 +703,30 @@ const SCENE_DEFS = [
   ...wreckScenes(),
   ...steeredScenes(),
   ...brushScenes(),
+  // Portal and Collage glyphs together. With an audio file or live audio, the doors and the glyphs follow its beat
+  {name:'Hall of wonders', layers:[
+    {vis:'rays', preset:2, ...BOTTOM, pal:['#ffcf33', '#ff7f3f', '#e8356d'], bg:{mode:0, c0:'#ffcf33', c1:'#ff7f3f'}},
+    {vis:'portal', preset:17, blend:0, key:0, bg:{mode:2}, p:{doors:1, beat:1}},
+    {vis:'texture', preset:5, blend:4, key:0, opacity:.3}]},
+  {name:'The fortune wheel', layers:[
+    {vis:'glyphs', preset:3, ...BOTTOM, p:{eyeSize:.5, rays:48, rayLen:1.5, spin:1, boil:0, goldPos:0, flow:0}, pal:['#f7c548', '#ff7a3f'], bg:{mode:0, c0:'#ff4f3a', c1:'#c22f4a'}},
+    {vis:'glyphs', preset:22, blend:0, key:0, bg:{mode:2}, scale:.86, p:{disc:1, beat:1}},
+    {vis:'texture', preset:4, blend:4, key:0, opacity:.5}]},
+  {name:'Knock on the beat', layers:[
+    {vis:'portal', preset:12, ...BOTTOM, p:{rows:2, slide:4, doors:1, beat:1, swaps:4, crest:.5, family:11}},
+    {vis:'texture', preset:5, blend:4, key:0, opacity:.8}]},
+  {name:'Moon procession', layers:[
+    {vis:'portal', preset:10, ...BOTTOM, p:{inside:3, crest:.8, family:2, bend:0, gates:4, glyphSize:.9, beat:1, light:.1, haze:.25}},
+    {vis:'particles', preset:5, blend:2, key:0, opacity:.16},
+    {vis:'texture', preset:5, blend:4, key:0}]},
+  {name:'Totem dance', layers:[
+    {vis:'glyphs', preset:24, ...BOTTOM, p:{rings:2, turn:1, tone:.5, swaps:0, bare:1}, pal:['#18b6c9', '#0f7f9a', '#5b2a86', '#3a1a5c']},
+    {vis:'glyphs', preset:25, blend:0, key:0, bg:{mode:2}, p:{wings:.45, climb:3, beat:1, swapShare:.8}},
+    {vis:'texture', preset:1, blend:5, key:0, opacity:.5}]},
+  {name:'Window shopping', layers:[
+    {vis:'petalVortex', preset:2, ...BOTTOM},
+    {vis:'portal', preset:15, blend:0, key:0, bg:{mode:2}, p:{mixed:1, crest:.6}},
+    {vis:'fxRgb', preset:0, blend:0, key:0, opacity:.5}]},
 ];
 const USCN_KEY = 'gradientForms.userScenes.v1';
 let USER_SCN = [];
@@ -745,6 +769,7 @@ const STARTER_GROUPS = [
   ['Motion graphics', ['Butterfly switch','Carbon carousel','Parts manifest','Arc discharge','Violet relay']],
   ['Studio studies', ['Mercury seal','Offset press','Ink tide','Afterimage','Spore atlas']],
   ['Poster kits', ['Altar totem', 'Arcade portal', 'Pop-surreal tableau', 'Psychedelic collage', 'Gallery wall', 'Molten room']],
+  ['Doorways & symbols', ['Hall of wonders', 'The fortune wheel', 'Knock on the beat', 'Moon procession', 'Totem dance', 'Window shopping']],
   ['Pattern ink', ['Armchair, blinds', 'Night watcher', 'Window cat', 'Big coat', 'Witch and ghost', 'Your picture in pattern ink']],
 ];
 const MY_GROUP = 'My scenes', USGRP_KEY = 'gradientForms.sceneGroups.v1';

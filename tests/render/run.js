@@ -957,6 +957,24 @@ const CHECKS = {
     }
     return {fail, note, shot: RT.shot()};
   },
+  // swaps and doors that wait for the beat: a kick changes the picture, it holds still until the next, and no beat means the loop
+  async onBeat(name){
+    const fail = [], live = [window.kickCount, window.kickAge], [id, preset] = {corridor: ['portal', 'Night circus'], wall: ['portal', 'Cabinet of signs'], stamps: ['glyphs', 'Beat stamps']}[name];
+    RT.vis(id, BANKS[id].findIndex(b => b.name === preset)); RT.size(192, 1); await RT.compile([id]);
+    Object.assign(S.p, id === 'portal' ? {doors: 1, light: 0, floats: 0, mixed: 0} : {boil: 0, sync: 0});
+    let n = -1, age = 1e3; window.kickCount = () => n; window.kickAge = () => age;
+    const at = (k, a) => { n = k; age = a; return RT.frame(.1); };
+    try{
+      S.p.beat = 0; const off = at(-1, 1e3), deaf = at(9, .2); S.p.beat = 1; const silent = at(-1, 1e3);
+      if(RT.diff(off, deaf) > .01 || RT.diff(off, silent) > .01) fail.push('a beat reaches a look that did not ask, or silence changes one that did');
+      const held = [1, 2, 3, 4].map(k => at(k, 5)); let moved = 0;
+      for(let k = 0; k < 3; k++) if(RT.diff(held[k], held[k + 1]) > .5) moved++;
+      if(moved < 3) fail.push(`only ${moved} of 3 kicks change the picture`);
+      if(RT.diff(at(2, 3), held[1]) > .01) fail.push('it moves between beats');
+      if(RT.diff(at(3, 0), held[1]) > RT.diff(held[2], held[1]) + 1 && id === 'portal') fail.push('doors jump as the beat lands');
+    } finally { [window.kickCount, window.kickAge] = live; }
+    return {fail, shot: RT.shot()};
+  },
   // Collage glyphs cut up, on printed paper and as torn scraps
   async fragments(name){
     const fail = []; let note = '';
@@ -1081,6 +1099,7 @@ async function plan(page){
   add('fragments', ['cuts', 'papers', 'loops', 'clear']);
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
+  add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
   add('detailBuffers', ['layers']);

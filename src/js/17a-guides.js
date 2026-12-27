@@ -28,8 +28,8 @@ const HOW_TO=[
     'Select the copy and change its Kit number and one or two parts. Move Time offset so the robots don’t step together.',
     'Set Layer colours to Match layer 1 to share a palette, or to one of the other links for a contrast. Every robot is drawn in full, so three or four is a sensible limit on a laptop.'
   ],'Layers',['Background','Form & motion','Layers'],'Dust convoy'],
-  ['Generate a poster from a recipe','explore combinations robot mech mecha composition seed lock background subject texture title character',[
-    'Press O for Overview, then choose Explore combinations. Pick Acid press for a scrolling print, Eclipse for a slow solar scene, Phase scope for neon contours or Robot poster for a machine over a print.',
+  ['Generate a poster from a recipe','explore combinations robot mech mecha composition seed lock background subject texture title character fortune teller glyphs portal',[
+    'Press O for Overview, then choose Explore combinations. Pick Acid press for a scrolling print, Eclipse for a slow solar scene, Phase scope for neon contours, Robot poster for a machine over a print, or Fortune teller for a wheel of glyphs before Portal’s doorways.',
     'Under Lock from, choose a tile number for each layer you want to keep. Try the background from #2 and type from #5. Next seed changes the other layers. Choose Vary to release a lock.',
     'Check Character and Generate to swap in a figure. Open a tile to edit its four layers in the Layers tab. To recreate a fresh set, use the same recipe, seed and Character setting with all locks on Vary.'
   ],'#exRecipe',['#exRecipe','#exRecipe','Layers']],

@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 180 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 186 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -33,7 +33,7 @@ To contribute a how-to, add a title, search terms, ordered steps and an optional
 
 ## Visual recipes
 
-Press **O → Explore combinations** and pick a recipe. **Acid press** pairs rotating stamps with a scrolling strip on a six-second loop. **Eclipse** combines a painted sky, a solar disc and an echo title over twelve seconds. **Phase scope** draws luminous curves behind contour lettering over eight seconds. **Robot poster** stands a machine built from Mech kit parts in front of a printed ground.
+Press **O → Explore combinations** and pick a recipe. **Acid press** pairs rotating stamps with a scrolling strip on a six-second loop. **Eclipse** combines a painted sky, a solar disc and an echo title over twelve seconds. **Phase scope** draws luminous curves behind contour lettering over eight seconds. **Robot poster** stands a machine built from Mech kit parts in front of a printed ground. **Fortune teller** hangs a wheel or a totem of glyphs before a wall or corridor of doorways.
 
 Each seed produces nine numbered tiles. Choose a tile number under **Lock from** for each layer to keep, then press **Next seed**. Locked layers are identical across the next set, so their selectors show #1. Select **Vary** to unlock. With Subject unlocked, check **Character** and press **Generate** for a figure. Use the same recipe, seed and character choice with all locks released to replay the original set. Open a tile to edit its layers or save a project to preserve a custom mix.
 
