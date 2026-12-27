@@ -35,7 +35,7 @@ const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -3670,7 +3670,7 @@ section('collage glyphs');
   ok(/vec2 c = \(NE < 1\.5 \? vec2\(0\.\)/.test(g), 'a single radiant sits in the middle of the frame');
   ok(/if\(ec > 1\.5\) continue;/.test(g) && /\/\/ an eyeball/.test(g), 'radiants can have an eye, an eyeball or nothing (a bare sunburst)');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
-  ok(R.BANKS.glyphs.length === 12 && R.MOTION_DEFS.glyphs.length === 6 && R.MOTION_DEFS.glyphs.every(m => !/p\.(panelSize|flicker|rayLen)/.test(m) || /p\.(symScale|tilt|tone)/.test(m)), 'twelve presets, and six motion sets that move the drawn layouts too');
+  ok(R.BANKS.glyphs.length === 22 && R.MOTION_DEFS.glyphs.length === 6 && R.MOTION_DEFS.glyphs.every(m => !/p\.(panelSize|flicker|rayLen)/.test(m) || /p\.(symScale|tilt|tone)/.test(m)), 'twenty-two presets, and six motion sets that move the drawn layouts too');
   const B = R.BANKS.glyphs;
   ok(B.some(p => p.p.symSet === 5) && B.some(p => p.p.panelShape === 3) && B.some(p => p.p.eyeCentre === 2) && B.some(p => p.p.panelShape === 4), 'presets show an eyeball swarm, a circuit wall, a bare sunburst and circuit chips');
   ok(B.some(p => p.bg.mode === 2), 'a preset shows the transparent background (for stacking)');
@@ -3681,23 +3681,38 @@ section('collage glyphs');
 section('drawn symbols');
 {
   const sc = R.SCENES.glyphs, g = sc.glsl, B = R.BANKS.glyphs, lib = R.SYMBOL_LIB, ids = sc.params.map(d => d[0]), def = id => sc.params.find(d => d[0] === id)[5];
-  // the library
-  const cases = [...lib.matchAll(/^  case (\d+):/gm)].map(m => +m[1]);
-  ok(R.SYMBOLS.length === 24 && cases.length === 23 && cases.every((c, i) => c === i) && /^  default: \{/m.test(lib), 'every one of the 24 symbols is drawn, in the order of the list');
-  ok(R.SYMBOL_FAMILIES.every(([, from, many]) => from >= 0 && many > 0 && from + many <= 24), 'families are runs of the list');
-  const used = new Set(); for (const [, from, many] of R.SYMBOL_FAMILIES.slice(1)) for (let i = 0; i < many; i++) used.add(from + i);
-  ok(used.size === 24, 'every symbol belongs to a family');
+  // the library: icons as painted parts, baked into a texture in the browser
+  ok(R.SYMBOLS.length === 80 && new Set(R.SYMBOLS).size === 80 && R.ICONS.every(i => i[1].length), 'eighty icons, each with its own name');
+  let parts = 0, wrong = [];
+  for (const [name, list, eye] of R.ICONS) {
+    for (const s of list) {
+      if (/^@-?\d+$/.test(s)) continue;
+      parts++; let p; try { p = R.parseIconPart(s); } catch (e) { wrong.push(`${name}: ${e.message}`); continue; }
+      if (/[^\sMLHVCSQAZOR\d.,-]/.test(p.d)) wrong.push(`${name}: ${p.d}`);
+      for (const [, x, y] of p.d.matchAll(/[MLO](-?[\d.]+) (-?[\d.]+)/g)) if (!p.clip && (x < 3 || x > 97 || y < 3 || y > 97)) wrong.push(`${name}: ${x},${y} is off the sheet`);
+      if (p.tube && p.outline && p.tube < R.ICON_LINE*1.5) wrong.push(`${name}: a tube thinner than its own outline`);
+    }
+    if (eye && !(eye.length === 5 && 'abc'.includes(eye[4]) && eye[2] > eye[3] && eye[0] - eye[2] >= 3 && eye[0] + eye[2] <= 97)) wrong.push(`${name}: eye`);
+  }
+  ok(parts > 250 && !wrong.length, `every part reads and stays on the sheet (${wrong.slice(0, 3).join('; ')})`);
+  const pp = R.parseIconPart('b=9f|*3> M1 2');
+  ok(pp.fill === 'b' && pp.tube === 9 && pp.solid && pp.mirror && pp.times === 3 && pp.clip && !pp.outline, 'a part: its colour, tube, mirror, copies and clip');
+  ok(/if\(loc\.uIcons\) bindIcons\(loc, ep\.family\);/.test(script) && /iconTex = null;/.test(script), 'the icons are bound for a scene that reads them, and baked again after a lost graphics context');
+  ok(R.SYMBOL_FAMILIES.every(([, from, many]) => from >= 0 && many > 0 && from + many <= 80), 'families are runs of the list');
+  const used = new Set(); for (const [, from, many] of R.SYMBOL_FAMILIES.slice(1, -1)) for (let i = 0; i < many; i++) used.add(from + i);
+  ok(JSON.stringify(R.SYMBOL_FAMILIES.slice(0, 5)) === '[["classics",0,24],["mystic",0,8],["night sky",12,7],["garden",7,5],["pop",19,5]]', 'the first five families keep their runs, so saved looks keep their symbols');
+  ok(used.size === 80 && R.SYMBOL_FAMILIES.at(-1).join() === 'everything,0,80', 'every symbol belongs to a family');
   ok(sc.params.find(d => d[0] === 'family')[1] === 'Symbols: ' + R.SYMBOL_FAMILIES.map(f => f[0]).join(' · ') && sc.params.find(d => d[0] === 'family')[3] === R.SYMBOL_FAMILIES.length - 1, 'the control lists the families');
   R.SYMBOL_FAMILIES.forEach(([, from, many], i) => ok(g.includes(`f < ${i}.5 ? vec2(${from}., ${many}.)`), `the shader knows family ${i}`));
-  ok((g.match(/syDraw\(/g) || []).length === 2 && (lib.match(/syParts\(/g) || []).length === 2, 'the big drawing function is called from one place, so it compiles once');
+  ok((g.match(/syDraw\(/g) || []).length === 2 && (lib.match(/textureLod\(/g) || []).length === 1, 'a symbol is read from the texture in one place');
   // old looks
   ok(def('layout') === 0 && B.slice(0, 6).every(p => !p.p.layout) && ['Collage scatter', 'Eyeball swarm', 'Circuit wall', 'Sunburst', 'Chip wall', 'Chip spine'].every((n, i) => B[i].name === n), 'saved looks, which have no layout, stay a scatter, and the first six presets keep their places');
-  ok(B.slice(6).length === 6 && B.slice(6).every(p => p.p.layout > 0) && [1, 2].every(l => B.some(p => p.p.layout === l)) && [2, 3, 4].every(f => B.some(p => p.p.family === f)), 'six new presets show both layouts and the families');
+  ok(B.slice(6).length === 16 && B.slice(6).every(p => p.p.layout > 0) && [1, 2].every(l => B.some(p => p.p.layout === l)) && [2, 3, 4].every(f => B.some(p => p.p.family === f)), 'the presets after them show both layouts and the families');
   // which controls show
   const h = l => sc.hides({layout: l});
-  ok([0, 1, 2].every(l => h(l).every(id => ids.includes(id)) && !h(l).includes('layout')), 'only real controls are hidden, and never the layout');
+  ok([0, 1, 2, 3].every(l => h(l).every(id => ids.includes(id)) && !h(l).includes('layout')), 'only real controls are hidden, and never the layout');
   ok(h(0).includes('tiles') && !h(0).includes('panels') && h(1).includes('panels') && h(1).includes('cut') && !h(2).includes('cut') && !h(1).includes('blink'), 'each layout shows its own controls');
-  ok(ids.every(id => [0, 1, 2].some(l => !h(l).includes(id))), 'every control shows in some layout');
+  ok(ids.every(id => [0, 1, 2, 3].some(l => !h(l).includes(id))), 'every control shows in some layout');
   // swaps close the loop: at the end of it every piece is back on its first symbol
   ok(/x = uPhase\*n \+ w\*\(1\. - u_sync\)/.test(g) && /st = mod\(floor\(x\), n\);/.test(g), 'pieces swap a whole number of times per loop');
   // the ground's colour is never used for the first two colours or the third
@@ -3708,6 +3723,21 @@ section('drawn symbols');
     if ([ia, ib, ic].some(i => i % N === gr)) clash++;
   }
   ok(clash === 0 && /ic = ia \+ ib - g; if\(mod\(ic - g, N\) < \.5\) ic = ib;/.test(g), 'a symbol never takes the colour of its own ground');
+}
+
+section('collage fragments');
+{
+  const sc = R.SCENES.glyphs, g = sc.glsl, B = R.BANKS.glyphs, prm = id => sc.params.find(d => d[0] === id), opts = id => prm(id)[1].split(': ')[1].split(' · ');
+  ok(prm('frag')[5] === 0 && prm('paper')[5] === 0 && prm('bare')[5] === 0 && B.slice(6, 12).every(p => !p.p.frag && !p.p.paper && !p.p.bare && p.p.layout < 3 && !(p.p.cut > 4)), 'looks saved before fragments stay whole, on plain paper');
+  for (const id of ['layout', 'family', 'paper', 'frag', 'cut']) ok(opts(id).length === prm(id)[3] + 1, `${id}: a name for each setting`);
+  ok(/1\. \+ floor\(e\.y\*4\.\)/.test(g) && opts('frag').length === 6 && /1\. \+ floor\(e2\.y\*8\.\)/.test(g) && opts('paper').length === 10, 'mixed picks from every kind of cut and every paper');
+  const h = p => sc.hides({layout: 2, paper: 0, frag: 0, ...p});
+  ok(h({}).includes('slip') && h({}).includes('paperShare') && h({}).includes('stack') && !h({frag: 2, paper: 1}).some(id => ['slip', 'cuts', 'splice', 'fragShare', 'paperShare'].includes(id)), 'cutting and paper details show once they are used');
+  ok(h({frag: 1}).includes('cuts') && !h({frag: 1}).includes('slip') && !h({layout: 3}).includes('stack') && !h({layout: 3}).includes('cut'), 'halves need no count of cuts; scraps show their layers');
+  ok([1, 2, 3, 4, 5].every(f => B.some(p => p.p.frag === f)) && B.some(p => p.p.layout === 3) && B.some(p => p.p.bare === 1 && p.bg.mode === 2) && B.some(p => p.p.family === 9), 'presets show every kind of cut, scraps, bare paper over a clear ground, and letters');
+  // the shards' uneven sectors: the drawn middle angle, found in four steps, undoes the bend closely
+  let bad = 0; for (let m = 0; m < 6.28; m += .05) { let th = m; for (let j = 0; j < 4; j++) th = m - .45 * Math.sin(th * 2); if (Math.abs(th + .45 * Math.sin(th * 2) - m) > .5) bad++; }
+  ok(bad === 0, 'shards fly out along their own middle');
 }
 
 section('scene groups');
@@ -4269,13 +4299,15 @@ section('portal');
     if (Math.abs(d) > 1e-3 && (d < 0) !== inside) pOK = false; }
   ok(pOK, 'corner panels are rectangles with a three-step notch cut from their inner corner');
   // presets
-  ok(R.BANKS.portal.length === 6 && R.MOTION_DEFS.portal.length === 6, 'six presets and six motion sets');
+  ok(R.BANKS.portal.length === 12 && R.MOTION_DEFS.portal.length === 6, 'twelve presets and six motion sets');
   const BK = R.BANKS.portal;
   ok([0, 1, 2].every(v => BK.some(p => p.p.archShape === v)), 'presets show round, pointed and horseshoe arches');
   ok(BK.some(p => p.bg.mode === 2 && p.p.floor === 0) && BK.some(p => p.p.floor === 1) && BK.some(p => p.p.shade < 0) && BK.some(p => p.p.echo > 0) && BK.some(p => p.p.lineTint > .5), 'presets show an open doorway on a clear ground, a checker corridor, haze, echo lines and neon outlines');
   // flat colours: with six stops, each part's palette position sits exactly on a stop (between stops the colour is a blend)
   const posKeys = ['framePos', 'inlayPos', 'inlay2Pos', 'panelPos', 'columnPos', 'stairPos', 'linePos'];
-  ok(BK.every(p => p.pal.stops.length === 6 && posKeys.every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every preset\'s part colours sit on palette stops, so each part is one flat colour');
+  ok(BK.slice(0, 6).every(p => p.pal.stops.length === 6 && posKeys.every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every preset\'s part colours sit on palette stops, so each part is one flat colour');
+  const onStop = (v, n) => Math.abs(v * n - Math.round(v * n)) < .003;
+  ok(BK.slice(6).every(p => ['framePos', 'inlayPos', 'inlay2Pos', 'lightPos', 'ringStep'].every(k => onStop(p.p[k], p.pal.stops.length))), 'so do the corridors\', and each gate steps on by whole stops');
 }
 
 section('lines room');
@@ -4373,6 +4405,28 @@ section('arcade console');
   ok(BK.some(p => p.bg.mode === 2 && p.p.place === 0 && p.p.panel > .5), 'a clear-backed console along the bottom, for stacking under a scene');
   const posKeys = ['orbPos', 'framePos', 'meterPos', 'gridPos', 'panelPos'], steps = ['sideStep', 'orbStep', 'rowStep'];
   ok(BK.every(p => p.pal.stops.length === 6 && [...posKeys, ...steps].every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every part\'s colour, and every colour step, lands on a palette stop');
+}
+
+section('portal corridor');
+{
+  const sc = R.SCENES.portal, g = sc.glsl, B = R.BANKS.portal, ids = sc.params.map(d => d[0]), def = id => sc.params.find(d => d[0] === id)[5];
+  // old looks have no view and nothing at the far end, so they stay the gate they were
+  ok(def('view') === 0 && def('inside') === 0 && B.slice(0, 6).every(p => !p.p.view && !p.p.inside), 'a saved look without a view stays today\'s gate, with an empty doorway');
+  ok(['Red temple', 'Pastel cloister', 'Neon gate', 'Horseshoe court', 'Gothic nave', 'Open doorway'].every((n, i) => B[i].name === n) && B.slice(6).length === 6 && B.slice(6).every(p => p.p.view === 1), 'the first six presets keep their places; six corridors follow');
+  ok(new Set(B.slice(6).map(p => p.p.walls | 0)).size >= 3 && new Set(B.slice(6).map(p => p.p.ground | 0)).size === 3 && B.some(p => p.p.standing) && B.some(p => p.p.mixed), 'the corridors show most walls, every ground, standing gates and mixed doorways');
+  // the controls for the view in use
+  const gate = sc.hides({view: 0, inside: 0}), cor = sc.hides({view: 1, inside: 1});
+  ok([...gate, ...cor].every(id => ids.includes(id)) && ids.every(id => !gate.includes(id) || !cor.includes(id)), 'only real controls are hidden, and each shows in one view or both');
+  ok(!gate.includes('view') && !cor.includes('view') && gate.includes('travel') && cor.includes('stairs') && !gate.includes('archShape') && !cor.includes('archShape'), 'both views share the doorway; travel is the corridor\'s and stairs are the gate\'s');
+  ok(gate.includes('lightPos') && !sc.hides({view: 0, inside: 1}).includes('lightPos'), 'the gate offers a light colour once something shines in it');
+  // travel is whole gates a loop, and what differs from gate to gate repeats after that many
+  ok(/float tr = uPhase\*floor\(u_travel \+ \.5\)/.test(g) && /float n = mod\(first \+ j \+ 1\., K\)/.test(g), 'gates are numbered by where they stand, modulo the gates passed in a loop');
+  const world = (ph, travel) => { const at = ph * travel, first = Math.floor(at), fr = at - first, K = Math.max(Math.abs(travel), 1); return Array.from({length: 9}, (_, i) => { const j = i - 1; return [((first + j + 1) % K + K) % K, j + 1 - fr]; }); };
+  ok([1, 3, 8, -5].every(t => { const a = world(0, t), b = world(1, t); return a.every((v, i) => v[0] === b[i][0] && Math.abs(v[1] - b[i][1]) < 1e-9); }), 'at the end of a loop every gate is where, and what, it was at the start, travelling either way');
+  // the bend is where we stand at depth 0, and repeats with the loop
+  const bend = (z, at, travel, bends) => { const k = 2 * Math.PI * bends / Math.max(Math.abs(travel), 1), a = k * at; return Math.sin(a + k * z) - Math.sin(a) - .6 * k * z * Math.cos(a); };
+  ok(Math.abs(bend(0, 3.3, 8, 2)) < 1e-12 && Math.abs(bend(4, 0, 8, 2) - bend(4, 8, 8, 2)) < 1e-9 && /sin\(a \+ k\*z\) - sin\(a\) - \.6\*k\*z\*cos\(a\)/.test(g), 'the corridor starts under our feet and bends a whole number of times a loop');
+  ok(/if\(j >= NG \|\| ptRem < \.004\) break;/.test(g), 'a pixel stops at the first solid thing it meets');
 }
 
 section('arcade portal');

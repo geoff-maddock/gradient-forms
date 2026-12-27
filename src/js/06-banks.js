@@ -788,6 +788,17 @@ const VARIANTS = {
     {n:'Garden stamps', p:{layout:2, family:3, tiles:3, split:.2, cut:1, wobble:.25, tilt:.5, edge:1, swaps:3}, pal:['#e8593b','#2f7d4f','#f6d8a8','#f4a7b9','#24524a','#f2b632'], bg:'warm'},
     {n:'Beat stamps', p:{layout:1, family:4, tiles:2, split:.35, swaps:8, swapShare:1, sync:1, land:.8, line:1.4, tone:0}, pal:['#ffe600','#ff2e93','#00c2d1','#ffffff','#7a3cff']},
     {n:'Loose stickers', p:{layout:2, tiles:3, split:.4, gaps:.45, cut:4, tilt:1, boil:.6, boilSteps:24, shadow:.4}, pal:['#ff5d5d','#34c3a0','#ffd23f','#f7f3e8','#3d5afe','#ff9f5a'], bg:'clear'},
+    // torn, cut up and on printed paper
+    {n:'Torn scraps', p:{layout:3, family:11, stack:5, tiles:2, split:.2, paper:9, paperShare:.35, bare:.15, frag:5, fragShare:.15, swaps:3, swapShare:.4, shadow:.8, boil:.2}, pal:['#e4452f','#1d5c63','#f0b73a','#efe3cb','#23284f','#f08fa8'], bg:'warm'},
+    {n:'Picture dictionary', p:{layout:1, family:11, tiles:3, split:.6, swaps:4, tone:.35}, pal:['#f3e6cf','#ff4f3a','#1f6f78','#f7c548','#ff9ac1','#2b2f77']},
+    {n:'Odd halves', p:{layout:1, family:11, tiles:2, split:.4, frag:1, fragShare:1, splice:1, slip:.12, swaps:6, swapShare:.7}, pal:['#ffcf33','#e8356d','#133c55','#f8f1e3','#28b59b','#ff7f3f']},
+    {n:'Shredded strips', p:{layout:2, family:11, tiles:2, split:.35, cut:1, frag:2, fragShare:1, cuts:6, slip:.4, splice:.15, paper:9, paperShare:.35, tilt:.2, swaps:3}, pal:['#ff5a36','#0f4c5c','#fbe6c2','#e36bae','#f4b942','#5f0f40'], bg:'warm'},
+    {n:'Shuffled squares', p:{layout:1, family:11, tiles:2, split:.3, frag:3, fragShare:1, cuts:6, slip:.4, splice:.2, tone:.3, swaps:6}, pal:['#f5efe0','#d7263d','#1b998b','#2e294e','#f4d35e']},
+    {n:'Shattered plates', p:{layout:2, family:11, tiles:2, split:.5, cut:2, wobble:0, frag:4, fragShare:1, cuts:7, slip:.6, splice:.2, swaps:4, land:.6}, pal:['#2447b8','#f6f0e2','#7fb2e5','#e9573f','#14213d'], bg:'warm'},
+    {n:'Ransom note', p:{layout:2, family:9, tiles:4, split:.25, gaps:.05, cut:5, paper:9, paperShare:.6, tilt:.5, tone:0, edge:.3, swaps:8, swapShare:.8, shadow:.8, line:.8}, pal:['#e23b2e','#f4efe2','#111318','#f2c230','#3b6ea8'], bg:'warm'},
+    {n:'Occult deck', p:{layout:1, family:10, tiles:3, split:.35, swaps:4, swapShare:.5, tone:.4, tilt:.1}, pal:['#17121f','#c9a24b','#7a1f2b','#efe4cc','#3d2a5c','#5f8f86']},
+    {n:'Torn grimoire', p:{layout:3, family:10, stack:5, tiles:2, split:.2, paper:9, paperShare:.35, bare:.1, frag:5, fragShare:.15, swaps:3, swapShare:.4, shadow:.9, boil:.2}, pal:['#8c1c24','#e8d9b5','#1b1722','#b98b32','#4b3a63','#6f8a72'], bg:'black'},
+    {n:'Paper scraps', p:{layout:3, stack:5, tiles:2, split:.35, paper:9, paperShare:1, bare:1, frag:4, fragShare:.12, swaps:0, shadow:.7, edge:.7, boil:.1}, pal:['#d9b48a','#7a4b3a','#efe2c6','#5b7a78','#c4553b'], bg:'clear'},
   ],
   beadCoils:[
     {n:'Eyelet loops', p:{path:1, style:1, coils:2, beads:96, beadSize:.034, tight:1.1, loopSize:.3, hole:.55, tube:.3, bands:2, crawl:3}, bg:'clear'},
@@ -806,6 +817,13 @@ const VARIANTS = {
     {n:'Gothic nave', p:{archShape:1, shapeK:.8, arches:8, depth:.86, vanish:.25, spring:.1, archW:.42, column:.7, capital:.8, shade:.7, stairs:8, stairTop:.8, panels:0, lineW:.004},
       pal:['#8d8a85','#2b2a29','#d8d3c8','#b5a37a','#5d5a55','#3a4a6b'], bg:'deep'},
     {n:'Open doorway', p:{arches:3, floor:0, breathe:.15}, bg:'clear'},
+    // corridors to travel down (view 1); lineW .006 reads at their scale
+    {n:'Amber cloister', p:{view:1, travel:6, inside:1, lineW:.006, ringStep:.3333, framePos:.3333, inlayPos:.5, inlay2Pos:.1667, lightPos:.5, light:.55, haze:.25}, pal:['#c2562e','#1d5c63','#f1e3c6','#e0a526','#7d2e1c','#24324a'], bg:'dusk'},
+    {n:'Night circus', p:{view:1, travel:8, mixed:1, walls:1, inside:2, bend:.5, lineW:.006, ringStep:.1667, framePos:0, inlayPos:.1667, inlay2Pos:.3333, lightPos:.5, light:.6, haze:.22}, pal:['#5b2a86','#ff2d95','#20e3b2','#ffd98a','#2f3bff','#0f1030'], bg:'dusk'},
+    {n:'Water gates', p:{view:1, travel:8, mixed:1, archShape:3, walls:2, ground:1, inside:1, bend:0, lineW:.005, ringStep:.1667, framePos:0, inlayPos:.1667, inlay2Pos:.5, lightPos:.5, light:.7, haze:.25, ink:.5}, pal:['#ffb3c9','#8fc9ff','#fff0a8','#ffffff','#c5a8ff','#9be8c0'], bg:'sky'},
+    {n:'Standing gates', p:{view:1, travel:6, standing:1, archShape:4, walls:3, ground:0, inside:1, bend:.7, stone:.12, lineW:.006, ringStep:.1667, framePos:0, inlayPos:.1667, inlay2Pos:.5, lightPos:.3333, light:.6, haze:.25}, pal:['#ff5a36','#2a2f7a','#ffd166','#fbeedb','#1b8a8f','#ff9fb2'], bg:'sky'},
+    {n:'Moon tunnel', p:{view:1, travel:8, archShape:3, walls:3, ground:2, inside:2, bend:.35, bends:2, stone:.22, gateW:.7, lineW:.004, ringStep:.125, framePos:0, inlayPos:.125, inlay2Pos:.625, lightPos:.375, light:1, haze:.45}, pal:['#12183a','#243b7a','#3f6fb5','#bfe6ff','#1a1f4d','#345a9a','#6a4fb3','#0c1030'], bg:'deep'},
+    {n:'Neon keyholes', p:{view:1, travel:8, archShape:6, walls:1, ground:1, inside:0, bend:.3, stone:.1, lineTint:1, linePos:.25, lineW:.009, ringStep:0, framePos:0, inlayPos:0, inlay2Pos:.5, lightPos:.75, light:.5, haze:.15}, pal:['#0a0a18','#20e3b2','#1c1240','#ff2d95'], bg:'black'},
   ],
   arcadeConsole:[
     {n:'Health and mana', p:{well:0, meters:2, segments:0, meterH:.05, meterVar:.8, twist:3, arms:2}, pal:['#d61f2c','#2456e8','#2bd96b','#f2c14e','#c9a14a','#120d14']},

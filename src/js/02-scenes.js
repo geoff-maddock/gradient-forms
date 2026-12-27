@@ -5780,10 +5780,13 @@ vec3 image(vec2 p){
 glyphs: {
   name:'Collage glyphs', kind:'2d', bg:true,
   params:[
-    ['layout','Layout: scatter · mosaic · stickers',0,2,1,0,I], ['family','Symbols: all · mystic · night sky · garden · pop',0,4,1,0,I],
+    ['layout','Layout: scatter · mosaic · stickers · scraps',0,3,1,0,I], ['family','Symbols: ' + SYMBOL_FAMILIES.map(f => f[0]).join(' · '),0,SYMBOL_FAMILIES.length - 1,1,0,I],
+    ['stack','Layers of paper',1,6,1,4,I],
     ['tiles','Big pieces across the short side',1,6,1,2,I], ['split','Split into smaller pieces',0,1,.01,.55], ['gaps','Empty spaces',0,1,.01,0],
     ['symScale','Symbol scale',.5,1.3,.01,1], ['tilt','Tilt',0,1,.01,.3], ['line','Ink line weight',.3,2.5,.05,1], ['tone','Printed dots',0,1,.01,.6],
-    ['cut','Sticker shape: mixed · square · circle · arch · starburst',0,4,1,0,I], ['wobble','Wobbly cut edge',0,1,.01,.5], ['edge','White border',0,1,.01,.5], ['shadow','Drop shadow',0,1,.01,.6],
+    ['paper','Printed paper: none · newsprint · sheet music · graph paper · map · stripes · checks · barcode · big dots · mixed',0,9,1,0,I], ['paperShare','Share on printed paper',0,1,.01,.5], ['bare','Share with no symbol',0,1,.01,0],
+    ['frag','Fragments: whole · halves · strips · shuffled squares · shards · mixed',0,5,1,0,I], ['fragShare','Share cut up',0,1,.01,.7], ['cuts','Cuts',2,9,1,5,I], ['slip','Slip apart',0,1,.01,.5], ['splice','Splice in other symbols',0,1,.01,.35],
+    ['cut','Cut shape: mixed · square · circle · arch · starburst · torn paper · shard',0,6,1,0,I], ['wobble','Wobbly cut edge',0,1,.01,.5], ['edge','White border',0,1,.01,.5], ['shadow','Drop shadow',0,1,.01,.6],
     ['swaps','Swaps / loop (0 = still)',0,32,1,4,I], ['swapShare','Share that swap',0,1,.01,.6], ['sync','Swap together',0,1,.01,0], ['land','Landing bounce',0,1,.01,.4],
     ['symbols','Symbol scatter',0,1,.01,.8], ['symSet','Symbols: all · eyes · targets · plus & rings · squares · eyeballs',0,5,1,0,I],
     ['symDensity','Symbols across the frame',4,60,.5,22], ['symFill','Symbol fill (share of cells)',0,1,.01,.45],
@@ -5799,10 +5802,11 @@ glyphs: {
     ['ink','Ink darkness',0,1,.01,.9], ['colSpan','Colour span',0,1,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
   // the scatter and the drawn layouts share only their eyes' movement, the boil and the ink
-  hides:p => p.layout < .5 ? ['family', 'tiles', 'split', 'gaps', 'symScale', 'tilt', 'line', 'tone', 'cut', 'wobble', 'edge', 'shadow', 'swaps', 'swapShare', 'sync', 'land']
+  hides:p => p.layout < .5 ? ['family', 'stack', 'tiles', 'split', 'gaps', 'symScale', 'tilt', 'line', 'tone', 'paper', 'paperShare', 'bare', 'frag', 'fragShare', 'cuts', 'slip', 'splice', 'cut', 'wobble', 'edge', 'shadow', 'swaps', 'swapShare', 'sync', 'land']
     : ['symbols', 'symSet', 'symDensity', 'symFill', 'symSize', 'symJitter', 'flicker', 'flickerSteps', 'panels', 'panelShape', 'placement', 'panelSize', 'pixel', 'panelSteps', 'panelPos',
-      'eyes', 'eyeCentre', 'eyeSize', 'rays', 'rayLen', 'spin', 'irisPos', 'goldPos', 'colSpan'].concat(p.layout < 1.5 ? ['cut', 'wobble', 'edge', 'shadow'] : []),
-  groups:{layout:'Shape', family:'Shape', tiles:'Layout', split:'Layout', gaps:'Layout', symScale:'Shape', tilt:'Layout', line:'Shape', tone:'Colour & shading',
+      'eyes', 'eyeCentre', 'eyeSize', 'rays', 'rayLen', 'spin', 'irisPos', 'goldPos', 'colSpan'].concat(p.layout < 1.5 ? ['cut', 'wobble', 'edge', 'shadow'] : [], p.layout < 2.5 ? ['stack'] : [],
+        p.paper < .5 ? ['paperShare'] : [], p.frag < .5 ? ['fragShare', 'cuts', 'slip', 'splice'] : p.frag < 1.5 ? ['cuts'] : []),
+  groups:{layout:'Shape', family:'Shape', stack:'Layout', paper:'Shape', paperShare:'Shape', bare:'Shape', frag:'Shape', fragShare:'Shape', cuts:'Shape', slip:'Shape', splice:'Shape', tiles:'Layout', split:'Layout', gaps:'Layout', symScale:'Shape', tilt:'Layout', line:'Shape', tone:'Colour & shading',
     cut:'Shape', wobble:'Shape', edge:'Shape', shadow:'Colour & shading', swaps:'Animation', swapShare:'Animation', sync:'Animation', land:'Animation', symbols:'Shape', symSet:'Shape', symDensity:'Shape', symFill:'Shape', symSize:'Shape', symJitter:'Layout', flicker:'Animation', flickerSteps:'Animation',
     panels:'Shape', panelShape:'Shape', placement:'Layout', panelSize:'Shape', pixel:'Shape', panelSteps:'Animation', panelPos:'Colour & shading',
     eyes:'Shape', eyeCentre:'Shape', eyeSize:'Shape', rays:'Shape', rayLen:'Shape', blink:'Animation', blinkCycles:'Animation', look:'Animation', lookCycles:'Animation', spin:'Animation',
@@ -5821,9 +5825,12 @@ glyphs: {
 // Everything boils: jitters to a new spot each step, like stop-motion.
 // Or, in place of the scatter, drawn symbols (01a-symbols.js) in pieces of mixed sizes: a square is split in four,
 // and some of those again. A mosaic fills the frame edge to edge; stickers are cut shapes with a border and a shadow.
+// Scraps are several sheets of stickers, each on its own turned grid, so torn pieces overlap. A piece can be printed
+// paper, and can be cut up: its halves, strips, squares or shards slip apart and may each show another symbol.
 // Each piece swaps for another symbol a whole number of times per loop, at its own moment or all together.
 // Seamless: flicker, redraws and boil step a whole number of times per loop; blinks, glances and
 // halo turns are whole cycles.
+float glSeed;   // this piece's own number, for torn edges
 bool glPanelIn(float sh, vec2 q, vec2 hs){       // inside a panel: rectangle, cross, arch (a full wall is a big rectangle)
   if(sh < .5 || sh > 2.5) return abs(q.x) <= hs.x && abs(q.y) <= hs.y;
   if(sh < 1.5) return (abs(q.x) <= hs.x*.32 && abs(q.y) <= hs.y) || (abs(q.y - hs.y*.4) <= hs.y*.14 && abs(q.x) <= hs.x);
@@ -5867,11 +5874,78 @@ float glCut(float k, vec2 v){
   if(k < 1.5) return syBox(v, vec2(.88));
   if(k < 2.5) return length(v) - .94;
   if(k < 3.5) return v.y > .1 ? length(v - vec2(0., .1)) - .82 : syBox(v + vec2(0., .4), vec2(.82, .52));
-  return syStar(v, 16., 1.02, .86);
+  if(k < 4.5) return syStar(v, 16., 1.02, .86);
+  if(k < 5.5){                                    // torn paper: four uneven sides, each with a rough edge
+    float d = syBox(rot(.1*sin(glSeed*40.))*v, vec2(.84, .66 + .16*sin(glSeed*70.)));
+    return d + .05*sin(v.x*5. + glSeed*50.)*sin(v.y*4. + glSeed*90.) + .05*(noise1(v.x*13. + v.y*4., glSeed + 1.) + noise1(v.y*13. - v.x*4., glSeed + 2.) - 1.) + .03*(noise1((v.x - v.y)*45., glSeed + 3.) - .5);
+  }
+  float d = -9.;                                  // a shard: a crooked triangle
+  for(int i = 0; i < 3; i++){ float a = float(i)*TAU/3. + glSeed*TAU + .5*sin(glSeed*30. + float(i)*2.); d = max(d, dot(v, vec2(cos(a), sin(a))) - .5); }
+  return d;
 }
-vec4 glPieces(vec2 p, float px, float asp, float off, float bst){
-  syCol = vec4(background(gl_FragCoord.xy/uRes), 1.); syInk = glInk();
-  bool stick = floor(u_layout + .5) > 1.5;
+// printed paper over the whole piece v, in the ground's colour g with print in a and b
+vec3 glPaper(float k, vec2 v, vec3 g, vec3 a, vec3 b, float s){
+  vec3 old = mix(SY_PAPER, g, .16); float w = syLw*.5;
+  if(k < 1.5){                                    // newsprint: columns of words under a headline
+    float hl = step(.52, v.y), rows = mix(17., 4.6, hl), col = floor((v.x + 1.5)*1.6), cx = fract((v.x + 1.5)*1.6), ry = v.y*rows, row = floor(ry);
+    float wx = v.x*mix(11., 5., hl) + row*3.7, word = step(.13 + .3*noise1(floor(wx), row + s*9.), fract(wx));
+    float line = syCov((abs(fract(ry) - .5) - mix(.2, .33, hl))/rows)*word*mix(step(.07, cx)*step(cx, .93 - .4*step(.8, hash12(vec2(row, col + s*31.)))), 1., hl);
+    vec2 ph = v - vec2(.42, -.1); float pic = syCov(syBox(ph, vec2(.3, .24)));   // a photograph, in dots
+    vec3 c = mix(old, syInk, line*.82*(1. - pic));
+    return mix(c, mix(old, a, syCov((length(fract(rot(.78)*ph*14.) - .5) - .3 - .5*ph.y)/14.)), pic);
+  }
+  if(k < 2.5){                                    // sheet music: staves with notes
+    float y = v.y*1.7, st = floor(y), f = (fract(y) - .5)/1.7, line = syCov(abs(mod(f + .0275, .055) - .0275) - w)*step(abs(f), .13);
+    float x = v.x*5.5 + st*.37, i = floor(x); vec2 n = vec2((fract(x) - .4)/5.5, f - (floor(hash12(vec2(i + s*17., st))*7.) - 3.)*.0275);
+    float note = min(syOval(rot(.4)*n, vec2(.042, .03)), sySeg(n, vec2(.035, 0.), vec2(.035, .17)) - w*1.5);
+    return mix(old, syInk, max(line*.75, syCov(note)*step(hash12(vec2(i, st + s*23.)), .8)));
+  }
+  if(k < 3.5){                                    // graph paper
+    vec2 q = abs(fract(v*7.) - .5)/7., Q = abs(fract(v*1.4) - .5)/1.4;
+    return mix(mix(old, a, .55*syCov(min(q.x, q.y) - w*.5)), a, syCov(min(Q.x, Q.y) - w*1.2));
+  }
+  if(k < 4.5){                                    // a map: land, water and height lines
+    vec2 q = v*1.7 + s*20.; float h = sin(q.x + 1.3*sin(q.y*.9)) + sin(q.y*1.4 + 1.1*sin(q.x*1.2)), e = h*4.;
+    vec3 c = h < -.5 ? mix(SY_PAPER, b, .7) : mix(SY_PAPER, g, .45);
+    c = mix(c, a, .7*syCov((abs(fract(e) - .5)/4. - w)*.5)*step(-.5, h)); return mix(c, syInk, syCov((abs(h + .5) - w*2.)*.5));
+  }
+  if(k < 5.5) return mix(g, a, syCov((abs(fract((v.x + v.y)*2.6) - .5) - .25)/3.7));
+  if(k < 6.5){ vec2 q = sin(v*PI*2.5); return mix(g, a, clamp(.5 + q.x*q.y/(PI*2.5*syPx*max(length(cos(v*PI*2.5)*q.yx), .1)), 0., 1.)); }
+  if(k < 7.5){                                    // a barcode
+    float x = v.x*17., bar = syCov((abs(fract(x) - .5) - .08 - .4*hash12(vec2(floor(x), s*29.)))/17.)*step(-.62, v.y)*step(.12, hash12(vec2(floor(x), s*37.)));
+    vec2 q = vec2(fract(v.x*7.) - .5, (v.y + .76)*7.); float dig = step(max(abs(q.x)*1.3, abs(q.y)*.8), .4)*step(.4, hash12(floor(vec2(v.x*28., v.y*24.)) + s*11.));
+    return mix(SY_PAPER, syInk, max(bar, dig*step(v.y, -.62)));
+  }
+  float n = 4.; vec2 q = rot(.5)*v*n; return mix(g, a, syCov((length(fract(q) - .5) - .28 - .24*sin(v.y*1.6 + s*6.))/n));
+}
+// cut the piece at v into fragments (halves, strips, squares or shards): moves v to where its fragment came from, gives
+// the distance to the fragment's own edge in fd, and returns the fragment's number
+float glFrag(float k, inout vec2 v, float s, float n, float slip, out float fd){
+  float a = hash12(vec2(s*91., 3.))*TAU;
+  if(k < 1.5){                                    // two halves, slid along the cut and pulled apart
+    a = floor(a*8./TAU + .5)*TAU/8. + .3*(hash12(vec2(s*53., 9.)) - .5); vec2 nn = vec2(cos(a), sin(a)); float o = .2*(hash12(vec2(s*37., 5.)) - .5), h = dot(v, nn) > o ? 1. : -1.;
+    v -= h*slip*(.05*nn + .3*vec2(-nn.y, nn.x)); fd = -h*(dot(v, nn) - o); return h*.5 + .5;
+  }
+  if(k < 2.5){                                    // strips, each slid its own way
+    mat2 m = rot(floor(a*4./TAU)*PI*.25); vec2 q = m*v; float y = (q.y + 1.2)*n/2.4, i = floor(y);
+    q.x -= slip*(mod(i, 2.)*2. - 1.)*(.12 + .4*hash12(vec2(i, s*47.))); fd = (abs(fract(y) - .5) - .5)*2.4/n + .025*slip; v = q*m; return i;
+  }
+  if(k < 3.5){                                    // squares, some swapped for one nearer the middle, where the symbol is, and turned
+    n = ceil(n*.6); float c = 2./n; vec2 i = floor((v + 1.)/c), l = v + 1. - (i + .5)*c; float id = i.x + i.y*n; vec3 h = hash33(vec3(i, s*61.));
+    fd = max(abs(l.x), abs(l.y)) - c*.5 + .02*slip;
+    if(h.x < slip && max(abs(v.x), abs(v.y)) < 1.){ float t = floor(h.y*4.); l = t < 1. ? l : t < 2. ? vec2(-l.y, l.x) : t < 3. ? -l : vec2(l.y, -l.x); vec3 g = hash33(vec3(i + 40., s*67.)); v = clamp((floor(g.xy*n) + .5)*c - 1., vec2(c*.5 - .72), vec2(.72 - c*.5)) + l; }
+    return id;
+  }
+  // shards round a point off the middle, flung outward
+  vec2 o = .3*(hash33(vec3(s*71., 2., 7.)).xy - .5), q = v - o; float t = atan(q.y, q.x) + a, w = t + .45*sin(t*2.) + TAU, i = mod(floor(w/TAU*n), n), mid = (i + .5)/n*TAU, th = mid;
+  for(int j = 0; j < 4; j++) th = mid - .45*sin(th*2.);
+  vec3 h = hash33(vec3(i, s*83., 4.)); vec2 e = vec2(cos(th - a), sin(th - a)); q = rot(slip*.5*(h.y - .5))*(q - e*slip*(.05 + .22*h.x));
+  t = atan(q.y, q.x) + a; w = t + .45*sin(t*2.); fd = (abs(mod(w - mid + PI, TAU) - PI) - PI/n)*length(q)/(1. + .9*max(cos(t*2.), -.5)); fd = max(fd, -length(q)); v = q + o; return i;
+}
+// one sheet of pieces, painted onto syCol; sheet 0 is all there is in a mosaic or stickers
+void glPieces(vec2 p, float px, float asp, float off, float bst, float sheet){
+  float lay = floor(u_layout + .5); bool stick = lay > 1.5, scrap = lay > 2.5;
+  if(scrap){ vec3 o = hash33(vec3(sheet, 6.1, 2.7)); p = rot(o.z*TAU)*p + (o.xy - .5)*2.; }
   // find the piece: a grid centred on the frame, its squares split up to three times
   float s = 2.*min(asp, 1.)/floor(u_tiles + .5), lv = 0.;
   vec2 q = p + s*.5*ceil(2.*vec2(asp, 1.)/s - .001), id = floor(q/s);
@@ -5879,42 +5953,62 @@ vec4 glPieces(vec2 p, float px, float asp, float off, float bst){
     if(hash12(id*1.7 + lv*13.1) >= u_split*(1. - .18*lv)) break;
     s *= .5; id = floor(q/s); lv += 1.;
   }
-  vec2 l = q - (id + .5)*s; float R = s*.5*(stick ? .92 : 1.); id += lv*31.;
-  if(hash12(id*2.3 + 5.) < u_gaps) return syCol;
+  vec2 l = q - (id + .5)*s; float R = s*.5*(stick ? .92 : 1.); id += lv*31. + sheet*57.;
+  if(hash12(id*2.3 + 5.) < u_gaps) return;
   // which symbol and colours: a new pick each swap
   float n = floor(u_swaps + .5), w = hash12(id + 3.7), x = uPhase*n + w*(1. - u_sync), st = 0., since = 1.;
   if(n > .5 && hash12(id + 8.1) < u_swapShare){ st = mod(floor(x), n); since = fract(x); }
   vec3 z = hash33(vec3(id, st*7.7 + 1.)), y = hash33(vec3(id + 4.4, st*3.7 + 2.));
-  float N = float(uNStops), g = floor(z.x*N), ia = g + 1. + floor(z.y*(N - 1.)), ib = g + 1. + mod(ia - g + floor(z.z*max(N - 2., 1.)), max(N - 1., 1.));
+  // cut up, or on printed paper
+  float N = float(uNStops), fk = floor(u_frag + .5), pk = floor(u_paper + .5), fd = -9., pick = y.z; vec3 e = hash33(vec3(id + 9.2, st*5.3 + 3.)), e2 = hash33(vec3(id + 2.6, st*9.1 + 5.)); glSeed = e.z;
+  bool cutUp = fk > .5 && e.x < u_fragShare;
+  vec2 jit = glJit(vec3(id, 3.), bst), u = rot(scrap ? e2.z*TAU : 0.)*rot(u_tilt*(y.x - .5) + jit.x*.12)*l/R + jit*.05;
+  if(scrap) u *= 1.12;
+  if(cutUp){
+    if(fk > 4.5) fk = 1. + floor(e.y*4.);
+    if(stick) u *= 1. + .3*u_slip;
+    float fi = glFrag(fk, u, e.z, floor(u_cuts + .5), u_slip, fd); vec3 h = hash33(vec3(id + fi*3.1, st + 70.));
+    if(h.x < u_splice*(fk > 2.5 && fk < 3.5 ? .5 : 1.)){ pick = h.y; z = fract(z + h); }   // this one is from another piece
+  }
+  pk = pk > .5 && e2.x < u_paperShare ? pk > 8.5 ? 1. + floor(e2.y*8.) : pk : 0.;
+  float g = floor(z.x*N), ia = g + 1. + floor(z.y*(N - 1.)), ib = g + 1. + mod(ia - g + floor(z.z*max(N - 2., 1.)), max(N - 1., 1.));
   float ic = ia + ib - g; if(mod(ic - g, N) < .5) ic = ib;   // no colour matches the ground
   vec3 ground = glStop(g, off), ca = glStop(ia, off), cb = glStop(ib, off), cc = glStop(ic, off);
-  vec2 jit = glJit(vec3(id, 3.), bst);
-  vec2 u = rot(u_tilt*(y.x - .5) + jit.x*.12)*l/R + jit*.05;
-  syPx = px*.75/R; syLw = max(.024*u_line, syPx*.6);
-  vec2 d = u; vec4 was; float edge = -9.;
+  syPx = px*.75/R; syLw = max(SY_LW*u_line, syPx*.6);
+  vec2 d = u; vec4 was = syCol; float edge = -9., rim = .07;
   if(stick){
-    float k = floor(u_cut + .5); if(k < .5) k = 1. + floor(y.y*4.);
+    float k = floor(u_cut + .5); if(k < .5) k = scrap ? y.y < .55 ? 5. : y.y < .8 ? 6. : 1. + floor(y.y*50. - 40.)*.2 : 1. + floor(y.y*4.);
+    if(k > 4.5) rim = .02 + .12*noise1(u.x*9. + u.y*7., glSeed + 5.);   // torn paper shows an uneven white edge
     float wob = u_wobble*(.024*sin(u.x*23. + z.x*9.) + .02*sin(u.y*31. + z.y*9.));
-    syCol = bgOver(syCol, vec3(0.), .62*u_shadow*smoothstep(.07, -.05, glCut(k, u - vec2(.05, -.07)) + wob));
-    edge = glCut(k, u) + wob; syFill(edge - .07*u_edge, SY_PAPER); was = syCol; syFill(edge, ground);
+    syCol = bgOver(syCol, vec3(0.), .62*u_shadow*smoothstep(.07, -.05, max(glCut(k, u - vec2(.05, -.07)) + wob, fd)));
+    edge = glCut(k, u) + wob; if(cutUp) edge = max(edge, fd + rim*u_edge); syFill(edge - rim*u_edge, SY_PAPER); was = syCol; syFill(edge, ground);
     d = u*1.42; if(k > 2.5 && k < 3.5) d.y += .1;
-  } else { syFill(-9., ground); d = u*1.17; }
+  } else {
+    if(cutUp){ syFill(-9., mix(ground, syInk, .8)); syFill(fd, SY_PAPER); edge = fd + .025; was = syCol; }
+    syFill(edge, ground); d = u*1.17;
+  }
+  if(pk > .5) syFill(edge, glPaper(pk, u, ground, ca, cb, e.z));
   float dots = length(fract(rot(.78)*u*8.) - .5) - .48*u_tone*smoothstep(1., -1.1, u.y);
-  syCol = bgOver(syCol, mix(ground, cb, .5), clamp(.5 - dots/(8.*syPx), 0., 1.)*step(.01, u_tone));
-  if(stick) syCol = mix(was, syCol, syCov(edge));
+  syCol = bgOver(syCol, mix(ground, cb, .5), clamp(.5 - dots/(8.*syPx), 0., 1.)*step(.01, u_tone)*step(pk, .5));
+  bool clip = cutUp || scrap || (stick && floor(u_cut + .5) > 4.5);
+  vec4 sheetCol = was; if(stick) syCol = mix(was, syCol, syCov(edge));
   // the symbol, landing with a bounce after a swap
   float grow = u_symScale*(1. + u_land*.7*exp(-since*9.)*cos(since*26.)*smoothstep(1., .9, since));
-  d /= grow; syPx /= grow; syPx *= stick ? 1.42 : 1.17; syLw = max(.024*u_line, syPx*.6);
+  d /= grow; syPx /= grow; syPx *= stick ? 1.42 : 1.17; syLw = max(SY_LW*u_line, syPx*.6);
   float f = floor(u_family + .5); vec2 run = ${SYMBOL_FAMILIES.map(([, from, many], i) => `f < ${i}.5 ? vec2(${from}., ${many}.)`).join(' : ')} : vec2(0., 24.);
   float lid = 1. - u_blink*pow(max(0., cos(T*floor(u_blinkCycles + .5) + z.x*TAU)), 60.), lc = T*floor(u_lookCycles + .5);
-  if(max(abs(d.x), abs(d.y)) < 1.15) syDraw(int(run.x + min(floor(y.z*run.y), run.y - 1.)), d, ca, cb, cc, lid, u_look*vec2(cos(lc + z.y*TAU), sin(2.*lc + z.z*TAU)));
+  if(max(abs(d.x), abs(d.y)) < 1.15 && e2.z >= u_bare) syDraw(int(run.x + min(floor(pick*run.y), run.y - 1.)), d, ca, cb, cc, lid, u_look*vec2(cos(lc + z.y*TAU), sin(2.*lc + z.z*TAU)));
+  if(clip){ syPx = px*.75/R; syCol = mix(sheetCol, syCol, syCov(edge)); }   // a cut symbol ends where its paper does
   if(!stick){ syPx = px*.75; syFill(-(max(abs(l.x), abs(l.y)) - s*.5 + .006*u_line), syInk); }   // the line between tiles
-  return syCol;
 }
 vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
-  if(floor(u_layout + .5) > .5) return bgDone(glPieces(p, px, asp, off, floor(uPhase*floor(u_boilSteps + .5))));
+  if(floor(u_layout + .5) > .5){
+    syCol = vec4(background(gl_FragCoord.xy/uRes), 1.); syInk = glInk();
+    for(int i = LOOP0; i < 6; i++){ if(i > 0 && (u_layout < 2.5 || float(i) >= floor(u_stack + .5))) break; glPieces(p, px, asp, off, floor(uPhase*floor(u_boilSteps + .5)), float(i)); }
+    return bgDone(syCol);
+  }
   float bst = floor(uPhase*floor(u_boilSteps + .5));
   vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 ink = glInk();
   // pixel panels (at the back): rectangles, crosses, arches, or one wall filling the frame
@@ -6234,7 +6328,13 @@ vec3 image(vec2 p){
 portal: {
   name:'Portal', kind:'2d', bg:true,
   params:[
-    ['arches','Nested arches',1,8,1,4,I], ['archShape','Arches: round · pointed · horseshoe',0,2,1,0,I], ['shapeK','Pointed sharpness · horseshoe flare',0,1,.01,.5],
+    ['view','View: gate · corridor',0,1,1,0,I],
+    ['travel','Travel (gates passed / loop)',-16,16,1,8,I], ['gates','Gates in sight',3,14,1,9,I], ['mixed','A different doorway at each gate',0,1,1,0,B],
+    ['gateW','Doorway width',.3,1.2,.005,.62], ['gateH','Doorway height',.2,1.6,.005,.72], ['eyeLevel','Eye level',.2,1.4,.005,.55], ['thick','Wall thickness',0,.9,.01,.35], ['stone','Stone surround',0,.4,.005,.16],
+    ['bend','Bend',0,1.2,.01,.25], ['bends','Bends / loop',1,4,1,1,I],
+    ['walls','Walls: brick · echo lines · painted rays · plain',0,3,1,0,I], ['standing','Gates stand alone',0,1,1,0,B], ['ground','Ground: checker · water · plain',0,2,1,0,I],
+    ['inside','At the far end: nothing · sun · moon & stars',0,2,1,0,I], ['light','Light from the far end',0,1.5,.01,.8], ['haze','Haze',0,1,.01,.4],
+    ['arches','Nested arches',1,8,1,4,I], ['archShape','Doorway: round · pointed · horseshoe · moon gate · stepped · trefoil · keyhole · eye',0,7,1,0,I], ['shapeK','Pointed sharpness · horseshoe flare',0,1,.01,.5],
     ['archW','Arch width (share of the frame)',.15,.95,.005,.54], ['spring','Arch spring height',-.7,.7,.005,.12], ['base','Doorway threshold',-1.1,-.2,.005,-1.05],
     ['depth','Each arch smaller by',.5,.95,.005,.8], ['vanish','Vanishing point height',-.7,.7,.005,.1],
     ['column','Columns (share of each reveal)',0,1,.01,.55], ['capital','Capitals and bases',0,1,.01,.6],
@@ -6248,10 +6348,15 @@ portal: {
     ['lineW','Outline width',0,.02,.0005,.005], ['echo','Echo lines',0,10,1,0,I], ['echoGap','Echo spacing',.01,.12,.002,.03],
     ['framePos','Frame colour (palette pos)',0,1,.005,0], ['inlayPos','Checker colour (palette pos)',0,1,.005,.3333], ['inlay2Pos','Checker second colour (palette pos)',0,1,.005,.1667],
     ['panelPos','Panel colour (palette pos)',0,1,.005,.5], ['columnPos','Column colour (palette pos)',0,1,.005,.3333], ['stairPos','Stair colour (palette pos)',0,1,.005,.6667],
-    ['linePos','Outline colour (palette pos)',0,1,.005,.1667], ['lineTint','Outline: ink → palette colour',0,1,.01,0],
+    ['lightPos','Light colour (palette pos)',0,1,.005,.5], ['linePos','Outline colour (palette pos)',0,1,.005,.1667], ['lineTint','Outline: ink → palette colour',0,1,.01,0],
     ['ink','Ink darkness',0,1,.01,.92], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
-  groups:{arches:'Shape', archShape:'Shape', shapeK:'Shape', archW:'Layout', spring:'Layout', base:'Layout', depth:'Layout', vanish:'Layout',
+  hides:p => p.view > .5
+    ? ['arches', 'archW', 'spring', 'base', 'depth', 'vanish', 'column', 'capital', 'frameW', 'frameTop', 'stairs', 'stairTop', 'panels', 'panelSize', 'border', 'inlay', 'checker', 'scroll', 'floor',
+      'shade', 'breathe', 'breatheCycles', 'echo', 'echoGap', 'panelPos', 'columnPos', 'stairPos']
+    : ['travel', 'gates', 'mixed', 'gateW', 'gateH', 'eyeLevel', 'thick', 'stone', 'bend', 'bends', 'walls', 'standing', 'ground', 'light', 'haze'].concat(p.inside < .5 ? ['lightPos'] : []),
+  groups:{view:'Shape', travel:'Animation', gates:'Layout', mixed:'Shape', gateW:'Layout', gateH:'Layout', eyeLevel:'Layout', thick:'Shape', stone:'Shape', bend:'Layout', bends:'Layout', walls:'Shape', standing:'Shape',
+    ground:'Shape', inside:'Shape', light:'Colour & shading', haze:'Colour & shading', lightPos:'Colour & shading', arches:'Shape', archShape:'Shape', shapeK:'Shape', archW:'Layout', spring:'Layout', base:'Layout', depth:'Layout', vanish:'Layout',
     column:'Shape', capital:'Shape', frameW:'Layout', frameTop:'Layout', stairs:'Shape', stairTop:'Layout', panels:'Shape', panelSize:'Shape',
     border:'Shape', inlay:'Shape', checker:'Shape', scroll:'Animation', floor:'Shape', shade:'Colour & shading', ringStep:'Colour & shading',
     breathe:'Animation', breatheCycles:'Animation', lineW:'Glow & effects', echo:'Glow & effects', echoGap:'Glow & effects',
@@ -6267,13 +6372,27 @@ portal: {
 //   stepped stairs climbing the outer sides, notched panels in the top corners;
 //   a checker border and a checker inlay round the arch, ink outlines and echo lines.
 // Everything is mirrored left to right (abs(x)), so it stays symmetric.
+// Or a corridor of gates to travel through (view 1): walls one step apart in true perspective, each with a doorway cut
+// through it, over a floor, with light and haze from the far end. It is painted front to back, and a pixel stops at the
+// first solid thing it meets, so gates hidden behind a wall cost nothing. Travel passes a whole number of gates per
+// loop, and what makes gates differ (doorway, colours, bricks) repeats after that many, so the loop closes.
 // Seamless: the checkers scroll whole pairs of squares per loop; breathing and colour flow are whole cycles.
 float ptBox(vec2 q, vec2 c, vec2 h){ vec2 d = abs(q - c) - h; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
 float ptFill(float d, float px){ return clamp(.5 - d/px, 0., 1.); }
 float ptLine(float d, float px){ return u_lineW > 0. ? 1. - smoothstep(u_lineW*.5, u_lineW*.5 + px, abs(d)) : 0.; }
 // the arch opening (q.x ≥ 0), < 0 inside: jambs from the threshold yb up to the spring ys, then the top
+float ptSh;   // which doorway to cut
 float ptArchD(vec2 q, float w, float yb, float ys){
-  float sh = floor(u_archShape + .5), top;
+  float sh = ptSh, top;
+  if(sh > 2.5){
+    float jamb = ptBox(q, vec2(0., .5*(yb + ys)), vec2(w, .5*(ys - yb)));
+    if(sh < 3.5) return length(q - vec2(0., ys - w*.15)) - w*1.25;                                  // moon gate: a circle with a sill
+    if(sh < 4.5){ for(int i = 0; i < 5; i++){ float f = float(i); jamb = min(jamb, ptBox(q, vec2(0., ys + w*.12*f), vec2(w*(1. - f*.21), w*.24))); } return jamb; }   // stepped
+    if(sh < 5.5) return min(jamb, min(length(q - vec2(0., ys + w*.72)) - w*.62, length(q - vec2(w*.55, ys + w*.1)) - w*.6));   // trefoil
+    if(sh < 6.5) return min(length(q - vec2(0., ys + w*.35)) - w*.95, max((q.x - w*(.45 + .55*clamp((ys - q.y)/(ys - yb), 0., 1.)))*.9, max(yb - q.y, q.y - ys)));   // keyhole
+    float A = w*1.75, B = w*1.1, k = (A*A - B*B)/(2.*B);                                             // eye: a lens on its end
+    return length(vec2(q.x + k, q.y - ys + w*.2)) - (B + k);
+  }
   if(sh < .5) top = length(q - vec2(0., ys)) - w;                                                   // round: a half circle
   else if(sh < 1.5){ float R = w*(1.1 + 1.9*u_shapeK); top = length(q - vec2(w - R, ys)) - R; }     // pointed: two arcs from centres across the middle
   else { float R = w*(1.05 + .35*u_shapeK); top = length(q - vec2(0., ys + sqrt(R*R - w*w))) - R; } // horseshoe: a circle wider than the jambs
@@ -6284,12 +6403,103 @@ vec3 ptCheck(vec2 q, float cs, vec3 a, vec3 b){
   float k = floor(q.x/cs + .5) + floor((q.y - uPhase*2.*floor(u_scroll + .5)*cs)/cs);
   return mod(k, 2.) < .5 ? a : b;
 }
+// what waits beyond: a sun with a glow, or a moon among twinkling stars
+vec4 ptInside(vec4 col, vec2 q, float px, vec3 light){
+  float k = floor(u_inside + .5), r = length(q); if(k < .5) return col;
+  col = bgOver(col, light, clamp(.55*exp(-r*5.), 0., 1.));
+  if(k < 1.5) return bgOver(col, mix(light, vec3(1.), .45), ptFill(r - .13, px));
+  vec2 c = q*14., id = floor(c); vec3 h = hash33(vec3(id, 6.)); float tw = .6 + .4*sin(T*floor(1. + h.x*3.) + h.y*TAU);
+  col = bgOver(col, vec3(1.), ptFill(length(fract(c) - .25 - .5*h.xy) - .1*h.z*tw, px*14.)*step(.45, h.z));
+  return bgOver(col, mix(light, vec3(1.), .55), ptFill(max(r - .13, .11 - length(q - vec2(.055, .025))), px));
+}
 vec3 ptShade(vec3 c, float k){ return mix(c, u_shade > 0. ? vec3(0.) : vec3(1.), abs(u_shade)*k*.8); }
+// the corridor's centre line at depth z ahead, as seen from where we stand and roughly along where it heads
+float ptBend(float z, float at){
+  float k = TAU*floor(u_bends + .5)/max(abs(floor(u_travel + .5)), 1.), a = k*at;
+  return u_bend*(sin(a + k*z) - sin(a) - .6*k*z*cos(a));
+}
+float ptRem; vec3 ptAcc;
+void ptUnder(vec3 c, float a){ ptAcc += ptRem*a*c; ptRem *= 1. - a; }   // paint behind what is there already
+vec3 ptGround(vec2 r, float zf, float at, float px, float off, vec3 far, vec3 light, vec3 a, vec3 b){
+  vec2 f = vec2(r.x*zf - ptBend(zf, at), zf + at); float gr = floor(u_ground + .5), blur = zf*zf*px/u_eyeLevel; vec3 c;
+  if(gr < .5){                                    // checkers two to a gate, so they close with it; they melt to one colour far off
+    vec2 e = f*vec2(2.5, 2.), w = vec2(zf*px, blur)*vec2(2.5, 2.) + 1e-4, t = clamp((abs(fract(e*.5) - .5) - .25)/w + .5, 0., 1.);
+    c = mix(a, b, mix(t.x + t.y - 2.*t.x*t.y, .5, smoothstep(.25, .8, w.y)));
+  } else if(gr < 1.5){                            // water: ripples and a path of light
+    float w = sin(TAU*3.*f.y + 2.*sin(f.x*3.)) + sin(TAU*5.*f.y - f.x*4. + 1.); w *= smoothstep(.12, .02, blur);
+    c = mix(a, light, clamp(.18 + .1*w, 0., 1.)); c = mix(c, light, u_light*.6*exp(-abs(r.x)*zf*1.8)*(.75 + .25*w));
+  } else c = a;
+  c = mix(c, light, .3*u_light*exp(-abs(f.x)*2.5));
+  return mix(c, far, 1. - exp(-zf*u_haze*.45));
+}
+vec4 ptCorridor(vec2 p, float px, float asp, float off){
+  float tr = uPhase*floor(u_travel + .5), at = tr, first = floor(at), fr = at - first, K = max(abs(floor(u_travel + .5)), 1.); if(floor(u_travel + .5) == 0.) K = 8.;
+  float NG = floor(u_gates + .5), sh0 = floor(u_archShape + .5), wall = floor(u_walls + .5), ins = floor(u_inside + .5);
+  vec2 r = (p - vec2(0., .06))/1.35; px /= 1.35;  // the ray: how far across and up it goes for each step ahead
+  float zf = r.y < -1e-4 ? -u_eyeLevel/r.y : 1e9; // where it meets the ground
+  vec3 ink = mix(vec3(.4), vec3(.02), u_ink), light = pal(off + u_lightPos), line0 = mix(ink, pal(off + u_linePos), u_lineTint);
+  vec3 far = uTransp > .5 ? light : mix(mix(uBg1, uBg0, .5), light, .55);   // what haze fades to
+  vec3 g1 = pal(off + u_inlayPos), g2 = pal(off + u_inlay2Pos);
+  ptAcc = vec3(0.); ptRem = 1.;
+  float lw = u_lineW*1.6, w = u_gateW, h = u_gateH;
+  for(int i = LOOP0; i < 16; i++){                // gate -1 has just been passed: only its thickness may still show
+    float j = float(i) - 1.; if(j >= NG || ptRem < .004) break;
+    float n = mod(first + j + 1., K), z = j + 1. - fr, zb = z + u_thick, show = clamp(NG - z, 0., 1.), tint = off + n*u_ringStep;
+    ptSh = u_mixed > .5 ? mod(sh0 + n*3., 8.) : sh0;
+    vec3 stoneA = pal(tint + u_inlayPos), stoneB = pal(tint + u_inlay2Pos), wallC = pal(tint + u_framePos);
+    float yb = ptSh > 2.5 && ptSh < 3.5 || ptSh > 6.5 ? 0. : -1.;   // open doorways run on below the ground, so no line crosses it
+    if(z > 0.){
+      vec2 q = vec2(abs(r.x*z - ptBend(z, at)), r.y*z + u_eyeLevel); float pz = px*z, hz = 1. - exp(-z*u_haze*.45);
+      if(q.y < pz) ptUnder(ptGround(r, min(zf, z), at, px, off, far, light, g1, g2), ptFill(q.y, pz));
+      float d = ptArchD(q, w, yb, h), out1 = 1. - ptFill(d + lw*.5, pz), size = -1.;
+      if(u_standing > .5) size = ptBox(q, vec2(0.), vec2(w + u_stone + .28, h + w*1.55 + u_stone + .2));
+      out1 *= ptFill(size - lw*.5, pz);
+      if(out1 > 0. && ptRem > .004){
+        vec3 c = wallC, line = mix(line0, far, hz); float lx = 1e9;
+        if(d < u_stone){                          // stones: wedges round the top, courses up the sides, two colours in turn
+          float a = atan(q.x, max(q.y - h, 1e-4))/(PI/13.), k = q.y > h ? floor(a + .5) : 7. + floor((h - q.y)/.2);
+          c = mod(k, 2.) < .5 ? stoneA : stoneB;
+          lx = q.y > h ? abs(abs(fract(a) - .5) )*(PI/13.)*length(q - vec2(0., h)) : min(fract((h - q.y)/.2), 1. - fract((h - q.y)/.2))*.2;
+        } else if(wall < .5){                     // bricks
+          vec2 b = q*vec2(2.6, 5.2); float row = floor(b.y); b.x += .5*mod(row, 2.); vec2 e = .5 - abs(fract(b) - .5);
+          lx = min(e.x/2.6, e.y/5.2); c *= .84 + .26*hash12(vec2(floor(b.x) + n*7., row));
+        } else if(wall < 1.5){ float e = (d - u_stone)/.14; lx = (.5 - abs(fract(e) - .5))*.14; if(mod(floor(e), 2.) > .5) c = mix(c, stoneA, .22); }   // echo lines
+        else if(wall < 2.5){ float a = atan(q.x, q.y - h)/(PI/13.), e = abs(fract(a*.5 + .25) - .5)*2.*(PI/13.)*length(q - vec2(0., h)); c = mix(c, stoneB, clamp((e - .5*(PI/13.)*length(q - vec2(0., h)))/pz + .5, 0., 1.)); }   // painted rays
+        float fade = clamp(1.6 - pz*26., 0., 1.); // fine lines go before they alias
+        if(u_lineW > 0.){ c = mix(c, line, (1. - smoothstep(lw*.3, lw*.3 + pz, lx))*fade*.85); c = mix(c, line, max(ptLine((d - u_stone)/1.6, pz/1.6)*step(.001, u_stone), 0.)); }
+        c = c*(.8 + .2*exp(-max(d, 0.)*1.5)) + light*u_light*.28*exp(-max(d, 0.)*6.);   // light spills round the opening
+        c = mix(c, far, hz);
+        if(u_lineW > 0.) c = mix(c, line, max(ptFill(abs(d) - lw*.5, pz), u_standing*ptFill(abs(size) - lw*.5, pz)));
+        ptUnder(c, out1*show);
+      }
+    }
+    if(zb > 0. && u_thick > 0. && ptRem > .004){  // the thickness of the wall, seen through the opening, lit from beyond
+      vec2 q = vec2(abs(r.x*zb - ptBend(zb, at)), r.y*zb + u_eyeLevel); float pz = px*zb, hz = 1. - exp(-zb*u_haze*.45);
+      float d = ptArchD(q, w, yb, h), on = 1.;
+      if(u_standing > .5){                        // only what the front face's opening lets through, or the slab's own side
+        vec2 qf = vec2(abs(r.x*max(z, 0.) - ptBend(max(z, 0.), at)), r.y*max(z, 0.) + u_eyeLevel);
+        on = ptFill(ptBox(qf, vec2(0.), vec2(w + u_stone + .28, h + w*1.55 + u_stone + .2)), pz);
+        on *= ptFill(ptArchD(qf, w, yb, h), pz);
+      }
+      if(q.y < pz) ptUnder(ptGround(r, min(zf, zb), at, px, off, far, light, g1, g2), ptFill(q.y, pz)*on);
+      vec3 c = mix(wallC, stoneB, .35)*(mix(.75, .31, u_ink) + .12*clamp(1. - q.y/(h + w), 0., 1.)); c = mix(c, light, clamp(u_light*.7*exp(-max(d, 0.)*8.), 0., 1.));
+      c = mix(c, far, hz);
+      if(u_lineW > 0.) c = mix(c, mix(line0, far, hz), ptFill(abs(d) - lw*.4, pz));
+      ptUnder(c, (1. - ptFill(d + lw*.4, pz))*on*show);
+    }
+  }
+  // past the last gate: the ground, then what waits there over the background
+  if(r.y < px) ptUnder(ptGround(r, max(zf, 0.), at, px, off, far, light, g1, g2), ptFill(r.y + .004, px));
+  vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.);
+  return vec4(ptAcc, 0.) + ptRem*ptInside(bg, r - vec2(0., .05), px, light);
+}
 vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  if(floor(u_view + .5) > .5) return bgDone(ptCorridor(p, px, asp, off));
   vec2 q = vec2(abs(p.x), p.y);
   vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.), col = bg;
+  ptSh = floor(u_archShape + .5);
   vec3 ink = mix(vec3(.4), vec3(.02), u_ink), lineC = mix(ink, pal(off + u_linePos), u_lineTint);
   vec3 chkA = pal(off + u_inlayPos), chkB = pal(off + u_inlay2Pos);
   float cs = u_checker, YB = -1.3;
@@ -6347,7 +6557,8 @@ vec3 image(vec2 p){
     float dj = j == 0 ? d0 : ptArchD(V + (q - V)/sj, W, yb, ys)*sj;
     float cov = ptFill(dj, px);
     if(fj > NA - 1.5) col = bgOver(col, bg, cov);   // the innermost opening: the background (or what's beneath)
-    else {
+    if(fj > NA - 1.5 && u_inside > .5) col = mix(col, ptInside(bg, (p - vec2(0., vy + (ys - vy)*sj))*.13/max(w*.62, 1e-3), px*.13/max(w*.62, 1e-3), pal(off + u_lightPos)), cov);
+    if(fj <= NA - 1.5){
       float k = (fj + 1.)/NA, wn = W*sn;
       float fy = vy + (yb - vy)*max(q.x, wn)/W;  // the floor: below the next threshold, then along the ray out to this arch's foot
       float gy = vy + (ys - vy)*q.x/W;           // the spring's ray: the top of the side wall
@@ -6362,6 +6573,7 @@ vec3 image(vec2 p){
     }
     col = bgOver(col, lineC, ptLine(dj, px));
     if(u_column > 0.){
+      if(ptSh > 6.5 || (ptSh > 2.5 && ptSh < 3.5)) continue;   // round doorways have no jambs to stand columns by
       // a column at each jamb: a shaft shaded round, a capital at the spring and a base on the floor
       float cw = u_column*w*(1./s - 1.), ov = .2*cw, ch = u_capital*.5*cw;
       float t = vy + (ys - vy)*sj, b = vy + (yb - vy)*sj;

@@ -641,7 +641,7 @@ const CHECKS = {
   // the same pictures as that stretch of the whole timeline. (`part` checks the frames before they are encoded.)
   async timelineFile(fmt){
     const fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, realSave = saveFile, realEncode = encodeVideo, realFrame = renderFrame;
-    let got = null; window.saveFile = async (name, blob) => { got = {name, blob}; return 'saved'; };
+    let got = null, again = 0; window.saveFile = async (name, blob) => { got = {name, blob}; return 'saved'; };
     const look = (...defs) => { setLayers(defs.map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d})), 0); LAYERS[0].routes = cleanRoutes({scale: {source: 'aBass', from: 1, to: 2.5}}); return lookOfNow(); };
     const run = async o => { Object.assign(EXP, o); got = null; await startExport(); if(!got) throw new Error('nothing was saved: ' + expEl.querySelector('#eStatus').textContent); return got.blob; };
     const pixels = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(src, 0, 0); return x.getImageData(0, 0, w, h).data; };
@@ -664,15 +664,24 @@ const CHECKS = {
         for(let i = 0; i < d.tracks.selectedTrack.frameCount; i++){ const {image} = await d.decode({frameIndex: i}); out.push(pixels(image, image.displayWidth, image.displayHeight)); image.close(); }
         d.close();
       } else {
-        const el = await video(blob); if(Math.abs(el.duration - n/fps) > .002) fail.push(`${el.duration} s long, not ${n/fps}`);
+        // On GitHub's Macs, Safari's player gives up on a good file about once in 25 checks, at a different frame each time
+        // ("Media failed to decode"), and then never answers a seek. So open the same file again; a broken one fails every time.
+        for(let tries = 1; ; tries++) try{ return await readVideo(blob, fps, n); }catch(e){ if(tries === 4) throw e; again++; }
+      }
+      return out;
+    };
+    const readVideo = async (blob, fps, n) => {
+      const el = await video(blob), out = [];
+      try{
+        const broke = new Promise((_, j) => { el.onerror = () => j(new Error(`the file stops playing at ${el.currentTime.toFixed(2)} s: ${el.error?.message}`)); }); broke.catch(() => {});
+        if(Math.abs(el.duration - n/fps) > .002) fail.push(`${el.duration} s long, not ${n/fps}`);
         // `seeked` can come before the picture changes, so wait for the frame itself
         for(let i = 0; i < n; i++){
           const shown = new Promise(r => { const see = (_, m) => Math.abs(m.mediaTime - i/fps) < .5/fps ? r() : el.requestVideoFrameCallback(see); el.requestVideoFrameCallback(see); setTimeout(r, 5000); });
-          await new Promise(r => { el.onseeked = r; el.currentTime = (i + .2)/fps; }); await shown; out.push(pixels(el, el.videoWidth, el.videoHeight));
+          await Promise.race([broke, new Promise(r => { el.onseeked = r; el.currentTime = (i + .2)/fps; }).then(() => shown)]); if(el.error) await broke; out.push(pixels(el, el.videoWidth, el.videoHeight));
         }
-        URL.revokeObjectURL(el.src);
-      }
-      return out;
+        return out;
+      } finally { el.onerror = null; URL.revokeObjectURL(el.src); }
     };
     try{
       S.aspect = 1; const a = look({vis: 'truchet'}), b = look({vis: 'rays'}, {vis: 'fxTrails'});
@@ -703,7 +712,7 @@ const CHECKS = {
         if(!(d <= tol)) fail.push(`frame ${i} differs by ${d.toFixed(2)} from the whole timeline's`);
       }
       if(apart < 3*tol) fail.push(`the pictures hardly change (${apart.toFixed(2)}), so this proves nothing`);
-      return {fail, note: `differs by ${worst.toFixed(2)}, other frames by ${apart.toFixed(0)}`};
+      return {fail, note: `differs by ${worst.toFixed(2)}, other frames by ${apart.toFixed(0)}${again ? `, opened again ${again}×` : ''}`};
     } finally { window.saveFile = realSave; window.encodeVideo = realEncode; window.renderFrame = realFrame; closeExport(); tlStop(); TL = tl; tlSel = null; AUDIO.file = file; Object.assign(EXP, keep); saveTl(); }
   },
   // the soundtrack: a thump in the file and the frame that reacts to it are within one frame of each other
@@ -907,6 +916,49 @@ const CHECKS = {
     }
     return {fail, shot: RT.shot()};
   },
+  // Portal's corridor: nothing jumps as a gate goes by or the loop closes, a clear ground shows at the far end, every doorway differs
+  async corridor(name){
+    const fail = []; let note = ''; RT.vis('portal', BANKS.portal.findIndex(b => b.name === 'Night circus')); RT.size(160, 1); await RT.compile(['portal']);
+    if(name === 'loops') for(const set of [{travel: 8}, {travel: -5}, {travel: 3, standing: 1, bend: .8}, {travel: 6, thick: .9, ground: 1}]){
+      Object.assign(S.p, {standing: 0, ground: 0, thick: .35, bend: .4}, set);
+      const e = 1/2400, f = [-2, -1, 0, 1].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])), far = RT.diff(f[2], RT.frame(.5/Math.abs(set.travel)));
+      note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
+      if(s[1] > Math.max(s[0], s[2])*1.6 + .35) fail.push(`${JSON.stringify(set)}: ${s[1].toFixed(2)} as a gate goes by, ${s[0].toFixed(2)} before it`);
+      if(far < 5) fail.push(`${JSON.stringify(set)}: half a gate on, the picture hardly changes`);
+    } else if(name === 'clear') for(const inside of [0, 1, 2]){
+      Object.assign(S.p, {inside, bend: 0, mixed: 0, archShape: 0}); S.bg.mode = 2;
+      const one = RT.frame(.3); let two; singlePassCache.portal = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.portal; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`far end ${inside}: one pass and two differ by ${d.toFixed(2)}`);
+      if(!inside && !one.some((v, i) => i % 4 === 3 && v < 60)) fail.push('nothing is see-through');
+    } else for(const view of [0, 1]){
+      Object.assign(S.p, {view, mixed: 0, bend: 0}); const f = [];
+      for(let k = 0; k < 8; k++){ S.p.archShape = k; f.push(RT.frame(.05)); }
+      for(let a = 0; a < 8; a++) for(let b = a + 1; b < 8; b++) if(RT.diff(f[a], f[b]) < .5) fail.push(`view ${view}: doorways ${a} and ${b} look the same`);
+    }
+    return {fail, note, shot: RT.shot()};
+  },
+  // Collage glyphs cut up, on printed paper and as torn scraps
+  async fragments(name){
+    const fail = []; let note = '';
+    RT.vis('glyphs', BANKS.glyphs.findIndex(b => b.name === 'Torn scraps')); RT.size(192, 1); await RT.compile(['glyphs']);
+    if(name === 'cuts' || name === 'papers'){   // every kind of cut, paper and outline looks different from the others
+      const lists = name === 'cuts' ? {frag: [0, 1, 2, 3, 4], cut: [1, 2, 3, 4, 5, 6]} : {paper: [0, 1, 2, 3, 4, 5, 6, 7, 8]};
+      for(const id in lists){
+        Object.assign(S.p, {layout: 2, tiles: 2, split: 0, tilt: 0, swaps: 0, boil: 0, frag: 0, fragShare: 1, paper: 0, paperShare: 1, cut: 1, bare: 0});
+        const f = lists[id].map(v => { S.p[id] = v; return RT.frame(.3); });
+        for(let a = 0; a < f.length; a++) for(let b = a + 1; b < f.length; b++) if(RT.diff(f[a], f[b]) < 1.5) fail.push(`${id} ${lists[id][a]} and ${lists[id][b]} look the same`);
+      }
+    } else if(name === 'loops') for(const layout of [1, 2, 3]){
+      Object.assign(S.p, {layout, frag: 5, fragShare: 1, paper: 9, swaps: 5, swapShare: 1, sync: 0, land: 1, boil: .5});
+      const d = RT.diff(RT.frame(0), RT.frame(1)); note += d.toFixed(2) + ' '; if(d > .1) fail.push(`layout ${layout} does not close its loop (${d.toFixed(2)})`);
+    } else {
+      Object.assign(S.p, {stack: 1, gaps: .3}); S.bg.mode = 2;
+      const one = RT.frame(.3); let two; singlePassCache.glyphs = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.glyphs; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
+      if(!one.some((v, i) => i % 4 === 3 && v < 60)) fail.push('nothing is see-through between scraps');
+    }
+    return {fail, note, shot: RT.shot()};
+  },
   // open a scene the moment the page has loaded, with the app's own frame loop running
   async firstLoad(name){
     RT.scene(name);
@@ -1006,6 +1058,8 @@ async function plan(page){
   add('fold', ['0 inside out', '1 petals', '2 spiral', '3 disc', '4 ball', '5 arches']);
   add('truchet', ['edges', 'loops', 'clear']);
   add('symbols', ['draws', 'loops', 'clear']);
+  add('fragments', ['cuts', 'papers', 'loops', 'clear']);
+  add('corridor', ['loops', 'clear', 'doorways']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
   add('detailBuffers', ['layers']);
