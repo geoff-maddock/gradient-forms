@@ -1,0 +1,32 @@
+name: Probe (temporary)
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    name: Probe ${{ matrix.n }}
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {n: 1, kinds: webm}
+          - {n: 2, kinds: webm}
+          - {n: 3, kinds: 'png,gif,webm,recorder'}
+          - {n: 4, kinds: 'png,gif,webm,recorder'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tests/render
+      - run: npx --prefix tests/render playwright-core install --with-deps webkit
+      - run: node build.js
+      - run: node tests/render/probe.js --browser=webkit --jobs=1
+        env:
+          KINDS: ${{ matrix.kinds }}
+          MINUTES: 14
