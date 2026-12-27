@@ -6,6 +6,7 @@
 //   ... --only=mechkit                  only checks whose name contains the text
 //   ... --shard=2/4 --jobs=3            split across machines, and across browsers on this one
 //   ... --page=path/to/index.html       test another build
+//   ... --browser=firefox               another browser: chrome, firefox or webkit (see browser.js)
 // First time:  npm install --prefix tests/render && npx --prefix tests/render playwright-core install chromium
 // or set CHROME=/path/to/chrome. Pictures of failures go to tests/render/out/.
 'use strict';
@@ -14,11 +15,9 @@ const arg = k => { const a = process.argv.find(a => a === '--' + k || a.startsWi
 const ROOT = path.join(__dirname, '..', '..'), OUT = path.join(__dirname, 'out');
 const PAGE = pathToFileURL(path.resolve(typeof arg('page') === 'string' ? arg('page') : path.join(ROOT, 'dist/index.html'))).href;
 const FULL = !!arg('full'), ONLY = typeof arg('only') === 'string' ? arg('only').toLowerCase() : '';
-const JOBS = Math.max(1, +arg('jobs') || Math.min(4, Math.ceil(os.cpus().length/2)));
+const {BROWSER, ENGINE, launch} = require('./browser.js');
+const JOBS = Math.max(1, +arg('jobs') || (ENGINE === 'webkit' ? 1 : Math.min(4, Math.ceil(os.cpus().length/2))));   // several WebKits sharing GitHub's virtual graphics card drop drawings
 const TIMEOUT = (FULL ? 20 : 8)*60e3;   // one check, on a slow CPU renderer. GitHub's machines differ threefold, and the full set has the heavy scenes
-let chromium;
-try{ ({chromium} = require('playwright-core')); }
-catch(e){ console.error('The render tests need Playwright. Run:\n  npm install --prefix tests/render\n  npx --prefix tests/render playwright-core install chromium'); process.exit(2); }
 
 // The quick set: scenes that between them use masks, panels, mattes or stencils, effects, feedback, text,
 // transparent 3D and shaped frames.
@@ -100,7 +99,7 @@ const CHECKS = {
     }
     for(const [drift, flips, onBeat, spin] of [[1, 2, 0, 0], [-3, 4, 1, 0], [4, 6, 0, 1]]){
       Object.assign(S.p, {style: 4, depth: 3, subdiv: .5, drift, flips, onBeat, spin});
-      const d = RT.maxDiff(RT.frame(0), RT.frame(1 - 1e-6)), e = 1/480, f = [-1, 0, 1, 2].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1]));
+      const d = RT.apart(RT.frame(0), RT.frame(1 - 1e-6)), e = 1/480, f = [-1, 0, 1, 2].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1]));
       if(s[0] > Math.max(s[1], s[2])*1.5 + .35) fail.push(`drift ${drift}, ${flips} flips: ${s[0].toFixed(2)} at the seam, ${s[1].toFixed(2)} after it`);
       if(d > 40) fail.push(`drift ${drift}, ${flips} flips: the last frame is up to ${d} from the first`);
     }
@@ -195,7 +194,7 @@ const CHECKS = {
       const L = LAYERS[1], before = await all();
       for(const [how, own] of [['moved', {x: .5, y: 0, scale: .5}], ['scaled', {x: 0, y: 0, scale: .9}], ['hidden', {x: 0, y: 0, scale: .5, on: false}]]){
         L.formats = {'16:9': own}; const after = await all();
-        for(const k of Object.keys(before)){ const d = RT.maxDiff(before[k], after[k]); if(k.endsWith('16:9') ? d < 20 : d > 0) fail.push(`${how} only in 16:9: ${k} differs by ${d}`); }
+        for(const k of Object.keys(before)){ const d = RT.apart(before[k], after[k]); if(k.endsWith('16:9') ? d < 20 : d > 0) fail.push(`${how} only in 16:9: ${k} differs by ${d}`); }
       }
       // shown in one format only: its shader may not be compiled yet when the proofs are drawn
       L.on = false; delete L.formats; const without = await all(); L.formats = {'16:9': {x: 0, y: 0, scale: .5, on: true}}; const shown = await all();
@@ -305,7 +304,7 @@ const CHECKS = {
     setLayers([{vis: 'gradField', preset: 0, blend: 0, key: 0, pal: ['#808080', '#808080']}, {vis: id, preset: 0, blend: 0, key: 0}].map(layerFromDef), 1);
     const L = LAYERS[1]; if(hasBg(id)) L.st.bg.mode = 0;
     RT.size(N, 1); await RT.compile(scenesInUse());
-    for(const [scale, most] of [[1, 0], [.5, 2.5], [.25, 7]]){
+    for(const [scale, most] of [[1, RT.FIREFOX ? .01 : 0], [.5, 2.5], [.25, 7]]){
       const n = N*scale, at = (N - n)/2; L.scale = scale;
       const pic = on => {
         LAYER_DETAIL = on; delete L._detail;
@@ -677,7 +676,7 @@ const CHECKS = {
         // `seeked` can come before the picture changes, so wait for the frame itself
         for(let i = 0; i < n; i++){
           const shown = new Promise(r => { const see = (_, m) => Math.abs(m.mediaTime - i/fps) < .5/fps ? r() : el.requestVideoFrameCallback(see); el.requestVideoFrameCallback(see); setTimeout(r, 5000); });
-          await new Promise(r => { el.onseeked = r; el.currentTime = (i + .5)/fps; }); await shown; out.push(pixels(el, el.videoWidth, el.videoHeight));
+          await new Promise(r => { el.onseeked = r; el.currentTime = (i + .2)/fps; }); await shown; out.push(pixels(el, el.videoWidth, el.videoHeight));
         }
         URL.revokeObjectURL(el.src);
       }
@@ -704,7 +703,7 @@ const CHECKS = {
       const whole = await read(await run({tlPart: 'all'}), fps, 40), part = await read(await run({tlPart: 'marks'}), fps, n);
       if(!/^timeline-1\.5-3s-96x96-10fps/.test(got.name)) fail.push('the file is called ' + got.name);
       if(whole.length !== 40 || part.length !== n) fail.push(`${whole.length} and ${part.length} frames, not 40 and ${n}`);
-      const tol = fmt === 'webm' ? 6 : .5; let worst = 0, apart = 0;   // video is lossy
+      const tol = fmt === 'webm' && APPLE_BROWSER ? 10 : fmt === 'webm' || fmt === 'mp4' ? 6 : .5; let worst = 0, apart = 0;   // video is lossy, and Safari's WebM takes a few frames to sharpen after a cut
       for(let i = 0; i < Math.min(n, part.length); i++){
         const d = RT.diff(part[i], whole[first + i]); worst = Math.max(worst, d); apart += RT.diff(part[i], whole[i])/n;
         if(!(d <= tol)) fail.push(`frame ${i} differs by ${d.toFixed(2)} from the whole timeline's`);
@@ -715,11 +714,11 @@ const CHECKS = {
   },
   // the soundtrack: a thump in the file and the frame that reacts to it are within one frame of each other
   async sound(what){
-    const [fmt, source] = what.split(' '), fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, seq = SEQ.steps, realSave = saveFile, realFrame = renderFrame;
+    let codec = ''; const [fmt, source] = what.split(' '), fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, seq = SEQ.steps, realSave = saveFile, realFrame = renderFrame;
     let got = null, beats = [], cancelAt = -1; window.saveFile = async (name, blob) => { got = blob; return 'saved'; };
     window.renderFrame = (ph, now, o) => { bakeFrame(now, o); beats.push(recording.kicks); if(beats.length === cancelAt) exportJob.cancel = true; };   // only the timing matters here, so nothing is drawn
     try{
-      const found = await soundCodec(fmt); if(!found) return {fail: [`no sound encoder for ${fmt}`]};
+      const found = await soundCodec(fmt); if(!found) return {fail: [`no sound encoder for ${fmt}`]}; codec = found.name;
       RT.vis('truchet'); S.aspect = 1; S.g.loop = 2; await RT.compile(['truchet']);
       const look = lookOfNow(), times = [.5, 1.1, 1.75, 2.5, 3.3];
       AUDIO.file = RT.wav(4, RT.thumps(times));
@@ -754,7 +753,7 @@ const CHECKS = {
         let silent = true; try{ await run({sound: false}); silent = false; }catch(e){} if(!silent) fail.push('there is sound with Include sound off');
       }
     } finally { window.saveFile = realSave; window.renderFrame = realFrame; closeExport(); AUDIO.file = file; TL = tl; SEQ.steps = seq; Object.assign(EXP, keep); }
-    return {fail};
+    return {fail, note: codec};
   },
   // the benchmark times what it is asked to, names a shader that fails, stops when told, and puts the look back
   async benchmark(how){
@@ -900,7 +899,9 @@ const CHECKS = {
   // a short export: size, frame count and length; then cancel one and draw again
   async export(fmt){
     RT.vis('truchet'); S.aspect = 1; S.g.loop = 2; resize(); await RT.compile(scenesInUse());
-    const fail = [], keep = {...EXP}, realSave = saveFile;
+    const fail = [], keep = {...EXP}, realSave = saveFile, realFrame = renderFrame;
+    const small = (src, flip) => { const c = document.createElement('canvas'); c.width = c.height = 60; const x = c.getContext('2d'); if(flip) x.setTransform(1, 0, 0, -1, 0, 60); x.drawImage(src, 0, 0, 60, 60); return x.getImageData(0, 0, 60, 60).data; };
+    let first = null, note; window.renderFrame = (ph, now, o) => { realFrame(ph, now, o); if(!first && o.first !== undefined && now >= 0) first = [small(canvas), small(canvas, true)]; };
     let got = null; window.saveFile = async (name, blob) => { got = {name, blob}; return 'saved'; };
     const status = () => expEl.querySelector('#eStatus').textContent;
     try{
@@ -919,33 +920,38 @@ const CHECKS = {
         await new Promise((r, j) => { el.onloadedmetadata = r; el.onerror = () => j(new Error('the file does not play')); });
         if(el.videoWidth !== 240 || el.videoHeight !== 240) fail.push(`${el.videoWidth}×${el.videoHeight}, not 240×240`);
         if(Math.abs(el.duration - 2) > .06) fail.push(`${el.duration} s long, not 2`);
+        // its first picture is the one that was drawn, the right way up
+        await new Promise(r => { el.onseeked = r; el.currentTime = .02; }); await new Promise(r => { el.requestVideoFrameCallback(r); setTimeout(r, 500); });
+        const see = small(el), right = RT.diff(see, first[0]), over = RT.diff(see, first[1]); note = `differs by ${right.toFixed(1)}, upside down by ${over.toFixed(1)}`;
+        if(!(right < 16 && over > right*1.5)) fail.push('the first picture ' + note);
         URL.revokeObjectURL(el.src);
       }
       got = null;
       const run = startExport(); setTimeout(() => { if(exportJob) exportJob.cancel = true; }, 150); await run;
       if(got) fail.push('a cancelled export was saved');
       if(!/cancelled/i.test(status())) fail.push('after cancelling, the status says: ' + status());
-    } finally { window.saveFile = realSave; closeExport(); Object.assign(EXP, keep); }
+    } finally { window.saveFile = realSave; window.renderFrame = realFrame; closeExport(); Object.assign(EXP, keep); }
     if(recording || exportJob) fail.push('still recording after cancelling');
     RT.size(160, 1); const s = RT.spread(RT.frame(.3)); if(s < 4) fail.push('blank after an export');
-    return {fail, shot: RT.shot()};
+    return {fail, note, shot: RT.shot()};
   },
 };
 
 async function plan(page){
-  const all = await page.evaluate(() => ({
+  const all = await page.evaluate(async () => ({
     vis: Object.keys(SCENES), scenes: SCENE_DEFS.map(s => s.name),
     loops: Object.keys(SCENES).filter(id => !SCENES[id].feedback), one: Object.keys(SCENES).filter(singlePassTransparency),
     boxed: SCENE_DEFS.filter(s => s.layers.some(l => l.mask || l.scale || l.x || l.y)).map(s => s.name),
     sized: Object.keys(SCENES).filter(id => SCENES[id].kind !== 'fx' && !SCENES[id].feedback),
-    steered: Object.keys(SCENES).filter(id => steerTargets(id).length), webm: hasWebCodecs}));
+    steered: Object.keys(SCENES).filter(id => steerTargets(id).length), webm: hasWebCodecs,
+    mp4: hasWebCodecs && await VideoEncoder.isConfigSupported({codec: 'avc1.640034', width: 240, height: 240, avc: {format: 'avc'}}).then(r => r.supported, () => false)}));
   for(const id of [...QUICK_LOOPS, ...QUICK_TRANSPARENT, ...QUICK_DETAIL, ...Object.keys(KNOWN_JUMPS)]) if(!all.vis.includes(id)) throw new Error('tests/render names a visualizer that is gone: ' + id);
   for(const n of [...QUICK_SCENES]) if(!all.scenes.includes(n)) throw new Error('tests/render names a scene that is gone: ' + n);
   const list = [];
   const add = (kind, names) => { for(const name of names) list.push({kind, name}); };
   add('firstLoad', ['Porthole']);
   add('contextLoss', ['flyer', 'trails', 'timeline']);
-  add('export', ['gif', 'png', ...(all.webm ? ['webm'] : [])]);
+  add('export', ['gif', 'png', ...(all.webm ? ['webm'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('draws', all.vis);   // every shader compiles, in both sets
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
@@ -960,7 +966,7 @@ async function plan(page){
   add('detail', FULL ? all.sized : QUICK_DETAIL);
   add('brush', ['erase', 'letters', 'drawn']);
   add('part', ['timeline', 'sequence']);
-  add('timelineFile', ['png', 'gif', ...(all.webm ? ['webm', 'recorder'] : [])]);
+  add('timelineFile', ['png', 'gif', ...(all.webm ? ['webm', 'recorder'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('keys', ['draw', 'panel']);
   add('rack', ['draw', 'panel', 'effects', 'export']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
@@ -975,8 +981,11 @@ async function plan(page){
 }
 async function openPage(browser){
   const page = await browser.newPage({viewport: {width: 900, height: 700}}), errors = [];
-  page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if(m.type() === 'error' && !/net::|Failed to load resource/.test(m.text())) errors.push(m.text().slice(0, 400)); });
+  page.setDefaultTimeout(120000);   // a software renderer on a busy machine can hold a page up for a minute
+  const NOTE = /^InternalAudioEncoderCocoa encoding failed$/;   // from inside WebKit after a cancelled export; when sound really fails, the export itself fails
+  page.on('pageerror', e => { if(!NOTE.test(e.message)) errors.push(e.message); });
+  // (WebKit's console also notes the sound a cancelled export threw away)
+  page.on('console', m => { if(m.type() === 'error' && !/net::|Failed to load resource/.test(m.text()) && !NOTE.test(m.text())) errors.push(m.text().slice(0, 400)); });
   await page.route(/^https?:/, r => r.abort());   // offline: web fonts are the only thing it would fetch
   await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0);
   if(!await page.evaluate(() => glReady())) throw new Error('WebGL2 is not available in this browser');
@@ -984,11 +993,12 @@ async function openPage(browser){
   return {page, errors};
 }
 (async () => {
-  const t0 = Date.now(), launch = () => chromium.launch({executablePath: process.env.CHROME || undefined,
-    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog']});
+  const t0 = Date.now();
   fs.rmSync(OUT, {recursive: true, force: true});
   let browser = await launch();
-  let list = await plan((await openPage(browser)).page);
+  const {page: first} = await openPage(browser);
+  console.log(`${BROWSER} ${browser.version()}, drawing with ${await first.evaluate(() => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER); })}`);
+  let list = await plan(first);
   await browser.close();
   if(ONLY) list = list.filter(c => (c.kind + ' ' + c.name).toLowerCase().includes(ONLY));
   const [part, of] = String(arg('shard') || '1/1').split('/').map(Number);

@@ -26,6 +26,15 @@ window.RT = (() => {
   // mean absolute difference per channel, 0-255
   function diff(a, b){ let s = 0; for(let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s/a.length; }
   function maxDiff(a, b){ let m = 0; for(let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m; }
+  // maxDiff for pictures that should be the same. Firefox on a Mac draws through Apple's OpenGL, which rounds one drawing
+  // of a picture differently from the next, so there a hard edge may move in one pixel of a thousand
+  const FIREFOX = /Firefox\//.test(navigator.userAgent);
+  function apart(a, b){
+    if(!FIREFOX) return maxDiff(a, b);
+    const n = new Uint32Array(256); for(let i = 0; i < a.length; i++) n[Math.abs(a[i] - b[i])]++;
+    let left = a.length/1000, d = 255; while(d > 0 && (left -= n[d]) >= 0) d--;
+    return d > 2 ? d : 0;
+  }
   // standard deviation of the colour channels: 0 for one flat colour
   function spread(px){
     let worst = 0;
@@ -64,5 +73,5 @@ window.RT = (() => {
     for(let i = 0; i < data.length; i++) if(Math.abs(data[i]) > level){ if(i - last > rate*.2) out.push(i/rate); last = i; }
     return out;
   }
-  return {wav, thumps, onsets, hold, release, size, compile, frame, diff, maxDiff, spread, shot, vis, scene};
+  return {wav, thumps, onsets, hold, release, size, compile, frame, diff, maxDiff, apart, FIREFOX, spread, shot, vis, scene};
 })();

@@ -1,11 +1,13 @@
 /* Real input in headless Chrome (#310): touch, modifier keys, the file picker, drag and drop, a microphone and
    MIDI stand-in, the output window, files and a browser with no video encoder. It can't replace a phone, a
    controller or another browser: docs/browser-checks.md lists what still needs those.
-   node tests/render/input.js [--only=touch] [--soak=60] (run node build.js first) */
-const path = require('path'), {chromium} = require('playwright-core');
+   node tests/render/input.js [--only=touch] [--soak=60] [--jobs=1] [--browser=firefox] (run node build.js first) */
+const path = require('path'), {ENGINE, launch} = require('./browser.js');
 const PAGE = 'file://' + path.join(__dirname, '../../dist/index.html'), arg = n => (process.argv.find(a => a.startsWith(`--${n}=`)) || '').split('=')[1];
 const ONLY = arg('only') || '', SOAK = +(arg('soak') || 0);
 const assert = (ok, what) => { if(!ok) throw new Error(what); };
+// touch points are sent through Chrome's own protocol, and WebKit has no stand-in microphone
+const CHROMIUM_ONLY = ['touch', ...(ENGINE === 'webkit' ? ['microphone'] : [])];
 const mouseLook = page => page.evaluate(() => { setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); SETTINGS.mouseMode = 'drag'; syncMouse(); });
 const middle = async page => { const b = await page.locator('canvas#c, #stage canvas').first().boundingBox(); return [b.x + b.width/2, b.y + b.height/2]; };
 const steps = page => page.evaluate(() => { flushPendingSave(); return histIdx; });
@@ -79,7 +81,7 @@ const CHECKS = {
     const settle = () => page.waitForFunction(() => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000});
     const looks = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => [layerProps(l), l.st])));
     // the picture for the keys as they are now, once the pushes have had time to act
-    const pic = ms => page.evaluate(ms => { for(let i = 0; i < (ms < 50 ? 1 : 8); i++){ const t = performance.now(); keyStepAt = t - ms; keyStep(t); } draw(.3, 1); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, ms);
+    const pic = ms => page.evaluate(ms => { if(window.ownStep){ keyStep = ownStep; ownStep = null; } for(let i = 0; i < (ms < 50 ? 1 : 8); i++){ const t = performance.now(); keyStepAt = t - ms; keyStep(t); } draw(.3, 1); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, ms);
     const far = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0)/a.length;
     for(const name of ['one', 'stack']){
       await page.evaluate(async name => { if(name === 'one') setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); else loadScene(sceneList().findIndex(s => s.name === 'Relay bloom')); if(name === 'stack'){ LAYERS[2].on = LAYERS[4].on = false; saveHash(); } setPlaying(false); document.activeElement.blur(); await waitForPrograms(scenesInUse()); }, name);
@@ -89,6 +91,8 @@ const CHECKS = {
       assert(info.on && info.n >= 5 && info.caps && !info.note, name + ': ' + JSON.stringify(info));
       if(name === 'stack') assert(info.layers === 3 && ![0, 2, 4].some(i => info.scenes.includes(i)), 'the keys are not spread over the front layers that show: ' + info.scenes);
       for(const keys of [['q'], ['a'], ['w', 's'], ['e', 'r'], ['z']]){
+        // a pulse fades within a few frames: the page doesn't step the keys itself, so a slow machine sees it at full strength too
+        if(keys[0] === 'z') await page.evaluate(() => { window.ownStep = keyStep; keyStep = () => {}; });
         for(const k of keys) await page.keyboard.down(k);
         const held = await pic(keys[0] === 'z' ? 5 : 250), moved = far(calm, held); for(const k of keys) await page.keyboard.up(k);
         if(keys[1] === 's') assert(moved < .5, `${name}: W and S together do not cancel (${moved})`);
@@ -160,9 +164,10 @@ const CHECKS = {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.evaluate(() => document.getElementById('iPick').click())]);
     await chooser.setFiles({name: 'a.png', mimeType: 'image/png', buffer: png}); await page.waitForFunction(() => S.img);
     const read = () => page.evaluate(async () => { const i = new Image(); i.src = S.img; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return {type: S.img.slice(5, 15), w: i.width, h: i.height, side: x.getImageData(20, 160, 1, 1).data[3], mid: x.getImageData(320, 160, 1, 1).data[3]}; });
-    const picked = await read(); assert(picked.type === 'image/webp' && picked.w === 640 && picked.h === 320 && picked.side === 0 && picked.mid === 255, 'the picked image became ' + JSON.stringify(picked));
+    const type = await page.evaluate(() => document.createElement('canvas').toDataURL('image/webp').slice(5, 15));   // Safari can't write WebP and gives a PNG
+    const picked = await read(); assert(picked.type === type && picked.w === 640 && picked.h === 320 && picked.side === 0 && picked.mid === 255, 'the picked image became ' + JSON.stringify(picked));
     await page.evaluate(b64 => { S.img = ''; const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'b.png', {type: 'image/png'}), d = new DataTransfer(); d.items.add(f); for(const t of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, {bubbles: true, cancelable: true, dataTransfer: d})); }, png.toString('base64'));
-    await page.waitForFunction(() => S.img); assert((await read()).type === 'image/webp', 'a dropped image was not converted');
+    await page.waitForFunction(() => S.img); assert((await read()).type === type, 'a dropped image was not converted');
   },
   // Chrome's fake microphone beeps once a second. The app reads it once per frame, and a slow software renderer
   // can draw so few frames that they all miss the beeps, so stop drawing and read it on a timer
@@ -308,18 +313,19 @@ async function takeTools(page){
 const small = page => page.evaluate(() => { resize = () => {}; canvas.width = canvas.height = 200; });
 async function open(page){ await page.addInitScript(quiet); await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); }
 (async () => {
-  let failed = 0; const args = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];
+  let failed = 0; const args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];
   const run = async (name, fn) => {
-    const browser = await chromium.launch({executablePath: process.env.CHROME || undefined, args}), t = Date.now(); let timer;
+    const browser = await launch(args), t = Date.now(); let timer;
     try{
       const context = await browser.newContext({viewport: {width: 1300, height: 850}, hasTouch: true}), page = await context.newPage(), errors = [];
+      page.setDefaultTimeout(120000);   // a software renderer on a busy machine can hold a page up for a minute
       page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); await open(page);   // opening a project asks first
-      const note = await Promise.race([fn({page, context, cdp: await context.newCDPSession(page)}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out' + stepsOf(page))), 150000 + SOAK*1500); })]);
+      const note = await Promise.race([fn({page, context, cdp: ENGINE === 'chromium' ? await context.newCDPSession(page) : null}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out' + stepsOf(page))), (ENGINE === 'firefox' ? 600000 : 240000) + SOAK*1500); })]);
       assert(!errors.length, 'page error: ' + errors[0]); console.log(`ok   ${name}  ${typeof note === 'object' ? '\n' + note.map(m => '     ' + JSON.stringify(m)).join('\n') : note || ''} (${((Date.now() - t)/1000).toFixed(1)} s)`);
     }catch(e){ failed++; console.log(`FAIL ${name}: ${e.message.split('\n')[0].slice(0, 700)}`); }
     finally{ clearTimeout(timer); await browser.close(); }
   };
-  const list = Object.entries(CHECKS).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) list.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
-  await Promise.all(Array.from({length: 3}, async () => { for(let c; (c = list.shift());) await run(...c); }));
+  const list = Object.entries(CHECKS).filter(([n]) => ENGINE === 'chromium' || !CHROMIUM_ONLY.includes(n)).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) list.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
+  await Promise.all(Array.from({length: +arg('jobs') || (ENGINE === 'webkit' ? 1 : 3)}, async () => { for(let c; (c = list.shift());) await run(...c); }));
   process.exitCode = failed ? 1 : 0;
 })();

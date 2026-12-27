@@ -306,7 +306,7 @@ vec3 map(vec3 p){
   }
   // shoulders and arms
   float sw = .25*u_stride*sin(w);
-  for(int i = 0; i < 2; i++){
+  for(int i = LOOP0; i < 2; i++){
     float s = i == 0 ? -1. : 1.; int k = int((i == 0 ? u_armL : u_armR) + .5);
     vec3 Sh = C + vec3(s*S.x, S.yz);
     if(k > 0){ joint(u, Sh, vec3(1., 0., 0.), .085*u_limb + .02, .06); arm(u, s, Sh + vec3(s*.06, 0., 0.), k, k == 2 || k == 3 ? kick : 0., s*sw); }
@@ -372,31 +372,36 @@ vec3 map(vec3 p){
   mR.y = (q.y - G)*.3;
   return mR;
 }
-// how far the distance field's slope falls off from a small step to a wider one: 0 on flat faces, towards 1 on corners and creases
-float edgeAt(vec3 p){
-  vec3 a = vec3(0.), b = vec3(0.);
-  for(int i = 0; i < 8; i++){                                                                              // one call in a loop: the shader holds one copy of the model here, not eight
-    int k = i & 3; vec3 e = k == 0 ? vec3(1., -1., -1.) : k == 1 ? vec3(-1., -1., 1.) : k == 2 ? vec3(-1., 1., -1.) : vec3(1.);
-    float d = map(p + e*(i < 4 ? .0012 : .006)).x;
-    if(i < 4) a += e*d; else b += e*d;
-  }
-  return 1. - min(length(b)/.006/max(length(a)/.0012, .01), 1.);
+// probes on a hit: the slope from a small step and a wider one (edges are where the wider one falls off: 0 on flat faces,
+// towards 1 on corners and creases), then how open the surface is from two steps out along the normal.
+// Probes on a miss: from the ground towards the light. The ground is only a cast shadow, so the background stays the
+// user's own (and still exports transparent)
+#define PROBES 18
+#define SCENE_MISS
+const vec3 SUN = vec3(.5, 1., .45);
+vec3 mkNear = vec3(0.), mkWide = vec3(0.), mkFloor = vec3(0.); float mkOpen = 0., mkSun = 1., mkSunT = .02, mkFade = 0.;
+vec3 mkTet(int k){ k &= 3; return k == 0 ? vec3(1., -1., -1.) : k == 1 ? vec3(-1., -1., 1.) : k == 2 ? vec3(-1., 1., -1.) : vec3(1.); }
+int probeCount(bool hit){ return hit ? 10 : mkFade > 0. ? 18 : 0; }
+vec3 probeAt(int k, vec3 p, vec3 n, vec3 rd, bool hit){
+  if(!hit) return mkFloor + normalize(SUN)*mkSunT;
+  return p + (k < 4 ? mkTet(k)*.0012 : k < 8 ? mkTet(k)*.006 : n*(k == 8 ? .05 : .16));
 }
-// the ground is only a cast shadow, so the background stays the user's own (and still exports transparent)
+void probeTake(inout int k, float d, bool hit){
+  if(!hit){ mkSun = min(mkSun, 14.*d/mkSunT); if(mkSun < .02 || mkSunT > 2.8) k = 17; mkSunT += clamp(d*.9, .025, .6); }
+  else if(k < 4) mkNear += mkTet(k)*d; else if(k < 8) mkWide += mkTet(k)*d;
+  else mkOpen += .5*clamp(d/(k == 8 ? .04 : .12), 0., 1.);
+}
 vec3 sceneBackground(vec2 uv, vec3 rd){
   vec3 c = background(gl_FragCoord.xy/uRes);
   if(u_shadow <= 0. || rd.y > -.01) return c;
   float az = uAzim + T*uOrbit + uMOrbit;
   vec3 ro = uTarget + uCamDist/uZoom*vec3(sin(az)*cos(uElev), sin(uElev), cos(az)*cos(uElev));
-  vec3 g = ro + rd*(MK_GROUND - ro.y)/rd.y;
-  if(ro.y < MK_GROUND || length(g.xz) > 2.6) return c;
-  vec3 L = normalize(vec3(.5, 1., .45)); float t = .02, s = 1.;
-  for(int i = 0; i < 18; i++){
-    float d = map(g + L*t).x; s = min(s, 14.*d/t);
-    if(s < .02 || t > 2.8) break;
-    t += clamp(d*.9, .025, .6);
-  }
-  gBgCover = u_shadow*.55*(1. - smoothstep(.1, .6, s))*smoothstep(2.6, 1.8, length(g.xz));
+  mkFloor = ro + rd*(MK_GROUND - ro.y)/rd.y;
+  if(ro.y >= MK_GROUND) mkFade = smoothstep(2.6, 1.8, length(mkFloor.xz));                                 // where the ray meets the ground, and the shadow's soft end
+  return c;
+}
+vec3 sceneMiss(vec3 c){
+  if(mkFade > 0.) gBgCover = u_shadow*.55*(1. - smoothstep(.1, .6, mkSun))*mkFade;
   return c*(1. - gBgCover);
 }
 float digit(int n, vec2 c){                                                                                // a 3 x 5 numeral, c in 0..1
@@ -408,7 +413,7 @@ float digit(int n, vec2 c){                                                     
 vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   vec3 l = mHP, b = mHB; float seed = mHS, id = m.z, kit = mKit;                                           // read before map runs again
   float fr = 1. - clamp(dot(n, -rd), 0., 1.), cyc = uPhase*uPalCycles, ys = m.y;
-  float edge = edgeAt(p);
+  float edge = 1. - min(length(mkWide)/.006/max(length(mkNear)/.0012, .01), 1.);
   float line = smoothstep(.12, .25, edge), dark = 0., chip = 0., tone = 0.;
   if(seed > .5 && b.x > 0.){
     // the face this point is on, and where on it
@@ -458,8 +463,7 @@ vec3 sceneShade(vec3 p, vec3 n, vec3 rd, vec3 m){
   vec3 st = p*vec3(9., 30., 9.); st.xy = rot(.6)*st.xy;
   float br = (vnoise3(st) - .5)*2.*u_paint;
   vec3 L = normalize(vec3(.35, .8, .7));
-  float ao = 1.;
-  if(uAO > 0.){ float o = 0.; for(int i = 0; i < 2; i++) o += .5*clamp(map(p + n*(i == 0 ? .05 : .16)).x/(i == 0 ? .04 : .12), 0., 1.); ao = mix(1., o, uAO); }
+  float ao = mix(1., mkOpen, uAO);
   float dif = dot(n, L), sp = pow(clamp(dot(reflect(rd, n), L), 0., 1.), id > .8 || abs(id - .702) < .01 ? 30. : 10.);
   vec3 base = pal((fr*uFres*.6 + ys*uCoord + id*uIdMix)*uPalScale + cyc);
   float lit = smoothstep(-.03, .03 + .25*(1. - u_ink), dif*.8 + .12 - (1. - ao)*.55 + br*.16);
