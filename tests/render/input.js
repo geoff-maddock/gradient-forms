@@ -100,7 +100,9 @@ const CHECKS = {
   async keyPlay({page}){
     await small(page);
     // quick keys come at once, then the tested ones are stored
-    const settle = () => page.waitForFunction(() => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000});
+    const settle = () => page.waitForFunction(() => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000}).catch(async () => {
+      throw new Error('the tested keys were not stored in a minute: ' + JSON.stringify(await page.evaluate(() => ({on: keyPlayOn, sig: keySig, now: keySignature(LAYERS), busy: autoBusy, note: autoNote, gl: glReady(), compiling: Object.keys(progPending), failed: Object.keys(progFailed), focus: document.activeElement.id || document.activeElement.tagName}))));
+    });
     const looks = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => [layerProps(l), l.st])));
     // the picture for the keys as they are now, once the pushes have had time to act
     const pic = ms => page.evaluate(ms => { if(window.ownStep){ keyStep = ownStep; ownStep = null; } for(let i = 0; i < (ms < 50 ? 1 : 8); i++){ const t = performance.now(); keyStepAt = t - ms; keyStep(t); } draw(.3, 1); const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'); x.drawImage(canvas, 0, 0, 48, 48); return [...x.getImageData(0, 0, 48, 48).data]; }, ms);
