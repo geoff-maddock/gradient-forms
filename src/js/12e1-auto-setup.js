@@ -128,7 +128,7 @@ async function autoRun(fn, whose = 'mouse'){
 /* this form: X, Y and the wheel, played in X–Y mode */
 const autoFormSetup = shuffle => autoRun(async ()=>{
   const st = mouseSt(), scene = st.scene, scores = await autoTest(Math.max(0, ACTIVE), autoPacer(), shuffle ? null : f => autoSay(`Testing the sliders… ${Math.round(f*100)}%`));
-  const pair = mouseXYPair(scene, SETTINGS.mouseXY), now = {x: pair[0], y: pair[1], w: mouseWheelTarget(scene, SETTINGS.mouseWheel)};
+  const pair = mouseXYPair(scene, SETTINGS.mouseXY, st.p), now = {x: pair[0], y: pair[1], w: mouseWheelTarget(scene, SETTINGS.mouseWheel)};
   const keep = Object.fromEntries(Object.entries(now).filter(([k, id]) => autoKeep[k] && id));
   const got = autoPick(scene, scores || [], {keep, was: shuffle ? now : null});
   if(!got.x || !got.y) return 'This one has too few sliders to set up.';

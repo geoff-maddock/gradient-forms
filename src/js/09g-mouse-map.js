@@ -9,7 +9,8 @@ const MOUSE_MODES = ['off', 'drag', 'xy'];
 const MOUSE_FINE = .2;   // Shift: fine control, a fifth of the speed
 const mouseModeFor = (mode, alt) => alt && mode !== 'off' ? (mode === 'drag' ? 'xy' : 'drag') : mode;   // Alt: the other mode for one press
 const mouseNextMode = m => MOUSE_MODES[(MOUSE_MODES.indexOf(m) + 1) % MOUSE_MODES.length];   // the D key
-/* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'none', xy: [x, y]}.
+/* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'none', xy: [x, y],
+   at: the look's sliders => another pair, or null}.
    A visualizer not listed here: 3D forms orbit, a centre pair pans, an angle spins, otherwise nothing; X–Y uses the
    two sliders its motion sets move most (they were picked as its most expressive), then its first sliders. */
 const MOUSE_MAP = {
@@ -19,7 +20,10 @@ const MOUSE_MAP = {
   thornWings:{xy:['span','arch']}, boneOracle:{xy:['yaw','height']},
   relicBearer:{xy:['pitch','splay']}, vigil:{xy:['gap','height']},
   watchBriar:{xy:['arc','radius']}, stormGround:{xy:['pool','focus']},
-  forkFire:{xy:['fan','reach']}, fxPigment:{xy:['size','amount']}
+  forkFire:{xy:['fan','reach']}, fxPigment:{xy:['size','amount']},
+  // these two show different sliders in each layout or view, so the pair follows it
+  glyphs:{xy:['symSize','symDensity'], at:p => p.layout < .5 ? null : p.layout < 3.5 ? ['tilt','split'] : p.layout < 4.5 ? ['symScale','tone'] : ['wings','split']},
+  portal:{xy:['archW','vanish'], at:p => p.view < .5 ? null : p.view < 1.5 ? ['bend','eyeLevel'] : ['stagger','gateW']}
 };
 const MOUSE_PAN_PAIRS = [['cx', 'cy'], ['centerX', 'centerY'], ['focusX', 'focusY'], ['viewX', 'viewY'], ['x', 'y']];   // not Fractal flythrough's offX/offY or shiftX/shiftY: they reshape its fold, they don't move it
 const MOUSE_HALF_WIDTHS = new Set(['focusX', 'x']);   // their shaders multiply them by the aspect, so they count half-widths of the frame
@@ -53,16 +57,17 @@ function mouseRanked(scene){
   const smooth = id => mouseParamDef(scene, id)[6] !== I;   // whole-number sliders jump (and some pick a shape), so every smooth one comes first
   return sc.params.filter(mouseSlider).map((p, i) => ({id: p[0], i, s: (smooth(p[0]) ? 1000 : 0) + (score[p[0]] || 0)})).sort((a, b) => b.s - a.s || a.i - b.i).map(o => o.id);
 }
-function mouseXYDefault(scene){
-  const e = MOUSE_MAP[scene];
+function mouseXYDefault(scene, p){
+  const e = MOUSE_MAP[scene], at = p && e && e.at && e.at(p);
+  if(at) return at.slice();
   if(e && e.xy) return e.xy.slice();
   return mouseRanked(scene).slice(0, 2);
 }
 // the X and Y sliders: the saved choice for this visualizer if both still exist and differ, else the default
-function mouseXYPair(scene, saved){
+function mouseXYPair(scene, saved, p){
   const c = saved && saved[scene];
   if(Array.isArray(c) && c.length === 2 && c[0] !== c[1] && c.every(k => mouseIsSlider(scene, k))) return c.slice();
-  return mouseXYDefault(scene);
+  return mouseXYDefault(scene, p);
 }
 const mouseClamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function mouseSnap(d, v){

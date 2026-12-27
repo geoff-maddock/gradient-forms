@@ -199,8 +199,8 @@ function bakeIcon(k){
   return px;
 }
 let iconTex = null, iconDone = null;
-// bind the icons on unit 5 for a scene that reads them (uIcons), baking the ones this family uses the first time
-function bindIcons(loc, family){
+// bind the icons on unit 5 for a scene that reads them (uIcons), baking the ones this family uses the first time (idle: none shows now)
+function bindIcons(loc, family, idle){
   if(!iconTex || !gl.isTexture(iconTex)){
     iconTex = gl.createTexture(); iconDone = new Set(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, iconTex);
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(ICON_PX) - 2, gl.RGBA8, ICON_PX, ICON_PX, ICONS.length);
@@ -208,7 +208,7 @@ function bindIcons(loc, family){
   }
   gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, iconTex);
   const [, from, many] = SYMBOL_FAMILIES[Math.round(family)] || SYMBOL_FAMILIES[0]; let fresh = false;
-  for(let k = from; k < from + many; k++) if(!iconDone.has(k)){
+  for(let k = from; !idle && k < from + many; k++) if(!iconDone.has(k)){
     if(!fresh){ gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); fresh = true; }
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, k, ICON_PX, ICON_PX, 1, gl.RGBA, gl.UNSIGNED_BYTE, bakeIcon(k)); iconDone.add(k);
   }

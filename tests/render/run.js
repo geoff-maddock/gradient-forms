@@ -905,8 +905,8 @@ const CHECKS = {
           }
         }
       }
-    } else for(const layout of [1, 2]){
-      Object.assign(S.p, {layout, swaps: 5, swapShare: 1, sync: 0, land: 1, gaps: name === 'clear' ? .3 : 0, boil: .5});
+    } else for(const layout of [1, 2, 4, 5]){
+      Object.assign(S.p, {layout, turn: 2, climb: 3, swaps: 5, swapShare: 1, sync: 0, land: 1, gaps: name === 'clear' ? .3 : 0, boil: .5});
       if(name === 'loops'){ S.p.boil = 0; const still = RT.apart(RT.frame(0), RT.frame(1 - 1e-6)); if(still > 40) fail.push(`layout ${layout}: the last frame is up to ${still} from the first`); if(RT.diff(RT.frame(.1), RT.frame(.6)) < 2) fail.push(`layout ${layout}: nothing swaps`); }
       else {
         S.bg.mode = 2; const one = RT.frame(.3); let two; singlePassCache.glyphs = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.glyphs; }
@@ -925,17 +925,55 @@ const CHECKS = {
       note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
       if(s[1] > Math.max(s[0], s[2])*1.6 + .35) fail.push(`${JSON.stringify(set)}: ${s[1].toFixed(2)} as a gate goes by, ${s[0].toFixed(2)} before it`);
       if(far < 5) fail.push(`${JSON.stringify(set)}: half a gate on, the picture hardly changes`);
-    } else if(name === 'clear') for(const inside of [0, 1, 2]){
+    } else if(name === 'clear') for(const inside of [0, 1, 2, 3]){
       Object.assign(S.p, {inside, bend: 0, mixed: 0, archShape: 0}); S.bg.mode = 2;
       const one = RT.frame(.3); let two; singlePassCache.portal = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.portal; }
       const d = RT.diff(one, two); if(d > 1.5) fail.push(`far end ${inside}: one pass and two differ by ${d.toFixed(2)}`);
       if(!inside && !one.some((v, i) => i % 4 === 3 && v < 60)) fail.push('nothing is see-through');
-    } else for(const view of [0, 1]){
+    } else for(const view of [0, 1, 2]){
       Object.assign(S.p, {view, mixed: 0, bend: 0}); const f = [];
       for(let k = 0; k < 8; k++){ S.p.archShape = k; f.push(RT.frame(.05)); }
       for(let a = 0; a < 8; a++) for(let b = a + 1; b < 8; b++) if(RT.diff(f[a], f[b]) < .5) fail.push(`view ${view}: doorways ${a} and ${b} look the same`);
     }
     return {fail, note, shot: RT.shot()};
+  },
+  // Portal's wall of doorways: rows slide without a jump, a glyph draws in every doorway, and open doorways are see-through
+  async arcade(name){
+    const fail = []; let note = ''; RT.vis('portal', BANKS.portal.findIndex(b => b.name === 'Cabinet of signs')); RT.size(192, 1); await RT.compile(['portal']);
+    if(name === 'loops') for(const set of [{slide: 4}, {slide: -3, counter: 0}, {slide: 1, mixed: 1, crest: .6, rows: 2}]){
+      Object.assign(S.p, {swaps: 0, mixed: 0, crest: 0, counter: 1, rows: 3}, set);
+      const e = 1/4800, f = [-2, -1, 0, 1].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])); note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
+      if(s[1] > Math.max(s[0], s[2])*1.4 + .2) fail.push(`${JSON.stringify(set)}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
+      if(RT.diff(f[2], RT.frame(.5/Math.abs(set.slide))) < 5) fail.push(`${JSON.stringify(set)}: half a doorway on, the picture hardly changes`);
+    } else if(name === 'glyphs') for(let family = 0; family < SYMBOL_FAMILIES.length; family++){   // the middle of a still wall's middle doorway, for each family
+      Object.assign(S.p, {family, rows: 1, slide: 0, swaps: 0, light: 0, floats: 0}); const f = [0, 3].map(fill => { S.p.fill = fill; return RT.frame(.3); }), seen = new Set();
+      for(let y = 60; y < 150; y++) for(let x = 66; x < 126; x++){ const o = (y*192 + x)*4; seen.add((f[0][o] >> 5)*64 + (f[0][o + 1] >> 5)*8 + (f[0][o + 2] >> 5)); }
+      if(RT.diff(f[0], f[1]) < 2 || seen.size < 3) fail.push(`${SYMBOL_FAMILIES[family][0]}: no glyph in the doorway`);
+    } else for(const fill of [0, 3]){
+      Object.assign(S.p, {fill, crest: .5}); S.bg.mode = 2;
+      const one = RT.frame(.3); let two; singlePassCache.portal = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.portal; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`doorways ${fill}: one pass and two differ by ${d.toFixed(2)}`);
+      if((fill === 3) !== one.some((v, i) => i % 4 === 3 && v < 60)) fail.push(fill ? 'open doorways are not see-through' : 'a niche is see-through');
+    }
+    return {fail, note, shot: RT.shot()};
+  },
+  // swaps and doors that wait for the beat: a kick changes the picture, it holds still until the next, and no beat means the loop
+  async onBeat(name){
+    const fail = [], live = [window.kickCount, window.kickAge], [id, preset] = {corridor: ['portal', 'Night circus'], wall: ['portal', 'Cabinet of signs'], stamps: ['glyphs', 'Beat stamps']}[name];
+    RT.vis(id, BANKS[id].findIndex(b => b.name === preset)); RT.size(192, 1); await RT.compile([id]);
+    Object.assign(S.p, id === 'portal' ? {doors: 1, light: 0, floats: 0, mixed: 0} : {boil: 0, sync: 0});
+    let n = -1, age = 1e3; window.kickCount = () => n; window.kickAge = () => age;
+    const at = (k, a) => { n = k; age = a; return RT.frame(.1); };
+    try{
+      S.p.beat = 0; const off = at(-1, 1e3), deaf = at(9, .2); S.p.beat = 1; const silent = at(-1, 1e3);
+      if(RT.diff(off, deaf) > .01 || RT.diff(off, silent) > .01) fail.push('a beat reaches a look that did not ask, or silence changes one that did');
+      const held = [1, 2, 3, 4].map(k => at(k, 5)); let moved = 0;
+      for(let k = 0; k < 3; k++) if(RT.diff(held[k], held[k + 1]) > .5) moved++;
+      if(moved < 3) fail.push(`only ${moved} of 3 kicks change the picture`);
+      if(RT.diff(at(2, 3), held[1]) > .01) fail.push('it moves between beats');
+      if(RT.diff(at(3, 0), held[1]) > RT.diff(held[2], held[1]) + 1 && id === 'portal') fail.push('doors jump as the beat lands');
+    } finally { [window.kickCount, window.kickAge] = live; }
+    return {fail, shot: RT.shot()};
   },
   // Collage glyphs cut up, on printed paper and as torn scraps
   async fragments(name){
@@ -1060,6 +1098,8 @@ async function plan(page){
   add('symbols', ['draws', 'loops', 'clear']);
   add('fragments', ['cuts', 'papers', 'loops', 'clear']);
   add('corridor', ['loops', 'clear', 'doorways']);
+  add('arcade', ['loops', 'glyphs', 'clear']);
+  add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
   add('detailBuffers', ['layers']);

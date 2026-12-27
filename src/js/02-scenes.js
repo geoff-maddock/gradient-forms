@@ -5778,16 +5778,17 @@ vec3 image(vec2 p){
 }`
 },
 glyphs: {
-  name:'Collage glyphs', kind:'2d', bg:true,
+  name:'Collage glyphs', kind:'2d', bg:true, kicks:true,
   params:[
-    ['layout','Layout: scatter · mosaic · stickers · scraps',0,3,1,0,I], ['family','Symbols: ' + SYMBOL_FAMILIES.map(f => f[0]).join(' · '),0,SYMBOL_FAMILIES.length - 1,1,0,I],
+    ['layout','Layout: scatter · mosaic · stickers · scraps · mandala · totem',0,5,1,0,I], ['family','Symbols: ' + SYMBOL_FAMILIES.map(f => f[0]).join(' · '),0,SYMBOL_FAMILIES.length - 1,1,0,I],
     ['stack','Layers of paper',1,6,1,4,I],
+    ['rings','Rings',1,7,1,3,I], ['petals','Pieces round the first ring',4,16,2,8,I], ['turn','Rings turn (pairs of pieces / loop)',-8,8,1,1,I], ['disc','Stop at the last ring (a round piece)',0,1,1,0,B], ['wings','Reach of the wings',0,1,.01,.5], ['climb','Totem climbs (rows / loop)',-8,8,1,0,I],
     ['tiles','Big pieces across the short side',1,6,1,2,I], ['split','Split into smaller pieces',0,1,.01,.55], ['gaps','Empty spaces',0,1,.01,0],
     ['symScale','Symbol scale',.5,1.3,.01,1], ['tilt','Tilt',0,1,.01,.3], ['line','Ink line weight',.3,2.5,.05,1], ['tone','Printed dots',0,1,.01,.6],
     ['paper','Printed paper: none · newsprint · sheet music · graph paper · map · stripes · checks · barcode · big dots · mixed',0,9,1,0,I], ['paperShare','Share on printed paper',0,1,.01,.5], ['bare','Share with no symbol',0,1,.01,0],
     ['frag','Fragments: whole · halves · strips · shuffled squares · shards · mixed',0,5,1,0,I], ['fragShare','Share cut up',0,1,.01,.7], ['cuts','Cuts',2,9,1,5,I], ['slip','Slip apart',0,1,.01,.5], ['splice','Splice in other symbols',0,1,.01,.35],
     ['cut','Cut shape: mixed · square · circle · arch · starburst · torn paper · shard',0,6,1,0,I], ['wobble','Wobbly cut edge',0,1,.01,.5], ['edge','White border',0,1,.01,.5], ['shadow','Drop shadow',0,1,.01,.6],
-    ['swaps','Swaps / loop (0 = still)',0,32,1,4,I], ['swapShare','Share that swap',0,1,.01,.6], ['sync','Swap together',0,1,.01,0], ['land','Landing bounce',0,1,.01,.4],
+    ['swaps','Swaps / loop (0 = still)',0,32,1,4,I], ['swapShare','Share that swap',0,1,.01,.6], ['sync','Swap together',0,1,.01,0], ['beat','Swap on the beat (live audio or an audio file)',0,1,1,0,B], ['land','Landing bounce',0,1,.01,.4],
     ['symbols','Symbol scatter',0,1,.01,.8], ['symSet','Symbols: all · eyes · targets · plus & rings · squares · eyeballs',0,5,1,0,I],
     ['symDensity','Symbols across the frame',4,60,.5,22], ['symFill','Symbol fill (share of cells)',0,1,.01,.45],
     ['symSize','Symbol size',.1,1,.01,.55], ['symJitter','Layout: rows → scattered',0,1,.01,.3],
@@ -5802,11 +5803,12 @@ glyphs: {
     ['ink','Ink darkness',0,1,.01,.9], ['colSpan','Colour span',0,1,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
   // the scatter and the drawn layouts share only their eyes' movement, the boil and the ink
-  hides:p => p.layout < .5 ? ['family', 'stack', 'tiles', 'split', 'gaps', 'symScale', 'tilt', 'line', 'tone', 'paper', 'paperShare', 'bare', 'frag', 'fragShare', 'cuts', 'slip', 'splice', 'cut', 'wobble', 'edge', 'shadow', 'swaps', 'swapShare', 'sync', 'land']
+  hides:p => p.layout < .5 ? ['beat', 'disc', 'rings', 'petals', 'turn', 'wings', 'climb', 'family', 'stack', 'tiles', 'split', 'gaps', 'symScale', 'tilt', 'line', 'tone', 'paper', 'paperShare', 'bare', 'frag', 'fragShare', 'cuts', 'slip', 'splice', 'cut', 'wobble', 'edge', 'shadow', 'swaps', 'swapShare', 'sync', 'land']
     : ['symbols', 'symSet', 'symDensity', 'symFill', 'symSize', 'symJitter', 'flicker', 'flickerSteps', 'panels', 'panelShape', 'placement', 'panelSize', 'pixel', 'panelSteps', 'panelPos',
-      'eyes', 'eyeCentre', 'eyeSize', 'rays', 'rayLen', 'spin', 'irisPos', 'goldPos', 'colSpan'].concat(p.layout < 1.5 ? ['cut', 'wobble', 'edge', 'shadow'] : [], p.layout < 2.5 ? ['stack'] : [],
+      'eyes', 'eyeCentre', 'eyeSize', 'rays', 'rayLen', 'spin', 'irisPos', 'goldPos', 'colSpan'].concat(p.layout < 1.5 || p.layout > 3.5 ? ['cut', 'wobble', 'edge', 'shadow'] : [], p.layout < 2.5 || p.layout > 3.5 ? ['stack'] : [],
+        p.layout > 3.5 && p.layout < 4.5 ? ['tiles', 'split'] : ['rings', 'petals', 'turn', 'disc'], p.layout < 4.5 ? ['wings', 'climb'] : [],
         p.paper < .5 ? ['paperShare'] : [], p.frag < .5 ? ['fragShare', 'cuts', 'slip', 'splice'] : p.frag < 1.5 ? ['cuts'] : []),
-  groups:{layout:'Shape', family:'Shape', stack:'Layout', paper:'Shape', paperShare:'Shape', bare:'Shape', frag:'Shape', fragShare:'Shape', cuts:'Shape', slip:'Shape', splice:'Shape', tiles:'Layout', split:'Layout', gaps:'Layout', symScale:'Shape', tilt:'Layout', line:'Shape', tone:'Colour & shading',
+  groups:{layout:'Shape', beat:'Animation', disc:'Shape', rings:'Layout', petals:'Layout', turn:'Animation', wings:'Layout', climb:'Animation', family:'Shape', stack:'Layout', paper:'Shape', paperShare:'Shape', bare:'Shape', frag:'Shape', fragShare:'Shape', cuts:'Shape', slip:'Shape', splice:'Shape', tiles:'Layout', split:'Layout', gaps:'Layout', symScale:'Shape', tilt:'Layout', line:'Shape', tone:'Colour & shading',
     cut:'Shape', wobble:'Shape', edge:'Shape', shadow:'Colour & shading', swaps:'Animation', swapShare:'Animation', sync:'Animation', land:'Animation', symbols:'Shape', symSet:'Shape', symDensity:'Shape', symFill:'Shape', symSize:'Shape', symJitter:'Layout', flicker:'Animation', flickerSteps:'Animation',
     panels:'Shape', panelShape:'Shape', placement:'Layout', panelSize:'Shape', pixel:'Shape', panelSteps:'Animation', panelPos:'Colour & shading',
     eyes:'Shape', eyeCentre:'Shape', eyeSize:'Shape', rays:'Shape', rayLen:'Shape', blink:'Animation', blinkCycles:'Animation', look:'Animation', lookCycles:'Animation', spin:'Animation',
@@ -5827,9 +5829,12 @@ glyphs: {
 // and some of those again. A mosaic fills the frame edge to edge; stickers are cut shapes with a border and a shadow.
 // Scraps are several sheets of stickers, each on its own turned grid, so torn pieces overlap. A piece can be printed
 // paper, and can be cut up: its halves, strips, squares or shards slip apart and may each show another symbol.
+// A mandala is rings of pieces round one big one, each ring two symbols taking turns, and every other ring turning back.
+// A totem is big symbols stacked down the middle, with wings of smaller ones, the same on both sides.
 // Each piece swaps for another symbol a whole number of times per loop, at its own moment or all together.
 // Seamless: flicker, redraws and boil step a whole number of times per loop; blinks, glances and
 // halo turns are whole cycles.
+uniform float uKickN, uKickAge;   // audio kicks so far (-1: none), and the seconds since the last
 float glSeed;   // this piece's own number, for torn edges
 bool glPanelIn(float sh, vec2 q, vec2 hs){       // inside a panel: rectangle, cross, arch (a full wall is a big rectangle)
   if(sh < .5 || sh > 2.5) return abs(q.x) <= hs.x && abs(q.y) <= hs.y;
@@ -5944,20 +5949,43 @@ float glFrag(float k, inout vec2 v, float s, float n, float slip, out float fd){
 }
 // one sheet of pieces, painted onto syCol; sheet 0 is all there is in a mosaic or stickers
 void glPieces(vec2 p, float px, float asp, float off, float bst, float sheet){
-  float lay = floor(u_layout + .5); bool stick = lay > 1.5, scrap = lay > 2.5;
+  float lay = floor(u_layout + .5); bool stick = lay > 1.5 && lay < 3.5, scrap = lay > 2.5 && stick;
   if(scrap){ vec3 o = hash33(vec3(sheet, 6.1, 2.7)); p = rot(o.z*TAU)*p + (o.xy - .5)*2.; }
-  // find the piece: a grid centred on the frame, its squares split up to three times
-  float s = 2.*min(asp, 1.)/floor(u_tiles + .5), lv = 0.;
-  vec2 q = p + s*.5*ceil(2.*vec2(asp, 1.)/s - .001), id = floor(q/s);
-  for(int i = 0; i < 3; i++){
-    if(hash12(id*1.7 + lv*13.1) >= u_split*(1. - .18*lv)) break;
-    s *= .5; id = floor(q/s); lv += 1.;
+  float s = 2.*min(asp, 1.)/floor(u_tiles + .5), lv = 0., seam, R; vec2 q, id, l;
+  if(lay > 3.5 && lay < 4.5){                     // a mandala: which ring, then which piece round it
+    float b = min(asp, 1.)/(floor(u_rings + .5) + 1.3), r = length(p), c0 = 1.3*b, j = floor((r - c0)/b); if(u_disc > .5 && j > floor(u_rings + .5) - .5) return;
+    if(r < c0){ l = p; R = c0*.86; id = vec2(-7., 3.); seam = c0 - r; }
+    else {
+      float P = 2.*floor(floor(u_petals + .5)*.5 + .5), m = P*max(1., floor(TAU*(j + 1.8)/P + .35)), a = atan(p.x, p.y)*m/TAU + uPhase*2.*floor(u_turn + .5)*(mod(j, 2.) < .5 ? 1. : -1.), k = floor(a + .5), da = (a - k)*TAU/m;
+      l = vec2(sin(da), cos(da))*r - vec2(0., c0 + (j + .5)*b); R = min(b*.5, (c0 + (j + .5)*b)*PI/m*1.02); id = vec2(j, mod(k, 2.) + 20.); seam = min(min(r - c0 - j*b, c0 + (j + 1.)*b - r), r*sin(max(PI/m - abs(da), 0.)));
+    }
+  } else if(lay > 4.5){                           // a totem: rows of one big square, with half-size ones out to each side
+    float cl = floor(u_climb + .5), y = p.y + 1. - uPhase*cl*s, row = floor(y/s), nr = cl == 0. ? row : mod(row, abs(cl)); vec2 a = vec2(abs(p.x), y - row*s);
+    float far = asp + .01, wing = s*.5 + s*.5*floor(min(u_wings*(.35 + .65*hash12(vec2(nr, 77.)))*mix(1., 2.9, smoothstep(.7, 1., u_wings)), 1.)*(far - s*.5)/(s*.5) + .5 + .49*step(.99, u_wings));
+    if(a.x < s*.5){ l = vec2(p.x, a.y - s*.5); id = vec2(-3., nr + 50.); }
+    else {
+      if(a.x > wing) return;
+      a.x -= s*.5; s *= .5; id = floor(a/s); lv = 1.;
+      if(hash12(id*1.7 + nr*13.1) < u_split*.6){ s *= .5; id = floor(a/s); lv = 2.; }
+      l = a - (id + .5)*s; id += vec2(lv*31., nr*8. + 90.);
+    }
+    R = s*.5; seam = R - max(abs(l.x), abs(l.y));
+  } else {                                        // a grid centred on the frame, its squares split up to three times
+    q = p + s*.5*ceil(2.*vec2(asp, 1.)/s - .001); id = floor(q/s);
+    for(int i = 0; i < 3; i++){
+      if(hash12(id*1.7 + lv*13.1) >= u_split*(1. - .18*lv)) break;
+      s *= .5; id = floor(q/s); lv += 1.;
+    }
+    l = q - (id + .5)*s; R = s*.5*(stick ? .92 : 1.); id += lv*31. + sheet*57.; seam = s*.5 - max(abs(l.x), abs(l.y));
   }
-  vec2 l = q - (id + .5)*s; float R = s*.5*(stick ? .92 : 1.); id += lv*31. + sheet*57.;
   if(hash12(id*2.3 + 5.) < u_gaps) return;
   // which symbol and colours: a new pick each swap
   float n = floor(u_swaps + .5), w = hash12(id + 3.7), x = uPhase*n + w*(1. - u_sync), st = 0., since = 1.;
-  if(n > .5 && hash12(id + 8.1) < u_swapShare){ st = mod(floor(x), n); since = fract(x); }
+  if(hash12(id + 8.1) < u_swapShare){
+    if(u_beat > .5 && uKickN >= 0.){               // on the beat: all together, or each piece on its own beat of four
+      float every = u_sync > .5 ? 1. : 4., b = uKickN + (u_sync > .5 ? 0. : floor(w*4.)); st = mod(floor(b/every), 64.); since = mod(b, every) < .5 ? clamp(uKickAge*1.6, 0., 1.) : 1.;
+    } else if(n > .5){ st = mod(floor(x), n); since = fract(x); }
+  }
   vec3 z = hash33(vec3(id, st*7.7 + 1.)), y = hash33(vec3(id + 4.4, st*3.7 + 2.));
   // cut up, or on printed paper
   float N = float(uNStops), fk = floor(u_frag + .5), pk = floor(u_paper + .5), fd = -9., pick = y.z; vec3 e = hash33(vec3(id + 9.2, st*5.3 + 3.)), e2 = hash33(vec3(id + 2.6, st*9.1 + 5.)); glSeed = e.z;
@@ -5999,14 +6027,14 @@ void glPieces(vec2 p, float px, float asp, float off, float bst, float sheet){
   float lid = 1. - u_blink*pow(max(0., cos(T*floor(u_blinkCycles + .5) + z.x*TAU)), 60.), lc = T*floor(u_lookCycles + .5);
   if(max(abs(d.x), abs(d.y)) < 1.15 && e2.z >= u_bare) syDraw(int(run.x + min(floor(pick*run.y), run.y - 1.)), d, ca, cb, cc, lid, u_look*vec2(cos(lc + z.y*TAU), sin(2.*lc + z.z*TAU)));
   if(clip){ syPx = px*.75/R; syCol = mix(sheetCol, syCol, syCov(edge)); }   // a cut symbol ends where its paper does
-  if(!stick){ syPx = px*.75; syFill(-(max(abs(l.x), abs(l.y)) - s*.5 + .006*u_line), syInk); }   // the line between tiles
+  if(!stick){ syPx = px*.75; syFill(seam - .006*u_line, syInk); }   // the line between tiles
 }
 vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
   if(floor(u_layout + .5) > .5){
     syCol = vec4(background(gl_FragCoord.xy/uRes), 1.); syInk = glInk();
-    for(int i = LOOP0; i < 6; i++){ if(i > 0 && (u_layout < 2.5 || float(i) >= floor(u_stack + .5))) break; glPieces(p, px, asp, off, floor(uPhase*floor(u_boilSteps + .5)), float(i)); }
+    for(int i = LOOP0; i < 6; i++){ if(i > 0 && (u_layout < 2.5 || u_layout > 3.5 || float(i) >= floor(u_stack + .5))) break; glPieces(p, px, asp, off, floor(uPhase*floor(u_boilSteps + .5)), float(i)); }
     return bgDone(syCol);
   }
   float bst = floor(uPhase*floor(u_boilSteps + .5));
@@ -6326,14 +6354,17 @@ vec3 image(vec2 p){
 }`
 },
 portal: {
-  name:'Portal', kind:'2d', bg:true,
+  name:'Portal', kind:'2d', bg:true, kicks:true,
   params:[
-    ['view','View: gate · corridor',0,1,1,0,I],
+    ['view','View: gate · corridor · arcade wall',0,2,1,0,I],
+    ['rows','Rows of doorways',1,6,1,3,I], ['slide','Slide (doorways / loop)',-12,12,1,4,I], ['counter','Rows slide opposite ways',0,1,1,1,B], ['stagger','Rows staggered',0,1,.01,1], ['fill','In each doorway: glyph · sun · moon & stars · open',0,3,1,0,I],
     ['travel','Travel (gates passed / loop)',-16,16,1,8,I], ['gates','Gates in sight',3,14,1,9,I], ['mixed','A different doorway at each gate',0,1,1,0,B],
     ['gateW','Doorway width',.3,1.2,.005,.62], ['gateH','Doorway height',.2,1.6,.005,.72], ['eyeLevel','Eye level',.2,1.4,.005,.55], ['thick','Wall thickness',0,.9,.01,.35], ['stone','Stone surround',0,.4,.005,.16],
     ['bend','Bend',0,1.2,.01,.25], ['bends','Bends / loop',1,4,1,1,I],
     ['walls','Walls: brick · echo lines · painted rays · plain',0,3,1,0,I], ['standing','Gates stand alone',0,1,1,0,B], ['ground','Ground: checker · water · plain',0,2,1,0,I],
-    ['inside','At the far end: nothing · sun · moon & stars',0,2,1,0,I], ['light','Light from the far end',0,1.5,.01,.8], ['haze','Haze',0,1,.01,.4],
+    ['inside','At the far end: nothing · sun · moon & stars · glyph',0,3,1,0,I],
+    ['crest','Glyph over the arch (0 = none)',0,1,.01,0], ['family','Glyphs: ' + SYMBOL_FAMILIES.map(f => f[0]).join(' · '),0,SYMBOL_FAMILIES.length - 1,1,0,I], ['glyphSize','Glyph size',.4,1.4,.01,1], ['floats','Glyph float',0,1,.01,.4], ['doors','Doors that open and shut',0,1,1,0,B], ['swaps','Glyph changes / loop (0 = still)',0,16,1,3,I], ['beat','Change on the beat (live audio or an audio file)',0,1,1,0,B],
+    ['light','Light from the far end',0,1.5,.01,.8], ['haze','Haze',0,1,.01,.4],
     ['arches','Nested arches',1,8,1,4,I], ['archShape','Doorway: round · pointed · horseshoe · moon gate · stepped · trefoil · keyhole · eye',0,7,1,0,I], ['shapeK','Pointed sharpness · horseshoe flare',0,1,.01,.5],
     ['archW','Arch width (share of the frame)',.15,.95,.005,.54], ['spring','Arch spring height',-.7,.7,.005,.12], ['base','Doorway threshold',-1.1,-.2,.005,-1.05],
     ['depth','Each arch smaller by',.5,.95,.005,.8], ['vanish','Vanishing point height',-.7,.7,.005,.1],
@@ -6351,18 +6382,23 @@ portal: {
     ['lightPos','Light colour (palette pos)',0,1,.005,.5], ['linePos','Outline colour (palette pos)',0,1,.005,.1667], ['lineTint','Outline: ink → palette colour',0,1,.01,0],
     ['ink','Ink darkness',0,1,.01,.92], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
-  hides:p => p.view > .5
-    ? ['arches', 'archW', 'spring', 'base', 'depth', 'vanish', 'column', 'capital', 'frameW', 'frameTop', 'stairs', 'stairTop', 'panels', 'panelSize', 'border', 'inlay', 'checker', 'scroll', 'floor',
-      'shade', 'breathe', 'breatheCycles', 'echo', 'echoGap', 'panelPos', 'columnPos', 'stairPos']
-    : ['travel', 'gates', 'mixed', 'gateW', 'gateH', 'eyeLevel', 'thick', 'stone', 'bend', 'bends', 'walls', 'standing', 'ground', 'light', 'haze'].concat(p.inside < .5 ? ['lightPos'] : []),
-  groups:{view:'Shape', travel:'Animation', gates:'Layout', mixed:'Shape', gateW:'Layout', gateH:'Layout', eyeLevel:'Layout', thick:'Shape', stone:'Shape', bend:'Layout', bends:'Layout', walls:'Shape', standing:'Shape',
+  hides:p => {
+    const gate = ['arches', 'archW', 'spring', 'base', 'depth', 'vanish', 'column', 'capital', 'frameW', 'frameTop', 'stairs', 'stairTop', 'panels', 'panelSize', 'border', 'inlay', 'checker', 'scroll', 'floor',
+      'shade', 'breathe', 'breatheCycles', 'echo', 'echoGap', 'panelPos', 'columnPos', 'stairPos'], both = ['mixed', 'gateW', 'gateH', 'thick', 'stone', 'walls', 'light'],
+      corridor = ['travel', 'gates', 'eyeLevel', 'bend', 'bends', 'standing', 'ground', 'haze'], arcade = ['rows', 'slide', 'counter', 'stagger', 'fill'];
+    const glyph = p.view > 1.5 ? p.fill < .5 : p.inside > 2.5, shut = p.doors > .5 && p.view > .5, some = glyph || p.crest > 0;
+    return (p.view > 1.5 ? [...gate, ...corridor, 'inside'] : p.view > .5 ? [...gate, ...arcade] : [...both, ...corridor, ...arcade, 'doors'].concat(p.inside < .5 && !(p.crest > 0) ? ['lightPos'] : []))
+      .concat(glyph ? [] : ['glyphSize', 'floats'], some ? [] : ['family'], some || (shut && p.view > 1.5) ? [] : ['swaps'], some || shut ? [] : ['beat']);
+  },
+  icons:p => p.crest > 0 || (p.view > 1.5 ? p.fill < .5 : p.inside > 2.5),   // no glyph showing: nothing to bake
+  groups:{view:'Shape', rows:'Layout', slide:'Animation', counter:'Animation', stagger:'Layout', fill:'Shape', crest:'Shape', family:'Shape', glyphSize:'Shape', floats:'Animation', swaps:'Animation', doors:'Shape', beat:'Animation', travel:'Animation', gates:'Layout', mixed:'Shape', gateW:'Layout', gateH:'Layout', eyeLevel:'Layout', thick:'Shape', stone:'Shape', bend:'Layout', bends:'Layout', walls:'Shape', standing:'Shape',
     ground:'Shape', inside:'Shape', light:'Colour & shading', haze:'Colour & shading', lightPos:'Colour & shading', arches:'Shape', archShape:'Shape', shapeK:'Shape', archW:'Layout', spring:'Layout', base:'Layout', depth:'Layout', vanish:'Layout',
     column:'Shape', capital:'Shape', frameW:'Layout', frameTop:'Layout', stairs:'Shape', stairTop:'Layout', panels:'Shape', panelSize:'Shape',
     border:'Shape', inlay:'Shape', checker:'Shape', scroll:'Animation', floor:'Shape', shade:'Colour & shading', ringStep:'Colour & shading',
     breathe:'Animation', breatheCycles:'Animation', lineW:'Glow & effects', echo:'Glow & effects', echoGap:'Glow & effects',
     framePos:'Colour & shading', inlayPos:'Colour & shading', inlay2Pos:'Colour & shading', panelPos:'Colour & shading', columnPos:'Colour & shading',
     stairPos:'Colour & shading', linePos:'Colour & shading', lineTint:'Colour & shading', ink:'Colour & shading'},
-  glsl: `
+  glsl: SYMBOL_LIB + `
 // Portal: a symmetric architectural frame in flat colour with ink outlines, for framing a scene
 // through its doorway (the innermost opening is the background, so it can be transparent):
 //   nested arches (round, pointed or horseshoe), each a copy of the first scaled toward a vanishing
@@ -6376,12 +6412,58 @@ portal: {
 // through it, over a floor, with light and haze from the far end. It is painted front to back, and a pixel stops at the
 // first solid thing it meets, so gates hidden behind a wall cost nothing. Travel passes a whole number of gates per
 // loop, and what makes gates differ (doorway, colours, bricks) repeats after that many, so the loop closes.
+// Or a wall of doorways (view 2): rows of niches that slide along, each a whole number of doorways per loop, with a glyph
+// floating in each. A glyph (01a-symbols.js) can also wait at the far end of the other views, or sit in a disc over the arch.
 // Seamless: the checkers scroll whole pairs of squares per loop; breathing and colour flow are whole cycles.
 float ptBox(vec2 q, vec2 c, vec2 h){ vec2 d = abs(q - c) - h; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
 float ptFill(float d, float px){ return clamp(.5 - d/px, 0., 1.); }
 float ptLine(float d, float px){ return u_lineW > 0. ? 1. - smoothstep(u_lineW*.5, u_lineW*.5 + px, abs(d)) : 0.; }
 // the arch opening (q.x ≥ 0), < 0 inside: jambs from the threshold yb up to the spring ys, then the top
+uniform float uKickN, uKickAge;   // audio kicks so far (-1: none), and the seconds since the last
 float ptSh;   // which doorway to cut
+// how far above the spring a doorway reaches, and how far out, in half widths
+vec2 ptReach(){
+  float K = u_shapeK, R = 1.1 + 1.9*K, H = 1.05 + .35*K;
+  return ptSh < .5 ? vec2(1.) : ptSh < 1.5 ? vec2(1., sqrt(2.*R - 1.)) : ptSh < 2.5 ? vec2(H, sqrt(H*H - 1.) + H) : ptSh < 3.5 ? vec2(1.25, 1.1) : ptSh < 4.5 ? vec2(1., .72) : ptSh < 5.5 ? vec2(1.15, 1.34) : ptSh < 6.5 ? vec2(1., 1.3) : vec2(1.1, 1.55);
+}
+// what a doorway is doing now: which glyph it is on, how long since that came (0 to 1), and how far its doors are open.
+// The glyph changes while they are shut. On the beat, each doorway takes four: open, stay, stay, shut
+vec3 ptTurn(float id){
+  float n = floor(u_swaps + .5), w = hash12(vec2(id, 3.7)), x = uPhase*n + w, f = fract(x);
+  if(u_beat > .5 && uKickN >= 0.){
+    float b = uKickN + floor(w*4.), m = mod(b, 4.), a = clamp(uKickAge*1.6, 0., 1.);
+    return vec3(mod(floor(b/4.), 64.), m < .5 ? a : 1., m < .5 ? smoothstep(0., .5, a) : m < 2.5 ? 1. : 1. - smoothstep(0., .5, a));
+  }
+  return n > .5 ? vec3(mod(floor(x), n), f, smoothstep(0., .12, f)*(1. - smoothstep(.84, .96, f))) : vec3(0., 1., 1.);
+}
+// a pair of plank doors in the opening d, slid apart by open; how much of the pixel they cover, and their colour in c
+float ptDoors(vec2 q, float d, float open, float w, float h, float px, float lw, vec3 wood, vec3 brass, vec3 line, out vec3 c){
+  float x = q.x - open*w*ptReach().x*1.05, pw = w*.36, e = x/pw, i = floor(e);
+  c = wood*(.84 + .16*mod(i, 2.)); vec2 k = vec2(x - pw*.5, q.y - h*.62); float ring = abs(length(k) - w*.1) - w*.028, band = abs(abs(q.y - h*.62) - h*.36) - h*.045;
+  c = mix(c, wood*.62, ptFill(band, px));
+  if(u_lineW > 0.) c = mix(c, line, max(ptFill((.5 - abs(fract(e) - .5))*pw - lw*.35, px), ptFill(abs(band) - lw*.35, px)));
+  c = mix(c, brass, ptFill(ring, px)); if(u_lineW > 0.) c = mix(c, line, ptFill(abs(ring) - lw*.3, px));
+  return ptFill(-x, px)*ptFill(d, px);
+}
+// The one glyph this pixel shows: it is only noted while the view is painted and drawn once at the end (ptGlyph), so the
+// shader holds one copy of the drawing. u: its place in the glyph; w: how much of it shows; id: which; g: the ground's
+// colour, by number; under: what it is painted on
+vec2 ptGu; float ptGp, ptGw, ptGi, ptGg; vec4 ptGc;
+void ptPut(vec2 u, float px, float w, float id, float g, vec4 under){ if(w > ptGw && max(abs(u.x), abs(u.y)) < 1.15){ ptGu = u; ptGp = px; ptGw = w; ptGi = id; ptGg = g; ptGc = under; } }
+vec4 ptGlyph(vec4 col, float off, vec3 ink){
+  if(ptGw <= 0.) return col;
+  float N = float(uNStops), w = hash12(vec2(ptGi, 3.7)); vec3 turn = ptTurn(ptGi); float st = turn.x, since = turn.y;
+  vec3 z = hash33(vec3(ptGi, st*7.7 + 1., 4.)); float ia = ptGg + 1. + floor(z.x*(N - 1.)), ib = ptGg + 1. + mod(ia - ptGg + floor(z.y*max(N - 2., 1.)), max(N - 1., 1.)), ic = ia + ib - ptGg; if(mod(ic - ptGg, N) < .5) ic = ib;
+  vec2 grow = vec2(1. + .3*exp(-since*9.)*cos(since*26.)*smoothstep(1., .9, since)); float f = floor(u_family + .5);
+  vec2 run = ${SYMBOL_FAMILIES.map(([, from, many], i) => `f < ${i}.5 ? vec2(${from}., ${many}.)`).join(' : ')} : vec2(0., 24.);
+  syCol = ptGc; syInk = ink; syPx = ptGp/grow.x; syLw = max(SY_LW, syPx*.6);
+  vec3 at = (vec3(ia, ib, ic) + .02)/N + off, c[3]; for(int i = LOOP0; i < 3; i++) c[i] = pal(at[i]);   // in a loop: every copy of pal() adds to the time the shader takes to load
+  syDraw(int(run.x + min(floor(z.z*run.y), run.y - 1.)), ptGu/grow, c[0], c[1], c[2], 1. - .9*pow(max(0., cos(T*2. + w*TAU)), 60.), .5*vec2(cos(T + w*TAU), sin(2.*T + w*TAU)));
+  return col + ptGw*(syCol - ptGc);
+}
+float ptStop(float pos){ return floor(fract(pos + .01)*float(uNStops)); }   // a palette position's colour, by number
+// a disc for the glyph over an arch: q from its middle, r its radius
+vec3 ptDisc(vec3 c, vec2 q, float r, float px, vec3 light, vec3 line, float lw){ float d = length(q) - r; c = mix(c, light, ptFill(d, px)); return u_lineW > 0. ? mix(c, line, ptFill(abs(d) - lw*.5, px)) : c; }
 float ptArchD(vec2 q, float w, float yb, float ys){
   float sh = ptSh, top;
   if(sh > 2.5){
@@ -6404,9 +6486,10 @@ vec3 ptCheck(vec2 q, float cs, vec3 a, vec3 b){
   return mod(k, 2.) < .5 ? a : b;
 }
 // what waits beyond: a sun with a glow, or a moon among twinkling stars
-vec4 ptInside(vec4 col, vec2 q, float px, vec3 light){
-  float k = floor(u_inside + .5), r = length(q); if(k < .5) return col;
+vec4 ptInside(vec4 col, vec2 q, float px, vec3 light, float k){
+  float r = length(q); if(k < .5) return col;
   col = bgOver(col, light, clamp(.55*exp(-r*5.), 0., 1.));
+  if(k > 2.5) return col;                         // a glyph goes here (ptPut)
   if(k < 1.5) return bgOver(col, mix(light, vec3(1.), .45), ptFill(r - .13, px));
   vec2 c = q*14., id = floor(c); vec3 h = hash33(vec3(id, 6.)); float tw = .6 + .4*sin(T*floor(1. + h.x*3.) + h.y*TAU);
   col = bgOver(col, vec3(1.), ptFill(length(fract(c) - .25 - .5*h.xy) - .1*h.z*tw, px*14.)*step(.45, h.z));
@@ -6432,16 +6515,33 @@ vec3 ptGround(vec2 r, float zf, float at, float px, float off, vec3 far, vec3 li
   c = mix(c, light, .3*u_light*exp(-abs(f.x)*2.5));
   return mix(c, far, 1. - exp(-zf*u_haze*.45));
 }
+// a wall round a doorway at distance d: its stones, then the wall itself
+vec3 ptFace(vec2 q, float d, float h, float pz, float lw, float n, vec3 wallC, vec3 stoneA, vec3 stoneB, vec3 light, vec3 line){
+  vec3 c = wallC; float lx = 1e9, wall = floor(u_walls + .5);
+  if(d < u_stone){                          // stones: wedges round the top, courses up the sides, two colours in turn
+    float a = atan(q.x, max(q.y - h, 1e-4))/(PI/13.), k = q.y > h ? floor(a + .5) : 7. + floor((h - q.y)/.2);
+    c = mod(k, 2.) < .5 ? stoneA : stoneB;
+    lx = q.y > h ? abs(abs(fract(a) - .5) )*(PI/13.)*length(q - vec2(0., h)) : min(fract((h - q.y)/.2), 1. - fract((h - q.y)/.2))*.2;
+  } else if(wall < .5){                     // bricks
+    vec2 b = q*vec2(2.6, 5.2); float row = floor(b.y); b.x += .5*mod(row, 2.); vec2 e = .5 - abs(fract(b) - .5);
+    lx = min(e.x/2.6, e.y/5.2); c *= .84 + .26*hash12(vec2(floor(b.x) + n*7., row));
+  } else if(wall < 1.5){ float e = (d - u_stone)/.14; lx = (.5 - abs(fract(e) - .5))*.14; if(mod(floor(e), 2.) > .5) c = mix(c, stoneA, .22); }   // echo lines
+  else if(wall < 2.5){ float a = atan(q.x, q.y - h)/(PI/13.), e = abs(fract(a*.5 + .25) - .5)*2.*(PI/13.)*length(q - vec2(0., h)); c = mix(c, stoneB, clamp((e - .5*(PI/13.)*length(q - vec2(0., h)))/pz + .5, 0., 1.)); }   // painted rays
+  float fade = clamp(1.6 - pz*26., 0., 1.); // fine lines go before they alias
+  if(u_lineW > 0.){ c = mix(c, line, (1. - smoothstep(lw*.3, lw*.3 + pz, lx))*fade*.85); c = mix(c, line, max(ptLine((d - u_stone)/1.6, pz/1.6)*step(.001, u_stone), 0.)); }
+  c = c*(.8 + .2*exp(-max(d, 0.)*1.5)) + light*u_light*.28*exp(-max(d, 0.)*6.);   // light spills round the opening
+  return c;
+}
 vec4 ptCorridor(vec2 p, float px, float asp, float off){
   float tr = uPhase*floor(u_travel + .5), at = tr, first = floor(at), fr = at - first, K = max(abs(floor(u_travel + .5)), 1.); if(floor(u_travel + .5) == 0.) K = 8.;
-  float NG = floor(u_gates + .5), sh0 = floor(u_archShape + .5), wall = floor(u_walls + .5), ins = floor(u_inside + .5);
+  float NG = floor(u_gates + .5), sh0 = floor(u_archShape + .5);
   vec2 r = (p - vec2(0., .06))/1.35; px /= 1.35;  // the ray: how far across and up it goes for each step ahead
   float zf = r.y < -1e-4 ? -u_eyeLevel/r.y : 1e9; // where it meets the ground
   vec3 ink = mix(vec3(.4), vec3(.02), u_ink), light = pal(off + u_lightPos), line0 = mix(ink, pal(off + u_linePos), u_lineTint);
   vec3 far = uTransp > .5 ? light : mix(mix(uBg1, uBg0, .5), light, .55);   // what haze fades to
   vec3 g1 = pal(off + u_inlayPos), g2 = pal(off + u_inlay2Pos);
   ptAcc = vec3(0.); ptRem = 1.;
-  float lw = u_lineW*1.6, w = u_gateW, h = u_gateH;
+  float lw = u_lineW*1.6, w = u_gateW, h = u_gateH, cr = u_crest*.32;
   for(int i = LOOP0; i < 16; i++){                // gate -1 has just been passed: only its thickness may still show
     float j = float(i) - 1.; if(j >= NG || ptRem < .004) break;
     float n = mod(first + j + 1., K), z = j + 1. - fr, zb = z + u_thick, show = clamp(NG - z, 0., 1.), tint = off + n*u_ringStep;
@@ -6449,27 +6549,20 @@ vec4 ptCorridor(vec2 p, float px, float asp, float off){
     vec3 stoneA = pal(tint + u_inlayPos), stoneB = pal(tint + u_inlay2Pos), wallC = pal(tint + u_framePos);
     float yb = ptSh > 2.5 && ptSh < 3.5 || ptSh > 6.5 ? 0. : -1.;   // open doorways run on below the ground, so no line crosses it
     if(z > 0.){
-      vec2 q = vec2(abs(r.x*z - ptBend(z, at)), r.y*z + u_eyeLevel); float pz = px*z, hz = 1. - exp(-z*u_haze*.45);
+      float sx = r.x*z - ptBend(z, at); vec2 q = vec2(abs(sx), r.y*z + u_eyeLevel); float pz = px*z, hz = 1. - exp(-z*u_haze*.45);
       if(q.y < pz) ptUnder(ptGround(r, min(zf, z), at, px, off, far, light, g1, g2), ptFill(q.y, pz));
       float d = ptArchD(q, w, yb, h), out1 = 1. - ptFill(d + lw*.5, pz), size = -1.;
-      if(u_standing > .5) size = ptBox(q, vec2(0.), vec2(w + u_stone + .28, h + w*1.55 + u_stone + .2));
+      if(u_standing > .5) size = ptBox(q, vec2(0.), vec2(w + u_stone + .28, h + w*1.55 + u_stone + .2 + cr*2.));
       out1 *= ptFill(size - lw*.5, pz);
+      vec2 k = vec2(sx, q.y - h - w*ptReach().y - u_stone*.5 - cr*.35); if(cr > 0.) out1 = max(out1, ptFill(length(k) - cr - lw*.5, pz));   // a disc on the keystone, hanging a little into the opening
+      vec3 leaf; float shut = 0.;
+      if(u_doors > .5){ float open = 1. - smoothstep(.95, 1.9, z); if(u_beat > .5 && uKickN >= 0.) open = max(open, ptTurn(n + 90.).z); shut = ptDoors(q, d, open, w, h, pz, lw, mix(stoneB, wallC, .2)*.72, light, line0, leaf)*(1. - ptFill(q.y, pz)); out1 = max(out1, shut); }   // they open as you come near
       if(out1 > 0. && ptRem > .004){
-        vec3 c = wallC, line = mix(line0, far, hz); float lx = 1e9;
-        if(d < u_stone){                          // stones: wedges round the top, courses up the sides, two colours in turn
-          float a = atan(q.x, max(q.y - h, 1e-4))/(PI/13.), k = q.y > h ? floor(a + .5) : 7. + floor((h - q.y)/.2);
-          c = mod(k, 2.) < .5 ? stoneA : stoneB;
-          lx = q.y > h ? abs(abs(fract(a) - .5) )*(PI/13.)*length(q - vec2(0., h)) : min(fract((h - q.y)/.2), 1. - fract((h - q.y)/.2))*.2;
-        } else if(wall < .5){                     // bricks
-          vec2 b = q*vec2(2.6, 5.2); float row = floor(b.y); b.x += .5*mod(row, 2.); vec2 e = .5 - abs(fract(b) - .5);
-          lx = min(e.x/2.6, e.y/5.2); c *= .84 + .26*hash12(vec2(floor(b.x) + n*7., row));
-        } else if(wall < 1.5){ float e = (d - u_stone)/.14; lx = (.5 - abs(fract(e) - .5))*.14; if(mod(floor(e), 2.) > .5) c = mix(c, stoneA, .22); }   // echo lines
-        else if(wall < 2.5){ float a = atan(q.x, q.y - h)/(PI/13.), e = abs(fract(a*.5 + .25) - .5)*2.*(PI/13.)*length(q - vec2(0., h)); c = mix(c, stoneB, clamp((e - .5*(PI/13.)*length(q - vec2(0., h)))/pz + .5, 0., 1.)); }   // painted rays
-        float fade = clamp(1.6 - pz*26., 0., 1.); // fine lines go before they alias
-        if(u_lineW > 0.){ c = mix(c, line, (1. - smoothstep(lw*.3, lw*.3 + pz, lx))*fade*.85); c = mix(c, line, max(ptLine((d - u_stone)/1.6, pz/1.6)*step(.001, u_stone), 0.)); }
-        c = c*(.8 + .2*exp(-max(d, 0.)*1.5)) + light*u_light*.28*exp(-max(d, 0.)*6.);   // light spills round the opening
+        vec3 line = mix(line0, far, hz), c = ptFace(q, d, h, pz, lw, n, wallC, stoneA, stoneB, light, line);
+        if(shut > 0.) c = mix(c, leaf, shut);
         c = mix(c, far, hz);
         if(u_lineW > 0.) c = mix(c, line, max(ptFill(abs(d) - lw*.5, pz), u_standing*ptFill(abs(size) - lw*.5, pz)));
+        if(cr > 0.){ c = ptDisc(c, k, cr, pz, mix(light, far, hz), line, lw); ptPut(k/(cr*.72), pz/(cr*.72), ptRem*out1*show*(1. - hz), n + 40., ptStop(u_lightPos), vec4(c, 0.)); }
         ptUnder(c, out1*show);
       }
     }
@@ -6478,7 +6571,7 @@ vec4 ptCorridor(vec2 p, float px, float asp, float off){
       float d = ptArchD(q, w, yb, h), on = 1.;
       if(u_standing > .5){                        // only what the front face's opening lets through, or the slab's own side
         vec2 qf = vec2(abs(r.x*max(z, 0.) - ptBend(max(z, 0.), at)), r.y*max(z, 0.) + u_eyeLevel);
-        on = ptFill(ptBox(qf, vec2(0.), vec2(w + u_stone + .28, h + w*1.55 + u_stone + .2)), pz);
+        on = ptFill(ptBox(qf, vec2(0.), vec2(w + u_stone + .28, h + w*1.55 + u_stone + .2 + cr*2.)), pz);
         on *= ptFill(ptArchD(qf, w, yb, h), pz);
       }
       if(q.y < pz) ptUnder(ptGround(r, min(zf, zb), at, px, off, far, light, g1, g2), ptFill(q.y, pz)*on);
@@ -6489,13 +6582,63 @@ vec4 ptCorridor(vec2 p, float px, float asp, float off){
     }
   }
   // past the last gate: the ground, then what waits there over the background
+  float rem = ptRem; vec3 acc = ptAcc;
   if(r.y < px) ptUnder(ptGround(r, max(zf, 0.), at, px, off, far, light, g1, g2), ptFill(r.y + .004, px));
   vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.);
-  return vec4(ptAcc, 0.) + ptRem*ptInside(bg, r - vec2(0., .05), px, light);
+  float ins = floor(u_inside + .5); bg = ptInside(bg, r - vec2(0., .05), px, light, ins);
+  bg = vec4(ptAcc, 0.) + ptRem*bg;
+  float gs = .16*u_glyphSize; if(ins > 2.5 && rem > .004) ptPut((r - vec2(0., .05 + .012*u_floats*sin(T)))/gs, px/gs, rem, 7., ptStop(u_lightPos), (bg - vec4(acc, 0.))/rem);   // it floats clear of the ground
+  return ptGlyph(bg, off, ink);
+}
+// the wall of doorways: every row is one long strip of cells, a doorway in each, with a post between two and a ledge above
+vec4 ptArcade(vec2 p, float px, float off){
+  float NR = floor(u_rows + .5), sl = floor(u_slide + .5), K = max(abs(sl), 1.), w = u_gateW, h = u_gateH, cr = u_crest*.32, sh0 = floor(u_archShape + .5), lw = u_lineW*1.6; if(sl == 0.) K = 64.;
+  ptSh = sh0; vec2 reach = u_mixed > .5 ? vec2(1.25, 1.55) : ptReach();
+  float H = h + w*reach.y + u_stone + cr*2.4 + .26, W = w*reach.x + u_stone + .24, sc = 2./NR/H;   // a cell's height and half width; units to the frame
+  vec2 g = vec2(p.x, p.y + 1.)/sc; px /= sc;
+  float row = clamp(floor(g.y/H), 0., NR - 1.), odd = mod(row, 2.), dir = u_counter > .5 && odd > .5 ? -1. : 1.;
+  float x = g.x + W*(1. + u_stagger*odd) + uPhase*sl*dir*2.*W, cell = floor(x/(2.*W)), n = mod(cell, K), id = n + row*71.;
+  vec2 v = vec2(x - (cell + .5)*2.*W, g.y - row*H), q = vec2(abs(v.x), v.y);
+  ptSh = u_mixed > .5 ? mod(sh0 + n*3. + row*5., 8.) : sh0;
+  float tint = off + (n + row)*u_ringStep, fill = floor(u_fill + .5), yb = ptSh > 2.5 && ptSh < 3.5 || ptSh > 6.5 ? 0. : -1.;
+  vec3 ink = mix(vec3(.4), vec3(.02), u_ink), c[6];
+  float N = float(uNStops), gi = floor(hash12(vec2(id, 9.4))*N), at[6] = float[](off + u_lightPos, off + u_linePos, tint + u_inlayPos, tint + u_inlay2Pos, tint + u_framePos, (gi + .02)/N + off); for(int i = LOOP0; i < 6; i++) c[i] = pal(at[i]);   // gi: the niche's own colour
+  vec3 light = c[0], line = mix(ink, c[1], u_lineTint), stoneA = c[2], stoneB = c[3], wallC = c[4], niche = c[5];
+  float d = max(ptArchD(q, w, yb, h), -q.y);
+  vec4 col = vec4(ptFace(q, d, h, px, lw, id, wallC, stoneA, stoneB, light, line), 0.);
+  if(cr > 0.){ vec2 k = vec2(v.x, v.y - h - w*ptReach().y - u_stone - cr*1.2); col.rgb = ptDisc(col.rgb, k, cr, px, light, line, lw); ptPut(k/(cr*.72), px/(cr*.72), 1., id + 40., ptStop(u_lightPos), col); }
+  // the post between two doorways, rounded, and the ledge: blocks in two colours
+  float post = W - .09 - q.x, ledge = H - .13 - q.y;
+  col.rgb = mix(col.rgb, stoneA*(.7 + .4*sin(PI*clamp((.09 - post)/.18, 0., 1.))), ptFill(post, px));
+  float m = 2.*floor(W/.17 + .5), b = v.x/(2.*W)*m, bx = (.5 - abs(fract(b) - .5))*2.*W/m; vec3 lc = mod(floor(b), 2.) < .5 ? stoneB : stoneA;
+  col.rgb = mix(col.rgb, lc, ptFill(ledge, px));
+  if(u_lineW > 0.) col.rgb = mix(col.rgb, line, max(ptFill(abs(post) - lw*.4, px)*(1. - ptFill(ledge, px)), max(ptFill(min(abs(ledge), min(H - q.y, q.y)) - lw*.5, px), ptFill(bx - lw*.4, px)*ptFill(ledge, px))));
+  // through the opening: the sides of the niche, then its back, a little nearer the middle of the frame
+  float in0 = ptFill(d, px);
+  if(in0 > 0.){
+    vec2 far = p*(u_thick*.55/(1. + u_thick*.2)), vb = v + far, qb = vec2(abs(vb.x), vb.y); float db = max(ptArchD(qb, w, yb, h), -qb.y);
+    float cy = ptSh > 6.5 ? h - .2*w : ptSh > 2.5 && ptSh < 3.5 ? h - .15*w : .5*(h + w*ptReach().y*.92), gs = min(w*.78, cy*.86)*u_glyphSize;
+    vec4 deep = vec4(background(gl_FragCoord.xy/uRes), 1.);
+    vec2 c = mix(v, vb, .5) - vec2(0., cy + .06*u_floats*sin(T*(1. + mod(id, 2.)) + id*2.4));
+    if(fill < 2.5){
+      deep = vec4(mix(niche, light, clamp(.55*u_light*exp(-length(vb - vec2(0., cy))/w*1.8), 0., 1.)), 0.);
+      if(fill > .5){ float k = .13/(w*.5); deep = ptInside(deep, c*k, px*k, light, fill); }
+      else deep.rgb = mix(deep.rgb, ink, .22*smoothstep(gs*.75, gs*.1, length((vb - vec2(.12*w, cy - .12*w)))));   // the glyph's soft shadow
+    }
+    vec3 side = mix(wallC, stoneB, .35)*(mix(.75, .31, u_ink) + .12*clamp(1. - q.y/(h + w), 0., 1.)); side = mix(side, light, clamp(u_light*.45*exp(-max(db, 0.)*9.), 0., 1.));
+    if(u_thick > 0.){ deep = mix(vec4(side, 0.), deep, ptFill(db, px)); if(u_lineW > 0.) deep = mix(deep, vec4(line, 0.), ptFill(abs(db) - lw*.35, px)); }
+    float shut = 0.; vec3 leaf; if(u_doors > .5) shut = ptDoors(q, d, ptTurn(id).z, w, h, px, lw, mix(stoneA, wallC, .2)*.72, light, line, leaf);
+    col = mix(col, deep, in0); if(shut > 0.) col = mix(col, vec4(leaf, 0.), shut);
+    if(fill < .5) ptPut(c/gs, px/gs, ptFill(d + lw*.5, px)*(1. - shut), id, gi, col);
+  }
+  if(u_lineW > 0.) col = mix(col, vec4(line, 0.), ptFill(abs(d) - lw*.5, px));
+  return ptGlyph(col, off, ink);
 }
 vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  ptGw = 0.;
+  if(floor(u_view + .5) > 1.5) return bgDone(ptArcade(p, px, off));
   if(floor(u_view + .5) > .5) return bgDone(ptCorridor(p, px, asp, off));
   vec2 q = vec2(abs(p.x), p.y);
   vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.), col = bg;
@@ -6548,6 +6691,10 @@ vec3 image(vec2 p){
   if(u_border > 0.) col = bgOver(col, lineC, ptLine(dR + u_border, px)*fc);
   if(u_inlay > 0.) col = bgOver(col, lineC, ptLine(d0 - u_inlay, px)*fc);
   col = bgOver(col, lineC, ptLine(dR, px));
+  if(u_crest > 0.){                              // a glyph over the arch, in the space it leaves
+    float top = ys + W*ptReach().y + u_inlay, cr = max(.5*(FT - u_border - top), .04)*mix(.4, .94, u_crest); vec2 k = vec2(p.x, p.y - .5*(FT - u_border + top));
+    col.rgb = mix(col.rgb, ptDisc(col.rgb, k, cr, px, pal(off + u_lightPos), lineC, u_lineW), fc); ptPut(k/(cr*.72), px/(cr*.72), fc, 40., ptStop(u_lightPos), col);
+  }
   // the nested arches, outermost first: each reveal, its outline, then the columns either side of it
   float NA = floor(u_arches + .5);
   vec2 V = vec2(0., vy);
@@ -6557,7 +6704,11 @@ vec3 image(vec2 p){
     float dj = j == 0 ? d0 : ptArchD(V + (q - V)/sj, W, yb, ys)*sj;
     float cov = ptFill(dj, px);
     if(fj > NA - 1.5) col = bgOver(col, bg, cov);   // the innermost opening: the background (or what's beneath)
-    if(fj > NA - 1.5 && u_inside > .5) col = mix(col, ptInside(bg, (p - vec2(0., vy + (ys - vy)*sj))*.13/max(w*.62, 1e-3), px*.13/max(w*.62, 1e-3), pal(off + u_lightPos)), cov);
+    if(fj > NA - 1.5 && u_inside > .5){
+      float k = .13/max(w*.62, 1e-3), ins = floor(u_inside + .5), gs = w*.8*u_glyphSize; vec2 v = p - vec2(0., vy + (ys - vy)*sj);
+      col = mix(col, ptInside(bg, v*k, px*k, pal(off + u_lightPos), ins), cov);
+      if(ins > 2.5) ptPut((v - vec2(0., w*.08*u_floats*sin(T)))/gs, px/gs, ptFill(dj + u_lineW*.5, px), 7., ptStop(u_lightPos), col);
+    }
     if(fj <= NA - 1.5){
       float k = (fj + 1.)/NA, wn = W*sn;
       float fy = vy + (yb - vy)*max(q.x, wn)/W;  // the floor: below the next threshold, then along the ray out to this arch's foot
@@ -6590,7 +6741,7 @@ vec3 image(vec2 p){
     }
     if(dj > u_lineW + px) break;                 // outside this arch: nothing deeper reaches here
   }
-  return bgDone(col);
+  return bgDone(ptGlyph(col, off, ink));
 }`
 },
 arcadeConsole: {

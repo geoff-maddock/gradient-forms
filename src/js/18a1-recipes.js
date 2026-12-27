@@ -9,7 +9,9 @@ const EX_RECIPES=[
   {name:'Phase scope',loop:8,words:['PHASE','SIGNAL','PULSE','SINE'],fonts:['Orbitron','Unbounded','Space Grotesk'],
     inks:[['#06071e','#282368','#35fede','#e3ff58'],['#0b0d1d','#222852','#ff3fa1','#6bffff'],['#070d13','#173c39','#9eff37','#fff3d1']]},
   {name:'Robot poster',loop:8,words:['FIELD UNIT','IRON GAIT','DAY SHIFT','LOADER'],fonts:['Anton','Archivo Black','Big Shoulders Display'],
-    inks:[['#ffd23f','#ff8a3a','#2456c8','#1b1a2e'],['#f3e6cb','#e0b98c','#1f6f78','#241a1e'],['#ff8fae','#ff4f7d','#2b3fd6','#170f2b'],['#7fe0d0','#25a99c','#f2643d','#10222b']]}
+    inks:[['#ffd23f','#ff8a3a','#2456c8','#1b1a2e'],['#f3e6cb','#e0b98c','#1f6f78','#241a1e'],['#ff8fae','#ff4f7d','#2b3fd6','#170f2b'],['#7fe0d0','#25a99c','#f2643d','#10222b']]},
+  {name:'Fortune teller',loop:8,words:['THE WHEEL','ASK TWICE','OPEN DOOR','NINE LIVES','GOOD OMEN'],fonts:['Anton','Bodoni Moda','Archivo Black'],
+    inks:[['#f3e6cf','#e0a526','#c2562e','#1d2440'],['#ffd9e2','#ff5d8f','#18a6b9','#2b1650'],['#efe4cc','#c9a24b','#7a1f2b','#17121f'],['#fff1b8','#2fb59b','#f2643d','#132a3a']]}
 ];
 // Robots for the poster: parts, pose and framing that stand clear of each other and of the frame's edges.
 // size and y place the robot; every one is checked at 9:16, 1:1 and 16:9 in tests/render (robotPoster).
@@ -59,6 +61,18 @@ function recipeLook(id,seed,index,figure=false,locks=[]){
     texture.blend=4; texture.p.halftone=.45; texture.p.dotScale=pick([5,7]); texture.p.scratches=0; texture.p.vignette=0;
     type={vis:'textReveal',txt,y:-.8,mask:3,mPos:-.8,mSize:.24,mSoft:0,bg:{mode:0,c0:ink,c1:ink},pal:[paper,paper],
       p:{tsize:.55,mode:6,hold:.75,stagger:.3,glow:0,colorStep:0,fill:0}};
+  }else if(id===4){   // Portal behind, a wheel or a totem of glyphs in front
+    const family=pick([0,1,3,5,6,10,11]), wall=[ink,mid,accent,paper], still={swaps:pick([0,2,4]),family};
+    ground=pick([
+      {vis:'portal',pal:wall,p:{...still,view:2,rows:pick([2,3,4]),slide:pick([4,6,-5]),archShape:pick([0,1,5,6]),walls:pick([0,2,3]),framePos:0,inlayPos:.75,inlay2Pos:.5,lightPos:.75,light:.3,ringStep:0,lineW:.005}},
+      {vis:'portal',bg:{mode:0,c0:mid,c1:paper},pal:wall,p:{view:1,travel:pick([4,6]),archShape:pick([0,2,3,6]),mixed:pick([0,1]),walls:pick([0,1,2]),bend:pick([0,.4]),framePos:0,inlayPos:.75,inlay2Pos:.5,lightPos:.25,light:.6,haze:.25,ringStep:.25,lineW:.006}},
+      {vis:'rays',bg:{mode:0,c0:paper,c1:mid},pal:[mid,accent]}]);
+    subject=pick([
+      {vis:'glyphs',bg:clear,scale:.68,y:.12,pal:[ink,paper,accent,mid],p:{...still,layout:4,disc:1,rings:pick([2,3]),petals:pick([6,8,10,12]),turn:pick([-1,1]),symScale:1.12,tone:.25,tilt:0}},
+      {vis:'glyphs',bg:clear,scale:1,y:.1,pal:[ink,paper,accent,mid],p:{...still,layout:5,tiles:3,wings:pick([0,.35,.5]),split:pick([.2,.6]),tone:.25,tilt:0}}]);
+    texture.p.scratches=0; texture.p.vignette=.15; texture.p.grain=.12;
+    type={vis:'textReveal',txt,y:-.8,mask:3,mPos:-.8,mSize:.24,mSoft:0,bg:{mode:0,c0:ink,c1:ink},pal:[paper,paper],
+      p:{tsize:txt.font==='Anton'?.36:.5,mode:6,hold:.75,stagger:.3,glow:0,colorStep:0,fill:0}};
   }else{
     ground=lines;
     subject={vis:'lissajous',bg:clear,p:{mode:pick([0,2,3]),a:pick([3,5,7,9]),b:pick([2,4,6]),phaseCycles:pick([-2,1,2]),

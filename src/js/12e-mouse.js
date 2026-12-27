@@ -69,7 +69,7 @@ function mouseChipText(){
   if(mouseLocked()) return 'Mouse · this layer is locked';
   if(SETTINGS.mouseMode === 'drag' && movingFigure()) return figureParts().some(l=>l.lock) ? 'Mouse · unlock all figure parts to move' : 'Mouse · drag figure · wheel to scale';
   if(SETTINGS.mouseMode === 'drag') return 'Mouse · ' + DRAG_WORDS[mouseDragKind(st.scene)];
-  const [x, y] = mouseXYPair(st.scene, SETTINGS.mouseXY), w = mouseWheelTarget(st.scene, SETTINGS.mouseWheel), lbl = k => { if(k === 'zoom') return 'Zoom'; const d = mouseParamDef(st.scene, k); return d ? d[1] : k; };
+  const [x, y] = mouseXYPair(st.scene, SETTINGS.mouseXY, st.p), w = mouseWheelTarget(st.scene, SETTINGS.mouseWheel), lbl = k => { if(k === 'zoom') return 'Zoom'; const d = mouseParamDef(st.scene, k); return d ? d[1] : k; };
   return `Mouse · X ${lbl(x)} · Y ${lbl(y)}${w ? ' · wheel ' + lbl(w) : ''}`;
 }
 function mousePlace(el, x, y){   // x, y: fractions of the frame, placed over the canvas inside #stage
@@ -92,7 +92,7 @@ function mouseCursor(){
 }
 function mouseShowCross(f){
   const st = mouseSt(); if(!st || (mouseGMode || SETTINGS.mouseMode) !== 'xy'){ mouseCross.hidden = true; return; }
-  const pair = mouseXYPair(st.scene, SETTINGS.mouseXY), r = canvas.getBoundingClientRect(), s = canvas.parentNode.getBoundingClientRect();
+  const pair = mouseXYPair(st.scene, SETTINGS.mouseXY, st.p), r = canvas.getBoundingClientRect(), s = canvas.parentNode.getBoundingClientRect();
   const cx = Math.min(1, Math.max(0, f.x)), cy = Math.min(1, Math.max(0, f.y));
   Object.assign(mouseCross.style, {left: (r.left - s.left) + 'px', top: (r.top - s.top) + 'px', width: r.width + 'px', height: r.height + 'px'});
   mouseCross.querySelector('.h').style.top = (cy*100) + '%'; mouseCross.querySelector('.v').style.left = (cx*100) + '%';
@@ -107,7 +107,7 @@ const mouseRefresh = ()=> { refreshSliders(); requestDraw(); if(NOTE_REFRESH) NO
 function mouseApplyAt(st, f, k){
   const mode = mouseGMode || SETTINGS.mouseMode;
   if(mode === 'xy'){
-    const pair = mouseXYPair(st.scene, SETTINGS.mouseXY);
+    const pair = mouseXYPair(st.scene, SETTINGS.mouseXY, st.p);
     if(k !== 1){ if(mouseAt) mouseXYNudge(st, pair, f.x - mouseAt.x, f.y - mouseAt.y, k, mouseLimitsFor(st)); }
     else mouseXYApply(st, pair, f.x, f.y, mouseLimitsFor(st));
   } else if(mouseAt && movingFigure()) transformFigure(2*k*(f.x-mouseAt.x),2*k*(mouseAt.y-f.y),1);
@@ -259,7 +259,7 @@ function buildMouseSection(){
     hint(MOUSE_KEYS_HINT);
     return;
   }
-  const pair = mouseXYPair(scene, SETTINGS.mouseXY), opts = SCENES[scene].params.filter(mouseSlider);
+  const pair = mouseXYPair(scene, SETTINGS.mouseXY, mouseSt().p), opts = SCENES[scene].params.filter(mouseSlider);
   const menu = (id, label, cur) => `<div class="row mouseRow"><label for="${id}">${label}</label><select id="${id}">${opts.map(p => `<option value="${esc(p[0])}"${p[0] === cur ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></div>`;
   const wt = mouseWheelTarget(scene, SETTINGS.mouseWheel), noZoom = SCENES[scene].kind === 'fx';
   const wheel = `<div class="row mouseRow"><label for="mouseW">Wheel</label><select id="mouseW">${noZoom ? '' : `<option value="zoom"${wt === 'zoom' ? ' selected' : ''}>Zoom</option>`}${opts.map(p => `<option value="${esc(p[0])}"${p[0] === wt ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></div>`;
@@ -268,7 +268,7 @@ function buildMouseSection(){
   for(const [id, k, name] of [['mouseX', 'x', 'X'], ['mouseY', 'y', 'Y'], ['mouseW', 'w', 'the wheel']]) autoLockRow(body.querySelector('#' + id).parentNode, k, name);
   const xs = body.querySelector('#mouseX'), ys = body.querySelector('#mouseY');
   const pick = (mine, other)=>{
-    const was = mouseXYPair(scene, SETTINGS.mouseXY), x = xs.value, y = ys.value;
+    const was = mouseXYPair(scene, SETTINGS.mouseXY, mouseSt().p), x = xs.value, y = ys.value;
     let next = [x, y];
     if(x === y) next = mine === xs ? [x, was[0]] : [was[1], y];   // picking the other menu's slider swaps them
     delete SETTINGS.mouseLimits[scene];   // picked by hand: the whole range
