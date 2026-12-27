@@ -17,6 +17,14 @@ Tick as many as you like, press **Only this** to work from one, or use **Essenti
 
 The choice applies to the Browse list, the arrow keys, Overview, Add a layer, the output effects menu, the starter scenes and Explore combinations. A starter scene is listed when the forms it uses are on. Nothing is removed: links, projects, saved scenes and favourites that use a hidden form open as before, and a search looks through every set. The choice is kept in this browser.
 
+## Install it and work offline
+
+Open the live site once with a connection. After a minute or so it has kept a copy of the page and of every font (about 7 MB), and it opens without a connection from then on. The **File** menu says **Works offline** when the copy is complete.
+
+**File → Install app…** gives it its own window and icon. Chrome and Edge ask straight away. Elsewhere the menu shows the steps: Share → Add to Home Screen on an iPhone or iPad, File → Add to Dock in Safari on a Mac. Those two keep a separate library for the app, so choose **Save my library** first and load the file in the app. Firefox installs web apps only on Windows and Android, but the page works offline there too.
+
+With a connection you always get the newest version. If the site takes more than four seconds to answer, the kept copy opens, and the newer one is there next time. Two things still need a connection: short share links (you get the full link instead) and pictures from a show pack.
+
 ## Help and reusable layers
 
 Press **K** to look up a shortcut by key or action. Press **Esc** to return. Choose **Help → Help page** for a searchable, printable [Studio handbook](https://geoff-maddock.github.io/gradient-forms/help.html) in a separate tab. The build generates `dist/help.html` and embeds a copy in the offline studio.
@@ -39,7 +47,7 @@ Each seed produces nine numbered tiles. Choose a tile number under **Lock from**
 
 ## Typography
 
-In any text visualizer, open **Look → Text → Words**. Use the arrows beside **Font** to audition 49 choices in eight groups. Try Syne for a wide headline, Barlow Condensed for tight columns, Rubik Glitch for distressed lettering or Pirata One for gothic titles. The sample shows your words without the visualizer effects. Seventeen of the fonts are inside the page and work offline: the ones the flyer looks use, plus Syne, Barlow Condensed and Pirata One. The rest, and letters outside Western European languages, come from Google Fonts and need a connection. Without one, the menu marks those fonts **(online)**. Arial Black uses the system font when installed.
+In any text visualizer, open **Look → Text → Words**. Use the arrows beside **Font** to audition 49 choices in eight groups. Try Syne for a wide headline, Barlow Condensed for tight columns, Rubik Glitch for distressed lettering or Pirata One for gothic titles. The sample shows your words without the visualizer effects. Seventeen of the fonts are inside the page and work offline: the ones the flyer looks use, plus Syne, Barlow Condensed and Pirata One. The rest, and letters outside Western European languages, come from Google Fonts. On the live site they are kept for offline use too. A page that has no copy of them marks those fonts **(online)** in the menu when there is no connection. Arial Black uses the system font when installed.
 
 If a font or some of its letters can't be drawn, a note under the sample says so and offers the closest font that is inside the page. The export dialog does the same for everything in the export. An export that would use a stand-in font stops and tells you first; export again to go ahead anyway. A PNG does the same.
 
@@ -292,7 +300,7 @@ Reduce flashes mutes the Strobe scene and brightness modulation in preview only.
 
 ## The live site
 
-The live site is GitHub Pages, deployed by `.github/workflows/pages.yml`. Every push to `main` runs `npm test` and draws every visualizer in headless Chrome (`npm run test:render -- --only=draws`). If both pass, it publishes the fresh `dist/index.html`. Pull requests run the same build and tests but don't deploy. The site has no show pack (`show-pack.json` stays out of the repo), so flyers there start without default pictures. Files in `site/` (the link-preview image and the README pictures) are copied beside the page when it deploys.
+The live site is GitHub Pages, deployed by `.github/workflows/pages.yml`. Every push to `main` runs `npm test` and draws every visualizer in headless Chrome (`npm run test:render -- --only=draws`). If both pass, it publishes the fresh `dist/index.html`. Pull requests run the same build and tests but don't deploy. The site has no show pack (`show-pack.json` stays out of the repo), so flyers there start without default pictures. Files in `site/` (the link-preview image and the README pictures) are copied beside the page when it deploys. The build itself writes the rest of the site: `sw.js`, the manifest, the icons and the fonts (from `src/app/` and `src/fonts/`).
 
 ## Flyers
 
@@ -333,6 +341,7 @@ The optional integration test `node tests/studio.cjs` runs after the build with 
 - `src/lib/gif-encoder.js`: the GIF encoder. `16-export.js` pulls it in with `/* @inline lib/gif-encoder.js */`, and the tests `require` it directly.
 - `src/vendor/`: third-party libraries bundled into the page (the MP4 and WebM muxers, MIT, with their licences). The build stores each one compressed in an inert block, and export unpacks it on first use, so export works offline.
 - `src/fonts/`: the web fonts as Google publishes them, each with its licence (SIL Open Font License or Apache 2.0). `fonts.json` marks the core ones. `node tools/fetch-fonts.js` refreshes the folder from npm, and needs running after you add a font to the link in `src/index.html`. The build puts the licences in the page with the fonts.
+- `src/app/`: what makes the site installable and work offline. `sw.js` is the service worker: it serves the newest page when the site answers and the kept copy when it doesn’t, and stands in for Google Fonts. The build gives it a fingerprint of every file, so a new version downloads only what changed. The page’s side is `src/js/18g-offline.js`.
 - `build.js`: the build script.
 - `tests/run.js`: checks that need no browser.
 - `tests/render/`: checks that draw in a browser.

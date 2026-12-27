@@ -48,6 +48,39 @@ const CHECKS = {
     await page.evaluate(() => { setSets(SETS_START); lesson = {title: 'Build a layered scene', steps: [''], scene: 'Phase loom'}; walkEl('Example').onclick(); });
     assert(await page.evaluate(() => document.activeElement.textContent.includes('Phase loom')), 'a guide could not find its scene in a set that is off');
   },
+  // the site's kept copy: with the site gone, slow, broken and updated
+  async offline({page, context}){
+    const http = require('http'), fs = require('fs'), dist = path.join(__dirname, '../../dist'), type = {html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json'};
+    let mode = 'up', asked = []; const site = http.createServer((q, r) => {
+      const f = q.url.replace(/[?#].*/, '').replace(/^\/gf\//, '') || 'index.html'; asked.push(f); if(mode === 'gone') return q.socket.destroy(); if(mode === 'slow') return; if(mode === 'broken'){ r.writeHead(503); return r.end('<title>Down</title>'); }
+      let body; try{ body = fs.readFileSync(path.join(dist, f)); }catch(e){ r.writeHead(404); return r.end(); }
+      if(mode === 'new' && f === 'index.html') body = Buffer.from(body.toString().replace('<title>Gradient Forms', '<title>Newer Gradient Forms'));
+      r.writeHead(200, {'Content-Type': type[f.split('.').pop()] || 'text/plain'}); r.end(body);
+    });
+    await new Promise(ok => site.listen(0, 'localhost', ok)); const home = `http://localhost:${site.address().port}/gf/`;
+    // this is about what loads, not what draws: without the draw loop, a slow machine isn't held up by eight visits' shaders
+    context.setDefaultTimeout(120000); const still = () => document.addEventListener('DOMContentLoaded', () => { window.tick = () => {}; });
+    const visit = async (url = home, google = true) => { step(page, `${mode} visit`); const p = await context.newPage(); p.on('framenavigated', f => step(page, 'opened ' + f.url().replace(home, '/').slice(0, 20))); p.on('crash', () => step(page, 'crashed')); p.on('pageerror', e => step(page, 'error ' + e.message)); await p.addInitScript(quiet); await p.addInitScript(still); if(!google) await p.route(/fonts\.g/, r => r.abort()); await p.goto(url, {waitUntil: 'commit'}); return p; }, ready = p => p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0, null, {polling: 100});
+    try{
+      await page.goto('about:blank');   // the page every check starts with would go on drawing, and take the graphics process from the visits
+      // without Google: its answer isn't what this is about, and a slow one holds the page up
+      const first = await visit(home, false); await ready(first); if(!await first.evaluate(() => 'serviceWorker' in navigator)) return 'this browser has no service workers here';
+      step(page, 'keep files'); await first.waitForFunction(() => appKept !== null, null, {polling: 200}); assert(await first.evaluate(() => appKept), 'some files were not kept');
+      await first.evaluate(() => { document.getElementById('fileMenu').open = true; }); assert(await first.isVisible('#installApp') && /^Works offline/.test(await first.textContent('#appMsg')), 'the File menu does not say so');
+      await first.evaluate(() => { appPrompt = null; }); await first.click('#installApp'); assert(await first.isVisible('#appMsg') && !/^Works offline/.test(await first.textContent('#appMsg')), 'no steps to install');
+      const link = await first.evaluate(async () => { setLayers(['julia', 'fxGlitter'].map(vis => layerFromDef({vis, preset: 0, blend: 0, key: 0})), 0); await linkForNow(); return location.hash; }); await first.close();
+      mode = 'gone'; const off = await visit(home + link); await ready(off);
+      assert(await off.evaluate(() => LAYERS.map(l => l.st.scene).join()) === 'julia,fxGlitter', 'a shared link did not open offline');
+      step(page, 'fonts'); const gaps = await off.evaluate(async () => { const g = await checkFonts(new Map(TEXT_FONTS.filter(f => f !== 'Arial Black').map(f => [f, 'Loop'])), 60000); const ru = await checkFonts(new Map([['Oswald', 'Привет']]), 60000); return [offlineFonts().length, ...[...g, ...ru].map(x => x.fam)]; });
+      assert(gaps.join() === '0', 'fonts missing offline: ' + gaps); assert(await off.evaluate(() => loadVendor('mp4-muxer').then(() => !!window.Mp4Muxer)), 'the MP4 writer did not open offline');
+      const help = await visit(home + 'help.html'); await help.waitForSelector('h1'); await help.close(); await off.close();
+      for(const m of ['broken', 'slow']){ mode = m; const t = Date.now(), p = await visit(); assert(await p.title() === 'Gradient Forms', `a ${m} site opened ${await p.title()}`); assert(m !== 'slow' || Date.now() - t > 3000, 'the slow site was not waited for'); await p.close(); }
+      site.closeAllConnections(); mode = 'new'; asked = []; const next = await visit(); assert(await next.title() === 'Newer Gradient Forms', 'a new version did not show at once'); await next.waitForFunction(() => appKept !== null, null, {polling: 200});
+      assert(!asked.some(f => f.startsWith('fonts/')), 'a new version downloaded the fonts again'); await next.close();
+      mode = 'gone'; const again = await visit(); assert(await again.title() === 'Newer Gradient Forms', 'the new version was not kept'); await again.close();
+    }catch(e){ throw new Error(e.message.split('\n')[0] + stepsOf(page)); }
+    finally { site.closeAllConnections(); site.close(); }
+  },
   async modifiers({page}){
     const drag = async key => { await mouseLook(page); const [x, y] = await middle(page), a = await page.evaluate(() => S.g.azim); if(key) await page.keyboard.down(key); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, {steps: 4}); const mode = await page.evaluate(() => mouseGMode); await page.mouse.up(); if(key) await page.keyboard.up(key); return [Math.abs(await page.evaluate(() => S.g.azim) - a), mode]; };
     const [plain] = await drag(), [fine] = await drag('Shift'), [, alt] = await drag('Alt');
@@ -103,8 +136,8 @@ const CHECKS = {
   async keyPlay({page}){
     await small(page);
     // quick keys come at once, then the tested ones are stored
-    const settle = () => page.waitForFunction(() => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000}).catch(async () => {
-      throw new Error('the tested keys were not stored in a minute: ' + JSON.stringify(await page.evaluate(() => ({on: keyPlayOn, sig: keySig, now: keySignature(LAYERS), busy: autoBusy, note: autoNote, gl: glReady(), compiling: Object.keys(progPending), failed: Object.keys(progFailed), focus: document.activeElement.id || document.activeElement.tagName}))));
+    const settle = () => page.waitForFunction(() => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000, polling: 100}).catch(async () => {   // on a timer, as in open(): by default it looks only when a frame comes
+      throw new Error('the tested keys were not stored in a minute: ' + JSON.stringify(await page.evaluate(() => ({on: keyPlayOn, sig: keySig, now: keySignature(LAYERS), stored: SETTINGS.keyMaps[keySig] || null, quick: keyMap.filter(Boolean).length, elsewhere: [liveOn, stageMode, !!tlPlay], busy: autoBusy, note: autoNote, gl: glReady(), compiling: Object.keys(progPending), failed: Object.keys(progFailed), focus: document.activeElement.id || document.activeElement.tagName}))));
     });
     const looks = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => [layerProps(l), l.st])));
     // the picture for the keys as they are now, once the pushes have had time to act
@@ -138,7 +171,8 @@ const CHECKS = {
     }
     // a stage slot or the timeline swaps the layers without building the panel: the keys follow, and the page keeps drawing
     const swap = await page.evaluate(async () => { SETTINGS.keyMaps = {}; setKeyPlay(true); while(autoBusy) await benchFrame(); await benchFrame(); while(autoBusy) await benchFrame();
-      const last = keyMap.filter(Boolean).at(-1).layer; tlApply({active: 0, layers: [lookOfNow().layers[1]]}, true); for(let i = 0; i < 3; i++) await new Promise(r => setTimeout(r, 60)); const t = lastNow; await new Promise(r => setTimeout(r, 500));
+      const last = keyMap.filter(Boolean).at(-1).layer; tlApply({active: 0, layers: [lookOfNow().layers[1]]}, true); const t = lastNow, end = performance.now() + 60000;   // Firefox can take over half a second to draw a frame on GitHub's Mac
+      for(let f = 0, was = t; f < 4 && performance.now() < end;){ await new Promise(r => setTimeout(r, 60)); if(lastNow > was){ was = lastNow; f++; } }
       const out = {last, moving: lastNow > t, layers: [...new Set(keyMap.filter(Boolean).map(m => m.layer))]}; setKeyPlay(false); return out; });
     assert(swap.last > 0 && swap.moving && swap.layers.join() === '0', 'the keys did not follow a change of layers: ' + JSON.stringify(swap));
   },
@@ -151,7 +185,8 @@ const CHECKS = {
     // quick keys can be played at once; the slider test waits for the take, then carries on
     assert(await page.evaluate(() => { setPlaying(false); return keyPlayOn && perfRun && !perfRun.on && keyMap.some(Boolean); }), 'the take was not ready to start');
     const n = await steps(page);
-    await page.keyboard.down('q'); await go(.35); await page.keyboard.up('q'); await page.keyboard.down('z'); assert(!await go(1), 'the take stopped before it had joined its ends'); await page.keyboard.up('z'); assert(await page.evaluate(async () => { const was = JSON.stringify(keyMap); for(let i = 0; i < 10; i++) await benchFrame(); return JSON.stringify(keyMap) === was; }), 'the slider test changed the keys during the take'); assert(await go(2), 'the take did not stop by itself');
+    // a pulse fades within a few frames, so a slow machine could lose it between the key and the take: the page's own frames wait meanwhile
+    await page.keyboard.down('q'); await go(.35); await page.keyboard.up('q'); await page.evaluate(async () => { window.ownTick = tick; tick = () => requestAnimationFrame(tick); await benchFrame(); }); await page.keyboard.down('z'); assert(!await go(1), 'the take stopped before it had joined its ends'); await page.evaluate(() => { tick = ownTick; }); await page.keyboard.up('z'); assert(await page.evaluate(async () => { const was = JSON.stringify(keyMap); for(let i = 0; i < 10; i++) await benchFrame(); return JSON.stringify(keyMap) === was; }), 'the slider test changed the keys during the take'); assert(await go(2), 'the take did not stop by itself');
     let k = (await kept())[0]; assert(k.length === 2 && k.includes('g.zoom') && k.some(x => x.startsWith('p.')), 'one form recorded ' + k);
     mark('slider test'); await wait('tested keys after the take', () => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean));
     assert(await look() === was && await steps(page) === n + 1, 'the take changed the look, or was not one undo step');

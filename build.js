@@ -13,8 +13,10 @@
 // @@FONTS@@ becomes @font-face rules holding the fonts themselves (src/fonts/), after their licences:
 // the Latin letters of the core families, or with --fonts=all every script of every family. They come
 // after the Google Fonts link, so they win where both have a letter and the link supplies the rest.
+// The plain build also writes what the live site needs to be installed and to work offline (src/app/): the manifest,
+// the icons, every font with a list of them (fonts.css), and sw.js with a fingerprint of each file.
 'use strict';
-const fs = require('fs'), path = require('path'), zlib = require('zlib');
+const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 const arg = k => { const a = process.argv.find(a => a.startsWith('--' + k + '=')); return a && a.slice(k.length + 3); };
 const ALL_FONTS = arg('fonts') === 'all';
 if (arg('fonts') && !['all', 'core'].includes(arg('fonts'))) { console.error('--fonts takes "all" or "core"'); process.exit(2); }
@@ -54,6 +56,24 @@ function fontBlock() {
   const notices = [...licences].map(([body, names]) => `${names.join('\n')}\n\n${body}`).join('\n\n').replace(/--/g, '- -');
   return {names: used.map(([name]) => name), html: `<!-- fonts: bundled for offline use.\n${notices}\n-->\n<style id="fonts">\n${css}</style>\n`};
 }
+function siteFiles(dir, pages) {
+  const app = path.join(SRC, 'app'), fonts = path.join(SRC, 'fonts'), {ranges, families} = JSON.parse(fs.readFileSync(path.join(fonts, 'fonts.json'), 'utf8'));
+  const hash = data => crypto.createHash('sha256').update(data).digest('hex').slice(0, 12), files = {};
+  const put = (name, data) => { fs.mkdirSync(path.dirname(path.join(dir, name)), {recursive: true}); fs.writeFileSync(path.join(dir, name), data); files[name] = hash(data); };
+  for (const [name, text] of Object.entries(pages)) files[name] = hash(text);
+  for (const f of fs.readdirSync(app).filter(f => /\.(png|webmanifest)$/.test(f)).sort()) put(f, fs.readFileSync(path.join(app, f)));
+  let css = '';
+  for (const [name, f] of Object.entries(families)) {
+    fs.mkdirSync(path.join(dir, 'fonts'), {recursive: true});
+    fs.copyFileSync(path.join(fonts, f.file + '.LICENSE'), path.join(dir, 'fonts', f.file + '.LICENSE'));   // beside the fonts it covers
+    for (const s of f.subsets) {
+      const file = `fonts/${f.file}-${s}.woff2`, range = (f.ranges || {})[s] || ranges[s]; put(file, fs.readFileSync(path.join(SRC, file)));
+      css += `@font-face{font-family:"${name}";font-weight:${f.weight};font-display:swap;src:url(${file}?v=${files[file]}) format("woff2")${range ? `;unicode-range:${range}` : ''}}\n`;
+    }
+  }
+  put('fonts.css', css);
+  fs.writeFileSync(path.join(dir, 'sw.js'), fs.readFileSync(path.join(app, 'sw.js'), 'utf8').replace("'@@FILES@@'", () => JSON.stringify(files)));
+}
 function build() {
   const t0 = Date.now();
   const tpl = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
@@ -73,11 +93,12 @@ function build() {
   // the benchmark run that ships with the page, if there is one (Studio tools → Benchmark → Save results)
   const benchFile = path.join(SRC, 'benchmark.json'), bench = fs.existsSync(benchFile) ? JSON.stringify(JSON.parse(fs.readFileSync(benchFile, 'utf8'))).replace(/</g, '\\u003c') : 'null';
   const fonts = fontBlock();
-  const page = ALL_FONTS ? tpl.replace(/^<link [^\n]*fonts\.googleapis\.com[^\n]*\n/gm, '') : tpl;   // nothing left to fetch
+  const page = ALL_FONTS ? tpl.replace(/^<link [^\n]*(fonts\.googleapis\.com|manifest\.webmanifest)[^\n]*\n/gm, '') : tpl;   // nothing left to fetch
   const html = page.replace('@@FONTS@@\n', () => fonts.html).replace('@@CSS@@\n', () => css).replace('@@VENDOR@@\n', () => vendorBlocks()).replace('@@JS@@\n', () => js.replace('@@HELP_PAGE@@',Buffer.from(manual).toString('base64')).replace("'@@BENCH@@'", () => bench).replace("'@@FONT_NAMES@@'", () => JSON.stringify(fonts.names)));
   fs.mkdirSync(path.dirname(OUT), {recursive: true});
   fs.writeFileSync(OUT, html);
   fs.writeFileSync(path.join(path.dirname(OUT),'help.html'),manual);
+  if (!ALL_FONTS) siteFiles(path.dirname(OUT), {'index.html': html, 'help.html': manual});
   console.log(`built ${path.relative(process.cwd(), OUT)}: ${parts.length} parts, ${(html.length / 1024).toFixed(0)} KB (fonts ${(fonts.html.length / 1024).toFixed(0)} KB), ${Date.now() - t0} ms`);
 }
 
