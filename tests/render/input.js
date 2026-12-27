@@ -60,6 +60,8 @@ const CHECKS = {
   async autoSetup({page}){
     await small(page);
     await page.evaluate(() => { setLayers([layerFromDef({vis: 'cutup', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); delete SETTINGS.mouseXY.cutup; SETTINGS.mouseMode = 'off'; });
+    // this form takes one and a half to over three minutes to compile through Direct3D on GitHub's machines, and the app gives up after three: wait for it first
+    await page.evaluate(() => waitForPrograms(['cutup']).catch(() => waitForPrograms(['cutup'])));
     const one = await page.evaluate(async () => { const was = JSON.stringify(S.p); await autoFormSetup(false); return {pair: SETTINGS.mouseXY.cutup, mode: SETTINGS.mouseMode, same: JSON.stringify(S.p) === was, note: autoNote, busy: autoBusy, gl: gl.getError()}; });
     assert(one.mode === 'xy' && one.same && !one.busy && !one.gl && !one.note, 'Auto setup: ' + JSON.stringify(one));
     assert(one.pair.includes('inkShift') && !one.pair.includes('kaleidoSize'), 'Auto setup picked ' + one.pair);
@@ -336,7 +338,7 @@ async function takeTools(page){
 }
 // a small canvas, for checks that draw layered scenes many times: at full size they took over two minutes on GitHub's machines
 const small = page => page.evaluate(() => { resize = () => {}; canvas.width = canvas.height = 200; });
-async function open(page){ await page.addInitScript(quiet); await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); }
+async function open(page){ await page.addInitScript(quiet); await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0, null, {polling: 100}); }   // on a timer: no frames come while the graphics process is busy with another page's shaders
 (async () => {
   let failed = 0; const args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];
   const run = async (name, fn) => {
@@ -345,7 +347,7 @@ async function open(page){ await page.addInitScript(quiet); await page.route(/^h
       const context = await browser.newContext({viewport: {width: 1300, height: 850}, hasTouch: true}), page = await context.newPage(), errors = [];
       page.setDefaultTimeout(120000);   // a software renderer on a busy machine can hold a page up for a minute
       page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); await open(page);   // opening a project asks first
-      const note = await Promise.race([fn({page, context, cdp: ENGINE === 'chromium' ? await context.newCDPSession(page) : null}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out' + stepsOf(page))), (ENGINE === 'firefox' ? 600000 : 240000) + SOAK*1500); })]);
+      const note = await Promise.race([fn({page, context, cdp: ENGINE === 'chromium' ? await context.newCDPSession(page) : null}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out' + stepsOf(page))), (ENGINE === 'firefox' ? 600000 : 420000) + SOAK*1500); })]);
       assert(!errors.length, 'page error: ' + errors[0]); console.log(`ok   ${name}  ${typeof note === 'object' ? '\n' + note.map(m => '     ' + JSON.stringify(m)).join('\n') : note || ''} (${((Date.now() - t)/1000).toFixed(1)} s)`);
     }catch(e){ failed++; console.log(`FAIL ${name}: ${e.message.split('\n')[0].slice(0, 700)}`); }
     finally{ clearTimeout(timer); await browser.close(); }
