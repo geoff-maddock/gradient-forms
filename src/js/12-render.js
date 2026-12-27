@@ -75,7 +75,7 @@ function finishProgram(id){
 function pollPrograms(){
   for(const id of Object.keys(progPending)){
     const P = progPending[id]; P.polls++;
-    if(pscExt ? gl.getProgramParameter(P.pr, pscExt.COMPLETION_STATUS_KHR) && (!P.sim || simCompiled(P.sim, pscExt)) && (!P.pts || gl.getProgramParameter(P.pts.pr, pscExt.COMPLETION_STATUS_KHR)) : P.polls > 1) finishProgram(id);
+    if(pscExt ? gl.getProgramParameter(P.pr, pscExt.COMPLETION_STATUS_KHR) && (!P.sim || simCompiled(P.sim, pscExt)) && (!P.pts || [P.pts, P.pts.mesh].every(q => !q || gl.getProgramParameter(q.pr, pscExt.COMPLETION_STATUS_KHR))) : P.polls > 1) finishProgram(id);
   }
 }
 // 'ready' | 'pending' | 'failed', starting a compile when there is none yet
@@ -299,6 +299,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uDrawn) bindDrawn(st, loc);
   if(sc.image) bindCutout(st, loc);
   if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', (recording ? recording.spec : audioActive()) ? 1 : 0); }   // Spectrum: live audio, an export's baked file, or its own loop
+  if(loc.uSong) bindSong(loc, st.p, ph);   // the sound of the last few seconds, or a made-up song (08a1-song.js)
   if(loc.uIcons) bindIcons(loc, ep.family, sc.icons && !sc.icons(ep));
   if(sc.kind === 'fx') i1('uSrc', 4);
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }

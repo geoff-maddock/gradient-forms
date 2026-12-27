@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 186 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 114 visualizers, 21 layer effects and 191 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -112,6 +112,14 @@ Switch **Sets → Everything on**, then open **Overview** on the site to see thi
 ## Dark revelations
 
 Search **Dark revelations** in Browse for three looping transformations. In **Layers → Character builder**, choose a hooded figure and set **Transform** to **Awaken**, **Unmask** or **Manual**. Try **Over the top** for a full crown and blazing eyes.
+
+## Audio life forms
+
+**Sound creature** (in the 3D shapes set) is a body of petals, tentacles and dust that grows out of the last ten seconds of sound. Each strand listens to one band of pitch, and a point further along it shows that band further back in time. A chirp starts as a bulge at the root and travels to the tip, and dust flies off at the moment of a loud note. It is inspired by artists who build animated creatures from field recordings, Andy Thomas among them.
+
+Turn on a microphone or an audio file under **Motion → Audio** and it grows from that. With nothing playing it follows a made-up song that fits the loop exactly: pick chirps, a trill, a warble, a whistle, knocks or a chorus under **Look → Sound**. Five bodies arrange the strands: a burst, an orchid, a wreath (the last ten seconds laid round a circle), a rope and a tail. **Seconds for a sound to reach the tip** sets how slowly calls travel, and **Threads → petals** changes hair into feathers. To export a creature moving to your file, tick **Bake file motion** in the export dialog.
+
+Search **Audio life forms** in Browse for five scenes built round it.
 
 ## Hooded coven
 

@@ -95,7 +95,8 @@ function audioStep(now){
   if(!AUDIO.analyser){ for(const k of AUDIO_KEYS) AUDIO[k] = 0; AUDIO.onset = 0; return; }
   AUDIO.analyser.getByteFrequencyData(AUDIO.data);
   const b = bandsFromSpectrum(AUDIO.data, AUDIO.ctx.sampleRate, AUDIO.analyser.fftSize);
-  spectrumStep(spectrumColumns(AUDIO.data, AUDIO.ctx.sampleRate, AUDIO.analyser.fftSize, SPEC_W), dt);
+  const cols = spectrumColumns(AUDIO.data, AUDIO.ctx.sampleRate, AUDIO.analyser.fftSize, SPEC_W);
+  spectrumStep(cols, dt); songStep(dt, cols);
   const sens = Math.max(0, Math.min(1, +SETTINGS.audioSens >= 0 ? +SETTINGS.audioSens : .5)), shape = 2 - 1.5*sens;
   for(const k of AUDIO_KEYS){
     const p = AUDIO.peaks[k] = Math.max(.02, b[k], AUDIO.peaks[k]*(1 - dt*.25));   // peaks fade over ~4 s
@@ -139,6 +140,7 @@ function audioStop(){
   Object.assign(AUDIO, {analyser:null, src:null, stream:null, el:null, file:null, url:null, kind:'', pending:'',
     data:null, wave:null, specDirty:true, hits:0, lastHit:-1e9, onset:0, prevBass:0});
   for(const k of AUDIO_KEYS){ AUDIO[k]=0; AUDIO.peaks[k]=.05; }
+  songReset(SONG);
   for(const buffer of [AUDIO.spec,AUDIO.slow,AUDIO.peak,AUDIO.hold]) buffer.fill(0);
 }
 // held: load the file without playing it, for the timeline to start

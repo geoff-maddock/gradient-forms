@@ -23,7 +23,7 @@ async function decodeAudioFile(file, rate = SOUND_RATE){
 
 /* Spectrum's four rows at 10 ms step n of the file, worked out as an analyser does (2048 samples, Blackman window,
    -100 to -30 dB). The rows depend on the few seconds before them, so a jump starts SPEC_LEAD steps early. */
-const SPEC_FFT = 2048, SPEC_LEAD = 300;
+const SPEC_FFT = 2048, SPEC_LEAD = 300, SONG_LEAD = 1400;   // the song's shader looks back ten seconds
 function fftReal(re, im){   // in place, radix 2
   const n = re.length;
   for(let i = 1, j = 0; i < n; i++){
@@ -42,7 +42,7 @@ function fftReal(re, im){   // in place, radix 2
     }
   }
 }
-function spectrumBaker(buffer, once){
+function spectrumBaker(buffer, once, song = null, lead = song ? SONG_LEAD : SPEC_LEAD){   // song: a ring to fill as well (08a1-song.js)
   const N = SPEC_FFT, rate = buffer.sampleRate, len = buffer.length;
   const chans = Array.from({length: buffer.numberOfChannels}, (_, i) => buffer.getChannelData(i));
   const win = Float64Array.from({length: N}, (_, i) => .42 - .5*Math.cos(2*Math.PI*i/N) + .08*Math.cos(4*Math.PI*i/N));
@@ -62,10 +62,12 @@ function spectrumBaker(buffer, once){
       smooth[i] = keep*smooth[i] + (1 - keep)*Math.hypot(re[i], im[i])/N;
       bytes[i] = smooth[i] > 0 ? Math.max(0, Math.min(255, 255*(20*Math.log10(smooth[i]) + 100)/70)) : 0;
     }
-    spectrumStep(spectrumColumns(bytes, rate, N, SPEC_W), .01, out, wave);
+    const cols = spectrumColumns(bytes, rate, N, SPEC_W);
+    spectrumStep(cols, .01, out, wave);
+    if(song && n % 2 === 0) songRow(song, cols, n/2);
   }
   return n => {
-    if(at === null || n < at || n - at > SPEC_LEAD){ for(const a of [smooth, out.slow, out.peak, out.hold]) a.fill(0); at = n - SPEC_LEAD; step(at); }
+    if(at === null || n < at || n - at > lead){ for(const a of [smooth, out.slow, out.peak, out.hold]) a.fill(0); if(song) songReset(song); at = n - lead; step(at); }
     while(at < n) step(++at);
     return out.spec;
   };
@@ -91,6 +93,7 @@ function bakeFrame(now, o){
   recording.kicks = Math.max(0, Math.floor(step/n)*frames[n - 1].hits + recording.bands.hits);
   recording.audioTime = step/100;
   if(!recording.kick){ const hits = [], gaps = {}; frames.forEach((f, i) => { if(f.hits > (i ? frames[i - 1].hits : 0)) hits.push(i); }); recording.kick = (gap, t) => (gaps[gap] || (gaps[gap] = bakedKick(hits, n, gap)))(t); }
+  if(o.song){ recording.song = o.song; recording.songNow = now + (o.audioAt || 0); }
   if(o.spectrum){ recording.spec = o.spectrum(step); AUDIO.specDirty = true; }
 }
 
@@ -217,5 +220,6 @@ async function prepareAudio(plan, fmt){
   if(sound) plan.audio = buffer;
   if(!EXP.bake) return;
   plan.envelopes = await bakeBands(buffer, plan.audioOnce ? plan.audioAt + (plan.first + plan.total)/plan.fps + 1 : 0);
-  if((plan.scenes || scenesInUse()).some(id => progScene(id) === 'spectrum')) plan.spectrum = spectrumBaker(buffer, plan.audioOnce);
+  const used = (plan.scenes || scenesInUse()).map(progScene), song = used.some(id => SCENES[id].song);
+  if(song || used.includes('spectrum')) plan.spectrum = spectrumBaker(buffer, plan.audioOnce, plan.song = song ? songNew() : null);
 }

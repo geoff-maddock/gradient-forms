@@ -26,9 +26,15 @@ float ptHash(int i, int k){
   x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; x ^= x >> 16;
   return float(x >> 8)/16777216.;
 }
+// how near a point is, among solid strips (09f1-solids.js); everything else leaves it alone
+float gPtZ = 0.;
+float ptDepth(float z){ return clamp(-z*.3, -.99, .99); }
 `;
 // the points pass's vertex shader: the scene's pointAt, placed on screen; a point under a pixel across fades instead of shrinking
 const POINTS_VS_MAIN = `
+#ifndef PT_MAX
+#define PT_MAX 48.   // the most pixels a point may be across
+#endif
 out vec4 vCol;
 void main(){
   T = uPhase*TAU;
@@ -37,8 +43,8 @@ void main(){
   float px = sz*uRes.y/1080., a = c.a*uPtsGain;
   if(px < 1.){ a *= px*px; px = 1.; }
   vCol = vec4(c.rgb, a);
-  gl_Position = vec4((q*uZoom - uShift)*vec2(uRes.y/uRes.x, 1.), 0., 1.);
-  gl_PointSize = min(px, 48.);
+  gl_Position = vec4((q*uZoom - uShift)*vec2(uRes.y/uRes.x, 1.), ptDepth(gPtZ), 1.);
+  gl_PointSize = min(px, PT_MAX);
 }`;
 // each point a soft round dot, premultiplied: added up, rgb/a is the points' average colour and a how many cover the pixel
 const POINTS_FS = `#version 300 es
@@ -52,19 +58,24 @@ void main(){
 }`;
 // the shared prelude, for a vertex shader: no fragment output, and nothing that reads gl_FragCoord can run there
 const pointsPrelude = () => PRELUDE.replace('out vec4 fragColor;\n', '').replace(/gl_FragCoord/g, 'vec4(0.)');
+const pointsUniforms = sc => sc.params.map(p => `uniform float u_${p[0]};`).join('\n') + (sc.image ? IMAGE_LIB : '') + (sc.kind === 'fx' ? FX_LIB : '') + POINTS_LIB;
 function pointsSources(id){
-  const sc = SCENES[id];
-  const uni = sc.params.map(p => `uniform float u_${p[0]};`).join('\n') + (sc.image ? IMAGE_LIB : '') + (sc.kind === 'fx' ? FX_LIB : '') + POINTS_LIB;
+  const sc = SCENES[id], uni = pointsUniforms(sc);
   return [pointsPrelude() + uni + '\n#define POINTS_VS\n' + sc.glsl + POINTS_VS_MAIN, POINTS_FS];
 }
 // the points pass's program: started with the scene's own (12-render.js startProgram) and collected with it
-function pointsStart(id){ const [vsrc, fsrc] = pointsSources(id); return Object.assign({vsrc, fsrc}, beginProgram(vsrc, fsrc)); }
+function pointsStart(id){
+  const [vsrc, fsrc] = pointsSources(id), mesh = SCENES[id].mesh ? meshStart(id, pointsUniforms(SCENES[id])) : null;   // and its solid strips' (09f1-solids.js)
+  return Object.assign({vsrc, fsrc, mesh}, beginProgram(vsrc, fsrc));
+}
 function pointsFinish(q){
   let err = '';
   if(!gl.getProgramParameter(q.pr, gl.LINK_STATUS)) err = (!gl.getShaderParameter(q.vs, gl.COMPILE_STATUS) ? shaderError(q.vs, q.vsrc) : !gl.getShaderParameter(q.fs, gl.COMPILE_STATUS) ? shaderError(q.fs, q.fsrc) : new Error(gl.getProgramInfoLog(q.pr))).message;
   gl.detachShader(q.pr, q.vs); gl.detachShader(q.pr, q.fs); gl.deleteShader(q.vs); gl.deleteShader(q.fs);
+  const mesh = q.mesh ? pointsFinish(q.mesh) : null;
+  if(mesh && mesh.err && !err) err = mesh.err;
   if(err){ gl.deleteProgram(q.pr); return {err}; }
-  return {pr: q.pr, loc: activeLocs(q.pr)};
+  return {pr: q.pr, loc: activeLocs(q.pr), mesh};
 }
 // particles and points per particle, as set (motion doesn't move them); a preview tile draws a quarter, each four times as bright
 const POINTS_MAX = 1 << 21;
@@ -95,8 +106,10 @@ let ptsVAO = null;   // an empty vertex array: a point is its vertex's number
 function pointsPass(Pp, st, sc, setUniforms){
   const keep = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = drawW(), h = drawH(), set = DETAIL ? DETAIL.points : PTS_FB;
   ensureFBSet(set, 1, w, h);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, set[0].fb); gl.viewport(0, 0, w, h);
-  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const solid = Pp.mesh ? solidBuffer(w, h, set[0].float) : null;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, solid || set[0].fb); gl.viewport(0, 0, w, h);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | (solid ? gl.DEPTH_BUFFER_BIT : 0));
+  if(solid){ meshDraw(Pp.mesh, st, sc, setUniforms); gl.depthMask(false); }   // the points are hidden by the strips, not by each other
   gl.useProgram(Pp.pr);
   setUniforms(Pp.loc);
   const {n, per, gain} = pointsCount(sc, st.p, !!VIEW), L = Pp.loc;
@@ -104,9 +117,13 @@ function pointsPass(Pp, st, sc, setUniforms){
   const d = sc.points.data ? pointsData(sc, st.p) : null;
   if(d){ gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, d.tex); gl.activeTexture(gl.TEXTURE0); if(L.uPtsData) gl.uniform1i(L.uPtsData, 6); if(L.uPtsDataSize) gl.uniform2f(L.uPtsDataSize, d.w, d.h); }
   gl.bindVertexArray(ptsVAO || (ptsVAO = gl.createVertexArray()));
-  gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE);
+  gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); if(solid) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE);
   gl.drawArrays(gl.POINTS, 0, n*per);
   gl.disable(gl.BLEND); bindQuad();
+  if(solid){
+    gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, solid); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, set[0].fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  }
   if(d){ gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, keep);
   return set[0].tex;

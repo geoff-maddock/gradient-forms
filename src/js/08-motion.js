@@ -150,6 +150,14 @@ const MOTION_DEFS = {
     'Slow push | m.zoom sin 1 .08; m.roll sin 1 .06',
     'Rake | p.rake sin 1 .5',
   ],
+  songform:[
+    'Breathe | p.rest sin 1 .15; m.zoom sin 1 .05',
+    'Unfurl | p.curl sin 1 1.2',
+    'Circle round | p.yaw ramp 1 6.2832',
+    'Preen | p.tilt sin 1 .35; p.whip sin 2 .3',
+    'Change plumage | p.offset ramp 1 1',
+    'Startle | p.throw kick 4 1.2; p.width kick 4 .008',
+  ],
   splinters:[
     'Explode | p.kick sin 1 .4; m.zoom kick 4 .05',
     'Recut | p.crop sin 1 .5',

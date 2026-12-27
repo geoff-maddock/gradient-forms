@@ -35,7 +35,7 @@ const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {meshIndices, SONG_LIB, MESH_VS_MAIN, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -785,7 +785,7 @@ section('shortcuts');
 /* 23. audio-reactive motion (synthetic spectra) */
 section('audio');
 {
-  const c = {console, SETTINGS: {audioSens: .5}, recording: null};
+  const c = {console, SETTINGS: {audioSens: .5}, recording: null, songStep(){}, songReset(){}};
   vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const AUDIO_BANDS'), script.indexOf('async function audioConnect')) +
     ';globalThis.A = {AUDIO, bandsFromSpectrum, audioStep, audioWave, audioActive};', c);
@@ -5774,6 +5774,58 @@ section('seashell');
   ok(base.tilt > 1 && by('Chambered').tilt > 1, 'the nautiluses face the camera side on');
   const M = R.MOTION_DEFS.seashell.join('\n');
   ok(/Cut sweep \| p\.cut swell 1/.test(M) && /Unfurl \| p\.expansion sin 1/.test(M) && /p\.spineLen kick 4/.test(M), 'motion sets sweep the cut, unfurl the coil and kick the spines');
+}
+
+/* Sound creature: strips and dust that grow out of the last seconds of sound (02n-songform.js, 08a1-song.js, 09f1-solids.js) */
+section('sound creature');
+{
+  const sc = R.SCENES.songform, gc = sc.glsl.replace(/\/\/.*$/gm, '');
+  ok(sc.song && sc.name === 'Sound creature' && R.homeSet('songform').id === 'shapes', 'it draws from the song and is listed with the 3D shapes');
+  for (const d of sc.params) ok(new RegExp('u_' + d[0] + '\\b').test(gc) || sc.points.cpu.includes(d[0]), `${d[0]} is used`);
+  ok(sc.params.find(d => d[0] === 'body')[1].split('·').length === 5 && sc.params.find(d => d[0] === 'call')[1].split('·').length === 6, 'five bodies and six songs');
+  ok(new Set(R.BANKS.songform.map(b => b.p.body)).size === 5 && R.BANKS.songform.length === 6 && R.MOTION_BANKS.songform.length === 6, 'the six presets show every body');
+  for (const b of R.BANKS.songform) for (const k of Object.keys(b.p)) ok(sc.params.some(d => d[0] === k), `${b.name} sets ${k}, which exists`);
+  // seamless: every clock runs a whole number of times a loop
+  const clocks = gc.match(/\b(uPhase|T)\b.{0,34}/g) || [];
+  ok(clocks.length > 6 && clocks.every(c => /^(uPhase\*(floor\(u_flow \+ \.5\)|lives)|T(\*floor\(u_(swayCycles|turns) \+ \.5\)|\), sin\(T\), 0\.|\), 0\.))/.test(c)), 'everything runs a whole number of times a loop');
+  ok(/lives = max\(1\., floor\(uLoopSec\/\(fog \? 4\. : 2\.4\) \+ \.5\)\), life = uLoopSec\/lives/.test(gc), 'a grain of dust ages in real seconds, so the moment it was born holds still');
+  // the grid a strip is made from
+  const g = R.meshIndices(5, 4), seen = new Set(g);
+  ok(g.length === 4*3*6 && seen.size === 20 && Math.max(...g) === 19 && sc.mesh.rows*sc.mesh.cols < 65536, 'a strip\'s triangles use every corner once over');
+  ok(sc.mesh.count({strands: 150}) === 158 && /gl_InstanceID/.test(R.MESH_VS_MAIN), 'the core\'s eight slices come before the strands');
+  // the song itself
+  const c = {console}; vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const SONG_W = 32'), script.indexOf('const SONG_TEX')) + ';globalThis.Q = {SONG_W, SONG_H, SONG_HZ, SONG_CALLS, songNew, songReset, songRow, madeSong, songStep, SONG};', c);
+  const Q = c.Q, at = (px, row, b, k = 0) => px[(((row % Q.SONG_H) + Q.SONG_H) % Q.SONG_H*Q.SONG_W + b)*4 + k];
+  const cols = (from, to, v, hum = 0) => Float32Array.from({length: 256}, (_, i) => i >= from && i < to ? v : hum);
+  ok(Q.SONG_CALLS.length === 6 && Q.SONG_H/Q.SONG_HZ > 10, 'ten seconds are kept');
+  { // a call after quiet shows in its own bands, at its own moment; a steady hum sinks back
+    const R1 = Q.songNew(); for (let r = 0; r < 500; r++) Q.songRow(R1, cols(180, 195, r >= 400 && r < 406 ? .9 : 0, .4), r);
+    const b = Math.floor((187 - 28)/7);
+    ok(at(R1.px, 402, b) > 200 && at(R1.px, 402, 4) < 60 && at(R1.px, 395, b) < 60 && at(R1.px, 430, b) < 60, 'a call shows in its bands while it sounds');
+    ok(at(R1.px, 402, 0, 2) > 150 && at(R1.px, 402, 0, 1) > 150, 'with its loudness and its pitch');
+    ok(at(R1.px, 401, b, 3) < at(R1.px, 406, b, 3) && at(R1.px, 412, b, 3) > at(R1.px, 412, b), 'the smoothed copy rises and falls more slowly');
+    const R2 = Q.songNew(); Q.songRow(R2, cols(0, 256, .9), 0); const first = at(R2.px, 0, 10); for (let r = 1; r < 400; r++) Q.songRow(R2, cols(0, 256, .9), r);
+    ok(at(R2.px, 399, 10) < first*.75, 'a steady sound fades back');
+    ok(at(R1.px, 500, b) === at(R1.px, 499, b), 'the row that now leans on is filled ahead');
+    Q.songReset(R1); ok(R1.row === -1 && R1.px.every(v => v === 0), 'stopping the sound empties it');
+  }
+  for (let i = 0; i < 90; i++) Q.songStep(1/60, cols(100, 110, .8));
+  ok(Q.SONG.row === 75 || Q.SONG.row === 74, 'live sound writes fifty rows a second, whatever the frame rate');
+  // made-up songs: always the same, different from each other, silent somewhere, and with no seam
+  const songs = Q.SONG_CALLS.map((_, k) => Q.madeSong(k, 4, 3, 8));
+  ok(songs.every((s, k) => Buffer.compare(Buffer.from(s), Buffer.from(Q.madeSong(k, 4, 3, 8))) === 0) && Buffer.compare(Buffer.from(songs[0]), Buffer.from(Q.madeSong(0, 4, 4, 8))) !== 0, 'the same settings give the same song, another tune number a different one');
+  songs.forEach((px, k) => {
+    const loud = Array.from({length: Q.SONG_H}, (_, r) => at(px, r, 0, 1)); let jump = 0, seam = 0;
+    for (let b = 0; b < Q.SONG_W; b++) for (let r = 0; r < Q.SONG_H; r++) { const d = Math.abs(at(px, r + 1, b, 3) - at(px, r, b, 3)); if (r === Q.SONG_H - 1) seam = Math.max(seam, d); else jump = Math.max(jump, d); }
+    ok(Math.max(...loud) > 100 && Math.min(...loud) < 20 && seam <= jump, `${Q.SONG_CALLS[k]}: calls and rests, and no seam (${seam} against ${jump})`);
+  });
+  // wiring
+  ok(/if\(loc\.uSong\) bindSong\(loc, st\.p, ph\);/.test(fnSource('sceneUniforms')) && /recording \? recording\.song : audioActive\(\) \? SONG : null/.test(fnSource('bindSong')), 'an export hears the made-up song unless it bakes a file');
+  ok(/gl\.blendFuncSeparate\(gl\.ONE, gl\.ONE, gl\.ZERO, gl\.ONE\); else gl\.blendFunc\(gl\.ONE, gl\.ONE\);/.test(fnSource('pointsPass')), 'dust adds light without covering the background, and other point forms are untouched');
+  ok(/SONG_TEX\.clear\(\); SOLID_FB\.length = 0;/.test(fnSource('forgetGLResources')), 'a restored context rebuilds the song and the depth buffers');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Audio life forms');
+  ok(G && G.items.length === 5 && G.items.every(i => defs[i].layers.some(l => l.vis === 'songform') && defs[i].layers.every(l => l.label)), 'five scenes built round it, every layer named');
 }
 
 /* Wreckage: grid wreck, splinters, taffy pull and the pixel pull effect */

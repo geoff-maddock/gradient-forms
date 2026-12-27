@@ -21,7 +21,7 @@ const TIMEOUT = (FULL ? 20 : 8)*60e3;   // one check, on a slow CPU renderer. Gi
 
 // The quick set: scenes that between them use masks, panels, mattes or stencils, effects, feedback, text,
 // transparent 3D and shaped frames.
-const QUICK_SCENES = ['Rave stack', 'Split horizon', 'Blend panels', 'Porthole', 'Light painting', 'Gallery wall', 'Mercury seal', 'Night watcher', 'Engraved guardian', 'Hyperbolic rings'];
+const QUICK_SCENES = ['Rave stack', 'Split horizon', 'Blend panels', 'Porthole', 'Light painting', 'Gallery wall', 'Mercury seal', 'Night watcher', 'Engraved guardian', 'Hyperbolic rings', 'Dawn chorus'];
 const QUICK_LOOPS = ['flower', 'truchet', 'kineticStamps', 'textNeon', 'fxKaleido'];
 const QUICK_TRANSPARENT = ['flower', 'portal', 'boneOracle', 'lissajous', 'textReveal'];
 const QUICK_STEER = ['opArt', 'flower', 'droste', 'fxFold', 'textNeon'];   // 2D, 3D, a spiral, an effect, text
@@ -957,6 +957,30 @@ const CHECKS = {
     }
     return {fail, note, shot: RT.shot()};
   },
+  // Sound creature: no seam, one-pass transparency, and an audio file that shapes it by time alone
+  async song(name){
+    const fail = []; let note = ''; RT.vis('songform'); RT.size(192, 1); await RT.compile(['songform']);
+    if(name === 'loops') for(let k = 0; k < BANKS.songform.length; k++){
+      RT.vis('songform', k); RT.size(192, 1); S.g.grain = 0;
+      const e = 1/2400, f = [-2, -1, 0, 1].map(j => RT.frame(j*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])); note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
+      if(s[1] > Math.max(s[0], s[2])*1.4 + .2) fail.push(`${BANKS.songform[k].name}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
+      if(RT.diff(f[2], RT.frame(.37)) < 2) fail.push(`${BANKS.songform[k].name}: hardly moves`);
+    } else if(name === 'clear'){
+      S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache.songform = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.songform; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
+      if(!one.some((v, i) => i % 4 === 3 && v < 20) || !one.some((v, i) => i % 4 === 3 && v > 250)) fail.push('not a solid body on a clear ground');
+    } else try{
+      S.g.grain = 0; const chirp = t => [2, 5, 6.5].reduce((s, at) => s + (t > at && t < at + .3 ? .6*Math.sin(2*Math.PI*(2500 + 3000*(t - at))*(t - at)) : 0), 0);
+      const buffer = await decodeAudioFile(RT.wav(8, chirp)); recording = {cancel: false}; exportJob = recording; const envelopes = await bakeBands(buffer);
+      const plan = at => { const song = songNew(); return {envelopes, audioAt: at, song, spectrum: spectrumBaker(buffer, true, song)}; };
+      const see = (o, t) => { recording = {cancel: false}; bakeFrame(t, o); return RT.frame(.3); };
+      const own = (recording = {cancel: false}, RT.frame(.3)), a = plan(0), quiet = see(a, 1.8), call = see(a, 2.25), later = see(a, 7), jumped = see(plan(5), 2);
+      if(RT.diff(own, quiet) < 1) fail.push('the baked file is ignored');
+      if(RT.diff(quiet, call) < 2) fail.push('a chirp changes nothing');
+      if(RT.maxDiff(later, jumped) > 24 || RT.diff(later, jumped) > .2) fail.push(`an export that starts later draws the same moment differently (${RT.diff(later, jumped).toFixed(2)})`);
+    } finally { recording = exportJob = null; }
+    return {fail, note, shot: RT.shot()};
+  },
   // swaps and doors that wait for the beat: a kick changes the picture, it holds still until the next, and no beat means the loop
   async onBeat(name){
     const fail = [], live = [window.kickCount, window.kickAge], [id, preset] = {corridor: ['portal', 'Night circus'], wall: ['portal', 'Cabinet of signs'], stamps: ['glyphs', 'Beat stamps']}[name];
@@ -1099,6 +1123,7 @@ async function plan(page){
   add('fragments', ['cuts', 'papers', 'loops', 'clear']);
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
+  add('song', ['loops', 'clear', 'hears']);
   add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
