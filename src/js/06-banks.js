@@ -789,7 +789,7 @@ const VARIANTS = {
     {n:'Beat stamps', p:{layout:1, family:4, tiles:2, split:.35, swaps:8, swapShare:1, sync:1, land:.8, line:1.4, tone:0}, pal:['#ffe600','#ff2e93','#00c2d1','#ffffff','#7a3cff']},
     {n:'Loose stickers', p:{layout:2, tiles:3, split:.4, gaps:.45, cut:4, tilt:1, boil:.6, boilSteps:24, shadow:.4}, pal:['#ff5d5d','#34c3a0','#ffd23f','#f7f3e8','#3d5afe','#ff9f5a'], bg:'clear'},
     // torn, cut up and on printed paper
-    {n:'Torn scraps', p:{layout:3, family:11, stack:5, tiles:2, split:.45, paper:9, paperShare:.45, bare:.2, frag:5, fragShare:.2, swaps:3, swapShare:.4, shadow:.8, boil:.2}, pal:['#e4452f','#1d5c63','#f0b73a','#efe3cb','#23284f','#f08fa8'], bg:'warm'},
+    {n:'Torn scraps', p:{layout:3, family:11, stack:5, tiles:2, split:.2, paper:9, paperShare:.35, bare:.15, frag:5, fragShare:.15, swaps:3, swapShare:.4, shadow:.8, boil:.2}, pal:['#e4452f','#1d5c63','#f0b73a','#efe3cb','#23284f','#f08fa8'], bg:'warm'},
     {n:'Picture dictionary', p:{layout:1, family:11, tiles:3, split:.6, swaps:4, tone:.35}, pal:['#f3e6cf','#ff4f3a','#1f6f78','#f7c548','#ff9ac1','#2b2f77']},
     {n:'Odd halves', p:{layout:1, family:11, tiles:2, split:.4, frag:1, fragShare:1, splice:1, slip:.12, swaps:6, swapShare:.7}, pal:['#ffcf33','#e8356d','#133c55','#f8f1e3','#28b59b','#ff7f3f']},
     {n:'Shredded strips', p:{layout:2, family:11, tiles:2, split:.35, cut:1, frag:2, fragShare:1, cuts:6, slip:.4, splice:.15, paper:9, paperShare:.35, tilt:.2, swaps:3}, pal:['#ff5a36','#0f4c5c','#fbe6c2','#e36bae','#f4b942','#5f0f40'], bg:'warm'},
@@ -797,7 +797,7 @@ const VARIANTS = {
     {n:'Shattered plates', p:{layout:2, family:11, tiles:2, split:.5, cut:2, wobble:0, frag:4, fragShare:1, cuts:7, slip:.6, splice:.2, swaps:4, land:.6}, pal:['#2447b8','#f6f0e2','#7fb2e5','#e9573f','#14213d'], bg:'warm'},
     {n:'Ransom note', p:{layout:2, family:9, tiles:4, split:.25, gaps:.05, cut:5, paper:9, paperShare:.6, tilt:.5, tone:0, edge:.3, swaps:8, swapShare:.8, shadow:.8, line:.8}, pal:['#e23b2e','#f4efe2','#111318','#f2c230','#3b6ea8'], bg:'warm'},
     {n:'Occult deck', p:{layout:1, family:10, tiles:3, split:.35, swaps:4, swapShare:.5, tone:.4, tilt:.1}, pal:['#17121f','#c9a24b','#7a1f2b','#efe4cc','#3d2a5c','#5f8f86']},
-    {n:'Torn grimoire', p:{layout:3, family:10, stack:5, tiles:2, split:.35, paper:9, paperShare:.45, bare:.12, frag:5, fragShare:.25, swaps:3, swapShare:.4, shadow:.9, boil:.2}, pal:['#8c1c24','#e8d9b5','#1b1722','#b98b32','#4b3a63','#6f8a72'], bg:'black'},
+    {n:'Torn grimoire', p:{layout:3, family:10, stack:5, tiles:2, split:.2, paper:9, paperShare:.35, bare:.1, frag:5, fragShare:.15, swaps:3, swapShare:.4, shadow:.9, boil:.2}, pal:['#8c1c24','#e8d9b5','#1b1722','#b98b32','#4b3a63','#6f8a72'], bg:'black'},
     {n:'Paper scraps', p:{layout:3, stack:5, tiles:2, split:.35, paper:9, paperShare:1, bare:1, frag:4, fragShare:.12, swaps:0, shadow:.7, edge:.7, boil:.1}, pal:['#d9b48a','#7a4b3a','#efe2c6','#5b7a78','#c4553b'], bg:'clear'},
   ],
   beadCoils:[

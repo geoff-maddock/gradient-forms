@@ -5974,7 +5974,7 @@ void glPieces(vec2 p, float px, float asp, float off, float bst, float sheet){
   float g = floor(z.x*N), ia = g + 1. + floor(z.y*(N - 1.)), ib = g + 1. + mod(ia - g + floor(z.z*max(N - 2., 1.)), max(N - 1., 1.));
   float ic = ia + ib - g; if(mod(ic - g, N) < .5) ic = ib;   // no colour matches the ground
   vec3 ground = glStop(g, off), ca = glStop(ia, off), cb = glStop(ib, off), cc = glStop(ic, off);
-  syPx = px*.75/R; syLw = max(.024*u_line, syPx*.6);
+  syPx = px*.75/R; syLw = max(SY_LW*u_line, syPx*.6);
   vec2 d = u; vec4 was = syCol; float edge = -9., rim = .07;
   if(stick){
     float k = floor(u_cut + .5); if(k < .5) k = scrap ? y.y < .55 ? 5. : y.y < .8 ? 6. : 1. + floor(y.y*50. - 40.)*.2 : 1. + floor(y.y*4.);
@@ -5994,7 +5994,7 @@ void glPieces(vec2 p, float px, float asp, float off, float bst, float sheet){
   vec4 sheetCol = was; if(stick) syCol = mix(was, syCol, syCov(edge));
   // the symbol, landing with a bounce after a swap
   float grow = u_symScale*(1. + u_land*.7*exp(-since*9.)*cos(since*26.)*smoothstep(1., .9, since));
-  d /= grow; syPx /= grow; syPx *= stick ? 1.42 : 1.17; syLw = max(.024*u_line, syPx*.6);
+  d /= grow; syPx /= grow; syPx *= stick ? 1.42 : 1.17; syLw = max(SY_LW*u_line, syPx*.6);
   float f = floor(u_family + .5); vec2 run = ${SYMBOL_FAMILIES.map(([, from, many], i) => `f < ${i}.5 ? vec2(${from}., ${many}.)`).join(' : ')} : vec2(0., 24.);
   float lid = 1. - u_blink*pow(max(0., cos(T*floor(u_blinkCycles + .5) + z.x*TAU)), 60.), lc = T*floor(u_lookCycles + .5);
   if(max(abs(d.x), abs(d.y)) < 1.15 && e2.z >= u_bare) syDraw(int(run.x + min(floor(pick*run.y), run.y - 1.)), d, ca, cb, cc, lid, u_look*vec2(cos(lc + z.y*TAU), sin(2.*lc + z.z*TAU)));

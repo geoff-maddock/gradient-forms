@@ -35,7 +35,7 @@ const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -3681,18 +3681,30 @@ section('collage glyphs');
 section('drawn symbols');
 {
   const sc = R.SCENES.glyphs, g = sc.glsl, B = R.BANKS.glyphs, lib = R.SYMBOL_LIB, ids = sc.params.map(d => d[0]), def = id => sc.params.find(d => d[0] === id)[5];
-  // the library
-  const cases = [...lib.matchAll(/^  case (\d+):/gm)].map(m => +m[1]);
-  const more = cases.slice(23).filter(c => c >= 24);
-  ok(R.SYMBOLS.length === 80 && new Set(R.SYMBOLS).size === 80 && cases.slice(0, 23).every((c, i) => c === i) && /^  default: \{/m.test(lib), 'the first 24 symbols are drawn in the order of the list');
-  ok(more.length === 47 && more.every((c, i) => c === i + (i < 32 ? 24 : 32)) && /default: +\/\/ letters/.test(lib) && /default: \{ +\/\/ spider/.test(lib) && /float syType\(int k/.test(lib), 'so are the next 32, eight letters and the occult ones');
+  // the library: icons as painted parts, baked into a texture in the browser
+  ok(R.SYMBOLS.length === 80 && new Set(R.SYMBOLS).size === 80 && R.ICONS.every(i => i[1].length), 'eighty icons, each with its own name');
+  let parts = 0, wrong = [];
+  for (const [name, list, eye] of R.ICONS) {
+    for (const s of list) {
+      if (/^@-?\d+$/.test(s)) continue;
+      parts++; let p; try { p = R.parseIconPart(s); } catch (e) { wrong.push(`${name}: ${e.message}`); continue; }
+      if (/[^\sMLHVCSQAZOR\d.,-]/.test(p.d)) wrong.push(`${name}: ${p.d}`);
+      for (const [, x, y] of p.d.matchAll(/[MLO](-?[\d.]+) (-?[\d.]+)/g)) if (!p.clip && (x < 3 || x > 97 || y < 3 || y > 97)) wrong.push(`${name}: ${x},${y} is off the sheet`);
+      if (p.tube && p.outline && p.tube < R.ICON_LINE*1.5) wrong.push(`${name}: a tube thinner than its own outline`);
+    }
+    if (eye && !(eye.length === 5 && 'abc'.includes(eye[4]) && eye[2] > eye[3] && eye[0] - eye[2] >= 3 && eye[0] + eye[2] <= 97)) wrong.push(`${name}: eye`);
+  }
+  ok(parts > 250 && !wrong.length, `every part reads and stays on the sheet (${wrong.slice(0, 3).join('; ')})`);
+  const pp = R.parseIconPart('b=9f|*3> M1 2');
+  ok(pp.fill === 'b' && pp.tube === 9 && pp.solid && pp.mirror && pp.times === 3 && pp.clip && !pp.outline, 'a part: its colour, tube, mirror, copies and clip');
+  ok(/if\(loc\.uIcons\) bindIcons\(loc, ep\.family\);/.test(script) && /iconTex = null;/.test(script), 'the icons are bound for a scene that reads them, and baked again after a lost graphics context');
   ok(R.SYMBOL_FAMILIES.every(([, from, many]) => from >= 0 && many > 0 && from + many <= 80), 'families are runs of the list');
   const used = new Set(); for (const [, from, many] of R.SYMBOL_FAMILIES.slice(1, -1)) for (let i = 0; i < many; i++) used.add(from + i);
   ok(JSON.stringify(R.SYMBOL_FAMILIES.slice(0, 5)) === '[["classics",0,24],["mystic",0,8],["night sky",12,7],["garden",7,5],["pop",19,5]]', 'the first five families keep their runs, so saved looks keep their symbols');
   ok(used.size === 80 && R.SYMBOL_FAMILIES.at(-1).join() === 'everything,0,80', 'every symbol belongs to a family');
   ok(sc.params.find(d => d[0] === 'family')[1] === 'Symbols: ' + R.SYMBOL_FAMILIES.map(f => f[0]).join(' · ') && sc.params.find(d => d[0] === 'family')[3] === R.SYMBOL_FAMILIES.length - 1, 'the control lists the families');
   R.SYMBOL_FAMILIES.forEach(([, from, many], i) => ok(g.includes(`f < ${i}.5 ? vec2(${from}., ${many}.)`), `the shader knows family ${i}`));
-  ok((g.match(/syDraw\(/g) || []).length === 2 && (lib.match(/syParts\(/g) || []).length === 2, 'the big drawing function is called from one place, so it compiles once');
+  ok((g.match(/syDraw\(/g) || []).length === 2 && (lib.match(/textureLod\(/g) || []).length === 1, 'a symbol is read from the texture in one place');
   // old looks
   ok(def('layout') === 0 && B.slice(0, 6).every(p => !p.p.layout) && ['Collage scatter', 'Eyeball swarm', 'Circuit wall', 'Sunburst', 'Chip wall', 'Chip spine'].every((n, i) => B[i].name === n), 'saved looks, which have no layout, stay a scatter, and the first six presets keep their places');
   ok(B.slice(6).length === 16 && B.slice(6).every(p => p.p.layout > 0) && [1, 2].every(l => B.some(p => p.p.layout === l)) && [2, 3, 4].every(f => B.some(p => p.p.family === f)), 'the presets after them show both layouts and the families');
