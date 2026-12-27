@@ -8606,13 +8606,25 @@ section('fonts');
   vm.runInContext(script.slice(script.indexOf('const EMBEDDED_FONTS'), script.indexOf('const FONT_WAIT_MS')) + ';globalThis.F = {EMBEDDED_FONTS, FONT_NEAR};', c);
   ok([...c.F.EMBEDDED_FONTS].sort().join() === core.join(), 'the page knows which fonts it holds');
   ok(TF.filter(f => !core.includes(f)).every(f => core.includes(c.F.FONT_NEAR[f])) && Object.keys(c.F.FONT_NEAR).every(f => TF.includes(f) && !core.includes(f)), 'every other font has a close one among them');
+  // the live site's own copies, which sw.js hands out in place of Google's
+  {
+    const dist = path.join(ROOT, 'dist'), files = JSON.parse(/const FILES = (\{.*?\});/.exec(fs.readFileSync(path.join(dist, 'sw.js'), 'utf8'))[1]), hash = b => require('crypto').createHash('sha256').update(b).digest('hex').slice(0, 12);
+    ok(Object.entries(files).every(([f, h]) => hash(fs.readFileSync(path.join(dist, f))) === h), 'sw.js has the fingerprint of every file it keeps');
+    const list = fs.readFileSync(path.join(dist, 'fonts.css'), 'utf8'), asked = [...html.match(/<link[^>]+googleapis\.com\/css2[^>]+>/)[0].matchAll(/family=([^:&"]+)/g)].map(m => m[1].replace(/\+/g, ' '));
+    ok(asked.length > 40 && asked.every(f => list.includes(`font-family:"${f}"`)), 'the site has its own copy of every font the page asks Google for');
+    ok([...list.matchAll(/url\((.*?)\?v=(\w+)\)/g)].every(m => files[m[1]] === m[2]), 'the font list points at the files sw.js keeps');
+    const man = JSON.parse(fs.readFileSync(path.join(dist, 'manifest.webmanifest'), 'utf8'));
+    ok(man.icons.every(i => { const b = fs.readFileSync(path.join(dist, i.src)); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}` === i.sizes && files[i.src]; }), 'the manifest icons exist at the sizes it gives');
+    const steps = vm.runInNewContext('(' + fnSource('installSteps').trim() + ')', {}), mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ';
+    ok(/Add to Dock/.test(steps(mac + 'Version/26.0 Safari/605.1.15', 0)) && /Home Screen/.test(steps(mac + 'Version/26.0 Safari/605.1.15', 5)) && /address bar/.test(steps(mac + 'Chrome/140.0.0.0 Safari/537.36', 0)), 'the install steps fit a Mac, an iPad and Chrome');
+  }
   // the offline build
   const os = require('os'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'offline-')), file = path.join(tmp, 'offline.html');
   try {
     require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'build.js'), '--fonts=all', '--out=' + file]);
     const all = fs.readFileSync(file, 'utf8'), want = Object.entries(families).flatMap(([n, f]) => f.subsets.map(() => n));
     ok(faces(all).map(f => f.name).sort().join() === want.sort().join(), '--fonts=all holds every script of every font');
-    ok(carries(all, Object.keys(families)) && !/<link[^>]+fonts\.g/.test(all), '--fonts=all carries every licence and asks Google Fonts for nothing');
+    ok(carries(all, Object.keys(families)) && !/<link[^>]+(fonts\.g|manifest)/.test(all), '--fonts=all carries every licence and asks Google Fonts for nothing');
   } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
 }
 

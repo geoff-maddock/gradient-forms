@@ -175,6 +175,11 @@ const HOW_TO=[
     'Choose Save image for the current frame. For motion, open Export… and choose a format, size and frame rate. Start with a small preview.',
     'Check the downloaded loop at its start and end before rendering a larger version.'
   ],'#expBtn',['#saveProject','#expBtn','#expBtn']],
+  ['Install the app and use it offline','offline internet connection wifi venue install desktop dock home screen phone pwa download',[
+    'Open the live site once with a connection and leave it for a minute. It keeps a copy of itself and every font. File says Works offline when it is done.',
+    'Choose File → Install app… for its own window and icon. Where the browser has its own way to install, the steps appear there. On an iPhone, an iPad and in Safari the app starts with an empty library, so save yours first and load it in the app.',
+    'With a connection, the app opens the newest version. Without one, it opens the copy it kept. Your library stays in the browser, so save it to a file now and then.'
+  ],'#installApp',['#installApp','#installApp','#libSave']],
   ['Save a four-format proof sheet','contact sheet compare crop aspect ratios flyer margins PNG',[
     'Pause on the frame you want to compare. Open View → Finish and proofs and scroll to Frame proofs.',
     'Choose Preview four formats. Check the flyer margins and click a proof to use that shape. Previewing restarts feedback trails.',
@@ -294,6 +299,7 @@ walkEl('Show').onclick=()=>{
     '#auStop':['Motion','Start audio first'],
     '#revealPad':['Character builder','Open the pad first'],
     '#playReveal':['Character builder','Record a drag first'],
+    '#installApp':['#fileMenu','Only on the live site'],
     '#loopSeconds':['#tlBtn','Stop the timeline first'],
     'Text':['Layers','Select a text layer'],
     '#previewField':['Layers','Select a layer with a displacement map'],

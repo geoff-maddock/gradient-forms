@@ -24,11 +24,11 @@ function buildMoreControls(){
   panel.appendChild(p);
 }
 
-/* File and View: one open at a time, and a click elsewhere, a choice or Escape closes them */
+/* File and View: one open at a time, and a click elsewhere, a choice or Escape closes them. A guide's Show control may have just opened one */
 const barMenus = [...document.querySelectorAll('.barMenu')];
 const closeBarMenus = except => barMenus.forEach(m => { if(m !== except) m.open = false; });
 barMenus.forEach(m => m.addEventListener('toggle', ()=>{ if(m.open) closeBarMenus(m); }));
-document.addEventListener('click', e => { const m = e.target.closest('.barMenu'); closeBarMenus(m && !e.target.closest('.barMenu button') ? m : null); });
+document.addEventListener('click', e => { if(e.target.closest('#walkShow')) return; const m = e.target.closest('.barMenu'); closeBarMenus(m && !e.target.closest('.barMenu button') ? m : null); });
 document.addEventListener('keydown', e => {
   const m = e.key === 'Escape' && barMenus.find(m => m.open); if(!m) return;
   e.stopPropagation(); m.open = false; m.querySelector('summary').focus();

@@ -5,6 +5,7 @@
 <meta name="description" content="113 looping visualizers you can remix, layer, play live and export as video, GIFs or animated show flyers. Free, in your browser.">
 <meta name="theme-color" content="#0c0d11">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff5fa2'/%3E%3Cstop offset='.5' stop-color='%239a4fd0'/%3E%3Cstop offset='1' stop-color='%2358c4ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='url(%23g)' stroke-width='12'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <!-- link previews (the image is served beside the page on GitHub Pages, from site/) -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Gradient Forms">
@@ -43,6 +44,11 @@
         <button id="libSave" title="Your presets, motion sets, scenes, saved timelines and gradients in one file">Save my library</button>
         <button id="libLoad" title="Add a library, a saved look or an old sequence file to yours. You can also drop the file on the page">Load library or look…</button><input type="file" id="libFile" accept=".json,application/json" hidden>
         <p class="hint" id="libMsg"></p>
+        <div id="appBox" hidden>
+          <hr>
+          <button id="installApp" title="Put Gradient Forms on this device, with its own window and icon">Install app…</button>
+          <p class="hint" id="appMsg" role="status"></p>
+        </div>
       </div></details>
       <details class="barMenu" id="viewMenu"><summary>View</summary><div>
         <label>Preview quality <select id="res" title="Render resolution (Auto lowers it when a scene can't keep up)">

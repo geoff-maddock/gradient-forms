@@ -1,0 +1,16 @@
+{
+  "name": "Gradient Forms",
+  "short_name": "Gradient Forms",
+  "description": "Looping visualizers you can remix, layer, play live and export as video, GIFs or animated show flyers.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0d11",
+  "theme_color": "#0c0d11",
+  "categories": ["graphics", "music", "entertainment"],
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
