@@ -94,7 +94,7 @@ function getProgram(id){
 // exports and PNGs: compile right now, waiting if needed
 function finishProgramsNow(ids){ for(const id of ids){ if(!progCache[id] && !progFailed[id]){ startsThisFrame = 0; startProgram(id); finishProgram(id); } } }
 async function waitForPrograms(ids){
-  const deadline=performance.now()+60000;
+  const deadline=performance.now()+180000;   // through Direct3D on Windows the biggest shaders take most of a minute
   for(;;){
     if(performance.now()>deadline) throw new Error('Shader compilation timed out. Try fewer layers.');
     startsThisFrame = 0;

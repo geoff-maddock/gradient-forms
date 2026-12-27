@@ -45,7 +45,8 @@ Checked against the code. **Launch** means the change was already in the public 
 | Five visual studies | Done | [launch](https://github.com/geoff-maddock/gradient-forms/commit/15c3d9b) |
 | **Tests** | | |
 | Browser tests: every shader compiles and draws, exports, input | Done | [#316](https://github.com/geoff-maddock/gradient-forms/pull/316), [#326](https://github.com/geoff-maddock/gradient-forms/pull/326), [#329](https://github.com/geoff-maddock/gradient-forms/pull/329) |
-| Safari, Firefox, phones, projector and controller | Open. See [the list](browser-checks.md) | [#310](https://github.com/geoff-maddock/gradient-forms/issues/310) |
+| The same tests in Firefox, Safari's engine, and Chrome on Mac and Windows | Done | [#349](https://github.com/geoff-maddock/gradient-forms/pull/349) |
+| Safari and Firefox by hand, phones, projector and controller | Open. See [the list](browser-checks.md) | [#310](https://github.com/geoff-maddock/gradient-forms/issues/310) |
 
 Work found after the review is tracked in [the roadmap](https://github.com/geoff-maddock/gradient-forms/issues/315).
 
