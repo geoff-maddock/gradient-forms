@@ -75,7 +75,7 @@ function finishProgram(id){
 function pollPrograms(){
   for(const id of Object.keys(progPending)){
     const P = progPending[id]; P.polls++;
-    if(pscExt ? gl.getProgramParameter(P.pr, pscExt.COMPLETION_STATUS_KHR) && (!P.sim || simCompiled(P.sim, pscExt)) && (!P.pts || [P.pts, P.pts.mesh].every(q => !q || gl.getProgramParameter(q.pr, pscExt.COMPLETION_STATUS_KHR))) : P.polls > 1) finishProgram(id);
+    if(pscExt ? gl.getProgramParameter(P.pr, pscExt.COMPLETION_STATUS_KHR) && (!P.sim || simCompiled(P.sim, pscExt)) && (!P.pts || [P.pts, P.pts.mesh, P.pts.mesh?.mesh].every(q => !q || gl.getProgramParameter(q.pr, pscExt.COMPLETION_STATUS_KHR))) : P.polls > 1) finishProgram(id);
   }
 }
 // 'ready' | 'pending' | 'failed', starting a compile when there is none yet

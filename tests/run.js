@@ -35,7 +35,7 @@ const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {meshIndices, SONG_LIB, MESH_VS_MAIN, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {meshIndices, SONG_LIB, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -55,7 +55,7 @@ for (const id of R.VIS_ORDER) {
     const [pid, , min, max, step, def] = p;
     ok(min < max && step > 0, `${id}.${pid}: bad range`);
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
-    ok(sc.glsl.includes('u_' + pid) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
+    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
   ok(R.BANKS[id] && R.BANKS[id].length >= 6, `${id}: expected at least 6 presets`);
   for (const e of R.BANKS[id] || []) {
@@ -5781,7 +5781,7 @@ section('sound creature');
 {
   const sc = R.SCENES.songform, gc = sc.glsl.replace(/\/\/.*$/gm, '');
   ok(sc.song && sc.name === 'Sound creature' && R.homeSet('songform').id === 'shapes', 'it draws from the song and is listed with the 3D shapes');
-  for (const d of sc.params) ok(new RegExp('u_' + d[0] + '\\b').test(gc) || sc.points.cpu.includes(d[0]), `${d[0]} is used`);
+  for (const d of sc.params) ok(new RegExp('u_' + d[0] + '\\b').test(gc + R.SOLID_LIB) || sc.points.cpu.includes(d[0]), `${d[0]} is used`);
   ok(sc.params.find(d => d[0] === 'body')[1].split('·').length === 5 && sc.params.find(d => d[0] === 'call')[1].split('·').length === 6, 'five bodies and six songs');
   ok(new Set(R.BANKS.songform.map(b => b.p.body)).size === 5 && R.BANKS.songform.length === 6 && R.MOTION_BANKS.songform.length === 6, 'the six presets show every body');
   for (const b of R.BANKS.songform) for (const k of Object.keys(b.p)) ok(sc.params.some(d => d[0] === k), `${b.name} sets ${k}, which exists`);
@@ -5793,6 +5793,10 @@ section('sound creature');
   const g = R.meshIndices(5, 4), seen = new Set(g);
   ok(g.length === 4*3*6 && seen.size === 20 && Math.max(...g) === 19 && sc.mesh.rows*sc.mesh.cols < 65536, 'a strip\'s triangles use every corner once over');
   ok(sc.mesh.count({strands: 150}) === 158 && /gl_InstanceID/.test(R.MESH_VS_MAIN), 'the core\'s eight slices come before the strands');
+  { // the light's own view of the body: three directions at right angles, each one long, so shadows land where they should
+    const v = n => R.MESH_LIB.match(new RegExp(n + ' = vec3\\(([^)]*)\\)'))[1].split(',').map(Number), a = ['SUN', 'SUN_X', 'SUN_Y'].map(v), dot = (p, q) => p.reduce((t, x, i) => t + x*q[i], 0);
+    ok(a.every((p, i) => a.every((q, j) => Math.abs(dot(p, q) - (i === j ? 1 : 0)) < .002)), 'the light looks straight at the body');
+  }
   // the song itself
   const c = {console}; vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const SONG_W = 32'), script.indexOf('const SONG_TEX')) + ';globalThis.Q = {SONG_W, SONG_H, SONG_HZ, SONG_CALLS, songNew, songReset, songRow, madeSong, songStep, SONG};', c);
@@ -5823,7 +5827,7 @@ section('sound creature');
   // wiring
   ok(/if\(loc\.uSong\) bindSong\(loc, st\.p, ph\);/.test(fnSource('sceneUniforms')) && /recording \? recording\.song : audioActive\(\) \? SONG : null/.test(fnSource('bindSong')), 'an export hears the made-up song unless it bakes a file');
   ok(/gl\.blendFuncSeparate\(gl\.ONE, gl\.ONE, gl\.ZERO, gl\.ONE\); else gl\.blendFunc\(gl\.ONE, gl\.ONE\);/.test(fnSource('pointsPass')), 'dust adds light without covering the background, and other point forms are untouched');
-  ok(/SONG_TEX\.clear\(\); SOLID_FB\.length = 0;/.test(fnSource('forgetGLResources')), 'a restored context rebuilds the song and the depth buffers');
+  ok(/SONG_TEX\.clear\(\); SOLID_FB\.length = SUN_FB\.length = 0;/.test(fnSource('forgetGLResources')), 'a restored context rebuilds the song and the depth buffers');
   const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Audio life forms');
   ok(G && G.items.length === 5 && G.items.every(i => defs[i].layers.some(l => l.vis === 'songform') && defs[i].layers.every(l => l.label)), 'five scenes built round it, every layer named');
 }

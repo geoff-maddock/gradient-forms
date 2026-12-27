@@ -106,10 +106,10 @@ let ptsVAO = null;   // an empty vertex array: a point is its vertex's number
 function pointsPass(Pp, st, sc, setUniforms){
   const keep = gl.getParameter(gl.FRAMEBUFFER_BINDING), w = drawW(), h = drawH(), set = DETAIL ? DETAIL.points : PTS_FB;
   ensureFBSet(set, 1, w, h);
-  const solid = Pp.mesh ? solidBuffer(w, h, set[0].float) : null;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, solid || set[0].fb); gl.viewport(0, 0, w, h);
-  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | (solid ? gl.DEPTH_BUFFER_BIT : 0));
-  if(solid){ meshDraw(Pp.mesh, st, sc, setUniforms); gl.depthMask(false); }   // the points are hidden by the strips, not by each other
+  const solid = !!Pp.mesh;
+  gl.bindTexture(gl.TEXTURE_2D, set[0].tex); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, null);
+  if(solid) meshDraw(Pp.mesh, st, sc, setUniforms, set[0], w, h);   // the points are hidden by the strips, not by each other
+  else { gl.bindFramebuffer(gl.FRAMEBUFFER, set[0].fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
   gl.useProgram(Pp.pr);
   setUniforms(Pp.loc);
   const {n, per, gain} = pointsCount(sc, st.p, !!VIEW), L = Pp.loc;
@@ -120,10 +120,7 @@ function pointsPass(Pp, st, sc, setUniforms){
   gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); if(solid) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE);
   gl.drawArrays(gl.POINTS, 0, n*per);
   gl.disable(gl.BLEND); bindQuad();
-  if(solid){
-    gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, solid); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, set[0].fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-  }
+  if(solid) meshDone(set[0]);
   if(d){ gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
   gl.bindFramebuffer(gl.FRAMEBUFFER, keep);
   return set[0].tex;
