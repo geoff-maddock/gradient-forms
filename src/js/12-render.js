@@ -372,11 +372,10 @@ const prewarmQueue = [];
 let prewarmFor = null, prewarmAt = 0, prewarmSeeded = false;
 function prewarmStep(now){
   if(!pscExt || recording || !S) return;
-  if(!prewarmSeeded){ prewarmSeeded = true; for(const d of SCENE_DEFS) for(const l of d.layers) prewarmQueue.push(l.vis); }
+  if(!prewarmSeeded){ prewarmSeeded = true; for(const d of SCENE_DEFS.filter(sceneOffered)) for(const l of d.layers) prewarmQueue.push(l.vis); }
   if(S.scene !== prewarmFor){
     prewarmFor = S.scene;
-    const L = PICK_ORDER(), i = L.indexOf(S.scene), n = L.length;
-    if(i >= 0) prewarmQueue.unshift(L[(i + 1) % n], L[(i + n - 1) % n]);
+    prewarmQueue.unshift(stepForm(S.scene, 1), stepForm(S.scene, -1));
   }
   if(now - prewarmAt < 250 || Object.keys(progPending).length) return;
   while(prewarmQueue.length){
@@ -409,7 +408,6 @@ function trackFrame(rawDt, now, drew){
 }
 function statusText(){
   let t = (phase*masterLoop()).toFixed(2) + ' / ' + masterLoop().toFixed(2) + 's';
-  if(seqPlay) t = seqStatus() + ' · ' + t;
   if(tlPlay) t = tlStatus() + ' · ' + t;
   if(SETTINGS.showFps) t += !playing ? ' · paused' : fpsNow ? ` · ${Math.round(fpsNow)} fps` : ' · … fps';   // '…' while the first frames are measured
   if(autoRes()) t += ` · ${AUTO_STEPS[autoIdx]}×`;
@@ -424,7 +422,7 @@ function tick(now){
   tempoStep(now);   // the beat clock, and loops that follow it (14c2-tempo.js)
   if(stagePending>=0) stageReady=stageIsReady(STAGE.slots[stagePending]);
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
-  else if(playing && !recording){ const prev = phase; phase = (phase + dt*tempoRate(now)/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
+  else if(playing && !recording){ const prev = phase; phase = (phase + dt*tempoRate(now)/masterLoop()) % 1; if(phase < prev) stageOnLoop(); }   // loop wrapped: a waiting stage slot goes
   stageCueTick(now);
   perfStep(now/1000);   // a performance being recorded (12e3-performance.js)
   if(!recording && glReady()){

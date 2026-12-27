@@ -60,7 +60,7 @@ function projectData(flush=true){
   const flyer = clone(FLYER);
   for(const k of Object.keys(FLYER_PACK.images)) flyer.images[k] = flyerImageUrl(k) || '';
   return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), layerGroups, aspect:S.aspect, res:S.res,
-    sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, rack:rackData(), stage:STAGE.slots, flyer, output:EXP, gradients:USER_PALS};
+    sequence:[], timeline:TL, head:tlHead, grade:GRADE, rack:rackData(), stage:STAGE.slots, flyer, output:EXP, gradients:USER_PALS};
 }
 function parseProjectLook(input){
   const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
@@ -82,10 +82,11 @@ function parseProject(o){
   const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
   check(o?.app === 'gradient-forms' && o.kind === 'project' && o.v === 1);
   check([.5625,.8,1,1.7778].includes(o.aspect) && [0,.5,.75,1,1.5,2].includes(o.res));
-  check(Array.isArray(o.sequence) && Array.isArray(o.timeline?.clips) && Array.isArray(o.stage) && o.flyer);
+  check((o.sequence === undefined || Array.isArray(o.sequence)) && Array.isArray(o.timeline?.clips) && Array.isArray(o.stage) && o.flyer);
   const look = parseProjectLook;
   const current = look(o.look);
-  const steps = o.sequence.map(s=>({look:look(s.look), name:String(s.name || 'Step'), loops:stepLoops(s), trans:STAGE_TRANS.includes(s.trans)?s.trans:'cut'}));
+  const steps = (o.sequence || []).map(   // from before sequences joined the timeline
+    s=>({look:look(s.look), name:String(s.name || 'Step'), loops:stepLoops(s), trans:STAGE_TRANS.includes(s.trans)?s.trans:'cut'}));
   const slots = sanitizeSlots(o.stage), clips = sanitizeClips(o.timeline.clips);
   check(slots.length === o.stage.length && clips.length === o.timeline.clips.length);
   for(const item of [...o.stage,...o.timeline.clips]) check(item?.look?.layers?.every(l=>Object.hasOwn(SCENES,l?.st?.scene)));
@@ -105,13 +106,18 @@ function openProject(o){
   if(!expEl.hidden) return 'Close export to open a project.';
   let p;
   try{ p=parseProject(o); }catch(e){ return 'Cannot open project. Check its version, scenes and data.'; }
-  if(!confirm('Replace the current look, reusable layers, timeline, sequence, stage and flyer? Incoming project has '+p.clips.length+' clips, '+p.steps.length+' steps and '+p.slots.length+' slots.')) return 'Open cancelled.';
+  // a sequence opens as the timeline, or joins the saved timelines when the project has a timeline too
+  const moved=stepsToClips(p.steps), seqTitle=tlName(o.sequenceName);
+  if(!confirm('Replace the current look, reusable layers, timeline, stage and flyer? Incoming project has '+(p.clips.length || moved.clips.length)+' clips and '+p.slots.length+' slots.')) return 'Open cancelled.';
   if(overviewOn) setOverview(false);
   flushPendingSave(); setPlaying(false); cancelXfade(); cancelMorph();
   stageReplay=stageCapture=null;
-  tlStop(true); seqPlay=null; stageAt=stagePending=-1; tlSel=null; tlLane=null;
-  TL={v:2, clips:p.clips, lanes:p.lanes, ...p.marks}; tlHead=tlClamp(+o.head||0,0,tlLength());
-  SEQ.steps=p.steps; SEQ.name=seqName(o.sequenceName); STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
+  tlStop(true); stageAt=stagePending=-1; tlSel=null; tlLane=null;
+  const asTimeline=!p.clips.length;
+  TL={v:2, name:asTimeline ? seqTitle : tlName(o.timeline.name), clips:asTimeline ? moved.clips : p.clips, lanes:p.lanes, ...p.marks}; tlHead=tlClamp(+o.head||0,0,tlLength());
+  const kept=!asTimeline && p.steps.length ? tlLibMerge([{name:seqTitle || 'Sequence from a project', steps:p.steps}]) : null;
+  if(kept?.added) saveTlLib();
+  STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
   layerGroups=p.layerGroups;
   const pals=mergePals(p.gradients); saveUserPals();   // added to yours, never replacing them
   Object.assign(EXP,p.output);
@@ -121,8 +127,8 @@ function openProject(o){
   CUR_SCENE=-1; phase=0; hist=[]; histIdx=-1;
   setLayers(layersFromLook(p.current),p.current.active);
   studioEl('storageWarning').hidden=true;
-  saveStage(); saveTl(); saveSeq(); saveFlyer(); stageShow(); tlRender(); requestDraw();
-  return 'Project opened.'+palsNote(pals);
+  saveStage(); saveTl(); saveFlyer(); stageShow(); tlRender(); requestDraw();
+  return 'Project opened.'+(kept?.last ? ` Its sequence is in Timeline → Saved as "${kept.last.name}".` : kept?.full ? ' There was no room to keep its sequence: delete a saved timeline and open it again.' : '')+tlNote(moved.left,'step')+palsNote(pals);
 }
 studioEl('saveProject').onclick = async ()=>{
   const data = JSON.stringify(projectData(),(k,v)=>k==='still'?'':v);
@@ -162,7 +168,7 @@ loopField.min=loopMin;
 loopField.max=loopMax;
 let editingLoop=null, shownLoop=null;
 function loopLocked(){
-  return !!(recording || seqPlay || (tlPlay && !tlPlay.cur));
+  return !!(recording || (tlPlay && !tlPlay.cur));
 }
 function syncLoopControls(force=false){
   const seconds=masterLoop(), follows=tempoFollows(), locked=loopLocked() || follows;
@@ -173,7 +179,7 @@ function syncLoopControls(force=false){
   }
   if(loopField.disabled!==locked){
     loopField.disabled=studioEl('barsApply').disabled=locked;
-    loopField.title=follows ? 'The loop follows the tempo. Turn that off under Tempo to set it here' : locked ? 'Stop playback of the sequence or select a timeline clip to edit timing' : 'Main loop length in seconds';
+    loopField.title=follows ? 'The loop follows the tempo. Turn that off under Tempo to set it here' : locked ? 'Stop the timeline or select a clip to edit timing' : 'Main loop length in seconds';
   }
   const halfDisabled=locked || seconds/2<loopMin, doubleDisabled=locked || seconds*2>loopMax;
   if(halfLoop.disabled!==halfDisabled) halfLoop.disabled=halfDisabled;

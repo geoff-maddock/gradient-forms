@@ -133,7 +133,7 @@ function midiMessage(inp, e){
 
 /* loops following the tempo (off unless chosen): the main loop lasts `Bars` bars and its bars line up with the beat */
 const tempoBars = () => Math.max(1, Math.round(+document.getElementById('bars').value) || 1);
-const tempoFollows = () => !!SETTINGS.loopFollow && !recording && !seqPlay && !tlPlay;
+const tempoFollows = () => !!SETTINGS.loopFollow && !recording && !tlPlay;
 const tempoLoop = () => 240*tempoBars()/+TEMPO.shown;   // from the rounded tempo, so clock noise doesn't change it
 const loopFits = sec => sec >= LOOP_DEF[2] && sec <= LOOP_DEF[3];
 function tempoFollowed(save){

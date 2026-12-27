@@ -4,7 +4,18 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 180 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 180 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+
+## Sets of forms and effects
+
+The app opens with 20 forms and 7 effects listed, not all of them. Press **Sets** over the Browse list to choose what you pick from:
+
+- **Forms**: Essentials, 3D shapes, Tunnels & spaces, Liquid & glass, Maths & growth, Light & rhythm, Graphic design, Collage & illustration, Type, Robots & guardians, Painted rituals.
+- **Effects**: Essential effects, Mirror & bend, Print & paint, Glitch & time.
+
+Tick as many as you like, press **Only this** to work from one, or use **Essentials only** and **Everything on**. **Open one** picks a form straight from a set without switching it on.
+
+The choice applies to the Browse list, the arrow keys, Overview, Add a layer, the output effects menu, the starter scenes and Explore combinations. A starter scene is listed when the forms it uses are on. Nothing is removed: links, projects, saved scenes and favourites that use a hidden form open as before, and a search looks through every set. The choice is kept in this browser.
 
 ## Help and reusable layers
 
@@ -96,7 +107,7 @@ Placement moves the body, wings and held objects together. Unlock the figure par
 
 [![The Overview grid: every visualizer and layer effect](site/visualizers.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes. In about half of them a hidden form steers the pattern, named like “Lines & grids (Guardian)”. Set **Click a tile to vary its** to **Steering** to try other links, or to link the layers of a tile that has none.
+Switch **Sets → Everything on**, then open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes. In about half of them a hidden form steers the pattern, named like “Lines & grids (Guardian)”. Set **Click a tile to vary its** to **Steering** to try other links, or to link the layers of a tile that has none.
 
 ## Dark revelations
 
@@ -210,7 +221,7 @@ The rooms follow the techniques in [darren.computer](https://www.instagram.com/d
 
 ## Studio workflow
 
-The app opens with the essential controls. **All controls**, at the top right, adds the rest: the Sequence tab, layer tools such as steering, repeaters and shared motion, single motion transforms, finer colour settings and the loop's grain and seed. Whatever the selected layer already uses is shown either way, and following a guide turns the switch on when it needs to.
+The app opens with the essential controls. **All controls**, at the top right, adds the rest: layer tools such as steering, repeaters and shared motion, single motion transforms, finer colour settings and the loop's grain and seed. Whatever the selected layer already uses is shown either way, and following a guide turns the switch on when it needs to.
 
 1. **Browse**, on the left, lists **Forms** and **Scenes** (stacks of layers, yours included). Try a search like “quiet portrait”. Picking one opens it, and the **Look** tab changes its shape, colours and motion.
 2. **Layers** stacks forms and effects. Use **Loop** beside Play to change the duration in seconds. Each layer keeps its own cycle count. For musical timing, set **Tempo** in 4/4 bars and BPM. Four bars at 120 BPM sets an eight-second loop. **View → Margins and thirds** draws guides. Under **Colour**, with All controls on, open Stop positions and drag adjacent positions together for a hard edge. The first stop stays at zero.
@@ -222,8 +233,8 @@ The app opens with the essential controls. **All controls**, at the top right, a
 
    **Record what you play** (**Shift+`**, or its section in Look) turns a performance into part of the loop. It waits for your first key or move, follows the keys, Drag, X–Y, layers that follow the pointer and the panel's sliders for one whole loop, then blends the end into the start so it repeats without a jump. The sliders go back to where they were and the recording moves them from there, so you can still adjust them. Record again to add more, or clear one movement at a time. Recordings are part of the look: exports, links, projects, scenes, Undo and the timeline carry them. Output effects are not recorded.
 3. **View → Finish and proofs** offers black point, highlight compression and output dithering below the flyer. Each is off by default. Preview four formats renders stills at one phase and flags flyer boxes near the edges. It restarts feedback trails. Click a proof to change aspect. **Save sheet PNG** downloads the four displayed stills and their margin warnings together without restarting trails. Choose **Preview four formats** again after edits to refresh the sheet.
-4. **Sequence** (All controls) chains complete loops. **Timeline** places clips at specific times in four lanes that stack like layers: each lane is laid over the ones below with its blend mode, and clips on the same lane transition where they overlap. Pick a lane by its name to add to it, use its **+** button, or drag a visualizer onto it. See [docs/timeline.md](docs/timeline.md), also under **?** in the timeline. Select a clip and open **Edit timing & keys…** to edit start, duration, source offset, fade in, fade out and active-layer opacity, scale or palette phase. Each key controls interpolation toward the next. Splits and trims retain source timing. Scrub to see the full composite.
-5. **Export** offers Current look, Sequence and Timeline when available. Play or seek the timeline first to select it automatically. Exporting a timeline covers its entire duration, including black gaps. To export part of one, set **In** and **Out** in the timeline or select a clip, then pick the **Part**. A sequence has a first and last step. Sequence and Timeline ignore loop repeats. MP4 and WebM use WebCodecs where available. The WebM recorder fallback runs in real time. GIF and zipped PNG frames omit grain.
+4. **Timeline** places clips at specific times in four lanes that stack like layers: each lane is laid over the ones below with its blend mode, and clips on the same lane transition where they overlap. Pick a lane by its name to add to it, use its **+** button, or drag a visualizer onto it. See [docs/timeline.md](docs/timeline.md), also under **?** in the timeline. Select a clip and open **Edit timing & keys…** to edit start, duration, source offset, fade in, fade out and active-layer opacity, scale or palette phase. Each key controls interpolation toward the next. Splits and trims retain source timing. Scrub to see the full composite.
+5. **Export** offers Current look and Timeline when available. Play or seek the timeline first to select it automatically. Exporting a timeline covers its entire duration, including black gaps. To export part of one, set **In** and **Out** in the timeline or select a clip, then pick the **Part**. A timeline ignores loop repeats. MP4 and WebM use WebCodecs where available. The WebM recorder fallback runs in real time. GIF and zipped PNG frames omit grain.
 6. **Live** is for performing. Prepare named Stage slots, choose a switch time and watch the private preview. Lock slots disables slot editing while leaving triggers available. Enable MIDI pickup to wait for mapped knobs to cross the current value. In Stage or clean output use B to fade the monitor and projector to black or restore them. Blackout does not affect exported files.
 
 ### Effects over everything
@@ -246,7 +257,7 @@ For **Next beat** or **Next bar**, set the tempo and press **Downbeat now** (⇧
 
 To follow DJ software or a drum machine, press **Connect MIDI** in the Live section and choose the device under **Clock from**. Its Start message sets beat one. If you connect part-way through a song, press **Downbeat now** once. If the clock stops or the device is unplugged, the last tempo carries on. The Tempo status says where the tempo comes from and whether the clock is still arriving.
 
-Only cues follow the tempo at first. Tick **Loop follows tempo** under **Tempo** to keep the main loop at the number of bars set there. The loop then speeds up or slows down by at most a tenth until its bars meet the beat, so the picture never jumps. It has no effect while a sequence or timeline plays. Strobe's flash cap still applies.
+Only cues follow the tempo at first. Tick **Loop follows tempo** under **Tempo** to keep the main loop at the number of bars set there. The loop then speeds up or slows down by at most a tenth until its bars meet the beat, so the picture never jumps. It has no effect while a timeline plays. Strobe's flash cap still applies.
 
 Under **Record scene changes**, press **Record** before the first switch. Stop recording to replay the starting look and timed changes, or use **Save take** to keep a separate JSON file with scene snapshots, phases and transitions. **Load take** restores a take without replacing your slots. Firing a slot interrupts replay. Microphone audio and live control movements are excluded.
 
@@ -258,7 +269,7 @@ The visualizer and scene lists then mark what is **medium** (2 to 6 ms a frame) 
 
 ## Keeping work
 
-**File → Save project** downloads a versioned JSON file with the current look, resolved layer states, sequence, timeline, stage, flyer, inline pictures, finish and export settings. Open project validates and asks before replacing the current edit. Keep separate copies for different shows. Copy look link covers one look, and **File → Save my library** your presets, motion sets, scenes, sequences and gradients. Library and project files both carry your saved gradients. Opening one adds the gradients you don't have and never replaces yours; you can keep 24. Only the colours are saved, evenly spaced, and not uneven stop positions. **File → Autosave a backup** keeps one optional local recovery copy. Large embedded images can exceed browser storage. If a warning appears, download a project before leaving.
+**File → Save project** downloads a versioned JSON file with the current look, resolved layer states, timeline, stage, flyer, inline pictures, finish and export settings. Open project validates and asks before replacing the current edit. Keep separate copies for different shows. Copy look link covers one look, and **File → Save my library** your presets, motion sets, scenes, saved timelines and gradients. Library and project files both carry your saved gradients. Opening one adds the gradients you don't have and never replaces yours; you can keep 24. Only the colours are saved, evenly spaced, and not uneven stop positions. **File → Autosave a backup** keeps one optional local recovery copy. Large embedded images can exceed browser storage. If a warning appears, download a project before leaving.
 
 Audio files, MIDI mappings, hardware permissions and font files stay outside the project. Add the audio file again on another machine.
 
@@ -267,7 +278,7 @@ With an audio file loaded in **Motion**, Export offers two things:
 - **Bake file motion** moves the export to the file. It covers the audio waves, layers that react to sound, scenes that count beats, Strobe (its flash cap still applies) and the Spectrum visualizer. It is worked out in 10 ms steps from the start of the file, so the result doesn't depend on the frame rate or on where the export starts. Levels can differ a little from what you see live.
 - **Include sound** puts the file in an MP4 or WebM, at its normal speed whatever the playback speed. MP4 uses AAC where the browser can encode it and Opus otherwise. WebM uses Opus. The sound ends with a quarter-second fade.
 
-**Start at** sets where in the file both begin: type minutes and seconds, or choose **Now playing**. Part of a timeline or sequence starts as far into the file as it is into the whole piece. If the export outlasts the file, it can repeat or fall silent. GIFs, PNG frames and real-time recordings have no sound, and the microphone is never exported.
+**Start at** sets where in the file both begin: type minutes and seconds, or choose **Now playing**. Part of a timeline starts as far into the file as it is into the whole piece. If the export outlasts the file, it can repeat or fall silent. GIFs, PNG frames and real-time recordings have no sound, and the microphone is never exported.
 
 Reduce flashes mutes the Strobe scene and brightness modulation in preview only. Other visuals may flash. The preview starts paused when the system requests reduced motion.
 
@@ -321,4 +332,5 @@ The optional integration test `node tests/studio.cjs` runs after the build with 
 ## Adding things
 
 - **A visualizer**: add its entry to `SCENES` (`02-scenes.js` for forms, `05-text-scenes.js` for text). Each parameter `[id, label, min, max, step, default, type]` becomes the uniform `u_<id>`. Then give it a preset bank in `06-banks.js` and motion sets in `MOTION_DEFS` (`08-motion.js`). `npm test` reports anything missing.
+- **Its set**: put the id of a new visualizer or effect in one themed set in `06c-sets.js`, or `npm test` fails.
 - **A starter layer scene**: `SCENE_DEFS` in `09-layers.js`.

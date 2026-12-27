@@ -27,7 +27,7 @@ const perfSnap = l => ({l, st: l.st, p: {...l.st.p}, g: {...l.st.g}, own: {...pl
 const perfReady = () => keyPlayOn || SETTINGS.mouseMode !== 'off' || LAYERS.some(hasPointerRoutes);
 function perfArm(){
   if(perfRun || recording) return;
-  if(!LAYERS.length || overviewOn || tlPlay || seqPlay || stageReplay){ perfSay(overviewOn ? 'Close Overview first.' : 'Stop the timeline or sequence first: a performance belongs to one look.'); return; }
+  if(!LAYERS.length || overviewOn || tlPlay || stageReplay){ perfSay(overviewOn ? 'Close Overview first.' : 'Stop the timeline first: a performance belongs to one look.'); return; }
   flushPendingSave(); cancelMorph();
   if(!perfReady()) setKeyPlay(true);   // nothing set up to play yet: the keys work on every form
   perfMoved0 = false;
@@ -75,7 +75,7 @@ function perfPlayed(w, ph, now){
 function perfStep(now){
   const run = perfRun; if(!run) return;
   if(run.was.length !== LAYERS.length || run.was.some((w, i) => LAYERS[i] !== w.l || w.l.st !== w.st)){ perfStop('Stopped, because the look changed.'); return; }
-  if(tlPlay || seqPlay || overviewOn){ perfStop('Stopped.'); return; }
+  if(tlPlay || overviewOn){ perfStop('Stopped.'); return; }
   const played = run.was.map(w => perfPlayed(w, phase, now));
   if(!run.on){
     run.last = phase;

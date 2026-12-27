@@ -2,7 +2,7 @@
 let overviewOn = false;
 const ov = document.getElementById('ov'), octx = ov.getContext('2d');
 let ovTiles = [];
-// Modes: every visualizer (its first preset), every preset of the current visualizer,
+// Modes: every visualizer in the sets that are on (its first preset), every preset of the current visualizer,
 // built-in and your own, with the current motion and words, or every scene (its whole layer stack,
 // 18e-scene-overview.js). Clicking a tile opens it.
 let ovMode = ['presets', 'explore', 'scenes'].includes(SETTINGS.ovMode) ? SETTINGS.ovMode : 'all';   // or Explore combinations (18a-explore.js)
@@ -22,7 +22,7 @@ function overviewEntries(){
       return {scene: sc, st, label: e.name, current: i === (S.bank|0), pick: ()=>loadBank(i, {instant:true}), base: {scene: sc, bank: i}, key: mo ? null : presetThumbKey(sc, i, e)};
     });
   }
-  return PICK_ORDER().map(sc=>({scene: sc, st: ovStates[sc] || (ovStates[sc] = stateFromEntry(BANKS[sc][0], 0)), label: SCENES[sc].name, current: !!S && S.scene === sc, pick: ()=>selectVisualizer(sc), base: {scene: sc, bank: 0}}));
+  return offeredForms().map(sc=>({scene: sc, st: ovStates[sc] || (ovStates[sc] = stateFromEntry(BANKS[sc][0], 0)), label: SCENES[sc].name, current: !!S && S.scene === sc, pick: ()=>selectVisualizer(sc), base: {scene: sc, bank: 0}}));
 }
 // Tiles render at one pixel per CSS pixel into the bottom-left corner of the main canvas, which
 // is never resized here (resizing reallocated and cleared it twice a frame), then get copied out.

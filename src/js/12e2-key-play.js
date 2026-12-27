@@ -109,7 +109,7 @@ function keySync(){
     if(saved && saved.some(Boolean)) keyMap = saved;
     else {
       keyMap = keyCleanMap(keyQuickMap(), LAYERS);
-      if(!liveOn && !stageMode && !tlPlay && !seqPlay) setTimeout(()=>{ if(keyPlayOn && keySig === sig && keySignature(LAYERS) === sig) keySetup(false); }, 0);
+      if(!liveOn && !stageMode && !tlPlay) setTimeout(()=>{ if(keyPlayOn && keySig === sig && keySignature(LAYERS) === sig) keySetup(false); }, 0);
     }
   }
   keyShowCaps();

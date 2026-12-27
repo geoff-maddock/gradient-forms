@@ -153,7 +153,7 @@ function mousePinchApply(st, r){
 }
 /* one press-drag-release: the sliders follow every move (refresh), and the look is saved once at the end,
    so a drag is one undo step. A locked layer gives no gesture. current() gives the look being shown: once another
-   replaces it (undo, a preset key, a sequence step), the drag stops instead of editing a look no longer on screen. */
+   replaces it (undo, a preset key, a timeline clip), the drag stops instead of editing a look no longer on screen. */
 function mouseGesture(st, locked, save, refresh, current, snapshot = ()=>JSON.stringify([st.p, st.g])){
   if(locked) return null;
   const was = snapshot(), live = ()=> !current || current() === st;

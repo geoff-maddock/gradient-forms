@@ -109,32 +109,15 @@
   #scInto{max-width:120px}
   #tSrc{margin:4px 0 8px}
   .tthumb{display:block;max-width:100%;max-height:72px;margin:4px 0;background:repeating-conic-gradient(#2a2d35 0 25%,#3a3e48 0 50%) 0 0/12px 12px;border-radius:4px}
-  .seqList{display:flex;flex-direction:column;gap:4px;margin:6px 0}
-  .seqStep{display:grid;grid-template-columns:minmax(0,1fr) 46px 74px auto auto auto;gap:4px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:#15171c}
-  .seqStep.on{border-color:#6a7fc0;background:#1d2233}
-  .seqStep .seqName{background:none;border:0;padding:2px 0;text-align:left;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .seqStep button{padding:0 6px;line-height:18px;font-size:12px}
-  .seqStep select{padding:2px 3px;font-size:11px;min-width:0}
-  .seqMeta{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:11px}
-  .seqMeta span{min-width:0}
-  .seqMeta button{flex:none}
-  .seqSec{display:flex;align-items:center;gap:3px;flex:none;color:var(--muted);font-size:11px}
-  .seqSec input,.seqAll input{width:52px;min-width:0;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:2px 3px;font:11px ui-monospace,monospace}
-  .seqMeta span{flex:1}
-  .seqAll{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0 2px;font-size:11px;color:var(--muted)}
-  .seqAll label{display:flex;align-items:center;gap:3px}
-  .seqAll input{width:46px}
-  .seqAll button{padding:2px 10px;font-size:11px}
-  .seqSaved{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
-  .seqH{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:6px}
-  .seqSaveRow{display:flex;gap:6px;align-items:center}
-  .seqSaveRow input{flex:1;min-width:0;font-size:12px;padding:3px 6px;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:5px}
-  .seqLib{display:flex;flex-direction:column;gap:3px;margin:6px 0}
-  .seqLibRow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name del" "meta del";column-gap:6px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:#15171c}
-  .seqLibRow.on{border-color:#6a7fc0;background:#1d2233}
-  .seqLibRow [data-a="load"]{grid-area:name;background:none;border:0;padding:2px 0;text-align:left;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .seqLibRow span{grid-area:meta;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .seqLibRow [data-a="del"]{grid-area:del;padding:0 6px;line-height:18px;font-size:12px}
+  .tlSaveRow{display:flex;gap:6px;align-items:center}
+  .tlSaveRow input{flex:1;min-width:0}
+  .tlLib{display:flex;flex-direction:column;gap:3px;margin:8px 0;max-height:min(240px,40vh);overflow:auto}
+  .tlLibRow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name del" "meta del";column-gap:6px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:#15171c}
+  .tlLibRow.on{border-color:#6a7fc0;background:#1d2233}
+  .tlLibRow [data-a="open"]{grid-area:name;background:none;border:0;padding:2px 0;text-align:left;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tlLibRow span{grid-area:meta;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tlLibRow [data-a="del"]{grid-area:del;padding:0 6px;line-height:18px;font-size:12px}
+  .tlPick [data-a="new"]{margin:8px 0 0}
   /* Stage (#198): slots with a still to click, its key in the corner */
   .stgTop{margin-bottom:4px}
   #stgMode.on{background:var(--accent);color:#000}
@@ -177,8 +160,6 @@
   .stgAct{display:flex;gap:3px}
   .stgAct button{padding:0 6px;line-height:18px;font-size:12px}
   .stgAct button[data-a="upd"]{margin-right:auto}
-  .seqLoops{display:flex;align-items:center;gap:2px;color:var(--muted);font:11px ui-monospace,monospace}
-  .seqLoops input{width:100%;min-width:0;background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:2px;font:11px ui-monospace,monospace}
   .audioRow{margin:2px 0 6px}
   .audioRow .btns{margin:4px 0}
   .audioRow button.on{background:#2c3550;border-color:#4a5a88}
@@ -771,3 +752,34 @@ body.live #walkthrough,#walkthrough[hidden]{display:none}
 #drawPad[hidden]{display:none}
 #drawPad polyline{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1px #000)}
 #drawNote{position:absolute;margin:8px;padding:3px 8px;border-radius:10px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;pointer-events:none;white-space:nowrap;z-index:5}
+/* Sets of forms and effects (13d-sets-panel.js) */
+#setsBtn{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:calc(100% - 28px);margin:8px 14px 0;text-align:left}
+#setsBtn span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#setsBtn small{color:var(--muted);font-size:11px}
+#presets li.none{display:block;line-height:1.5}
+#presets li.none .linkish,.scMore .linkish{color:var(--accent);text-decoration:underline}
+#setsDlg{width:min(960px,calc(100vw - 32px));max-height:88dvh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:0 18px 18px}
+#setsDlg::backdrop{background:rgba(8,9,12,.72)}
+#setsDlg header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;background:var(--panel);padding:14px 0 8px}
+#setsDlg h2{font-size:16px;margin:0}
+#setsDlg h3{font-size:13px;margin:18px 0 8px}
+#setsDlg .hint{font-size:12px;line-height:1.5;margin:0 0 10px}
+#setsDlg #setsNote{align-self:center;margin:0 0 0 6px}
+#setsDlg .setGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr));gap:10px;align-items:start}
+#setsDlg .setCard{display:grid;grid-template-columns:1fr auto;gap:6px 8px;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+#setsDlg .setCard.on{border-color:var(--accent);background:#1b1e27}
+#setsDlg .setCard>label{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:13px}
+#setsDlg .setCard label>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px}
+#setsDlg .setCard small{color:var(--muted);font-size:11px;white-space:nowrap}
+#setsDlg .setCard .only{font-size:11px;padding:3px 8px}
+#setsDlg .setCard p{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px;line-height:1.4}
+#setsDlg .stills{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#setsDlg .thumb{aspect-ratio:16/9;border-radius:3px;background:#0b0c0f center/cover no-repeat;box-shadow:inset 0 0 0 1px var(--line)}
+#setsDlg details{grid-column:1/-1}
+#setsDlg summary{cursor:pointer;font-size:12px;color:var(--muted)}
+#setsDlg summary:hover{color:var(--text)}
+#setsDlg details .btns{margin-top:8px}
+#setsDlg details .btns button{font-size:12px;padding:4px 8px}
+/* a still not drawn yet shows the form's name */
+#setsDlg .thumb{display:flex;align-items:center;justify-content:center;padding:2px;overflow:hidden;font-size:9.5px;line-height:1.15;text-align:center;color:var(--muted)}
+#setsDlg .thumb[style]{font-size:0}

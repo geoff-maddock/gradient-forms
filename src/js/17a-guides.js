@@ -8,13 +8,18 @@ const HOW_TO=[
     'For music, open Tempo beside playback. Enter BPM and Bars, then choose Set loop. Four bars at 120 BPM give eight seconds. Tick Loop follows tempo to keep the loop at that many bars when the tempo changes.',
     'For a faster foreground, select an upper layer in Layers. Set Loops per main loop to 2. The background still plays once.'
   ],'#loopSeconds',['#loopSeconds','#bpm','Layers']],
+  ['Choose which forms and effects are listed','sets hide show enable disable missing find more visualizers essentials everything simple',[
+    'Press Sets over the Browse list. Tick the kinds you want to pick from. The app starts with Essentials, a few of each kind.',
+    'Choose Only this to work from one set, or Everything on to list them all. Open one picks a form from a set without switching it on.',
+    'Can’t find something? Search Browse. A search looks through every set, on or off. Saved work always opens, whatever is on.'
+  ],'#setsBtn',['#setsBtn','#setsBtn','#visSearch']],
   ['Build a layered scene','compose background blend opacity abstract overlay',[
     'Start with a scene such as Phase loom. Open Layers to see the stack. Layer 1 is the background. The top row draws last.',
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',
     'Select the new row. Try Screen for bright lines over a dark base, then lower Opacity. Toggle its checkbox to compare. Drag the thumbnail to reorder.'
   ],'Layers',['Layers','#lyAdd','#lyBlend'],'Phase loom'],
   ['Build a robot','robot mech mecha machine kit parts legs body head arms pose swap randomise lock colours',[
-    'Choose Mech kit in Browse and load the preset closest to what you want. In Form & motion → Layout, set Legs, Body, Head, Right arm, Left arm and Back one at a time. Kit number changes the panels, hatches and proportions of the same parts.',
+    'Search Browse for Mech kit, or switch on Robots & guardians under Sets, and load the preset closest to what you want. In Form & motion → Layout, set Legs, Body, Head, Right arm, Left arm and Back one at a time. Kit number changes the panels, hatches and proportions of the same parts.',
     'Set the pose with Turn, Crouch, Stance width, Lean and Raise the arms. Steps / loop at 0 makes it stand still. Then change Hull width, Leg length and Limb bulk to give it a silhouette.',
     'When you like the colours, open the arrow beside Randomise and keep Colour. Randomise then changes only the form. Press Ctrl+Z to go back, and Save new to keep one.'
   ],'Form & motion',['Form & motion','Form & motion','#rnd'],'Kit box art'],
@@ -139,11 +144,11 @@ const HOW_TO=[
     'Choose add a bass pulse to drive zoom and brightness, or pick an Audio wave on a transform. Adjust the amount while listening.',
     'Stop releases the input. Save project keeps the motion settings but does not embed the audio file.'
   ],'Motion',['Motion','Motion','#auStop']],
-  ['Sequence looks or edit a timeline','clips tracks transitions lanes arrange',[
-    'For a playlist, turn on All controls, open the Sequence tab and choose + Add current look. Load another look and repeat. Each step lasts its Loop seconds multiplied by its loop count.',
-    'For overlapping visuals, open Timeline in the top bar. Select a lane, position the playhead and choose + Add current look. Higher lanes draw over lower ones.',
-    'Use the ? button in Timeline for detailed editing instructions.'
-  ],'Sequence',['Sequence','#tlBtn','#tlHelpB']],
+  ['Play looks one after another','timeline sequence playlist saved clips tracks transitions lanes arrange',[
+    'Open Timeline in the top bar and choose + Add current look. Load another look and add it too: each goes after the last, two loops long. Drag a clip\'s end to change how long it plays.',
+    'Drag a clip over the one before it to make a transition, as long as the overlap. Pick a higher lane to lay looks over one another. Press ▶ to play.',
+    'Saved… keeps the timeline under a name. The ? button explains editing in detail.'
+  ],'#tlBtn',['#tlBtn','#tlBtn','#tlSavedB']],
   ['Queue a scene on the beat','stage cue live midi clock sync tap tempo bpm downbeat projector bar transition preview',[
     'In Live → Stage, add at least two looks. Choose Manual under Switch. Click a slot or fire a mapped MIDI pad to see the private preview. Take now switches immediately. Cancel leaves the output alone.',
     'Choose Next beat or Next bar. Type the BPM or press Tap (P) along with the music, three times or more. Press Downbeat now (Shift P) on the first beat of a four-beat bar. The countdown uses this clock. A scene still loading waits for another boundary.',
@@ -285,11 +290,11 @@ walkEl('Show').onclick=()=>{
   if(guideDestination(target)) return;
   // A control can be absent until the user selects a compatible layer.
   const [fallback,note]=({
-    '#tlHelpB':['#tlBtn','Open Timeline first'],
+    '#tlSavedB':['#tlBtn','Open Timeline first'],
     '#auStop':['Motion','Start audio first'],
     '#revealPad':['Character builder','Open the pad first'],
     '#playReveal':['Character builder','Record a drag first'],
-    '#loopSeconds':['Sequence','Stop the sequence first'],
+    '#loopSeconds':['#tlBtn','Stop the timeline first'],
     'Text':['Layers','Select a text layer'],
     '#previewField':['Layers','Select a layer with a displacement map'],
     '#steerSource':['Layers','Select the layer to steer'],
