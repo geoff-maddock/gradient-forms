@@ -134,8 +134,8 @@ const CHECKS = {
   async keyPlay({page}){
     await small(page);
     // quick keys come at once, then the tested ones are stored
-    const settle = () => page.waitForFunction(() => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000}).catch(async () => {
-      throw new Error('the tested keys were not stored in a minute: ' + JSON.stringify(await page.evaluate(() => ({on: keyPlayOn, sig: keySig, now: keySignature(LAYERS), busy: autoBusy, note: autoNote, gl: glReady(), compiling: Object.keys(progPending), failed: Object.keys(progFailed), focus: document.activeElement.id || document.activeElement.tagName}))));
+    const settle = () => page.waitForFunction(() => !autoBusy && SETTINGS.keyMaps[keySig]?.some(Boolean), null, {timeout: 60000, polling: 100}).catch(async () => {   // on a timer, as in open(): by default it looks only when a frame comes
+      throw new Error('the tested keys were not stored in a minute: ' + JSON.stringify(await page.evaluate(() => ({on: keyPlayOn, sig: keySig, now: keySignature(LAYERS), stored: SETTINGS.keyMaps[keySig] || null, quick: keyMap.filter(Boolean).length, elsewhere: [liveOn, stageMode, !!tlPlay], busy: autoBusy, note: autoNote, gl: glReady(), compiling: Object.keys(progPending), failed: Object.keys(progFailed), focus: document.activeElement.id || document.activeElement.tagName}))));
     });
     const looks = () => page.evaluate(() => JSON.stringify(LAYERS.map(l => [layerProps(l), l.st])));
     // the picture for the keys as they are now, once the pushes have had time to act
