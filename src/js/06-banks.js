@@ -781,6 +781,13 @@ const VARIANTS = {
     // circuit chips (#147) took the old Circuit crosses and Radiant eyes slots (no starter used them)
     {n:'Chip wall', p:{panelShape:4, panels:12, panelSize:.3, pixel:.006, panelSteps:8, symbols:.35, symSet:2, symDensity:30, eyes:0}},
     {n:'Chip spine', p:{panelShape:4, placement:1, panels:9, panelSize:.36, pixel:.0055, panelSteps:12, symbols:0, eyes:0, boil:.15}, bg:'clear'},
+    // drawn symbols (01a-symbols.js)
+    {n:'Lucky tiles', p:{layout:1}, pal:['#ff4f3a','#1f6f78','#f7c548','#f3e6cf','#2b2f77','#ff9ac1']},
+    {n:'Sticker sheet', p:{layout:2, swaps:6}, pal:['#ff2d6f','#ffd400','#18b6c9','#f7efe0','#5b2a86','#ff7a1a']},
+    {n:'Night cards', p:{layout:1, family:2, tiles:3, split:.25, tone:.35, swaps:3, tilt:.12}, pal:['#14183f','#f2c96b','#2b3f8c','#f6ead0','#6a4fb3','#e58f65']},
+    {n:'Garden stamps', p:{layout:2, family:3, tiles:3, split:.2, cut:1, wobble:.25, tilt:.5, edge:1, swaps:3}, pal:['#e8593b','#2f7d4f','#f6d8a8','#f4a7b9','#24524a','#f2b632'], bg:'warm'},
+    {n:'Beat stamps', p:{layout:1, family:4, tiles:2, split:.35, swaps:8, swapShare:1, sync:1, land:.8, line:1.4, tone:0}, pal:['#ffe600','#ff2e93','#00c2d1','#ffffff','#7a3cff']},
+    {n:'Loose stickers', p:{layout:2, tiles:3, split:.4, gaps:.45, cut:4, tilt:1, boil:.6, boilSteps:24, shadow:.4}, pal:['#ff5d5d','#34c3a0','#ffd23f','#f7f3e8','#3d5afe','#ff9f5a'], bg:'clear'},
   ],
   beadCoils:[
     {n:'Eyelet loops', p:{path:1, style:1, coils:2, beads:96, beadSize:.034, tight:1.1, loopSize:.3, hole:.55, tube:.3, bands:2, crawl:3}, bg:'clear'},

@@ -881,6 +881,32 @@ const CHECKS = {
     const seen = px => px.some((v, i) => i % 4 === 3 && v < 250), d = RT.diff(one, two), clear = seen(one);
     return {fail: [...(d > 1.5 ? [`one pass and two differ by ${d.toFixed(2)}`] : []), ...(clear || !seen(two) ? [] : ['nothing is see-through'])], note: 'differs by ' + d.toFixed(2) + (clear ? '' : ' (covers the frame)'), shot};
   },
+  // Collage glyphs' drawn layouts, 1 mosaic and 2 stickers: every symbol draws, loops close, and a clear ground shows between stickers
+  async symbols(name){
+    const fail = [], flat = {layout: 1, split: 0, tilt: 0, tone: 0, swaps: 0, gaps: 0, blink: 0, look: 0, boil: 0, flow: 0};
+    RT.vis('glyphs', BANKS.glyphs.findIndex(b => b.name === 'Lucky tiles')); RT.size(192, 1); await RT.compile(['glyphs']);
+    if(name === 'draws'){   // one tile for each family's pick of symbols: a tile with nothing on it is one colour and its border
+      for(let f = 1; f < SYMBOL_FAMILIES.length; f++){
+        Object.assign(S.p, flat, {tiles: 6, family: f});
+        for(const seed of [1, 2]){
+          S.g.seed = seed; const px = RT.frame(.3);
+          for(let y = 0; y < 6; y++) for(let x = 0; x < 6; x++){
+            const seen = new Set(); for(let j = 5; j < 27; j++) for(let i = 5; i < 27; i++){ const o = ((y*32 + j)*192 + x*32 + i)*4; seen.add((px[o] >> 5)*64 + (px[o + 1] >> 5)*8 + (px[o + 2] >> 5)); }
+            if(seen.size < 3) fail.push(`${SYMBOL_FAMILIES[f][0]}: tile ${x},${y} is empty with seed ${seed}`);
+          }
+        }
+      }
+    } else for(const layout of [1, 2]){
+      Object.assign(S.p, {layout, swaps: 5, swapShare: 1, sync: 0, land: 1, gaps: name === 'clear' ? .3 : 0, boil: .5});
+      if(name === 'loops'){ S.p.boil = 0; const still = RT.apart(RT.frame(0), RT.frame(1 - 1e-6)); if(still > 40) fail.push(`layout ${layout}: the last frame is up to ${still} from the first`); if(RT.diff(RT.frame(.1), RT.frame(.6)) < 2) fail.push(`layout ${layout}: nothing swaps`); }
+      else {
+        S.bg.mode = 2; const one = RT.frame(.3); let two; singlePassCache.glyphs = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.glyphs; }
+        const d = RT.diff(one, two); if(d > 1.5) fail.push(`layout ${layout}: one pass and two differ by ${d.toFixed(2)}`);
+        if(!one.some((v, i) => i % 4 === 3 && v < 5)) fail.push(`layout ${layout}: nothing is see-through`);
+      }
+    }
+    return {fail, shot: RT.shot()};
+  },
   // open a scene the moment the page has loaded, with the app's own frame loop running
   async firstLoad(name){
     RT.scene(name);
@@ -979,6 +1005,7 @@ async function plan(page){
   add('explore', ['linked', 'basis']);
   add('fold', ['0 inside out', '1 petals', '2 spiral', '3 disc', '4 ball', '5 arches']);
   add('truchet', ['edges', 'loops', 'clear']);
+  add('symbols', ['draws', 'loops', 'clear']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
   add('detailBuffers', ['layers']);

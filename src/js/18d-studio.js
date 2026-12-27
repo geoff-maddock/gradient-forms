@@ -20,7 +20,7 @@ const DISCOVERY = {
   marbling:'quiet portrait ink organic', gradField:'quiet portrait soft ambient',
   reactDiff:'organic science cells', slimeMould:'organic science trails',
   liquidChrome:'metal chrome portrait', sigil:'graphic logo emblem',
-  cutup:'paper collage print', textHalftone:'paper print type',
+  cutup:'paper collage print', glyphs:'symbols icons eye hand moon sun star flame moth mushroom flower lips record dice crown tarot loteria mosaic tiles stickers cut paper pop art mystic garden', textHalftone:'paper print type',
   lissajous:'line quiet scope', ferrofluid:'metal organic', gridWreck:'glitch torn paint collage wire mesh datamosh wreckage', splinters:'glitch shards explosion crystal glass shatter wreckage', taffy:'glitch liquify smear stretch liquid pixel wreckage', guardian:'face mask demon monster creature robot eye idol totem beak tusk horn lacquer toy', mechkit:'robot mech machine war kit panels', mecha:'robot mech anime samurai japanese ronin', seashell:'organic nature spiral shell', spectrum:'audio music',
   textRing:'type circular', textNeon:'type glow', strobe:'high energy flash'
 };
