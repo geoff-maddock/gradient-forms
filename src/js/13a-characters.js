@@ -189,6 +189,7 @@ function buildFigurePlacement(){
   const bodies=parts.filter(l=>l.st.scene==='boneOracle');
   const body=bodies[0], locked=parts.some(l=>l.lock);
   box.className='btns';
+  adv(box,parts.length>0);
   box.replaceChildren();
   function action(label,fn,disabled=false){
     const b=document.createElement('button');
@@ -234,6 +235,7 @@ function buildCharacterSection(){
   const hasBody=LAYERS.some(l=>l.st.scene==='boneOracle');
   const sec=section('Character builder',hasBody);
   sec.id='characterBuilder';
+  adv(sec.parentNode,LAYERS.some(isFigureLayer));
   renderCharacterControls(sec);
 }
 function refreshCharacterControls(){

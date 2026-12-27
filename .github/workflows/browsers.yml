@@ -1,0 +1,69 @@
+# Runs the drawing and input tests (tests/render/) in the browsers render.yml doesn't cover: Firefox, WebKit (the
+# engine Safari is built on) and Chrome on a Mac, and Chrome on Windows, where shaders compile through Direct3D.
+name: Browser tests
+
+on:
+  pull_request:
+  schedule:
+    - cron: '47 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Firefox's drawing tests run only when started by hand: on GitHub's Mac it draws in software, and the heaviest
+  # visualizers run out of time (docs/browser-checks.md)
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      machines: ${{ steps.pick.outputs.machines }}
+    steps:
+      - id: pick
+        env:
+          EVERYTHING: ${{ github.event_name == 'workflow_dispatch' }}
+          MACHINES: |
+            [{"name": "Safari engine on Mac", "os": "macos-latest", "browser": "webkit"},
+             {"name": "Chrome on Mac", "os": "macos-latest", "browser": "chrome"},
+             {"name": "Chrome on Windows", "os": "windows-latest", "browser": "chrome", "flags": "--angle=d3d11-warp --jobs=2"},
+             {"name": "Firefox on Mac (input)", "os": "macos-latest", "browser": "firefox", "part": "input", "flags": "--jobs=1"},
+             {"name": "Firefox on Mac (1/3)", "os": "macos-latest", "browser": "firefox", "part": "drawing", "flags": "--jobs=1 --shard=1/3"},
+             {"name": "Firefox on Mac (2/3)", "os": "macos-latest", "browser": "firefox", "part": "drawing", "flags": "--jobs=1 --shard=2/3"},
+             {"name": "Firefox on Mac (3/3)", "os": "macos-latest", "browser": "firefox", "part": "drawing", "flags": "--jobs=1 --shard=3/3"}]
+        run: echo "machines=$(jq -c --argjson everything "$EVERYTHING" 'map(select($everything or .part != "drawing"))' <<< "$MACHINES")" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: pick
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pick.outputs.machines) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix tests/render
+      # Chrome is already on GitHub's machines
+      - if: matrix.browser != 'chrome'
+        run: npx --prefix tests/render playwright-core install --with-deps ${{ matrix.browser }}
+      - run: node build.js
+      - if: matrix.part != 'drawing'
+        run: node tests/render/input.js --browser=${{ matrix.browser }} ${{ matrix.flags }}
+      - if: ${{ !cancelled() && matrix.part != 'input' }}
+        run: node tests/render/run.js --browser=${{ matrix.browser }} ${{ matrix.flags }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: failed-pictures-${{ strategy.job-index }}
+          path: tests/render/out
+          if-no-files-found: ignore

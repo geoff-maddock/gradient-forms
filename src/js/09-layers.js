@@ -1613,7 +1613,7 @@ function feedbackEnd(L, w, h){
 // how many scene renders one frame of the stack takes (some transparent layers render twice: singlePassTransparency)
 function layerCostText(){
   const vis = LAYERS.filter(l=>layerOn(l, editFormat())), tr = vis.filter(l=>isTransparent(l.st) && !singlePassTransparency(l.st.scene)).length, passes = vis.length + tr;
-  return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (${tr} of them to work out transparency)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try Resolution: Auto' : ''}.`;
+  return `This stack renders ${passes} scene pass${passes === 1 ? '' : 'es'} per frame${tr ? ` (${tr} of them to work out transparency)` : ''}${passes > 2 && !autoRes() ? '; if playback stutters, try View → Preview quality → Auto' : ''}.`;
 }
 // the Add-a-layer search: every visualizer and effect the query matches (the sidebar search's rules: by
 // visualizer or preset name), in list order (forms, then text, then effects), each with the preset to start
@@ -1740,6 +1740,8 @@ function buildLayersSection(){
       <button id="layerDuplicate" title="Copy the selected layer directly above it">Duplicate</button>
     </div>
     <div id="figurePlacement"></div>
+    <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
+    <div id="lyProps"></div>
     <details class="sub" id="formatLayout"></details>
     <details class="sub" id="orientation"><summary>Rotate &amp; flip</summary></details>
     <details class="sub" id="layerRepeater"></details>
@@ -1747,20 +1749,23 @@ function buildLayersSection(){
     <details class="sub" id="sceneCamera"></details>
     <details class="sub" id="sharedMotion"></details>
     <details class="sub" id="layerGroups"></details>
-    <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
     <div class="btns"><button id="lyExplore" title="Open Overview's Explore combinations on this look: variations of these layers, or new combinations built on this visualizer as it is">Explore combinations from this</button></div>
     <div class="lyPanels"><select id="lyPanels" aria-label="Panels" title="Split the frame into panels, one layer in each (each with its own look). Missing layers are added from the selected one, on its next presets"><option value="">Panels: lay out as…</option>${PANEL_LAYOUTS.map((p, i)=>`<option value="${i}">${esc(p[0])}</option>`).join('')}${LAYERS.some(l => Math.round(+l.mask || 0) === 5) ? '<option value="-1">Off (whole frame again)</option>' : ''}</select><select id="lyGap" aria-label="Gap between panels" title="Gap between panels">${PANEL_GAPS.map((g, i)=>`<option value="${i}"${i === PANEL_GAP ? ' selected' : ''}>${g[0]}</option>`).join('')}</select></div>
-    <div id="lyProps"></div>
-    <div class="hint" style="margin-top:8px">Scenes</div>
+    <div id="sceneBox">
     <input type="search" class="pfilter" id="scFilter" placeholder="Filter scenes…" aria-label="Filter scenes" value="${esc(SC_FILTER)}">
-    <div id="scGroups"></div>
-    <div class="saveRow"><input type="text" id="scName" placeholder="Name for a new scene" maxlength="40"><select id="scInto" aria-label="Save into group" title="Save into this group">${ugs.map(g=>`<option${g === intoG ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><button id="scSave">Save scene</button></div>
+    <details class="sub" id="scManage"${SETTINGS.sections?.[SC_MANAGE] ? ' open' : ''}><summary>Save and organize</summary>
+    <div class="saveRow"><input type="text" id="scName" placeholder="Save this as a scene…" maxlength="40"><select id="scInto" aria-label="Save into group" title="Save into this group">${ugs.map(g=>`<option${g === intoG ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select><button id="scSave">Save</button></div>
     ${curUser ? `<div class="erow"><label for="scMove">This scene's group</label><select id="scMove">${ugs.map(g=>`<option${g === (curUser.group || MY_GROUP) ? ' selected' : ''}>${esc(g)}</option>`).join('')}<option value="__new">New group…</option></select></div>` : ''}
     <div class="saveRow" id="scNewRow" hidden><input type="text" id="scNewName" placeholder="Name for a new group" maxlength="30"><button id="scNewAdd">Add group</button></div>
-    <div class="btns"><button id="scOver" ${curUser ? '' : 'disabled'}>Overwrite this scene</button><button id="scDel" ${curUser ? '' : 'disabled'}>Delete</button>${curStarter ? `<button id="scFav" aria-pressed="${favs.includes(curStarter.name) ? 'true' : 'false'}" title="Show this starter in Favourites">${favs.includes(curStarter.name) ? '★ Favourite' : '☆ Favourite'}</button>` : ''}<button id="scNew" title="Make a group for your scenes">New group</button>${N > 1 ? '<button id="lyFlat" title="Keep only the selected layer">Single visualizer</button>' : ''}</div>
-    <div class="hint" id="scMsg">${N > 1
-      ? `Everything below this section edits the highlighted layer; clicking a visualizer on the left swaps that layer. <kbd>L</kbd> selects the next layer. ${layerCostText()}`
-      : 'Optional: add layers to stack visualizers into one scene, or load a starter scene.'}</div>`;
+    <div class="btns">${curUser ? '<button id="scOver">Overwrite this scene</button><button id="scDel">Delete</button>' : ''}${curStarter ? `<button id="scFav" aria-pressed="${favs.includes(curStarter.name) ? 'true' : 'false'}" title="Show this starter in Favourites">${favs.includes(curStarter.name) ? '★ Favourite' : '☆ Favourite'}</button>` : ''}<button id="scNew" title="Make a group for your scenes">New group</button></div>
+    </details>
+    <div class="hint" id="scMsg"></div>
+    <div id="scGroups"></div></div>
+    ${N > 1 ? '<div class="btns"><button id="lySave" title="Keep this stack in Browse → Scenes">Save as a scene…</button><button id="lyFlat">Keep only this layer</button></div>' : ''}
+    <div class="hint" id="lyHint">${N > 1
+      ? `The Look tab edits the highlighted layer, and picking a form in Browse swaps it. <kbd>L</kbd> selects the next layer. ${layerCostText()}`
+      : 'Add a layer to stack another form or an effect on this one, or start from a scene (Browse → Scenes).'}</div>`;
+  const scs = sec.querySelector('#sceneBox');   // the scene list lives in Browse: it is built here and moved there below
   layerActions(sec);
   buildFigurePlacement();
   buildLayerGroups(sec.querySelector('#layerGroups'));
@@ -1779,6 +1784,13 @@ function buildLayersSection(){
   buildLayerRoutes(sec.querySelector('#layerRoutes'),selected);
   buildCamera(sec.querySelector('#sceneCamera'),pivot);
   buildSharedMotion(sec.querySelector('#sharedMotion'));
+  const at = id => sec.querySelector(id), cam = LAYERS[0].camera;
+  adv(at('#formatLayout'), !!(cam?.hold || selected.formats && Object.keys(selected.formats).length));
+  adv(at('#layerRepeater'), !!pivot.repeater);
+  adv(at('#layerRoutes'), !!Object.keys(selected.routes || {}).length);
+  adv(at('#sceneCamera'), !!cam && !cam.paused && !cam.hold);
+  adv(at('#sharedMotion'), LAYERS.some(l => l.track));
+  adv(at('#layerGroups')); adv(at('.lyPanels'), LAYERS.some(l => Math.round(+l.mask || 0) === 5)); adv(at('#lyExplore').parentNode);
   sec.querySelectorAll('.lyr').forEach(row=>{
     const i = +row.dataset.i;
     row.onclick = e=>{ if(e.target.closest('button,input')) return; setActiveLayer(i); };
@@ -1822,65 +1834,73 @@ function buildLayersSection(){
       const row = document.createElement('div'); row.className = 'erow';
       row.innerHTML = `<label for="lyDetail">Detail</label><select id="lyDetail" title="How large this layer is drawn before it is placed. Auto draws a small layer smaller, which is faster, and exports it in full. Half and Quarter also soften the layer, in exports too, and can thicken fine lines">${DETAIL_CHOICES.map(([name], i)=>`<option value="${i}"${i === (L.detail|0) ? ' selected' : ''}>${name}</option>`).join('')}</select>`;
       row.querySelector('select').onchange = e=>{ L.detail = +e.target.value; requestDraw(); saveHashSoon(); };
-      box.appendChild(row);
+      box.appendChild(adv(row, !!L.detail));
     }
-    buildMatteControls(box,L);
-    buildDisplacement(box,L);
-    buildSteering(box,L);
+    advAdded(box, !!L.matte, ()=>buildMatteControls(box,L));
+    advAdded(box, !!L.displace, ()=>buildDisplacement(box,L));
+    advAdded(box, !!L.steer, ()=>buildSteering(box,L));
     for(const d of LAYER_DEFS){
       if(ACTIVE === 0 && ['rate'].includes(d[0])) continue;
       if(L.formats?.[format] && FORMAT_PLACE.some(p => p[0] === d[0])) continue;   // in Format layout, above
       if(MASK_DETAIL.includes(d[0]) && !maskUses(Math.round(+L.mask || 0), d[0])) continue;   // only the mask settings this kind uses
-      box.appendChild(sliderRow(d, L, d[0] === 'opacity' ? ()=>{ refreshSliders(); saveHashSoon(); } : d[0] === 'mask' ? ()=>{ buildPanel(); saveHashSoon(); } : saveHashSoon));   // opacity: the row's slider follows
+      box.appendChild(adv(sliderRow(d, L, d[0] === 'opacity' ? ()=>{ refreshSliders(); saveHashSoon(); } : d[0] === 'mask' ? ()=>{ buildPanel(); saveHashSoon(); } : saveHashSoon), !['soft','kinv','off'].includes(d[0]) || +L[d[0]] !== d[5]));   /// opacity: the row's slider follows
     }
     box.appendChild(paletteLinkControls(L));
   }
-  renderSceneGroups(sec.querySelector('#scGroups'));
-  const flt = sec.querySelector('#scFilter');
-  flt.oninput = ()=>{ SC_FILTER = flt.value; renderSceneGroups(sec.querySelector('#scGroups')); if(overviewOn && ovMode === 'scenes'){ syncOverviewBar(); requestDraw(); } };
-  const snap = name=>({name, group: sec.querySelector('#scInto').value || MY_GROUP, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:clone(l.st)}))});
-  sec.querySelector('#scInto').onchange = e=>{ SC_INTO = e.target.value; };
-  sec.querySelector('#scSave').onclick = ()=>{
-    const name = sec.querySelector('#scName').value.trim() || `Scene ${scn.length + 1}`;
-    SC_INTO = sec.querySelector('#scInto').value;
+  renderSceneGroups(scs.querySelector('#scGroups'));
+  const flt = scs.querySelector('#scFilter');
+  flt.oninput = ()=>{ SC_FILTER = flt.value; renderSceneGroups(scs.querySelector('#scGroups')); if(overviewOn && ovMode === 'scenes'){ syncOverviewBar(); requestDraw(); } };
+  const snap = name=>({name, group: scs.querySelector('#scInto').value || MY_GROUP, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:clone(l.st)}))});
+  scs.querySelector('#scInto').onchange = e=>{ SC_INTO = e.target.value; };
+  scs.querySelector('#scSave').onclick = ()=>{
+    const name = scs.querySelector('#scName').value.trim() || `Scene ${scn.length + 1}`;
+    SC_INTO = scs.querySelector('#scInto').value;
     USER_SCN.push(snap(name)); const ok = saveUserScn();
     CUR_SCENE = SCENE_DEFS.length + USER_SCN.length - 1;
     buildPanel();
     if(!ok){ const m = document.getElementById('scMsg'); if(m) m.textContent = 'Saved for this session only: this browser is blocking storage.'; }
   };
-  saveOnEnter(sec.querySelector('#scName'), sec.querySelector('#scSave'));
-  sec.querySelector('#scOver').onclick = ()=>{
+  saveOnEnter(scs.querySelector('#scName'), scs.querySelector('#scSave'));
+  if(curUser) scs.querySelector('#scOver').onclick = ()=>{
     const e = scn[CUR_SCENE]; if(!e || !e.user) return;
     USER_SCN[CUR_SCENE - SCENE_DEFS.length] = Object.assign(snap(e.name), {group: curUser.group || MY_GROUP}); saveUserScn();
-    sec.querySelector('#scMsg').textContent = `Updated "${e.name}".`;
+    scs.querySelector('#scMsg').textContent = `Updated "${e.name}".`;
   };
-  sec.querySelector('#scDel').onclick = ()=>{
+  if(curUser) scs.querySelector('#scDel').onclick = ()=>{
     const e = scn[CUR_SCENE]; if(!e || !e.user) return;
-    confirmDelete(sec.querySelector('#scDel'), ()=>{ USER_SCN.splice(CUR_SCENE - SCENE_DEFS.length, 1); saveUserScn(); CUR_SCENE = -1; buildPanel(); });
+    confirmDelete(scs.querySelector('#scDel'), ()=>{ USER_SCN.splice(CUR_SCENE - SCENE_DEFS.length, 1); saveUserScn(); CUR_SCENE = -1; buildPanel(); });
   };
+  const manage = scs.querySelector('#scManage'), keepOpen = v => { (SETTINGS.sections || (SETTINGS.sections = {}))[SC_MANAGE] = v; saveSettings(); };
+  manage.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>keepOpen(manage.open), 0));
+  const saveAs = sec.querySelector('#lySave');
+  if(saveAs) saveAs.onclick = ()=>{ showBrowse('scenes'); manage.open = true; keepOpen(true); const n = scs.querySelector('#scName'); n.focus(); n.scrollIntoView({block:'nearest'}); };
   const flat = sec.querySelector('#lyFlat');
   if(flat) flat.onclick = ()=>{ const st = S; CUR_SCENE = -1; setLayers([newLayer(st, BOTTOM)], 0); };
   // favourites (starters), new groups, and moving the current scene between your groups
-  const fav = sec.querySelector('#scFav');
+  const fav = scs.querySelector('#scFav');
   if(fav) fav.onclick = ()=>{ const list = SETTINGS.scFav || (SETTINGS.scFav = []), k = list.indexOf(curStarter.name); if(k < 0) list.push(curStarter.name); else list.splice(k, 1); saveSettings(); buildPanel(); };
-  const newRow = sec.querySelector('#scNewRow'), newName = sec.querySelector('#scNewName');
+  const newRow = scs.querySelector('#scNewRow'), newName = scs.querySelector('#scNewName');
   let moveAfter = false;   // a new group made from "This scene's group" takes the current scene
-  sec.querySelector('#scNew').onclick = ()=>{ newRow.hidden = !newRow.hidden; if(!newRow.hidden) newName.focus(); };
-  sec.querySelector('#scNewAdd').onclick = ()=>{
+  scs.querySelector('#scNew').onclick = ()=>{ newRow.hidden = !newRow.hidden; if(!newRow.hidden) newName.focus(); };
+  scs.querySelector('#scNewAdd').onclick = ()=>{
     const g = newName.value.trim(); if(!g) return;
     USER_GROUPS = userGroupOrder(USER_SCN, USER_GROUPS); if(!USER_GROUPS.includes(g)) USER_GROUPS.push(g); saveUserGroups();
     SC_INTO = g;
     if(moveAfter && curUser) placeUserScene(USER_SCN.indexOf(curUser), g, null); else buildPanel();
   };
-  saveOnEnter(newName, sec.querySelector('#scNewAdd'));
-  const mv = sec.querySelector('#scMove');
+  saveOnEnter(newName, scs.querySelector('#scNewAdd'));
+  const mv = scs.querySelector('#scMove');
   if(mv) mv.onchange = ()=>{
     if(mv.value === '__new'){ moveAfter = true; newRow.hidden = false; newName.focus(); return; }
     placeUserScene(USER_SCN.indexOf(curUser), mv.value, null);
   };
+  const home = document.getElementById('scenePick'), left = document.getElementById('left'), top = left.scrollTop;
+  home.replaceChildren(scs); left.scrollTop = top;   // stay where the list was scrolled to
 }
+
 // filter text and the group new scenes go into survive panel rebuilds
 let SC_FILTER = '', SC_INTO = MY_GROUP;
+const SC_MANAGE = 'Scenes › Save and organize';
 // move your scene k (into group g, before your scene `before`), keep the current scene current, save, redraw
 function placeUserScene(k, g, before){
   if(k < 0) return;

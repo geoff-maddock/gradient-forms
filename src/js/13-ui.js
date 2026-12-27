@@ -90,8 +90,8 @@ function loopNote(){
   return `<b>Main loop</b> is Layer 1's loop, shared by every layer; this layer plays ${n === 1 ? 'once' : n + ' times'} per main loop (<b>Loops per main loop</b>, in Layers).`;
 }
 /* panel tabs: every section belongs to one; only the current tab's sections are shown */
-const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['sequence', 'Sequence'], ['live', 'Live'], ['flyer', 'Flyer']];
-const TAB_OF = {'Character builder': 'layers', 'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Sequence': 'sequence', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live', 'Output effects': 'live'};
+const PANEL_TABS = [['look', 'Look'], ['layers', 'Layers'], ['live', 'Live'], ['flyer', 'Flyer']];
+const TAB_OF = {'Character builder': 'layers', 'Flyer': 'flyer', 'Show details': 'flyer', 'Images': 'flyer', 'Layers': 'layers', 'Stage': 'live', 'Live': 'live', 'Transitions': 'live', 'Output effects': 'live'};
 const tabOf = title => TAB_OF[title] || 'look';
 const curTab = () => SETTINGS.tab === 'stage' ? 'live' : PANEL_TABS.some(t => t[0] === SETTINGS.tab) ? SETTINGS.tab : 'look';   // Stage had a tab of its own before it joined Live
 function setTab(t){
@@ -104,7 +104,6 @@ function setTab(t){
 // a small count or dot on a tab, so what's going on in the others stays visible
 function tabBadge(t){
   if(t === 'layers') return LAYERS.length > 1 ? String(LAYERS.length) : '';
-  if(t === 'sequence') return SEQ.steps.length ? String(SEQ.steps.length) + (seqPlay ? ' ▶' : '') : '';
   if(t === 'live'){   // the stage's slot count, and a dot while something here is on
     const n = STAGE.slots.length, on = liveOn || (outWin && !outWin.closed) || midiState === 'on' || SETTINGS.morph || stageMode;
     return (n ? String(n) : '') + (n && on ? ' ' : '') + (on ? '●' : '');
@@ -271,10 +270,10 @@ function buildPanel(){
     <div class="sec headBar">
       <button id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z / ⌘Z)">↶</button><button id="redo" class="icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z / ⌘⇧Z)">↷</button>
       <span class="split"><button id="rnd" title="${layered() ? 'Randomise this layer (R) · all layers: Shift+R' : 'Randomise (R)'}">Randomise</button><button id="rndMore" class="arrow" aria-haspopup="dialog" aria-controls="rndPop" aria-label="Randomise options" title="What Randomise keeps, how far it goes, a random palette">▾</button></span>
-      <button id="more" class="icon" aria-haspopup="menu" aria-controls="moreMenu" aria-label="More: reset, copy link, copy short link, copy JSON, collapse all" title="Reset, copy link, copy short link, copy JSON, collapse all">⋯</button>
+      <button id="more" class="icon" aria-haspopup="menu" aria-controls="moreMenu" aria-label="More: reset, copy link, copy short link, collapse all" title="Reset, copy link, copy short link, collapse all">⋯</button>
     </div>
     <div id="rndPop" class="pop" role="dialog" aria-label="Randomise options" hidden></div>
-    <div id="moreMenu" class="pop menu" role="menu" hidden><button role="menuitem" id="reset" title="Back to the preset as saved">Reset to preset</button><button role="menuitem" id="share" title="A link to this look, with every setting and layer">Copy look link</button><button role="menuitem" id="shortShare" title="A short is.gd link to this look, with every setting and layer; your own pictures are left out">Copy short link</button><button role="menuitem" id="json">Copy JSON</button><button role="menuitem" id="collapse" title="Collapse or expand every section on this tab">Collapse all</button></div>`;
+    <div id="moreMenu" class="pop menu" role="menu" hidden><button role="menuitem" id="reset" title="Back to the preset as saved">Reset to preset</button><button role="menuitem" id="share" title="A link to this look, with every setting and layer">Copy look link</button><button role="menuitem" id="shortShare" title="A short is.gd link to this look, with every setting and layer; your own pictures are left out">Copy short link</button><button role="menuitem" id="collapse" title="Collapse or expand every section on this tab">Collapse all</button></div>`;
   panel.appendChild(head);
   head.querySelector('#rnd').onclick = randomise;
   // the Randomise pop-up: what Randomise keeps (toggles remembered across visits), how far it moves the form, a random palette
@@ -294,7 +293,6 @@ function buildPanel(){
   head.querySelector('#reset').onclick = ()=>{ setHeadPop(null, true); loadBank(S.bank|0, {instant:true}); };
   head.querySelector('#share').onclick = async ()=>{ copyText(await linkForNow(), '#share'); };
   head.querySelector('#shortShare').onclick = ()=>{ flash('#shortShare', 'Shortening…', 8000); copyLater(shortLinkForNow(), '#shortShare'); };
-  head.querySelector('#json').onclick = ()=>{ copyText(JSON.stringify(S,null,1),'#json'); };
   head.querySelector('#collapse').onclick = ()=>{ collapseAll(); setHeadPop(null, true); };
   head.querySelector('#moreMenu').onkeydown = e=>{   // arrow keys move through the menu
     if(e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -310,12 +308,10 @@ function buildPanel(){
 
   buildFlyerSection();
   buildLayersSection();
-  buildSequenceSection();
   buildStageSection();
   buildRackSection();   // 12g-output-rack.js
   buildBankSection();
   if(sc.kind !== 'fx' && hasBg(S.scene)) bgSection();   // near the top: below the form's sliders it was hard to find
-  buildMotionSection();
   if(textShown(S)) buildTextSection();
   if(sc.drawn) buildDrawnSection(); else syncDrawPad();
   if(sc.image) buildImageSection();
@@ -332,6 +328,7 @@ function buildPanel(){
   }
 
   if(sc.kind === 'fx'){   // an effect layer works on the picture below: no palette, view or background of its own
+    buildMotionSection();
     const s5 = section('Timing & output', true);
     for(const d of GLOBAL.filter(d=>['loop','seed'].includes(d[0]))) s5.appendChild(d[0] === 'loop' ? loopRow(d) : sliderRow(d, S.g, saveHashSoon));
     const h = document.createElement('div'); h.className='hint';
@@ -340,13 +337,11 @@ function buildPanel(){
     buildMouseSection();   // the mouse over the image (12e-mouse.js)
     buildKeySection();     // keyboard play (12e2-key-play.js)
     buildPerfSection();    // recorded performances (12e3-performance.js)
-    buildLiveSection(); buildTransitionsSection(); buildLibrarySection(); syncCollapseBtn();
+    buildLiveSection(); buildTransitionsSection(); buildMoreControls(); syncCollapseBtn();
     return;
   }
   const s2 = section('Colour', true);
-  s2.innerHTML = `<canvas id="palStrip"></canvas>
-    <div class="seg"><button data-m="1">Gradient stops</button><button data-m="0">Cosine (IQ)</button></div><div id="palBody"></div>`;
-  s2.querySelectorAll('.seg button').forEach(b=>{ b.classList.toggle('on', +b.dataset.m===S.pal.mode); b.onclick=()=>{ cancelMorph(); S.pal.mode=+b.dataset.m; buildPanel(); saveHashSoon(); }; });
+  s2.innerHTML = `<canvas id="palStrip"></canvas><div id="palBody"></div>`;
   const linkedL = layered() && ACTIVE > 0 && linkSpec(LAYERS[ACTIVE]) ? LAYERS[ACTIVE] : null;
   if(linkedL){
     const n = document.createElement('div'); n.className = 'hint linkNote';
@@ -355,37 +350,28 @@ function buildPanel(){
   }
   const body = s2.querySelector('#palBody');
   body.before(palPresetsUI());
-  if(S.pal.mode===1){
-    const sp = document.createElement('div'); sp.className = 'seg';
+  // Randomise and older looks can carry a cosine palette, a formula: it is shown as the stops it passes through, and becomes them on the first edit
+  const own = ()=>{ cancelMorph(); if(S.pal.mode === 1) return; S.pal.stops = ownStops(); S.pal.mode = 1; delete S.pal.positions; };
+  const redo = change => ()=>{ own(); change(); buildPanel(); saveHashSoon(); };
+  if(S.pal.mode === 1){
+    const sp = document.createElement('div'); sp.className = 'seg adv';
     sp.innerHTML = `<button data-s="0" title="Blend neighbouring stops in RGB (the original look)">Blend in RGB</button><button data-s="1" title="Blend in OKLab: midpoints keep their brightness and saturation">Perceptual blend</button>`;
-    sp.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on', +b.dataset.s === (S.pal.space === 1 ? 1 : 0)); b.onclick = ()=>{ cancelMorph(); S.pal.space = +b.dataset.s; buildPanel(); saveHashSoon(); }; });
+    sp.querySelectorAll('button').forEach(b=>{ b.classList.toggle('on', +b.dataset.s === (S.pal.space === 1 ? 1 : 0)); b.onclick = redo(()=>{ S.pal.space = +b.dataset.s; }); });
     body.appendChild(sp);
-    const wrap = document.createElement('div'); wrap.className='stops';
-    S.pal.stops.forEach((h,i)=>{ const inp=document.createElement('input'); inp.type='color'; inp.value=h; inp.oninput=()=>{ cancelMorph(); S.pal.stops[i]=inp.value; drawStrip(); saveHashSoon(); }; wrap.appendChild(inp); });
-    body.appendChild(wrap);
-    stopEditor(body);
-    const bt = document.createElement('div'); bt.className='btns';
-    bt.innerHTML = `<button id="addS">+ stop</button><button id="remS">− stop</button><button id="revS">Reverse</button><button id="rotS">Rotate</button>`;
-    bt.querySelector('#addS').onclick=()=>{ if(S.pal.stops.length<8){ cancelMorph(); delete S.pal.positions; S.pal.stops.push(rgb2hex(palJS(Math.random()))); buildPanel(); saveHashSoon(); } };
-    bt.querySelector('#remS').onclick=()=>{ if(S.pal.stops.length>2){ cancelMorph(); delete S.pal.positions; S.pal.stops.pop(); buildPanel(); saveHashSoon(); } };
-    bt.querySelector('#revS').onclick=()=>{ cancelMorph(); S.pal.stops.reverse(); buildPanel(); saveHashSoon(); };
-    bt.querySelector('#rotS').onclick=()=>{ cancelMorph(); S.pal.stops.push(S.pal.stops.shift()); buildPanel(); saveHashSoon(); };
-    body.appendChild(bt);
-    const h = document.createElement('div'); h.className='hint'; h.textContent='The gradient is cyclic: the last stop blends back into the first.'; body.appendChild(h);
-  } else {
-    const sel = document.createElement('select'); sel.innerHTML = '<option value="">Cosine preset…</option>' + Object.keys(COSINE_PRESETS).map(k=>`<option>${k}</option>`).join('');
-    sel.onchange = ()=>{ const v = COSINE_PRESETS[sel.value]; if(v){ cancelMorph(); [S.pal.a,S.pal.b,S.pal.c,S.pal.d] = clone(v); buildPanel(); saveHashSoon(); } };
-    body.appendChild(sel);
-    const hint = document.createElement('div'); hint.className='hint'; hint.textContent='colour(t) = a + b·cos(2π(c·t + d)), per RGB channel.'; body.appendChild(hint);
-    for(const key of ['a','b','c','d']){
-      const r = document.createElement('div'); r.className='tri';
-      r.innerHTML = `<span>${key}</span>` + [0,1,2].map(i=>`<input type="range" min="${key==='c'?0:key==='d'?0:-0.5}" max="${key==='c'?3:key==='d'?1:1.5}" step="0.01" value="${S.pal[key][i]}" title="${'rgb'[i]}">`).join('');
-      r.querySelectorAll('input').forEach((inp,i)=>inp.oninput=()=>{ cancelMorph(); S.pal[key][i]=+inp.value; drawStrip(); saveHashSoon(); });
-      body.appendChild(r);
-    }
   }
+  const wrap = document.createElement('div'); wrap.className='stops';
+  ownStops().forEach((h,i)=>{ const inp=document.createElement('input'); inp.type='color'; inp.value=h; inp.setAttribute('aria-label', 'Colour ' + (i + 1)); inp.oninput=()=>{ own(); S.pal.stops[i]=inp.value; drawStrip(); saveHashSoon(); }; wrap.appendChild(inp); });
+  body.appendChild(wrap);
+  if(S.pal.mode === 1) advAdded(body, !!S.pal.positions, ()=>stopEditor(body));
+  const bt = document.createElement('div'); bt.className='btns';
+  bt.innerHTML = `<button id="addS">+ colour</button><button id="remS">− colour</button><button id="revS">Reverse</button><button id="rotS">Rotate</button>`;
+  bt.querySelector('#addS').onclick = redo(()=>{ if(S.pal.stops.length<8){ delete S.pal.positions; S.pal.stops.push(rgb2hex(palJS(Math.random()))); } });
+  bt.querySelector('#remS').onclick = redo(()=>{ if(S.pal.stops.length>2){ delete S.pal.positions; S.pal.stops.pop(); } });
+  bt.querySelector('#revS').onclick = redo(()=>{ S.pal.stops.reverse(); });
+  bt.querySelector('#rotS').onclick = redo(()=>{ S.pal.stops.push(S.pal.stops.shift()); });
+  body.appendChild(bt);
   const colourDefs = GLOBAL.filter(d=>['palCycles','palScale','stopSoft','fres','coord','idMix'].includes(d[0]) && (d[7]==='all'||d[7]===sc.kind) && !(sc.custom && ['palScale','fres','coord','idMix'].includes(d[0])));
-  for(const d of colourDefs) s2.appendChild(sliderRow(d, S.g, ()=>{ drawStrip(); saveHashSoon(); }));
+  for(const d of colourDefs) s2.appendChild(adv(sliderRow(d, S.g, ()=>{ drawStrip(); saveHashSoon(); }), d[0] === 'palCycles' || d[0] === 'palScale'));
 
   if(sc.kind==='3d'){
     const s3 = section('Shading & camera', false);
@@ -420,7 +406,9 @@ function buildPanel(){
       s4.appendChild(sliderRow(['cycles','Cycles / loop',-16,16,1,0,I], S.bg, saveHashSoon));
     }
   }
+  buildMotionSection();
   const s5 = section('Timing & output', true);
+  adv(s5.parentNode);   // the loop length is in the bar under the picture
   for(const d of GLOBAL.filter(d=>['loop','grain','seed','invert'].includes(d[0]))) s5.appendChild(d[0] === 'loop' ? loopRow(d) : sliderRow(d, S.g, saveHashSoon));
   s5.appendChild(sliderRow(['showFps','Show frame rate',0,1,1,0,B], SETTINGS, saveSettings));   // shown next to the time code
   const h = document.createElement('div'); h.className='hint';
@@ -428,41 +416,30 @@ function buildPanel(){
   s5.appendChild(h);
   buildMouseSection();   // the mouse over the image (12e-mouse.js)
   buildKeySection();     // keyboard play (12e2-key-play.js)
-    buildPerfSection();    // recorded performances (12e3-performance.js)
+  buildPerfSection();    // recorded performances (12e3-performance.js)
   buildLiveSection();
   buildTransitionsSection();
-  buildLibrarySection();
+  buildMoreControls();
   drawStrip();
   syncCollapseBtn();
   markMidi();   // the MIDI badges (18b-live.js)
   refreshKeys();   // the keyframed ones (14f-keyframes.js)
 }
 /* library file: your presets, motion sets and scenes in one JSON file, for backup or another
-   browser. Loading also opens a single look (Copy JSON) or a layered one (the link's contents). */
-function buildLibrarySection(){
-  const sec = section('Library', false);
-  const nP = Object.values(USER).reduce((a, l)=>a + (l ? l.length : 0), 0), nM = Object.values(USER_MO).reduce((a, l)=>a + (l ? l.length : 0), 0);
-  sec.innerHTML = `<div class="btns"><button id="libSave">Save library file</button><button id="libLoad">Load file…</button><button id="libPasteTog">Paste…</button><input type="file" id="libFile" accept=".json,application/json" hidden></div>
-    <div id="libPaste" hidden><textarea id="libText" rows="4" spellcheck="false" placeholder="Paste a library file's contents, or a look from Copy JSON" aria-label="Library or look JSON"></textarea><div class="btns"><button id="libOpen" class="primary">Open pasted JSON</button></div></div>
-    <div class="hint" id="libMsg">You have ${nP} saved preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${USER_SCN.length} scene${USER_SCN.length === 1 ? '' : 's'}, ${SEQ_LIB.length} sequence${SEQ_LIB.length === 1 ? '' : 's'} and ${USER_PALS.length} gradient${USER_PALS.length === 1 ? '' : 's'}, kept only in this browser. Save them to a file to back them up or move them. <b>Load file…</b> (or drop a .json file anywhere on the page) adds a library to yours, skipping exact duplicates, or opens a look saved with <b>Copy JSON</b> or adds a sequence file. <b>Paste…</b> does the same with pasted text. Favourites, scene groups, saved characters, MIDI mappings and settings aren't in the file.</div>`;
-  const msg = t=>{ const m = sec.querySelector('#libMsg'); if(m) m.textContent = t; };
-  sec.querySelector('#libSave').onclick = async ()=>{
-    const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN, sequences:SEQ_LIB, gradients:USER_PALS};
-    const res = await saveFile('gradient-forms-library.json', new Blob([JSON.stringify(lib, null, 1)], {type:'application/json'}));
-    msg(res === 'saved' ? 'Saved gradient-forms-library.json.' : res === 'declined' ? 'Save cancelled.' : 'The library file could not be saved.');
-  };
-  const file = sec.querySelector('#libFile');
-  sec.querySelector('#libLoad').onclick = ()=>file.click();
-  file.onchange = async ()=>{ const f = file.files && file.files[0]; file.value = ''; if(f) openLibraryFile(f); };
-  const box = sec.querySelector('#libPaste'), ta = sec.querySelector('#libText');
-  sec.querySelector('#libPasteTog').onclick = ()=>{ box.hidden = !box.hidden; if(!box.hidden) ta.focus(); };
-  sec.querySelector('#libOpen').onclick = ()=>{ if(ta.value.trim()) showLibraryMsg(openLibraryText(ta.value)); };
+   browser (File menu). Loading also opens a saved look, single or layered. */
+function libraryCount(){
+  const total = o => Object.values(o).reduce((a, l)=>a + (l ? l.length : 0), 0), n = (k, w)=>`${k} ${w}${k === 1 ? '' : 's'}`;
+  return `Your library: ${n(total(USER), 'preset')}, ${n(total(USER_MO), 'motion set')}, ${n(USER_SCN.length, 'scene')}, ${n(TL_LIB.length, 'saved timeline')} and ${n(USER_PALS.length, 'gradient')}, kept only in this browser.`;
 }
-// the panel is rebuilt after loading, so find the message line again and make sure it is visible
-function showLibraryMsg(text){
-  const d = panel.querySelector('details[data-title="Library"]'); if(d) d.open = true;
-  const m = document.getElementById('libMsg'); if(m){ m.textContent = text; m.scrollIntoView({block:'nearest'}); }
-}
+document.getElementById('fileMenu').addEventListener('toggle', e=>{ if(e.target.open) document.getElementById('libMsg').textContent = libraryCount(); });
+document.getElementById('libSave').onclick = async ()=>{
+  const lib = {app:'gradient-forms', kind:'library', v:1, saved:new Date().toISOString(), presets:USER, motions:USER_MO, scenes:USER_SCN, timelines:TL_LIB, gradients:USER_PALS};
+  const res = await saveFile('gradient-forms-library.json', new Blob([JSON.stringify(lib, null, 1)], {type:'application/json'}));
+  showLibraryMsg(res === 'saved' ? 'Saved gradient-forms-library.json.' : res === 'declined' ? 'Save cancelled.' : 'The library file could not be saved.');
+};
+document.getElementById('libLoad').onclick = ()=>document.getElementById('libFile').click();
+document.getElementById('libFile').onchange = async e=>{ const f = e.target.files[0]; e.target.value = ''; if(f) openLibraryFile(f); };
+function showLibraryMsg(text){ document.getElementById('projectStatus').textContent = text; }
 async function openLibraryFile(f){
   let text = '';
   try{ text = await f.text(); }catch(e){ showLibraryMsg('Could not read that file.'); return; }
@@ -490,11 +467,11 @@ function openLibraryText(text){
     for(const [scn, list] of Object.entries(o.presets || {})) if(SCENES[scn]) nP += addAll(USER[scn] || (USER[scn] = []), list, e=>isEntry(e) && e.p && typeof e.p === 'object');
     for(const [scn, list] of Object.entries(o.motions || {})) if(SCENES[scn]) nM += addAll(USER_MO[scn] || (USER_MO[scn] = []), list, e=>isEntry(e) && Array.isArray(e.mods));
     nS = addAll(USER_SCN, o.scenes, e=>isEntry(e) && Array.isArray(e.layers) && e.layers.some(l=>l && l.st && SCENES[l.st.scene]));
-    const nQ = seqLibMerge(o.sequences).added;
+    const nQ = tlLibMerge(o.timelines).added + tlLibMerge(o.sequences).added;   // a library from before has sequences
     const pals = mergePals(o.gradients);
-    const stored = saveUserPals() & saveUser() & saveUserMo() & saveUserScn() & saveSeqLib();
+    const stored = saveUserPals() & saveUser() & saveUserMo() & saveUserScn() & saveTlLib();
     buildPresetList(); buildPanel();
-    return `Added ${nP} preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${nS} scene${nS === 1 ? '' : 's'} and ${nQ} sequence${nQ === 1 ? '' : 's'}.` + palsNote(pals) + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
+    return `Added ${nP} preset${nP === 1 ? '' : 's'}, ${nM} motion set${nM === 1 ? '' : 's'}, ${nS} scene${nS === 1 ? '' : 's'} and ${nQ} timeline${nQ === 1 ? '' : 's'}.` + palsNote(pals) + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
   }
   if(o.kind === 'sequence'){ const t = seqImport(o); buildPanel(); return t; }
   if(o.v === 2 && Array.isArray(o.layers)){
@@ -548,7 +525,7 @@ function buildGroupedParams(sec, sceneId){
   const mem = SETTINGS.sections || {}, subs = [], hides = SCENES[sceneId].hides;   // hides(p): sliders that do nothing with the values p
   for(const [g, defs] of groupParams(sceneId, S.p)){
     const key = 'Form & motion › ' + g, d = document.createElement('details');
-    d.className = 'sub'; d.dataset.title = key; d.open = key in mem ? mem[key] : true;
+    d.className = 'sub'; d.dataset.title = key; d.open = key in mem ? mem[key] : !subs.length;   // the first group; the others open on a click
     d.innerHTML = `<summary><span>${g}${/^Lens \d+$/.test(g) ? ' · ' + esc(lensLabel(S.p, +g.slice(5) - 1)) : ''} <small>${defs.length}</small></span></summary>`;
     d.querySelector('summary').addEventListener('click', ()=>setTimeout(()=>{ if(filter.value) return; (SETTINGS.sections || (SETTINGS.sections = {}))[key] = d.open; saveSettings(); syncCollapseBtn(); }, 0));
     for(const p of defs){
@@ -565,7 +542,7 @@ function buildGroupedParams(sec, sceneId){
       d.querySelectorAll('.row').forEach(r=>{ const used = !off.includes(r.dataset.param), hit = used && (!q || r.querySelector('label').textContent.toLowerCase().includes(q)); r.hidden = !hit; any = any || hit; if(used) n++; });
       d.hidden = !any;
       if(hides) d.querySelector('summary small').textContent = n;
-      d.open = q ? true : (d.dataset.title in (SETTINGS.sections || {}) ? SETTINGS.sections[d.dataset.title] : true);
+      d.open = q ? true : (d.dataset.title in (SETTINGS.sections || {}) ? SETTINGS.sections[d.dataset.title] : d === subs[0]);
     }
   }
   filter.oninput = show;
@@ -595,14 +572,14 @@ function buildBankSection(){
   const still = (e, i) => { const d = PTHUMBS[presetThumbKey(S.scene, i, e)]; return `<i class="pth" aria-hidden="true"${d ? ` style="background-image:url(${d})"` : ''}></i>`; };
   sec.innerHTML = `
     <div class="bank" id="bank">${L.map((e,i)=>`<button data-i="${i}" class="${i===cur?'on':''}${e.user?' user':''}" title="${esc(e.name)}${keyFor(i)?' (key '+keyFor(i)+')':''}${isFav(favs, S.scene, e.name)?' · favourite':''}">${still(e, i)}${keyFor(i)?`<kbd>${keyFor(i)}</kbd>`:''}<span>${esc(e.name)}</span>${isFav(favs, S.scene, e.name)?'<b class="pstar" aria-label="favourite">★</b>':''}</button>`).join('')}</div>
-    <div class="hint morphNote">${SETTINGS.morph ? `Morph on · ${(+SETTINGS.morphDur).toFixed(1)} s` : 'Presets switch instantly'} · <button class="linkish" id="toTrans">Transitions…</button></div>
-    <div class="prog mprog"><div id="morphProg"></div></div>
+    <div class="hint morphNote${SETTINGS.morph ? '' : ' adv'}">${SETTINGS.morph ? `Morph on · ${(+SETTINGS.morphDur).toFixed(1)} s` : 'Presets switch instantly'} · <button class="linkish" id="toTrans">Transitions…</button></div>
+    <div class="prog mprog${SETTINGS.morph ? '' : ' adv'}"><div id="morphProg"></div></div>
     <div class="saveRow">
       <input type="text" id="pName" placeholder="Name for a new preset" maxlength="40">
       <button id="pSave">Save new</button>
     </div>
-    <div class="btns"><button id="pOver" ${L[cur]&&L[cur].user?'':'disabled'}>Overwrite this preset</button><button id="pDel" ${L[cur]&&L[cur].user?'':'disabled'}>Delete</button><button id="pFav" aria-pressed="${curFav}" title="Star this preset: favourites head the visualizer list">${curFav ? '★ Favourite' : '☆ Favourite'}</button></div>
-    <div class="hint" id="pMsg"><kbd>1</kbd>–<kbd>0</kbd> load · <kbd>[</kbd> <kbd>]</kbd> previous / next · <kbd>M</kbd> morph on/off · <kbd>←</kbd> <kbd>→</kbd> visualizers. Your presets are saved in this browser.</div>`;
+    <div class="btns">${L[cur]&&L[cur].user ? '<button id="pOver">Overwrite this preset</button><button id="pDel">Delete</button>' : ''}<button id="pFav" aria-pressed="${curFav}" title="Star this preset: favourites head the visualizer list">${curFav ? '★ Favourite' : '☆ Favourite'}</button></div>
+    <div class="hint" id="pMsg">Your presets are saved in this browser.</div>`;
   sec.querySelectorAll('#bank button').forEach(b=>b.onclick = ()=>loadBank(+b.dataset.i));
   sec.querySelector('#pFav').onclick = ()=>{ const e = L[cur]; if(!e) return; toggleFav(favList(), S.scene, e.name); saveSettings(); buildPresetList(); buildPanel(); };
   sec.querySelector('#toTrans').onclick = ()=>{ setTab('live'); const t = panel.querySelector('details[data-title="Transitions"]'); if(t){ t.open = true; t.scrollIntoView({block: 'start'}); } };
@@ -623,12 +600,12 @@ function buildBankSection(){
     if(!ok){ const m = document.getElementById('pMsg'); if(m) m.textContent = 'Saved for this session only: this browser is blocking storage.'; }
   };
   saveOnEnter(sec.querySelector('#pName'), sec.querySelector('#pSave'));
-  sec.querySelector('#pOver').onclick = ()=>{
+  if(L[cur] && L[cur].user) sec.querySelector('#pOver').onclick = ()=>{
     const e = L[cur]; if(!e || !e.user) return;
     const ui = cur - BANKS[S.scene].length;
     USER[S.scene][ui] = snapshot(e.name); saveUser(); msg(`Updated "${e.name}".`);
   };
-  sec.querySelector('#pDel').onclick = ()=>{
+  if(L[cur] && L[cur].user) sec.querySelector('#pDel').onclick = ()=>{
     const e = L[cur]; if(!e || !e.user) return;
     confirmDelete(sec.querySelector('#pDel'), ()=>{
       USER[S.scene].splice(cur - BANKS[S.scene].length, 1); saveUser();

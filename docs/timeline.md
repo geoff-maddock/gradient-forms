@@ -1,6 +1,6 @@
 # The timeline
 
-The timeline lays looks out in four lanes, like a video editor, so you can build a set that changes over time and export it as a video. Open it with the **Timeline** button under the picture. The **?** button in the timeline's header shows this same guide inside the app.
+The timeline lays looks out in four lanes, like a video editor, so you can build a set that changes over time and export it as a video. Open it with the **Timeline** button at the top. The **?** button in the timeline's header shows this same guide inside the app.
 
 ## Lanes stack like layers
 
@@ -69,6 +69,12 @@ A clip can change almost any slider over time, on any of its layers.
 - ■ stops the timeline and puts back the look you had before.
 - While the timeline is on screen, changes you make to the look go into the base clip on screen.
 - Click a clip to show it on its own, paused, and open the Look tab to tweak it. Playing or moving the playhead shows the whole stack again.
+
+## Saved timelines
+
+**Saved…** in the header keeps the whole timeline under a name in this browser. Open a saved one to put it in place of the current one, or start a new empty timeline there. **File → Save my library** takes them all to another browser.
+
+Sequences made before the timeline took them over are here too. Each step became a clip as long as its loops, and a step that morphed in now crossfades.
 
 ## Exporting
 

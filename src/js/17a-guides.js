@@ -4,17 +4,17 @@
 // @reference-start
 const HOW_TO=[
   ['Change the loop length','speed duration seconds bpm tempo bars timing',[
-    'Enter 2 to 60 seconds in Loop beside Play. Press Enter to apply or Escape to cancel. Try ½ for half the duration or 2× for twice the duration. Look → Timing & output edits the same loop.',
+    'Enter 2 to 60 seconds in Loop beside Play. Press Enter to apply or Escape to cancel. With All controls on, ½ and 2× halve and double it.',
     'For music, open Tempo beside playback. Enter BPM and Bars, then choose Set loop. Four bars at 120 BPM give eight seconds. Tick Loop follows tempo to keep the loop at that many bars when the tempo changes.',
     'For a faster foreground, select an upper layer in Layers. Set Loops per main loop to 2. The background still plays once.'
-  ],'Timing & output',['#loopSeconds','#bpm','Layers']],
+  ],'#loopSeconds',['#loopSeconds','#bpm','Layers']],
   ['Choose which forms and effects are listed','sets hide show enable disable missing find more visualizers essentials everything simple',[
     'Press Sets over the Browse list. Tick the kinds you want to pick from. The app starts with Essentials, a few of each kind.',
     'Choose Only this to work from one set, or Everything on to list them all. Open one picks a form from a set without switching it on.',
     'Can’t find something? Search Browse. A search looks through every set, on or off. Saved work always opens, whatever is on.'
   ],'#setsBtn',['#setsBtn','#setsBtn','#visSearch']],
   ['Build a layered scene','compose background blend opacity abstract overlay',[
-    'Start with a scene such as Phase loom. Choose Compose to see the stack. Layer 1 is the background. The top row draws last.',
+    'Start with a scene such as Phase loom. Open Layers to see the stack. Layer 1 is the background. The top row draws last.',
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',
     'Select the new row. Try Screen for bright lines over a dark base, then lower Opacity. Toggle its checkbox to compare. Drag the thumbnail to reorder.'
   ],'Layers',['Layers','#lyAdd','#lyBlend'],'Phase loom'],
@@ -31,40 +31,40 @@ const HOW_TO=[
   ['Generate a poster from a recipe','explore combinations robot mech mecha composition seed lock background subject texture title character',[
     'Press O for Overview, then choose Explore combinations. Pick Acid press for a scrolling print, Eclipse for a slow solar scene, Phase scope for neon contours or Robot poster for a machine over a print.',
     'Under Lock from, choose a tile number for each layer you want to keep. Try the background from #2 and type from #5. Next seed changes the other layers. Choose Vary to release a lock.',
-    'Check Character and Generate to swap in a figure. Open a tile to edit its four layers in Compose. To recreate a fresh set, use the same recipe, seed and Character setting with all locks on Vary.'
+    'Check Character and Generate to swap in a figure. Open a tile to edit its four layers in the Layers tab. To recreate a fresh set, use the same recipe, seed and Character setting with all locks on Vary.'
   ],'#exRecipe',['#exRecipe','#exRecipe','Layers']],
   ['Repeat one layer in a pattern','array clones copies grid spiral ring mirror sun dial',[
-    'Open Sun dial in Compose. Select Outer teeth in Layers. One stamp makes the whole orange ring.',
+    'Open Sun dial. Select Outer teeth in Layers. One stamp makes the whole orange ring.',
     'In Layer repeater, try Grid and change Columns. Choose Spiral to reveal Spiral turns. Reduce Copy scale to separate overlapping copies.',
     'Set Array turns per loop to −1 to reverse the arrangement. Copy turns per loop spins each piece separately. Choose Off to return to the original layer.'
   ],'Layers',['Layers','#repeatMode','#layerRepeater'],'Sun dial'],
   ['Pulse a layer or steer it with the pointer','modulation oscillator audio react bass pointer scale opacity smooth',[
-    'Open Counterform in Compose. Select Ice 1 in Layers and expand Layer modulation.',
+    'Open Counterform. Select Ice 1 in Layers and expand Layer modulation.',
     'Choose Scale and click Add route. The oscillator changes the size once per loop. Try four cycles. Add an Opacity route with four cycles and choose Invert to fade as the spiral grows.',
     'For live control, change the source to Pointer X and move across the canvas, or start audio and choose Bass. Bypass restores the base value. Clear removes the route.'
   ],'Layers',['Layers','#routeTarget','#layerRoutes'],'Counterform'],
   ['Reverse or swing a motion track','direction counterform path playback pendulum orbit backwards',[
-    'Open Counterform in Compose. Select Ice 1 under Layers and open Shared motion. The numbered dots show travel from each layer’s base position.',
+    'Open Counterform. Select Ice 1 under Layers and open Shared motion. The numbered dots show travel from each layer’s base position.',
     'Set Path playback to Forward. The spirals now travel with the orange shapes. Choose Reverse to send them the other way. Their own spin stays the same.',
     'Try Swing. The spirals move halfway around the orbit and return. Increase Cycles per loop to repeat that movement while the orange track keeps its original speed.'
   ],'Layers',['Layers','#trackPlayback','#trackPlayback'],'Counterform'],
   ['Move a camera through a scene','camera parallax foreground overlay focal point pan zoom rotation depth',[
-    'Open Glass harbour in Compose. Under Layers, expand Scene camera. Toggle Animate camera to compare the move with the original framing.',
+    'Open Glass harbour. Under Layers, expand Scene camera. Toggle Animate camera to compare the move with the original framing.',
     'Select Near shore and adjust Layer depth. Use low values for distant layers. Choose Fixed overlay on a title or frame to hold it in place.',
-    'Set Focal X and Y to choose where the zoom and rotation centre. Check Frame proofs in Studio tools. If the background edges show, increase its Scale.'
+    'Set Focal X and Y to choose where the zoom and rotation centre. Check the four formats in View → Finish and proofs. If the background edges show, increase its Scale.'
   ],'Layers',['#sceneCamera','Layers','#previewProofs'],'Glass harbour'],
   ['Draw a custom motion path','freehand sketch route dots touch pencil swing relay bloom',[
-    'Open Relay bloom in Compose. Select Mint in Layers and expand Shared motion.',
+    'Open Relay bloom. Select Mint in Layers and expand Shared motion.',
     'Choose Draw path and draw in the grid. Drag a dot to adjust a turn. The gold dot is the start. Choose Apply path to move all five shapes along your route.',
     'Use Swing to return along the stroke or Reverse to follow the closed loop backwards. Stagger spreads the layers. Clear path restores Orbit. Undo brings back the drawing.'
   ],'Layers',['Layers','#drawTrack','#trackPlayback'],'Relay bloom'],
   ['Stagger layers along a path','relay bloom shared motion orbit figure eight triangle clover sync timing',[
-    'Open Relay bloom in Compose and select Mint in Layers. Expand Shared motion.',
+    'Open Relay bloom and select Mint in Layers. Expand Shared motion.',
     'Choose Clover or Triangle to change the route for all five colors. The frame stays still.',
     'Choose Sync to nest the shapes, then Stagger to send them around the path at equal time intervals. Undo restores your previous phase offsets.'
   ],'Layers',['Layers','#path-clover','#trackSync'],'Relay bloom'],
   ['Rotate or mirror a layer','flip horizontal vertical duplicate reflection symmetry angle mirror press',[
-    'Open Mirror press in Compose and select Right fan under Layers.',
+    'Open Mirror press and select Right fan under Layers.',
     'Open Rotate & flip. Toggle Flip horizontal to compare a reflection with a repeated shape. Try a different rotation, then double-click the Rotation label to return to zero.',
     'For your own pair, duplicate a layer. Flip the copy horizontally and set Offset X to the opposite value. If the original is tilted, reverse the sign of the rotation too.'
   ],'Layers',['Layers','#orientation','#layerDuplicate'],'Mirror press'],
@@ -100,7 +100,7 @@ const HOW_TO=[
     'Edit the hidden Type marquee layer under Look → Text. When saving a reusable group, include both layers. Try Night vessel for the same effect with a hooded silhouette.'
   ],'Layers',['Layers','#matteSource','Text'],'Liquid type'],
   ['Make an animated poster','type typography title text flyer design',[
-    'Load Phase loom, choose Compose and expand Reusable layers. Select Starter · Marquee & marks and choose Insert on top.',
+    'Load Phase loom, open Layers and expand Reusable layers. Select Starter · Marquee & marks and choose Insert on top.',
     'Select Type marquee in the layer stack. In Look → Text, replace the words. In Form & motion, adjust Scroll to set how many words pass per loop.',
     'Return to Layers and change Mask size to widen the type strip. Toggle Registration marks to compare a clean poster with a print-style frame.'
   ],'#layerGroups',['#layerGroups','Text','Layers'],'Phase loom'],
@@ -144,49 +144,49 @@ const HOW_TO=[
     'Choose add a bass pulse to drive zoom and brightness, or pick an Audio wave on a transform. Adjust the amount while listening.',
     'Stop releases the input. Save project keeps the motion settings but does not embed the audio file.'
   ],'Motion',['Motion','Motion','#auStop']],
-  ['Sequence looks or edit a timeline','clips tracks transitions lanes arrange',[
-    'For a playlist, open Sequence and choose + Add current look. Load another look and repeat. Each step lasts its Loop seconds multiplied by its loop count.',
-    'For overlapping visuals, open Timeline beside playback. Select a lane, position the playhead and choose + Add current look. Higher lanes draw over lower ones.',
-    'Use the ? button in Timeline for detailed editing instructions.'
-  ],'Sequence',['Sequence','#tlBtn','#tlHelpB']],
+  ['Play looks one after another','timeline sequence playlist saved clips tracks transitions lanes arrange',[
+    'Open Timeline in the top bar and choose + Add current look. Load another look and add it too: each goes after the last, two loops long. Drag a clip\'s end to change how long it plays.',
+    'Drag a clip over the one before it to make a transition, as long as the overlap. Pick a higher lane to lay looks over one another. Press ▶ to play.',
+    'Saved… keeps the timeline under a name. The ? button explains editing in detail.'
+  ],'#tlBtn',['#tlBtn','#tlBtn','#tlSavedB']],
   ['Queue a scene on the beat','stage cue live midi clock sync tap tempo bpm downbeat projector bar transition preview',[
-    'In Perform → Stage, add at least two looks. Choose Manual under Switch. Click a slot or fire a mapped MIDI pad to see the private preview. Take now switches immediately. Cancel leaves the output alone.',
+    'In Live → Stage, add at least two looks. Choose Manual under Switch. Click a slot or fire a mapped MIDI pad to see the private preview. Take now switches immediately. Cancel leaves the output alone.',
     'Choose Next beat or Next bar. Type the BPM or press Tap (P) along with the music, three times or more. Press Downbeat now (Shift P) on the first beat of a four-beat bar. The countdown uses this clock. A scene still loading waits for another boundary.',
     'Set the transition and seconds beside the destination slot. Right-click a slot, Take now or Cancel to learn a MIDI pad. Next loop follows the playing visual loop instead of BPM.',
-    'To follow DJ software or a drum machine, open Perform → Live, press Connect MIDI and pick it under Clock from. If its clock stops, the last tempo carries on.'
+    'To follow DJ software or a drum machine, open the Live section of the Live tab, press Connect MIDI and pick it under Clock from. If its clock stops, the last tempo carries on.'
   ],'Stage',['#cueTiming','#cueTiming','Stage','Live']],
   ['Record and replay Stage changes','live performance set take timing replay save audio',[
-    'Open Perform → Stage → Record scene changes. Start with a settled look, then press Record. Fire slots in order. The take logs completed switches and their timing, including the starting scene.',
+    'Open Live → Stage → Record scene changes. Start with a settled look, then press Record. Fire slots in order. The take logs completed switches and their timing, including the starting scene.',
     'Press Stop recording, then Replay. Firing a slot interrupts replay. Live input, knob moves and microphone audio are not recorded.',
     'Use Save take for a separate JSON file. Load take restores those scene snapshots even if you have changed the slots. Choose Replay to run it.'
   ],'#takeControls',['#takeControls','#takeReplay','#takeSave']],
   ['Put effects over everything','output effects stack kaleidoscope trails glitch live perform vj hold bypass midi',[
-    'Choose Perform to reach the Live tab and open Output effects. Pick one under + Add effect. It covers whatever is playing, one look or many layers, and stays when the look changes.',
+    'Open Output effects in the Live tab. Pick one under + Add effect. It covers whatever is playing, one look or many layers, and stays when the look changes.',
     'Add more, up to eight. They apply from top to bottom, and the arrows change the order. Turn each one on or off with its switch or Alt+1 to Alt+8. Hold flips one only while you press it. Amount blends it with the clean picture.',
     'Bypass all, or Alt+0, shows the clean picture. Flyer type stays on top unless you turn on Affect the flyer type too. Exports include the effects unless you untick them in the export dialog. Copy to layers keeps them in the look itself.'
   ],'Output effects',['#fxAdd','Output effects','Output effects']],
   ['Perform full screen','vj projector live clean output stage',[
-    'Choose Perform to reach the Live tab. Prepare Stage slots before the show if you want to switch looks.',
-    'Press F outside a text field to show clean output. In Live, B fades to black and B restores the image.',
-    'Press Escape to leave Live and return to the editor.'
+    'Open the Live tab. Prepare Stage slots before the show if you want to switch looks.',
+    'Press F outside a text field to show clean output. There, B fades to black and B restores the image.',
+    'Press Escape to leave full screen and return to the editor.'
   ],'#liveBtn',['Stage','#liveBtn','#liveBtn']],
   ['Save a project or export an animation','download render video mp4 gif png frames backup',[
-    'Choose Save project for editable work. Use Open project to restore the downloaded JSON, including the layer groups.',
-    'Choose PNG for the current frame. For motion, open Export… and choose a format, size and frame rate. Start with a small preview.',
+    'Choose File → Save project for editable work. Use File → Open project to restore the downloaded JSON, including the layer groups.',
+    'Choose Save image for the current frame. For motion, open Export… and choose a format, size and frame rate. Start with a small preview.',
     'Check the downloaded loop at its start and end before rendering a larger version.'
   ],'#expBtn',['#saveProject','#expBtn','#expBtn']],
   ['Save a four-format proof sheet','contact sheet compare crop aspect ratios flyer margins PNG',[
-    'Pause on the frame you want to compare. Open Studio tools and scroll to Frame proofs.',
+    'Pause on the frame you want to compare. Open View → Finish and proofs and scroll to Frame proofs.',
     'Choose Preview four formats. Check the flyer margins and click a proof to use that shape. Previewing restarts feedback trails.',
     'Choose Save sheet PNG to download the displayed stills together. If you changed your design, preview again before saving.'
   ],'#studioTools',['#studioTools','#previewProofs','#saveProofs']],
   ['Fit one look to every format','focal point subject crop aspect ratio portrait landscape square layout override only in 16:9 9:16',[
-    'In Compose, pick the format you designed in. Under Layers, expand Format layout and turn on Keep a focal point in every format. Drag the ring onto your subject.',
+    'Pick the format you designed in. Under Layers, expand Format layout and turn on Keep a focal point in every format. Drag the ring onto your subject.',
     'Switch format. The picture shifts so the subject keeps its place. To adjust one layer further, select it and turn on Only in that format, then change its scale and offsets or hide it.',
-    'Open Studio tools and choose Preview four formats to compare them. The other formats keep their own layout.'
+    'Open View → Finish and proofs and choose Preview four formats to compare them. The other formats keep their own layout.'
   ],'Layers',['#formatLayout','#formatLayout','#previewProofs']],
   ['Make a two-act poster','double bill lineup marquee type studies flyer ampersand',[
-    'Open Double bill in Compose. Select Billing strip under Layers, then switch to Look.',
+    'Open Double bill. Select Billing strip under Layers, then switch to Look.',
     'Under Text → Words, replace DOUBLE BILL with two names separated by a slash. Add a slash at the end so the last name stays separate when the line repeats.',
     'Return to Layers and select Halftone ampersand. Switch to Look → Text and try a single initial in place of the ampersand. The billing strip keeps scrolling independently.'
   ],'Text',['Layers','#tStr','Layers'],'Double bill'],
@@ -196,7 +196,7 @@ const HOW_TO=[
     'Try Syne for wide lettering, Fraunces for rounded serifs or Silkscreen for pixels. Use the arrows beside Font to step through the styles. Uncheck the box to edit just one plate.'
   ],'Text',['Layers','#tTogether','#tFont'],'Echo press'],
   ['Name and duplicate layers','copy clone rename offset ink poster echo press',[
-    'Open Echo press in Compose. Select Vermilion plate in Layers, type Red ink below the stack and press Enter. Clear the field and press Enter to restore the visualizer name.',
+    'Open Echo press. Select Vermilion plate in Layers, type Red ink below the stack and press Enter. Clear the field and press Enter to restore the visualizer name.',
     'Choose Duplicate. Red ink copy appears directly above Red ink and is selected. It shares the motion track, so the two impressions initially line up.',
     'Change the copy’s palette and horizontal offset to reveal a fourth ink. Toggle the copy off and on to compare it with the original poster.'
   ],'Layers',['#layerLabel','#layerDuplicate','Layers'],'Echo press']
@@ -218,16 +218,17 @@ function guideDestination(target){
     return true;
   }
   if(overviewOn) setOverview(false);
+  if(/^#(preview|save)Proofs$/.test(target) && !document.getElementById('studioDrawer')) studioEl('studioTools').click();
   const bySection=title=>[...panel.querySelectorAll('details[data-title]')].find(d=>d.dataset.title===title);
   const byTarget=()=>target.startsWith('#') ? document.getElementById(target.slice(1)) : bySection(target);
   const tab=byTarget()?.closest('details[data-tab]')?.dataset.tab;
-  if(tab==='layers') workspace('compose');
-  else if(tab){
+  if(tab){
     setTab(tab);
     if(window.innerWidth<=980 && !document.body.classList.contains('hideBrowser')) studioEl('browse').click();
   }
   // Switching to Layers rebuilds the character controls, so resolve again.
   const dest=byTarget();
+  if(dest?.closest('.adv') && !SETTINGS.allControls) setAllControls(true);
   if(!dest || dest.closest('[hidden]') || dest.disabled) return false;
   for(let el=dest;el;el=el.parentElement) if(el.tagName==='DETAILS') el.open=true;
   syncCollapseBtn();
@@ -289,11 +290,11 @@ walkEl('Show').onclick=()=>{
   if(guideDestination(target)) return;
   // A control can be absent until the user selects a compatible layer.
   const [fallback,note]=({
-    '#tlHelpB':['#tlBtn','Open Timeline first'],
+    '#tlSavedB':['#tlBtn','Open Timeline first'],
     '#auStop':['Motion','Start audio first'],
     '#revealPad':['Character builder','Open the pad first'],
     '#playReveal':['Character builder','Record a drag first'],
-    '#loopSeconds':['Sequence','Stop the sequence first'],
+    '#loopSeconds':['#tlBtn','Stop the timeline first'],
     'Text':['Layers','Select a text layer'],
     '#previewField':['Layers','Select a layer with a displacement map'],
     '#steerSource':['Layers','Select the layer to steer'],
@@ -303,7 +304,8 @@ walkEl('Show').onclick=()=>{
   walkEl('Show').textContent=note;
 };
 walkEl('Example').onclick=()=>{
-  guideDestination('Layers');
+  if(overviewOn) setOverview(false);
+  showBrowse('scenes');
   const index=SCENE_DEFS.findIndex(s=>s.name===lesson.scene);
   const find=()=>document.querySelector('#scGroups .bank button[data-i="'+index+'"]');
   if(!find()){

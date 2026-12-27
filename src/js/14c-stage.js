@@ -123,7 +123,7 @@ function stageGo(i,slot=STAGE.slots[i]){
   const firedAt=performance.now(), firedPhase=phase;
   const how = stageTransFor(slot, lookOfNow()), ms = slot.dur*1000;
   if(tlPlay) tlStop(true);   // the stage takes over from a playing timeline
-  seqPlay = null; stagePending = -1; stageAt = i;
+  stagePending = -1; stageAt = i;
   if(how === 'morph'){   // from the values on screen (mid-morph too); a transition still running carries on underneath
     const target = layersFromLook(slot.look)[0].st;
     target.aspect = S.aspect; target.res = S.res;
@@ -180,7 +180,7 @@ function stageShow(){
   panel.querySelectorAll('.stgSlot').forEach(r => { const i = +r.dataset.i; r.classList.toggle('on', i === stageAt); r.classList.toggle('wait', i === stagePending); });
 }
 
-/* file and sequence */
+/* stage files */
 function stageFileText(){ return JSON.stringify({app: 'gradient-forms', kind: 'stage', v: 1, saved: new Date().toISOString(), slots: STAGE.slots}, null, 1); }
 // add a stage file's slots after yours, skipping looks you already have; the message says what happened
 function stageImport(o){
@@ -195,18 +195,7 @@ function stageImport(o){
   const stored = saveStage();
   return `Added ${n} stage slot${n === 1 ? '' : 's'}` + (dup ? `, skipped ${dup} you already had` : '') + (full ? `; ${full} did not fit (${STAGE_MAX} at most)` : '') + '.' + (stored ? '' : ' This browser is blocking storage, so they last for this session only.');
 }
-// the stage as sequence steps: each slot plays two loops, entering the way it would live (a sequence transition fills its first loop)
-function stageToSteps(slots){
-  const steps = slots.map(s => ({name: s.name, loops: 2, trans: s.trans, look: clone(s.look)}));
-  steps.forEach((st, k)=>{ if(k === 0 || (st.trans === 'morph' && !canMorph(steps[k - 1], st))) st.trans = k === 0 ? 'cut' : 'fade'; });
-  return steps;
-}
-// sequence steps as slots (the first 20): a step's transition time is its first loop
-function stepsToSlots(steps){
-  return steps.slice(0, STAGE_MAX).map(st => sanitizeSlot({name: st.name, trans: st.trans === 'cut' || st.trans === 'morph' || XF_IDS.includes(st.trans) ? st.trans : 'fade', dur: Math.min(30, stepLoopSec(st)), look: clone(st.look), still: ''})).filter(Boolean);
-}
-
-/* stills for slots that came without one (from a file or the sequence): drawn like the layer stills, one per idle frame */
+/* stills for slots that came without one (from a file or the timeline): drawn like the layer stills, one per idle frame */
 function stageThumbStep(){
   const first = document.querySelector('.stgSlot .stgTh'); if(!first || !first.offsetParent) return false;
   for(const s of STAGE.slots){
@@ -240,7 +229,7 @@ function buildStageSection(){
         </div>
       </div>`).join('')}</div>
     <div class="hint">${n ? `<b>${n} of ${STAGE_MAX} slots.</b> Click a still, press its key in stage mode, or right-click it to learn a MIDI pad. A morph only works between looks of the same single visualizer; anything else crossfades. Firing during a transition carries on from what is on screen.` : 'Gather looks to play live: set one up, press <b>+ Add current look</b>, then fire it with a click, its number key in <b>Stage mode</b> (G), or a MIDI pad.'}</div>
-    <div class="btns stgFiles">${n ? '<button id="stgSave">Save stage file</button>' : ''}<button id="stgLoad">Load stage file…</button><input type="file" id="stgFile" accept=".json,application/json" hidden>${n ? '<button id="stgToSeq" title="Replace the sequence with these looks, two loops each">Send to sequence</button>' : ''}${SEQ.steps.length ? '<button id="stgFromSeq" title="Replace the stage with the sequence\'s looks (the first 20)">Load sequence</button>' : ''}${n ? '<button id="stgClear">Clear</button>' : ''}</div>
+    <div class="btns stgFiles">${n ? '<button id="stgSave">Save stage file</button>' : ''}<button id="stgLoad">Load stage file…</button><input type="file" id="stgFile" accept=".json,application/json" hidden>${n ? '<button id="stgToTl" class="adv" title="Add these looks to the end of the timeline, two loops each">Send to timeline</button>' : ''}${TL.clips.length ? '<button id="stgFromTl" class="adv" title="Replace the stage with the timeline\'s looks (the first 20)">Load timeline</button>' : ''}${n ? '<button id="stgClear">Clear</button>' : ''}</div>
     <div class="hint" id="stgMsg" hidden></div>`;
   buildStageCue(sec);
   const msg = t=>{ const m = sec.querySelector('#stgMsg'); if(m){ m.hidden = !t; m.textContent = t || ''; } };
@@ -262,10 +251,10 @@ function buildStageSection(){
     if(!o || o.kind !== 'stage'){ msg('That is not a stage file.'); return; }
     const t = stageImport(o); buildPanel(); showStageMsg(t);
   };
-  const toSeq = sec.querySelector('#stgToSeq');
-  if(toSeq) toSeq.onclick = ()=>{ const go = ()=>{ SEQ.steps = stageToSteps(STAGE.slots); SEQ.name = ''; seqPlay = null; saveSeq(); buildPanel(); showStageMsg(`The sequence now has these ${SEQ.steps.length} looks.`); }; if(SEQ.steps.length) confirmDelete(toSeq, go, 'Replace sequence?'); else go(); };
-  const fromSeq = sec.querySelector('#stgFromSeq');
-  if(fromSeq) fromSeq.onclick = ()=>{ const go = ()=>{ STAGE.slots = stepsToSlots(SEQ.steps); stageAt = -1; stagePending = -1; saveStage(); buildPanel(); showStageMsg(`The stage now has the sequence's ${STAGE.slots.length} looks.`); }; if(n) confirmDelete(fromSeq, go, 'Replace stage?'); else go(); };
+  const toTl = sec.querySelector('#stgToTl');
+  if(toTl) toTl.onclick = ()=>{ const {n: k, left} = stageToTl(); buildPanel(); showStageMsg(`Added ${k} clip${k === 1 ? '' : 's'} to the timeline.` + tlNote(left, 'look')); if(k) tlOpen(true); };
+  const fromTl = sec.querySelector('#stgFromTl');
+  if(fromTl) fromTl.onclick = ()=>{ const go = ()=>{ STAGE.slots = clipsToSlots(); stageAt = -1; stagePending = -1; saveStage(); buildPanel(); showStageMsg(`The stage now has ${STAGE.slots.length} of the timeline's ${TL.clips.length} clips.`); }; if(n) confirmDelete(fromTl, go, 'Replace stage?'); else go(); };
   const clr = sec.querySelector('#stgClear');
   if(clr) clr.onclick = ()=>confirmDelete(clr, ()=>{ STAGE.slots = []; stageAt = -1; stagePending = -1; saveStage(); buildPanel(); });
   let dragFrom = -1;

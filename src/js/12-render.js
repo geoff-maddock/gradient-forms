@@ -94,7 +94,7 @@ function getProgram(id){
 // exports and PNGs: compile right now, waiting if needed
 function finishProgramsNow(ids){ for(const id of ids){ if(!progCache[id] && !progFailed[id]){ startsThisFrame = 0; startProgram(id); finishProgram(id); } } }
 async function waitForPrograms(ids){
-  const deadline=performance.now()+60000;
+  const deadline=performance.now()+180000;   // through Direct3D on Windows the biggest shaders take most of a minute
   for(;;){
     if(performance.now()>deadline) throw new Error('Shader compilation timed out. Try fewer layers.');
     startsThisFrame = 0;
@@ -120,7 +120,7 @@ function resize(){
   const ar = S.aspect;
   let w = W, h = W/ar; if(h > H){ h = H; w = H*ar; }
   w = Math.max(50, Math.floor(w)); h = Math.max(50, Math.floor(h));
-  for(const id of ['guides','reference']){
+  for(const id of ['guides']){
     const el=document.getElementById(id);
     el.style.width=w+'px'; el.style.height=h+'px';
   }
@@ -408,7 +408,6 @@ function trackFrame(rawDt, now, drew){
 }
 function statusText(){
   let t = (phase*masterLoop()).toFixed(2) + ' / ' + masterLoop().toFixed(2) + 's';
-  if(seqPlay) t = seqStatus() + ' · ' + t;
   if(tlPlay) t = tlStatus() + ' · ' + t;
   if(SETTINGS.showFps) t += !playing ? ' · paused' : fpsNow ? ` · ${Math.round(fpsNow)} fps` : ' · … fps';   // '…' while the first frames are measured
   if(autoRes()) t += ` · ${AUTO_STEPS[autoIdx]}×`;
@@ -423,7 +422,7 @@ function tick(now){
   tempoStep(now);   // the beat clock, and loops that follow it (14c2-tempo.js)
   if(stagePending>=0) stageReady=stageIsReady(STAGE.slots[stagePending]);
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
-  else if(playing && !recording){ const prev = phase; phase = (phase + dt*tempoRate(now)/masterLoop()) % 1; if(phase < prev){ seqOnLoop(); stageOnLoop(); } }   // loop wrapped: the sequencer may move on, a waiting stage slot goes
+  else if(playing && !recording){ const prev = phase; phase = (phase + dt*tempoRate(now)/masterLoop()) % 1; if(phase < prev) stageOnLoop(); }   // loop wrapped: a waiting stage slot goes
   stageCueTick(now);
   perfStep(now/1000);   // a performance being recorded (12e3-performance.js)
   if(!recording && glReady()){
