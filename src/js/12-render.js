@@ -120,7 +120,7 @@ function resize(){
   const ar = S.aspect;
   let w = W, h = W/ar; if(h > H){ h = H; w = H*ar; }
   w = Math.max(50, Math.floor(w)); h = Math.max(50, Math.floor(h));
-  for(const id of ['guides','reference']){
+  for(const id of ['guides']){
     const el=document.getElementById(id);
     el.style.width=w+'px'; el.style.height=h+'px';
   }

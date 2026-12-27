@@ -118,7 +118,7 @@ function syncSceneBar(){
 }
 ovScFilter.oninput = ()=>{
   SC_FILTER = ovScFilter.value; syncSceneBar(); requestDraw();
-  const f = document.getElementById('scFilter');   // the Layers tab's list follows
+  const f = document.getElementById('scFilter');   // the list in Browse follows
   if(f){ f.value = SC_FILTER; renderSceneGroups(document.getElementById('scGroups')); }
 };
 ovScFilter.onkeydown = e=>{

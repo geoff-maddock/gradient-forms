@@ -257,7 +257,7 @@ function buildFlyerSection(){
 }
 /* Images: a logo (set in place of the name) and a photo (beside it) for each headliner */
 function buildFlyerImages(){
-  const sec = section('Images', true), heads = flyerHeads(Object.assign({}, FLYER_DEFAULT, FLYER.fields));
+  const sec = section('Images', false), heads = flyerHeads(Object.assign({}, FLYER_DEFAULT, FLYER.fields));
   const slot = (k, i, label)=>{
     const id = k + (i == null ? '' : i), u = flyerImageUrl(id), own = typeof FLYER.images[id] === 'string';
     return `<div class="flyerImg" data-slot="${id}"><div class="flyerThumb ${k}">${u ? `<img src="${u}" alt="">` : '<span>none</span>'}</div>

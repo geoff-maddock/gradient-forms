@@ -5,7 +5,7 @@ const SHORTCUTS = [
   ['Playback', [[K('Space'), 'Play / pause'], [K('O'), 'Overview: visualizers, presets, combinations or scenes'], [K('F'), 'Clean output (live): panels hidden, fullscreen'], [K('Esc'), 'Close Overview, a dialog or clean output']]],
   ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('/'), 'Search visualizers and presets'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")'], [K('⇧R'), 'Randomise every unlocked layer (lock layers with 🔓)']]],
   ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧0'), 'Motion set 1–10 when available'], [K('{', '}'), 'Previous / next motion set']]],
-  ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer'], [K(',', '.'), 'Previous / next scene (the Layers tab\'s list, as filtered)']]],
+  ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer'], [K(',', '.'), 'Previous / next scene (the list in Browse, as filtered)']]],
   ['Keyboard play', [[K('`'), 'Play from the keyboard on / off'], [K('Q') + ' – ' + K('O'), 'While playing: push a slider up'], [K('A') + ' – ' + K('L'), 'While playing: push it down'], [K('Z') + ' – ' + K('M'), 'While playing: pulse a layer'], [K('⇧') + ' letter', 'While playing: the letter\'s usual shortcut'], [K('⇧`'), 'Record what you play as a loop / cancel']]],
   ['Tempo', [[K('P'), 'Tap the tempo: three taps or more'], [K('⇧P'), 'Downbeat: this is beat one']]],
   ['Stage', [[K('B'),'Fade to black or restore in Stage / Live'], [K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
@@ -48,9 +48,9 @@ function setHelp(v,shortcuts=false){
     const focus=shortcuts ? document.getElementById('helpKeys') : helpSearch;
     focus.focus({preventScroll:true});
   }
-  else { const b=helpReturn?.isConnected ? helpReturn : document.getElementById('helpBtn'); b?.focus(); }
+  else { const b=helpReturn?.isConnected ? helpReturn : document.getElementById('studioHelp'); b?.focus(); }
 }
-for(const id of ['helpBtn','quickKeys','helpKeys']) document.getElementById(id).onclick=()=>setHelp(true,true);
+document.getElementById('helpKeys').onclick=()=>setHelp(true,true);
 document.getElementById('helpGuides').onclick=()=>setHelp(true);
 // The downloaded studio runs without a sibling help file.
 if(location.protocol==='file:'){
