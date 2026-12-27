@@ -5780,6 +5780,11 @@ vec3 image(vec2 p){
 glyphs: {
   name:'Collage glyphs', kind:'2d', bg:true,
   params:[
+    ['layout','Layout: scatter · mosaic · stickers',0,2,1,0,I], ['family','Symbols: all · mystic · night sky · garden · pop',0,4,1,0,I],
+    ['tiles','Big pieces across the short side',1,6,1,2,I], ['split','Split into smaller pieces',0,1,.01,.55], ['gaps','Empty spaces',0,1,.01,0],
+    ['symScale','Symbol scale',.5,1.3,.01,1], ['tilt','Tilt',0,1,.01,.3], ['line','Ink line weight',.3,2.5,.05,1], ['tone','Printed dots',0,1,.01,.6],
+    ['cut','Sticker shape: mixed · square · circle · arch · starburst',0,4,1,0,I], ['wobble','Wobbly cut edge',0,1,.01,.5], ['edge','White border',0,1,.01,.5], ['shadow','Drop shadow',0,1,.01,.6],
+    ['swaps','Swaps / loop (0 = still)',0,32,1,4,I], ['swapShare','Share that swap',0,1,.01,.6], ['sync','Swap together',0,1,.01,0], ['land','Landing bounce',0,1,.01,.4],
     ['symbols','Symbol scatter',0,1,.01,.8], ['symSet','Symbols: all · eyes · targets · plus & rings · squares · eyeballs',0,5,1,0,I],
     ['symDensity','Symbols across the frame',4,60,.5,22], ['symFill','Symbol fill (share of cells)',0,1,.01,.45],
     ['symSize','Symbol size',.1,1,.01,.55], ['symJitter','Layout: rows → scattered',0,1,.01,.3],
@@ -5793,11 +5798,16 @@ glyphs: {
     ['boil','Boil (jitter)',0,1,.01,.3], ['boilSteps','Boil steps / loop',1,96,1,36,I],
     ['ink','Ink darkness',0,1,.01,.9], ['colSpan','Colour span',0,1,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-8,8,1,0,I],
   ],
-  groups:{symbols:'Shape', symSet:'Shape', symDensity:'Shape', symFill:'Shape', symSize:'Shape', symJitter:'Layout', flicker:'Animation', flickerSteps:'Animation',
+  // the scatter and the drawn layouts share only their eyes' movement, the boil and the ink
+  hides:p => p.layout < .5 ? ['family', 'tiles', 'split', 'gaps', 'symScale', 'tilt', 'line', 'tone', 'cut', 'wobble', 'edge', 'shadow', 'swaps', 'swapShare', 'sync', 'land']
+    : ['symbols', 'symSet', 'symDensity', 'symFill', 'symSize', 'symJitter', 'flicker', 'flickerSteps', 'panels', 'panelShape', 'placement', 'panelSize', 'pixel', 'panelSteps', 'panelPos',
+      'eyes', 'eyeCentre', 'eyeSize', 'rays', 'rayLen', 'spin', 'irisPos', 'goldPos', 'colSpan'].concat(p.layout < 1.5 ? ['cut', 'wobble', 'edge', 'shadow'] : []),
+  groups:{layout:'Shape', family:'Shape', tiles:'Layout', split:'Layout', gaps:'Layout', symScale:'Shape', tilt:'Layout', line:'Shape', tone:'Colour & shading',
+    cut:'Shape', wobble:'Shape', edge:'Shape', shadow:'Colour & shading', swaps:'Animation', swapShare:'Animation', sync:'Animation', land:'Animation', symbols:'Shape', symSet:'Shape', symDensity:'Shape', symFill:'Shape', symSize:'Shape', symJitter:'Layout', flicker:'Animation', flickerSteps:'Animation',
     panels:'Shape', panelShape:'Shape', placement:'Layout', panelSize:'Shape', pixel:'Shape', panelSteps:'Animation', panelPos:'Colour & shading',
     eyes:'Shape', eyeCentre:'Shape', eyeSize:'Shape', rays:'Shape', rayLen:'Shape', blink:'Animation', blinkCycles:'Animation', look:'Animation', lookCycles:'Animation', spin:'Animation',
     irisPos:'Colour & shading', goldPos:'Colour & shading', boil:'Animation', boilSteps:'Animation', ink:'Colour & shading', colSpan:'Colour & shading'},
-  glsl: `
+  glsl: SYMBOL_LIB + `
 // Collage glyphs: the small parts of a dense digital collage, over an optional transparent
 // background, each with its own amount so copies with different presets can be stacked:
 //   symbol scatter: tiny eyes, crosshair targets, plus signs, rings, squares and eyeballs in loose rows,
@@ -5809,6 +5819,9 @@ glyphs: {
 //     glancing, or an eyeball, or nothing (a bare sunburst), in a halo of tapered spikes and a
 //     hatched ring.
 // Everything boils: jitters to a new spot each step, like stop-motion.
+// Or, in place of the scatter, drawn symbols (01a-symbols.js) in pieces of mixed sizes: a square is split in four,
+// and some of those again. A mosaic fills the frame edge to edge; stickers are cut shapes with a border and a shadow.
+// Each piece swaps for another symbol a whole number of times per loop, at its own moment or all together.
 // Seamless: flicker, redraws and boil step a whole number of times per loop; blinks, glances and
 // halo turns are whole cycles.
 bool glPanelIn(float sh, vec2 q, vec2 hs){       // inside a panel: rectangle, cross, arch (a full wall is a big rectangle)
@@ -5848,9 +5861,60 @@ vec3 glSym(float k, vec2 u, float s, float aa){
   }
   return vec3(line, acc, wh);
 }
+vec3 glStop(float i, float off){ return pal((i + .02)/float(uNStops) + off); }   // a flat palette colour by number
+// a sticker's outline, about 0.95 across from the middle
+float glCut(float k, vec2 v){
+  if(k < 1.5) return syBox(v, vec2(.88));
+  if(k < 2.5) return length(v) - .94;
+  if(k < 3.5) return v.y > .1 ? length(v - vec2(0., .1)) - .82 : syBox(v + vec2(0., .4), vec2(.82, .52));
+  return syStar(v, 16., 1.02, .86);
+}
+vec4 glPieces(vec2 p, float px, float asp, float off, float bst){
+  syCol = vec4(background(gl_FragCoord.xy/uRes), 1.); syInk = glInk();
+  bool stick = floor(u_layout + .5) > 1.5;
+  // find the piece: a grid centred on the frame, its squares split up to three times
+  float s = 2.*min(asp, 1.)/floor(u_tiles + .5), lv = 0.;
+  vec2 q = p + s*.5*ceil(2.*vec2(asp, 1.)/s - .001), id = floor(q/s);
+  for(int i = 0; i < 3; i++){
+    if(hash12(id*1.7 + lv*13.1) >= u_split*(1. - .18*lv)) break;
+    s *= .5; id = floor(q/s); lv += 1.;
+  }
+  vec2 l = q - (id + .5)*s; float R = s*.5*(stick ? .92 : 1.); id += lv*31.;
+  if(hash12(id*2.3 + 5.) < u_gaps) return syCol;
+  // which symbol and colours: a new pick each swap
+  float n = floor(u_swaps + .5), w = hash12(id + 3.7), x = uPhase*n + w*(1. - u_sync), st = 0., since = 1.;
+  if(n > .5 && hash12(id + 8.1) < u_swapShare){ st = mod(floor(x), n); since = fract(x); }
+  vec3 z = hash33(vec3(id, st*7.7 + 1.)), y = hash33(vec3(id + 4.4, st*3.7 + 2.));
+  float N = float(uNStops), g = floor(z.x*N), ia = g + 1. + floor(z.y*(N - 1.)), ib = g + 1. + mod(ia - g + floor(z.z*max(N - 2., 1.)), max(N - 1., 1.));
+  float ic = ia + ib - g; if(mod(ic - g, N) < .5) ic = ib;   // no colour matches the ground
+  vec3 ground = glStop(g, off), ca = glStop(ia, off), cb = glStop(ib, off), cc = glStop(ic, off);
+  vec2 jit = glJit(vec3(id, 3.), bst);
+  vec2 u = rot(u_tilt*(y.x - .5) + jit.x*.12)*l/R + jit*.05;
+  syPx = px*.75/R; syLw = max(.024*u_line, syPx*.6);
+  vec2 d = u; vec4 was; float edge = -9.;
+  if(stick){
+    float k = floor(u_cut + .5); if(k < .5) k = 1. + floor(y.y*4.);
+    float wob = u_wobble*(.024*sin(u.x*23. + z.x*9.) + .02*sin(u.y*31. + z.y*9.));
+    syCol = bgOver(syCol, vec3(0.), .62*u_shadow*smoothstep(.07, -.05, glCut(k, u - vec2(.05, -.07)) + wob));
+    edge = glCut(k, u) + wob; syFill(edge - .07*u_edge, SY_PAPER); was = syCol; syFill(edge, ground);
+    d = u*1.42; if(k > 2.5 && k < 3.5) d.y += .1;
+  } else { syFill(-9., ground); d = u*1.17; }
+  float dots = length(fract(rot(.78)*u*8.) - .5) - .48*u_tone*smoothstep(1., -1.1, u.y);
+  syCol = bgOver(syCol, mix(ground, cb, .5), clamp(.5 - dots/(8.*syPx), 0., 1.)*step(.01, u_tone));
+  if(stick) syCol = mix(was, syCol, syCov(edge));
+  // the symbol, landing with a bounce after a swap
+  float grow = u_symScale*(1. + u_land*.7*exp(-since*9.)*cos(since*26.)*smoothstep(1., .9, since));
+  d /= grow; syPx /= grow; syPx *= stick ? 1.42 : 1.17; syLw = max(.024*u_line, syPx*.6);
+  float f = floor(u_family + .5); vec2 run = ${SYMBOL_FAMILIES.map(([, from, many], i) => `f < ${i}.5 ? vec2(${from}., ${many}.)`).join(' : ')} : vec2(0., 24.);
+  float lid = 1. - u_blink*pow(max(0., cos(T*floor(u_blinkCycles + .5) + z.x*TAU)), 60.), lc = T*floor(u_lookCycles + .5);
+  if(max(abs(d.x), abs(d.y)) < 1.15) syDraw(int(run.x + min(floor(y.z*run.y), run.y - 1.)), d, ca, cb, cc, lid, u_look*vec2(cos(lc + z.y*TAU), sin(2.*lc + z.z*TAU)));
+  if(!stick){ syPx = px*.75; syFill(-(max(abs(l.x), abs(l.y)) - s*.5 + .006*u_line), syInk); }   // the line between tiles
+  return syCol;
+}
 vec3 image(vec2 p){
   float px = length(fwidth(p)) + 1e-6;          // once, outside every branch
   float asp = uRes.x/uRes.y, off = u_offset + uPhase*(floor(u_flow + .5) + uPalCycles);
+  if(floor(u_layout + .5) > .5) return bgDone(glPieces(p, px, asp, off, floor(uPhase*floor(u_boilSteps + .5))));
   float bst = floor(uPhase*floor(u_boilSteps + .5));
   vec4 col = vec4(background(gl_FragCoord.xy/uRes), 1.); vec3 ink = glInk();
   // pixel panels (at the back): rectangles, crosses, arches, or one wall filling the frame

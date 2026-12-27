@@ -815,12 +815,12 @@ const MOTION_DEFS = {
     'Halftone breathe | p.dotSize sin 2 .15',
   ],
   glyphs:[
-    'Spine breathe | p.panelSize sin 1 .04',
+    'Spine breathe | p.panelSize sin 1 .04; p.symScale sin 1 .06',
     'Die colour sweep | p.panelPos ramp 1 1',
     'Colour drift | p.offset ramp 1 1',
-    'Flicker swell | p.flicker sin 1 .2',
+    'Flicker swell | p.flicker sin 1 .2; p.tilt sin 1 .3',
     'Boil pulse | p.boil sin 2 .2',
-    'Ray breathe | p.rayLen sin 1 .2',
+    'Ray breathe | p.rayLen sin 1 .2; p.tone sin 1 .3',
   ],
   beadCoils:[
     'Turn | m.roll ramp 1 6.2832',
