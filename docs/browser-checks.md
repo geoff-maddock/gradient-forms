@@ -22,6 +22,7 @@ What has been tried, and what still needs a person with a device ([#310](https:/
 | MIDI learn, pickup, unplug, reconnect | A stand-in for the browser's MIDI, no controller |
 | MIDI clock: lock on, start, drop out | Generated messages with timing jitter, no device |
 | Output window: open, close, reopen | A second window in headless mode, no projector |
+| Installed copy without a connection | The site switched off, slow, broken and updated; every font, the help page and a shared link |
 | Lost graphics context | Simulated |
 | Scene changes with audio, one minute | Memory, textures and time per frame stayed level |
 
@@ -39,6 +40,7 @@ Write the browser, version and device beside each line.
 - [ ] A real MIDI controller: learn, pickup, unplug and reconnect
 - [ ] MIDI clock from DJ software or a drum machine: tempo, start, stop, and unplugging it mid-set
 - [ ] The output window full screen on a projector: close it and open it again
+- [ ] Install the app from the live site on a computer, an iPhone and an Android phone, then open it in airplane mode
 - [ ] Thirty minutes of scene changes with audio on a real graphics card (`node tests/render/input.js --soak=1800` does it on the software renderer)
 - [ ] Sleep and wake, or a graphics driver reset
 - [ ] The benchmark on a real graphics card: View → Speed test (turn on All controls)

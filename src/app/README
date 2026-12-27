@@ -1,0 +1,3 @@
+What makes the live site installable. build.js copies these beside dist/index.html, with the fonts and sw.js filled in.
+The PNGs are icon.svg drawn at each size. icon-512.png and icon-192.png have clear corners; the maskable and Apple ones
+are full squares, because the system cuts them to its own shape.
