@@ -1497,6 +1497,37 @@ section('keyboard play');
   ok(!/keyMaps|keyPlay/.test(fnSource('linkObject')) && /recording \? null/.test(script.slice(script.indexOf('const keyOf'), script.indexOf('const keyOf') + 80)), 'keys: links and exports leave them out');
 }
 
+section('recorded performances');
+{
+  const A = vm.runInContext('({perfTarget, perfMoved, perfEncode, perfDecode, perfAt, cleanPerf, perfLoop, perfThin, perfCurve, perfValues, perfKeepLayer, perfMovesLayer, layerProps, newLayer, PERF_POINTS})', ctx);
+  const near = (a, b, e) => Math.abs(a - b) <= e, take = (f, n = 130, end = 1.1) => Array.from({length: n + 1}, (_, i) => [i/n*end, f(i/n*end)]);
+  ok(A.perfTarget('x', 'cutup') && A.perfTarget('g.zoom', 'flower') && A.perfTarget('p.inkShift', 'cutup') && A.perfTarget('g.azim', 'flower').wrap, 'takes: layer, view and form sliders can be recorded');
+  ok(!A.perfTarget('p.nope', 'cutup') && !A.perfTarget('g.grain', 'cutup') && !A.perfTarget('constructor', 'cutup') && !A.perfTarget('g.zoom', 'fxFold') && !A.perfTarget('x', 'nope'), 'takes: nothing else can');
+  const pts = [[0, -.5], [.25, 1], [1, -.5]], c = A.perfEncode(pts), back = A.perfDecode(c);
+  ok(back.length === 3 && back.every((p, i) => near(p[0], pts[i][0], 2e-4) && near(p[1], pts[i][1], 4e-4)), 'takes: a curve survives being stored');
+  ok(near(A.perfAt(c, .125), .25, .002) && near(A.perfAt(c, 1.125), .25, .002) && near(A.perfAt(c, -.875), .25, .002) && near(A.perfAt(c, 0), -.5, .001), 'takes: it is read between its points, loop after loop');
+  // starts at .7 of the loop, ends somewhere else than it began
+  const v = A.perfLoop(take(u => u), .7, .1, 200);
+  ok(v.length === 201 && near(v[0], .3, .01) && v[200] === v[0], 'takes: each moment is put where in the loop it was played');
+  ok(v.every((x, i) => !i || Math.abs(x - v[i - 1]) < .11), 'takes: the end runs into the start without a jump');
+  const spin = A.perfLoop(take(u => u*6), .3, .1, 200, 6); ok(spin.every((x, i) => !i || near(x - spin[i - 1], .03, .01)) && near(spin[200] - spin[0], 6, .01), 'takes: a whole turn keeps turning through the end of the loop');
+  const wave = Array.from({length: 241}, (_, i) => Math.sin(i/240*Math.PI*2)), thin = A.perfThin(wave, .004);
+  const line = A.perfEncode(thin); ok(thin.length < 60 && wave.every((x, i) => near(A.perfAt(line, Math.min(i, 239.99)/240), x, .012)), 'takes: a curve is kept with few points and stays close (' + thin.length + ')');
+  let s = 1; const rough = Array.from({length: 1801}, () => (s = s*16807 % 2147483647)/2147483647); ok(A.perfThin(rough, .004).length <= A.PERF_POINTS, 'takes: the wildest take still fits');
+  const t = A.perfTarget('x', 'cutup'), opt = {start: 0, join: .1, loop: 4};
+  ok(A.perfCurve(t, take(() => .001), opt) === null, 'takes: a slider that hardly moved is left out');
+  const one = A.perfCurve(t, take(u => u > .4 && u < .6 ? .5 : 0), opt), two = A.perfCurve(t, take(u => u > .1 && u < .3 ? .2 : 0), {...opt, was: one});
+  ok(near(A.perfAt(two, .5), .5, .02) && near(A.perfAt(two, .2), .2, .02) && near(A.perfAt(two, .8), 0, .02), 'takes: a second take adds to the first');
+  ok(A.perfMoved(t, 1.9, .5) === 2 && near(A.perfMoved(A.perfTarget('turn', 'cutup'), 170, 20), -170, 1e-9), 'takes: a slider stops at its end, an angle goes round');
+  const L = A.newLayer({scene: 'cutup', p: {inkShift: .2}, g: {}}, {x: .1, perf: {x: one, 'p.inkShift': one, 'p.nope': one}});
+  const own = A.perfValues(L, 'cutup', '', .5, false, id => L[id]); ok(near(own.x, .6, .02) && Object.keys(own).length === 1 && A.perfMovesLayer(L), 'takes: playback adds to the slider as it is set');
+  L.routes = {x: {source: 'pointerX', from: 0, to: 1, cycles: 1, smooth: 0, bypass: false}}; ok(A.perfValues(L, 'cutup', '', .5, true, id => L[id]) === null && A.perfValues(L, 'cutup', '', .5, false, id => L[id]), 'takes: the pointer has its sliders back only while recording');
+  const saved = A.layerProps(L); ok(Object.keys(saved.perf).sort().join() === 'p.inkShift,x' && JSON.stringify(A.layerProps({...saved, vis: 'cutup'}).perf) === JSON.stringify(saved.perf), 'takes: a saved layer keeps them, and drops sliders its form does not have');
+  A.perfKeepLayer(L); ok(Object.keys(L.perf).join() === 'x', 'takes: another form keeps only the moves of the layer itself');
+  const bad = [{...one, d: one.d.slice(0, -1)}, {...one, d: '<b>' + one.d.slice(3)}, {...one, hi: 1e9}, {...one, lo: NaN}, {...one, lo: '0'}, {...one, d: one.d.slice(4)}, {...one, d: 'A'.repeat(4004)}, null, 7];
+  ok(bad.every(x => A.cleanPerf({x}, 'cutup') === undefined) && A.cleanPerf('x', 'cutup') === undefined && A.cleanPerf({x: one}, 'nope') === undefined, 'takes: broken curves in a link are dropped');
+}
+
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');

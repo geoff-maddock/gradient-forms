@@ -6,7 +6,7 @@ const SHORTCUTS = [
   ['Visualizers & presets', [[K('←', '→'), 'Previous / next visualizer'], [K('/'), 'Search visualizers and presets'], [K('1') + ' – ' + K('0'), 'Load preset 1–10'], [K('[', ']'), 'Previous / next preset'], [K('M'), 'Morph between presets on / off'], [K('R'), 'Randomise (see "Randomise keeps")'], [K('⇧R'), 'Randomise every unlocked layer (lock layers with 🔓)']]],
   ['Motion', [[K('T'), 'Motion on / off'], [K('⇧1') + ' – ' + K('⇧0'), 'Motion set 1–10 when available'], [K('{', '}'), 'Previous / next motion set']]],
   ['Layers', [[K('L'), 'Edit the next layer'], [K('⇧L'), 'Edit the previous layer'], [K(',', '.'), 'Previous / next scene (the list in Browse, as filtered)']]],
-  ['Keyboard play', [[K('`'), 'Play from the keyboard on / off'], [K('Q') + ' – ' + K('O'), 'While playing: push a slider up'], [K('A') + ' – ' + K('L'), 'While playing: push it down'], [K('Z') + ' – ' + K('M'), 'While playing: pulse a layer'], [K('⇧') + ' letter', 'While playing: the letter\'s usual shortcut']]],
+  ['Keyboard play', [[K('`'), 'Play from the keyboard on / off'], [K('Q') + ' – ' + K('O'), 'While playing: push a slider up'], [K('A') + ' – ' + K('L'), 'While playing: push it down'], [K('Z') + ' – ' + K('M'), 'While playing: pulse a layer'], [K('⇧') + ' letter', 'While playing: the letter\'s usual shortcut'], [K('⇧`'), 'Record what you play as a loop / cancel']]],
   ['Tempo', [[K('P'), 'Tap the tempo: three taps or more'], [K('⇧P'), 'Downbeat: this is beat one']]],
   ['Stage', [[K('B'),'Fade to black or restore in Stage / Live'], [K('G'), 'Stage mode on / off (Live tab)'], [K('1') + ' – ' + K('0'), 'In stage mode: fire slot 1–10'], [K('⇧1') + ' – ' + K('⇧0'), 'In stage mode: fire slot 11–20'], [K('[', ']') + ' or ' + K('←', '→'), 'In stage mode: previous / next slot']]],
   ['Output effects', [[K('Alt/⌥') + ' ' + K('1') + ' – ' + K('8'), 'Switch an output effect on / off'], [K('Alt/⌥') + ' ' + K('0'), 'Bypass them all, or bring them back']]],
@@ -85,6 +85,8 @@ window.addEventListener('keydown', e=>{
     return;   // leave every other browser shortcut alone (Ctrl+S used to save a PNG too)
   }
   if(rackKey(e) || e.altKey) return;   // Output effects (12g-output-rack.js)
+  if(e.code === 'Backquote' && e.shiftKey){ e.preventDefault(); if(!e.repeat) perfRun ? perfStop() : perfArm(); return; }
+  if(e.key === 'Escape' && perfRun){ perfStop(); return; }
   if(e.code === 'Backquote' && !e.shiftKey){ e.preventDefault(); if(!e.repeat) setKeyPlay(!keyPlayOn); return; }
   if(e.key === 'Escape' && keyPlayOn){ setKeyPlay(false); return; }
   if(keyPlayDown(e)) return;   // keyboard play has the letters while it is on
