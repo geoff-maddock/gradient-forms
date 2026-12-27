@@ -831,7 +831,7 @@ const MOTION_DEFS = {
     'Band shimmer | p.bandStep sin 1 .08',
   ],
   portal:[
-    'Breathe | p.archW sin 1 .03; p.gateW sin 1 .04',
+    'Breathe | p.archW sin 1 .03; p.gateW sin 1 .04; p.glyphSize sin 2 .08',
     'Corridor pulse | p.depth sin 1 .03; p.light sin 2 .3',
     'Colour drift | p.offset ramp 1 1',
     'Stair climb | p.stairTop sin 1 .1; p.gateH sin 1 .08',

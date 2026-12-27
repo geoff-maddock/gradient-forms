@@ -3670,7 +3670,7 @@ section('collage glyphs');
   ok(/vec2 c = \(NE < 1\.5 \? vec2\(0\.\)/.test(g), 'a single radiant sits in the middle of the frame');
   ok(/if\(ec > 1\.5\) continue;/.test(g) && /\/\/ an eyeball/.test(g), 'radiants can have an eye, an eyeball or nothing (a bare sunburst)');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
-  ok(R.BANKS.glyphs.length === 22 && R.MOTION_DEFS.glyphs.length === 6 && R.MOTION_DEFS.glyphs.every(m => !/p\.(panelSize|flicker|rayLen)/.test(m) || /p\.(symScale|tilt|tone)/.test(m)), 'twenty-two presets, and six motion sets that move the drawn layouts too');
+  ok(R.BANKS.glyphs.length === 28 && R.MOTION_DEFS.glyphs.length === 6 && R.MOTION_DEFS.glyphs.every(m => !/p\.(panelSize|flicker|rayLen)/.test(m) || /p\.(symScale|tilt|tone)/.test(m)), 'twenty-eight presets, and six motion sets that move the drawn layouts too');
   const B = R.BANKS.glyphs;
   ok(B.some(p => p.p.symSet === 5) && B.some(p => p.p.panelShape === 3) && B.some(p => p.p.eyeCentre === 2) && B.some(p => p.p.panelShape === 4), 'presets show an eyeball swarm, a circuit wall, a bare sunburst and circuit chips');
   ok(B.some(p => p.bg.mode === 2), 'a preset shows the transparent background (for stacking)');
@@ -3697,7 +3697,7 @@ section('drawn symbols');
   ok(parts > 250 && !wrong.length, `every part reads and stays on the sheet (${wrong.slice(0, 3).join('; ')})`);
   const pp = R.parseIconPart('b=9f|*3> M1 2');
   ok(pp.fill === 'b' && pp.tube === 9 && pp.solid && pp.mirror && pp.times === 3 && pp.clip && !pp.outline, 'a part: its colour, tube, mirror, copies and clip');
-  ok(/if\(loc\.uIcons\) bindIcons\(loc, ep\.family\);/.test(script) && /iconTex = null;/.test(script), 'the icons are bound for a scene that reads them, and baked again after a lost graphics context');
+  ok(/if\(loc\.uIcons\) bindIcons\(loc, ep\.family, sc\.icons && !sc\.icons\(ep\)\);/.test(script) && /iconTex = null;/.test(script), 'the icons are bound for a scene that reads them, and baked again after a lost graphics context');
   ok(R.SYMBOL_FAMILIES.every(([, from, many]) => from >= 0 && many > 0 && from + many <= 80), 'families are runs of the list');
   const used = new Set(); for (const [, from, many] of R.SYMBOL_FAMILIES.slice(1, -1)) for (let i = 0; i < many; i++) used.add(from + i);
   ok(JSON.stringify(R.SYMBOL_FAMILIES.slice(0, 5)) === '[["classics",0,24],["mystic",0,8],["night sky",12,7],["garden",7,5],["pop",19,5]]', 'the first five families keep their runs, so saved looks keep their symbols');
@@ -3707,12 +3707,12 @@ section('drawn symbols');
   ok((g.match(/syDraw\(/g) || []).length === 2 && (lib.match(/textureLod\(/g) || []).length === 1, 'a symbol is read from the texture in one place');
   // old looks
   ok(def('layout') === 0 && B.slice(0, 6).every(p => !p.p.layout) && ['Collage scatter', 'Eyeball swarm', 'Circuit wall', 'Sunburst', 'Chip wall', 'Chip spine'].every((n, i) => B[i].name === n), 'saved looks, which have no layout, stay a scatter, and the first six presets keep their places');
-  ok(B.slice(6).length === 16 && B.slice(6).every(p => p.p.layout > 0) && [1, 2].every(l => B.some(p => p.p.layout === l)) && [2, 3, 4].every(f => B.some(p => p.p.family === f)), 'the presets after them show both layouts and the families');
+  ok(B.slice(6).length === 22 && B.slice(6).every(p => p.p.layout > 0) && [1, 2, 3, 4, 5].every(l => B.some(p => p.p.layout === l)) && [2, 3, 4].every(f => B.some(p => p.p.family === f)), 'the presets after them show every drawn layout and the families');
   // which controls show
   const h = l => sc.hides({layout: l});
-  ok([0, 1, 2, 3].every(l => h(l).every(id => ids.includes(id)) && !h(l).includes('layout')), 'only real controls are hidden, and never the layout');
+  ok([0, 1, 2, 3, 4, 5].every(l => h(l).every(id => ids.includes(id)) && !h(l).includes('layout')), 'only real controls are hidden, and never the layout');
   ok(h(0).includes('tiles') && !h(0).includes('panels') && h(1).includes('panels') && h(1).includes('cut') && !h(2).includes('cut') && !h(1).includes('blink'), 'each layout shows its own controls');
-  ok(ids.every(id => [0, 1, 2, 3].some(l => !h(l).includes(id))), 'every control shows in some layout');
+  ok(ids.every(id => [0, 1, 2, 3, 4, 5].some(l => !h(l).includes(id))), 'every control shows in some layout');
   // swaps close the loop: at the end of it every piece is back on its first symbol
   ok(/x = uPhase\*n \+ w\*\(1\. - u_sync\)/.test(g) && /st = mod\(floor\(x\), n\);/.test(g), 'pieces swap a whole number of times per loop');
   // the ground's colour is never used for the first two colours or the third
@@ -4224,7 +4224,7 @@ section('portal');
   ok((g.match(/fwidth/g) || []).length === 1, 'pixel width taken once');
   // symmetric: everything is drawn from q = (|x|, y); the raw p.x is never read again
   const body = g.slice(g.indexOf('vec3 image(vec2 p)'));
-  ok(/vec2 q = vec2\(abs\(p\.x\), p\.y\);/.test(body) && (body.match(/p\.x/g) || []).length === 1, 'everything is drawn from (|x|, y), so the frame is mirrored left to right');
+  ok(/vec2 q = vec2\(abs\(p\.x\), p\.y\);/.test(body) && (body.match(/p\.x/g) || []).length === 2 && /vec2 k = vec2\(p\.x, p\.y - \.5\*\(FT/.test(body), 'everything but the glyph over the arch is drawn from (|x|, y), so the frame is mirrored left to right');
   // seamless: checkers scroll whole pairs of squares; breathing and colour flow are whole cycles
   ok(/floor\(\(q\.y - uPhase\*2\.\*floor\(u_scroll \+ \.5\)\*cs\)\/cs\)/.test(g) && /float br = sin\(T\*floor\(u_breatheCycles \+ \.5\)\);/.test(g) && /uPhase\*\(floor\(u_flow \+ \.5\) \+ uPalCycles\)/.test(g), 'checkers scroll whole pairs of squares per loop; breathing and colour flow run whole cycles');
   const chk = (x, y, cs, n, ph) => ((Math.floor(x / cs + .5) + Math.floor((y - ph * 2 * n * cs) / cs)) % 2 + 2) % 2;
@@ -4299,7 +4299,7 @@ section('portal');
     if (Math.abs(d) > 1e-3 && (d < 0) !== inside) pOK = false; }
   ok(pOK, 'corner panels are rectangles with a three-step notch cut from their inner corner');
   // presets
-  ok(R.BANKS.portal.length === 12 && R.MOTION_DEFS.portal.length === 6, 'twelve presets and six motion sets');
+  ok(R.BANKS.portal.length === 18 && R.MOTION_DEFS.portal.length === 6, 'eighteen presets and six motion sets');
   const BK = R.BANKS.portal;
   ok([0, 1, 2].every(v => BK.some(p => p.p.archShape === v)), 'presets show round, pointed and horseshoe arches');
   ok(BK.some(p => p.bg.mode === 2 && p.p.floor === 0) && BK.some(p => p.p.floor === 1) && BK.some(p => p.p.shade < 0) && BK.some(p => p.p.echo > 0) && BK.some(p => p.p.lineTint > .5), 'presets show an open doorway on a clear ground, a checker corridor, haze, echo lines and neon outlines');
@@ -4412,11 +4412,11 @@ section('portal corridor');
   const sc = R.SCENES.portal, g = sc.glsl, B = R.BANKS.portal, ids = sc.params.map(d => d[0]), def = id => sc.params.find(d => d[0] === id)[5];
   // old looks have no view and nothing at the far end, so they stay the gate they were
   ok(def('view') === 0 && def('inside') === 0 && B.slice(0, 6).every(p => !p.p.view && !p.p.inside), 'a saved look without a view stays today\'s gate, with an empty doorway');
-  ok(['Red temple', 'Pastel cloister', 'Neon gate', 'Horseshoe court', 'Gothic nave', 'Open doorway'].every((n, i) => B[i].name === n) && B.slice(6).length === 6 && B.slice(6).every(p => p.p.view === 1), 'the first six presets keep their places; six corridors follow');
-  ok(new Set(B.slice(6).map(p => p.p.walls | 0)).size >= 3 && new Set(B.slice(6).map(p => p.p.ground | 0)).size === 3 && B.some(p => p.p.standing) && B.some(p => p.p.mixed), 'the corridors show most walls, every ground, standing gates and mixed doorways');
+  ok(['Red temple', 'Pastel cloister', 'Neon gate', 'Horseshoe court', 'Gothic nave', 'Open doorway'].every((n, i) => B[i].name === n) && B.slice(6, 12).every(p => p.p.view === 1), 'the first six presets keep their places; six corridors follow');
+  ok(new Set(B.slice(6, 12).map(p => p.p.walls | 0)).size >= 3 && new Set(B.slice(6, 12).map(p => p.p.ground | 0)).size === 3 && B.some(p => p.p.standing) && B.some(p => p.p.mixed), 'the corridors show most walls, every ground, standing gates and mixed doorways');
   // the controls for the view in use
-  const gate = sc.hides({view: 0, inside: 0}), cor = sc.hides({view: 1, inside: 1});
-  ok([...gate, ...cor].every(id => ids.includes(id)) && ids.every(id => !gate.includes(id) || !cor.includes(id)), 'only real controls are hidden, and each shows in one view or both');
+  const gate = sc.hides({view: 0, inside: 0}), cor = sc.hides({view: 1, inside: 1}), all = [gate, cor, sc.hides({view: 1, inside: 3}), sc.hides({view: 2, fill: 0})];
+  ok(all.flat().every(id => ids.includes(id)) && ids.every(id => all.some(h => !h.includes(id))), 'only real controls are hidden, and each shows in some view');
   ok(!gate.includes('view') && !cor.includes('view') && gate.includes('travel') && cor.includes('stairs') && !gate.includes('archShape') && !cor.includes('archShape'), 'both views share the doorway; travel is the corridor\'s and stairs are the gate\'s');
   ok(gate.includes('lightPos') && !sc.hides({view: 0, inside: 1}).includes('lightPos'), 'the gate offers a light colour once something shines in it');
   // travel is whole gates a loop, and what differs from gate to gate repeats after that many
@@ -4427,6 +4427,31 @@ section('portal corridor');
   const bend = (z, at, travel, bends) => { const k = 2 * Math.PI * bends / Math.max(Math.abs(travel), 1), a = k * at; return Math.sin(a + k * z) - Math.sin(a) - .6 * k * z * Math.cos(a); };
   ok(Math.abs(bend(0, 3.3, 8, 2)) < 1e-12 && Math.abs(bend(4, 0, 8, 2) - bend(4, 8, 8, 2)) < 1e-9 && /sin\(a \+ k\*z\) - sin\(a\) - \.6\*k\*z\*cos\(a\)/.test(g), 'the corridor starts under our feet and bends a whole number of times a loop');
   ok(/if\(j >= NG \|\| ptRem < \.004\) break;/.test(g), 'a pixel stops at the first solid thing it meets');
+}
+
+section('portal wall of doorways and glyphs');
+{
+  const sc = R.SCENES.portal, g = sc.glsl, B = R.BANKS.portal, def = id => sc.params.find(d => d[0] === id)[5];
+  ok(def('crest') === 0 && def('inside') === 0 && B.slice(0, 12).every(p => !(p.p.crest > 0) && p.p.inside !== 3 && p.p.view !== 2), 'looks saved before the glyphs have none');
+  ok((g.match(/syDraw\(int\(run/g) || []).length === 1, 'whichever view, the glyph is drawn in one place');
+  ok(!sc.icons({view: 0, inside: 0, crest: 0, fill: 0}) && !sc.icons({view: 1, inside: 2, crest: 0, fill: 0}) && !sc.icons({view: 2, inside: 3, crest: 0, fill: 3}) && sc.icons({view: 2, inside: 0, crest: 0, fill: 0}) && sc.icons({view: 0, inside: 0, crest: .5, fill: 0}), 'the icons are baked only when a glyph can show');
+  const h = p => sc.hides({view: 2, fill: 0, crest: 0, inside: 0, ...p});
+  ok(!h({}).includes('family') && h({fill: 1}).includes('family') && !h({fill: 1, crest: .5}).includes('family') && h({}).includes('travel') && h({}).includes('stairs') && !h({}).includes('gateW'), 'the wall shows its own controls, and the glyph ones once there is a glyph');
+  // each row slides whole doorways a loop, and what fills them repeats after that many
+  const cell = (x, ph, sl, dir) => { const K = Math.max(Math.abs(sl), 1), u = x + ph*sl*dir, c = Math.floor(u); return [(c % K + K) % K, u - c]; };
+  ok([1, 4, -3].every(sl => [1, -1].every(dir => [.2, 1.7, -2.4].every(x => { const a = cell(x, 0, sl, dir), b = cell(x, 1, sl, dir); return a[0] === b[0] && Math.abs(a[1] - b[1]) < 1e-9; }))) && /uPhase\*sl\*dir\*2\.\*W/.test(g) && /n = mod\(cell, K\)/.test(g), 'the wall is where it began at the end of a loop, sliding either way');
+  ok([0, 3].every(f => B.some(p => p.p.view === 2 && (p.p.fill | 0) === f)) && [0, 1].every(v => B.some(p => (p.p.view | 0) === v && p.p.inside === 3 && p.p.crest > 0)), 'presets show glyphs in the wall, an open wall, and glyphs in both other views');
+}
+
+section('mandala and totem');
+{
+  const sc = R.SCENES.glyphs, g = sc.glsl, def = id => sc.params.find(d => d[0] === id)[5], h = l => sc.hides({layout: l, paper: 0, frag: 0});
+  ok(!h(4).includes('rings') && h(4).includes('wings') && h(4).includes('tiles') && !h(5).includes('climb') && h(5).includes('rings') && !h(5).includes('split') && [4, 5].every(l => h(l).includes('cut') && h(l).includes('stack')), 'each shows its own controls');
+  ok(def('climb') === 0, 'a totem stands still unless asked to climb');
+  // every ring holds a whole, even number of pieces, and turns by pairs, so its two symbols always alternate and meet up again
+  const count = (P0, j) => { const P = 2*Math.floor(P0*.5 + .5); return P*Math.max(1, Math.floor(2*Math.PI*(j + 1.8)/P + .35)); };
+  let bad = 0; for (let P = 4; P <= 16; P++) for (let j = 0; j < 14; j++) { const m = count(P, j); if (m % 2 || m < 4) bad++; }
+  ok(!bad && /m = P\*max\(1\., floor\(TAU\*\(j \+ 1\.8\)\/P \+ \.35\)\)/.test(g) && /uPhase\*2\.\*floor\(u_turn \+ \.5\)/.test(g), 'every ring has an even count and turns whole pairs a loop');
 }
 
 section('arcade portal');

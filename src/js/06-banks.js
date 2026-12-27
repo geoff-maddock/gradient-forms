@@ -799,6 +799,13 @@ const VARIANTS = {
     {n:'Occult deck', p:{layout:1, family:10, tiles:3, split:.35, swaps:4, swapShare:.5, tone:.4, tilt:.1}, pal:['#17121f','#c9a24b','#7a1f2b','#efe4cc','#3d2a5c','#5f8f86']},
     {n:'Torn grimoire', p:{layout:3, family:10, stack:5, tiles:2, split:.2, paper:9, paperShare:.35, bare:.1, frag:5, fragShare:.15, swaps:3, swapShare:.4, shadow:.9, boil:.2}, pal:['#8c1c24','#e8d9b5','#1b1722','#b98b32','#4b3a63','#6f8a72'], bg:'black'},
     {n:'Paper scraps', p:{layout:3, stack:5, tiles:2, split:.35, paper:9, paperShare:1, bare:1, frag:4, fragShare:.12, swaps:0, shadow:.7, edge:.7, boil:.1}, pal:['#d9b48a','#7a4b3a','#efe2c6','#5b7a78','#c4553b'], bg:'clear'},
+    // mandalas and totems
+    {n:'Fortune wheel', p:{layout:4, rings:3, petals:8, turn:1, swaps:3, symScale:1.15, tone:.45, tilt:0}, pal:['#ff4f3a','#1f6f78','#f7c548','#f3e6cf','#2b2f77','#ff9ac1']},
+    {n:'Occult wheel', p:{layout:4, family:10, rings:4, petals:12, turn:-1, swaps:2, symScale:1.1, tone:.3, tilt:0}, pal:['#17121f','#c9a24b','#7a1f2b','#efe4cc','#3d2a5c','#5f8f86']},
+    {n:'Garden rosette', p:{layout:4, family:3, rings:2, petals:6, turn:1, swaps:2, symScale:1.15, tone:.2, tilt:0}, pal:['#e8593b','#2f7d4f','#f6d8a8','#f4a7b9','#24524a','#f2b632']},
+    {n:'Lucky totem', p:{layout:5, tiles:3, wings:.6, split:.5, swaps:4, tone:.4, tilt:.1}, pal:['#ff2d6f','#ffd400','#18b6c9','#f7efe0','#5b2a86','#ff7a1a'], bg:'warm'},
+    {n:'Idol stack', p:{layout:5, family:10, tiles:4, wings:.7, split:.6, swaps:3, tone:.35, tilt:0}, pal:['#8c1c24','#e8d9b5','#1b1722','#b98b32','#4b3a63','#6f8a72'], bg:'clear'},
+    {n:'Climbing faces', p:{layout:5, family:5, tiles:3, wings:1, split:.45, climb:6, swaps:0, tone:.3, tilt:.1}, pal:['#ffe600','#ff2e93','#00c2d1','#ffffff','#7a3cff']},
   ],
   beadCoils:[
     {n:'Eyelet loops', p:{path:1, style:1, coils:2, beads:96, beadSize:.034, tight:1.1, loopSize:.3, hole:.55, tube:.3, bands:2, crawl:3}, bg:'clear'},
@@ -824,6 +831,13 @@ const VARIANTS = {
     {n:'Standing gates', p:{view:1, travel:6, standing:1, archShape:4, walls:3, ground:0, inside:1, bend:.7, stone:.12, lineW:.006, ringStep:.1667, framePos:0, inlayPos:.1667, inlay2Pos:.5, lightPos:.3333, light:.6, haze:.25}, pal:['#ff5a36','#2a2f7a','#ffd166','#fbeedb','#1b8a8f','#ff9fb2'], bg:'sky'},
     {n:'Moon tunnel', p:{view:1, travel:8, archShape:3, walls:3, ground:2, inside:2, bend:.35, bends:2, stone:.22, gateW:.7, lineW:.004, ringStep:.125, framePos:0, inlayPos:.125, inlay2Pos:.625, lightPos:.375, light:1, haze:.45}, pal:['#12183a','#243b7a','#3f6fb5','#bfe6ff','#1a1f4d','#345a9a','#6a4fb3','#0c1030'], bg:'deep'},
     {n:'Neon keyholes', p:{view:1, travel:8, archShape:6, walls:1, ground:1, inside:0, bend:.3, stone:.1, lineTint:1, linePos:.25, lineW:.009, ringStep:0, framePos:0, inlayPos:0, inlay2Pos:.5, lightPos:.75, light:.5, haze:.15}, pal:['#0a0a18','#20e3b2','#1c1240','#ff2d95'], bg:'black'},
+    // the wall of doorways (view 2), and glyphs in the other two views
+    {n:'Cabinet of signs', p:{view:2, rows:3, slide:5, lineW:.006, ringStep:.1667, framePos:0, inlayPos:.3333, inlay2Pos:.1667, lightPos:.5, light:.5}, pal:['#c2562e','#1d5c63','#f1e3c6','#e0a526','#7d2e1c','#24324a'], bg:'dusk'},
+    {n:'Pastel shrines', p:{view:2, rows:2, slide:6, mixed:1, walls:3, crest:.7, lineW:.005, ringStep:.1667, framePos:0, inlayPos:.3333, inlay2Pos:.5, lightPos:.5, light:.35, thick:.5, ink:.8, family:0, swaps:2}, pal:['#ffb3c9','#8fc9ff','#fff0a8','#ffffff','#c5a8ff','#9be8c0'], bg:'sky'},
+    {n:'Occult arcade', p:{view:2, rows:3, slide:4, archShape:1, shapeK:.35, walls:0, family:10, gateW:.56, stone:.14, lineW:.006, ringStep:0, framePos:.6667, inlayPos:.1667, inlay2Pos:.3333, lightPos:.1667, light:.6, swaps:2}, pal:['#17121f','#c9a24b','#7a1f2b','#efe4cc','#3d2a5c','#5f8f86'], bg:'black'},
+    {n:'Sliding colonnade', p:{view:2, rows:2, slide:3, archShape:2, walls:2, fill:3, thick:.6, lineW:.006, ringStep:.1667, framePos:0, inlayPos:.5, inlay2Pos:.1667, lightPos:.5, light:.4}, pal:['#ff5a36','#2a2f7a','#ffd166','#fbeedb','#1b8a8f','#ff9fb2'], bg:'clear'},
+    {n:'Temple of signs', p:{view:0, archShape:5, inside:3, crest:.7, arches:3, family:1, swaps:4, stairs:6, framePos:0, inlayPos:.3333, inlay2Pos:.1667, panelPos:.5, columnPos:.5, stairPos:.6667, lightPos:.5, archW:.6, spring:-.1}, pal:['#1f6f78','#16203a','#f3e6cf','#f7c548','#ff6b4a','#ff9ac1'], bg:'dusk'},
+    {n:'Hall of glyphs', p:{view:1, travel:6, gates:3, inside:3, crest:.65, gateH:.42, gateW:.5, eyeLevel:.55, bend:0, walls:3, ground:0, lineW:.006, ringStep:.1667, framePos:0, inlayPos:.1667, inlay2Pos:.5, lightPos:.3333, light:.5, haze:.2, family:11, glyphSize:1}, pal:['#e8356d','#133c55','#ffcf33','#f8f1e3','#28b59b','#ff7f3f'], bg:'dusk'},
   ],
   arcadeConsole:[
     {n:'Health and mana', p:{well:0, meters:2, segments:0, meterH:.05, meterVar:.8, twist:3, arms:2}, pal:['#d61f2c','#2456e8','#2bd96b','#f2c14e','#c9a14a','#120d14']},

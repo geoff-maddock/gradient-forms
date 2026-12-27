@@ -297,7 +297,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uDrawn) bindDrawn(st, loc);
   if(sc.image) bindCutout(st, loc);
   if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', (recording ? recording.spec : audioActive()) ? 1 : 0); }   // Spectrum: live audio, an export's baked file, or its own loop
-  if(loc.uIcons) bindIcons(loc, ep.family);
+  if(loc.uIcons) bindIcons(loc, ep.family, sc.icons && !sc.icons(ep));
   if(sc.kind === 'fx') i1('uSrc', 4);
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
   if(sc.kicks) f('uKickN', kickCount());
