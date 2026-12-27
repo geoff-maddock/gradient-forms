@@ -641,7 +641,7 @@ const CHECKS = {
   // the same pictures as that stretch of the whole timeline. (`part` checks the frames before they are encoded.)
   async timelineFile(fmt){
     const fail = [], keep = {...EXP}, file = AUDIO.file, tl = TL, realSave = saveFile, realEncode = encodeVideo, realFrame = renderFrame;
-    let got = null; window.saveFile = async (name, blob) => { got = {name, blob}; return 'saved'; };
+    let got = null, again = 0; window.saveFile = async (name, blob) => { got = {name, blob}; return 'saved'; };
     const look = (...defs) => { setLayers(defs.map(d => layerFromDef({preset: 0, blend: 0, key: 0, ...d})), 0); LAYERS[0].routes = cleanRoutes({scale: {source: 'aBass', from: 1, to: 2.5}}); return lookOfNow(); };
     const run = async o => { Object.assign(EXP, o); got = null; await startExport(); if(!got) throw new Error('nothing was saved: ' + expEl.querySelector('#eStatus').textContent); return got.blob; };
     const pixels = (src, w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(src, 0, 0); return x.getImageData(0, 0, w, h).data; };
@@ -664,15 +664,24 @@ const CHECKS = {
         for(let i = 0; i < d.tracks.selectedTrack.frameCount; i++){ const {image} = await d.decode({frameIndex: i}); out.push(pixels(image, image.displayWidth, image.displayHeight)); image.close(); }
         d.close();
       } else {
-        const el = await video(blob); if(Math.abs(el.duration - n/fps) > .002) fail.push(`${el.duration} s long, not ${n/fps}`);
+        // On GitHub's Macs, Safari's player gives up on a sound file about once in fifteen, at a different frame each time
+        // ("Media failed to decode"), and then never answers a seek. So open the same file again; a broken one fails every time.
+        for(let tries = 1; ; tries++) try{ return await readVideo(blob, fps, n); }catch(e){ if(tries === 4) throw e; again++; }
+      }
+      return out;
+    };
+    const readVideo = async (blob, fps, n) => {
+      const el = await video(blob), out = [];
+      try{
+        const broke = new Promise((_, j) => { el.onerror = () => j(new Error(`the file stops playing at ${el.currentTime.toFixed(2)} s: ${el.error?.message}`)); }); broke.catch(() => {});
+        if(Math.abs(el.duration - n/fps) > .002) fail.push(`${el.duration} s long, not ${n/fps}`);
         // `seeked` can come before the picture changes, so wait for the frame itself
         for(let i = 0; i < n; i++){
           const shown = new Promise(r => { const see = (_, m) => Math.abs(m.mediaTime - i/fps) < .5/fps ? r() : el.requestVideoFrameCallback(see); el.requestVideoFrameCallback(see); setTimeout(r, 5000); });
-          await new Promise(r => { el.onseeked = r; el.currentTime = (i + .2)/fps; }); await shown; out.push(pixels(el, el.videoWidth, el.videoHeight));
+          await Promise.race([broke, new Promise(r => { el.onseeked = r; el.currentTime = (i + .2)/fps; }).then(() => shown)]); if(el.error) await broke; out.push(pixels(el, el.videoWidth, el.videoHeight));
         }
-        URL.revokeObjectURL(el.src);
-      }
-      return out;
+        return out;
+      } finally { el.onerror = null; URL.revokeObjectURL(el.src); }
     };
     try{
       S.aspect = 1; const a = look({vis: 'truchet'}), b = look({vis: 'rays'}, {vis: 'fxTrails'});
@@ -703,7 +712,7 @@ const CHECKS = {
         if(!(d <= tol)) fail.push(`frame ${i} differs by ${d.toFixed(2)} from the whole timeline's`);
       }
       if(apart < 3*tol) fail.push(`the pictures hardly change (${apart.toFixed(2)}), so this proves nothing`);
-      return {fail, note: `differs by ${worst.toFixed(2)}, other frames by ${apart.toFixed(0)}`};
+      return {fail, note: `differs by ${worst.toFixed(2)}, other frames by ${apart.toFixed(0)}${again ? `, opened again ${again}×` : ''}`};
     } finally { window.saveFile = realSave; window.encodeVideo = realEncode; window.renderFrame = realFrame; closeExport(); tlStop(); TL = tl; tlSel = null; AUDIO.file = file; Object.assign(EXP, keep); saveTl(); }
   },
   // the soundtrack: a thump in the file and the frame that reacts to it are within one frame of each other
