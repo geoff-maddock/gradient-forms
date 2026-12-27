@@ -96,7 +96,7 @@ function thumbStep(now){
   if(stageThumbStep()){ thumbAt = now; return true; }   // stage slots that came without a still (14c-stage.js)
   if(presetThumbStep()){ thumbAt = now; return true; }  // then the presets you can pick from
   if(!list || !list.offsetParent) return false;
-  const todo = PICK_ORDER().filter(sc => !THUMBS[sc] && !progFailed[sc]);
+  const todo = thumbsWanted().filter(sc => !THUMBS[sc] && !progFailed[sc]);
   if(!todo.length) return false;
   const sc = todo.find(id => progCache[id]);
   if(!sc){
@@ -109,6 +109,6 @@ function thumbStep(now){
   const d = renderThumb(st);
   if(simWaiting) return true;   // a simulation catching up: the same state next time
   simDrop(st);
-  if(d){ THUMBS[sc] = d; const el = document.querySelector(`#presets li[data-sc="${sc}"] .thumb`); if(el) el.style.backgroundImage = `url(${d})`; }
+  if(d){ THUMBS[sc] = d; for(const el of document.querySelectorAll(`#presets li[data-sc="${sc}"] .thumb, #setsDlg [data-still="${sc}"]`)) el.style.backgroundImage = `url(${d})`; }
   return true;
 }

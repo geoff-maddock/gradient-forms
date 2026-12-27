@@ -67,7 +67,7 @@ function buildStageCue(sec){
       <div><strong id="cueName"></strong><div id="cueStatus"></div>
       <div class="btns"><button id="cueGo">Take now</button><button id="cueCancel">Cancel</button></div></div>
     </div>
-    <details class="sub" id="takeControls"><summary>Record scene changes</summary>
+    <details class="sub adv" id="takeControls"><summary>Record scene changes</summary>
       <p class="hint">Captures the starting look, scene switches and timing. No microphone audio or live control movements.</p>
       <div class="btns"><button id="takeRecord">Record</button><button id="takeReplay">Replay</button>
       <button id="takeSave">Save take</button><button id="takeLoad">Load take</button></div>

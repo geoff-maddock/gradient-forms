@@ -35,7 +35,7 @@ function loadScript(src){
   return scriptLoads[src];
 }
 const hasWebCodecs = typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
-const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global', aa:1, blur:0, seq:false, fx:true };   // anti-aliasing / motion blur are opt-in: each multiplies render time
+const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global', aa:1, blur:0, fx:true };   // anti-aliasing / motion blur are opt-in: each multiplies render time
 const expEl = document.getElementById('exp');
 const yieldUI = ()=>new Promise(r=>setTimeout(r, 0));
 const even = v => Math.max(2, Math.round(v/2)*2);
@@ -56,7 +56,6 @@ function exportPlan(){
     const part = EXP.tlPart === 'marks' || EXP.tlPart === 'clip' ? tlRange(EXP.tlPart) : null;
     return Object.assign(base, part ? timelinePart(fps, speed, part) : timelinePlan(fps, speed), {part});
   }
-  if(EXP.seq && SEQ.steps.length) return Object.assign(base, seqPart(fps, speed, EXP.seqFrom, EXP.seqTo), {sequence: true});
   return base;
 }
 const gifBytesPerPx = {ordered:.5, diffuse:.55, none:.32};
@@ -79,14 +78,12 @@ function buildExportDialog(){
     </div>
     <div class="erow"><label for="eSeq">Source</label><select id="eSeq">
       <option value="look">Current look</option>
-      ${SEQ.steps.length ? `<option value="sequence" ${plan.sequence?'selected':''}>Sequence · ${SEQ.steps.length} steps</option>` : ''}
       ${TL.clips.length ? `<option value="timeline" ${plan.timeline?'selected':''}>Timeline · ${TL.clips.length} clips</option>` : ''}
     </select></div>
     ${plan.timeline ? `<div class="erow"><label for="ePart">Part</label><select id="ePart">
       <option value="all">Whole timeline</option>
       ${['marks', 'clip'].map(p => { const r = tlRange(p), name = p === 'marks' ? 'In to out' : 'Selected clip'; return `<option value="${p}" ${r ? '' : 'disabled'} ${r && EXP.tlPart === p ? 'selected' : ''}>${name}${r ? ` · ${tlFmt(r.from)}–${tlFmt(r.to)}` : p === 'marks' ? ' (set In or Out in the timeline)' : ' (none selected)'}</option>`; }).join('')}
     </select></div>` : ''}
-    ${plan.sequence && SEQ.steps.length > 1 ? `<div class="erow"><label for="eFrom">Steps</label><span class="eSteps">${[['eFrom', 'First step', plan.from], ['eTo', 'Last step', plan.to]].map(([id, label, at]) => `<select id="${id}" aria-label="${label}">${SEQ.steps.map((s, i) => `<option value="${i}" ${i === at ? 'selected' : ''}>${i + 1} · ${esc(s.name)}</option>`).join('')}</select>`).join(' to ')}</span></div>` : ''}
     ${soundRows(plan)}
     <div class="hint">${soundNote()} ${SETTINGS.reduceFlash?'Preview flash reduction is off in exports.':''}</div>
     <div class="hint warn fontGaps" id="eFonts" role="status" hidden></div>
@@ -105,7 +102,7 @@ function buildExportDialog(){
     <div class="erow"><label for="eRep">Repeat loop</label><select id="eRep">${[1,2,3,4,6,8].map(v=>`<option ${v===EXP.repeats?'selected':''}>${v}</option>`).join('')}</select></div>
     <div class="erow"><label for="eBit">Bitrate</label><select id="eBit">${[4,8,16,24,40,60].map(v=>`<option value="${v}" ${v===EXP.mbps?'selected':''}>${v} Mbps</option>`).join('')}</select></div>`}
     <div class="hint">${plan.total} frames · ${plan.seconds.toFixed(2)} s${gif?' · loops forever':''} · ${est}.
-      ${gif ? 'GIFs are limited to 256 colours and are exported without grain.' : png ? `Numbered PNGs without grain. ${plan.sequence || plan.timeline ? 'Transparency depends on each clip.' : alpha.text}` : 'Rendered frame by frame, so the file is smooth even when the preview is not.'}
+      ${gif ? 'GIFs are limited to 256 colours and are exported without grain.' : png ? `Numbered PNGs without grain. ${plan.timeline ? 'Transparency depends on each clip.' : alpha.text}` : 'Rendered frame by frame, so the file is smooth even when the preview is not.'}
       ${samplesFor(EXP.aa, EXP.blur) > 1 ? `Each frame is rendered ${samplesFor(EXP.aa, EXP.blur)} times${EXP.blur && EXP.aa < BLUR_MIN_SAMPLES ? ' (motion blur needs at least ' + BLUR_MIN_SAMPLES + ')' : ''}, so exporting takes about that much longer.` : ''}</div>
     ${gif && estBytes > 25e6 ? '<div class="hint warn">That is a large GIF. A smaller size, lower frame rate or faster playback speed will shrink it a lot.</div>' : ''}
     ${png && estBytes > 1.5e9 ? '<div class="hint warn">That is a very large zip, held in memory until it is saved. A smaller size, lower frame rate or faster playback speed will shrink it.</div>' : ''}
@@ -117,13 +114,8 @@ function buildExportDialog(){
   wireSoundRows(q);
   q('#eSize').onchange = e=>{ if(gif) EXP.gifLong=+e.target.value; else EXP.long=+e.target.value; buildExportDialog(); };
   q('#eFps').onchange = e=>{ if(gif) EXP.gifFps=+e.target.value; else EXP.fps=+e.target.value; buildExportDialog(); };
-  if(q('#eSeq')) q('#eSeq').onchange = e=>{ EXP.seq = e.target.value === 'sequence'; EXP.timeline = e.target.value === 'timeline'; buildExportDialog(); };
+  if(q('#eSeq')) q('#eSeq').onchange = e=>{ EXP.timeline = e.target.value === 'timeline'; buildExportDialog(); };
   if(q('#ePart')) q('#ePart').onchange = e=>{ EXP.tlPart = e.target.value; buildExportDialog(); };
-  if(q('#eFrom')) for(const id of ['eFrom', 'eTo']) q('#' + id).onchange = e=>{
-    const v = +e.target.value;
-    if(id === 'eFrom'){ EXP.seqFrom = v; EXP.seqTo = Math.max(v, plan.to); } else { EXP.seqTo = v; EXP.seqFrom = Math.min(v, plan.from); }
-    buildExportDialog();
-  };
   if(q('#eFx')) q('#eFx').onchange = e=>{ EXP.fx = e.target.checked; buildExportDialog(); };
   q('#eAA').onchange = e=>{ EXP.aa = +e.target.value; buildExportDialog(); };
   q('#eBlur').onchange = e=>{ EXP.blur = +e.target.value; buildExportDialog(); };
@@ -131,7 +123,7 @@ function buildExportDialog(){
   if(gif){ q('#eDither').value=EXP.dither; q('#ePal').value=EXP.palette;
     q('#eDither').onchange=e=>{EXP.dither=e.target.value; buildExportDialog();}; q('#ePal').onchange=e=>{EXP.palette=e.target.value; buildExportDialog();}; }
   else if(!png){ q('#eRep').onchange=e=>{EXP.repeats=+e.target.value; buildExportDialog();}; q('#eBit').onchange=e=>{EXP.mbps=+e.target.value; buildExportDialog();}; }
-  if(q('#eRep') && (plan.timeline || plan.sequence)) q('#eRep').parentElement.hidden = true;
+  if(q('#eRep') && plan.timeline) q('#eRep').parentElement.hidden = true;
   showExportFonts(plan);
   q('#eGo').onclick = startExport;
   q('#eCancel').onclick = ()=>{ if(exportJob){ exportJob.cancel = true; } else closeExport(); };
@@ -159,8 +151,7 @@ function openExport(){
   resumeAfterExport = playing;
   setPlaying(false);
   EXP.timeline = !!tlPlay;
-  EXP.seq = !!seqPlay && !tlPlay;
-  EXP.tlPart = tlRange('marks') ? 'marks' : 'all'; EXP.seqFrom = 0; EXP.seqTo = Infinity;   // markers are there to be exported
+  EXP.tlPart = tlRange('marks') ? 'marks' : 'all';   // markers are there to be exported
   buildExportDialog();
   expEl.hidden = false;
   modalFocus(expEl, true);
@@ -197,15 +188,14 @@ async function startExport(){
   if(!glReady()){ setProgress(0, gl ? 'The graphics context is being restored; export again in a moment.' : 'WebGL2 is not available in this browser, so nothing can be exported.'); return; }
   const plan = exportPlan(), fmt = EXP.format;
   if(fmt==='mp4' && !hasWebCodecs) return;
-  const saved = {LAYERS, ACTIVE, S, TL, SEQ, tlPlay, TL_OVER, TL_BLANK, TL_FADE, xfade, SOLO, moGain, moFade};
+  const saved = {LAYERS, ACTIVE, S, TL, tlPlay, TL_OVER, TL_BLANK, TL_FADE, xfade, SOLO, moGain, moFade};
   const isolated = tlLook(lookOfNow());
   if(plan.timeline){ TL = clone(TL); tlPlay = {cur:null,out:null}; }
-  if(plan.sequence) SEQ = clone(SEQ);
   LAYERS = isolated.layers; S = isolated.s; ACTIVE = isolated.active;
   SOLO = null;
   TL_OVER = []; TL_BLANK = false; TL_FADE = 1;
   exportJob = {cancel:false, alpha: fmt === 'png'}; recording = exportJob; finishMotionFade();
-  cancelXfade();   // sequence and timeline sampling supply their own transitions
+  cancelXfade();   // timeline sampling supplies its own transitions
   const go = expEl.querySelector('#eGo'), cancel = expEl.querySelector('#eCancel');
   go.disabled = true; cancel.textContent = 'Cancel';
   expEl.querySelectorAll('select, input, #fmtSeg button, #eAtNow, #eFonts button').forEach(el=>el.disabled = true);
@@ -243,7 +233,7 @@ async function startExport(){
   }catch(e){ err = e; }
   grainOverride = null;
   canvas.width = sw; canvas.height = sh; phase = savedPhase;
-  ({LAYERS, ACTIVE, S, TL, SEQ, tlPlay, TL_OVER, TL_BLANK, TL_FADE, xfade, SOLO, moGain, moFade} = saved);
+  ({LAYERS, ACTIVE, S, TL, tlPlay, TL_OVER, TL_BLANK, TL_FADE, xfade, SOLO, moGain, moFade} = saved);
   const cancelled = exportJob.cancel, lost = !!exportJob.lost;
   exportJob = null; recording = null; AUDIO.specDirty = true;
   holdFonts([]);
@@ -259,7 +249,7 @@ async function startExport(){
   else {
     const secs = ((performance.now()-t0)/1000).toFixed(1);
     setProgress(1, `Done: ${fmtBytes(blob.size)} in ${secs} s. Saving…`);
-    const name = `${plan.timeline ? 'timeline' + (plan.part ? `-${plan.part.from}-${plan.part.to}s` : '') : plan.sequence ? plan.total < plan.whole ? `sequence-steps-${plan.from + 1}-to-${plan.to + 1}` : 'sequence-' + SEQ.steps.length + '-steps' : fileBase()}-${plan.w}x${plan.h}-${plan.fps}fps${fmt === 'png' ? '-png.zip' : '.' + fmt}`;
+    const name = `${plan.timeline ? 'timeline' + (plan.part ? `-${plan.part.from}-${plan.part.to}s` : '') : fileBase()}-${plan.w}x${plan.h}-${plan.fps}fps${fmt === 'png' ? '-png.zip' : '.' + fmt}`;
     const res = await saveFile(name, blob).catch(()=> 'error');
     if(fmt==='gif') gifBytesPerPx[EXP.dither] = blob.size/(plan.w*plan.h*plan.total);
     if(fmt==='png') pngBytesPerPx[alphaExport().on ? 'alpha' : 'opaque'] = blob.size/(plan.w*plan.h*plan.total);
@@ -273,7 +263,7 @@ async function startExport(){
 }
 
 // Trails need history: start them afresh, then render the end of the loop first, so frame 1 already
-// has the trails it would have had coming round from the last frame (a whole sequence or timeline just starts afresh)
+// has the trails it would have had coming round from the last frame (a whole timeline just starts afresh)
 async function warmFeedback(plan){
   resetFeedback();
   if(plan.first > 0 && plan.scenes.concat(rackScenes()).some(id => SCENES[id] && SCENES[id].feedback)){   // a part: draw what comes just before it
@@ -285,7 +275,7 @@ async function warmFeedback(plan){
     }
     return;
   }
-  if(plan.timeline || plan.sequence || !(layered() ? LAYERS.filter(l => layerOn(l)).map(l => l.st.scene) : []).concat(rackScenes()).some(id => SCENES[id] && SCENES[id].feedback)) return;
+  if(plan.timeline || !(layered() ? LAYERS.filter(l => layerOn(l)).map(l => l.st.scene) : []).concat(rackScenes()).some(id => SCENES[id] && SCENES[id].feedback)) return;
   const n = Math.min(plan.perLoop, Math.ceil(plan.fps*WARM_SECONDS));
   for(let k = n; k >= 1; k--){
     if(exportJob.cancel) return;
@@ -404,7 +394,7 @@ function alphaExport(){
 }
 const canvasPng = () => new Promise((res, rej)=>canvas.toBlob(b => b ? res(b) : rej(new Error('the browser could not encode a PNG frame.')), 'image/png'));
 async function encodePngSequence(plan){
-  const {total} = plan, zip = new ZipWriter.Writer(), base = plan.timeline ? 'timeline' : plan.sequence ? 'sequence' : fileBase(), digits = Math.max(4, String(total).length), t0 = performance.now();
+  const {total} = plan, zip = new ZipWriter.Writer(), base = plan.timeline ? 'timeline' : fileBase(), digits = Math.max(4, String(total).length), t0 = performance.now();
   await warmFeedback(plan);
   for(let i = 0; i < total; i++){
     if(exportJob.cancel) return null;

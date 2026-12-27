@@ -97,11 +97,9 @@ async function fontNote(el, fam, str, use){
   if(gap?.late) loadFont(fam, str).then(()=>{ if(at === fontNoteAt) fontNote(el, fam, str, use); });
 }
 
-/* what an export (or a PNG: no plan) is about to draw. A part of a timeline counts the clips in it, a part of a
-   sequence its steps and the one the first comes in from. */
+/* what an export (or a PNG: no plan) is about to draw. A part of a timeline counts the clips in it. */
 function planLooks(plan){
   if(plan?.timeline) return TL.clips.filter(c => !plan.part || (c.start < plan.part.to && c.end > plan.part.from));
-  if(plan?.sequence) return SEQ.steps.slice(Math.max(0, plan.from - 1), plan.to + 1);
   return null;
 }
 function fontNeeds(plan){
@@ -122,8 +120,8 @@ function swapFont(from, to, plan){
   const swap = layers => { for(const l of layers) if(l.st.text && textFont(l.st.text) === from) l.st.text.font = to; };
   const looks = planLooks(plan);
   if(looks) for(const c of looks){ c.look = clone(c.look); swap(c.look.layers); }   // a new look object: the old one's layers may be kept ready to draw
-  if(!looks || tlPlay || seqPlay){ cancelMorph(); swap(LAYERS); saveHash(); }
-  if(plan?.timeline){ saveTl(); tlRender(); } else if(plan?.sequence) saveSeq();
+  if(!looks || tlPlay){ cancelMorph(); swap(LAYERS); saveHash(); }
+  if(plan?.timeline){ saveTl(); tlRender(); }
   buildPanel(); requestDraw();
 }
 // families an export goes without. The type is set afresh when it starts and again when it ends

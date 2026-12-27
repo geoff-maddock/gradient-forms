@@ -8,6 +8,7 @@ if(!fromLink && FLYER.on) applyFlyerLook(FLYER.look);   // someone who was makin
 for(const l of LAYERS){ l.st.aspect = S.aspect; l.st.res = S.res; }
 finishMotionFade();
 aspectSel.value = String(S.aspect); resSel.value = String(S.res);
+seqMove();   // sequences from before join the timeline (14d1-saved-timelines.js)
 buildPresetList(); buildPanel(); resize();
 histRecord();
 if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) setPlaying(false);

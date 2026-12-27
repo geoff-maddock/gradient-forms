@@ -40,7 +40,7 @@ w.document.querySelector('script:not([type])').append('\nwindow.recipes={recipeL
 w.TextEncoder=TextEncoder;
 w.TextDecoder=TextDecoder;
 w.eval(w.document.querySelector('script:not([type])').textContent+
-  '\nwindow.studio={cameraPose,cleanCamera,cleanTrack,strokeHandles,strokePoint,routedLayer,cleanRoutes,routeValue,cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,seqAdd,stageAdd,workspace,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
+  '\nwindow.studio={cameraPose,cleanCamera,cleanTrack,strokeHandles,strokePoint,routedLayer,cleanRoutes,routeValue,cleanRepeater,copyTransforms,linkObject,layerOrientation,SCENES,scenesInUse,matteSource,trackPose,trackOwner,figurePulse,stepTestBeat,AUDIO,audioStart,audioStop,audioStep,audioWave,extremeVillain,revealPose,compactLook,expandLook,characterPack,characterEntry,parseCharacters,shoulderParent,shoulderPose,setMouseMode,setActiveLayer,get layers(){return LAYERS},get job(){return recording},set save(fn){saveFile=fn},set encode(fn){encodePngSequence=fn},startExport,EXP,resize,renderFrame,progFailed,progCache,canvas,tick,GRADE,projectData,parseProject,openProject,tlSeek,tlAdd,tlOpen,tlStop,tlLength,timelinePlan,openExport,closeExport,exportPlan,clipKeys,cleanKeys,palSample,bakeBands,loadScene,SCENE_DEFS,stageAdd,setTab,selectVisualizer,PICK_ORDER,get state(){return S}, get clips(){return TL.clips},get lanes(){return TL.lanes}, get fade(){return xfade},get blank(){return TL_BLANK},get overlays(){return TL_OVER},get head(){return tlHead},set job(x){exportJob=recording=x}};');
 setImmediate(async()=>{
   try{
     const g=w.studio, by=id=>w.document.getElementById(id);
@@ -80,7 +80,8 @@ setImmediate(async()=>{
       assert.ok(duration);
       duration.querySelector('button').click();
       assert.ok(by('help').hidden);
-      assert.equal(w.document.activeElement.parentElement.dataset.title,'Timing & output');
+      assert.equal(w.document.activeElement,by('loopSeconds'));
+      by('play').focus();
       w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'k'}));
       assert.ok(by('help').classList.contains('keysOnly'));
       searchHelp('shift r');
@@ -89,15 +90,15 @@ setImmediate(async()=>{
       assert.match(matches[0].textContent,/Randomise every/);
       by('helpKeys').dispatchEvent(new w.KeyboardEvent('keydown',{key:'k',bubbles:true}));
       assert.ok(by('help').hidden);
-      by('quickKeys').click();
+      by('studioHelp').click(); by('helpKeys').click();
       by('helpGuides').click();
       assert.ok(!by('help').classList.contains('keysOnly'));
       assert.ok(by('helpOverview').open);
       by('helpClose').click();
-      by('helpBtn').click();
+      by('studioHelp').click(); by('helpKeys').click();
       assert.ok(by('shortcutGuide').open);
       w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'}));
-      assert.equal(w.document.activeElement.parentElement.dataset.title,'Timing & output');
+      assert.equal(w.document.activeElement,by('play'));
       w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'?'}));
       assert.ok(!by('help').hidden);
       searchHelp('reusable layers')[0].querySelector('button').click();
@@ -139,7 +140,7 @@ setImmediate(async()=>{
 
       assert.equal(JSON.stringify(g.projectData()),before);
     }
-    for(const mode of ['compose','perform','explore']) g.workspace(mode);
+    for(const tab of ['layers','live','look']) g.setTab(tab);
     // Simulate delayed permission, context startup, a bass hit and failed playback.
     {
       const audio=g.AUDIO, requests=[];
@@ -318,7 +319,7 @@ setImmediate(async()=>{
       assert.equal(by('walkCount').textContent,'2 / 3');
       by('walkClose').click();
       g.setActiveLayer(3);
-      g.workspace('compose');
+      g.setTab('layers');
       const groupChecks=()=>[...by('groupList').querySelectorAll('input')];
       groupChecks()[1].checked=true;
       const marquee=g.layers[2];
@@ -725,7 +726,7 @@ setImmediate(async()=>{
         assert.equal(g.cleanRoutes({[own]:{source:'wave'}}),undefined);
       }
       loadNamed('Counterform');
-      g.workspace('compose'); g.setActiveLayer(4);
+      g.setTab('layers'); g.setActiveLayer(4);
       {
         const inner=()=>g.layers.slice(4,7).map(l=>l.track);
         const offsets=inner().map(t=>t.phase);
@@ -865,7 +866,7 @@ setImmediate(async()=>{
       assert.equal(g.layers[5].track.id,g.layers[6].track.id);
       assert.notEqual(g.layers[5].track.id,g.layers[3].track.id);
       by('groupDelete').click(); by('groupDelete').click();
-      loadNamed('Signal pilgrim'); g.workspace('compose');
+      loadNamed('Signal pilgrim'); g.setTab('layers');
       const stack=by('figurePlacement').closest('details');
       assert.equal(stack.nextElementSibling,by('characterBuilder').closest('details'));
       const figure=()=>g.layers.filter(l=>['boneOracle','thornWings','relicBearer'].includes(l.st.scene));
@@ -901,7 +902,7 @@ setImmediate(async()=>{
         assert.equal(by('figurePlace'),null);
         assert.ok(g.layers.some(l=>l.rate>1));
       }
-      loadNamed('Cinder lake'); g.workspace('compose');
+      loadNamed('Cinder lake'); g.setTab('layers');
       assert.equal(by('characterBuilder').closest('details').hidden,false);
       by('charAdd').click();
       choose('charHead',6); choose('charBody',3); choose('charWings',3);
@@ -981,11 +982,11 @@ setImmediate(async()=>{
       assert.equal(moved.scale,1);
       assert.equal(moved.st.g.zoom,Math.min(g.state.aspect,1)/1.16);
       moved.lock=true;
-      g.workspace('compose');
+      g.setTab('layers');
       assert.ok(by('charFit').disabled);
       assert.ok(by('charTile0').disabled);
       moved.lock=false;
-      g.workspace('compose');
+      g.setTab('layers');
       const aspect=g.state.aspect;
       g.state.aspect=.5625;
       for(let sample=0;sample<24;sample++){
@@ -1294,7 +1295,7 @@ setImmediate(async()=>{
     assert.equal(pathBody().revealTrack,undefined);
     canvas.getBoundingClientRect=rect;
     g.setMouseMode('off');
-    g.selectVisualizer("flower",0); g.seqAdd(); g.stageAdd();
+    g.selectVisualizer("flower",0); g.stageAdd();
     by('stgLock').click(); assert.equal(by('stgAdd').disabled,true);
     assert.equal(w.document.querySelector('.stgFire').disabled,false);
     by('stgLock').click();
@@ -1427,20 +1428,63 @@ setImmediate(async()=>{
       assert.deepEqual([g.canvas.width,g.canvas.height,...g.layers.map(l=>l.st.aspect)],original);
       proto.getContext=get;proto.toBlob=encode;
     }
-    const takes=w.document.querySelectorAll('.takes button');
-    takes[0].click(); const first=JSON.stringify(g.state);
-    takes[1].click(); takes[0].click(); assert.equal(JSON.stringify(g.state),first);
     by('studioTools').click();
     const keys=g.cleanKeys([{t:0,key:'scale',v:1,ease:'linear'},{t:2,key:'scale',v:2}]);
     assert.equal(g.clipKeys(keys,1).scale,1.5);
     const project=JSON.parse(JSON.stringify(g.projectData()));
+    // a project from before has a sequence: beside a timeline it is kept under Saved, and by itself it opens as the timeline
     project.sequenceName='  Opening   set ';
-    assert.equal(g.openProject(project),'Project opened.');
-    assert.equal(g.projectData().sequenceName,'Opening set');
-    delete project.sequenceName;
-    assert.equal(g.openProject(project),'Project opened.');
-    assert.equal(g.projectData().sequenceName,'');
+    project.sequence=[{name:'one',loops:2,trans:'cut',look:project.look},{name:'two',loops:1,trans:'fade',look:project.look}];
+    assert.match(g.openProject(project),/^Project opened\. Its sequence is in Timeline → Saved as "Opening set"\.$/);
     assert.equal(g.clips.length,4);
+    const {clips}=project.timeline;
+    project.timeline.clips=[];
+    assert.equal(g.openProject(project),'Project opened.');
+    assert.deepEqual([g.clips.map(c=>c.name).join(),g.projectData().timeline.name,g.projectData().sequence.length],['one,two','Opening set',0]);
+    {
+      const count=()=>w.document.querySelectorAll('.tlPick .tlLibRow').length;
+      if(by('tlDock').hidden) by('tlBtn').click();
+      by('tlSavedB').click();
+      assert.equal(count(),1);
+      assert.match(w.document.querySelector('.tlPick .tlLibRow').textContent,/Opening set2 clips · .* · open/);
+      const name=w.document.querySelector('.tlPick input');
+      name.value='Second'; w.document.querySelector('.tlPick [data-a="save"]').click();
+      assert.equal(count(),2);
+      w.document.querySelector('.tlPick [data-a="new"]').click();
+      assert.equal(g.clips.length,0);
+      w.document.querySelectorAll('.tlPick .tlLibRow')[1].querySelector('[data-a="open"]').click();
+      assert.equal(g.clips.length,2);
+      by('tlBtn').click();
+    }
+    delete project.sequenceName; delete project.sequence;
+    project.timeline.clips=clips;
+    assert.equal(g.openProject(project),'Project opened.');
+    assert.equal(g.clips.length,4);
+    {
+      // the reusable layers guide above needed a hidden control, so it turned them on
+      const all=()=>w.document.body.classList.contains('allControls');
+      const hidden=id=>!!by(id).closest('.adv');
+      assert.ok(all()); by('allControls').click(); assert.ok(!all());
+      g.loadScene(g.SCENE_DEFS.findIndex(s=>s.name==='Phase loom'));
+      assert.ok(hidden('sharedMotion') && hidden('layerRepeater') && hidden('sceneCamera'));
+      g.loadScene(g.SCENE_DEFS.findIndex(s=>s.name==='Relay bloom'));
+      assert.ok(!hidden('sharedMotion') && hidden('layerRepeater'));
+      g.loadScene(g.SCENE_DEFS.findIndex(s=>s.name==='Glass harbour'));
+      assert.ok(!hidden('sceneCamera'));
+      // the scenes are in Browse, once, and the forms make way for them
+      assert.equal(w.document.querySelectorAll('#scGroups').length,1);
+      assert.ok(by('scenePick').contains(by('scGroups')));
+      w.document.querySelector('#browseTabs [data-b=scenes]').click();
+      assert.ok(by('presets').hidden && !by('scenePick').hidden);
+      w.document.querySelector('#browseTabs [data-b=forms]').click();
+      assert.ok(!by('presets').hidden && by('scenePick').hidden);
+      // a formula palette is edited as stops, and stays a formula until it is
+      g.selectVisualizer('bands',0); g.state.pal.mode=0; by('aspect').onchange();
+      const stop=w.document.querySelector('.stops input');
+      assert.ok(stop); assert.equal(g.state.pal.mode,0);
+      stop.value='#123456'; stop.oninput();
+      assert.equal(g.state.pal.mode,1); assert.equal(g.state.pal.stops.length,6); assert.equal(g.state.pal.stops[0],'#123456');
+    }
     const bad=structuredClone(project); bad.timeline.clips[0].look.layers[0].st.scene='missing';
     assert.match(g.openProject(bad),/Cannot/); assert.equal(g.clips.length,4);
     const ramp={mode:1,stops:['#000000','#ffffff','#ff0000'],positions:[0,.5,.5]};

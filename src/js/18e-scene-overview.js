@@ -114,11 +114,11 @@ function syncSceneBar(){
   if(!on) return;
   if(ovScFilter.value !== SC_FILTER) ovScFilter.value = SC_FILTER;
   const n = sceneTileList().length, all = sceneList().length;
-  document.getElementById('ovScCount').textContent = SC_FILTER.trim() ? `${n} of ${all}` : `${all} scenes`;
+  document.getElementById('ovScCount').textContent = SC_FILTER.trim() ? `${n} of ${all}` : n < all ? `${n} of ${all}: the rest use sets that are off` : `${all} scenes`;
 }
 ovScFilter.oninput = ()=>{
   SC_FILTER = ovScFilter.value; syncSceneBar(); requestDraw();
-  const f = document.getElementById('scFilter');   // the Layers tab's list follows
+  const f = document.getElementById('scFilter');   // the list in Browse follows
   if(f){ f.value = SC_FILTER; renderSceneGroups(document.getElementById('scGroups')); }
 };
 ovScFilter.onkeydown = e=>{

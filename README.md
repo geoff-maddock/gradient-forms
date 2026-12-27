@@ -4,21 +4,32 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 180 starter scenes. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 113 visualizers, 21 layer effects and 180 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+
+## Sets of forms and effects
+
+The app opens with 20 forms and 7 effects listed, not all of them. Press **Sets** over the Browse list to choose what you pick from:
+
+- **Forms**: Essentials, 3D shapes, Tunnels & spaces, Liquid & glass, Maths & growth, Light & rhythm, Graphic design, Collage & illustration, Type, Robots & guardians, Painted rituals.
+- **Effects**: Essential effects, Mirror & bend, Print & paint, Glitch & time.
+
+Tick as many as you like, press **Only this** to work from one, or use **Essentials only** and **Everything on**. **Open one** picks a form straight from a set without switching it on.
+
+The choice applies to the Browse list, the arrow keys, Overview, Add a layer, the output effects menu, the starter scenes and Explore combinations. A starter scene is listed when the forms it uses are on. Nothing is removed: links, projects, saved scenes and favourites that use a hidden form open as before, and a search looks through every set. The choice is kept in this browser.
 
 ## Help and reusable layers
 
-Press **K** or click **Keys** to look up a shortcut by key or action. Press **Esc** to return. Choose **Help → Help page** for a searchable, printable [Studio handbook](https://geoff-maddock.github.io/gradient-forms/help.html) in a separate tab. The build generates `dist/help.html` and embeds a copy in the offline studio.
+Press **K** to look up a shortcut by key or action. Press **Esc** to return. Choose **Help → Help page** for a searchable, printable [Studio handbook](https://geoff-maddock.github.io/gradient-forms/help.html) in a separate tab. The build generates `dist/help.html` and embeds a copy in the offline studio.
 
-Choose **Help** next to the workspace selector or press **?** outside a text field. Start with the studio overview or search for a task such as “loop length”, “animated poster” or “split screen”. Choose **Follow along** to keep one step visible while editing. **Show control** locates the setting for that step. **Find** highlights an example scene, leaving your current work in place until you select it. Click the walkthrough title to collapse it. Instructions stay out of Live and exports. Escape closes help. **Guides** on the toolbar toggles framing marks.
+Choose **Help** in the top bar or press **?** outside a text field. Start with the studio overview or search for a task such as “loop length”, “animated poster” or “split screen”. Choose **Follow along** to keep one step visible while editing. **Show control** locates the setting for that step. **Find** highlights an example scene, leaving your current work in place until you select it. Click the walkthrough title to collapse it. Instructions stay out of Live and exports. Escape closes help.
 
-In **Compose → Layers → Reusable layers**, try **Marquee & marks**, **Pigment & embers** or **Winged pilgrim**. Choose **Insert on top** or **Above selected**. Undo removes the whole insertion.
+In **Layers → Reusable layers**, try **Marquee & marks**, **Pigment & embers** or **Winged pilgrim**. Choose **Insert on top** or **Above selected**. Undo removes the whole insertion.
 
 To keep your own combination, expand **Save layers as a group**, check the rows, enter a name and choose **Save group**. Load a different scene and insert it there. Each copy keeps the layer order, masks, blend settings, relative rates and offsets. Palette links follow the destination’s bottom layer. Effects process the layers below them. The destination sets the overall loop length.
 
 Use **Save project** to carry groups between sessions. Opening a project replaces the current group library. Deleting a group leaves inserted copies intact.
 
-To contribute a how-to, add a title, search terms, ordered steps and an optional section title or control ID to HOW_TO in src/js/17a-guides.js. Optionally append an array of per-step destinations and a starter scene name. Use the exact visible control names and verify the destination in Compose.
+To contribute a how-to, add a title, search terms, ordered steps and an optional section title or control ID to HOW_TO in src/js/17a-guides.js. Optionally append an array of per-step destinations and a starter scene name. Use the exact visible control names and check that each destination opens.
 
 ## Visual recipes
 
@@ -36,7 +47,7 @@ In **Echo press**, select an ink plate and check **Edit matching type together**
 
 ## Type studies
 
-Search **Type studies** in Browse for three eight-second, 4∶5 posters. Select a named layer in Compose and open **Look → Text → Words** to change the lettering.
+Search **Type studies** in Browse for three eight-second, 4∶5 posters. Select a named layer in Layers and open **Look → Text → Words** to change the lettering.
 
 - **Double bill** pairs a halftone Bodoni Moda ampersand with a scrolling Syne headline. Edit **Billing strip** to add a lineup. Use **Halftone ampersand** for a single initial or symbol.
 - **Subcarrier** draws moving contours around a two-line Barlow Condensed title. Edit **Signal contours** and use Enter to set the line break. Toggle **Oscilloscope** to compare the title with and without the crossing trace.
@@ -44,25 +55,25 @@ Search **Type studies** in Browse for three eight-second, 4∶5 posters. Select 
 
 ## Draw a motion path
 
-Select a layer in **Compose → Layers → Shared motion**. Choose **+ New motion track** if needed, then **Draw path**. Draw with a mouse, pen or finger in the grid. Drag a dot to reshape the stroke or choose **Start over**. **Apply path** changes the whole track in one undo step. **Cancel** discards the draft.
+Select a layer in **Layers → Shared motion**. Choose **+ New motion track** if needed, then **Draw path**. Draw with a mouse, pen or finger in the grid. Drag a dot to reshape the stroke or choose **Start over**. **Apply path** changes the whole track in one undo step. **Cancel** discards the draft.
 
 The gold dot marks the start. Forward and Reverse join the last point to the first along the dashed segment. Swing eases to the end of the stroke and retraces it. The path uses distance along the normalized drawing, so pausing while drawing adds no delay. Adjust Horizontal and Vertical travel to change the width and height. **Edit path** revises the drawing and **Clear path** returns to Orbit.
 
 ## Layer modulation
 
-Choose **Compose → Layers → Layer modulation**. Pick opacity, scale, X or Y offset, or rotation and click **Add route**. Set From and To, use Invert to swap them, and adjust smoothing in seconds. Each parameter accepts one source. Assign the same source to several parameters for coordinated changes. Bypass restores the underlying value without losing the route. Clear removes it. Timeline keyframes take precedence over routes.
+Choose **Layers → Layer modulation**. Pick opacity, scale, X or Y offset, or rotation and click **Add route**. Set From and To, use Invert to swap them, and adjust smoothing in seconds. Each parameter accepts one source. Assign the same source to several parameters for coordinated changes. Bypass restores the underlying value without losing the route. Clear removes it. Timeline keyframes take precedence over routes.
 
 Try a four-cycle oscillator on Scale and an inverted four-cycle oscillator on Opacity. Pointer X and Y respond to movement over the canvas. Bass, Mid, Treble, Level and Onset use the active audio input. Video and sequence exports use oscillators and optional baked audio bands. Unavailable inputs and pointer routes fall back to the base values during export.
 
 ## Layer detail
 
-A layer scaled below the frame's size is drawn smaller too, which is faster. **Compose → Layers → Detail** sets this for the selected layer. **Auto** follows its size on screen, and draws in full for exports. **Full** always draws the whole size. **Half** and **Quarter** suit soft backgrounds: they are faster and slightly blurred, in exports as well, and can thicken fine lines. Effects always work at full size. On Auto, so do visualizers with lines or dots a set number of pixels wide.
+A layer scaled below the frame's size is drawn smaller too, which is faster. **Layers → Detail** sets this for the selected layer. **Auto** follows its size on screen, and draws in full for exports. **Full** always draws the whole size. **Half** and **Quarter** suit soft backgrounds: they are faster and slightly blurred, in exports as well, and can thicken fine lines. Effects always work at full size. On Auto, so do visualizers with lines or dots a set number of pixels wide.
 
 ## Layer studies
 
-Open **Glass harbour** and expand **Compose → Layers → Scene camera**. Pan, zoom and rotate around a focal point on the main loop. Select each layer to change its depth. The near shore moves faster than the sky, while **Fixed overlay** anchors the viewfinder. Effects process the result in place. Scale up the background if its edges appear. Use **Frame proofs** to check the crop.
+Open **Glass harbour** and expand **Layers → Scene camera**. Pan, zoom and rotate around a focal point on the main loop. Select each layer to change its depth. The near shore moves faster than the sky, while **Fixed overlay** anchors the viewfinder. Effects process the result in place. Scale up the background if its edges appear. Use **Frame proofs** to check the crop.
 
-To make one look work in 9:16, 4:5, 1:1 and 16:9, expand **Compose → Layers → Format layout**. Turn on **Keep a focal point in every format** and drag the ring onto the subject. The format you set it in stays as it is; the others shift each layer's picture so the subject keeps its place. It is the point the scene camera turns around, too. Backgrounds, effects, fixed overlays, lettering and visualizers that already spread themselves across the frame are not shifted. For anything else, pick a format, select a layer and turn on **Only in 16:9** (or whichever format is showing) to give it its own scale, offsets and visibility there. Keyframes and layer modulation still replace those values while they run. Links, projects, stage slots, clips, proofs and exports all carry both.
+To make one look work in 9:16, 4:5, 1:1 and 16:9, expand **Layers → Format layout**. Turn on **Keep a focal point in every format** and drag the ring onto the subject. The format you set it in stays as it is; the others shift each layer's picture so the subject keeps its place. It is the point the scene camera turns around, too. Backgrounds, effects, fixed overlays, lettering and visualizers that already spread themselves across the frame are not shifted. For anything else, pick a format, select a layer and turn on **Only in 16:9** (or whichever format is showing) to give it its own scale, offsets and visibility there. Keyframes and layer modulation still replace those values while they run. Links, projects, stage slots, clips, proofs and exports all carry both.
 
 Open **Night shift** for a kinetic poster. The headline enters letter by letter and the lower line moves word by word. Select either layer, edit **Text → Letter spacing**, then open **Form & motion** in Letter reveal. Adjust **Path bend** and **Baseline offset** to shape the title. Under **Animation**, choose **Path** for Entrance, set the direction and stagger, and leave enough **Hold** to read the whole title. Bounce applies to Ease out.
 
@@ -72,7 +83,7 @@ In **Pressure type**, select **Headline** and open **Layers → Displacement map
 
 Try **Echo press**, an eight-second 4∶5 poster. The cyan and vermilion type drift around a fixed black impression. Select a plate, change its name under the stack and press Enter. Clear the field and press Enter to restore the visualizer name. **Duplicate** puts an editable copy above the selection. Copies keep shared motion and matte inputs. Existing layers continue to use the original matte source.
 
-Search **Layer studies** in Browse. Choose **Compose** to edit the stack, with the foreground at the top. Use the checkboxes to audition a layer, or hold **S** on its row to see it alone.
+Search **Layer studies** in Browse. Open **Layers** to edit the stack, with the foreground at the top. Use the checkboxes to audition a layer, or hold **S** on its row to see it alone.
 
 - **Sun dial** repeats two animated stamps into 16 outer teeth and nine inner petals. Select **Outer teeth → Layer repeater** to switch between Ring, Grid and Spiral. Set 2–24 copies, spread, scale, turn per copy or alternating reflections. Array turns move the arrangement around its center. Copy turns rotate each piece in place. Both use whole turns per main loop. Copies share one live image and one animation phase. For separate timing, duplicate a layer instead.
 - **Counterform** sends ice-blue spirals and orange shapes around opposing orbits. Choose **Ice 1 → Shared motion → Path playback**. Forward follows the usual path, Reverse runs it backwards, and Swing travels halfway around and back with a smooth turnaround. Each layer keeps its own animation and phase offset. The diagram shows the selected layer’s route and the numbered members’ current offsets from their base positions. Scrub the main loop to inspect their timing.
@@ -96,7 +107,7 @@ Placement moves the body, wings and held objects together. Unlock the figure par
 
 [![The Overview grid: every visualizer and layer effect](site/visualizers.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes. In about half of them a hidden form steers the pattern, named like “Lines & grids (Guardian)”. Set **Click a tile to vary its** to **Steering** to try other links, or to link the layers of a tile that has none.
+Switch **Sets → Everything on**, then open **Overview** on the site to see this grid live. Click any tile to open it, or switch to **Explore combinations** for surprise mixes. In about half of them a hidden form steers the pattern, named like “Lines & grids (Guardian)”. Set **Click a tile to vary its** to **Steering** to try other links, or to link the layers of a tile that has none.
 
 ## Dark revelations
 
@@ -210,8 +221,10 @@ The rooms follow the techniques in [darren.computer](https://www.instagram.com/d
 
 ## Studio workflow
 
-1. **Explore** opens the Look inspector. Browse toggles the catalog. Try a search like “quiet portrait”. Pin captures a still of the current canvas. Hold Compare to see it again.
-2. **Compose** opens Layers. Use **Loop** beside Play to change the duration in seconds, or **½** and **2×** to halve or double it. Each layer keeps its own cycle count. For musical timing, set **Tempo** in 4/4 bars and BPM. Four bars at 120 BPM sets an eight-second loop. Guides show thirds and 5% margins. In Gradient stops, open Stop positions and drag adjacent positions together for a hard edge. The first stop stays at zero.
+The app opens with the essential controls. **All controls**, at the top right, adds the rest: layer tools such as steering, repeaters and shared motion, single motion transforms, finer colour settings and the loop's grain and seed. Whatever the selected layer already uses is shown either way, and following a guide turns the switch on when it needs to.
+
+1. **Browse**, on the left, lists **Forms** and **Scenes** (stacks of layers, yours included). Try a search like “quiet portrait”. Picking one opens it, and the **Look** tab changes its shape, colours and motion.
+2. **Layers** stacks forms and effects. Use **Loop** beside Play to change the duration in seconds. Each layer keeps its own cycle count. For musical timing, set **Tempo** in 4/4 bars and BPM. Four bars at 120 BPM sets an eight-second loop. **View → Margins and thirds** draws guides. Under **Colour**, with All controls on, open Stop positions and drag adjacent positions together for a hard edge. The first stop stays at zero.
    **Mouse over the image** (in Look) lets you play the image directly. **Drag** turns and tilts 3D forms, moves the centre of forms that have one, or turns forms with an angle; the wheel or a two-finger pinch zooms. **X–Y** maps the pointer to two sliders, X left to right and Y bottom to top, while you press (or on hover); each visualizer remembers its own pair, and the wheel plays Zoom or a third slider you pick. Hold **Shift** for fine control, **Alt/⌥** to use the other mode for one drag or scroll, and **Ctrl** while scrolling (or a trackpad pinch) to zoom. Each drag is one undo step, a locked layer stays put, flyer text still drags, and Live, Stage mode and Overview ignore it. **D** switches the mode.
 
    **Auto setup**, in the same section, tests the form's sliders on small off-screen pictures and puts the ones that change it most on X, Y and the wheel, leaving out the part of a range that blanks the picture. **Shuffle** finds another strong combination, and a locked row stays as it is. With several layers, **Parallax**, **Fan**, **Scatter**, **Follow** and **All strongest** make every layer follow the pointer, on top of the look's own sliders; backgrounds, text, frame marks, effects and locked layers stay still. They write ordinary routes, which you can edit under **Layers → Layer modulation**, where a route can now drive any smooth slider of the form too. Pointer movement plays live and in clean output, and exports leave it out.
@@ -219,14 +232,14 @@ The rooms follow the techniques in [darren.computer](https://www.instagram.com/d
    **Play from the keyboard** (the **`** key, or its section in Look) turns the letters into an instrument. Hold **Q–O** to push a slider up or **A–L** to push it down, and it springs back when you let go. Tap **Z–M** to pulse a layer, on the beat if you like. The keys get the form's strongest sliders, spread across the layers, and each set of visualizers remembers its own. It works in clean output and Stage mode, where numbers still fire slots. **P** still taps the tempo, letters with **Shift** keep their usual shortcuts (so **Shift+B** is blackout), and **`** or **Esc** stops. Nothing you play is written to the look, and exports leave it out, unless you record it.
 
    **Record what you play** (**Shift+`**, or its section in Look) turns a performance into part of the loop. It waits for your first key or move, follows the keys, Drag, X–Y, layers that follow the pointer and the panel's sliders for one whole loop, then blends the end into the start so it repeats without a jump. The sliders go back to where they were and the recording moves them from there, so you can still adjust them. Record again to add more, or clear one movement at a time. Recordings are part of the look: exports, links, projects, scenes, Undo and the timeline carry them. Output effects are not recorded.
-3. **Studio tools** offers black point, highlight compression and output dithering below the flyer. Each is off by default. Enter a seed and try A through D for reproducible variations of the active layer. Reopen the tools to use a new starting point. Preview four formats renders stills at one phase and flags flyer boxes near the edges. It restarts feedback trails. Click a proof to change aspect. **Save sheet PNG** downloads the four displayed stills and their margin warnings together without restarting trails. Choose **Preview four formats** again after edits to refresh the sheet.
-4. **Sequence** chains complete loops. **Timeline** places clips at specific times in four lanes that stack like layers: each lane is laid over the ones below with its blend mode, and clips on the same lane transition where they overlap. Pick a lane by its name to add to it, use its **+** button, or drag a visualizer onto it. **♪ Add music…** shows a track's waveform and beats under the ruler, plays it with the timeline and snaps clips to the beat. See [docs/timeline.md](docs/timeline.md), also under **?** in the timeline. Select a clip and open **Edit timing & keys…** to edit start, duration, source offset, fade in, fade out and active-layer opacity, scale or palette phase. Each key controls interpolation toward the next. Splits and trims retain source timing. Scrub to see the full composite.
-5. **Export** offers Current look, Sequence and Timeline when available. Play or seek the timeline first to select it automatically. Exporting a timeline covers its entire duration, including black gaps. To export part of one, set **In** and **Out** in the timeline or select a clip, then pick the **Part**. A sequence has a first and last step. Sequence and Timeline ignore loop repeats. MP4 and WebM use WebCodecs where available. The WebM recorder fallback runs in real time. GIF and zipped PNG frames omit grain.
-6. **Perform** opens Live. Prepare named Stage slots, choose a switch time and watch the private preview. Lock slots disables slot editing while leaving triggers available. Enable MIDI pickup to wait for mapped knobs to cross the current value. In Stage or clean output use B to fade the monitor and projector to black or restore them. Blackout does not affect exported files.
+3. **View → Finish and proofs** offers black point, highlight compression and output dithering below the flyer. Each is off by default. Preview four formats renders stills at one phase and flags flyer boxes near the edges. It restarts feedback trails. Click a proof to change aspect. **Save sheet PNG** downloads the four displayed stills and their margin warnings together without restarting trails. Choose **Preview four formats** again after edits to refresh the sheet.
+4. **Timeline** places clips at specific times in four lanes that stack like layers: each lane is laid over the ones below with its blend mode, and clips on the same lane transition where they overlap. Pick a lane by its name to add to it, use its **+** button, or drag a visualizer onto it. **♪ Add music…** shows a track's waveform and beats under the ruler, plays it with the timeline and snaps clips to the beat. See [docs/timeline.md](docs/timeline.md), also under **?** in the timeline. Select a clip and open **Edit timing & keys…** to edit start, duration, source offset, fade in, fade out and active-layer opacity, scale or palette phase. Each key controls interpolation toward the next. Splits and trims retain source timing. Scrub to see the full composite.
+5. **Export** offers Current look and Timeline when available. Play or seek the timeline first to select it automatically. Exporting a timeline covers its entire duration, including black gaps. To export part of one, set **In** and **Out** in the timeline or select a clip, then pick the **Part**. A timeline ignores loop repeats. MP4 and WebM use WebCodecs where available. The WebM recorder fallback runs in real time. GIF and zipped PNG frames omit grain.
+6. **Live** is for performing. Prepare named Stage slots, choose a switch time and watch the private preview. Lock slots disables slot editing while leaving triggers available. Enable MIDI pickup to wait for mapped knobs to cross the current value. In Stage or clean output use B to fade the monitor and projector to black or restore them. Blackout does not affect exported files.
 
 ### Effects over everything
 
-**Perform → Output effects** applies up to eight effects, in order, to whatever is playing: one form, a stack of layers, a transition or the timeline. They stay when you change presets, scenes or Stage slots. Every layer effect is available, with its presets and sliders under **Edit**.
+**Live → Output effects** applies up to eight effects, in order, to whatever is playing: one form, a stack of layers, a transition or the timeline. They stay when you change presets, scenes or Stage slots. Every layer effect is available, with its presets and sliders under **Edit**.
 
 - **On / Off** switches one effect, over the **Fade** time. **Alt+1** to **Alt+8** do the same.
 - **Hold** flips an effect only while you press it.
@@ -238,25 +251,25 @@ Flyer type stays on top, unless you turn on **Affect the flyer type too**. PNGs 
 
 ### Cue a scene during a set
 
-In **Perform → Stage**, set **Switch** to **Manual** to audition a slot privately. Pick the destination transition and duration beside the slot. Click a slot, use a number key in Stage mode or trigger a learned MIDI pad. **Take now** fires immediately and **Cancel** clears the cue. Right-click either button to map it to MIDI.
+In **Live → Stage**, set **Switch** to **Manual** to audition a slot privately. Pick the destination transition and duration beside the slot. Click a slot, use a number key in Stage mode or trigger a learned MIDI pad. **Take now** fires immediately and **Cancel** clears the cue. Right-click either button to map it to MIDI.
 
 For **Next beat** or **Next bar**, set the tempo and press **Downbeat now** (⇧P) on beat one. Type the BPM, or press **Tap** (P) along with the music, three times or more. A pause of two seconds starts the count again. Tap and Downbeat can be mapped to MIDI pads. This is a free-running four-beat clock. It does not analyse sound. A cue whose shaders are still loading waits for the next boundary. **Next loop** follows the visual loop while playing and fires immediately when paused. **Immediate** keeps the original behaviour.
 
 To follow DJ software or a drum machine, press **Connect MIDI** in the Live section and choose the device under **Clock from**. Its Start message sets beat one. If you connect part-way through a song, press **Downbeat now** once. If the clock stops or the device is unplugged, the last tempo carries on. The Tempo status says where the tempo comes from and whether the clock is still arriving.
 
-Only cues follow the tempo at first. Tick **Loop follows tempo** under **Tempo** to keep the main loop at the number of bars set there. The loop then speeds up or slows down by at most a tenth until its bars meet the beat, so the picture never jumps. It has no effect while a sequence or timeline plays. Strobe's flash cap still applies.
+Only cues follow the tempo at first. Tick **Loop follows tempo** under **Tempo** to keep the main loop at the number of bars set there. The loop then speeds up or slows down by at most a tenth until its bars meet the beat, so the picture never jumps. It has no effect while a timeline plays. Strobe's flash cap still applies.
 
 Under **Record scene changes**, press **Record** before the first switch. Stop recording to replay the starting look and timed changes, or use **Save take** to keep a separate JSON file with scene snapshots, phases and transitions. **Load take** restores a take without replacing your slots. Firing a slot interrupts replay. Microphone audio and live control movements are excluded.
 
 ## Benchmark
 
-**Studio tools → Open benchmark** times every visualizer's first preset and every starter scene at 960 pixels on the long edge. It uses the graphics card's own timer where the browser has one, and otherwise waits for a pixel to be read back, which is less exact. Shader compile time is listed apart from drawing. A shader that fails is named and the run carries on, and **Stop** keeps what was measured so far. An effect is timed over a plain gradient, since it can't be drawn alone.
+**View → Speed test**, shown with All controls on, times every visualizer's first preset and every starter scene at 960 pixels on the long edge. It uses the graphics card's own timer where the browser has one, and otherwise waits for a pixel to be read back, which is less exact. Shader compile time is listed apart from drawing. A shader that fails is named and the run carries on, and **Stop** keeps what was measured so far. An effect is timed over a plain gradient, since it can't be drawn alone.
 
 The visualizer and scene lists then mark what is **medium** (2 to 6 ms a frame) or **heavy** (6 ms or more) on that computer. The marks stay in that browser until you choose **Clear my marks**. To ship marks with the page, choose **Save results**, save the file as `src/benchmark.json` and rebuild. Results from a software renderer are never shipped as marks.
 
 ## Keeping work
 
-Save project downloads a versioned JSON file with the current look, resolved layer states, sequence, timeline, stage, flyer, inline pictures, finish and export settings. Open project validates and asks before replacing the current edit. Keep separate copies for different shows. Copy look link and preset library files cover narrower selections. Library and project files both carry your saved gradients. Opening one adds the gradients you don't have and never replaces yours; you can keep 24. Only the colours are saved, evenly spaced, and not uneven stop positions. Studio tools → Autosave keeps one optional local recovery copy. Large embedded images can exceed browser storage. If a warning appears, download a project before leaving.
+**File → Save project** downloads a versioned JSON file with the current look, resolved layer states, timeline, stage, flyer, inline pictures, finish and export settings. Open project validates and asks before replacing the current edit. Keep separate copies for different shows. Copy look link covers one look, and **File → Save my library** your presets, motion sets, scenes, saved timelines and gradients. Library and project files both carry your saved gradients. Opening one adds the gradients you don't have and never replaces yours; you can keep 24. Only the colours are saved, evenly spaced, and not uneven stop positions. **File → Autosave a backup** keeps one optional local recovery copy. Large embedded images can exceed browser storage. If a warning appears, download a project before leaving.
 
 Audio files, MIDI mappings, hardware permissions and font files stay outside the project. Add the audio file again on another machine.
 
@@ -265,7 +278,7 @@ With an audio file loaded in **Motion**, Export offers two things:
 - **Bake file motion** moves the export to the file. It covers the audio waves, layers that react to sound, scenes that count beats, Strobe (its flash cap still applies) and the Spectrum visualizer. It is worked out in 10 ms steps from the start of the file, so the result doesn't depend on the frame rate or on where the export starts. Levels can differ a little from what you see live.
 - **Include sound** puts the file in an MP4 or WebM, at its normal speed whatever the playback speed. MP4 uses AAC where the browser can encode it and Opus otherwise. WebM uses Opus. The sound ends with a quarter-second fade.
 
-**Start at** sets where in the file both begin: type minutes and seconds, or choose **Now playing**. Part of a timeline or sequence starts as far into the file as it is into the whole piece. If the export outlasts the file, it can repeat or fall silent. GIFs, PNG frames and real-time recordings have no sound, and the microphone is never exported.
+**Start at** sets where in the file both begin: type minutes and seconds, or choose **Now playing**. Part of a timeline starts as far into the file as it is into the whole piece. If the export outlasts the file, it can repeat or fall silent. GIFs, PNG frames and real-time recordings have no sound, and the microphone is never exported.
 
 Reduce flashes mutes the Strobe scene and brightness modulation in preview only. Other visuals may flash. The preview starts paused when the system requests reduced motion.
 
@@ -319,4 +332,5 @@ The optional integration test `node tests/studio.cjs` runs after the build with 
 ## Adding things
 
 - **A visualizer**: add its entry to `SCENES` (`02-scenes.js` for forms, `05-text-scenes.js` for text). Each parameter `[id, label, min, max, step, default, type]` becomes the uniform `u_<id>`. Then give it a preset bank in `06-banks.js` and motion sets in `MOTION_DEFS` (`08-motion.js`). `npm test` reports anything missing.
+- **Its set**: put the id of a new visualizer or effect in one themed set in `06c-sets.js`, or `npm test` fails.
 - **A starter layer scene**: `SCENE_DEFS` in `09-layers.js`.

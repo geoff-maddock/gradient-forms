@@ -1204,7 +1204,7 @@ function setMotionOn(on){
 
 /* panel section */
 function buildMotionSection(){
-  const sec = section('Motion', true);
+  const sec = section('Motion', false);
   const L = motionList(S.scene), mo = S.mo, cur = mo.set|0;
   const keyFor = i => i < 9 ? String(i + 1) : (i === 9 ? '0' : '');
   const targets = motionTargets(S.scene), groups = {};
@@ -1221,8 +1221,8 @@ function buildMotionSection(){
       <input type="text" id="moName" placeholder="Name for a new motion set" maxlength="40">
       <button id="moSave">Save new</button>
     </div>
-    <div class="btns"><button id="moOver" ${L[cur] && L[cur].user ? '' : 'disabled'}>Overwrite this set</button><button id="moDel" ${L[cur] && L[cur].user ? '' : 'disabled'}>Delete</button></div>
-    <div class="hint" id="moMsg"><kbd>⇧1</kbd>–<kbd>⇧6</kbd> load a set · <kbd>{</kbd> <kbd>}</kbd> previous / next · <kbd>T</kbd> motion on/off. Each transform adds a wave on top of the preset, a whole number of cycles per loop; the sliders above keep their values. With Morph on, sets cross-fade.</div>`;
+    <div class="btns">${L[cur] && L[cur].user ? '<button id="moOver">Overwrite this set</button><button id="moDel">Delete</button>' : ''}</div>
+    <div class="hint" id="moMsg">Each transform adds a wave on top of the preset, a whole number of cycles per loop; the sliders above keep their values. With Morph on, sets cross-fade.</div>`;
   sec.querySelector('#moTog').onchange = e=>setMotionOn(e.target.checked);
   sec.querySelectorAll('#moBank button').forEach(b=>b.onclick = ()=>loadMotion(+b.dataset.i));
   const list = sec.querySelector('#moList');
@@ -1274,6 +1274,8 @@ function buildMotionSection(){
     if(!mo.on) mo.on = true;
     buildPanel(); saveHashSoon();
   };
+  // the transforms behind a set, one by one: shown while sound is on, since that is where a wave is picked
+  for(const el of [list, sec.querySelector('#moAdd'), sec.querySelector('.saveRow'), sec.querySelector('#moMsg'), sec.lastElementChild]) adv(el, !!(AUDIO.pending || audioActive()));
   const msg = t=>{ sec.querySelector('#moMsg').textContent = t; };
   sec.querySelector('#moSave').onclick = ()=>{
     const inp = sec.querySelector('#moName');
@@ -1286,11 +1288,11 @@ function buildMotionSection(){
     if(!ok){ const m = document.getElementById('moMsg'); if(m) m.textContent = 'Saved for this session only: this browser is blocking storage.'; }
   };
   saveOnEnter(sec.querySelector('#moName'), sec.querySelector('#moSave'));
-  sec.querySelector('#moOver').onclick = ()=>{
+  if(L[cur] && L[cur].user) sec.querySelector('#moOver').onclick = ()=>{
     const e = L[cur]; if(!e || !e.user) return;
     USER_MO[S.scene][cur - (MOTION_BANKS[S.scene] || []).length] = {name:e.name, mods:clone(mo.mods)}; saveUserMo(); msg(`Updated "${e.name}".`);
   };
-  sec.querySelector('#moDel').onclick = ()=>{
+  if(L[cur] && L[cur].user) sec.querySelector('#moDel').onclick = ()=>{
     const e = L[cur]; if(!e || !e.user) return;
     confirmDelete(sec.querySelector('#moDel'), ()=>{
       USER_MO[S.scene].splice(cur - (MOTION_BANKS[S.scene] || []).length, 1); saveUserMo();

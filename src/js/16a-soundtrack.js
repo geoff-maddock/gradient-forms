@@ -186,7 +186,7 @@ function soundRows(plan){
   const sound = video && found !== null;
   return `<label class="chkLine"><input type="checkbox" id="bake" ${EXP.bake?'checked':''}> Bake file motion (levels, beat hits and Spectrum)</label>
     ${sound ? `<label class="chkLine"><input type="checkbox" id="eSound" ${EXP.sound?'checked':''}> Include sound</label>` : ''}
-    ${EXP.bake || (sound && EXP.sound) ? `<div class="erow"><label for="eAt">Start at</label><span class="eSteps"><input id="eAt" inputmode="decimal" value="${clockText(soundFrom(plan.timeline).at)}" title="Where in the audio file the ${plan.timeline || plan.sequence ? 'whole ' + (plan.timeline ? 'timeline' : 'sequence') : 'export'} starts: minutes:seconds, or seconds"><button id="eAtNow" title="Use the file's current playback position">Now playing</button></span></div>
+    ${EXP.bake || (sound && EXP.sound) ? `<div class="erow"><label for="eAt">Start at</label><span class="eSteps"><input id="eAt" inputmode="decimal" value="${clockText(soundFrom(plan.timeline).at)}" title="Where in the audio file the ${plan.timeline ? 'whole timeline' : 'export'} starts: minutes:seconds, or seconds"><button id="eAtNow" title="Use the file's current playback position">Now playing</button></span></div>
     <div class="erow"><label for="eEnd">If the file ends</label><select id="eEnd"><option value="loop">Repeat it</option><option value="once" ${soundFrom(plan.timeline).once?'selected':''}>Silence</option></select></div>` : ''}`;
 }
 // one line that says what is and isn't in the file

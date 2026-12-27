@@ -86,6 +86,14 @@ async function musicStudy(file){
   saveTl(); tlRender();
 }
 
+// another timeline has opened: it takes on the track that is loaded, unless it was made for a different one
+function musicMatch(){
+  if(!AUDIO.file) return;
+  const M = tlMusic(), name = AUDIO.file.name || 'audio file';
+  if(!M.name) TL.music = cleanMusic({name, ...musicOf()?.tempo});
+  else if(M.name !== name){ audioStop(); buildPanel(); }
+}
+
 /* beats */
 // the beats from a to b seconds on the timeline: [{t, bar: whether it starts a bar}]. Where the file starts again, so do they
 function musicBeats(a, b, barsOnly){

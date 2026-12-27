@@ -60,7 +60,7 @@ function projectData(flush=true){
   const flyer = clone(FLYER);
   for(const k of Object.keys(FLYER_PACK.images)) flyer.images[k] = flyerImageUrl(k) || '';
   return {app:'gradient-forms', kind:'project', v:1, look:lookOfNow(), layerGroups, aspect:S.aspect, res:S.res,
-    sequence:SEQ.steps, sequenceName:SEQ.name, timeline:TL, head:tlHead, grade:GRADE, rack:rackData(), stage:STAGE.slots, flyer, output:EXP, gradients:USER_PALS};
+    sequence:[], timeline:TL, head:tlHead, grade:GRADE, rack:rackData(), stage:STAGE.slots, flyer, output:EXP, gradients:USER_PALS};
 }
 function parseProjectLook(input){
   const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
@@ -82,10 +82,11 @@ function parseProject(o){
   const check = ok=>{ if(!ok) throw new Error('Invalid or unsupported Gradient Forms project'); };
   check(o?.app === 'gradient-forms' && o.kind === 'project' && o.v === 1);
   check([.5625,.8,1,1.7778].includes(o.aspect) && [0,.5,.75,1,1.5,2].includes(o.res));
-  check(Array.isArray(o.sequence) && Array.isArray(o.timeline?.clips) && Array.isArray(o.stage) && o.flyer);
+  check((o.sequence === undefined || Array.isArray(o.sequence)) && Array.isArray(o.timeline?.clips) && Array.isArray(o.stage) && o.flyer);
   const look = parseProjectLook;
   const current = look(o.look);
-  const steps = o.sequence.map(s=>({look:look(s.look), name:String(s.name || 'Step'), loops:stepLoops(s), trans:STAGE_TRANS.includes(s.trans)?s.trans:'cut'}));
+  const steps = (o.sequence || []).map(   // from before sequences joined the timeline
+    s=>({look:look(s.look), name:String(s.name || 'Step'), loops:stepLoops(s), trans:STAGE_TRANS.includes(s.trans)?s.trans:'cut'}));
   const slots = sanitizeSlots(o.stage), clips = sanitizeClips(o.timeline.clips);
   check(slots.length === o.stage.length && clips.length === o.timeline.clips.length);
   for(const item of [...o.stage,...o.timeline.clips]) check(item?.look?.layers?.every(l=>Object.hasOwn(SCENES,l?.st?.scene)));
@@ -105,13 +106,18 @@ function openProject(o){
   if(!expEl.hidden) return 'Close export to open a project.';
   let p;
   try{ p=parseProject(o); }catch(e){ return 'Cannot open project. Check its version, scenes and data.'; }
-  if(!confirm('Replace the current look, reusable layers, timeline, sequence, stage and flyer? Incoming project has '+p.clips.length+' clips, '+p.steps.length+' steps and '+p.slots.length+' slots.')) return 'Open cancelled.';
+  // a sequence opens as the timeline, or joins the saved timelines when the project has a timeline too
+  const moved=stepsToClips(p.steps), seqTitle=tlName(o.sequenceName);
+  if(!confirm('Replace the current look, reusable layers, timeline, stage and flyer? Incoming project has '+(p.clips.length || moved.clips.length)+' clips and '+p.slots.length+' slots.')) return 'Open cancelled.';
   if(overviewOn) setOverview(false);
   flushPendingSave(); setPlaying(false); cancelXfade(); cancelMorph();
   stageReplay=stageCapture=null;
-  tlStop(true); seqPlay=null; stageAt=stagePending=-1; tlSel=null; tlLane=null;
-  TL={v:2, clips:p.clips, lanes:p.lanes, ...p.marks}; tlHead=tlClamp(+o.head||0,0,tlLength());
-  SEQ.steps=p.steps; SEQ.name=seqName(o.sequenceName); STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
+  tlStop(true); stageAt=stagePending=-1; tlSel=null; tlLane=null;
+  const asTimeline=!p.clips.length;
+  TL={v:2, name:asTimeline ? seqTitle : tlName(o.timeline.name), clips:asTimeline ? moved.clips : p.clips, lanes:p.lanes, ...p.marks}; musicMatch(); tlHead=tlClamp(+o.head||0,0,tlLength());
+  const kept=!asTimeline && p.steps.length ? tlLibMerge([{name:seqTitle || 'Sequence from a project', steps:p.steps}]) : null;
+  if(kept?.added) saveTlLib();
+  STAGE.slots=p.slots; FLYER=p.flyer; flyerGen++;
   layerGroups=p.layerGroups;
   const pals=mergePals(p.gradients); saveUserPals();   // added to yours, never replacing them
   Object.assign(EXP,p.output);
@@ -121,8 +127,8 @@ function openProject(o){
   CUR_SCENE=-1; phase=0; hist=[]; histIdx=-1;
   setLayers(layersFromLook(p.current),p.current.active);
   studioEl('storageWarning').hidden=true;
-  saveStage(); saveTl(); saveSeq(); saveFlyer(); stageShow(); tlRender(); requestDraw();
-  return 'Project opened.'+palsNote(pals);
+  saveStage(); saveTl(); saveFlyer(); stageShow(); tlRender(); requestDraw();
+  return 'Project opened.'+(kept?.last ? ` Its sequence is in Timeline → Saved as "${kept.last.name}".` : kept?.full ? ' There was no room to keep its sequence: delete a saved timeline and open it again.' : '')+tlNote(moved.left,'step')+palsNote(pals);
 }
 studioEl('saveProject').onclick = async ()=>{
   const data = JSON.stringify(projectData(),(k,v)=>k==='still'?'':v);
@@ -130,6 +136,15 @@ studioEl('saveProject').onclick = async ()=>{
   studioEl('projectStatus').textContent = res==='saved' ? 'Project downloaded' : 'Project not saved';
 };
 studioEl('openProject').onclick = ()=>studioEl('projectFile').click();
+studioEl('autosave').checked=!!SETTINGS.autoProject;
+studioEl('autosave').onchange=e=>{ SETTINGS.autoProject=e.target.checked; saveSettings(); scheduleProject(); };
+studioEl('recoverProject').onclick=()=>{
+  try{
+    const backup=localStorage.getItem(RECOVERY_KEY);
+    studioEl('projectStatus').textContent=backup ? openProject(JSON.parse(backup)) : 'No local backup yet.';
+  }catch(e){ storageWarning(); }
+};
+studioEl('benchBtn').onclick=()=>openBenchmark();
 studioEl('projectFile').onchange = async e=>{
   const f=e.target.files[0]; e.target.value='';
   if(!f) return;
@@ -137,17 +152,6 @@ studioEl('projectFile').onchange = async e=>{
   catch(err){ studioEl('projectStatus').textContent='Could not open file.'; }
 };
 
-function workspace(mode){
-  document.body.dataset.workspace=mode;
-  studioEl('workspace').value=mode;
-  if(mode==='perform') setTab('live');
-  if(mode==='compose') setTab('layers');
-  if(mode==='explore') setTab('look');
-  studioEl('browse').setAttribute('aria-expanded',String(mode==='explore'));
-  document.body.classList.toggle('hideBrowser',mode!=='explore');
-  resize();
-}
-studioEl('workspace').onchange=e=>workspace(e.target.value);
 studioEl('browse').onclick=()=>{
   const closed=document.body.classList.toggle('hideBrowser');
   studioEl('browse').setAttribute('aria-expanded',String(!closed)); resize();
@@ -157,16 +161,6 @@ studioEl('guideToggle').onclick=e=>{
   studioEl('guides').hidden=!on;
   e.currentTarget.setAttribute('aria-pressed',String(on));
 };
-studioEl('pinFrame').onclick=()=>{
-  const ref=studioEl('reference');
-  ref.width=canvas.width; ref.height=canvas.height;
-  ref.getContext('2d').drawImage(canvas,0,0);
-  studioEl('compareFrame').disabled=false;
-};
-const compareFrame=studioEl('compareFrame');
-compareFrame.onpointerdown=e=>{ compareFrame.setPointerCapture(e.pointerId); studioEl('reference').hidden=false; };
-compareFrame.onkeydown=e=>{ if(e.key===' ' || e.key==='Enter') studioEl('reference').hidden=false; };
-compareFrame.onlostpointercapture=compareFrame.onkeyup=compareFrame.onblur=()=>studioEl('reference').hidden=true;
 // Display rounded seconds, but keep beat-derived timing exact until explicitly edited.
 const loopField=studioEl('loopSeconds'), halfLoop=studioEl('loopHalf'), doubleLoop=studioEl('loopDouble');
 const [, ,loopMin,loopMax]=LOOP_DEF;
@@ -174,7 +168,7 @@ loopField.min=loopMin;
 loopField.max=loopMax;
 let editingLoop=null, shownLoop=null;
 function loopLocked(){
-  return !!(recording || seqPlay || (tlPlay && !tlPlay.cur));
+  return !!(recording || (tlPlay && !tlPlay.cur));
 }
 function syncLoopControls(force=false){
   const seconds=masterLoop(), follows=tempoFollows(), locked=loopLocked() || follows;
@@ -185,7 +179,7 @@ function syncLoopControls(force=false){
   }
   if(loopField.disabled!==locked){
     loopField.disabled=studioEl('barsApply').disabled=locked;
-    loopField.title=follows ? 'The loop follows the tempo. Turn that off under Tempo to set it here' : locked ? 'Stop playback of the sequence or select a timeline clip to edit timing' : 'Main loop length in seconds';
+    loopField.title=follows ? 'The loop follows the tempo. Turn that off under Tempo to set it here' : locked ? 'Stop the timeline or select a clip to edit timing' : 'Main loop length in seconds';
   }
   const halfDisabled=locked || seconds/2<loopMin, doubleDisabled=locked || seconds*2>loopMax;
   if(halfLoop.disabled!==halfDisabled) halfLoop.disabled=halfDisabled;
@@ -408,37 +402,20 @@ studioEl('studioTools').onclick=()=>{
   if(old){ old.remove(); return; }
   const drawer=document.createElement('section');
   drawer.id='studioDrawer';
-  drawer.innerHTML=`<button class="closeTools" aria-label="Close studio tools">×</button>
+  drawer.innerHTML=`<button class="closeTools" aria-label="Close finish and proofs">×</button>
     <h2>Output finish</h2><p>Applied below flyer type. Saved in the project.</p>
     <div class="gradeRows"></div><button class="clearGrade">Reset finish</button>
     <h2>Preview</h2>
     <label>Reduce flashes<input class="reduceFlash" type="checkbox" ${SETTINGS.reduceFlash?'checked':''}></label>
     <p>Mutes Strobe intensity and brightness modulation in preview only. Other scenes may still flash.</p>
-    <h2>Project recovery</h2>
-    <label>Autosave<input class="autosave" type="checkbox" ${SETTINGS.autoProject?'checked':''}></label>
-    <p>Keep one local backup including images. A new save replaces the previous project.</p>
-    <button class="recover">Recover backup</button>
-    <h2>Variations</h2><p>Four takes on the current layer using the same locks.</p>
-    <label>Seed <input type="number" step="1" value="412" class="seed"></label>
-    <div class="btns takes"></div>
-    <h2>Benchmark</h2><p>Find out which visualizers and scenes are heavy on this computer.</p>
-    <button class="bench">Open benchmark</button>
     <h2>Frame proofs</h2><button class="proof" id="previewProofs">Preview four formats</button>
     <button id="saveProofs" disabled>Save sheet PNG</button>
     <div class="hint" role="status" id="proofStatus"></div>
     <p>Click a proof to apply its format. Rendering proofs restarts trails.</p><div class="proofs"></div>`;
   document.body.appendChild(drawer);
   const q=s=>drawer.querySelector(s);
-  q('.bench').onclick=()=>{ drawer.remove(); openBenchmark(); };
   q('.closeTools').onclick=()=>drawer.remove();
   q('.reduceFlash').onchange=e=>{ SETTINGS.reduceFlash=e.target.checked; saveSettings(); requestDraw(); };
-  q('.autosave').onchange=e=>{ SETTINGS.autoProject=e.target.checked; saveSettings(); scheduleProject(); };
-  q('.recover').onclick=()=>{
-    try{
-      const backup=localStorage.getItem(RECOVERY_KEY);
-      studioEl('projectStatus').textContent=backup ? openProject(JSON.parse(backup)) : 'No local backup yet.';
-    }catch(e){ storageWarning(); }
-  };
   for(const [key,name] of [['black','Black point'],['shoulder','Highlights'],['dither','Dither']]){
     const label=document.createElement('label');
     label.innerHTML=name+' <input type="range" min="0" max="1" step=".01" value="'+GRADE[key]+'">';
@@ -447,21 +424,6 @@ studioEl('studioTools').onclick=()=>{
     q('.gradeRows').appendChild(label);
   }
   q('.clearGrade').onclick=()=>q('.gradeRows').querySelectorAll('input').forEach(i=>{i.value=0;i.oninput();});
-  let source=null, layer=null;
-  for(let i=0;i<4;i++){
-    const button=document.createElement('button');
-    button.textContent='ABCD'[i];
-    button.onclick=()=>{
-      if(recording || LAYERS[ACTIVE].lock) return;
-      flushPendingSave(); cancelMorph();
-      if(layer!==LAYERS[ACTIVE]){ layer=LAYERS[ACTIVE]; source=clone(S); }
-      const st=clone(source);
-      st.aspect=S.aspect; st.res=S.res;
-      randomiseState(st,layer,variationRng(+q('.seed').value+i));
-      clipValues.delete(S); S=layer.st=st; finishMotionFade(); buildPanel(); saveHash(); requestDraw();
-    };
-    q('.takes').appendChild(button);
-  }
   const preview=q('#previewProofs'), save=q('#saveProofs'), status=q('#proofStatus');
   let proofs;
   preview.onclick=()=>{
@@ -512,5 +474,5 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('click',e=>{
   if(e.target.closest('.clearGrade')) scheduleProject();
-  if(window.innerWidth<=980 && e.target.closest('#presets li[role=button]') && !document.body.classList.contains('hideBrowser')) studioEl('browse').click();
+  if(window.innerWidth<=980 && e.target.closest('#presets li[role=button], #scGroups .bank button') && !document.body.classList.contains('hideBrowser')) studioEl('browse').click();
 });

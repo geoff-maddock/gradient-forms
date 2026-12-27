@@ -1,6 +1,6 @@
 # The timeline
 
-The timeline lays looks out in four lanes, like a video editor, so you can build a set that changes over time and export it as a video. Open it with the **Timeline** button under the picture. The **?** button in the timeline's header shows this same guide inside the app.
+The timeline lays looks out in four lanes, like a video editor, so you can build a set that changes over time and export it as a video. Open it with the **Timeline** button at the top. The **?** button in the timeline's header shows this same guide inside the app.
 
 ## Lanes stack like layers
 
@@ -55,7 +55,7 @@ Press **♪ Add music…** in the header, or drop an audio file on the page whil
 - Click **♪** at the left of the waveform to type the tempo, halve or double it, or choose **Beat one at playhead** if the bars start in the wrong place. **Track starts at** begins the timeline partway into the track.
 - The beats expect one steady tempo. For a track that speeds up or slows down, turn **Snap** off or clear the tempo.
 - To hear the track in an MP4 or WebM, tick **Include sound** in the Export dialog. It starts at the same place. At a playback speed other than 1× the sound keeps its own speed, so the beats no longer match.
-- The track itself isn't saved in the browser or in project files, only its name and beat settings. Load the file again after opening a project.
+- The track itself isn't saved in the browser, in saved timelines or in project files, only its name and beat settings. Load the file again after opening one. Opening a timeline made for a different track lets go of the one that is loaded.
 
 ## Loop lines
 
@@ -81,6 +81,12 @@ A clip can change almost any slider over time, on any of its layers.
 - ■ stops the timeline and puts back the look you had before.
 - While the timeline is on screen, changes you make to the look go into the base clip on screen.
 - Click a clip to show it on its own, paused, and open the Look tab to tweak it. Playing or moving the playhead shows the whole stack again.
+
+## Saved timelines
+
+**Saved…** in the header keeps the whole timeline under a name in this browser. Open a saved one to put it in place of the current one, or start a new empty timeline there. **File → Save my library** takes them all to another browser.
+
+Sequences made before the timeline took them over are here too. Each step became a clip as long as its loops, and a step that morphed in now crossfades.
 
 ## Exporting
 

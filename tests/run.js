@@ -28,10 +28,14 @@ function fnSource(name) {
   return '';
 }
 const morphKind = fnSource('morphKind');
+// parts of the page script that several sections run: looks (14b), the timeline's data and music (14d, 14c3) and saved timelines (14d1)
+const between = (a, b) => { const i = script.indexOf(a); return script.slice(i, script.indexOf(b, i)); };
+const looksCode = between('const LOOP_DEF', '/* ====');
+const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >= TEMPO_MIN && b <= TEMPO_MAX;` + between('const MUSIC_RATE', '/* the picture of it: one canvas') + between('const TL_KEY', '/* the docked editor'), tlSavedCode = between('const TL_LIB_KEY', "/* Saved, in the timeline's header */");
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {GLYPH_LIB, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -116,18 +120,18 @@ section('library');
   const c2 = {console, performance, localStorage: {getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; }}, document: {}, window: {}};
   vm.createContext(c2);
   vm.runInContext(script.slice(0, cut) + '\n' + morphKind + grab('function openLibraryText', 'function syncTextUI') + grab('/* Gradient presets: a swatch grid', 'function palPresetsUI(') +
-    `\n;let histRestoring = false, morph = null, tlPlay = null; function cancelMorph(){}\n` + grab('const SEQ_KEY', '/* panel section */\nfunction buildSequenceSection') +
+    `\n;const STAGE = {slots: []}, STAGE_MAX = 20; let histRestoring = false, morph = null, opened = 0; function cancelMorph(){} function tlRender(){} function tlOpen(){ opened++; } function storageWarning(){}\n` + looksCode + tlCode + tlSavedCode +
     `\n;let calls = []; function buildPresetList(){} function buildPanel(){} setLayers = function(list, a){ calls.push({n:list.length, active:a, scenes:list.map(l=>l.st.scene)}); };
-    globalThis.T = {openLibraryText, get SEQ_LIB(){ return SEQ_LIB; }, SEQ, get USER(){ return USER; }, get USER_MO(){ return USER_MO; }, get USER_SCN(){ return USER_SCN; }, get PALS(){ return USER_PALS; }, mergePals, calls, stateFromEntry, BANKS};`, c2);
+    globalThis.T = {openLibraryText, get TL_LIB(){ return TL_LIB; }, get TL(){ return TL; }, get USER(){ return USER; }, get USER_MO(){ return USER_MO; }, get USER_SCN(){ return USER_SCN; }, get PALS(){ return USER_PALS; }, mergePals, calls, stateFromEntry, BANKS};`, c2);
   const T = c2.T, st = (v, i) => T.stateFromEntry(T.BANKS[v][i], i);
   const lib = {kind: 'library', v: 1, presets: {flower: [{name: 'Mine', p: {petals: 20}}], nope: [{name: 'x', p: {}}]},
     motions: {flower: [{name: 'Sway', mods: [{tgt: 'p.petals', wave: 'sin', cyc: 1, amt: .1, ph: 0, on: true}]}]},
     scenes: [{name: 'S1', layers: [{blend: 0, st: st('flower', 0)}]}, {name: 'empty', layers: []}],
     sequences: [{name: 'Set A', steps: [{name: 'one', loops: 2, trans: 'cut', look: {active: 0, layers: [{st: st('flower', 0)}]}}]}, {name: 'Gone', steps: [{look: {layers: [{st: {scene: 'nothing'}}]}}]}, 'junk']};
-  ok(/^Added 1 preset, 1 motion set, 1 scene and 1 sequence\./.test(T.openLibraryText(JSON.stringify(lib))), 'library merge adds valid entries, sequences too');
-  ok(/^Added 0 presets, 0 motion sets, 0 scenes and 0 sequences/.test(T.openLibraryText(JSON.stringify(lib))), 'library merge skips exact duplicates');
-  ok(!('nope' in T.USER) && T.USER_SCN.length === 1 && T.SEQ_LIB.length === 1 && T.SEQ_LIB[0].name === 'Set A', 'library merge drops unknown visualizers, empty scenes and sequences with nothing left');
-  ok(Object.keys(store).length === 5 && JSON.parse(store['gradientForms.savedSequences.v1']).list.length === 1, 'library merge saves presets, motion sets, scenes, sequences and gradients');
+  ok(/^Added 1 preset, 1 motion set, 1 scene and 1 timeline\./.test(T.openLibraryText(JSON.stringify(lib))), 'library merge adds valid entries, and a sequence as a saved timeline');
+  ok(/^Added 0 presets, 0 motion sets, 0 scenes and 0 timelines/.test(T.openLibraryText(JSON.stringify(lib))), 'library merge skips exact duplicates');
+  ok(!('nope' in T.USER) && T.USER_SCN.length === 1 && T.TL_LIB.length === 1 && T.TL_LIB[0].name === 'Set A', 'library merge drops unknown visualizers, empty scenes and sequences with nothing left');
+  ok(Object.keys(store).length === 5 && JSON.parse(store['gradientForms.savedTimelines.v1']).list.length === 1, 'library merge saves presets, motion sets, scenes, timelines and gradients');
   // saved gradients (#308)
   const gl8 = {kind: 'library', v: 1, gradients: [{n: 'Dusk', stops: ['#102030', '#ffeecc']}, {n: 'dup', stops: ['#102030', '#FFEECC']}, {n: 'bad', stops: ['red', '#000000']}, {n: 'one', stops: ['#000000']},
     {n: 'nine', stops: Array(9).fill('#000000')}, null, 'junk', {n: 'Dusk', stops: ['#000000', '#123456']}, {stops: ['#000001', '#000002']}]};
@@ -137,7 +141,7 @@ section('library');
   ok(/Added 21 saved gradients\. 9 gradients didn't fit: you can keep 24\./.test(T.openLibraryText(JSON.stringify(many))) && T.PALS[0].n === 'Dusk', 'over the limit it says how many didn\'t fit, and keeps yours');
   ok(/^Added 0 presets/.test(T.openLibraryText('{"kind":"library","v":1,"gradients":{"a":1}}')), 'a gradients field of the wrong kind is ignored');
   const seqFile = {app: 'gradient-forms', kind: 'sequence', v: 1, name: 'From a file', steps: [{name: 'two', loops: 3, trans: 'cut', look: {active: 0, layers: [{st: st('flower', 1)}]}}]};
-  ok(/^Added "From a file" \(1 step\) to your saved sequences\. It is open now\./.test(T.openLibraryText(JSON.stringify(seqFile))) && T.SEQ.name === 'From a file' && T.SEQ.steps.length === 1, 'a sequence file opened from the library is added, and opened when the sequence is empty');
+  ok(/^Added "From a file" \(1 clip\) to your saved timelines\. It is open now\.$/.test(T.openLibraryText(JSON.stringify(seqFile))) && T.TL.name === 'From a file' && T.TL.clips.length === 1, 'an old sequence file opened from the library is saved, and opened when the timeline is empty');
   ok(/not valid JSON/.test(T.openLibraryText('{bad')), 'invalid JSON is reported');
   T.openLibraryText(JSON.stringify(st('shell', 1)));
   ok(T.calls.at(-1).scenes.join() === 'shell', 'a single look opens');
@@ -525,7 +529,7 @@ section('randomise all layers');
   const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
   vm.createContext(c);
   vm.runInContext(script.slice(0, cut) + '\n' + morphKind + ['randomPalette', 'randomGroups', 'anyGroup', 'randomiseState', 'flushPendingSave', 'randomise', 'randomiseAll', 'histSnap', 'histPush', 'histRecord', 'histGo'].map(fnSource).join('') + script.match(/const histText = .*/)[0] +
-    `\n;function histBase(){} function tlHist(){} function tlHistShow(){ return null; } const rr = (a,b)=>a+Math.random()*(b-a); let flashed = '', saves = 0, morph = null, seqPlay = false, hashTimer = null; const HIST_MAX = 150; let hist = [], histIdx = -1, histRestoring = false;
+    `\n;function histBase(){} function tlHist(){} function tlHistShow(){ return null; } const rr = (a,b)=>a+Math.random()*(b-a); let flashed = '', saves = 0, morph = null, hashTimer = null; const HIST_MAX = 150; let hist = [], histIdx = -1, histRestoring = false;
     function cancelMorph(){} function buildPanel(){} function buildPresetList(){} function resize(){} function syncUndoBtns(){} function saveHash(){ saves++; histRecord(); } function flash(sel, t){ flashed = t; } function clearTimeout(){}
     globalThis.Z = {pend(){ hashTimer = 1; }, get pending(){ return hashTimer; }, randomise, randomiseAll, histRecord, histGo, linkedPal, newLayer, layerProps, SETTINGS, stateFromEntry, BANKS, motionFromSet, BOTTOM,
       set(list, a){ LAYERS = list; ACTIVE = a; S = list[a].st; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get flashed(){ return flashed; }, get saves(){ return saves; }, get histLen(){ return hist.length; }};`, c);
@@ -654,14 +658,14 @@ section('overview');
   const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
   vm.createContext(c);
   vm.runInContext(script.slice(0, cut) + morphKind + script.slice(script.indexOf('let ovMode'), script.indexOf('// Tiles render at one pixel')) +
-    `;let picked = null; function loadBank(i){ picked = 'bank ' + i; } function selectVisualizer(sc){ picked = 'vis ' + sc; }
+    `;SETTINGS.sets = SETS.map(s => s.id); let picked = null; function loadBank(i){ picked = 'bank ' + i; } function selectVisualizer(sc){ picked = 'vis ' + sc; }
     globalThis.O = {overviewEntries, setMode(m){ ovMode = m; }, setS(st){ S = st; }, stateFromEntry, motionFromSet, BANKS, USER, get picked(){ return picked; }};`, c);
   const O = c.O;
   const st = O.stateFromEntry(O.BANKS.textBloom[2], 2); st.mo = O.motionFromSet('textBloom', 1, true); st.text.str = 'MY WORDS'; O.setS(st);
   O.setMode('all');
   let e = O.overviewEntries();
   ok(e.length === R.VIS_ORDER.filter(id => R.SCENES[id].kind !== 'fx').length && e.filter(x => x.current).length === 1 && e.find(x => x.current).scene === 'textBloom', 'All visualizers: one tile each, the current one marked');
-  e[3].pick(); ok(O.picked === 'vis ' + R.VIS_ORDER[3], 'clicking a visualizer tile opens that visualizer');
+  e[3].pick(); ok(O.picked === 'vis ' + e[3].scene, 'clicking a visualizer tile opens that visualizer');
   O.USER.textBloom = [{name: 'Mine', p: {tsize: .5}, g: {}, bg: {}, pal: {mode: 1, stops: ['#fff', '#000']}}];
   O.setMode('presets');
   e = O.overviewEntries();
@@ -681,7 +685,7 @@ section('overview scenes');
   const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
   vm.createContext(c);
   vm.runInContext(script.slice(0, cut) + morphKind + script.slice(script.indexOf('let ovMode'), script.indexOf('// Tiles render at one pixel')) +
-    `;let picked = null; function loadScene(i){ picked = 'scene ' + i; CUR_SCENE = i; } function sceneStillKey(src){ return 'k:' + src.name; }
+    `;SETTINGS.sets = SETS.map(s => s.id); let picked = null; function loadScene(i){ picked = 'scene ' + i; CUR_SCENE = i; } function sceneStillKey(src){ return 'k:' + src.name; }
     globalThis.O = {overviewEntries, sceneTiles, sceneStep, sceneTileList, stepScene, sceneFilterHit, groupScenes, sceneList, SCENE_DEFS, STARTER_GROUPS, MY_GROUP,
       setMode(m){ ovMode = m; }, setCur(i){ CUR_SCENE = i; }, setFilter(q){ SC_FILTER = q; }, setFav(f){ SETTINGS.scFav = f; }, setUser(u){ USER_SCN.length = 0; USER_SCN.push(...u); },
       get picked(){ return picked; }};`, c);
@@ -775,7 +779,7 @@ section('shortcuts');
   ok(/Space/.test(text) && /Ctrl\/⌘ Z/.test(text) && /ArrowRight/.test(handler), 'Space, undo and the arrow keys are documented');
   ok(/else if\(e\.key === ',' \|\| e\.key === '\.'\) stepScene\(e\.key === '\.' \? 1 : -1\);/.test(handler) && /Previous \/ next scene/.test(text), ', and . step through the scenes, and the list says so');
   ok(c.SC.every(([g, items]) => typeof g === 'string' && items.length && items.every(([k, d]) => k && d)), 'every group has entries with keys and descriptions');
-  ok(/id="helpBtn"/.test(html) && !/<kbd>space<\/kbd> play\/pause/.test(html), 'the sidebar has a shortcuts button instead of the dense list');
+  ok(/id="studioHelp"/.test(html) && !/id="(helpBtn|quickKeys)"/.test(html) && !/<kbd>space<\/kbd> play\/pause/.test(html), 'one Help button opens the guides and the shortcuts');
 }
 
 /* 23. audio-reactive motion (synthetic spectra) */
@@ -837,203 +841,97 @@ section('image input');
   ok(I.sanitizeState(JSON.parse(JSON.stringify(good))).text.image === png, 'a real inline image survives loading');
 }
 
-/* 25. sequencer */
-section('sequencer');
-{
-  const c = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
-  vm.createContext(c);
-  vm.runInContext(script.slice(0, cut) + morphKind +
-    `;let histRestoring = false, morph = null, phase = 0, playing = false, tlPlay = null;
-    function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
-    const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
-    script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
-    ';globalThis.Q = {seqSetLoop, seqSetAll, stepHow, LOOP_DEF, seqStop, seqSeconds, SEQ, seqAdd, seqUpdate, stepTiming, seqStatus, fmtDur, seqApply, seqOnLoop, seqStart, seqExportPlan, canMorph, layersFromLook, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, setLayers, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get seqPlay(){ return seqPlay; }, get xfade(){ return xfade; }, XF_IDS, XF_KINDS, xfSnapshot, startXfade};', c);
-  const Q = c.Q;
-  const look = (id, i) => { const st = Q.stateFromEntry(Q.BANKS[id][i], i); st.mo = Q.motionFromSet(id, 0, false); st.aspect = .5625; st.res = 1; Q.set(st); Q.seqAdd(); };
-  look('petalVortex', 0); look('flower', 1); look('flower', 3);
-  Q.SEQ.steps[0].loops = 2; Q.SEQ.steps[1].loops = 1; Q.SEQ.steps[2].loops = 2; Q.SEQ.steps[2].trans = 'morph';
-  ok(Q.SEQ.steps.length === 3 && /Petal vortex/.test(Q.SEQ.steps[0].name) && /Flower/.test(Q.SEQ.steps[1].name), 'steps keep their looks and names');
-  ok(!Q.canMorph(Q.SEQ.steps[0], Q.SEQ.steps[1]) && Q.canMorph(Q.SEQ.steps[1], Q.SEQ.steps[2]), 'morphs only between steps of the same visualizer');
-  // live: loop wraps advance the steps
-  Q.seqStart();
-  ok(Q.S.scene === 'petalVortex' && Q.seqPlay.idx === 0, 'playing starts at step 1');
-  Q.seqOnLoop(); ok(Q.seqPlay.idx === 0, 'step 1 plays its 2 loops (still on step 1 after one)');
-  Q.seqOnLoop(); ok(Q.seqPlay.idx === 1 && Q.S.scene === 'flower' && Q.S.bank === 1, 'then cuts to step 2');
-  Q.seqOnLoop(); ok(Q.seqPlay.idx === 2 && Q.morph && Q.morph.to.bank === 3, 'step 3 morphs in from step 2 (same visualizer)');
-  Q.seqOnLoop(); Q.seqOnLoop(); ok(Q.seqPlay.idx === 0 && Q.S.scene === 'petalVortex', 'after the last step it starts over');
-  // export: frames map to steps and phases; the morph blends across step 3's first loop
-  const P = Q.seqExportPlan(30, 1), per = Q.SEQ.steps.map(s => Math.round(Q.stepLoopSec(s) * 30));
-  ok(P.total === per[0] * 2 + per[1] + per[2] * 2, `the export covers every loop of every step (${P.total} frames)`);
-  ok(P.phaseAt(0) === 0 && Q.S.scene === 'petalVortex' && Math.abs(P.phaseAt(per[0] + 5) - 5 / per[0]) < 1e-9, 'frames step through each loop from 0');
-  P.phaseAt(per[0] * 2); ok(Q.S.scene === 'flower' && Q.S.bank === 1, 'step 2 starts on its first frame');
-  const s3 = per[0] * 2 + per[1], from = Q.layersFromLook(Q.SEQ.steps[1].look)[0].st, to = Q.layersFromLook(Q.SEQ.steps[2].look)[0].st;
-  const key = Object.keys(to.p).find(k => typeof to.p[k] === 'number' && Math.abs(to.p[k] - from.p[k]) > 1e-3 && R.SCENES.flower.params.find(d => d[0] === k && !d[6]));
-  P.phaseAt(s3 + Math.floor(per[2] / 2));
-  const mid = Q.S.p[key];
-  ok(key && mid > Math.min(from.p[key], to.p[key]) && mid < Math.max(from.p[key], to.p[key]), `halfway through the morph, ${key} sits between the two steps (${from.p[key]} → ${mid.toFixed(3)} → ${to.p[key]})`);
-  P.phaseAt(s3 + per[2] + 1);
-  ok(Math.abs(Q.S.p[key] - to.p[key]) < 1e-9, 'after the morph loop, step 3 shows exactly its own look');
-  ok(P.scenes.includes('petalVortex') && P.scenes.includes('flower'), 'the export compiles every visualizer the sequence uses');
-  // labels: each row spells out where its length comes from
-  const L1 = Q.stepLoopSec(Q.SEQ.steps[1]), L2 = Q.stepLoopSec(Q.SEQ.steps[2]);
-  ok(Q.stepTiming(1) === `${Q.fmtDur(L1)} loop × 1 = ${Q.fmtDur(L1)} · cuts in`, `a cut step's row shows loop × loops (${Q.stepTiming(1)})`);
-  ok(Q.stepTiming(2) === `${Q.fmtDur(L2)} loop × 2 = ${Q.fmtDur(L2 * 2)} · morphs in over its first loop (${Q.fmtDur(L2)})`, 'a morph step\'s row says how long the morph takes');
-  ok(/starts the sequence$/.test(Q.stepTiming(0)), 'the first step says it starts the sequence');
-  // crossfades: between any two looks, live over the step's first loop, exact per frame in exports
-  ok(Q.XF_IDS.join() === 'fade,wipe,luma,iris,dip', 'five transitions');
-  Q.SEQ.steps[1].trans = 'wipe';
-  ok(Q.stepTiming(1) === `${Q.fmtDur(L1)} loop × 1 = ${Q.fmtDur(L1)} · wipe over its first loop (${Q.fmtDur(L1)})`, `a transition step's row says how long it takes (${Q.stepTiming(1)})`);
-  Q.seqStart(); Q.seqOnLoop(); Q.seqOnLoop();
-  ok(Q.seqPlay.idx === 1 && Q.S.scene === 'flower' && Q.xfade && Q.xfade.kind === 'wipe' && Q.xfade.from.s.scene === 'petalVortex', 'live: step 2 wipes in from Petal vortex, a different visualizer');
-  ok(Math.abs(Q.xfade.dur - L1 * 1000) < 1e-6 && Q.xfade.k === 0, 'over the step\'s first loop, starting from the outgoing look');
-  Q.seqOnLoop(); ok(Q.morph && Q.morph.to.bank === 3, 'a morph step after it still uses the morph engine');
-  Q.seqStop && Q.seqStop();
-  const P2 = Q.seqExportPlan(30, 1), s2 = per[0] * 2;
-  P2.phaseAt(s2 - 1); ok(Q.xfade === null, 'export: no transition before step 2');
-  P2.phaseAt(s2); ok(Q.xfade && Q.xfade.k === 0 && Q.xfade.from.s.scene === 'petalVortex' && Q.S.scene === 'flower', 'export: step 2 starts fully on the outgoing look');
-  P2.phaseAt(s2 + per[1] / 2); ok(Q.xfade && Math.abs(Q.xfade.k - .5) < .02, `export: halfway through the first loop the wipe is half way (${Q.xfade && Q.xfade.k.toFixed(3)})`);
-  P2.phaseAt(s2 + per[1]); ok(Q.xfade === null && Q.S.scene === 'flower' && Q.S.bank === 3, 'export: the transition ends with its loop');
-  Q.SEQ.steps[0].trans = 'fade'; Q.SEQ.steps[1].trans = 'cut';
-  const P3 = Q.seqExportPlan(30, 1); P3.phaseAt(0); P3.phaseAt(5);
-  ok(Q.xfade === null, 'the first step never fades (there is nothing before it)');
-  Q.SEQ.steps[0].trans = 'cut';
-  // the snapshot keeps the outgoing look while the current one changes
-  const snap = Q.xfSnapshot(), before = snap.s;
-  Q.set(Q.layersFromLook(Q.SEQ.steps[0].look)[0].st);
-  ok(snap.s === before && snap.layers[0].st === before && Q.S !== before, 'a snapshot keeps the outgoing look after the current one is replaced');
-
-  ok(Q.fmtDur(3) === '3 s' && Q.fmtDur(2.5) === '2.5 s' && Q.fmtDur(28) === '28 s' && Q.fmtDur(64) === '1 min 4 s', 'durations read naturally');
-  Q.seqStart(); Q.seqOnLoop();
-  ok(Q.seqStatus() === 'Step 1/3 · loop 2/2', `the readout says which step and loop is playing (${Q.seqStatus()})`);
-  // Update: replaces the look (loop length included), keeps loops and transition
-  { const st = Q.layersFromLook(Q.SEQ.steps[2].look)[0].st; st.g.loop = 3; st.aspect = .5625; st.res = 1; Q.set(st); }
-  ok(Q.seqUpdate(2) && Q.stepLoopSec(Q.SEQ.steps[2]) === 3 && Q.SEQ.steps[2].loops === 2 && Q.SEQ.steps[2].trans === 'morph', 'Update takes the new loop length and keeps loops and the morph');
-  { const st = Q.stateFromEntry(Q.BANKS.petalVortex[1], 1); st.mo = Q.motionFromSet('petalVortex', 0, false); st.aspect = .5625; st.res = 1; Q.set(st); }
-  Q.seqUpdate(2);
-  ok(Q.SEQ.steps[2].look.layers[0].st.scene === 'petalVortex' && /Petal vortex/.test(Q.SEQ.steps[2].name) && Q.SEQ.steps[2].trans === 'cut', 'updating to a different visualizer renames the step and turns its morph into a cut');
-  // step times set from the Sequence tab (#201)
-  ok(Q.LOOP_DEF[2] === 2 && Q.LOOP_DEF[3] === 60 && Q.LOOP_DEF[4] === .5, 'step loop lengths use the Loop length slider\'s range (2–60 s, 0.5 s steps)');
-  Q.seqStop();
-  ok(Q.seqSetLoop(1, 7.3) && Q.stepLoopSec(Q.SEQ.steps[1]) === 7.5 && Q.SEQ.steps[1].look.layers[0].st.g.loop === 7.5, 'a step\'s loop length is set from its row, rounded to 0.5 s');
-  ok(Q.seqSetLoop(1, 0.6) && Q.stepLoopSec(Q.SEQ.steps[1]) === 2 && Q.seqSetLoop(1, 999) && Q.stepLoopSec(Q.SEQ.steps[1]) === 60, 'and kept between 2 and 60 s');
-  ok(!Q.seqSetLoop(1, 'x') && !Q.seqSetLoop(1, 0) && !Q.seqSetLoop(1, -4) && !Q.seqSetLoop(9, 5) && Q.stepLoopSec(Q.SEQ.steps[1]) === 60, 'nonsense, zero, negative and missing steps change nothing');
-  ok(Q.stepTiming(1) === `1 min 0 s loop × 1 = 1 min 0 s · ${Q.stepHow(1)}`, `the row's total follows (${Q.stepTiming(1)})`);
-  const before2 = Q.stepLoopSec(Q.SEQ.steps[2]), live0 = Q.LAYERS[0].st.g.loop;
-  Q.seqSetLoop(0, 9);
-  ok(Q.LAYERS[0].st.g.loop === live0, 'with the sequence stopped, the look on screen is left alone');
-  Q.seqStart(); Q.seqSetLoop(0, 5);
-  ok(Q.seqPlay.idx === 0 && Q.LAYERS[0].st.g.loop === 5, 'editing the step that\'s playing changes the live loop, so the time readout follows');
-  Q.seqSetLoop(2, 11); ok(Q.LAYERS[0].st.g.loop === 5, 'editing another step leaves the live loop alone');
-  Q.seqStop();
-  ok(Q.seqSetAll(4, null) && Q.SEQ.steps.every(s => Q.stepLoopSec(s) === 4) && Q.SEQ.steps.map(s => s.loops).join() === '2,1,2', 'Every step: a loop length alone sets every step\'s and keeps their loops');
-  ok(Q.seqSetAll(null, 3.4) && Q.SEQ.steps.every(s => s.loops === 3 && Q.stepLoopSec(s) === 4), 'loops alone sets every step\'s loops (whole numbers) and keeps their lengths');
-  ok(Q.seqSetAll(6.2, 99) && Q.SEQ.steps.every(s => s.loops === 64 && Q.stepLoopSec(s) === 6), 'both at once, clamped');
-  ok(!Q.seqSetAll(null, null) && !Q.seqSetAll(null, 0), 'nothing to set: nothing changes');
-  const P4 = Q.seqExportPlan(30, 1);
-  ok(P4.total === Q.SEQ.steps.length * 64 * Math.round(6 * 30) && Math.abs(Q.seqSeconds() - Q.SEQ.steps.length * 64 * 6) < 1e-9, 'exports and the sequence total use the new times');
-  const bs = fnSource('buildSequenceSection');
-  ok(/value="\$\{stepLoopSec\(s\)\}" data-a="sec"/.test(bs) && /seqSetLoop\(i, e\.target\.value\)/.test(bs) && /seqSetAll\(v\('#seqAllSec'\), v\('#seqAllLoops'\)\)/.test(bs) && /saveOnEnter\(inp, allSet\)/.test(bs), 'each row has a Loop seconds field, and Every step sets them all (Enter works)');
-  ok(/t === '' \? null : \+t/.test(bs), 'a blank Every step field keeps that part as it is');
-}
-
-/* 25b. saved sequences (#228) */
-section('saved sequences (#228)');
+/* 25. sequences from before become timelines, and saved timelines */
+section('saved timelines, and sequences from before');
 {
   const mk = store => {
     const c = {console, performance, storageWarning(){ store.warned = true; }, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ if(store.blocked) throw new Error('quota'); store[k] = v; }}, document: {}, window: {}};
     vm.createContext(c);
     vm.runInContext(script.slice(0, cut) + morphKind +
-      `;let histRestoring = false, morph = null, phase = 0, playing = false, tlPlay = null;
+      `;let histRestoring = false, morph = null, phase = 0, playing = false, hist = [], histIdx = -1;
       function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
+      function tlRender(){} function tlOpen(){} function tlPlayhead(){} function requestDraw(){} function refreshKeys(){} function stageOnLoop(){}
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
-      script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
-      ';globalThis.Q = {SEQ, get SEQ_LIB(){ return SEQ_LIB; }, SEQ_LIB_MAX, sanitizeStep, sanitizeSteps, seqName, saveSeq, saveSeqLib, seqLibFind, seqDirty, seqLibSave, seqLibLoad, seqLibDelete, seqLibMerge, seqFileText, seqFileName, seqImport, seqAdd, seqStart, seqSeconds, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, get seqPlay(){ return seqPlay; }};', c);
+      looksCode + between('const STAGE_KEY', '// the picture on screen now') + tlCode + tlSavedCode +
+      `;globalThis.Q = {LOOP_DEF, fmtDur, canMorph, stepLoopSec, sanitizeStep, sanitizeSteps, stepsToClips, seqToTl, tlName, tlUnsaved, tlLibSave, saveTlLib, cleanMusic, AUDIO, tlLibFind, tlReplace, tlLibMerge, seqImport, seqMove, tlAppend, stageToTl, clipsToSlots, tlLaneAt, timelinePlan, tlSeek, tlStop, tlZones, SETTINGS, STAGE,
+        TL_LIB_MAX, get TL(){ return TL; }, get TL_LIB(){ return TL_LIB; }, get xfade(){ return xfade; }, get S(){ return S; }, get tlPlay(){ return tlPlay; }, layersFromLook, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }};`, c);
     return c.Q;
   };
-  const store = {}, Q = mk(store);
-  const st = (id, i) => { const s = Q.stateFromEntry(Q.BANKS[id][i], i); s.mo = Q.motionFromSet(id, 0, false); s.aspect = .5625; s.res = 1; return s; };
-  const lk = (id, i) => ({active: 0, layers: [{st: st(id, i)}]});
+  const store = {}, Q = mk(store), J = JSON.stringify;
+  const st = (id, i, loop) => { const s = Q.stateFromEntry(Q.BANKS[id][i], i); s.mo = Q.motionFromSet(id, 0, false); s.aspect = .5625; s.res = 1; if(loop) s.g.loop = loop; return s; };
+  const lk = (id, i, loop) => ({active: 0, layers: [{st: st(id, i, loop)}]});
+  const step = (id, i, loop, loops, trans) => ({name: `${id} ${i}`, loops, trans, look: lk(id, i, loop)});
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  Q.set(st('flower', 0));
+  ok(Q.fmtDur(3) === '3 s' && Q.fmtDur(2.5) === '2.5 s' && Q.fmtDur(28) === '28 s' && Q.fmtDur(64) === '1 min 4 s', 'durations read naturally');
   // cleaning steps
-  ok(Q.sanitizeStep(null) === null && Q.sanitizeStep('x') === null && Q.sanitizeStep({name: 'x'}) === null && Q.sanitizeStep({look: {layers: 'x'}}) === null && Q.sanitizeStep({look: {layers: [{st: {scene: 'nothing'}}]}}) === null && Q.sanitizeStep({name: 'x', look: {layers: [{st: {scene: 'nothing'}}]}}) === null, 'junk steps and steps with no visualizer this version has are skipped');
+  ok(['x', null, {name: 'x'}, {look: {layers: 'x'}}, {look: {layers: [{st: {scene: 'nothing'}}]}}].every(o => Q.sanitizeStep(o) === null), 'junk steps and steps with no visualizer this version has are skipped');
   const mixed = Q.sanitizeStep({name: '  ' + 'n'.repeat(80) + ' ', loops: 99, trans: 'warp', look: {active: 7, layers: [{st: {scene: 'nothing'}}, {st: st('flower', 0)}, null]}});
-  ok(mixed.look.layers.length === 1 && mixed.look.active === 0 && mixed.name.length === 60 && mixed.name[0] === 'n' && mixed.loops === 64 && mixed.trans === 'cut', 'a step keeps the layers it can, and its name, loops and transition are kept in range');
-  ok(Q.sanitizeStep({loops: 0, look: lk('flower', 0)}).loops === 1 && Q.sanitizeStep({loops: 2.6, look: lk('flower', 0)}).loops === 3 && Q.sanitizeStep({loops: 'x', look: lk('flower', 0)}).loops === 1, 'loops are whole numbers from 1');
-  ok(/Flower/.test(Q.sanitizeStep({name: '  ', look: lk('flower', 0)}).name), 'a step with no name is named after its look');
-  const fixed = Q.sanitizeSteps([{trans: 'fade', look: lk('flower', 0)}, {trans: 'morph', look: lk('petalVortex', 0)}, {trans: 'morph', look: lk('petalVortex', 1)}, {trans: 'wipe', look: lk('flower', 2)}, 7]);
-  ok(fixed.map(s => s.trans).join() === 'cut,cut,morph,wipe', 'the first step cuts in, a morph between different visualizers becomes a cut, others are kept');
-  ok(Q.seqName('  a \n  b  ') === 'a b' && Q.seqName(5) === '' && Q.seqName('x'.repeat(90)).length === 60, 'names are tidied and kept short');
+  ok(mixed.look.layers.length === 1 && mixed.look.active === 0 && mixed.name === 'n'.repeat(60) && mixed.loops === 64 && mixed.trans === 'cut', 'a step keeps the layers it can, and its name, loops and transition are kept in range');
+  // steps as clips
+  const steps = [step('petalVortex', 0, 4, 2, 'fade'), step('flower', 1, 3, 1, 'wipe'), step('flower', 3, 5, 2, 'morph'), step('shell', 0, 2, 3, 'cut')];
+  const {clips, left} = Q.stepsToClips(steps);
+  ok(left === 0 && clips.map(c => c.start).join() === '0,8,11,21' && clips[3].end === 27 && clips.every(c => c.track === 0 && c.off === 0), 'each step starts when it did: its loop length times its loops, one after another');
+  ok(clips.map(c => c.trans).join() === 'cut,wipe,fade,cut', 'transitions carry over; a morph becomes a crossfade, and the first clip cuts in');
+  ok(clips[0].end === 10.99 && clips[1].end === 16 && clips[2].end === 21, 'the clip before stays on for the first loop of a transition, and stops at a cut');
+  ok(clips[1].look !== steps[1].look && J(clips[1].look) === J(steps[1].look), 'clips get their own copies of the looks');
+  Q.tlReplace({name: 'x', clips, lanes: [0, 2, 2, 2]});
+  const at = t => { const r = Q.tlLaneAt(0, t); return [r.inc?.name, r.out?.name, r.k, r.ph]; };
+  ok(at(0)[0] === 'petalVortex 0' && at(5)[3] === .25 && !at(5)[1], 'the first step plays through its loops');
+  ok(at(8)[0] === 'flower 1' && at(8)[1] === 'petalVortex 0' && at(8)[2] === 0 && Math.abs(at(9.5)[2] - .5) < .01, 'the next comes in from it over its first loop');
+  ok(at(10.995)[0] === 'flower 1' && !at(10.995)[1], 'a one-loop step ends fully in, and never goes back out');
+  ok(at(11)[1] === 'flower 1' && at(16)[0] === 'flower 3' && !at(16)[1] && near(at(16)[3], 0) && at(21)[0] === 'shell 0' && !at(21)[1], 'and so on to the last');
+  { Q.tlSeek(0); const p = Q.timelinePlan(30, 1); p.phaseAt(8*30); ok(p.total === 27*30 && Q.xfade?.kind === 'wipe' && Q.S.scene === 'flower', 'exporting it covers every loop of every step, transitions included'); Q.tlStop(); }
+  const long = Q.stepsToClips(Array(70).fill(step('flower', 0, 4, 1, 'cut'))), hours = Q.stepsToClips(Array(3).fill(step('flower', 0, 60, 64, 'cut')));
+  ok(long.clips.length === 60 && long.left === 10 && hours.clips.length === 1 && hours.left === 2 && hours.clips[0].end === 3600, 'steps past 60 clips or an hour are counted as left over');
   // saving
-  ok(Q.seqLibSave('Mine') === 'empty' && !Q.SEQ_LIB.length, 'an empty sequence is not saved');
-  Q.set(st('flower', 0)); Q.seqAdd(); Q.set(st('petalVortex', 0)); Q.seqAdd();
-  ok(Q.seqDirty(), 'a sequence never saved counts as changed');
-  ok(Q.seqLibSave('   ') === 'noname' && !Q.SEQ_LIB.length, 'a blank name is not saved');
-  ok(Q.seqLibSave(' Opening  set ') === 'saved' && Q.SEQ_LIB.length === 1 && Q.SEQ_LIB[0].name === 'Opening set' && Q.SEQ.name === 'Opening set' && Q.SEQ_LIB[0].steps.length === 2 && !Q.seqDirty(), 'Save keeps the steps under the name, and the sequence knows it is saved');
-  Q.SEQ.steps[0].loops = 5;
-  ok(Q.SEQ_LIB[0].steps[0].loops === 2 && Q.seqDirty(), 'the saved copy is separate: changing a step marks the sequence changed');
-  ok(Q.seqLibSave('OPENING SET') === 'saved' && Q.SEQ_LIB.length === 1 && Q.SEQ_LIB[0].name === 'OPENING SET' && Q.SEQ_LIB[0].steps[0].loops === 5 && !Q.seqDirty(), 'saving under the same name (any case) updates it in place');
-  Q.saveSeq(); Q.saveSeqLib();
-  Q.set(st('flower', 2)); Q.seqAdd();
-  ok(Q.seqLibSave('Closer') === 'saved' && Q.SEQ_LIB.map(e => e.name).join() === 'OPENING SET,Closer' && Q.SEQ_LIB[1].steps.length === 3, 'another name adds another saved sequence');
-  // loading
-  Q.seqStart(); ok(Q.seqPlay, 'playing');
-  ok(Q.seqLibLoad(0) && Q.SEQ.name === 'OPENING SET' && Q.SEQ.steps.length === 2 && Q.SEQ.steps[0].loops === 5 && Q.seqPlay === null && !Q.seqDirty(), 'Load opens a saved sequence in place of the current one and stops playback');
-  Q.SEQ.steps.pop(); ok(Q.SEQ_LIB[0].steps.length === 2, 'the loaded steps are a copy');
-  ok(!Q.seqLibLoad(9) && Q.SEQ.steps.length === 1, 'loading a missing entry changes nothing');
-  ok(Math.abs(Q.seqSeconds(Q.SEQ_LIB[1].steps) - Q.SEQ_LIB[1].steps.reduce((t, s) => t + s.look.layers[0].st.g.loop * s.loops, 0)) < 1e-9, 'a saved sequence\'s total time is worked out from its own steps');
-  // stored and read back
-  Q.saveSeq(); Q.saveSeqLib();
-  const saved = JSON.parse(store['gradientForms.sequence.v1']);
-  ok(saved.name === 'OPENING SET' && saved.steps.length === 1, 'the working sequence is stored with its name');
-  const lib = JSON.parse(store['gradientForms.savedSequences.v1']);
-  lib.list.push({name: 'Broken', steps: [{look: {layers: [{st: {scene: 'nothing'}}]}}]}, {name: '', steps: Q.SEQ_LIB[0].steps}, null);
-  store['gradientForms.savedSequences.v1'] = JSON.stringify(lib);
-  saved.steps.push({look: {layers: [{st: {scene: 'nothing'}}]}}, {trans: 'morph', loops: 3, look: lk('petalVortex', 2)});
-  store['gradientForms.sequence.v1'] = JSON.stringify(saved);
-  const R = mk(store);
-  ok(R.SEQ.name === 'OPENING SET' && R.SEQ.steps.length === 2 && R.SEQ.steps[1].trans === 'cut' && R.SEQ.steps[1].loops === 3, 'on load the working sequence comes back with its name, cleaned (bad steps dropped, an impossible morph cut)');
-  ok(R.SEQ_LIB.map(e => e.name).join() === 'OPENING SET,Closer', 'saved sequences come back, skipping ones with no steps or no name');
-  ok(mk({'gradientForms.sequence.v1': '{bad', 'gradientForms.savedSequences.v1': '[1,2'}).SEQ.steps.length === 0, 'broken storage starts empty');
-  // deleting
-  ok(R.seqLibDelete(1) && R.SEQ_LIB.length === 1 && !R.seqLibDelete(5), 'Delete removes one saved sequence');
-  ok(R.SEQ.name === 'OPENING SET' && R.SEQ_LIB[0].name === 'OPENING SET' && R.seqDirty(), 'deleting another leaves the open one (still changed: it gained a step in storage)');
-  R.SEQ.steps.pop(); ok(R.seqLibSave('opening set') === 'saved' && !R.seqDirty(), 'saved again, it is no longer changed');
-  ok(R.seqLibDelete(0) && R.SEQ.steps.length === 1 && R.seqDirty(), 'deleting the open one leaves its steps, now unsaved');
-  // merging and files
-  const steps = Q.SEQ_LIB[1].steps;
-  let m = R.seqLibMerge([{name: 'Closer', steps}, {name: 'closer', steps}, {name: 'Nope', steps: []}, 'x', null]);
-  ok(m.added === 1 && m.dup === 1 && R.SEQ_LIB.length === 1, 'merging skips an exact duplicate (any case) and junk');
-  m = R.seqLibMerge([{name: 'Closer', steps: steps.slice(0, 1)}, {name: 'Closer', steps: steps.slice(0, 2)}, {name: 'Closer (2)', steps: steps.slice(1)}]);
-  ok(m.added === 3 && R.SEQ_LIB.map(e => e.name).join() === 'Closer,Closer (2),Closer (3),Closer (4)', 'a name already used by different steps gets the next free number');
-  const text = Q.seqFileText(), o = JSON.parse(text);
-  ok(o.app === 'gradient-forms' && o.kind === 'sequence' && o.v === 1 && o.name === 'OPENING SET' && o.steps.length === 1, 'a sequence file holds the name and steps');
-  ok(Q.seqFileName() === 'opening-set.gfseq.json', 'its file name comes from the sequence name');
-  Q.SEQ.name = '¡Late set!'; ok(Q.seqFileName() === 'late-set.gfseq.json', 'without stray dashes'); Q.SEQ.name = 'OPENING SET';
-  const E = mk({});
-  E.SEQ.name = 'Ghost'; ok(!E.seqDirty(), 'an empty sequence has nothing unsaved'); E.SEQ.name = '';
-  ok(/^Added "OPENING SET" \(1 step\) to your saved sequences\. It is open now\.$/.test(E.seqImport(o)) && E.SEQ.name === 'OPENING SET' && E.SEQ.steps.length === 1 && !E.seqDirty(), 'loading a sequence file with nothing open adds it and opens it');
-  E.SEQ.steps.push(E.SEQ.steps[0]); E.SEQ.name = '';
-  ok(/^You already have "OPENING SET" saved\. Load it from Saved sequences\.$/.test(E.seqImport(o)) && E.SEQ_LIB.length === 1 && E.SEQ.steps.length === 2, 'loading it again adds nothing and leaves your sequence alone');
-  ok(/^Added "Show" \(1 step\) to your saved sequences\. Load it from Saved sequences\.$/.test(E.seqImport(Object.assign({}, o, {name: 'Show'}))) && E.SEQ.steps.length === 2, 'with a sequence open, a file is only added');
-  ok(/no steps/.test(E.seqImport({kind: 'sequence', name: 'x', steps: [{look: {layers: [{st: {scene: 'nothing'}}]}}]})) && /no steps/.test(E.seqImport(null)) && E.SEQ_LIB.length === 2, 'a file with nothing usable says so');
-  ok(/^Added "Imported sequence"/.test(E.seqImport({steps: o.steps.map(s => Object.assign({}, s, {loops: 7}))})), 'a file with no name gets one');
-  // limits
-  const F = mk({});
-  for(let k = 0; k < F.SEQ_LIB_MAX; k++) F.seqLibMerge([{name: 'S' + k, steps: o.steps}]);
-  F.set(st('flower', 0)); F.seqAdd();
-  ok(F.SEQ_LIB.length === F.SEQ_LIB_MAX && F.seqLibSave('One more') === 'full' && F.seqLibSave('S3') === 'saved' && F.SEQ_LIB.length === F.SEQ_LIB_MAX, 'at the limit a new name is turned down, but an existing one can still be updated');
-  ok(F.seqLibDelete(0) && F.SEQ_LIB[0].name === 'S1' && F.SEQ_LIB.length === F.SEQ_LIB_MAX - 1 && F.seqLibMerge([{name: 'S0', steps: o.steps}]).added === 1, 'Delete removes the one asked for, making room');
-  ok(/no room/.test(F.seqImport(Object.assign({}, o, {name: 'Extra'}))) && F.seqLibMerge([{name: 'Extra', steps: o.steps}]).full === 1, 'and files that do not fit say so');
-  const blocked = {blocked: true}, B = mk(blocked);
-  ok(/blocking storage/.test(B.seqImport(o)) && B.SEQ_LIB.length === 1, 'blocked storage still works for the session, and says so');
-  ok(blocked.warned, 'failed working sequence saves warn the user');
-  // the panel
-  const bs = fnSource('buildSequenceSection') + fnSource('wireSeqSaved') + fnSource('seqSavedHtml');
-  ok(/confirmDelete\(save, go, 'Overwrite\?'\)/.test(bs) && /SEQ_LIB\[k\]\.name\.toLowerCase\(\) !== SEQ\.name\.toLowerCase\(\)/.test(bs), 'saving over another saved sequence asks first');
-  ok(/if\(seqDirty\(\)\) confirmDelete\(load, go, 'Replace unsaved\?'\)/.test(bs), 'loading over unsaved changes asks first');
-  ok(/confirmDelete\(del, /.test(bs) && /saveOnEnter\(nameIn, save\)/.test(bs) && /o\.kind !== 'sequence'/.test(bs), 'delete asks first, Enter saves, and only sequence files load');
-  ok(/open, changed/.test(bs) && /value="\$\{esc\(SEQ\.name\)\}"/.test(bs) && /\$\{esc\(e\.name\)\}/.test(bs), 'the open sequence is marked (and whether it has changed), and names are escaped');
-  ok(/SEQ\.steps = \[\]; SEQ\.name = ''/.test(bs) && /SEQ\.steps = stageToSteps\(STAGE\.slots\); SEQ\.name = ''/.test(script), 'Clear and Stage → Send to sequence start an unnamed sequence');
-  ok(/sequences:SEQ_LIB, gradients:USER_PALS\}/.test(fnSource('buildLibrarySection')), 'the library file carries the saved sequences and gradients');
+  Q.tlReplace(null);
+  ok(Q.tlLibSave('Mine') === 'empty' && !Q.TL_LIB.length && !Q.tlUnsaved(), 'an empty timeline is not saved');
+  ok(Q.tlAppend(lk('flower', 0, 4), 'data:image/png;base64,AA').ok && Q.tlAppend(lk('shell', 0, 3)).c.start === 8 && Q.TL.clips[1].end === 14, 'a look added goes after the last clip, two loops long');
+  ok(Q.tlUnsaved() && Q.tlLibSave('  ') === 'noname' && Q.tlLibSave(' Opening  set ') === 'saved' && Q.TL.name === 'Opening set' && !Q.tlUnsaved(), 'Save keeps the timeline under a tidied name');
+  ok(Q.TL.clips[0].still && !Q.TL_LIB[0].clips[0].still, 'saved copies leave the little pictures out');
+  Q.TL.clips[0].end = 6; ok(Q.TL_LIB[0].clips[0].end === 8 && Q.tlUnsaved(), 'the saved copy is separate');
+  ok(Q.tlLibSave('OPENING SET') === 'saved' && Q.TL_LIB.length === 1 && Q.TL_LIB[0].clips[0].end === 6, 'saving under the same name (any case) updates it');
+  Q.TL.music = Q.cleanMusic({name: 'song.mp3', bpm: 124, first: .5, at: 2}); ok(Q.tlUnsaved() && Q.tlLibSave('OPENING SET') === 'saved' && !Q.tlUnsaved(), 'its music is saved with it');
+  Q.tlReplace(null); ok(!Q.TL.clips.length && Q.TL.name === '', 'New empties the timeline');
+  ok(!Q.TL.music.name && !Q.TL.music.bpm, 'New has no music');
+  Q.tlReplace(Q.TL_LIB[0]); ok(Q.TL.clips.length === 2 && Q.TL.name === 'OPENING SET' && Q.TL.clips !== Q.TL_LIB[0].clips, 'Open puts a copy in its place');
+  ok(Q.TL.music.bpm === 124 && Q.TL.music.at === 2 && Q.TL.music !== Q.TL_LIB[0].music, 'with its music');
+  Q.AUDIO.file = {name: 'song.mp3'}; Q.tlReplace(Q.TL_LIB[0]); ok(Q.AUDIO.file && Q.TL.music.bpm === 124, 'the loaded track stays when it is the one');
+  Q.tlReplace(null); ok(Q.TL.music.name === 'song.mp3', 'an empty timeline takes on the loaded track');
+  Q.AUDIO.file = {name: 'other.mp3'}; Q.tlReplace(Q.TL_LIB[0]); ok(!Q.AUDIO.file && Q.TL.music.name === 'song.mp3', 'another track is let go');
+  Q.saveTlLib(); { const R2 = mk(store); ok(R2.TL_LIB.length === 1 && !R2.tlUnsaved() && R2.TL.name === 'OPENING SET', 'the list and the open name come back after a reload'); }
+  // sequence files
+  const file = {app: 'gradient-forms', kind: 'sequence', v: 1, name: 'Show', steps};
+  ok(/^Added "Show" \(4 clips\) to your saved timelines\. Open it from Timeline → Saved\.$/.test(Q.seqImport(file)) && Q.TL.name === 'OPENING SET', 'a sequence file joins the saved timelines and leaves the open one alone');
+  ok(/^You already have "Show" saved\./.test(Q.seqImport(file)) && Q.TL_LIB.length === 2, 'the same file again adds nothing');
+  let m = Q.tlLibMerge([{name: 'Show', steps: steps.slice(0, 2)}, {name: 'Show', steps: steps.slice(0, 2)}, {name: 'Nope', steps: []}, 'x', null]);
+  ok(m.added === 1 && m.dup === 1 && Q.TL_LIB[2].name === 'Show (2)', 'a name already used by a different one gets a number, repeats and junk are skipped');
+  ok(/no steps/.test(Q.seqImport({kind: 'sequence', name: 'x', steps: [{look: {layers: [{st: {scene: 'nothing'}}]}}]})) && /no steps/.test(Q.seqImport(null)), 'a file with nothing usable says so');
+  { const F = mk({}); for(let k = 0; k < F.TL_LIB_MAX; k++) F.tlLibMerge([{name: 'S' + k, steps: [step('flower', 0, 4, 1 + k, 'cut')]}]); ok(F.TL_LIB.length === F.TL_LIB_MAX && /no room/.test(F.seqImport(file)), 'at the limit a file says there is no room'); }
+  { const b = {blocked: true}, B = mk(b); ok(/blocking storage/.test(B.seqImport(file)) && B.TL_LIB.length === 1 && b.warned, 'blocked storage still works for the session, and says so'); }
+  // the browser's own sequences, moved once
+  const old = {'gradientForms.sequence.v1': J({name: 'Closer', steps}), 'gradientForms.savedSequences.v1': J({list: [{name: 'Closer', saved: 'then', steps}, {name: 'Other', steps: steps.slice(0, 1)}, {name: '', steps}, null]})}, was = {...old};
+  { const s = {...old}, M = mk(s); M.seqMove();
+    ok(M.TL_LIB.map(e => e.name).join() === 'Closer,Other' && M.TL.name === 'Closer' && M.TL.clips.length === 4 && !M.tlUnsaved() && M.SETTINGS.seqMoved === 1, 'on the first start saved sequences become saved timelines, and the one open becomes the timeline');
+    ok(Object.keys(was).every(k => s[k] === was[k]), 'the sequences stored before are left as they were');
+    M.tlReplace(null); M.seqMove(); ok(!M.TL.clips.length, 'it happens once'); }
+  { const s = {'gradientForms.sequence.v1': J({name: '', steps}), 'gradientForms.timeline.v1': J({v: 2, clips: [clips[3]], lanes: [0, 2, 2, 2]})}, M = mk(s); M.seqMove();
+    ok(M.TL.clips.length === 1 && M.TL_LIB.length === 1 && M.TL_LIB[0].name === 'My sequence', 'with a timeline already there, the open sequence is saved beside it instead'); }
+  { const s = {...old, blocked: true}, M = mk(s); M.seqMove(); ok(!M.SETTINGS.seqMoved, 'if it could not be stored, it is tried again next time'); }
+  ok(mk({'gradientForms.sequence.v1': '{bad', 'gradientForms.savedSequences.v1': '[1,2', 'gradientForms.savedTimelines.v1': '7'}).seqMove() === undefined, 'broken storage starts empty');
+  // stage and timeline
+  Q.tlReplace(null); Q.STAGE.slots = steps.map(s => ({name: s.name, trans: s.trans, dur: 1, look: s.look, still: 'data:image/png;base64,AA'}));
+  ok(Q.stageToTl().n === 4 && Q.TL.clips.map(c => c.start).join() === '0,8,14,24' && Q.TL.clips.map(c => c.trans).join() === 'cut,wipe,fade,cut' && Q.TL.clips[0].still, 'Send to timeline adds the stage\'s looks, two loops each');
+  ok(Q.stageToTl().n === 4 && Q.TL.clips.length === 8 && Q.TL.clips[4].start === 28 && Q.TL.clips[4].trans === 'cut', 'again, after what is there');
+  const slots = Q.clipsToSlots();
+  ok(slots.length === 8 && slots[1].trans === 'wipe' && near(slots[1].dur, 3) && slots[3].trans === 'cut' && J(slots[2].look) === J(steps[2].look), 'Load timeline makes a slot from each clip, with its transition and its time');
+  // the pop-up
+  const pop = fnSource('tlSavedPop');
+  ok(/confirmDelete\(q\('save'\), go, 'Overwrite\?'\)/.test(pop) && /tlUnsaved\(\) \? confirmDelete\(btn, go, 'Drop unsaved clips\?'\)/.test(pop) && /'Delete\?'/.test(pop), 'overwriting, dropping unsaved clips and deleting ask first');
+  ok(/value="\$\{esc\(TL\.name/.test(pop) && /\$\{esc\(e\.name\)\}<\/button>/.test(pop), 'names are escaped');
+  ok(/timelines:TL_LIB, gradients:USER_PALS\}/.test(script) && !/\bSEQ\b|seqPlay/.test(script), 'the library file carries the saved timelines, and nothing of the old player is left');
+  ok(/seqMove\(\);[^\n]*\nbuildPresetList\(\); buildPanel\(\)/.test(script), 'the move happens as the app starts, before the panel is built');
 }
 
 /* 18. short share links (async, so run after the synchronous checks) */
@@ -1169,7 +1067,7 @@ section('crossfade');
   ok(/sc !== S\.scene/.test(fnSource('selectVisualizer')) && /startXfade\(from, SETTINGS\.xfKind/.test(fnSource('selectVisualizer')), 'with Morph on, picking another visualizer crossfades');
   ok(/startXfade\(from, SETTINGS\.xfKind/.test(fnSource('loadScene')), 'so does loading a starter scene');
   ok(/stepXfade\(now\)/.test(fnSource('tick')) && /morph \|\| xfade/.test(fnSource('tick')), 'the render loop times the transition and keeps drawing while it runs');
-  ok(/cancelXfade\(\)/.test(fnSource('startExport')), 'exports drop a live transition (sequence exports drive their own)');
+  ok(/cancelXfade\(\)/.test(fnSource('startExport')), 'exports drop a live transition (timeline exports drive their own)');
   ok(/forgetXfade\(\)/.test(fnSource('forgetGLResources')), 'a restored graphics context rebuilds the transition buffers');
   ok(/id="xfKind"/.test(fnSource('buildTransitionsSection')), 'the Transitions section picks the transition (Between visualizers)');
 }
@@ -1201,6 +1099,33 @@ section('mode settings');
   ok(/r\.row === row/.test(fnSource('targetOf')) && /reg\.def\) return \{t: 'slider'.*step: 1/.test(fnSource('targetOf')), 'MIDI learn maps a mode row to a knob that steps through the modes');
 }
 
+/* sets of forms and effects (06c-sets.js) */
+section('sets');
+{
+  const was = R.SETTINGS.sets, themed = R.SETS.filter(s => !R.isStartSet(s)), use = l => { R.SETTINGS.sets = l; };
+  for (const s of R.SETS) ok(s.ids.length && new Set(s.ids).size === s.ids.length && s.ids.every(id => R.SCENES[id] && R.isFx(id) === (s.kind === 'fx')), `${s.name}: holds only ${s.kind === 'fx' ? 'effects' : 'forms'} that exist, once each`);
+  for (const id of R.VIS_ORDER) ok(themed.filter(s => s.ids.includes(id)).length === 1, `${id}: in exactly one themed set (add it to SETS in 06c-sets.js)`);
+  ok(was.join() === R.SETS_START.join(), 'a new browser starts with the two Essentials sets');
+  use(R.SETS_START.slice());
+  const start = R.SCENE_DEFS.filter(R.sceneOffered).length;
+  ok(R.offeredForms().length <= 24 && start >= 15 && start < 60, `it opens on a short list (${R.offeredForms().length} forms, ${start} starter scenes)`);
+  ok(R.offered('fxKaleido') && !R.offered('fxGlitter') && !R.offered('guardian'), 'what is in no set that is on is not offered');
+  ok(R.layerAddMatches('').every(h => R.offered(h.vis)), 'Add a layer lists only the sets that are on');
+  const g = R.layerAddMatches('guardian'); ok(g.some(h => h.vis === 'guardian' && h.off), 'a search finds a form in a set that is off, and marks it');
+  const mix = R.layerAddMatches('t'), k = mix.findIndex(h => h.off); ok(k > 0 && mix.slice(k).every(h => h.off), 'those come after everything that is on');
+  use(['essentials', 'shapes']);
+  const L = R.offeredSets(); ok(L.map(s => s.id).join() === 'essentials,shapes' && L[1].ids.includes('flower') && !L[0].ids.includes('flower'), 'a form in two sets that are on is listed once, under its themed set');
+  use(R.SETS.map(s => s.id));
+  const all = R.offeredForms(); ok(all.length === R.PICK_ORDER().length && new Set(all).size === all.length && R.SCENE_DEFS.every(R.sceneOffered), 'everything on lists every form once and every starter scene');
+  use(['machines']);
+  ok(R.stepForm('mecha', 1) === 'mechkit' && R.stepForm('mecha', -1) === 'guardian' && R.stepForm('flower', 1) === 'mecha' && R.stepForm('flower', -1) === 'guardian', 'the arrow keys go round the listed forms, and come in from one that is not listed');
+  const defs = [{layers: [{vis: 'mecha'}, {vis: 'gradField'}, {vis: 'fxDust'}]}, {layers: [{vis: 'mecha'}, {vis: 'flower'}]}, {layers: [{vis: 'flower'}]}];
+  const G = [{name: 'Favourites', kind: 'fav', items: [1]}, {name: 'A', kind: 'starter', items: [0, 1, 2]}, {name: 'B', kind: 'starter', items: [1]}, {name: 'Mine', kind: 'user', items: []}];
+  ok(JSON.stringify(R.offeredScenes(G, defs, 2).map(g => [g.name, g.items])) === '[["Favourites",[1]],["A",[0,2]],["Mine",[]]]', 'starter scenes follow their forms; favourites, your groups and the open scene stay');
+  ok(R.cleanSets(undefined).join() === R.SETS_START.join() && R.cleanSets(['nope', 'type', 'type']).join() === 'type' && R.cleanSets(['fxBend']).join() === 'essentials,fxBend' && R.cleanSets([]).join() === 'essentials', 'a damaged list is repaired, and there is always a set of forms');
+  use(was);
+}
+
 /* 56. visualizer list: groups, search, thumbnails */
 section('visualizer list');
 {
@@ -1219,7 +1144,7 @@ section('visualizer list');
   ok(m('flower bloom', 'Flower', names).preset === 1, 'words can span the visualizer and preset names');
   ok(m('tulip', 'Flower', names) === null && m('bloom thorns', 'Flower', names) === null, 'no match when a word is missing (every word must match one name)');
   const bl = fnSource('buildPresetList');
-  ok(/visMatch\(visQuery/.test(bl) && /groupLabel\(grp\)/.test(bl) && /selectVisualizer\(sc, pi\)/.test(bl), 'the list filters by the search, heads each group, and opens a matched preset');
+  ok(/visMatch\(visQuery/.test(bl) && /hdr\(head\)/.test(bl) && /selectVisualizer\(sc, pi\)/.test(bl), 'the list filters by the search, heads each group, and opens a matched preset');
   ok(/esc\(names\[m\.preset\]\)/.test(bl) && /esc\(SCENES\[sc\]\.name\)/.test(bl), 'names are escaped (your own presets can be called anything)');
   ok(/class="thumb"/.test(bl) && /No visualizer, preset or scene matches/.test(bl), 'each entry has a thumbnail, and an empty search says so');
   ok(/id="visSearch"/.test(html) && /e\.key === '\/'/.test(script) && /K\('\/'\)/.test(script), 'a search box, focused with /, listed in the shortcuts');
@@ -1266,7 +1191,7 @@ section('panel header');
   const pop = hd.slice(hd.indexOf('id="rndPop"'));
   ok(/rp\.appendChild\(keepRow\)/.test(hd) && /id="rndPal"/.test(hd) && /sliderRow\(\['variation'/.test(hd), 'the Keeps toggles, Variation and Random palette live in the Randomise pop-up');
   const menu = hd.slice(hd.indexOf('id="moreMenu"'), hd.indexOf('</div>`', hd.indexOf('id="moreMenu"')));
-  ok(['reset', 'share', 'json', 'collapse'].every(id => menu.includes(`role="menuitem" id="${id}"`)), 'Reset, Copy link, Copy JSON and Collapse all are in the ⋯ menu');
+  ok(['reset', 'share', 'shortShare', 'collapse'].every(id => menu.includes(`role="menuitem" id="${id}"`)), 'Reset, both copy links and Collapse all are in the ⋯ menu');
   const bar = hd.slice(hd.indexOf('class="sec headBar"'), hd.indexOf('id="rndPop"'));
   ok((bar.match(/<button/g) || []).length === 5, 'the header bar is down to five buttons (was eight plus a row of toggles)');
   ok(/syncHeadPop\(\)/.test(hd) && /let headPop = null/.test(script), 'an open pop-up stays open when a Keeps toggle rebuilds the panel');
@@ -1278,25 +1203,25 @@ section('panel header');
 /* 54. panel tabs */
 section('panel tabs');
 {
-  const c = {console, SETTINGS: {}, saveSettings(){}, LAYERS: [{}, {}], SEQ: {steps: [1, 2, 3]}, seqPlay: null, liveOn: false, outWin: null, midiState: 'off', STAGE: {slots: []}, stageMode: false};
+  const c = {console, SETTINGS: {}, saveSettings(){}, LAYERS: [{}, {}], liveOn: false, outWin: null, midiState: 'off', STAGE: {slots: []}, stageMode: false};
   vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const PANEL_TABS'), script.indexOf('function setTab')) + fnSource('tabBadge') + ';globalThis.T = {PANEL_TABS, tabOf, curTab, tabBadge};', c);
   const T = c.T;
-  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Look,Layers,Sequence,Live,Flyer', 'five tabs: Look, Layers, Sequence, Live, Flyer');
+  ok(T.PANEL_TABS.map(t => t[1]).join() === 'Look,Layers,Live,Flyer', 'four tabs: Look, Layers, Live, Flyer');
   ok(T.tabOf('Stage') === 'live', 'the Stage section is on the Live tab');
   ok(T.tabOf('Flyer') === 'flyer' && T.tabOf('Show details') === 'flyer' && T.tabOf('Images') === 'flyer', 'Flyer, Show details and Images go to the Flyer tab');
-  ok(T.tabOf('Layers') === 'layers' && T.tabOf('Sequence') === 'sequence' && T.tabOf('Live') === 'live' && T.tabOf('Transitions') === 'live', 'Layers, Sequence, Live and Transitions each go to their tab');
+  ok(T.tabOf('Layers') === 'layers' && T.tabOf('Live') === 'live' && T.tabOf('Transitions') === 'live', 'Layers, Live and Transitions each go to their tab');
   ok(['Presets', 'Motion', 'Form & motion', 'Colour', 'Background', 'Timing & output', 'Library', 'Text'].every(t => T.tabOf(t) === 'look'), 'everything about the look itself goes to Look');
   ok(T.curTab() === 'look', 'Look is the default tab');
   c.SETTINGS.tab = 'live'; ok(T.curTab() === 'live', 'the open tab is remembered in settings');
-  c.SETTINGS.tab = 'bogus'; ok(T.curTab() === 'look', 'an unknown remembered tab falls back to Look');
+  c.SETTINGS.tab = 'sequence'; ok(T.curTab() === 'look', 'a remembered tab that is gone falls back to Look');
   c.SETTINGS.tab = 'stage'; ok(T.curTab() === 'live', 'a remembered Stage tab opens Live, where the stage now is'); c.SETTINGS.tab = undefined;
-  ok(T.tabBadge('layers') === '2' && T.tabBadge('sequence') === '3' && T.tabBadge('live') === '', 'tabs show the layer and step counts');
+  ok(T.tabBadge('layers') === '2' && T.tabBadge('live') === '', 'the Layers tab shows the layer count');
   c.SETTINGS.morph = true; ok(T.tabBadge('live') === '●', 'the Live tab shows a dot while something there is on (Morph, clean output, the output window, MIDI)');
   c.STAGE.slots = [1, 2, 3, 4]; ok(T.tabBadge('live') === '4 ●', 'the Live tab shows the stage\'s slot count beside the dot');
   c.SETTINGS.morph = false; ok(T.tabBadge('live') === '4', 'just the count when nothing is on');
   c.stageMode = true; c.STAGE.slots = []; ok(T.tabBadge('live') === '●', 'stage mode lights the dot');
-  c.LAYERS = [{}]; c.SEQ.steps = []; ok(T.tabBadge('layers') === '' && T.tabBadge('sequence') === '', 'no badge with one layer or no steps');
+  c.LAYERS = [{}]; ok(T.tabBadge('layers') === '', 'no badge with one layer');
   const sec = fnSource('section');
   ok(/d\.dataset\.tab = tabOf\(title\); d\.hidden = d\.dataset\.tab !== curTab\(\)/.test(sec), 'each section is tagged with its tab and hidden when another tab is shown');
   ok(/buildTabBar\(\);\n\n  buildFlyerSection\(\);\n  buildLayersSection\(\)/.test(fnSource('buildPanel')), 'the tab bar sits under the header, above the sections');
@@ -1304,6 +1229,22 @@ section('panel tabs');
   ok(/role="tab"/.test(fnSource('buildTabBar')) && /ArrowRight/.test(fnSource('buildTabBar')) && /aria-selected/.test(fnSource('setTab')), 'tabs are a proper tab list: roles, selection state, arrow keys');
   ok(/id="morphTog"/.test(fnSource('buildTransitionsSection')) && !/id="morphTog"/.test(fnSource('buildBankSection')) && /setTab\('live'\)/.test(fnSource('buildBankSection')), 'the morph controls moved to Transitions (Live tab); Presets links to them');
   ok(/buildTransitionsSection\(\)/.test(fnSource('buildPanel').split("sc.kind === 'fx'")[1]), 'effect-layer panels keep the Live tab complete');
+}
+
+/* essentials first (12h-simple.js) */
+section('all controls');
+{
+  const cls = new Set(), el = {classList: {toggle: (k, on) => on ? cls.add(k) : cls.delete(k)}}, c = {};
+  vm.createContext(c); vm.runInContext(script.match(/const adv = .*/)[0] + ';globalThis.adv = adv;', c);
+  c.adv(el, 0); ok(cls.has('adv'), 'an advanced control is marked');
+  c.adv(el, {id: 1}); ok(!cls.has('adv'), 'and is not once the look uses it');
+  ok(c.adv(null) === null, 'a control that is not there is left alone');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'styles.css'), 'utf8');
+  ok(/body:not\(\.allControls\) \.adv\{display:none!important\}/.test(css), 'marked controls are hidden until All controls is on');
+  ok(/setAllControls\(true\)/.test(fnSource('guideDestination')), 'a guide that needs a hidden control turns them on');
+  ok(/buildMoreControls\(\)/.test(fnSource('buildPanel').split("sc.kind === 'fx'")[1]) && /setAllControls\(true\)/.test(fnSource('buildMoreControls')), 'the panel says where the rest is');
+  for(const id of ['workspace', 'pinFrame', 'compareFrame', 'reference', 'helpBtn', 'quickKeys', 'libPaste', 'json'])
+    ok(!new RegExp(`id="${id}"|studioEl\\('${id}'\\)|getElementById\\('${id}'\\)|querySelector\\('#${id}'\\)`).test(html), `nothing looks for ${id}, which is gone`);
 }
 
 /* 53. effect layers */
@@ -1636,10 +1577,11 @@ section('effect layers');
   const raw = fnSource('drawSceneRaw');
   ok(/TEXTURE4\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_SRC\)/.test(raw) && /gl\.activeTexture\(gl\.TEXTURE4\);\n[^\n]*\n\s*gl\.bindTexture\(gl\.TEXTURE_2D, null\)/.test(raw), 'the stack texture is bound for the draw and unbound after (no feedback loop)');
   ok(/isFx\(vis\) \? \{blend:0, key:0\}/.test(fnSource('addLayer')), 'a new effect layer blends Normal with nothing keyed out');
-  ok(/PICK_ORDER\(\)\.forEach/.test(fnSource('buildPresetList')) && /PICK_ORDER\(\)\.map/.test(script.slice(script.indexOf('/* ===') , script.length)) && /const L = PICK_ORDER\(\)/.test(script), 'effects stay out of the visualizer list, Overview and the arrow keys');
+  ok(/offeredSets\(\)/.test(fnSource('buildPresetList')) && /return offeredForms\(\)\.map/.test(fnSource('overviewEntries')) && /selectVisualizer\(stepForm\(/.test(script) && R.offeredForms().every(id => !R.isFx(id)), 'effects stay out of the visualizer list, Overview and the arrow keys');
   ok(R.LAYER_ADD_GROUPS.map(g => g[1]).join('|') === 'Forms|Text|Effects (change the layers below)', 'the add-a-layer list has Forms, Text and Effects groups');
   {
     // the add-a-layer search
+    R.SETTINGS.sets = R.SETS.map(s => s.id);
     const all = R.layerAddMatches(''), gi = h => R.LAYER_ADD_GROUPS.findIndex(g => g[0] === h.group);
     ok(all.length === R.VIS_ORDER.length && new Set(all.map(h => h.vis)).size === all.length, 'with nothing typed, the add-a-layer list offers every visualizer and effect once');
     ok(all.every((h, k) => k === 0 || gi(all[k - 1]) <= gi(h)) && all.some(h => h.group === 'fx' && R.isFx(h.vis)) && all.every(h => (h.group === 'fx') === R.isFx(h.vis)), 'grouped in order: forms, text, then effects');
@@ -4444,7 +4386,7 @@ section('scene search');
   ok(uh.length === 1 && uh[0].i === defs.length && uh[0].group === 'Gigs' && find('portal texture', mine).includes('Gig opener'), 'your saved scenes are found too, by name, group or the visualizers in them');
   const bl = fnSource('buildPresetList');
   ok(/sceneMatches\(visQuery, scn, groupScenes\(/.test(bl) && /textContent = 'Scenes'/.test(bl) && /li\.dataset\.scn = i/.test(bl) && /li\.onclick = \(\)=>loadScene\(i\)/.test(bl), 'the sidebar list ends with a Scenes group; clicking a scene loads it');
-  ok(bl.indexOf("textContent = 'Scenes'") > bl.indexOf('PICK_ORDER().forEach') && /'No visualizer, preset or scene matches\.'/.test(bl), 'scenes follow the visualizers; the empty message names scenes');
+  ok(bl.indexOf("textContent = 'Scenes'") > bl.indexOf('offeredSets()') && /'No visualizer, preset or scene matches\.'/.test(bl), 'scenes follow the visualizers; the empty message names scenes');
   ok(/i === CUR_SCENE/.test(bl) && /aria-label', `Scene \$\{e\.name\}/.test(bl), 'the loaded scene is marked, and screen readers hear it is a scene');
   ok(script.includes("document.querySelector('#presets li[data-sc], #presets li[data-scn]')"), 'Enter in the search opens the first match, visualizer or scene');
   ok(html.includes('aria-label="Search visualizers, presets and scenes (/)"'), 'the search box says it finds scenes');
@@ -6351,11 +6293,11 @@ section('preset stills and favourites');
   ok(/isFav\(favs, S\.scene, e\.name\)\?'<b class="pstar" aria-label="favourite">★<\/b>'/.test(bb), 'starred presets carry a star');
   ok(/id="pFav" aria-pressed="\$\{curFav\}"/.test(bb) && /toggleFav\(favList\(\), S\.scene, e\.name\); saveSettings\(\); buildPresetList\(\); buildPanel\(\);/.test(bb), 'the Favourite button stars the current preset, saves it and refreshes the list');
   const bl = fnSource('buildPresetList');
-  ok(bl.indexOf("textContent = 'Favourites'") > 0 && bl.indexOf("textContent = 'Favourites'") < bl.indexOf('PICK_ORDER().forEach'), 'a Favourites group heads the visualizer list');
+  ok(bl.indexOf("textContent = 'Favourites'") > 0 && bl.indexOf("textContent = 'Favourites'") < bl.indexOf('offeredSets()'), 'a Favourites group heads the visualizer list');
   ok(/const favs = favEntries\(favList\(\), visQuery\);/.test(bl) && /li\.onclick = \(\)=>selectVisualizer\(f\.sc, f\.i\);/.test(bl) && /PTHUMBS\[f\.key\] \|\| THUMBS\[f\.sc\]/.test(bl), 'each opens its visualizer at that preset, showing its still (or the visualizer\'s until it has one)');
   // making the stills
   const ts = fnSource('thumbStep'), ps = fnSource('presetThumbStep'), st = fnSource('presetStill');
-  ok(ts.indexOf('layerThumbStep()') < ts.indexOf('presetThumbStep()') && ts.indexOf('presetThumbStep()') < ts.indexOf('PICK_ORDER()'), 'stills are made while idle: layer rows, then preset buttons, then the visualizer list');
+  ok(ts.indexOf('layerThumbStep()') < ts.indexOf('presetThumbStep()') && ts.indexOf('presetThumbStep()') < ts.indexOf('thumbsWanted()'), 'stills are made while idle: layer rows, then preset buttons, then the visualizer list');
   ok(/bank && bank\.offsetParent && programState\(S\.scene\) === 'ready'/.test(ps) && /!PTHUMBS\[presetThumbKey\(S\.scene, j, e\)\]/.test(ps), 'only while the presets are on screen, one missing still at a time');
   ok(/favEntries\(favList\(\), ''\)\.find\(f => !PTHUMBS\[f\.key\] && programState\(f\.sc\) === 'ready'\)/.test(ps), 'favourites from other visualizers get stills once their shaders are ready');
   ok(/Object\.assign\(stateFromEntry\(e, i\), \{aspect: 1, mo: null\}\)/.test(st) && /PTHUMBS\[key\] = d;/.test(st), 'a still is the preset itself (square, no motion), cached for the session');
@@ -6624,11 +6566,11 @@ section('stage');
       function scenesReady(){ return true; } function scenesInUse(){ return []; } function stageShow(){}
       const canvas = {width: 0, height: 0}; function thumbData(){ return ''; }
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
-      script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
+      looksCode +
       script.slice(script.indexOf('const STAGE_KEY'), script.indexOf('/* the on-screen hint')) +
-      script.slice(script.indexOf('/* file and sequence */'), script.indexOf('/* stills for slots')) +
-      `;globalThis.G = {ready(){stageReady=true;}, stageBoundary, STAGE, SEQ, SETTINGS, sanitizeSlot, sanitizeSlots, stageAdd, stageUpdate, stageRename, stageDup, stageDel, stageMove, stageTransFor, stageFire, stageGo, stageNext, stageStep, stageOnLoop, stageKey, stageKeyName,
-        stageImport, stageToSteps, stepsToSlots, stageFileText, lookOfNow, layersFromLook, canMorph, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, xfSnapshot, startXfade, stepXfade, cancelXfade, seqAdd, STAGE_MAX, XF_DEPTH,
+      between('/* stage files */', '/* stills for slots') +
+      `;globalThis.G = {ready(){stageReady=true;}, stageBoundary, STAGE, SETTINGS, sanitizeSlot, sanitizeSlots, stageAdd, stageUpdate, stageRename, stageDup, stageDel, stageMove, stageTransFor, stageFire, stageGo, stageNext, stageStep, stageOnLoop, stageKey, stageKeyName,
+        stageImport, stageFileText, lookOfNow, layersFromLook, canMorph, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, xfSnapshot, startXfade, stepXfade, cancelXfade, STAGE_MAX, XF_DEPTH,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get morph(){ return morph; }, get xfade(){ return xfade; }, get at(){ return stageAt; }, get pending(){ return stagePending; }, set at(v){ stageAt = v; }, set playing(v){ playing = v; }};`, c);
     return c.G;
@@ -6734,18 +6676,7 @@ section('stage');
   ok(/stageMode && !\(e\.key\.startsWith\('Arrow'\) && document\.activeElement\.type === 'range'\)/.test(kd) && /const a = stageKey\(e\);\s*if\(a\)\{ e\.preventDefault\(\); if\('fire' in a\) stageFire\(a\.fire\); else stageStep\(a\.step\); return; \}/.test(kd), 'only the stage keys are taken (and a focused slider keeps its arrows); out of stage mode nothing changes');
   ok(kd.indexOf("/INPUT|SELECT|TEXTAREA/") < iG, 'typing in a field (a slot name) never fires slots');
   ok(/K\('G'\), 'Stage mode on \/ off/.test(script) && /fire slot 11–20/.test(script), 'the shortcuts list has the stage keys');
-  // stage ↔ sequence
   G.STAGE.slots[1].trans = 'morph';
-  const steps = G.stageToSteps(G.STAGE.slots);
-  ok(steps.length === 5 && steps.every(s => s.loops === 2) && steps[0].trans === 'cut' && steps[1].trans === 'morph' && steps[2].trans === 'wipe' && steps[3].trans === 'cut', 'Send to sequence: a step per slot, two loops each, entering the same way (the first cuts)');
-  const st2 = G.stageToSteps([G.STAGE.slots[2], G.STAGE.slots[1]]);
-  ok(st2[1].trans === 'fade', 'a morph after another visualizer crossfades in the sequence too');
-  ok(steps[2].look !== G.STAGE.slots[2].look && JSON.stringify(steps[2].look) === JSON.stringify(G.STAGE.slots[2].look), 'steps get their own copies of the looks');
-  const back = G.stepsToSlots(steps);
-  ok(back.length === 5 && back.map(s => s.name).join() === G.STAGE.slots.map(s => s.name).join() && back[2].trans === 'wipe' && back.every((s, i) => JSON.stringify(s.look) === JSON.stringify(G.STAGE.slots[i].look)), 'Load sequence: the looks, names and transitions come back');
-  ok(back.every((s, i) => Math.abs(s.dur - Math.min(30, G.stepLoopSec(steps[i]))) < 1e-9), 'a step\'s transition time (its first loop) becomes the slot\'s time');
-  const many = Array(23).fill(steps[0]).concat([Object.assign(JSON.parse(JSON.stringify(steps[0])), {look: {active: 0, layers: [{st: {scene: 'gone'}}]}})]);
-  ok(G.stepsToSlots(many).length === 20 && G.stepsToSlots([many[23]]).length === 0, 'only the first 20 steps fit, and missing visualizers are skipped');
   // files
   const file = JSON.parse(G.stageFileText());
   ok(file.app === 'gradient-forms' && file.kind === 'stage' && file.v === 1 && file.slots.length === 5, 'a stage file holds every slot');
@@ -6757,13 +6688,13 @@ section('stage');
   ok(/did not fit/.test(G.stageImport({slots: [e2]})) && G.STAGE.slots.length === 20, 'and says when the stage is full');
   ok(/if\(!o \|\| o\.kind !== 'stage'\){ msg\('That is not a stage file\.'\); return; }/.test(fnSource('buildStageSection')), 'Load stage file only takes stage files');
   // wiring
-  ok(/if\(phase < prev\)\{ seqOnLoop\(\); stageOnLoop\(\); \}/.test(fnSource('tick')), 'a slot waiting for the loop goes when it wraps');
+  ok(/if\(phase < prev\)\ stageOnLoop\(\);/.test(fnSource('tick')), 'a slot waiting for the loop goes when it wraps');
   {
-    const ui = script.slice(script.indexOf('function buildPanel(){'), script.indexOf('function buildLibrarySection'));
+    const ui = script.slice(script.indexOf('function buildPanel(){'), script.indexOf('/* library file: your presets'));
     const edits = ui.split('\n').filter(l => /=>\{.*S\.(pal|bg)(\.\w+)?(\[\w+\])*(=|\.(push|pop|reverse)\()/.test(l));
-    ok(edits.length >= 9 && edits.every(l => /cancelMorph\(\)/.test(l)), 'editing the palette or background stops a running morph, which would undo the edit');
+    ok(edits.length >= 6 && edits.every(l => /cancelMorph\(\)|own\(\);|redo\(/.test(l)) && /const own = \(\)=>\{ cancelMorph\(\);/.test(ui) && /const redo = change => \(\)=>\{ own\(\);/.test(ui), 'editing the palette or background stops a running morph, which would undo the edit');
   }
-  ok(/stageThumbStep\(\)/.test(fnSource('thumbStep')) && /renderThumb\(st\)/.test(fnSource('stageThumbStep')), 'slots without a still (from a file or the sequence) get one drawn while idle');
+  ok(/stageThumbStep\(\)/.test(fnSource('thumbStep')) && /renderThumb\(st\)/.test(fnSource('stageThumbStep')), 'slots without a still (from a file or the timeline) get one drawn while idle');
   ok(/thumbData\(canvas, 0, 0, canvas\.width, canvas\.height\)/.test(fnSource('stageStill')), 'Add and Update keep a still of the picture on screen');
   ok(/body\.live #stgHint\{display:none\}/.test(html.replace(/#stgHint\[hidden\],/, '')) && /document\.getElementById\('stage'\)\.appendChild\(stageHint\)/.test(script), 'the stage-mode hint is a page element over the picture (never in exports or the output window), hidden in clean output');
   ok(/esc\(cur\.name\)/.test(fnSource('stageShow')) && /value="\$\{esc\(s\.name\)\}"/.test(fnSource('buildStageSection')) && /aria-label="Fire slot \$\{i \+ 1\}: \$\{esc\(s\.name\)\}"/.test(fnSource('buildStageSection')), 'slot names are escaped everywhere they are shown');
@@ -6783,7 +6714,7 @@ section('stage');
 section('tempo');
 {
   const src = script.slice(script.indexOf('const TEMPO_MIN'), script.indexOf('/* what the controls show'));
-  const c = {console, SETTINGS: {}, recording: false, seqPlay: null, tlPlay: null, morph: null, stageReplay: null, phase: 0, midiAccess: null, saves: 0, els: {bars: {value: '4'}}};
+  const c = {console, SETTINGS: {}, recording: false, tlPlay: null, morph: null, stageReplay: null, phase: 0, midiAccess: null, saves: 0, els: {bars: {value: '4'}}};
   c.document = {getElementById: id => c.els[id]}; c.performance = performance; c.expEl = {hidden: true}; c.LAYERS = [{st: {g: {loop: 12}}}];
   c.LOOP_DEF = ['loop', '', 2, 60]; c.refreshSliders = c.requestDraw = () => {}; c.saveHashSoon = () => { c.saves++; }; c.onMidi = d => { c.other = d; };
   vm.createContext(c);
@@ -6903,14 +6834,12 @@ section('timeline');
       let stills = 0; function stageStill(){ return 'data:image/png;base64,' + (++stills); }
       const realSetLayers = setLayers; setLayers = function(list, a){ globalThis.histSeen = histRestoring; return realSetLayers(list, a); };
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
-      script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
-      `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >= TEMPO_MIN && b <= TEMPO_MAX;` +
-      script.slice(script.indexOf('const MUSIC_RATE'), script.indexOf('/* the picture of it: one canvas')) +
-      script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* the docked editor')) +
-      `;globalThis.G = {AUDIO, cleanMusic, tlMusic, musicSteps, findTempo, musicKnown, musicBeats, musicSnaps, timelinePlan, timelinePart, tlRange, tlMark, cleanMarks, cleanKeys, clipKeys, keyInfo, keyTracks, animateClip, keyed, keyedLayer, keyName, layersFromLook, TL, SEQ, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, seqStart, seqAdd, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
+      looksCode +
+      tlCode +
+      `;globalThis.G = {AUDIO, cleanMusic, tlMusic, musicSteps, findTempo, musicKnown, musicBeats, musicSnaps, timelinePlan, timelinePart, tlRange, tlMark, cleanMarks, cleanKeys, clipKeys, keyInfo, keyTracks, animateClip, keyed, keyedLayer, keyName, layersFromLook, TL, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get loops(){ return loops; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; }, get fade(){ return typeof TL_FADE === 'undefined' ? undefined : TL_FADE; }, tlFade: (...a) => typeof tlFade === 'function' ? tlFade(...a) : NaN,
-        get seqPlay(){ return seqPlay; }, set seqPlay(v){ seqPlay = v; }, get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlZoneAt: (...a) => typeof tlZoneAt === 'function' ? tlZoneAt(...a) : undefined, tlAddVis: (...a) => typeof tlAddVis === 'function' ? tlAddVis(...a) : null, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
+        get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlZoneAt: (...a) => typeof tlZoneAt === 'function' ? tlZoneAt(...a) : undefined, tlAddVis: (...a) => typeof tlAddVis === 'function' ? tlAddVis(...a) : null, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
     return c;
   };
   const c = mkTl(mem), G = c.G;
@@ -7183,8 +7112,8 @@ section('timeline');
   // playing and the playhead
   G.TL.clips = [A, B, C, D, E]; G.head = 0;
   use('petalVortex', 2); const before = G.S;
-  c.panels = 0; G.seqPlay = {idx: 0, loopsDone: 0}; c.histSeen = undefined;
-  ok(G.tlStart() && G.tlPlay && G.playing && !G.seqPlay && G.LAYERS[0].st.scene === 'flower' && G.LAYERS[0].st.g.loop === 4 && c.histSeen === true, 'Play shows the clip at the playhead (stopping the sequence), with no undo step');
+  c.panels = 0; c.histSeen = undefined;
+  ok(G.tlStart() && G.tlPlay && G.playing && G.LAYERS[0].st.scene === 'flower' && G.LAYERS[0].st.g.loop === 4 && c.histSeen === true, 'Play shows the clip at the playhead (stopping the sequence), with no undo step');
   ok(G.tlPlay.back.layers[0].st.scene === 'petalVortex' && G.tlPlay.back.layers[0].st.bank === 2 && G.tlPlay.cur === A, 'your look from before is kept');
   G.tlTick(9);
   ok(G.LAYERS[0].st.scene === 'petalVortex' && G.tlPlay.cur === B && near(G.phase, .2) && near(G.head, 9), `in an overlap the clip coming in is the look, at its phase (${G.phase})`);
@@ -7227,9 +7156,7 @@ section('timeline');
   ok(G.tlSeek(12) && G.tlPlay.cur === U && G.over.length === 1 && G.over[0].look.layers[0].st.scene === 'petalVortex', 'moving the playhead shows the whole stack again');
   ok(!G.tlEditClip(null) && !G.tlEditClip(clip('flower', 0, 4, 0, 5)), 'only a clip on the timeline can be edited');
   G.tlStop();
-  G.TL.clips = [A, B]; G.tlStart(); use('flower', 0); G.seqAdd(); G.seqStart();
-  ok(!G.tlPlay && G.seqPlay, 'starting the sequence stops the timeline');
-  G.SEQ.steps.length = 0;
+  G.TL.clips = [A, B];
 
   // blend modes on lanes
   ok(G.TL.lanes.join() === '0,2,2,2', 'upper lanes start on Screen; V1 is the base');
@@ -7338,7 +7265,7 @@ section('timeline');
   ok(/if\(tlPlay\) t = tlStatus\(\) \+ ' · ' \+ t;/.test(fnSource('statusText')), 'the time readout shows where the timeline is');
   ok(/if\(TL_BLANK\)\{ gl\.bindFramebuffer\(gl\.FRAMEBUFFER, OUT_FB\);[^\n]*gl\.clearColor\(0, 0, 0, 1\); gl\.clear\(gl\.COLOR_BUFFER_BIT\); return; \}/.test(fnSource('draw')), 'draw() shows black in a gap');
   ok(/xfDrawLook\(xf\.from, set\[0\]\.fb, xf\.from\.ph \?\? ph, now\)/.test(fnSource('xfLevel')), 'a crossfade draws its outgoing look at that look\'s own phase when it has one');
-  ok(/EXP.timeline = !!tlPlay/.test(fnSource('openExport')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('stageGo')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('seqStart')), 'opening Export preserves the timeline; the stage and sequence take over from it');
+  ok(/EXP.timeline = !!tlPlay/.test(fnSource('openExport')) && /if\(tlPlay\) tlStop\(true\);/.test(fnSource('stageGo')), 'opening Export preserves the timeline; the stage takes over from it');
   ok(/if\(!TL_OVER\.length \|\| !drawTlOver\(ph, now\)\)[\s\S]*drawRack\([\s\S]*drawGrade\(\);[\s\S]*drawFlyerOverlay\(ph\);/.test(fnSource('draw')) && /tlOverScenes\(\)\)\)\) return;/.test(fnSource('draw')), 'draw() lays the blended lanes over the picture, once their shaders are ready');
   const tov = fnSource('drawTlOver'), dst = fnSource('drawStack');
   ok(/if\(TL_BLANK\)\{[^\n]*\}\s*else drawTlBase\(ph, now\);/.test(tov) && /drawStack\(c\.ph, now, \{fb: base\.fb, tex: base\.tex, blend: o\.blend, op\}\)/.test(tov) && /tlFBs\[\(i \+ 1\) % 2\]/.test(tov), 'the picture under the lanes (black in a gap) is drawn first, then each lane over it, in turn');
@@ -7371,7 +7298,7 @@ section('timeline');
       const help = hs >= 0 && he > hs ? vm.runInNewContext(script.slice(hs, he) + ';TL_HELP', {}) : [];
       const md = fs.existsSync(path.join(__dirname, '..', 'docs', 'timeline.md')) ? fs.readFileSync(path.join(__dirname, '..', 'docs', 'timeline.md'), 'utf8') : '';
       const heads = help.map(h => h[0]);
-      ok(heads.length === 11 && heads.every(h => md.includes('\n## ' + h + '\n')) && (md.match(/\n## /g) || []).length === 11, `the in-app timeline help and docs/timeline.md have the same eleven sections (${heads.join(' | ')})`);
+      ok(heads.length === 12 && heads.every(h => md.includes('\n## ' + h + '\n')) && (md.match(/\n## /g) || []).length === 12, `the in-app timeline help and docs/timeline.md have the same twelve sections (${heads.join(' | ')})`);
       ok(help.every(h => typeof h[1] === 'string' && h[1].length > 80) && /Lanes stack like layers/.test(heads[0]) && /Working in a lane/.test(heads[1]), 'each section says something, starting with how lanes stack');
       ok(/<button id="tlHelpB"[^>]*aria-label="How the timeline works"[^>]*>\?<\/button>/.test(r) && /q\('#tlHelpB'\)\.onclick = \(\)=>tlHelp\(true\);/.test(r), 'the timeline has a ? button that opens its help');
       ok(/github\.com\/geoff-maddock\/gradient-forms\/blob\/main\/docs\/timeline\.md/.test(fnSource('tlHelp')) && /showModal\(\)/.test(fnSource('tlHelp')), 'the help opens as a dialog and links to the same page in the repo');
@@ -7388,7 +7315,7 @@ section('timeline');
     ok(/TL_FADE < 1/.test(fnSource('drawTlBase')) && /TL_BLANK, TL_FADE, xfade/.test(fnSource('startExport')) && /TL_FADE = 1;/.test(fnSource('startExport')) && /tlMixFBs\.length = tlDimFB\.length = /.test(script), 'the base dims while it fades; an export keeps and restores it; a lost context drops its buffers');
     ok((fnSource('buildPresetList').match(/li\.draggable = true;/g) || []).length === 2 && /setData\('text\/x-gf-vis', f\.sc \+ ':' \+ f\.i\)/.test(fnSource('buildPresetList')), 'favourites can be dragged onto a lane too, on their own preset');
     ok(/if\(TL\.clips\.length >= TL_MAX\)\{ const p = tlPopup\([^\n]*TL_FULL/.test(pk) && /if\(wasFull\) tlDock\.querySelector\('\.tlInfo'\)\.textContent = TL_FULL;/.test(r), 'a full timeline says so, in the picker and on a drop');
-    ok(/lanes:sanitizeLanes\(o\.timeline\.lanes,o\.timeline\.v\)/.test(fnSource('parseProject')) && /TL=\{v:2, clips:p\.clips, lanes:p\.lanes, \.\.\.p\.marks\};/.test(fnSource('openProject')) && /tlLane=null;/.test(fnSource('openProject')), 'an opened project migrates its lanes by its own version, and leaves any picked lane');
+    ok(/lanes:sanitizeLanes\(o\.timeline\.lanes,o\.timeline\.v\)/.test(fnSource('parseProject')) && /TL=\{v:2, [^\n]* lanes:p\.lanes, \.\.\.p\.marks\};/.test(fnSource('openProject')) && /tlLane=null;/.test(fnSource('openProject')), 'an opened project migrates its lanes by its own version, and leaves any picked lane');
     const kd = script.slice(script.indexOf('tlDock.onkeydown = e=>{'), script.indexOf('tlBtn.onclick'));
     ok(/if\(e\.key === 'Escape' && !e\.target\.matches\('input, select'\)\)\{[^\n]*if\(tlLane !== null\)\{ tlFocusLane\(null\); tlDock\.focus\(\{preventScroll: true\}\); \} else if\(tlSel\)\{ tlSel = null; tlRender\(\); \} else return;[^\n]*e\.stopPropagation\(\);/.test(kd), 'Esc in the timeline leaves the lane first, then the clip, without reaching the page\'s own keys');
   }
@@ -7914,19 +7841,25 @@ section('explore combinations (#229)');
   const c = {console, performance, localStorage: {getItem: k => store[k] === undefined ? null : store[k], setItem(k, v){ if(store.blocked) throw new Error('quota'); store[k] = v; }}, document: {}, window: {}};
   vm.createContext(c);
   vm.runInContext(script.slice(0, cut) + morphKind +
-    `;let histRestoring = false, morph = null, phase = 0, playing = false, tlPlay = null;
+    `;let histRestoring = false, morph = null, phase = 0, playing = false; function tlRender(){}
     function cancelMorph(){ morph = null; } function buildPresetList(){} function buildPanel(){} function resize(){} function saveHash(){} function setPlaying(v){ playing = v; } function syncTextUI(){}
     const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
     script.slice(script.indexOf('const PARAM_GROUPS'), script.indexOf("// with the scene's values p, a lens scene")) +
-    script.slice(script.indexOf('const SEQ_KEY'), script.indexOf('/* panel section */\nfunction buildSequenceSection')) +
+    looksCode +
     script.slice(script.indexOf("const STAGE_KEY"), script.indexOf('// the picture on screen now')) +
+    tlCode + tlSavedCode +
     script.slice(script.indexOf('const EX_N'), script.indexOf('/* drawing: each tile')) +
     script.match(/const IMAGE_LIB = [^\n]*\n/)[0] + fnSource('buildSource') +
-    ';globalThis.X = {EX_PATTERNS, EX_STEERERS, exPatterns, exSteerers, exSteererOf, steerTargets, steerOf, EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exLookOk, exFromLook, exFrame, exMove, exInRange, exLabel, exFeatures, exScore, exChoose, exFinish, exPoolN, EX_POOL, LAYER_DEFS, exCur, exPush, exSave, exToSeq, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, SEQ, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
+    ';SETTINGS.sets = SETS.map(s => s.id); globalThis.X = {setSets: l => { SETTINGS.sets = l; }, EX_PATTERNS, EX_STEERERS, exPatterns, exSteerers, exSteererOf, steerTargets, steerOf, EX, EX_N, EX_GENS_MAX, EX_DIRS, EX_BLENDS, exOk, exForms, exTexts, exFxList, exRandomCombo, exValid, exVary, exChildren, exRandomise, exNudge, exStart, exExplore, exShuffle, exRestart, exBack, exJump, exBaseOk, exBaseName, exBased, bankList, exLookOk, exFromLook, exFrame, exMove, exInRange, exLabel, exFeatures, exScore, exChoose, exFinish, exPoolN, EX_POOL, LAYER_DEFS, exCur, exPush, exSave, exToTl, exToStage, exName, exGroups, paramGroup, PARAM_GROUPS, SCENES, isFx, BLENDS, layerProps, newLayer, sanitizeState, clone, USER_SCN, USCN_KEY, MY_GROUP, TL, STAGE, STAGE_MAX, PICK_ORDER, groupOf, BOTTOM};', c);
   const X = c.X, J = JSON.stringify;
   const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; };
   const r = rng(229);
   // the pools
+  { const all = X.exForms().length;
+    X.setSets(['essentials']); ok(X.exForms().length < all && X.exForms().length >= 6 && X.exFxList().length === 0, 'combinations draw on the sets that are on');
+    X.setSets(['machines']); ok(X.exForms().length === all && X.exPatterns().length > 2, 'a set too small to combine falls back to every form');
+    for(let i = 0; i < 40; i++) ok(X.exValid(X.exRandomCombo(rng(i))), 'and still makes valid combinations');
+    X.setSets(R.SETS.map(s => s.id)); }
   ok(X.exForms().length > 30 && X.exFxList().length > 5 && X.exTexts().length > 3, 'combinations draw on the visualizers, effects and text visualizers');
   ok(['reactDiff', 'slimeMould', 'pictureDust', 'cutout', 'strobe'].every(id => !X.exOk(id)) && X.exOk('flower'), 'no simulations, pictures or strobing');
   ok(X.exForms().every(id => !X.isFx(id) && X.groupOf(id) !== 'text') && X.exFxList().every(X.isFx), 'forms and effects are kept apart');
@@ -8244,9 +8177,9 @@ section('explore combinations (#229)');
   ok(back.length === two.layers.length && back.every((l, i) => J(X.layerProps(l)) === J(X.layerProps(two.layers[i])) && J(l.st) === J(two.layers[i].st)), 'a saved combination opens again as the same layers (it round-trips as a scene)');
   ok(X.exSave(two, '   ').name === X.exName(two).slice(0, 60) && X.exSave(two, 'n'.repeat(90)).name.length === 60, 'with no name it is named after its layers; names are kept short');
   store.blocked = true; ok(!X.exSave(two).ok, 'blocked storage is reported'); store.blocked = false;
-  // sequence and stage
-  const s0 = X.SEQ.steps.length; X.exToSeq(withFx);
-  ok(X.SEQ.steps.length === s0 + 1 && J(X.SEQ.steps[s0].look) === J(withFx) && X.SEQ.steps[s0].look !== withFx && X.SEQ.steps[s0].loops === 2 && /3 layers/.test(X.SEQ.steps[s0].name), '+ Sequence adds it as a step');
+  // timeline and stage
+  X.exToTl(two); const {c: k0} = X.exToTl(withFx, 'data:image/jpeg;base64,AA');
+  ok(X.TL.clips.length === 2 && X.TL.clips[1] === k0 && k0.start === X.TL.clips[0].end && J(k0.look) === J(withFx) && k0.look !== withFx && /3 layers/.test(k0.name) && k0.still, '+ Timeline adds it after the last clip');
   X.STAGE.slots = [];
   ok(X.exToStage(two, 'data:image/jpeg;base64,AA') && X.STAGE.slots.length === 1 && J(X.STAGE.slots[0].look) === J(two) && X.STAGE.slots[0].still.startsWith('data:image/') && X.STAGE.slots[0].trans === 'fade', '+ Stage adds it with its still');
   while(X.STAGE.slots.length < X.STAGE_MAX) X.exToStage(two);
