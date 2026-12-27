@@ -9,7 +9,7 @@ const songScenes = () => {
     {name:'Canopy caller', aspect:1, layers:[
       air(['#0b1a1c', '#020506']),
       top('particles', {label:'Spores', preset:5, blend:2, opacity:.4, bg:{mode:2}, p:{mode:2, fallY:1, driftX:1, density:9, twinkle:.6, colourBy:0}, pal:['#ff9a3c', '#fff0c9', '#5fd0c0']}),
-      beast(0, {label:'Caller', p:{call:1, calls:4, tune:5, reach:1.75, dust:110, throw:1.6, haze:.5}})]},
+      beast(0, {label:'Caller', p:{call:1, calls:4, tune:5, scale:1, reach:1.75, dust:110, throw:1.6, haze:.5}})]},
     // the last seconds of sound as a ring, with a smaller creature singing in the middle of it
     {name:'Dawn chorus', aspect:1, layers:[
       air(['#1a1626', '#050409']),
