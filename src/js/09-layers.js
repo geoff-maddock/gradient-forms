@@ -39,6 +39,8 @@ function layerProps(l){ const o = {}; for(const k of LAYER_KEYS) if(l[k] !== und
   if(Number.isFinite(l.cameraDepth)) o.cameraDepth=Math.min(2,Math.max(0,l.cameraDepth));
   if(l.cameraFixed===true) o.cameraFixed=true;
   if(l.routes) o.routes=cleanRoutes(l.routes,l.st ? l.st.scene || l.st.s : l.vis);
+  const perf=l.perf && cleanPerf(l.perf,l.st ? l.st.scene || l.st.s : l.vis);   // 09g3-performance.js
+  if(perf) o.perf=perf;
   const formats=l.formats && cleanFormats(l.formats,l);
   if(formats) o.formats=formats;
   if(o.turn!==undefined) o.turn=Number.isFinite(o.turn)?Math.max(-180,Math.min(180,o.turn)):0;
@@ -1458,7 +1460,7 @@ function drawTlOver(ph, now){
 // Animation is transient. Never save a sampled value back into a clip's base look.
 const clipValues = new WeakMap(), keyValues = new WeakMap();   // st -> {opacity, scale, hue}, and st -> {p, g, bg, layer}: slider values from keyframes (14d-timeline.js)
 // a state's sliders in one group, and a layer's own settings, with the clip's keyframes in place
-// st -> {p, g}: slider values that hold for one draw, set by drawStack and gone after it (routes on a form's own sliders, and keys held in keyboard play)
+// st -> {p, g}: slider values that hold for one draw, set by drawStack and gone after it (routes on a form's own sliders, keys held in keyboard play, and recorded performances)
 const liveValues = new WeakMap();
 const keyed = (st, scope) => { const k = keyValues.get(st)?.[scope], v = liveValues.get(st)?.[scope]; return k || v ? Object.assign({}, st[scope], k, v) : st[scope]; };
 const keyedLayer = L => { const k = keyValues.get(L.st)?.layer, F = L.formats ? formatLayer(L) : L; return k ? Object.assign({}, F, k) : F; };
@@ -1484,8 +1486,8 @@ function drawStack(ph, now, over){
   if(!over && !layered()){
     const keys = clipValues.get(S);
     const layer=LAYERS[0];
-    if(!layer?.camera && !layer?.formats && !layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null && !keyValues.get(S)?.layer){
-      const p = layer && liveParams(layer, ph, now), g = keyZoom(S);   // keys being played (12e2-key-play.js)
+    if(!layer?.camera && !layer?.formats && !layer?.repeater && !layer?.routes && !layer?.track && !layer?.turn && !layer?.flipX && !layer?.flipY && keys?.opacity == null && keys?.scale == null && !keyValues.get(S)?.layer && !perfMovesLayer(layer)){
+      const p = layer && liveParams(layer, ph, now), g = liveView(layer, ph);   // keys being played, and a recorded performance
       if(p || g) liveValues.set(S, {p, g});
       gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB);
       try{ drawScene(S, ph, now); } finally { liveValues.delete(S); }
@@ -1505,7 +1507,7 @@ function drawStack(ph, now, over){
   }
   if(!vis.length){ gl.bindFramebuffer(gl.FRAMEBUFFER, OUT_FB); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); return; }
   let base = over ? over.tex : null;
-  for(const l of LAYERS){ const p = liveParams(l, ph, now), g = keyZoom(l.st); if(p || g) liveValues.set(l.st, {p, g}); }
+  for(const l of LAYERS){ const p = liveParams(l, ph, now), g = liveView(l, ph); if(p || g) liveValues.set(l.st, {p, g}); }
   // grain once for the whole stack: the strongest Grain among the visible layers (GIF exports turn it off)
   const keepGrain = grainOverride, stackGrain = grainOverride ?? Math.max(0, ...vis.map(l => +keyed(l.st,'g').grain || 0));
   grainOverride = 0;

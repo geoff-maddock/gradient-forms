@@ -127,8 +127,13 @@ const HOW_TO=[
   ['Play from the keyboard','keys hold push slider pulse beat live perform spring auto setup',[
     'Press the ` key, or open Look → Play from the keyboard and turn it on. The strongest sliders are put on the keys and shown over the image.',
     'Hold Q to O to push a slider up, or A to L to push it down. Let go and it springs back. Tap Z to M to pulse a layer. Several keys work together.',
-    'Change what a key plays in its menu, or choose Shuffle. Pulses can wait for the beat. Press ` or Esc to stop. Exports leave out what you play.'
+    'Change what a key plays in its menu, or choose Shuffle. Pulses can wait for the beat. Press ` or Esc to stop. Exports leave out what you play, unless you record it.'
   ],'Play from the keyboard'],
+  ['Record a performance as a loop','record take loop mouse keys pointer slider perform export video capture',[
+    'Set up what you want to play: the keys, X–Y or Drag under Mouse over the image, or a layer setup such as Parallax. With nothing set up, the keys are turned on for you.',
+    'Press Shift+` or choose Look → Record what you play. It starts with your first key or move, follows one whole loop, and stops by itself.',
+    'The recording repeats without a jump and shows in exports and links. Record more to add to it, or clear one movement with ×. Undo takes back the last recording. Output effects are not recorded.'
+  ],'Record what you play'],
   ['Animate with the mouse','drag touch interaction x y pointer',[
     'Select the layer you want to move, then open Look → Mouse over the image.',
     'Use Drag to move or turn the visualizer. In X–Y mode, assign a different parameter to each axis and move across the canvas.',
