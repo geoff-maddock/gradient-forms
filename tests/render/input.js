@@ -33,7 +33,8 @@ const CHECKS = {
     await page.click('#setsBtn'); await page.click('#setsDlg [data-set=machines] input'); assert((await list()).ids.includes('guardian'), 'switching a set on did not list its forms');
     await page.click('#setsDlg [data-set=machines] .only'); const only = await list(); assert(only.ids.join() === 'flower,mecha,mechkit,guardian' && only.saved.join() === 'machines,fxEssentials', 'Only this lists ' + only.ids);
     await page.click('#setsDlg [data-set=machines] input'); assert(await page.isChecked('#setsDlg [data-set=machines] input'), 'the last set of forms could be switched off');
-    await page.click('#setsDlg [data-set=light] summary'); await page.click('#setsDlg [data-pick=bands]'); const open = await list();
+    await page.click('#setsDlg [data-set=light] summary'); await page.click('#setsDlg [data-pick=bands]');
+    await page.waitForFunction(() => !document.querySelector('#setsDlg'), null, {timeout: 10000}).catch(() => {}); const open = await list();   // the browser reports a closed window a moment later
     assert(open.scene === 'bands' && !await page.locator('#setsDlg').count() && !open.saved.includes('light'), 'picking from a set that is off did not just open the form');
     await page.fill('#visSearch', 'voronoi cells'); assert((await list()).ids.includes('voronoi'), 'the search missed a form in a set that is off'); await page.fill('#visSearch', '');
     // a link to a stack of hidden forms and effects opens whole

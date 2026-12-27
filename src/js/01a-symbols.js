@@ -1,19 +1,20 @@
-/* The symbol alphabet: 64 drawn symbols in flat colour with an ink line, for any 2D scene to include
+/* The symbol alphabet: 80 drawn symbols in flat colour with an ink line, for any 2D scene to include
    (glsl: SYMBOL_LIB + `...`). Set syCol (the picture so far), syPx (a pixel, in symbol units) and syLw (half the
    ink line's width), then call syDraw(k, u, a, b, c, lid, look): symbol k in the square u from -1 to 1, in three
    colours. It paints straight onto syCol, so the background's share in .a stays right over a clear ground.
    A symbol never draws its own eye: it leaves one in syEye and syDraw paints it last, once for all of them. That,
    and calling syDraw from one place in a loop, keeps the shader quick to compile.
    Families are runs of the list: mystic 0-7, garden 7-11 (they share the moth), night sky 12-18, pop 19-23, then
-   eights of faces, creatures, things, food and type. A saved look keeps its symbols only while its family's run stays
+   eights of faces, creatures, things, food and letters, and sixteen occult ones. A saved look keeps its symbols only while its family's run stays
    the same, so the first family is still the first 24, and new symbols go on the end. */
 const SYMBOLS = ['Eye', 'Hand', 'Key', 'Pyramid', 'Heart', 'Hourglass', 'Flame', 'Moth', 'Mushroom', 'Flower', 'Leaf', 'Cherries',
   'Moon', 'Sun', 'Star', 'Bolt', 'Planet', 'Comet', 'Cloud', 'Lips', 'Rainbow', 'Record', 'Dice', 'Crown',
   'Face', 'Skull', 'Ear', 'Tooth', 'Pointing hand', 'Leg', 'Glasses', 'Mask', 'Bird', 'Fish', 'Beetle', 'Snake', 'Cat', 'Snail', 'Jellyfish', 'Shell',
   'Scissors', 'Camera', 'Television', 'Umbrella', 'Light bulb', 'Teacup', 'Clock', 'Envelope', 'Lemon', 'Pear', 'Ice cream', 'Egg', 'Watermelon', 'Pineapple', 'Bottle', 'Carrot',
-  'A', 'R', 'K', 'S', 'E', '5', '?', '!'];
+  'A', 'R', 'K', 'S', 'E', '5', '?', '!',
+  'Pentagram', 'Triple moon', 'Ankh', 'Goat skull', 'Candle', 'Cauldron', 'Crystal ball', 'Tarot card', 'Planchette', 'Potion', 'Dagger', 'Ouroboros', "Philosopher's stone", 'Eye of Horus', 'Bat', 'Spider'];
 const SYMBOL_FAMILIES = [['classics', 0, 24], ['mystic', 0, 8], ['night sky', 12, 7], ['garden', 7, 5], ['pop', 19, 5],
-  ['faces', 24, 8], ['creatures', 32, 8], ['things', 40, 8], ['food', 48, 8], ['letters', 56, 8], ['everything', 0, 64]];   // name, first, how many
+  ['faces', 24, 8], ['creatures', 32, 8], ['things', 40, 8], ['food', 48, 8], ['letters', 56, 8], ['occult', 64, 16], ['everything', 0, 80]];   // name, first, how many
 const SYMBOL_LIB = `
 vec4 syCol, syEye; vec3 syInk, syIris; float syPx, syLw;
 const vec3 SY_PAPER = vec3(.97, .95, .9);
@@ -288,9 +289,88 @@ void syMore(int k, vec2 u, vec3 a, vec3 b, vec3 c){
     for(int i = 0; i < 2; i++){ float d = syType(k - 56, u - (i == 0 ? vec2(.09, -.09) : vec2(-.05, .05))); syShape(d, i == 0 ? b : a); }
   }
 }
+float syMoon(vec2 u, float s){ return max(length(u) - .42, .36 - length(u - vec2(.2*s, 0.))); }   // a thin crescent, its horns toward s
+// symbols 64 and up
+void syOccult(int k, vec2 u, vec3 a, vec3 b, vec3 c){
+  vec2 m = vec2(abs(u.x), u.y); float r = length(u); vec4 was;
+  syEye = vec4(0.); syIris = b;
+  switch(k){
+  case 64: {                                      // pentagram in a ring, an eye at its heart
+    syShape(r - .92, a); syShape(r - .76, b); float d = 9.;
+    for(int i = 0; i < 5; i++){ float t = float(i)*TAU/5., e = t + TAU*.4; d = min(d, sySeg(u, .74*vec2(sin(t), cos(t)), .74*vec2(sin(e), cos(e)))); }
+    syShape(d - .05, c); for(int i = 0; i < 5; i++){ float t = (float(i) + .5)*TAU/5.; syFill(length(u - .84*vec2(sin(t), cos(t))) - .035, syInk); }
+    syEye = vec4(0., 0., .23, .13); break; }
+  case 65:                                        // waxing, full and waning moon
+    syShape(syMoon(u - vec2(-.56, 0.), 1.), b); syShape(syMoon(u - vec2(.56, 0.), -1.), b); syShape(r - .4, a);
+    syFill(min(length(u - vec2(-.13, .12)) - .08, min(length(u - vec2(.14, -.06)) - .11, length(u - vec2(-.1, -.19)) - .05)), c);
+    syShape(syStar(u - vec2(0., .72), 4., .22, .06), c); syShape(syStar(u + vec2(0., .72), 4., .22, .06), c); break;
+  case 66: {                                      // ankh
+    float d = abs(syOval(u - vec2(0., .42), vec2(.27, .36))) - .095; d = min(d, min(syBox(u + vec2(0., .4), vec2(.08 + .05*smoothstep(-.2, -.9, u.y), .5)), syBox(u + vec2(0., .02), vec2(.56, .08 + .05*smoothstep(.2, .6, m.x)))));
+    for(int i = 0; i < 7; i++){ float t = -1.8 + .6*float(i); vec2 e = vec2(sin(t), cos(t)); syFill(sySeg(u - vec2(0., .4), e*.56, e*.68) - syLw*1.4, syInk); }
+    syShape(d*.9, a); syShape(length(u + vec2(0., .02)) - .1, b); break; }
+  case 67: {                                      // goat skull
+    float h = 9., g = 0.; vec2 A = vec2(.14, .3);
+    for(int i = 1; i <= 8; i++){ float t = float(i)/8.; vec2 B = vec2(.14 + .74*sin(t*2.2), .3 + .78*t - .5*t*t*t); float e = sySeg(m, A, B) - .15*(1. - .82*t); if(e < h){ h = e; g = t; } A = B; }
+    syFill(h, a); was = syCol; syFill(abs(fract(length(m - vec2(.1, .1))*5.) - .5) - .16, c); syClip(was, h); syLine(h, syLw);
+    syShape(syOval(rot(-.5)*(m - vec2(.44, .16)), vec2(.25, .1)), b);
+    float d = max(min(m.x - .34 + .26*smoothstep(.2, -.62, u.y), 9.), max(u.y - .4 + .5*m.x*m.x, -.88 - u.y))*.93; syShape(d, SY_PAPER);
+    syShape(syOval(rot(-.4)*(m - vec2(.19, .06)), vec2(.09, .13)), syInk); syFill(syOval(rot(.25)*(m - vec2(.05, -.7)), vec2(.028, .1)), syInk); syFill(max(abs(u.x) - syLw*.7, abs(u.y + .36) - .16), syInk);
+    syShape(syStar(u - vec2(0., .24), 5., .13, .055), a); break; }
+  case 68: {                                      // candle
+    for(int i = 0; i < 7; i++){ float t = -1.5 + .5*float(i); vec2 e = vec2(sin(t), cos(t)); syFill(sySeg(u - vec2(0., .5), e*.38, e*.5) - syLw*1.2, syInk); }
+    syShape(syOval(u + vec2(0., .74), vec2(.66, .15)), b); syShape(abs(length(u - vec2(.68, -.62)) - .13) - .045, b);
+    float d = max(m.x - .24, abs(u.y + .28) - .46); syShape(d, SY_PAPER); d = max(m.x - .26, max(u.y - .2, .07 + .15*sin(u.x*15. + 1.) - u.y - .03))*.6; syShape(d, a);
+    syFill(sySeg(u, vec2(0., .18), vec2(0., .34)) - syLw, syInk); syShape(max(length(m + vec2(.12, 0.) - vec2(0., .5)) - .25, .3 - u.y), c); syFill(syOval(u - vec2(0., .44), vec2(.05, .1)), SY_PAPER); break; }
+  case 69: {                                      // cauldron
+    for(int i = 0; i < 3; i++){ float x = -.34 + .34*float(i); syShape(length(u - vec2(x, .5 + .17*mod(float(i), 2.))) - .1 - .035*float(i), c); }
+    syFill(sySeg(m, vec2(.34, -.62), vec2(.46, -.92)) - .06, syInk); syShape(abs(length(m - vec2(.72, .08)) - .14) - .04, b);
+    float d = max(syOval(u + vec2(0., .2), vec2(.74, .64)), u.y - .28); syShape(d, a); syShape(syOval(u - vec2(0., .27), vec2(.66, .15)), b); syFill(syOval(u - vec2(0., .25), vec2(.54, .08)), c);
+    syShape(syMoon((u + vec2(.05, .26))*1.6, 1.)/1.6, SY_PAPER); break; }
+  case 70: {                                      // crystal ball
+    syShape(max(m.x - .4 - .3*(-.5 - u.y), abs(u.y + .7) - .18)*.9, b); syShape(syBox(u + vec2(0., .88), vec2(.58, .03)) - .03, c);
+    float d = length(u - vec2(0., .16)) - .66; syFill(d, a); was = syCol; syFill(u.y + .1 + .09*sin(u.x*7.), c); syClip(was, d); syLine(d, syLw);
+    syShape(syStar(u - vec2(-.3, .5), 4., .15, .04), SY_PAPER); syShape(syStar(u - vec2(.34, .46), 4., .1, .03), SY_PAPER); syEye = vec4(0., .12, .38, .21); break; }
+  case 71: {                                      // tarot card: a sun over a moon's horns
+    vec2 q = rot(-.12)*u, n = vec2(abs(q.x), q.y); syShape(syBox(q, vec2(.52, .82)) - .08, SY_PAPER); float d = syBox(q, vec2(.45, .75)); syShape(d, a);
+    syShape(syStar(q - vec2(0., .26), 12., .36, .24), b); syShape(length(q - vec2(0., .26)) - .19, c); syFill(length(n - vec2(.07, .29)) - .03, syInk); syFill(max(abs(length(q - vec2(0., .26)) - .1) - syLw*.7, q.y - .22), syInk);
+    vec2 h = (q + vec2(0., .26))*1.15; syShape(syMoon(vec2(h.y, h.x), 1.)/1.15, b); syFill(min(length(n - vec2(.32, -.64)), min(length(n - vec2(.34, .64)), length(q + vec2(0., .24)))) - .045, SY_PAPER); break; }
+  case 72: {                                      // planchette
+    float h = .6*sqrt(max(1. - pow((u.y - .3)/.56, 2.), 0.)), d = u.y > .3 ? syOval(u - vec2(0., .3), vec2(.64, .54)) : max(m.x - .64*pow(clamp((u.y + .94)/1.24, 0., 1.), .72), -u.y - .94)*.82; syShape(d, a);
+    syLine(d + .1, syLw*.5); syShape(length(u - vec2(0., .22)) - .3, b); syShape(length(u - vec2(0., .22)) - .21, SY_PAPER); syShape(syStar(u + vec2(0., .42), 4., .16, .05), c); syFill(length(m - vec2(.4, .5)) - .045, syInk); syEye = vec4(0., .22, .19, .11); break; }
+  case 73: {                                      // potion
+    float d = min(length(u + vec2(0., .28)) - .56, syBox(u - vec2(0., .42), vec2(.15, .3))); syFill(d, SY_PAPER); was = syCol; syFill(u.y + .2 + .06*sin(u.x*8.), a); syFill(min(length(u - vec2(-.2, -.42)) - .08, min(length(u - vec2(.24, -.36)) - .06, length(u - vec2(.12, -.62)) - .05)), SY_PAPER); syClip(was, d); syLine(d, syLw);
+    syShape(syBox(u - vec2(0., .82), vec2(.13, .1)) - .02, b); syShape(syBox(u - vec2(0., .64), vec2(.2, .03)) - .03, c); syShape(length(u + vec2(0., .32)) - .2, SY_PAPER);
+    syFill(min(length(u + vec2(0., .28)) - .115, syBox(u + vec2(0., .41), vec2(.05, .05))), syInk); syFill(length(m - vec2(.045, -.28)) - .03, SY_PAPER); break; }
+  case 74: {                                      // dagger
+    vec2 q = rot(.5)*u; float x = abs(q.x), d = max(max(x - .15, q.y - .3), dot(vec2(x, -q.y - .96), vec2(.94, .34)));
+    was = syCol; syFill(d, SY_PAPER); syFill(max(d, q.x), c); syCol = mix(was, syCol, syCov(d)); syLine(d, syLw); syShape(syBox(q - vec2(0., .6), vec2(.07, .24)) - .02, a); for(int i = 0; i < 3; i++) syFill(max(abs(q.y - .5 - .11*float(i) - .4*q.x) - syLw*.8, x - .08), syInk);
+    syShape(sySeg(vec2(x, q.y), vec2(0., .33), vec2(.36, .27 + .0*x)) - .075, b); syShape(length(q - vec2(0., .88)) - .11, b); break; }
+  case 75: {                                      // ouroboros: a snake that eats its tail
+    float t = mod(atan(u.x, u.y) - .35, TAU)/TAU, w = .05 + .1*smoothstep(0., .35, t), d = abs(r - .68) - w; syFill(d, a); was = syCol; float e = fract(t*18. + abs(r - .68)*2.); syFill(max(.22 - abs(e - .5) > 0. ? -1. : 1., d), b); syClip(was, d); syLine(d, syLw);
+    vec2 q = rot(-.12)*(u - vec2(.12, .7)); syShape(max(syOval(q, vec2(.28, .2)), -9.), a); syFill(length(q - vec2(.03, .07)) - .045, syInk); syFill(max(abs(q.y + .05 + .12*q.x) - syLw*.8, abs(q.x - .14) - .11), syInk);
+    syShape(syStar(u, 8., .36, .17), c); syEye = vec4(0., 0., .2, .12); break; }
+  case 76: {                                      // the philosopher's stone: circle, square, triangle, circle
+    syShape(r - .9, a); syFill(abs(r - .8) - syLw*.5, syInk); vec2 v = m - vec2(0., .74); float t = max(dot(v, vec2(.866, .5)), -u.y - .37); syShape(t, b);
+    syShape(syBox(u + vec2(0., .06), vec2(.3)), SY_PAPER); syShape(length(u + vec2(0., .06)) - .28, c); syEye = vec4(0., -.06, .22, .13); break; }
+  case 77: {                                      // eye of Horus
+    syFill(max(abs(length((u - vec2(0., -.28))*vec2(.8, 1.)) - .84) - .055, .38 - u.y), syInk); float d = sySeg(u, vec2(-.06, -.1), vec2(-.14, -.72)) - .06;
+    float t = clamp((u.x + .1)/.9, 0., 1.); d = min(d, max(abs(u.y + .12 + .6*t*t) - .05, max(-.1 - u.x, u.x - .72))*.75); d = min(d, max(abs(length(u - vec2(.72, -.46)) - .17) - .05, min(.72 - u.x, u.y + .46))); syShape(d, a);
+    syShape(sySeg(u, vec2(.5, .15), vec2(.92, .1)) - .05, a); syIris = c; syEye = vec4(-.08, .15, .74, .32); break; }
+  case 78: {                                      // bat
+    vec2 q = m; float top = .3 + .34*q.x - .5*q.x*q.x + .2*exp(-pow((q.x - .52)*7., 2.)), low = -.3 + .5*q.x*q.x*.6 + .2*abs(sin(q.x*PI/.32)); float d = max(max(u.y - top, low - u.y)*.7, q.x - .95); syShape(d, a);
+    was = syCol; syFill(min(sySeg(m, vec2(.52, .46), vec2(.32, -.28)), sySeg(m, vec2(.52, .46), vec2(.64, -.18))) - syLw*.7, syInk); syClip(was, d);
+    syShape(max(dot(m - vec2(.17, .68), vec2(.9, .43)), max(dot(m - vec2(.17, .68), vec2(-.85, .53)), .3 - u.y)), b); syShape(min(length(u - vec2(0., .3)) - .21, syOval(u + vec2(0., .14), vec2(.17, .38))), b);
+    syFill(length(m - vec2(.085, .32)) - .045, c); syFill(max(abs(m.x - .06) - .025 + .4*(.17 - u.y), abs(u.y - .15) - .05), SY_PAPER); break; }
+  default: {                                      // spider in a web
+    float t = mod(atan(u.y, u.x), TAU/8.) - TAU/16., l = r*cos(t)/cos(TAU/16.); syFill(max(min(abs(fract(l*3.6) - .5)/3.6, r*(TAU/16. - abs(t))) - syLw*.45, l - .97), mix(syInk, a, .25));
+    for(int i = 0; i < 4; i++){ float y = .2 - .17*float(i), z = i < 2 ? 1. : -1.; vec2 e = vec2(.4 + .06*float(i == 1 || i == 2 ? 1 : 0), y + .24*z), f = vec2(.66, y + (i == 0 ? .52 : i == 1 ? .06 : i == 2 ? -.12 : -.5)); syFill(min(sySeg(m, vec2(.1, y*.5 + .06), e), sySeg(m, e, f)) - syLw*1.7, syInk); }
+    syShape(syOval(u + vec2(0., .22), vec2(.3, .36)), b); syShape(length(u - vec2(0., .22)) - .19, a); syFill(length(m - vec2(.07, .27)) - .04, SY_PAPER);
+    syFill(max(m.x - .035 - .55*abs(u.y + .22), abs(u.y + .22) - .17), c); }
+  }
+}
 // lid: 1 open to 0 shut; look: where the iris sits, -1 to 1
 void syDraw(int k, vec2 u, vec3 a, vec3 b, vec3 c, float lid, vec2 look){
-  if(k < 24) syParts(k, u, a, b, c); else syMore(k, u, a, b, c);
+  if(k < 24) syParts(k, u, a, b, c); else if(k < 64) syMore(k, u, a, b, c); else syOccult(k, u, a, b, c);
   if(syEye.z <= 0.) return;
   vec2 q = u - syEye.xy; float A = syEye.z, B = syEye.w, d = syLens(q, A, max(B*lid, B*.06));
   syFill(d, SY_PAPER); vec4 was = syCol; vec2 o = q - look*vec2(.3*A, .15*B); float r = length(o);
