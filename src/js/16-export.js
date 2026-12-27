@@ -153,6 +153,7 @@ function openExport(){
   if(stageCapture!==null || stageReplay){ alertBox('Stop recording or replaying the Stage take before export.'); return; }
   if(stagePending>=0){ stagePending=-1; stageShow(); }
   if(overviewOn) setOverview(false);
+  perfStop();
   flushPendingSave();
   exportFocus = document.activeElement;
   resumeAfterExport = playing;

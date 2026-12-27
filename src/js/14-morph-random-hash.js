@@ -172,7 +172,7 @@ function expandLook(o){
   return sanitizeState(st);
 }
 function linkObject(){
-  if(!layered() && !LAYERS[0]?.camera && !LAYERS[0]?.formats && !LAYERS[0]?.repeater && !LAYERS[0]?.routes && !LAYERS[0]?.track && !LAYERS[0]?.label && !LAYERS[0]?.turn && !LAYERS[0]?.flipX && !LAYERS[0]?.flipY) return compactLook(S);
+  if(!layered() && !LAYERS[0]?.camera && !LAYERS[0]?.formats && !LAYERS[0]?.repeater && !LAYERS[0]?.routes && !LAYERS[0]?.perf && !LAYERS[0]?.track && !LAYERS[0]?.label && !LAYERS[0]?.turn && !LAYERS[0]?.flipX && !LAYERS[0]?.flipY) return compactLook(S);
   return {a: ACTIVE, L: LAYERS.map(l=>Object.assign(diffFields(layerProps(l), LAYER_DEFAULTS) || {}, {st: compactLook(l.st)}))};
 }
 const b64url = bytes => { let s = ''; for(const c of bytes) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -191,6 +191,7 @@ async function decodeHash(h){
   return JSON.parse(decodeURIComponent(escape(atob(h))));   // links from before short links
 }
 function saveHash(){
+  if(perfRun) return;   // a performance is being recorded: what it moves is put back (12e3-performance.js)
   let o = null; try{ o = linkObject(); }catch(e){}
   if(o){ const seq = ++hashSeq; encodeHash(o).then(h=>{ if(seq === hashSeq) try{ history.replaceState(null, '', '#' + h); }catch(e){} }); }
   if(SETTINGS.autoProject && !histRestoring) scheduleProject();

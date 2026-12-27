@@ -16,6 +16,7 @@ let keyLive = new Map();   // st → {push: [[assignment, amount]], hit}: what t
 const keyOf = st => recording ? null : keyLive.get(st);
 function liveParams(l, ph, now){
   let out = l.routes ? routedParams(l, ph, now) : null;
+  const own = perfParams(l, ph, id => out?.[id] ?? keyed(l.st, 'p')[id]); if(own) out = {...out, ...own};   // 12e3-performance.js
   for(const [m, v] of keyOf(l.st)?.push || []){
     const d = mouseParamDef(l.st.scene, m.id); if(!d) continue;
     const at = +(out?.[m.id] ?? keyed(l.st, 'p')[m.id]);
@@ -28,16 +29,13 @@ function keyPulsed(layer){
   const hit = layered() && keyOf(layer.st)?.hit; if(!hit) return layer;
   return isFx(layer.st.scene) ? {...layer, opacity: layer.opacity*(1 - hit)} : {...layer, scale: layer.scale*(1 + KEY_PULSE*hit)};
 }
-// a form by itself pulses through its own Zoom, so it is still drawn straight to the canvas
-function keyZoom(st){
-  const hit = !layered() && keyOf(st)?.hit; if(!hit) return null;
-  return {zoom: +keyed(st, 'g').zoom*(1 + KEY_PULSE*hit)};
-}
+// (a form by itself pulses through its own Zoom, so it is still drawn straight to the canvas: liveView, 12e3-performance.js)
 
 /* each frame (tick, 12-render.js) */
 function keyStep(now){
   const dt = Math.min(.25, Math.max(0, now - keyStepAt)/1000); keyStepAt = now;
   if(!keyPlayOn && !keyLive.size) return;
+  if(keyPlayOn && keySignature(LAYERS) !== keySig) keySync();   // a sequence or the timeline changed the layers without building the panel
   const live = new Map(), of = st => { if(!live.has(st)) live.set(st, {push: [], hit: 0}); return live.get(st); };
   KEY_PUSH.forEach(([up, down], i)=>{
     keyPush[i] = keyEase(keyPush[i], (keyHeld.has(up) ? 1 : 0) - (keyHeld.has(down) ? 1 : 0), dt, SETTINGS.keyRelease);
@@ -96,6 +94,7 @@ const keySetup = shuffle => autoRun(async ()=>{
   const pace = autoPacer(), use = await autoFront(pace), sets = [];
   for(const [n, l] of use.entries()) sets.push({layer: LAYERS.indexOf(l), bank: l.st.bank|0, scores: await autoScores(l, pace, f => autoSay(`Testing ${use.length > 1 ? `layer ${n + 1} of ${use.length}` : 'the sliders'}… ${Math.round(f*100)}%`))});
   const map = keyAssign(sets, shuffle ? Math.random : null);
+  await autoHold(); await pace();
   if(!map.length) return 'Nothing here has a slider to push. The bottom row still pulses the layers.';
   keyStore(map);
   return '';
