@@ -664,7 +664,7 @@ const CHECKS = {
         for(let i = 0; i < d.tracks.selectedTrack.frameCount; i++){ const {image} = await d.decode({frameIndex: i}); out.push(pixels(image, image.displayWidth, image.displayHeight)); image.close(); }
         d.close();
       } else {
-        // On GitHub's Macs, Safari's player gives up on a sound file about once in fifteen, at a different frame each time
+        // On GitHub's Macs, Safari's player gives up on a good file about once in 25 checks, at a different frame each time
         // ("Media failed to decode"), and then never answers a seek. So open the same file again; a broken one fails every time.
         for(let tries = 1; ; tries++) try{ return await readVideo(blob, fps, n); }catch(e){ if(tries === 4) throw e; again++; }
       }
