@@ -831,12 +831,12 @@ const MOTION_DEFS = {
     'Band shimmer | p.bandStep sin 1 .08',
   ],
   portal:[
-    'Breathe | p.archW sin 1 .03',
-    'Corridor pulse | p.depth sin 1 .03',
+    'Breathe | p.archW sin 1 .03; p.gateW sin 1 .04',
+    'Corridor pulse | p.depth sin 1 .03; p.light sin 2 .3',
     'Colour drift | p.offset ramp 1 1',
-    'Stair climb | p.stairTop sin 1 .1',
+    'Stair climb | p.stairTop sin 1 .1; p.gateH sin 1 .08',
     'Kick | m.zoom kick 4 .04',
-    'Horizon sway | p.vanish sin 1 .1',
+    'Horizon sway | p.vanish sin 1 .1; p.eyeLevel sin 1 .1',
   ],
   arcadeConsole:[
     'Orb pulse | p.orbSize sin 2 .03',

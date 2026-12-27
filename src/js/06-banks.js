@@ -806,6 +806,13 @@ const VARIANTS = {
     {n:'Gothic nave', p:{archShape:1, shapeK:.8, arches:8, depth:.86, vanish:.25, spring:.1, archW:.42, column:.7, capital:.8, shade:.7, stairs:8, stairTop:.8, panels:0, lineW:.004},
       pal:['#8d8a85','#2b2a29','#d8d3c8','#b5a37a','#5d5a55','#3a4a6b'], bg:'deep'},
     {n:'Open doorway', p:{arches:3, floor:0, breathe:.15}, bg:'clear'},
+    // corridors to travel down (view 1); lineW .006 reads at their scale
+    {n:'Amber cloister', p:{view:1, travel:6, inside:1, lineW:.006, ringStep:.3333, framePos:.3333, inlayPos:.5, inlay2Pos:.1667, lightPos:.5, light:.55, haze:.25}, pal:['#c2562e','#1d5c63','#f1e3c6','#e0a526','#7d2e1c','#24324a'], bg:'dusk'},
+    {n:'Night circus', p:{view:1, travel:8, mixed:1, walls:1, inside:2, bend:.5, lineW:.006, ringStep:.1667, framePos:0, inlayPos:.1667, inlay2Pos:.3333, lightPos:.5, light:.6, haze:.22}, pal:['#5b2a86','#ff2d95','#20e3b2','#ffd98a','#2f3bff','#0f1030'], bg:'dusk'},
+    {n:'Water gates', p:{view:1, travel:8, mixed:1, archShape:3, walls:2, ground:1, inside:1, bend:0, lineW:.005, ringStep:.1667, framePos:0, inlayPos:.1667, inlay2Pos:.5, lightPos:.5, light:.7, haze:.25, ink:.5}, pal:['#ffb3c9','#8fc9ff','#fff0a8','#ffffff','#c5a8ff','#9be8c0'], bg:'sky'},
+    {n:'Standing gates', p:{view:1, travel:6, standing:1, archShape:4, walls:3, ground:0, inside:1, bend:.7, stone:.12, lineW:.006, ringStep:.1667, framePos:0, inlayPos:.1667, inlay2Pos:.5, lightPos:.3333, light:.6, haze:.25}, pal:['#ff5a36','#2a2f7a','#ffd166','#fbeedb','#1b8a8f','#ff9fb2'], bg:'sky'},
+    {n:'Moon tunnel', p:{view:1, travel:8, archShape:3, walls:3, ground:2, inside:2, bend:.35, bends:2, stone:.22, gateW:.7, lineW:.004, ringStep:.125, framePos:0, inlayPos:.125, inlay2Pos:.625, lightPos:.375, light:1, haze:.45}, pal:['#12183a','#243b7a','#3f6fb5','#bfe6ff','#1a1f4d','#345a9a','#6a4fb3','#0c1030'], bg:'deep'},
+    {n:'Neon keyholes', p:{view:1, travel:8, archShape:6, walls:1, ground:1, inside:0, bend:.3, stone:.1, lineTint:1, linePos:.25, lineW:.009, ringStep:0, framePos:0, inlayPos:0, inlay2Pos:.5, lightPos:.75, light:.5, haze:.15}, pal:['#0a0a18','#20e3b2','#1c1240','#ff2d95'], bg:'black'},
   ],
   arcadeConsole:[
     {n:'Health and mana', p:{well:0, meters:2, segments:0, meterH:.05, meterVar:.8, twist:3, arms:2}, pal:['#d61f2c','#2456e8','#2bd96b','#f2c14e','#c9a14a','#120d14']},

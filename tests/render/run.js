@@ -907,6 +907,27 @@ const CHECKS = {
     }
     return {fail, shot: RT.shot()};
   },
+  // Portal's corridor: nothing jumps as a gate goes by or the loop closes, a clear ground shows at the far end, every doorway differs
+  async corridor(name){
+    const fail = []; let note = ''; RT.vis('portal', BANKS.portal.findIndex(b => b.name === 'Night circus')); RT.size(160, 1); await RT.compile(['portal']);
+    if(name === 'loops') for(const set of [{travel: 8}, {travel: -5}, {travel: 3, standing: 1, bend: .8}, {travel: 6, thick: .9, ground: 1}]){
+      Object.assign(S.p, {standing: 0, ground: 0, thick: .35, bend: .4}, set);
+      const e = 1/2400, f = [-2, -1, 0, 1].map(k => RT.frame(k*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])), far = RT.diff(f[2], RT.frame(.5/Math.abs(set.travel)));
+      note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
+      if(s[1] > Math.max(s[0], s[2])*1.6 + .35) fail.push(`${JSON.stringify(set)}: ${s[1].toFixed(2)} as a gate goes by, ${s[0].toFixed(2)} before it`);
+      if(far < 5) fail.push(`${JSON.stringify(set)}: half a gate on, the picture hardly changes`);
+    } else if(name === 'clear') for(const inside of [0, 1, 2]){
+      Object.assign(S.p, {inside, bend: 0, mixed: 0, archShape: 0}); S.bg.mode = 2;
+      const one = RT.frame(.3); let two; singlePassCache.portal = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.portal; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`far end ${inside}: one pass and two differ by ${d.toFixed(2)}`);
+      if(!inside && !one.some((v, i) => i % 4 === 3 && v < 60)) fail.push('nothing is see-through');
+    } else for(const view of [0, 1]){
+      Object.assign(S.p, {view, mixed: 0, bend: 0}); const f = [];
+      for(let k = 0; k < 8; k++){ S.p.archShape = k; f.push(RT.frame(.05)); }
+      for(let a = 0; a < 8; a++) for(let b = a + 1; b < 8; b++) if(RT.diff(f[a], f[b]) < .5) fail.push(`view ${view}: doorways ${a} and ${b} look the same`);
+    }
+    return {fail, note, shot: RT.shot()};
+  },
   // open a scene the moment the page has loaded, with the app's own frame loop running
   async firstLoad(name){
     RT.scene(name);
@@ -1006,6 +1027,7 @@ async function plan(page){
   add('fold', ['0 inside out', '1 petals', '2 spiral', '3 disc', '4 ball', '5 arches']);
   add('truchet', ['edges', 'loops', 'clear']);
   add('symbols', ['draws', 'loops', 'clear']);
+  add('corridor', ['loops', 'clear', 'doorways']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
   add('detailBuffers', ['layers']);

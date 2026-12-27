@@ -4269,13 +4269,15 @@ section('portal');
     if (Math.abs(d) > 1e-3 && (d < 0) !== inside) pOK = false; }
   ok(pOK, 'corner panels are rectangles with a three-step notch cut from their inner corner');
   // presets
-  ok(R.BANKS.portal.length === 6 && R.MOTION_DEFS.portal.length === 6, 'six presets and six motion sets');
+  ok(R.BANKS.portal.length === 12 && R.MOTION_DEFS.portal.length === 6, 'twelve presets and six motion sets');
   const BK = R.BANKS.portal;
   ok([0, 1, 2].every(v => BK.some(p => p.p.archShape === v)), 'presets show round, pointed and horseshoe arches');
   ok(BK.some(p => p.bg.mode === 2 && p.p.floor === 0) && BK.some(p => p.p.floor === 1) && BK.some(p => p.p.shade < 0) && BK.some(p => p.p.echo > 0) && BK.some(p => p.p.lineTint > .5), 'presets show an open doorway on a clear ground, a checker corridor, haze, echo lines and neon outlines');
   // flat colours: with six stops, each part's palette position sits exactly on a stop (between stops the colour is a blend)
   const posKeys = ['framePos', 'inlayPos', 'inlay2Pos', 'panelPos', 'columnPos', 'stairPos', 'linePos'];
-  ok(BK.every(p => p.pal.stops.length === 6 && posKeys.every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every preset\'s part colours sit on palette stops, so each part is one flat colour');
+  ok(BK.slice(0, 6).every(p => p.pal.stops.length === 6 && posKeys.every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every preset\'s part colours sit on palette stops, so each part is one flat colour');
+  const onStop = (v, n) => Math.abs(v * n - Math.round(v * n)) < .003;
+  ok(BK.slice(6).every(p => ['framePos', 'inlayPos', 'inlay2Pos', 'lightPos', 'ringStep'].every(k => onStop(p.p[k], p.pal.stops.length))), 'so do the corridors\', and each gate steps on by whole stops');
 }
 
 section('lines room');
@@ -4373,6 +4375,28 @@ section('arcade console');
   ok(BK.some(p => p.bg.mode === 2 && p.p.place === 0 && p.p.panel > .5), 'a clear-backed console along the bottom, for stacking under a scene');
   const posKeys = ['orbPos', 'framePos', 'meterPos', 'gridPos', 'panelPos'], steps = ['sideStep', 'orbStep', 'rowStep'];
   ok(BK.every(p => p.pal.stops.length === 6 && [...posKeys, ...steps].every(k => Math.abs(p.p[k] * 6 - Math.round(p.p[k] * 6)) < .003)), 'every part\'s colour, and every colour step, lands on a palette stop');
+}
+
+section('portal corridor');
+{
+  const sc = R.SCENES.portal, g = sc.glsl, B = R.BANKS.portal, ids = sc.params.map(d => d[0]), def = id => sc.params.find(d => d[0] === id)[5];
+  // old looks have no view and nothing at the far end, so they stay the gate they were
+  ok(def('view') === 0 && def('inside') === 0 && B.slice(0, 6).every(p => !p.p.view && !p.p.inside), 'a saved look without a view stays today\'s gate, with an empty doorway');
+  ok(['Red temple', 'Pastel cloister', 'Neon gate', 'Horseshoe court', 'Gothic nave', 'Open doorway'].every((n, i) => B[i].name === n) && B.slice(6).length === 6 && B.slice(6).every(p => p.p.view === 1), 'the first six presets keep their places; six corridors follow');
+  ok(new Set(B.slice(6).map(p => p.p.walls | 0)).size >= 3 && new Set(B.slice(6).map(p => p.p.ground | 0)).size === 3 && B.some(p => p.p.standing) && B.some(p => p.p.mixed), 'the corridors show most walls, every ground, standing gates and mixed doorways');
+  // the controls for the view in use
+  const gate = sc.hides({view: 0, inside: 0}), cor = sc.hides({view: 1, inside: 1});
+  ok([...gate, ...cor].every(id => ids.includes(id)) && ids.every(id => !gate.includes(id) || !cor.includes(id)), 'only real controls are hidden, and each shows in one view or both');
+  ok(!gate.includes('view') && !cor.includes('view') && gate.includes('travel') && cor.includes('stairs') && !gate.includes('archShape') && !cor.includes('archShape'), 'both views share the doorway; travel is the corridor\'s and stairs are the gate\'s');
+  ok(gate.includes('lightPos') && !sc.hides({view: 0, inside: 1}).includes('lightPos'), 'the gate offers a light colour once something shines in it');
+  // travel is whole gates a loop, and what differs from gate to gate repeats after that many
+  ok(/float tr = uPhase\*floor\(u_travel \+ \.5\)/.test(g) && /float n = mod\(first \+ j \+ 1\., K\)/.test(g), 'gates are numbered by where they stand, modulo the gates passed in a loop');
+  const world = (ph, travel) => { const at = ph * travel, first = Math.floor(at), fr = at - first, K = Math.max(Math.abs(travel), 1); return Array.from({length: 9}, (_, i) => { const j = i - 1; return [((first + j + 1) % K + K) % K, j + 1 - fr]; }); };
+  ok([1, 3, 8, -5].every(t => { const a = world(0, t), b = world(1, t); return a.every((v, i) => v[0] === b[i][0] && Math.abs(v[1] - b[i][1]) < 1e-9); }), 'at the end of a loop every gate is where, and what, it was at the start, travelling either way');
+  // the bend is where we stand at depth 0, and repeats with the loop
+  const bend = (z, at, travel, bends) => { const k = 2 * Math.PI * bends / Math.max(Math.abs(travel), 1), a = k * at; return Math.sin(a + k * z) - Math.sin(a) - .6 * k * z * Math.cos(a); };
+  ok(Math.abs(bend(0, 3.3, 8, 2)) < 1e-12 && Math.abs(bend(4, 0, 8, 2) - bend(4, 8, 8, 2)) < 1e-9 && /sin\(a \+ k\*z\) - sin\(a\) - \.6\*k\*z\*cos\(a\)/.test(g), 'the corridor starts under our feet and bends a whole number of times a loop');
+  ok(/if\(j >= NG \|\| ptRem < \.004\) break;/.test(g), 'a pixel stops at the first solid thing it meets');
 }
 
 section('arcade portal');
