@@ -323,6 +323,14 @@
   .tlPickNote{margin:6px 0 0;color:var(--muted);font-size:11px}
   .tlPick select{width:100%}
   .keyRows .focus{outline:1px solid #d4dcff;border-radius:4px}
+  #tlDock.music{height:246px}
+  .tlGut #tlMusicB{width:100%;padding:2px 4px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tlMusic{height:34px;border-bottom:1px solid #1d2026;box-sizing:border-box;position:relative}
+  .tlMusic span{position:sticky;left:10px;color:var(--muted);font-size:11px;line-height:33px}
+  .tlWave{position:absolute;top:20px;pointer-events:none}
+  .tlPick .btns{margin:0 0 6px}
+  .tlPick .muRow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px;color:var(--muted)}
+  .tlPick .muRow :is(input,select){width:96px}
   .tlH{position:absolute;top:0;bottom:0;width:7px;z-index:2;cursor:ew-resize}
   .tlH.l{left:0}.tlH.r{right:0}
   .tlH:hover,.tlBlk.sel .tlH{background:rgba(212,220,255,.28)}

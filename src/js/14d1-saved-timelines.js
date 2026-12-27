@@ -7,7 +7,7 @@
    so a morph becomes a crossfade.
    ========================================================================== */
 const TL_LIB_KEY = 'gradientForms.savedTimelines.v1', TL_LIB_MAX = 40;
-let TL_LIB = [];   // [{name, saved: ISO time, clips, lanes, in, out}]; the clips carry no stills, to save space
+let TL_LIB = [];   // [{name, saved: ISO time, clips, lanes, in, out, music}]; the clips carry no stills, to save space
 const tlName = n => typeof n === 'string' ? n.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
 
 // sequence steps as clips on the base lane from `at` seconds on; left: how many steps didn't fit
@@ -28,12 +28,12 @@ function stepsToClips(steps, at = 0, room = TL_MAX){
 const tlNote = (n, what) => n ? ` ${n} ${what}${n === 1 ? '' : 's'} did not fit (${TL_MAX} clips and one hour at most).` : '';
 
 /* the list */
-const tlBare = o => ({clips: clone(o.clips).map(c => Object.assign(c, {still: ''})), lanes: o.lanes.slice(), in: o.in ?? null, out: o.out ?? null});
+const tlBare = o => ({clips: clone(o.clips).map(c => Object.assign(c, {still: ''})), lanes: o.lanes.slice(), in: o.in ?? null, out: o.out ?? null, music: cleanMusic(o.music)});
 const tlSame = (a, b) => JSON.stringify(tlBare(a)) === JSON.stringify(tlBare(b));
 function sanitizeSavedTl(o){
   if(!o || typeof o !== 'object') return null;
   const name = tlName(o.name), clips = sanitizeClips(o.clips);
-  return name && clips.length ? {name, saved: typeof o.saved === 'string' ? o.saved.slice(0, 40) : '', ...tlBare({clips, lanes: sanitizeLanes(o.lanes, 2), ...cleanMarks(o)})} : null;
+  return name && clips.length ? {name, saved: typeof o.saved === 'string' ? o.saved.slice(0, 40) : '', ...tlBare({clips, lanes: sanitizeLanes(o.lanes, 2), ...cleanMarks(o), music: o.music})} : null;
 }
 // a saved sequence ({name, saved, steps}) as a saved timeline
 function seqToTl(o){
@@ -59,8 +59,8 @@ function tlLibSave(name){
 // put a timeline in place of the one open (null: an empty one)
 function tlReplace(e){
   tlStop(); tlSel = null; tlLane = null; tlHead = 0;
-  const t = e ? tlBare(e) : {clips: [], lanes: sanitizeLanes(null), in: null, out: null};
-  TL = {v: 2, name: e ? e.name : '', ...t};
+  const t = e ? tlBare(e) : {clips: [], lanes: sanitizeLanes(null), in: null, out: null, music: cleanMusic()};
+  TL = {v: 2, name: e ? e.name : '', ...t}; musicMatch();
   tlRender();
   return saveTl();
 }

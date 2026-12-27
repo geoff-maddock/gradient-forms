@@ -28,10 +28,10 @@ function fnSource(name) {
   return '';
 }
 const morphKind = fnSource('morphKind');
-// parts of the page script that several sections run: looks (14b), the timeline's data (14d) and saved timelines (14d1)
+// parts of the page script that several sections run: looks (14b), the timeline's data and music (14d, 14c3) and saved timelines (14d1)
 const between = (a, b) => { const i = script.indexOf(a); return script.slice(i, script.indexOf(b, i)); };
 const looksCode = between('const LOOP_DEF', '/* ====');
-const tlCode = between('const TL_KEY', '/* the docked editor'), tlSavedCode = between('const TL_LIB_KEY', "/* Saved, in the timeline's header */");
+const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >= TEMPO_MIN && b <= TEMPO_MAX;` + between('const MUSIC_RATE', '/* the picture of it: one canvas') + between('const TL_KEY', '/* the docked editor'), tlSavedCode = between('const TL_LIB_KEY', "/* Saved, in the timeline's header */");
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
@@ -853,7 +853,7 @@ section('saved timelines, and sequences from before');
       function tlRender(){} function tlOpen(){} function tlPlayhead(){} function requestDraw(){} function refreshKeys(){} function stageOnLoop(){}
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
       looksCode + between('const STAGE_KEY', '// the picture on screen now') + tlCode + tlSavedCode +
-      `;globalThis.Q = {LOOP_DEF, fmtDur, canMorph, stepLoopSec, sanitizeStep, sanitizeSteps, stepsToClips, seqToTl, tlName, tlUnsaved, tlLibSave, saveTlLib, tlLibFind, tlReplace, tlLibMerge, seqImport, seqMove, tlAppend, stageToTl, clipsToSlots, tlLaneAt, timelinePlan, tlSeek, tlStop, tlZones, SETTINGS, STAGE,
+      `;globalThis.Q = {LOOP_DEF, fmtDur, canMorph, stepLoopSec, sanitizeStep, sanitizeSteps, stepsToClips, seqToTl, tlName, tlUnsaved, tlLibSave, saveTlLib, cleanMusic, AUDIO, tlLibFind, tlReplace, tlLibMerge, seqImport, seqMove, tlAppend, stageToTl, clipsToSlots, tlLaneAt, timelinePlan, tlSeek, tlStop, tlZones, SETTINGS, STAGE,
         TL_LIB_MAX, get TL(){ return TL; }, get TL_LIB(){ return TL_LIB; }, get xfade(){ return xfade; }, get S(){ return S; }, get tlPlay(){ return tlPlay; }, layersFromLook, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }};`, c);
     return c.Q;
   };
@@ -892,8 +892,14 @@ section('saved timelines, and sequences from before');
   ok(Q.TL.clips[0].still && !Q.TL_LIB[0].clips[0].still, 'saved copies leave the little pictures out');
   Q.TL.clips[0].end = 6; ok(Q.TL_LIB[0].clips[0].end === 8 && Q.tlUnsaved(), 'the saved copy is separate');
   ok(Q.tlLibSave('OPENING SET') === 'saved' && Q.TL_LIB.length === 1 && Q.TL_LIB[0].clips[0].end === 6, 'saving under the same name (any case) updates it');
+  Q.TL.music = Q.cleanMusic({name: 'song.mp3', bpm: 124, first: .5, at: 2}); ok(Q.tlUnsaved() && Q.tlLibSave('OPENING SET') === 'saved' && !Q.tlUnsaved(), 'its music is saved with it');
   Q.tlReplace(null); ok(!Q.TL.clips.length && Q.TL.name === '', 'New empties the timeline');
+  ok(!Q.TL.music.name && !Q.TL.music.bpm, 'New has no music');
   Q.tlReplace(Q.TL_LIB[0]); ok(Q.TL.clips.length === 2 && Q.TL.name === 'OPENING SET' && Q.TL.clips !== Q.TL_LIB[0].clips, 'Open puts a copy in its place');
+  ok(Q.TL.music.bpm === 124 && Q.TL.music.at === 2 && Q.TL.music !== Q.TL_LIB[0].music, 'with its music');
+  Q.AUDIO.file = {name: 'song.mp3'}; Q.tlReplace(Q.TL_LIB[0]); ok(Q.AUDIO.file && Q.TL.music.bpm === 124, 'the loaded track stays when it is the one');
+  Q.tlReplace(null); ok(Q.TL.music.name === 'song.mp3', 'an empty timeline takes on the loaded track');
+  Q.AUDIO.file = {name: 'other.mp3'}; Q.tlReplace(Q.TL_LIB[0]); ok(!Q.AUDIO.file && Q.TL.music.name === 'song.mp3', 'another track is let go');
   Q.saveTlLib(); { const R2 = mk(store); ok(R2.TL_LIB.length === 1 && !R2.tlUnsaved() && R2.TL.name === 'OPENING SET', 'the list and the open name come back after a reload'); }
   // sequence files
   const file = {app: 'gradient-forms', kind: 'sequence', v: 1, name: 'Show', steps};
@@ -6829,8 +6835,8 @@ section('timeline');
       const realSetLayers = setLayers; setLayers = function(list, a){ globalThis.histSeen = histRestoring; return realSetLayers(list, a); };
       const mixHex = (a, b, k)=>{ const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x.map((v,i)=>v + (y[i]-v)*k)); };\n` +
       looksCode +
-      script.slice(script.indexOf('const TL_KEY'), script.indexOf('/* the docked editor')) +
-      `;globalThis.G = {timelinePlan, timelinePart, tlRange, tlMark, cleanMarks, cleanKeys, clipKeys, keyInfo, keyTracks, animateClip, keyed, keyedLayer, keyName, layersFromLook, TL, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
+      tlCode +
+      `;globalThis.G = {AUDIO, cleanMusic, tlMusic, musicSteps, findTempo, musicKnown, musicBeats, musicSnaps, timelinePlan, timelinePart, tlRange, tlMark, cleanMarks, cleanKeys, clipKeys, keyInfo, keyTracks, animateClip, keyed, keyedLayer, keyName, layersFromLook, TL, SETTINGS, sanitizeClip, sanitizeClips, tlAdd, tlMove, tlTrim, sanitizeLanes, tlSetLane, tlOver, tlDel, tlSplit, tlDup, tlSnap, tlTargets, tlLoopMarks, tlLaneFree, tlLength, tlMeet, tlAt, tlZones, tlLaneAt: typeof tlLaneAt === "function" ? tlLaneAt : () => ({}), TL_LANE_DEFAULT: typeof TL_LANE_DEFAULT === "undefined" ? undefined : TL_LANE_DEFAULT, clipPhase, tlStart, tlStop, tlTick, tlStatus, tlShow, tlSeek, tlEdited, tlEditClip, lookOfNow, stepLoopSec, stateFromEntry, motionFromSet, newLayer, BOTTOM, BANKS, TL_MAX, TL_MIN, TL_LONGEST, TL_TRACKS,
         set(st){ S = st; LAYERS = [newLayer(st, BOTTOM)]; ACTIVE = 0; }, setLayers2(a, b){ LAYERS = [newLayer(a, BOTTOM), newLayer(b, BOTTOM)]; ACTIVE = 1; S = LAYERS[1].st; },
         get S(){ return S; }, get LAYERS(){ return LAYERS; }, get loops(){ return loops; }, get xfade(){ return xfade; }, get phase(){ return phase; }, get playing(){ return playing; }, set playing(v){ playing = v; }, get tlPlay(){ return tlPlay; }, get blank(){ return TL_BLANK; }, get over(){ return TL_OVER; }, get fade(){ return typeof TL_FADE === 'undefined' ? undefined : TL_FADE; }, tlFade: (...a) => typeof tlFade === 'function' ? tlFade(...a) : NaN,
         get head(){ return tlHead; }, set head(v){ tlHead = v; }, get sel(){ return tlSel; }, get lane(){ return typeof tlLane === 'undefined' ? undefined : tlLane; }, tlZoneAt: (...a) => typeof tlZoneAt === 'function' ? tlZoneAt(...a) : undefined, tlAddVis: (...a) => typeof tlAddVis === 'function' ? tlAddVis(...a) : null, tlFocusLane: (...a) => typeof tlFocusLane === 'function' ? tlFocusLane(...a) : false, set hist(v){ histRestoring = v; }};`, c);
@@ -6893,6 +6899,45 @@ section('timeline');
     }
     ok(t.cleanKeys([{key:'unknown',v:1,t:0},{key:'scale',v:NaN,t:0}]).length===0,'discard invalid keys');
   }
+  // music: the tempo found in a track, the beats on the timeline, and keeping step with the file
+  {
+    const f = mkTl({}), t = f.G, rate = 8000;
+    const track = (bpm, first, secs, off = 0) => {   // a kick on each beat, a softer click between them, and noise
+      const x = new Float32Array(secs*rate); let r = 1; const noise = () => (r = r*16807 % 2147483647)/2147483647 - .5;
+      for(let i = 0; i < x.length; i++) x[i] = .02*noise();
+      const put = (at, len, fn) => { for(let i = 0, j = Math.round(at*rate); i < len*rate && j + i < x.length; i++) x[j + i] += fn(i/rate); };
+      for(let k = 0, at = first; at < secs; at = first + ++k*60/bpm){ put(at, .15, s => .8*Math.sin(2*Math.PI*60*s)*Math.exp(-s*20)); put(at + 30/bpm, .04, s => .3*noise()*Math.exp(-s*60)); }
+      return [x];
+    };
+    for(const [bpm, first, secs] of [[128, .5, 90], [174, 1.23, 60], [92.5, .31, 60], [120.37, 2, 240], [70, .1, 45]]){   // a slow track with clicks between its beats may count double
+      const got = t.findTempo(t.musicSteps(track(bpm, first, secs), rate).rise);
+      ok(got && (Math.abs(got.bpm - bpm) < .06 || bpm === 70 && got.bpm === 140) && Math.abs(got.first - first) < .02, `finds ${bpm} BPM from ${first} s (${JSON.stringify(got)})`);
+    }
+    { let r = 7; const x = Float32Array.from({length: 40*rate}, () => (r = r*16807 % 2147483647)/2147483647 - .5), hum = Float32Array.from({length: 40*rate}, (_, i) => .5*Math.sin(i/20));
+      ok(t.findTempo(t.musicSteps([x], rate).rise) === null && t.findTempo(t.musicSteps([hum], rate).rise) === null && t.findTempo(new Float32Array(4000)) === null, 'and finds none in noise, a hum or silence'); }
+    ok(t.musicSteps([new Float32Array(8000).fill(.5), new Float32Array(8000).fill(-.7)], rate).peaks.every(p => near(p, Math.fround(.7))), 'the waveform shows the louder channel');
+    const same = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-6), at = l => l.map(b => b.t);
+    Object.assign(t.tlMusic(), {bpm: 120, first: .25, at: 0});
+    ok(same(at(t.musicBeats(0, 2.3)), [.25, .75, 1.25, 1.75, 2.25]) && t.musicBeats(0, 2.3).map(b => +b.bar).join('') === '10001', 'beats and bars from beat one');
+    t.tlMusic().at = 1; ok(same(at(t.musicBeats(0, 1.3)), [.25, .75, 1.25]) && t.musicBeats(0, 1.3).map(b => +b.bar).join('') === '001', 'a track that starts later in the file keeps its bars');
+    t.AUDIO.file = {name: 'a.mp3'}; t.musicKnown.set(t.AUDIO.file, {seconds: 3.1});
+    ok(same(at(t.musicBeats(1.5, 3)), [1.75, 2.35, 2.85]) && t.musicBeats(1.5, 3)[1].bar, 'where the file repeats, the beats start again');
+    t.tlMusic().once = true; ok(same(at(t.musicBeats(1.5, 3)), [1.75, 2.25, 2.75]), 'and go on when it does not');
+    ok(t.musicBeats(0, 1e9).length <= 5000 && t.musicBeats(0, 10, true).every(b => b.bar), 'the list stays short, and can hold bars only');
+    t.SETTINGS.tlZoom = 16; ok(same(t.musicSnaps([4.3], .3), [4.25]) === false && t.musicSnaps([4.3], .3).every(s => near((s + 1 - .25) % 2, 0)), 'zoomed out, only bars catch a clip');
+    const bad = t.cleanMusic({name: 5, bpm: 1e9, first: -3, at: 'x', once: 1}); ok(bad.name === '' && bad.bpm === 300 && bad.first === 0 && bad.at === 0 && bad.once === true && t.cleanMusic({bpm: 3}).bpm === 0 && t.cleanMusic(null).bpm === 0, 'music settings from a file are made safe');
+    // the player: takes over on play, follows seeks, is held on pause and given back on stop
+    const el = {duration: 100, paused: false, currentTime: 40, readyState: 4, play(){ this.paused = false; return Promise.resolve(); }, pause(){ this.paused = true; }};
+    Object.assign(t.AUDIO, {kind: 'file', el, file: null}); Object.assign(t.tlMusic(), {at: 2, once: false});
+    t.set(st('flower', 0, 4)); Object.assign(t.tlAdd(), {start: 0, end: 8}); t.head = 1; t.tlStart();
+    ok(el.paused, 'the timeline takes the player over'); t.tlTick(.02); ok(!el.paused && near(el.currentTime, 3), 'and starts it at the playhead, from where the track begins');
+    const h0 = t.head; el.currentTime = h0 + 2 + .1; t.tlTick(.02); ok(t.head > h0 + .02 && t.head < h0 + .1, 'a picture that is late speeds up');
+    el.currentTime = t.head + 2 + 1; t.tlTick(.1); ok(near(t.head + 2, el.currentTime), 'and jumps after a long wait');
+    t.tlSeek(5); ok(near(el.currentTime, 7), 'moving the playhead moves the track'); el.currentTime = 10.05; t.tlTick(.1); ok(t.head < .5 && near(el.currentTime, t.head + 2), 'at the end of the timeline both start again');
+    t.tlStop(); ok(!el.paused, 'Stop leaves the track playing as it was before'); el.pause(); t.tlStart(); t.tlTick(.02); t.tlStop(); ok(el.paused, 'or silent as it was');
+    Object.assign(t.tlMusic(), {once: true, at: 98}); t.head = 3; t.tlStart(); t.tlTick(.02); ok(el.paused, 'silence after the track has ended');
+  }
+
   // a stage slot waiting for the next loop hears of it from the timeline too
   {
     const t=mkTl({}).G;
@@ -7253,7 +7298,7 @@ section('timeline');
       const help = hs >= 0 && he > hs ? vm.runInNewContext(script.slice(hs, he) + ';TL_HELP', {}) : [];
       const md = fs.existsSync(path.join(__dirname, '..', 'docs', 'timeline.md')) ? fs.readFileSync(path.join(__dirname, '..', 'docs', 'timeline.md'), 'utf8') : '';
       const heads = help.map(h => h[0]);
-      ok(heads.length === 11 && heads.every(h => md.includes('\n## ' + h + '\n')) && (md.match(/\n## /g) || []).length === 11, `the in-app timeline help and docs/timeline.md have the same eleven sections (${heads.join(' | ')})`);
+      ok(heads.length === 12 && heads.every(h => md.includes('\n## ' + h + '\n')) && (md.match(/\n## /g) || []).length === 12, `the in-app timeline help and docs/timeline.md have the same twelve sections (${heads.join(' | ')})`);
       ok(help.every(h => typeof h[1] === 'string' && h[1].length > 80) && /Lanes stack like layers/.test(heads[0]) && /Working in a lane/.test(heads[1]), 'each section says something, starting with how lanes stack');
       ok(/<button id="tlHelpB"[^>]*aria-label="How the timeline works"[^>]*>\?<\/button>/.test(r) && /q\('#tlHelpB'\)\.onclick = \(\)=>tlHelp\(true\);/.test(r), 'the timeline has a ? button that opens its help');
       ok(/github\.com\/geoff-maddock\/gradient-forms\/blob\/main\/docs\/timeline\.md/.test(fnSource('tlHelp')) && /showModal\(\)/.test(fnSource('tlHelp')), 'the help opens as a dialog and links to the same page in the repo');
@@ -7282,7 +7327,7 @@ section('timeline');
   ok(/const track = TL_TRACKS - 1 - k;/.test(rd) && /const tr = TL_TRACKS - 1 - k; return `<div class="\$\{tr === tlLane \? 'cur' : ''\}"><button class="tlLaneB"/.test(rd), 'the top lane is drawn at the top');
   ok(/tlMove\(c, s, o\.track - Math\.round\(\(ev\.clientY - y0\)\/TL_LANE_H\)\)/.test(pd) && /tlTrim\(c, 'l'/.test(pd) && /tlTrim\(c, 'r', snap \? tlSnap\(t, tg\.concat\(tlLoopMarks\(c,/.test(pd), 'dragging moves a clip in time and between lanes, and its ends trim it (the end snapping to loop ends too)');
   ok(/const dt = \(ev\.clientX - x0\)\/pps, snap = SETTINGS\.tlSnap && !ev\.altKey/.test(pd) && /if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\);/.test(pd), 'snapping can be turned off or skipped with Alt; a drag saves when it ends');
-  ok(/if\(!blk\)\{\s*tlSeek\(tAt\(e\)\);\s*cv\.onpointermove = ev=>tlSeek\(tAt\(ev\)\);/.test(pd), 'clicking or dragging on the ruler or an empty lane moves the playhead');
+  ok(/if\(!blk\)\{\s*const at = [^\n]*\s*tlSeek\(at\(e\)\);\s*cv\.onpointermove = ev=>tlSeek\(at\(ev\)\);/.test(pd), 'clicking or dragging on the ruler or an empty lane moves the playhead');
   ok(/if\(!v\)\{ tlStop\(\); tlLane = null; \}/.test(fnSource('tlOpen')), 'closing the timeline stops it, putting back your look, and leaves the lane');
   ok(/if\(moved\)\{ saveTl\(\); if\(tlPlay\) tlShow\(tlHead\); tlRender\(\); \}\s*else if\(mode\[0\] === 'f'\) tlRender\(\);\s*else tlEditClip\(c\);/.test(pd) && !/tlLastDown|dblclick/.test(pd), 'clicking a clip (without dragging it) loads it to tweak; a drag doesn\'t');
   ok(/\(e\.key === 'Delete' \|\| e\.key === 'Backspace'\) && tlSel && !e\.target\.matches\('input, select'\)/.test(script), 'Delete removes the selected clip (not while typing)');

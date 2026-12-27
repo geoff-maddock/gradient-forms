@@ -454,7 +454,8 @@ window.addEventListener('drop', e=>{
   e.preventDefault();
   if(/\.json$/i.test(f.name) || f.type === 'application/json') openLibraryFile(f);
   else if(/^image\//.test(f.type)) useImageFile(f);   // a picture for the image cut-out, or a logo for the text visualizers
-  else showLibraryMsg(`"${f.name}" is not a .json or image file.`);
+  else if(/^audio\//.test(f.type) && !tlDock.hidden) musicLoad(f);
+  else showLibraryMsg(`"${f.name}" is not a .json or image file.${/^audio\//.test(f.type) ? ' Open the timeline to drop a track on it.' : ''}`);
 });
 function openLibraryText(text){
   let o; try{ o = JSON.parse(text); }catch(e){ return 'That file is not valid JSON.'; }

@@ -14,9 +14,10 @@ function parseClock(text){
 }
 const clockText = s => `${Math.floor(s/60)}:${(Math.floor(s % 60*100)/100).toFixed(2).padStart(5, '0')}`;
 // always decoded at 48 kHz, which every codec here takes, so an export is the same on any sound card
-async function decodeAudioFile(file){
+// unless a lower rate will do: the timeline's waveform needs less, and long tracks take a lot of memory
+async function decodeAudioFile(file, rate = SOUND_RATE){
   const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  try{ return await new Ctx(1, 1, SOUND_RATE).decodeAudioData(await file.arrayBuffer()); }
+  try{ return await new Ctx(1, 1, rate).decodeAudioData(await file.arrayBuffer()); }
   catch(e){ throw new Error('the audio file could not be read. Load it again, or turn off its options.'); }
 }
 
@@ -171,6 +172,12 @@ async function openSound(plan, fmt, lib){
   return soundEncoder(found, (from, n) => soundSamples(s, from + early, n), total);
 }
 
+// where the file starts and what happens at its end: the timeline keeps its own, shown in its music row
+const soundFrom = timeline => timeline ? {at: tlMusic().at, once: tlMusic().once} : {at: EXP.audioAt || 0, once: !!EXP.audioOnce};
+function setSoundFrom(o){
+  if(!EXP.timeline){ if('at' in o) EXP.audioAt = o.at; if('once' in o) EXP.audioOnce = o.once; return; }
+  Object.assign(tlMusic(), o); saveTl(); tlRender();
+}
 /* the export dialog's rows for the audio file */
 function soundRows(plan){
   if(!AUDIO.file) return '';
@@ -179,8 +186,8 @@ function soundRows(plan){
   const sound = video && found !== null;
   return `<label class="chkLine"><input type="checkbox" id="bake" ${EXP.bake?'checked':''}> Bake file motion (levels, beat hits and Spectrum)</label>
     ${sound ? `<label class="chkLine"><input type="checkbox" id="eSound" ${EXP.sound?'checked':''}> Include sound</label>` : ''}
-    ${EXP.bake || (sound && EXP.sound) ? `<div class="erow"><label for="eAt">Start at</label><span class="eSteps"><input id="eAt" inputmode="decimal" value="${clockText(EXP.audioAt || 0)}" title="Where in the audio file the ${plan.timeline ? 'whole timeline' : 'export'} starts: minutes:seconds, or seconds"><button id="eAtNow" title="Use the file's current playback position">Now playing</button></span></div>
-    <div class="erow"><label for="eEnd">If the file ends</label><select id="eEnd"><option value="loop">Repeat it</option><option value="once" ${EXP.audioOnce?'selected':''}>Silence</option></select></div>` : ''}`;
+    ${EXP.bake || (sound && EXP.sound) ? `<div class="erow"><label for="eAt">Start at</label><span class="eSteps"><input id="eAt" inputmode="decimal" value="${clockText(soundFrom(plan.timeline).at)}" title="Where in the audio file the ${plan.timeline ? 'whole timeline' : 'export'} starts: minutes:seconds, or seconds"><button id="eAtNow" title="Use the file's current playback position">Now playing</button></span></div>
+    <div class="erow"><label for="eEnd">If the file ends</label><select id="eEnd"><option value="loop">Repeat it</option><option value="once" ${soundFrom(plan.timeline).once?'selected':''}>Silence</option></select></div>` : ''}`;
 }
 // one line that says what is and isn't in the file
 function soundNote(){
@@ -195,9 +202,9 @@ function soundNote(){
 function wireSoundRows(q){
   if(q('#bake')) q('#bake').onchange = e => { EXP.bake = e.target.checked; buildExportDialog(); };
   if(q('#eSound')) q('#eSound').onchange = e => { EXP.sound = e.target.checked; buildExportDialog(); };
-  if(q('#eEnd')) q('#eEnd').onchange = e => { EXP.audioOnce = e.target.value === 'once'; };
-  const at = s => { const d = AUDIO.el?.duration; EXP.audioAt = Math.max(0, d > 0 ? Math.min(s, d) : s); buildExportDialog(); };
-  if(q('#eAt')) q('#eAt').onchange = e => at(parseClock(e.target.value) ?? (EXP.audioAt || 0));
+  if(q('#eEnd')) q('#eEnd').onchange = e => { setSoundFrom({once: e.target.value === 'once'}); };
+  const at = s => { const d = AUDIO.el?.duration; setSoundFrom({at: Math.max(0, d > 0 ? Math.min(s, d) : s)}); buildExportDialog(); };
+  if(q('#eAt')) q('#eAt').onchange = e => at(parseClock(e.target.value) ?? soundFrom(EXP.timeline).at);
   if(q('#eAtNow')) q('#eAtNow').onclick = () => at(Math.round((AUDIO.el?.currentTime || 0)*100)/100);
 }
 // before an export: decode the file and work out what the plan needs from it
@@ -206,7 +213,7 @@ async function prepareAudio(plan, fmt){
   if(!AUDIO.file || !(EXP.bake || sound)) return;
   setProgress(0, 'Analysing audio file…');
   const buffer = await decodeAudioFile(AUDIO.file);
-  Object.assign(plan, {audioAt: EXP.audioAt || 0, audioOnce: !!EXP.audioOnce});
+  Object.assign(plan, {audioAt: soundFrom(plan.timeline).at, audioOnce: soundFrom(plan.timeline).once});
   if(sound) plan.audio = buffer;
   if(!EXP.bake) return;
   plan.envelopes = await bakeBands(buffer, plan.audioOnce ? plan.audioAt + (plan.first + plan.total)/plan.fps + 1 : 0);
