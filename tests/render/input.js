@@ -171,7 +171,8 @@ const CHECKS = {
     }
     // a stage slot or the timeline swaps the layers without building the panel: the keys follow, and the page keeps drawing
     const swap = await page.evaluate(async () => { SETTINGS.keyMaps = {}; setKeyPlay(true); while(autoBusy) await benchFrame(); await benchFrame(); while(autoBusy) await benchFrame();
-      const last = keyMap.filter(Boolean).at(-1).layer; tlApply({active: 0, layers: [lookOfNow().layers[1]]}, true); for(let i = 0; i < 3; i++) await new Promise(r => setTimeout(r, 60)); const t = lastNow; await new Promise(r => setTimeout(r, 500));
+      const last = keyMap.filter(Boolean).at(-1).layer; tlApply({active: 0, layers: [lookOfNow().layers[1]]}, true); const t = lastNow, end = performance.now() + 60000;   // Firefox can take over half a second to draw a frame on GitHub's Mac
+      for(let f = 0, was = t; f < 4 && performance.now() < end;){ await new Promise(r => setTimeout(r, 60)); if(lastNow > was){ was = lastNow; f++; } }
       const out = {last, moving: lastNow > t, layers: [...new Set(keyMap.filter(Boolean).map(m => m.layer))]}; setKeyPlay(false); return out; });
     assert(swap.last > 0 && swap.moving && swap.layers.join() === '0', 'the keys did not follow a change of layers: ' + JSON.stringify(swap));
   },
