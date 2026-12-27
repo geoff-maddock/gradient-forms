@@ -339,6 +339,7 @@ function buildPanel(){
     s5.appendChild(h);
     buildMouseSection();   // the mouse over the image (12e-mouse.js)
     buildKeySection();     // keyboard play (12e2-key-play.js)
+    buildPerfSection();    // recorded performances (12e3-performance.js)
     buildLiveSection(); buildTransitionsSection(); buildMoreControls(); syncCollapseBtn();
     return;
   }
@@ -418,6 +419,7 @@ function buildPanel(){
   s5.appendChild(h);
   buildMouseSection();   // the mouse over the image (12e-mouse.js)
   buildKeySection();     // keyboard play (12e2-key-play.js)
+  buildPerfSection();    // recorded performances (12e3-performance.js)
   buildLiveSection();
   buildTransitionsSection();
   buildMoreControls();
@@ -833,6 +835,7 @@ function applyState(next){
     if(S && S.mo && S.scene === next.scene) next.mo = S.mo;
     else { next.mo = motionFromSet(next.scene, 0, !!(S && S.mo && S.mo.on)); moFade = null; }
   }
+  if(S && S.scene !== next.scene) perfKeepLayer(LAYERS[ACTIVE]);
   S = next;
   if(LAYERS[ACTIVE]) LAYERS[ACTIVE].st = S; else { LAYERS = [newLayer(S, BOTTOM)]; ACTIVE = 0; }
   buildPresetList(); buildPanel(); resize(); saveHash();

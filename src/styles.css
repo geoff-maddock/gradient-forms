@@ -616,6 +616,15 @@ body.live #focalMark,body.live #mouseChip,body.live #mouseCross{display:none}
 #keyCaps kbd{min-width:20px;text-align:center}
 #keyCaps kbd.on{background:#9fb4ff;color:#10131c}
 #keyNote:empty{display:none}
+#perfBadge{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:5px 12px;border-radius:999px;background:rgba(12,13,17,.9);color:#ddd;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none;z-index:3}
+#perfBadge[hidden],body.live #perfBadge{display:none}
+#perfBadge::before{content:'';display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:#777}
+#perfBadge.on::before{background:#ff4d4d}
+#perfNote:empty,.perfRows:empty{display:none}
+.perfRow{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px;align-items:center;font-size:12px;padding:2px 0}
+.perfRow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.perfRow svg{width:96px;height:18px}
+.perfRow polyline{fill:none;stroke:#9fb4ff;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .row.playRow{grid-template-columns:64px minmax(0,1fr)}
 .row.playRow select{width:100%;min-width:0}
 .row.mouseRow select{width:100%;min-width:0}
