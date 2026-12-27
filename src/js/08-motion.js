@@ -158,6 +158,14 @@ const MOTION_DEFS = {
     'Change plumage | p.offset ramp 1 1',
     'Startle | p.throw kick 4 1.2; p.width kick 4 .008',
   ],
+  totem:[
+    'Breathe | p.reach sin 1 .12; m.zoom sin 1 .04',
+    'Walk round it | p.yaw ramp 1 6.2832',
+    'Look over the top | p.tilt sin 1 .35',
+    'Wilt and rise | p.drape sin 1 .5; p.crumple sin 1 .3',
+    'Eaten away | p.hollow sin 1 .35',
+    'Change colours | p.offset ramp 1 1',
+  ],
   splinters:[
     'Explode | p.kick sin 1 .4; m.zoom kick 4 .05',
     'Recut | p.crop sin 1 .5',

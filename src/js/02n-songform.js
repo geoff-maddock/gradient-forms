@@ -6,6 +6,7 @@
    (uSong, 08a1-song.js), so scrubbing and exports draw exactly what was heard.
    With no sound playing, a made-up song that repeats with the loop stands in.
    mesh: solid strips with depth and light (09f1-solids.js). points: the dust and haze round them (09f-points.js). */
+const HITS = 32;                         // the most hits a form is told about (songHit, 08a1-song.js)
 const SONG_LIB = `
 uniform sampler2D uSong;                // pitch across, time down (wraps): r how loud that band was, g how loud everything was, b how high the pitch was, a the band again, smoothed
 uniform float uSongNow, uSongRate;      // where now is in it, and how much of it a second covers
@@ -15,6 +16,26 @@ vec4 songAt(float band, float ago){ return textureLod(uSong, vec2(mix(.016, .984
 float songSwell(float band){
   float m = 0.; for(int i = 0; i < 6; i++){ float a = .02 + .06*float(i*i); m = max(m, songAt(band, a).r*exp(-a*1.1)); }
   return m;
+}
+`;
+// the finished picture of a form made of strips and dust that listens to the song (this one and 02o-totem.js): controls offset, haze and glow
+const SOLID_IMAGE = `
+// a wide smooth blur of the body and its dust, from one of its smaller copies
+vec3 soft(vec2 p, float lod){
+  vec2 uv = ((p*uZoom - uShift)*uRes.y/uRes + 1.)*.5, e = exp2(lod)/uRes; vec3 c = vec3(0.);
+  for(int i = 0; i < 9; i++){ vec2 o = vec2(i % 3, i/3) - 1.; c += textureLod(uPts, uv + o*e*.8, lod).rgb*(o.x == 0. ? 2. : 1.)*(o.y == 0. ? 2. : 1.); }
+  return c/16.;
+}
+// the picture: the ground, a breath of light behind the body when it is loud, then the body, its dust and the glow of both
+vec3 image(vec2 p){
+  vec4 a = textureLod(uPts, ((p*uZoom - uShift)*uRes.y/uRes + 1.)*.5, 0.); float all = songAt(.5, .05).g + .6*songAt(.5, .3).g;
+  vec4 c = vec4(background(gl_FragCoord.xy/uRes), 1.);
+  c.rgb += pal(u_offset + .3)*u_haze*.16*(.35 + all)*exp(-dot(p, p)*1.6)*(1. - a.a);
+  float l = log2(max(uRes.y, 64.)/1080.); vec3 g = vec3(0.);
+  if(u_glow > .001){ g = soft(p, max(l + 3., 0.))*.2 + soft(p, max(l + 5., 0.))*.3 + soft(p, max(l + 6.6, 0.))*.5; g *= u_glow*(.35 + .5*all)*(1. - .92*a.a); }
+  vec3 x = a.rgb + g; x /= 1. + max(0., max(x.r, max(x.g, x.b)) - .8)*.6;
+  c = vec4(c.rgb*(1. - a.a) + x, 1. - a.a);
+  return bgDone(c);
 }
 `;
 const SONG_ROWS = 96, SONG_COLS = 13;
@@ -139,6 +160,7 @@ vec3 room(vec3 r, float rough){
   float top = smoothstep(.45 - rough, .62 + rough, dot(r, normalize(vec3(-.45, .8, .35))))*smoothstep(-.02 - rough, .05 + rough, abs(r.x + .28) - .02), strip = smoothstep(.16 + rough*.6, .03, abs(r.x - .72))*smoothstep(-.7, -.2, r.y)*smoothstep(1., .4, r.y);
   return vec3(1., .97, .92)*top*1.5 + mix(vec3(.7, .85, 1.), vEdge, .35)*strip*1.1 + .05*(1. + r.y);
 }
+void meshCut(){}
 vec4 meshShade(){
   vec3 V = normalize(vec3(-vP.xy*u_persp*.5, 1.)), N = normalize(vN); float thin = 1. - vM.w, s = vM.x, edge = abs(vM.z);
   N = normalize(N - V*min(dot(N, V), 0.)*1.02);                                                                                    // an edge seen side on, never from behind
@@ -197,24 +219,7 @@ bool pointAt(int id, out vec2 q, out float size, out vec4 col){
 #endif
 #ifndef POINTS_VS
 #ifndef MESH_FS
-// a wide smooth blur of the body and its dust, from one of its smaller copies
-vec3 soft(vec2 p, float lod){
-  vec2 uv = ((p*uZoom - uShift)*uRes.y/uRes + 1.)*.5, e = exp2(lod)/uRes; vec3 c = vec3(0.);
-  for(int i = 0; i < 9; i++){ vec2 o = vec2(i % 3, i/3) - 1.; c += textureLod(uPts, uv + o*e*.8, lod).rgb*(o.x == 0. ? 2. : 1.)*(o.y == 0. ? 2. : 1.); }
-  return c/16.;
-}
-// the picture: the ground, a breath of light behind the body when it is loud, then the body, its dust and the glow of both
-vec3 image(vec2 p){
-  vec4 a = textureLod(uPts, ((p*uZoom - uShift)*uRes.y/uRes + 1.)*.5, 0.); float all = songAt(.5, .05).g + .6*songAt(.5, .3).g;
-  vec4 c = vec4(background(gl_FragCoord.xy/uRes), 1.);
-  c.rgb += pal(u_offset + .3)*u_haze*.16*(.35 + all)*exp(-dot(p, p)*1.6)*(1. - a.a);
-  float l = log2(max(uRes.y, 64.)/1080.); vec3 g = vec3(0.);
-  if(u_glow > .001){ g = soft(p, max(l + 3., 0.))*.2 + soft(p, max(l + 5., 0.))*.3 + soft(p, max(l + 6.6, 0.))*.5; g *= u_glow*(.35 + .5*all)*(1. - .92*a.a); }
-  vec3 x = a.rgb + g; x /= 1. + max(0., max(x.r, max(x.g, x.b)) - .8)*.6;
-  c = vec4(c.rgb*(1. - a.a) + x, 1. - a.a);
-  return bgDone(c);
-}
-#endif
+` + SOLID_IMAGE + `#endif
 #endif
 `
 };

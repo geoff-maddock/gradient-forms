@@ -107,6 +107,13 @@ const VARIANTS = {
     {n:'Lyre tail', p:{body:4,scale:.95,strands:96,reach:1.6,rest:.42,width:.03,petal:.9,mixed:.3,bulb:.5,curl:.6,coil:0,wild:.4,core:.16,travel:1.6,swell:1.2,whip:.35,call:3,calls:4,tune:9,dust:90,throw:1,drift:.4,haze:.4,yaw:.25,tilt:.1,along:.8,colSpan:.9,veins:.6,sheen:1}, pal:['#1b1457','#0f8b8d','#7fd13b','#ffd23f','#ff4f2e'], bg:{mode:0,c0:'#14121c',c1:'#050409'}},
     {n:'Pale urchin', p:{body:0,scale:.92,strands:320,reach:1.4,rest:.32,width:.011,petal:0,mixed:0,bulb:1.3,curl:.5,coil:.05,wild:.3,core:.26,spikes:.7,travel:.8,swell:1.2,whip:.25,call:4,calls:6,tune:2,dust:70,throw:1.5,dustSize:2.2,haze:.15,along:.7,colSpan:.6,gloss:1,sheen:.5,shade:.55}, pal:['#23304f','#e2557a','#ffb199','#fff3e2','#7ec8d8'], bg:{mode:0,c0:'#1d222c',c1:'#090b10'}},
   ],
+  totem:[
+    {n:'Avoidance zone', p:{column:.62,combs:.35,plates:.3,rings:0,beads:.6,hollow:.85,ribs:17,lean:1.3,tall:1.9,reach:.75,bead:.8,life:4,spread:.8,calls:9,tune:8,grit:1,swell:.8,scale:.85,tilt:.2,yaw:-.3}, pal:['#ffdf00','#ff9a1f','#7fb51f','#46b8b2','#d9731a'], bg:{mode:0,c0:'#000000',c1:'#000000'}},
+    {n:'Ring dynasty', p:{combs:.15,plates:0,rings:1,beads:.25,column:0,reach:1.25,tall:1.5,off:.1,life:6,crumple:.25,drape:0,spread:1,calls:12,tune:5,call:5,thick:.012,scale:.74,tilt:.42,grains:240,vary:1,flash:1.4}, pal:['#e9eef2','#19d3c0','#0c8f9c','#b6fff2','#24e0c4'], bg:{mode:0,c0:'#0b1118',c1:'#020305'}},
+    {n:'Paper mushrooms', p:{combs:0,plates:1,rings:0,beads:.15,column:.13,reach:1.05,drape:.8,crumple:.25,grit:0,life:6,thick:.035,off:.5,spread:.9,calls:12,tune:17,call:3,gloss:.15,ribs:0,hollow:.2,vary:1,colSpan:.7,flash:.2,dust:0,tilt:.15}, pal:['#f3e9d8','#e4b7a0','#c65f4a','#5b2a3c','#f7f1e6'], bg:{mode:0,c0:'#d9cdbb',c1:'#b9a88f'}},
+    {n:'Turbine', p:{combs:1,plates:0,rings:.12,beads:0,column:.2,ribs:24,hollow:.35,reach:1.15,rods:120,crumple:.05,drape:0,off:0,life:5,spread:1,calls:13,tune:30,call:4,gloss:1.8,thick:.016,tilt:.36,turns:1,scale:.76,vary:1,colSpan:1.6}, pal:['#cfd8e6','#5b7cff','#ff4fa8','#20e3ff','#2b2f45'], bg:{mode:0,c0:'#10131f',c1:'#030408'}},
+    {n:'Reef caller', p:{combs:.3,plates:.35,rings:.2,beads:1,column:.24,reach:.95,crumple:1.1,drape:-.5,bead:1.7,life:6,grit:1,grain:1.4,grains:220,calls:11,tune:44,call:2,off:.6,vary:1,tilt:.2,lens:.3,haze:.4}, pal:['#ff5e8a','#ffb347','#7d5cff','#2de0c8','#ffe9c9'], bg:{mode:0,c0:'#0a1c2b',c1:'#02070d'}},
+  ],
   splinters:[
     {n:'Paper square', p:{mode:0,count:60,layers:6,fill:1,length:.7,width:1.2,jag:1,core:0,drag:.5,facet:.3,crop:.7,sheet:2.2,swirl:1.8,bands:14,span:2,bevel:.3,gloss:.1,fringe:0,mesh:0,depth:.1,block:1,blockSize:.6,ragged:.5,fly:0,flow:.6}, pal:['#111111','#f4f4f2','#8d8d8a','#ffffff','#3c3c3c','#dcdcd8'], bg:'white'},
     {n:'Raked glass', p:{mode:1,count:30,layers:6,fill:.7,drag:1,facet:.8,length:1.6,width:.9,jag:.4,angle:-.65,crop:.35,sheet:.8,bands:8,span:.8,bevel:.7,gloss:.9,fringe:.8,mesh:.5,depth:.6,fly:3}, pal:['#5a1e6e','#2f6f8a','#7ff0c8','#b9a0ff','#ff3a7a','#24104a'], bg:'black'},
@@ -992,7 +999,7 @@ for(const sc of VIS_ORDER){
   for(const v of (VARIANTS[sc] || [])){
     const base = BANKS[sc][v.base || 0];
     const pal = v.pal ? {mode:1, stops: Array.isArray(v.pal) ? v.pal.slice() : PALS[v.pal].slice()} : JSON.parse(JSON.stringify(base.pal));
-    const bg = Object.assign({}, base.bg, v.bg ? Object.assign({shift:0, cycles:0}, BGS[v.bg]) : {});
+    const bg = Object.assign({}, base.bg, v.bg ? Object.assign({shift:0, cycles:0}, typeof v.bg === 'string' ? BGS[v.bg] : v.bg) : {});
     BANKS[sc].push({name:v.n, scene:sc, p:Object.assign({}, base.p, v.p), g:Object.assign({}, base.g, v.g || {}), pal, bg});
   }
 }

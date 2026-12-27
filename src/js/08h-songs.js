@@ -25,6 +25,15 @@ const songScenes = () => {
       air(['#0c1512', '#020403']),
       beast(3, {label:'Far rope', opacity:.75, turn:-24, p:{tune:14, scale:1.1, yaw:-.4, haze:0, flow:1}, pal:['#1b1457', '#5a3fc0', '#ff6fb0', '#ffd7e6']}),
       beast(3, {label:'Near rope', turn:14, p:{scale:1.15}})]},
+    // a stack of discs, combs and beads, one for every hit
+    {name:'Honey totem', aspect:.8, layers:[
+      air(['#14100a', '#000000']),
+      top('totem', {label:'Totem', preset:0, bg:{mode:2}, p:{scale:.8, yaw:.2, dust:26}})]},
+    // two totems taking turns, one of paper and one of glassy blades
+    {name:'Totem duet', aspect:1.7778, layers:[
+      air(['#1b1526', '#050408']),
+      top('totem', {label:'Left', preset:4, bg:{mode:2}, x:-.46, p:{tune:6, turns:0, scale:.72, haze:0}}),
+      top('totem', {label:'Right', preset:1, bg:{mode:2}, x:.46, p:{tune:31, scale:.76, haze:0}})]},
     // a pressed and mirrored specimen: the same animal folded down the middle
     {name:'Songbird specimen', aspect:.8, layers:[
       air(['#e9e4d8', '#cfc8b8']),

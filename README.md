@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 114 visualizers, 21 layer effects and 191 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 115 visualizers, 21 layer effects and 193 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -127,7 +127,9 @@ Search **Dark revelations** in Browse for three looping transformations. In **La
 
 Turn on a microphone or an audio file under **Motion → Audio** and it grows from that. With nothing playing it follows a made-up song that fits the loop exactly: pick chirps, a trill, a warble, a whistle, knocks or a chorus under **Look → Sound**. Five bodies arrange the strands: a burst, an orchid, a wreath (the last ten seconds laid round a circle), a rope and a tail. **Seconds for a sound to reach the tip** sets how slowly calls travel, and **Threads → petals** changes hair into feathers. The body is lit like a studio photograph: **Shadows and dark creases**, **Gloss**, **Glow**, **Speckles and fine skin** and **Blur what is far from the front** are under **Look → Colour & shading**. To export a creature moving to your file, tick **Bake file motion** in the export dialog.
 
-Search **Audio life forms** in Browse for five scenes built round it.
+**Sound totem** is a stack of discs, combs, rings and beads round a hollow ribbed column. Each hit in the sound throws one piece out, at a height set by its pitch and as far as it was loud. Over the next few seconds the piece shrinks, thickens, crumples, sags and is pulled back into the middle. **Combs**, **Plates**, **Rings** and **Beads** set the mix, **Seconds a piece lasts** sets how many you see at once, and **Hollowed out** eats windows into the column. It is modelled on a piece Andy Thomas made with particle simulations. This one works out each piece from its age instead, so it runs live, loops and exports the same way every time.
+
+Search **Audio life forms** in Browse for seven scenes built round the two.
 
 ## Hooded coven
 

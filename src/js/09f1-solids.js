@@ -6,8 +6,11 @@
        uv.y round it; returns x, y in scene units and how near it is, up to about 3,
        and leaves its place before perspective in gMeshAt)
      float meshSize()                               (how far from the middle it reaches)
+     void meshCut()                                 (MESH_FS: discards what isn't there; shadows use it too)
      vec4 meshShade()                               (MESH_FS: its colour, premultiplied;
        sunlight(place, normal) is how much of the main light gets there)
+   mesh can also be a list of parts, each with its own grid (gPart is which). A part with grains: true is drawn as round
+   grains instead, one a strip: meshAt gives each one's middle and gGrain its radius in scene units.
    and has the controls shadow (cast shadows and dark creases) and lens (how far
    what is nearer or farther than the front of the body goes out of focus).
    A frame is: the strips seen from the light, for shadows; the strips, lit; the
@@ -18,18 +21,20 @@
 const SUN_SIZE = 1536;      // the shadow picture, across
 const MESH_LIB = `
 uniform float uMeshPass;    // 1: seen from the light
+uniform int gPart;
 const vec3 SUN = vec3(-0.5802, 0.7203, 0.3802);
 const vec3 SUN_X = vec3(0.5480, 0.0000, 0.8365), SUN_Y = vec3(0.6025, 0.6937, -0.3947);
-vec3 gMeshAt = vec3(0.);
+vec3 gMeshAt = vec3(0.); float gGrain = 0.;
 // a place as the light sees it: across, up, and how far from the light, each 0 to 1
 vec3 sunSpace(vec3 P, float size){ return vec3(dot(P, SUN_X), dot(P, SUN_Y), -dot(P, SUN))/size*.5 + .5; }
 `;
 const MESH_VS_MAIN = `
 uniform vec2 uMeshGrid; uniform float uMeshN;
 void main(){
-  T = uPhase*TAU; int c = int(uMeshGrid.y); vec2 uv = vec2(float(gl_VertexID/c)/(uMeshGrid.x - 1.), float(gl_VertexID % c)/(uMeshGrid.y - 1.));
-  vec3 q = meshAt(gl_InstanceID, uv, uMeshN);
+  T = uPhase*TAU; int c = int(uMeshGrid.y); vec2 uv = vec2(float(gl_VertexID/c), float(gl_VertexID % c))/max(uMeshGrid - 1., 1.);
+  vec3 q = meshAt(uMeshGrid.x < 1.5 ? gl_VertexID : gl_InstanceID, uv, uMeshN);
   gl_Position = uMeshPass > .5 ? vec4(sunSpace(gMeshAt, meshSize())*2. - 1., 1.) : vec4((q.xy*uZoom - uShift)*vec2(uRes.y/uRes.x, 1.), ptDepth(q.z), 1.);
+  gl_PointSize = clamp(gGrain*(uMeshPass > .5 ? float(${SUN_SIZE})/meshSize() : uZoom*uRes.y*q.z/(abs(gMeshAt.z) < 1e-4 ? 1e-4 : gMeshAt.z)), 1., 64.);
 }`;
 const MESH_FS_LIB = `
 uniform highp sampler2D uSun;
@@ -47,7 +52,7 @@ vec2 sunlight(vec3 P, vec3 N, float size){
   return vec2(lit/14., thick/14.*2.*size);
 }
 `;
-const MESH_FS_MAIN = `\nvoid main(){ if(uMeshPass > .5){ fragColor = vec4(1.); return; } T = uPhase*TAU; fragColor = meshShade(); }`;
+const MESH_FS_MAIN = `\nvoid main(){ T = uPhase*TAU; if(uMeshPass > .5){ meshCut(); fragColor = vec4(1.); return; } fragColor = meshShade(); }`;
 /* after the strips: two passes over the whole picture, reading its colour and depth */
 const SOLID_VS = `#version 300 es
 void main(){ gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1)*4. - 1., 0., 1.); }`;
@@ -146,17 +151,22 @@ function solidBuffer(w, h, float){
 }
 // the strips, lit and finished, into the points buffer; its depth is left attached, for the points to hide behind (meshDone takes it off)
 function meshDraw(M, st, sc, setUniforms, out, w, h){
-  const L = M.loc, {rows, cols} = sc.mesh, n = Math.max(1, Math.round(sc.mesh.count(st.p)) || 1), sun = sunBuffer(), o = solidBuffer(w, h, out.float);
+  const L = M.loc, parts = [].concat(sc.mesh).map((m, i) => ({...m, i, n: Math.round(m.count(st.p)) || 0})).filter(m => m.n > 0), sun = sunBuffer(), o = solidBuffer(w, h, out.float);
   const unit = (loc, u, tex) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, tex); if(loc) gl.uniform1i(loc, u); gl.activeTexture(gl.TEXTURE0); };
-  const strips = (fb, w, h, pass, rows, cols) => {
+  const strips = (fb, w, h, pass) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if(L.uMeshPass) gl.uniform1f(L.uMeshPass, pass); if(L.uMeshGrid) gl.uniform2f(L.uMeshGrid, rows, cols);
-    gl.bindVertexArray(meshVAO(rows, cols)); gl.drawElementsInstanced(gl.TRIANGLES, (rows - 1)*(cols - 1)*6, gl.UNSIGNED_SHORT, 0, n);
+    if(L.uMeshPass) gl.uniform1f(L.uMeshPass, pass);
+    for(const m of parts){
+      const rows = m.grains ? 1 : pass ? Math.ceil(m.rows*.7) : m.rows, cols = m.grains ? 1 : pass ? m.sunCols || 7 : m.cols;   // a coarser grid is enough for shadows
+      if(L.uMeshGrid) gl.uniform2f(L.uMeshGrid, rows, cols); if(L.uMeshN) gl.uniform1f(L.uMeshN, m.n); if(L.gPart) gl.uniform1i(L.gPart, m.i);
+      if(m.grains){ gl.bindVertexArray(ptsVAO || (ptsVAO = gl.createVertexArray())); gl.drawArrays(gl.POINTS, 0, m.n); }
+      else { gl.bindVertexArray(meshVAO(rows, cols)); gl.drawElementsInstanced(gl.TRIANGLES, (rows - 1)*(cols - 1)*6, gl.UNSIGNED_SHORT, 0, m.n); }
+    }
   };
   gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.clearDepth(1);
-  gl.useProgram(M.pr); setUniforms(L); if(L.uMeshN) gl.uniform1f(L.uMeshN, n);
-  unit(L.uSun, 6, null); strips(sun.fb, SUN_SIZE, SUN_SIZE, 1, Math.ceil(rows*.7), 7);
-  unit(L.uSun, 6, sun.tex); strips(o.fb, w, h, 0, rows, cols);
+  gl.useProgram(M.pr); setUniforms(L);
+  unit(L.uSun, 6, null); strips(sun.fb, SUN_SIZE, SUN_SIZE, 1);
+  unit(L.uSun, 6, sun.tex); strips(o.fb, w, h, 0);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, o.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, o.flat);
   gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
   // creases, then the lens

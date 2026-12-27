@@ -10,8 +10,8 @@
    seam. An export draws the made-up one too, unless it bakes the audio file (16a-soundtrack.js).
    ========================================================================== */
 const SONG_W = 32, SONG_H = 512, SONG_HZ = 50, SONG_COL0 = 28, SONG_COL1 = 252;   // of Spectrum's 256 columns: about 60 Hz to 14 kHz
-const songNew = () => ({px: new Uint8Array(SONG_W*SONG_H*4), floor: new Float32Array(SONG_W), top: new Float32Array(SONG_W).fill(.3), slow: new Float32Array(SONG_W*2), row: -1, dirty: true});
-function songReset(R){ R.px.fill(0); R.floor.fill(0); R.top.fill(.3); R.slow.fill(0); R.row = -1; R.dirty = true; }
+const songNew = () => ({hits: [], px: new Uint8Array(SONG_W*SONG_H*4), floor: new Float32Array(SONG_W), top: new Float32Array(SONG_W).fill(.3), slow: new Float32Array(SONG_W*2), row: -1, dirty: true});
+function songReset(R){ R.hits.length = 0; R.px.fill(0); R.floor.fill(0); R.top.fill(.3); R.slow.fill(0); R.row = -1; R.dirty = true; }
 // the smoothed bands: two followers in a row, quick to rise and slower to fall
 function songSmooth(slow, v, dt){
   const up = 1 - Math.exp(-dt*16), down = 1 - Math.exp(-dt*5);
@@ -24,6 +24,30 @@ function songPut(px, row, v, slow){
   const pitch = sum > 1e-4 ? at/sum/(SONG_W - 1) : .5, loud = Math.min(1, .75*best + .25*Math.sqrt(sum/4));
   for(let b = 0; b < SONG_W; b++){ const o = (row*SONG_W + b)*4; px[o] = Math.max(0, Math.min(1, v[b]))*255; px[o + 1] = loud*255; px[o + 2] = pitch*255; px[o + 3] = Math.min(1, slow[b + SONG_W]*1.25)*255; }
 }
+/* Hits: the moments a sound starts, as {row, band: its pitch 0–1, loud 0–1}, for forms that throw something out each time
+   (02o-totem.js). A hit is a jump in loudness above the quietest moment just before it; two can't be closer than HIT_GAP seconds,
+   so a trill gives a few and not twenty. It only looks back, so what has been found never changes. */
+const HIT_GAP = .17, HIT_LOOK = .12, HIT_RISE = .16;
+function songHit(px, hits, row, dt){
+  const at = r => ((r % SONG_H) + SONG_H) % SONG_H*SONG_W*4, loud = r => px[at(r) + 1]/255, v = loud(row); let low = v;
+  for(let r = row - Math.max(2, Math.round(HIT_LOOK/dt)); r < row; r++) low = Math.min(low, loud(r));
+  const last = hits[hits.length - 1];
+  if(v - low < HIT_RISE || (last && (row - last.row)*dt < HIT_GAP)) return;
+  hits.push({row, band: px[at(row) + 2]/255, loud: Math.min(1, (v - low)*1.6)});
+}
+// the hits of a made-up song, which goes round: twice through, keeping the second time, so the first moments know what came before them
+function songHitsRound(px, dt){
+  const hits = []; for(let r = 0; r < SONG_H*2; r++) songHit(px, hits, r, dt);
+  return hits.filter(h => h.row >= SONG_H).map(h => ({...h, row: h.row - SONG_H}));
+}
+// what the shader gets: age in seconds, pitch, loudness and a number of its own for each hit younger than `life`, newest first
+const hitData = new Float32Array(HITS*4);
+function hitPack(hits, now, dt, life, round){
+  hitData.fill(0); for(let i = 0; i < HITS; i++) hitData[i*4] = -1;
+  const list = hits.map(h => { let age = (now - h.row)*dt; if(round) age = ((age % (SONG_H*dt)) + SONG_H*dt) % (SONG_H*dt); return {h, age}; }).filter(o => o.age >= 0 && o.age < life).sort((a, b) => a.age - b.age);
+  list.slice(0, HITS).forEach(({h, age}, i) => { const x = Math.sin((h.row + 1)*12.9898)*43758.5453; hitData.set([age, h.band, h.loud, x - Math.floor(x)], i*4); });
+  return hitData;
+}
 // bands of row `row` from the spectrum's columns (spectrumColumns, 08a-audio.js); dt: the time a row stands for
 function songRow(R, cols, row, dt = 1/SONG_HZ){
   const v = new Float32Array(SONG_W), n = (SONG_COL1 - SONG_COL0)/SONG_W;
@@ -35,6 +59,8 @@ function songRow(R, cols, row, dt = 1/SONG_HZ){
   }
   const at = r => ((r % SONG_H) + SONG_H) % SONG_H;
   songSmooth(R.slow, v, dt); songPut(R.px, at(row), v, R.slow); songPut(R.px, at(row + 1), v, R.slow);   // and the next one, which "now" leans on until it is heard
+  if(R.hits.length && R.hits[R.hits.length - 1].row >= row) R.hits.length = 0;
+  songHit(R.px, R.hits, row, dt); while(R.hits.length && row - R.hits[0].row > SONG_H) R.hits.shift();
   R.row = row; R.dirty = true;
 }
 /* live sound: as many rows as time has passed, from the spectrum audioStep has just read */
@@ -78,22 +104,28 @@ function songTexture(key, px, dirty){
     o = {tex: gl.createTexture()}; gl.bindTexture(gl.TEXTURE_2D, o.tex);
     for(const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   } else { SONG_TEX.delete(key); gl.bindTexture(gl.TEXTURE_2D, o.tex); }
-  if(fresh || dirty) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, SONG_W, SONG_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, typeof px === 'function' ? px() : px);
+  if(fresh || dirty) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, SONG_W, SONG_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, o.px = typeof px === 'function' ? px() : px);
   SONG_TEX.set(key, o);
   while(SONG_TEX.size > 8){ const [k, old] = SONG_TEX.entries().next().value; gl.deleteTexture(old.tex); SONG_TEX.delete(k); }
+  return o;
 }
 // the song for a state at loop phase ph, on unit 5
 function bindSong(loc, p, ph){
   const seconds = Math.max(.5, loopSecondsNow()), R = +p.listen > .5 ? recording ? recording.song : audioActive() ? SONG : null : null;
-  gl.activeTexture(gl.TEXTURE5);
+  let made = null; gl.activeTexture(gl.TEXTURE5);
   if(R){ songTexture('sound', R.px, true); R.dirty = false; }
   else {
     const q = ['call', 'calls', 'tune'].map(k => Math.round(+p[k])); q[0] = Math.max(0, Math.min(SONG_CALLS.length - 1, q[0]));
-    songTexture(q.join() + ',' + seconds.toFixed(2), () => madeSong(...q, seconds));
+    made = songTexture(q.join() + ',' + seconds.toFixed(2), () => madeSong(...q, seconds));
   }
   gl.uniform1i(loc.uSong, 5); gl.activeTexture(gl.TEXTURE0);
   const now = R ? (recording ? recording.songNow : songClock)*SONG_HZ : ph*SONG_H;
   if(loc.uSongNow) gl.uniform1f(loc.uSongNow, (((now + .5)/SONG_H) % 1 + 1) % 1);
   if(loc.uSongRate) gl.uniform1f(loc.uSongRate, R ? SONG_HZ/SONG_H : 1/seconds);
   if(loc.uLoopSec) gl.uniform1f(loc.uLoopSec, seconds);
+  if(loc.uHits){
+    const dt = R ? 1/SONG_HZ : seconds/SONG_H, life = Math.min(+p.life || 5, R ? 9.5 : seconds*.96);
+    if(made && !made.hits) made.hits = songHitsRound(made.px, dt);
+    gl.uniform4fv(loc.uHits, hitPack(R ? R.hits : made.hits, now, dt, life, !R)); if(loc.uLife) gl.uniform1f(loc.uLife, life);
+  }
 }

@@ -5798,8 +5798,8 @@ section('sound creature');
     ok(a.every((p, i) => a.every((q, j) => Math.abs(dot(p, q) - (i === j ? 1 : 0)) < .002)), 'the light looks straight at the body');
   }
   // the song itself
-  const c = {console}; vm.createContext(c);
-  vm.runInContext(script.slice(script.indexOf('const SONG_W = 32'), script.indexOf('const SONG_TEX')) + ';globalThis.Q = {SONG_W, SONG_H, SONG_HZ, SONG_CALLS, songNew, songReset, songRow, madeSong, songStep, SONG};', c);
+  const c = {console, HITS: 32}; vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const SONG_W = 32'), script.indexOf('const SONG_TEX')) + ';globalThis.Q = {SONG_W, SONG_H, SONG_HZ, SONG_CALLS, songNew, songReset, songRow, madeSong, songStep, SONG, songHitsRound, hitPack, HIT_GAP};', c);
   const Q = c.Q, at = (px, row, b, k = 0) => px[(((row % Q.SONG_H) + Q.SONG_H) % Q.SONG_H*Q.SONG_W + b)*4 + k];
   const cols = (from, to, v, hum = 0) => Float32Array.from({length: 256}, (_, i) => i >= from && i < to ? v : hum);
   ok(Q.SONG_CALLS.length === 6 && Q.SONG_H/Q.SONG_HZ > 10, 'ten seconds are kept');
@@ -5824,12 +5824,36 @@ section('sound creature');
     for (let b = 0; b < Q.SONG_W; b++) for (let r = 0; r < Q.SONG_H; r++) { const d = Math.abs(at(px, r + 1, b, 3) - at(px, r, b, 3)); if (r === Q.SONG_H - 1) seam = Math.max(seam, d); else jump = Math.max(jump, d); }
     ok(Math.max(...loud) > 100 && Math.min(...loud) < 20 && seam <= jump, `${Q.SONG_CALLS[k]}: calls and rests, and no seam (${seam} against ${jump})`);
   });
+  { // hits: found once, at the moment a sound starts, and never sooner than HIT_GAP after the last
+    const L = Q.songNew(), calls = [100, 150, 154, 220]; for (let r = 0; r < 300; r++) Q.songRow(L, cols(180, 195, calls.some(a => r >= a && r < a + 3) ? .9 : 0), r);
+    ok(L.hits.map(h => h.row).join() === '100,150,220', `a hit for each call, and one for two that run together (${L.hits.map(h => h.row).join()})`);
+    ok(L.hits.every(h => h.loud > .5 && h.band > .5), 'with its loudness and its pitch');
+    const kept = JSON.stringify(L.hits); for (let r = 300; r < 420; r++) Q.songRow(L, cols(0, 1, 0), r); ok(JSON.stringify(L.hits) === kept, 'what was found stays put');
+    for (let r = 420; r < 900; r++) Q.songRow(L, cols(0, 1, 0), r); ok(!L.hits.length, 'and is dropped once it is older than the song');
+    ok(songs.every(px => { const H = Q.songHitsRound(px, 8/Q.SONG_H); return H.length > 1 && H.length < 48 && H.every((h, i) => h.row >= 0 && h.row < Q.SONG_H && (!i || (h.row - H[i - 1].row)*8/Q.SONG_H >= Q.HIT_GAP)) && (H[0].row + Q.SONG_H - H[H.length - 1].row)*8/Q.SONG_H >= Q.HIT_GAP; }), 'every made-up song has hits, spaced across the seam too');
+    const dt = 8/Q.SONG_H, H = Q.songHitsRound(songs[5], dt), end = [...Q.hitPack(H, Q.SONG_H, dt, 5, true)], start = [...Q.hitPack(H, 0, dt, 5, true)];
+    ok(end.every((v, i) => Math.abs(v - start[i]) < 1e-4) && end[0] >= 0, 'the end of the loop has the same pieces at the same ages as its start');
+  }
   // wiring
   ok(/if\(loc\.uSong\) bindSong\(loc, st\.p, ph\);/.test(fnSource('sceneUniforms')) && /recording \? recording\.song : audioActive\(\) \? SONG : null/.test(fnSource('bindSong')), 'an export hears the made-up song unless it bakes a file');
   ok(/gl\.blendFuncSeparate\(gl\.ONE, gl\.ONE, gl\.ZERO, gl\.ONE\); else gl\.blendFunc\(gl\.ONE, gl\.ONE\);/.test(fnSource('pointsPass')), 'dust adds light without covering the background, and other point forms are untouched');
   ok(/SONG_TEX\.clear\(\); SOLID_FB\.length = SUN_FB\.length = 0;/.test(fnSource('forgetGLResources')), 'a restored context rebuilds the song and the depth buffers');
   const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Audio life forms');
-  ok(G && G.items.length === 5 && G.items.every(i => defs[i].layers.some(l => l.vis === 'songform') && defs[i].layers.every(l => l.label)), 'five scenes built round it, every layer named');
+  ok(G && G.items.length === 7 && G.items.every(i => defs[i].layers.some(l => l.vis === 'songform' || l.vis === 'totem') && defs[i].layers.every(l => l.label)), 'seven scenes built round the two forms, every layer named');
+}
+
+/* Sound totem: a piece for every hit in the song (02o-totem.js) */
+section('sound totem');
+{
+  const sc = R.SCENES.totem, gc = sc.glsl.replace(/\/\/.*$/gm, ''), used = gc + JSON.stringify(sc.mesh.map(m => String(m.count))) + sc.points.count + script.slice(script.indexOf('function bindSong'), script.indexOf('function bindSong') + 2200);
+  ok(sc.song && R.homeSet('totem').id === 'shapes' && R.BANKS.totem.length === 6 && R.MOTION_BANKS.totem.length === 6, 'it draws from the song, with six presets and six motion sets');
+  for (const d of sc.params) { ok(new RegExp('(u_|p\\.)' + d[0] + '\\b').test(used) || ['call', 'calls', 'tune', 'lens'].includes(d[0]), `${d[0]} is used`); ok(sc.groups[d[0]], `${d[0]} has a group`); }
+  for (const b of R.BANKS.totem) for (const k of Object.keys(b.p)) ok(sc.params.some(d => d[0] === k), `${b.name} sets ${k}, which exists`);
+  const clocks = gc.match(/\b(uPhase|T)\b.{0,34}/g) || [];
+  ok(clocks.length > 5 && clocks.every(c => /^(uPhase\*floor\(u_flow \+ \.5\)|T(\*floor\(u_(swayCycles|turns) \+ \.5\)|\*cyc|\), 0\.|\)\)\*))/.test(c)), 'everything runs a whole number of times a loop: ' + clocks.join(' | '));
+  const p = Object.fromEntries(sc.params.map(d => [d[0], d[5]])), n = sc.mesh.map(m => m.count(p));
+  ok(sc.mesh.length === 5 && n[1] === 32*p.rods && n[2] === 2 && n[4] === p.grains*1000 && sc.mesh.slice(0, 4).every(m => m.rows*m.cols < 65536), 'discs, rods, column, beads and grains');
+  const none = {...p, combs: 0, column: 0, beads: 0, grit: 0}; ok(sc.mesh.slice(1).every(m => m.count(none) === 0), 'a part that is turned off is not drawn');
 }
 
 /* Wreckage: grid wreck, splinters, taffy pull and the pixel pull effect */

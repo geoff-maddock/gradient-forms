@@ -959,14 +959,15 @@ const CHECKS = {
   },
   // Sound creature: no seam, one-pass transparency, and an audio file that shapes it by time alone
   async song(name){
-    const fail = []; let note = ''; RT.vis('songform'); RT.size(192, 1); await RT.compile(['songform']);
-    if(name === 'loops') for(let k = 0; k < BANKS.songform.length; k++){
-      RT.vis('songform', k); RT.size(192, 1); S.g.grain = 0;
+    const fail = []; let note = '', id = 'songform'; if(name.startsWith('totem ')){ id = 'totem'; name = name.slice(6); }
+    RT.vis(id); RT.size(192, 1); await RT.compile([id]);
+    if(name === 'loops') for(let k = 0; k < BANKS[id].length; k++){
+      RT.vis(id, k); RT.size(192, 1); S.g.grain = 0;
       const e = 1/2400, f = [-2, -1, 0, 1].map(j => RT.frame(j*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])); note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
-      if(s[1] > Math.max(s[0], s[2])*1.4 + .2) fail.push(`${BANKS.songform[k].name}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
-      if(RT.diff(f[2], RT.frame(.37)) < 2) fail.push(`${BANKS.songform[k].name}: hardly moves`);
+      if(s[1] > Math.max(s[0], s[2])*1.4 + .2) fail.push(`${BANKS[id][k].name}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
+      if(RT.diff(f[2], RT.frame(.37)) < 2) fail.push(`${BANKS[id][k].name}: hardly moves`);
     } else if(name === 'light'){   // each part of the light changes the picture the way its name says
-      RT.vis('songform', 1); RT.size(256, 1); S.g.grain = 0; S.p.dust = 0; S.p.haze = 0; S.p.glow = 0; S.p.lens = 0;
+      RT.vis(id, 1); RT.size(256, 1); S.g.grain = 0; S.p.dust = 0; S.p.haze = 0; S.p.glow = 0; S.p.lens = 0;
       const at = o => { const keep = {...S.p}; Object.assign(S.p, o); const f = RT.frame(.4); S.p = keep; return f; }, sum = f => f.reduce((t, x, i) => i % 4 < 3 ? t + x : t, 0);
       const plain = at({}), flat = at({shadow: 0}), glow = at({glow: 1}), lens = at({lens: 1});
       if(!(sum(plain) < sum(flat)*.93)) fail.push('shadows hardly darken it');
@@ -975,7 +976,7 @@ const CHECKS = {
       if(RT.maxDiff(plain, at({})) > 0) fail.push('the same moment draws differently twice');
       const e = gl.getError(); if(e) fail.push('graphics error ' + e);
     } else if(name === 'clear'){
-      S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache.songform = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.songform; }
+      S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache[id] = false; try{ two = RT.frame(.3); } finally { delete singlePassCache[id]; }
       const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
       if(!one.some((v, i) => i % 4 === 3 && v < 20) || !one.some((v, i) => i % 4 === 3 && v > 250)) fail.push('not a solid body on a clear ground');
     } else try{
@@ -1132,7 +1133,7 @@ async function plan(page){
   add('fragments', ['cuts', 'papers', 'loops', 'clear']);
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
-  add('song', ['loops', 'clear', 'hears', 'light']);
+  add('song', ['loops', 'clear', 'hears', 'light', 'totem loops', 'totem clear', 'totem hears', 'totem light']);
   add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
