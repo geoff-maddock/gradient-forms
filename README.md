@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 125 visualizers, 23 layer effects and 252 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 125 visualizers, 23 layer effects and 262 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -141,17 +141,19 @@ Search **Audio life forms** in Browse for nine scenes built round the four.
 
 ## Poster city
 
-**Neon crossing** looks up a city street through a very wide lens: posters of half-machine people and stranger creatures, signs in letters nobody can read, towers of black glass, blades along the kerb and a black sun in the middle of its orbits. Everything is drawn in fine lines and airbrushed metal, in six inks from the palette plus black and white. It is modelled on the crowded city collages of [Zabiwa](https://zabiwa.com/), with its own characters.
+**Neon crossing** looks up a city street through a very wide lens: posters of science-fiction anime people, visitors from elsewhere and machines, signs in Japanese, Korean and Chinese, black towers, blades along the kerb and a black sun in the middle of its orbits. Everything is printed flat, in six inks from the palette plus black and white. It is modelled on the crowded city collages of [Zabiwa](https://zabiwa.com/), with its own characters.
 
-- **Cast of posters** draws a new set of faces, creatures and signs for each number, and **Street plan** moves the buildings. Both are drawn from code, so there are 100 of each.
-- **In the middle** puts a column or a flying saucer in the street, **Someone close by** sets a figure in front of you, **Creatures on the roofs** puts more of them above the shops, and **Head in the sky** hangs a demon in the smoke.
+- **Cast of posters** gives the pictures new grounds, colours and slogans for each number, and **Street plan** moves the buildings. There are 100 of each.
+- There are three banks of posters: **Cyberpunk posters**, **Advertising posters** (drinks, noodles, shades, a lucky cat) and **Gonzo bizarro posters** (fur, teeth, eyeballs, a television for a head). Each slider sets how much of the street that bank gets, so all three can hang side by side. **Mix-ups** crosses them: the picture of one bank with the layout and words of another, often with one of its things pasted on. **Figures** picks whose people and giants stand in the street.
+- The signs are real words. The cyberpunk ones are about cyberpunk cities and the politics of the galaxy: “votes for aliens”, “orbital parliament”, “don’t sell your memories”. The list, with the English, is `POSTER_WORDS` in `src/js/02t-posters.js`. After adding a character, run `tools/poster-art/words.py`.
+- **In the middle** puts a column or a flying saucer in the street, **Someone close by** sets a figure in front of you, **Figures on the roofs** puts more above the shops, and **Head in the sky** hangs a giant in the smoke.
 - Drag the picture to look round and use the wheel to walk. **Off** in the Look tab (Mouse over the image) stops that. **Look round**, **Look up**, **Walk down the street** and **Step to the side** are the same moves as sliders.
 - **Drive down the street** takes you a whole number of blocks a loop. **Lens: long → wide** and **Look up** set how far the towers lean in.
 - Drop a picture on the page to hang it among the posters. **Your picture on the posters** sets how many show it. A cut-out with a clear background can also stand on the column (**On top**) or close by (**Who**): choose **your picture**.
 
-**Hoarding** is one of those posters on a lit board, a wall of them pasted over one another, or a creature cut out on a clear background to put over other layers.
+**Hoarding** is one of those posters on a lit board, a wall of them pasted over one another, or a figure cut out on a clear background to put over other layers.
 
-**Poster ink** is an effect that redraws any layers the same way: flat inks, black shadows with sprayed edges, an ink line and a bright rim. **Colours: palette inks → its own** keeps the picture's own colours. Search **Poster city** in Browse for ten scenes.
+**Poster ink** is an effect that redraws any layers the same way: flat inks, black shadows with sprayed edges, an ink line and a bright rim. **Colours: palette inks → its own** keeps the picture's own colours. Search **Poster city** or **Adverts and monsters** in Browse for ten scenes each.
 
 ## Unlikely pairs and Folded worlds
 
