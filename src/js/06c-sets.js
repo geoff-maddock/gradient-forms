@@ -25,7 +25,7 @@ const SETS = [
   {id:'design', kind:'form', name:'Graphic design', about:'Backgrounds, shapes, brushes and printed marks to build a poster from.',
     ids:['gradField', 'shape', 'lines', 'gradBrush', 'gradBlend', 'gradLens', 'cutout', 'texture', 'registration', 'kineticStamps', 'sigil', 'glyphSynth', 'guilloche', 'ribbonLoom', 'signalOrchard']},
   {id:'collage', kind:'form', name:'Collage & illustration', about:'Cut paper, faces, gems, flowers and wrecked pictures.',
-    ids:['cutup', 'pictureDust', 'glyphs', 'beadCoils', 'arcadeConsole', 'flora', 'ribbons', 'gems', 'mask', 'inkPaint', 'carvedRelief', 'specimen', 'gridWreck', 'splinters']},
+    ids:['cutup', 'pictureDust', 'glyphs', 'beadCoils', 'arcadeConsole', 'flora', 'ribbons', 'gems', 'mask', 'inkPaint', 'carvedRelief', 'specimen', 'gridWreck', 'splinters', 'crossing', 'hoarding']},
   {id:'type', kind:'form', name:'Type', about:'Your words, as neon, chrome, ink and more.',
     ids:['textBloom', 'textNeon', 'textMarquee', 'textEcho', 'textGlitch', 'textRing', 'textHalftone', 'textDissolve', 'textSynth', 'wordWarp', 'textTopo', 'textReveal', 'textDrip']},
   {id:'machines', kind:'form', name:'Robots & guardians', about:'Walking machines and temple figures.',
@@ -37,7 +37,7 @@ const SETS = [
   {id:'fxBend', kind:'fx', name:'Mirror & bend', about:'Move the picture around: mirrors, folds, ripples and slices.',
     ids:['fxKaleido', 'fxDisplace', 'fxDroste', 'fxFold', 'fxWire', 'fxSlit', 'fxPull']},
   {id:'fxFinish', kind:'fx', name:'Print & paint', about:'Redraw the picture in dots, ink, lines, glitter or fewer colours.',
-    ids:['fxDust', 'fxPoster', 'fxDither', 'fxEdge', 'fxContour', 'fxMarks', 'fxPigment', 'fxPatternInk', 'fxGlitter']},
+    ids:['fxDust', 'fxPoster', 'fxDither', 'fxEdge', 'fxContour', 'fxMarks', 'fxPigment', 'fxPatternInk', 'fxInk', 'fxGlitter']},
   {id:'fxGlitch', kind:'fx', name:'Glitch & time', about:'Trails, stutters, cuts on the beat and broken screens.',
     ids:['fxRgb', 'fxPixel', 'fxTrails', 'fxMosh', 'fxBoil', 'fxRecut']},
 ];

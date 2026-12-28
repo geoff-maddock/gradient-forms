@@ -55,14 +55,15 @@ const ADDED = [
   ['2026-12-27', ['songform', 'totem'],
     ['Hall of wonders', 'The fortune wheel', 'Knock on the beat', 'Moon procession', 'Totem dance', 'Window shopping', 'Canopy caller', 'Dawn chorus',
     'Call and answer', 'Trill weave', 'Honey totem', 'Totem duet', 'Songbird specimen']],
-  ['2026-12-28', ['pigment', 'bloom', 'fever', 'staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots', 'fxMosh'],
+  ['2026-12-28', ['pigment', 'bloom', 'fever', 'staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots', 'fxMosh', 'crossing', 'hoarding', 'fxInk'],
     ['Powder keg', 'Gilded garden', 'Banknote orchid', 'Rose window', 'Black sun orchid', 'Eclipse caller', 'Chrome drain', 'Reef on the radar',
     'Pearl tide', 'Anchor in the storm', 'Wired heart', 'Static idol', 'Totem hall', 'Wire star mercury', 'Flame window', 'Disco crypt', 'Lattice moon',
     'Woven planet', 'Ice mandala', 'Coral without end', 'Orchard under rain', 'Contour ghost', 'Pill weather', 'Lens at the end of the tunnel',
     'Echo ring', 'Heads in the petals', 'Loom flower', 'Fever ward', 'Altar of static', 'Idol close up', 'Idol in the wreck', 'Guardian, file damaged',
     'Petals still loading', 'Congregation', 'Eight hundred fingers', 'Tank failure', 'Night swim', 'Moth in the machine', 'Porch light', 'Open wide',
     'Swallowed signal', 'Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Old adverts', 'Bake sale', 'Bootleg shelf', 'Lost episode',
-    'Visitor in the fever room']],
+    'Visitor in the fever room', 'Six-ink city', 'Saucer over the crossing', 'No stopping', 'Escaped from the poster', 'Top of the bill',
+    'Demon off the press', 'Flower in six inks', 'Guardian, second printing']],
 ];
 const ADDED_ON = new Map();   // form id, or 'scene ' + starter name → {day, n: its place in the list}
 for(const [day, forms, scenes] of ADDED) for(const k of [...forms, ...scenes.map(s => 'scene ' + s)]) ADDED_ON.set(k, {day, n: ADDED_ON.size});

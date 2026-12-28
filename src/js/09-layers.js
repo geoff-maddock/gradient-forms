@@ -707,6 +707,7 @@ const SCENE_DEFS = [
   ...pairingScenes(),
   ...feverScenes(),
   ...mascotScenes(),
+  ...crossingScenes(),
   // Portal and Collage glyphs together. With an audio file or live audio, the doors and the glyphs follow its beat
   {name:'Hall of wonders', layers:[
     {vis:'rays', preset:2, ...BOTTOM, pal:['#ffcf33', '#ff7f3f', '#e8356d'], bg:{mode:0, c0:'#ffcf33', c1:'#ff7f3f'}},
@@ -748,6 +749,7 @@ const STARTER_GROUPS = [
   ['Fever rooms', ['Fever ward', 'Altar of static', 'Idol close up', 'Idol in the wreck', 'Guardian, file damaged', 'Petals still loading', 'Congregation', 'Eight hundred fingers', 'Tank failure', 'Night swim', 'Moth in the machine', 'Porch light', 'Open wide', 'Swallowed signal']],
   ['Mascots', ['Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Old adverts', 'Bake sale', 'Bootleg shelf', 'Lost episode', 'Visitor in the fever room']],
   ...pairingGroups(),
+  ...crossingGroups(),
   ['Wreckage', ['Glitch totem', 'Shard gate', 'Liquid on wire', 'Dragged portrait', 'Wreck sheet', 'Square burst']],
   ['Steered figures', ['Engraved guardian', 'Pressed rings', 'Hyperbolic rings', 'Ribbon under the spiral', 'Two suns of checks', 'Late petals']],
   ['Brush studies', ['Rubbed out', 'Punched rings', 'Letter ribbon', 'Rolling word', 'Drawn flower', 'Loose scrawl']],

@@ -35,7 +35,7 @@ const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {meshIndices, SONG_LIB, MASCOTS, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {POSTER_KINDS, POSTER_NAMES, POSTER_CUTS, POSTER_COLS, POSTER_ROWS, posterInk, posterPen, meshIndices, SONG_LIB, MASCOTS, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -55,7 +55,7 @@ for (const id of R.VIS_ORDER) {
     const [pid, , min, max, step, def] = p;
     ok(min < max && step > 0, `${id}.${pid}: bad range`);
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
-    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
+    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || !!(sc.posters && pid === 'cast') || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
   ok(R.BANKS[id] && R.BANKS[id].length >= 6, `${id}: expected at least 6 presets`);
   for (const e of R.BANKS[id] || []) {
@@ -1591,7 +1591,7 @@ section('recorded performances');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxMosh,fxPull,fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxFold,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk', `twenty-two effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxMosh,fxPull,fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxFold,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk,fxInk', `twenty-three effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -5891,6 +5891,21 @@ section('sound totem');
   const p = Object.fromEntries(sc.params.map(d => [d[0], d[5]])), n = sc.mesh.map(m => m.count(p));
   ok(sc.mesh.length === 5 && n[1] === 32*p.rods && n[2] === 2 && n[4] === p.grains*1000 && sc.mesh.slice(0, 4).every(m => m.rows*m.cols < 65536), 'discs, rods, column, beads and grains');
   const none = {...p, combs: 0, column: 0, beads: 0, grit: 0}; ok(sc.mesh.slice(1).every(m => m.count(none) === 0), 'a part that is turned off is not drawn');
+}
+
+/* Neon crossing, Hoarding (02u-crossing.js), their posters (02t-posters.js) and Poster ink (05g-block-ink.js) */
+section('poster city');
+{
+  for (const [id, set] of [['crossing', 'collage'], ['hoarding', 'collage'], ['fxInk', 'fxFinish']]) {
+    const sc = R.SCENES[id]; ok(R.homeSet(id).id === set && R.BANKS[id].length === 6 && R.MOTION_BANKS[id].length === 6, `${id}: in its set, with six presets and six motion sets`);
+    for (const b of R.BANKS[id]) for (const [k, v] of Object.entries(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && v >= d[2] && v <= d[3], `${id}: ${b.name} sets ${k} to ${v}, within its range`); }
+    if (id !== 'fxInk') for (const d of sc.params) ok(sc.groups[d[0]], `${id}: ${d[0]} has a group`);
+  }
+  // inks sit on the corners of a cube, so any mix of two stays between them
+  ok(R.posterInk('y') === 'rgb(255,255,0)' && R.posterInk('w') === 'rgb(255,255,255)' && R.posterInk('r', .5) === 'rgb(255,128,128)' && R.posterInk('b', -.5) === 'rgb(0,0,128)', 'inks are cube corners, lighter towards white and darker towards black');
+  ok(R.POSTER_NAMES.length === R.POSTER_KINDS && R.POSTER_COLS*R.POSTER_ROWS === 2*R.POSTER_KINDS + 2*R.POSTER_CUTS.length + 8, 'every poster and cut-out has two places on the sheet, and lettering has a row');
+  const roll = n => { const P = R.posterPen({}, n); return [0, 1, 2, 3].map(() => P.rnd()).join(); }; ok(roll(5) === roll(5) && roll(5) !== roll(6), 'a number always draws the same poster');
+  ok(/posterTex\.clear\(\)/.test(fnSource('forgetGLResources')), 'posters are drawn again after the graphics card is lost');
 }
 
 /* Pigment tower and Gilded bloom (02p-pigment.js) */

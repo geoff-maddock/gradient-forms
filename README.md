@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 123 visualizers, 22 layer effects and 242 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 125 visualizers, 23 layer effects and 250 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -138,6 +138,19 @@ Turn on a microphone or an audio file under **Motion → Audio** and it grows fr
 **Gilded bloom** is a grainy trunk studded with metal. A hit throws out a splash that tears into threads of liquid metal, or a ruffled petal, and some send off a fan of light. Dust drifts and gathers into threads round it. Both are modelled on Andy Thomas's sound pieces, and like the totem they work out every piece from its age instead of running a simulation. They draw a hundred thousand grains or more, so lower **Loose grains** if they run slowly.
 
 Search **Audio life forms** in Browse for nine scenes built round the four.
+
+## Poster city
+
+**Neon crossing** looks up a city street through a very wide lens: posters of faces and creatures, signs in made-up lettering, bushes, a brushed zebra crossing, and a sky of curls, smoke, rays or stars. Everything is in six flat inks from the palette plus black and white. It is modelled on the crowded city collages of [Zabiwa](https://zabiwa.com/), with its own characters.
+
+- **Cast of posters** draws a new set of faces, creatures and signs for each number, and **Street plan** moves the buildings. Both are drawn from code, so there are 100 of each.
+- **In the middle** puts a column or a flying saucer in the street, **Someone close by** sets a figure in front of you, and **Head in the sky** hangs a demon in the smoke.
+- **Drive down the street** takes you a whole number of blocks a loop. **Lens: long → wide** and **Look up** set how far the towers lean in.
+- Drop a picture on the page to hang it among the posters. **Your picture on the posters** sets how many show it.
+
+**Hoarding** is one of those posters on a lit board, a wall of them pasted over one another, or a creature cut out on a clear background to put over other layers.
+
+**Poster ink** is an effect that redraws any layers the same way: flat inks, black shadows with sprayed edges, an ink line and a bright rim. **Colours: palette inks → its own** keeps the picture's own colours. Search **Poster city** in Browse for eight scenes.
 
 ## Unlikely pairs and Folded worlds
 

@@ -312,6 +312,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uTable) bindTable(loc, sc.table);   // numbers a form looks up instead of holding them in its shader
   if(loc.uSong) bindSong(loc, st.p, ph);   // the sound of the last few seconds, or a made-up song (08a1-song.js)
   if(loc.uIcons) bindIcons(loc, ep.family, sc.icons && !sc.icons(ep));
+  if(loc.uPosters) bindPosters(loc, sc, ep);   // poster art, drawn the first time a cast is seen (02t-posters.js)
   if(sc.kind === 'fx') i1('uSrc', 4);
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
   if(sc.kicks){ f('uKickN', kickCount()); f('uKickAge', kickAge()); }

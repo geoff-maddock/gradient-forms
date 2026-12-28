@@ -93,6 +93,27 @@ const VARIANTS = {
     {n:'Cupped tulip', p:{petals:7,petalLen:.8,petalWid:.32,petalThk:.2,cup:1.2,inner:0,sepals:0,center:0,headTilt:.3,nod:.5,nodCycles:2,thorns:0}, g:{palCycles:3}, pal:'blood', bg:'warm'},
     {n:'Spiral spin', p:{petals:21,inner:1,innerScale:.8,sepals:1,cup:-.3,spinCycles:3,stemWave:.6,stemFreq:2.5,swayCycles:3,thorns:0}, g:{palCycles:4}, pal:'vapor', bg:'deep'},
   ],
+  crossing:[
+    {n:'Saucer after dark', p:{sky:1, middle:2, midX:2.9, midZ:7.6, midH:1.2, walls:.9, plan:13, cast:16, shade:.4, roadInk:1, skyInk:0, bolt:0, guest:1, watcher:1, watchX:-.85, bend:.5, haze:.9, street:6, bushes:.4, patches:.1, lights:.3, signs:.6, crossAt:.8, dry:.15, swaps:2}, pal:['#ff5a26','#2f8f4e','#3a3f8f','#7f84cf','#e8309a','#ffb24a']},
+    {n:'Rush hour', p:{sky:2, drive:6, middle:0, watcher:0, beast:1.6, street:2.6, plan:6, cast:9, wide:2.2, look:.3, swaps:0, zebra:.5, skyInk:5, sway:.6, walls:.2, bushes:.6, haze:.3}, pal:['#ff2a4a','#19d3c5','#231a6b','#ff9ad0','#ff5a1f','#ffd21f'], g:{loop:10}},
+    {n:'Red alert', p:{sky:1, middle:0, watcher:.85, watchX:0, beast:1.8, street:5, plan:15, cast:21, walls:.15, lights:.25, signs:1, roadInk:0, skyInk:0, demon:1.15, curl:1, haze:.5, twinkle:.8}, pal:['#ff1a1a','#c4141c','#3a0a12','#d8c8c0','#ff5148','#f2e6d8']},
+    {n:'Sugar district', p:{sky:0, walls:1, plan:8, cast:12, street:3.8, middle:1, watcher:.9, guest:3, watchX:.75, bolt:.5, skyInk:3, shade:.05, lights:.5, bulbs:1, haze:.7, curl:1}, pal:['#ff5f8f','#7fe0b0','#5aa8f0','#ffc3e6','#ff8ad8','#ffd86a']},
+    {n:'One lamp left on', p:{sky:3, walls:.5, plan:2, cast:5, street:3, middle:0, bolt:0, watcher:.9, watchX:-.6, lights:.75, signs:.35, beast:0, shade:.5, roadInk:4, skyInk:3, boards:1.1, haze:.8, look:.5, patches:0}, pal:['#e8452c','#4aa6a0','#1d2f6f','#6f86c9','#b04a9a','#ffc861']},
+  ],
+  hoarding:[
+    {n:'Fly-posted wall', p:{across:5, turn:.5, lean:-.35, mess:.7, wear:.3, slideY:4, sway:.6, size:1}},
+    {n:'Smoke demon', p:{who:16, size:.9, turn:0, lean:0, tilt:0, blinks:3, paper:.15}, pal:['#ff3a1a','#2f9a52','#3a3f8f','#a5a8ee','#e8309a','#ffb24a'], bg:{mode:2, c0:'#3b30b8', c1:'#0b0818'}},
+    {n:'Eyeball beast', p:{who:19, cast:7, size:.92, turn:0, lean:0, tilt:0, sway:.7, paper:.15}, bg:{mode:2, c0:'#3b30b8', c1:'#0b0818'}},
+    {n:'Creatures, torn', p:{across:4, only:2, mess:1, wear:.75, slideX:4, slideY:0, turn:-.35, lean:.15, tilt:-.15, cast:11, size:1.1}, pal:['#ff4a2a','#5fc48a','#27306f','#b9b0ea','#f04a9a','#ffbe4a']},
+    {n:'Corner cat', p:{who:9, cast:2, turn:-.55, lean:-.3, tilt:-.08, persp:1, bulbs:0, frame:.03, frameInk:4, depth:.3, dots:.35, glow:.9}, bg:{mode:0, c0:'#180a2a', c1:'#4a1a6a'}},
+  ],
+  fxInk:[
+    {n:'Its own colours', p:{own:1, simple:.5, dark:.25, light:.2, line:.8}},
+    {n:'Red, cream and black', p:{dark:.45, mid:.2, light:.55, rim:0, line:1}, pal:['#e8241c','#ff5a3a','#b01218']},
+    {n:'Long shadows', p:{dark:.7, mid:.9, light:.1, rim:1, rimInk:5, spray:.8, contrast:1.6}, pal:['#ff5a26','#2f8f4e','#3a3f8f','#7f84cf','#e8309a','#ffb24a']},
+    {n:'Sprayed gouache', p:{spray:1, simple:.55, line:.15, fine:.2, rim:.2, dark:.3, mid:.8, paper:.8}, pal:['#ef6a3a','#3f8f6a','#39427f','#8f94d8','#d8588a','#f2bf6a']},
+    {n:'Big flat shapes', p:{simple:1, wobble:.7, line:1.3, fine:.25, rim:.8, dark:.22, mid:.2, steps:8}},
+  ],
   gridWreck:[
     {n:'White room', p:{slabs:4,cover:.5,scale:.9,rake:-.9,stretch:4,tear:.35,shift:.7,slices:34,chips:.35,grid:34,gridW:.07,gridAngle:.3,gridTilt:.6,gridOn:.2,dots:.6,streak:.8,relief:.7,rimW:.7,steps:0,colours:3}, pal:['#ff9a1a','#3f86e8','#b79af0','#2d4d8c','#f28fd0','#8fa3b8'], bg:'white'},
     {n:'Night survey', p:{slabs:3,cover:.28,scale:1.4,rake:.35,stretch:1.6,tear:.8,shift:.2,chips:.9,chipSize:1.1,grid:22,gridW:.06,gridAngle:-.35,gridTilt:.9,gridBend:.9,gridOn:.35,dots:.9,streak:.2,relief:.8,rimW:1,fringe:.5,steps:24}, pal:['#8a7bd8','#d23a94','#f2efe6','#a7e52c','#5a3fa8','#26d0ff'], bg:'black'},

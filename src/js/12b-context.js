@@ -13,7 +13,7 @@ function forgetGLResources(){
   matteProg = null; matteFBs.length = 0;
   forgetXfade();
   tlFBs.length = tlMixFBs.length = tlDimFB.length = gradeBuffers.length = rackFBs.length = 0; gradeProgram = null;
-  flyerTex = flyerProg = specTex = iconTex = null;
+  posterTex.clear(); flyerTex = flyerProg = specTex = iconTex = null;
   flyerKey = '';
   feedbackEpoch++;
   textCache.clear();
