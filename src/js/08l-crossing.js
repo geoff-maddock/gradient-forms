@@ -6,6 +6,8 @@ const crossingScenes = () => {
     {name:'Six-ink city', aspect:.8, layers:[top('crossing', 0, 'City')]},
     {name:'Saucer over the crossing', aspect:.8, layers:[top('crossing', 1, 'City')]},
     {name:'No stopping', aspect:1.7778, layers:[top('crossing', 2, 'Street', {wide:1.45, look:.24, boards:1.15})]},
+    {name:'Under the column', aspect:.8, layers:[top('crossing', 0, 'City', {walk:5.4, yaw:-.5, look:.86, watcher:0, wide:1.9})]},
+    {name:'Looking back', aspect:1.7778, layers:[top('crossing', 5, 'Street', {yaw:3.05, walk:12, look:.3, wide:1.5, guest:4, watchX:.8, watcher:1.05})]},
     // a cut-out creature in front of a wall of posters
     {name:'Escaped from the poster', aspect:.8, layers:[top('hoarding', 1, 'Wall', {only:1}), top('hoarding', 3, 'Beast', {size:.8, sway:1})]},
     {name:'Top of the bill', aspect:1, layers:[top('rays', 0, 'Rays'), top('fxInk', 0, 'Ink', {light:.1}), top('hoarding', 0, 'Poster', {size:.7}, {bg:{mode:2}})]},

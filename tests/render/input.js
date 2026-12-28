@@ -104,6 +104,17 @@ const CHECKS = {
     await page.keyboard.down('Control'); await page.mouse.wheel(0, -120); await page.keyboard.up('Control'); await page.waitForTimeout(100);
     assert(await page.evaluate(() => S.g.zoom) > z, 'Ctrl and the wheel did not zoom');
   },
+  // In a street, dragging turns your head, the wheel walks, and Ctrl with the wheel still zooms
+  async lookRound({page}){
+    // this is about the mouse, not the picture, which run.js checks: drawing the street in software took Firefox over ten minutes on GitHub's Mac
+    await page.evaluate(() => { draw = () => {}; }); await mouseLook(page); await page.evaluate(() => { SETTINGS.mouseMode = 'off'; SETTINGS.mouseStill = false; setLayers([layerFromDef({vis: 'crossing', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); syncMouse(); });
+    const [x, y] = await middle(page), now = () => page.evaluate(() => ({yaw: S.p.yaw, look: S.p.look, walk: S.p.walk, zoom: S.g.zoom})), a = await now();
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 80, y + 40, {steps: 4}); await page.mouse.up(); const b = await now();
+    assert(b.yaw < a.yaw && b.look > a.look && b.walk === a.walk, `dragging right and down went from ${JSON.stringify(a)} to ${JSON.stringify(b)}`);
+    await page.mouse.wheel(0, -100); await page.waitForTimeout(100); const c = await now(); assert(c.walk > b.walk && c.zoom === b.zoom, 'the wheel did not walk');
+    await page.keyboard.down('Control'); await page.mouse.wheel(0, -120); await page.keyboard.up('Control'); await page.waitForTimeout(100); assert((await now()).zoom > c.zoom, 'Ctrl and the wheel did not zoom');
+    await page.evaluate(() => setMouseMode('off')); const d = await now(); await page.mouse.down(); await page.mouse.move(x - 60, y, {steps: 3}); await page.mouse.up(); assert((await now()).yaw === d.yaw, 'Off still moved the view');
+  },
   // Auto setup: strong sliders on the mouse for one form, and pointer routes for a stack, without touching the look
   async autoSetup({page}){
     await small(page);

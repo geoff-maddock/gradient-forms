@@ -114,7 +114,7 @@ window.addEventListener('keydown', e=>{
   else if(/^[0-9]$/.test(e.key)){ loadBank(e.key === '0' ? 9 : +e.key - 1); }
   else if(e.key === ']'){ const n = bankList(S.scene).length; loadBank(((S.bank|0) + 1) % n); }
   else if(e.key === '['){ const n = bankList(S.scene).length; loadBank(((S.bank|0) - 1 + n) % n); }
-  else if(e.key==='d'||e.key==='D') setMouseMode(mouseNextMode(SETTINGS.mouseMode));   // 12e-mouse.js
+  else if(e.key==='d'||e.key==='D') setMouseMode(mouseNextMode(mouseModeNow()));   // 12e-mouse.js
   else if(e.key==='m'||e.key==='M'){ SETTINGS.morph = !SETTINGS.morph; saveSettings(); if(!SETTINGS.morph){ cancelMorph(); cancelXfade(); } buildPanel(); }
   else if((e.key==='ArrowRight' || e.key==='ArrowLeft') && document.activeElement.type !== 'range'){
     selectVisualizer(stepForm(S.scene, e.key==='ArrowRight' ? 1 : -1));

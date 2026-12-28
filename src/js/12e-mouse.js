@@ -21,7 +21,9 @@ mouseCross.innerHTML = '<i class="h"></i><i class="v"></i><span></span>';
 canvas.parentNode.appendChild(mouseChip); canvas.parentNode.appendChild(mouseCross);
 
 const mouseIgnored = ()=> overviewOn || stageMode || liveOn || !!recording;   // Overview, Stage mode, clean output and exports
-const mouseOn = ()=> SETTINGS.mouseMode !== 'off' && !mouseIgnored();
+// a form you stand inside (a street) turns and walks without switching Drag on first, until Off is picked
+const mouseModeNow = ()=> SETTINGS.mouseMode === 'off' && !SETTINGS.mouseStill && mouseSt() && MOUSE_MAP[mouseSt().scene]?.look ? 'drag' : SETTINGS.mouseMode;
+const mouseOn = ()=> mouseModeNow() !== 'off' && !mouseIgnored();
 const mouseLayer = ()=> LAYERS[ACTIVE] || null;
 const mouseSt = ()=> { const L = mouseLayer(); return L ? L.st : S; };
 const mouseLocked = ()=> !!(mouseLayer() && LAYERS[ACTIVE].lock);
@@ -63,12 +65,12 @@ function mouseFrac(e){
   const r = canvas.getBoundingClientRect();
   return {x: (e.clientX - r.left)/(r.width || 1), y: (e.clientY - r.top)/(r.height || 1)};
 }
-const DRAG_WORDS = {orbit: 'drag to turn and tilt', pan: 'drag to move the centre', spin: 'drag round the middle to turn', none: 'nothing to drag here'};
+const DRAG_WORDS = {orbit: 'drag to turn and tilt', pan: 'drag to move the centre', spin: 'drag round the middle to turn', look: 'drag to look round · wheel to walk', none: 'nothing to drag here'};
 function mouseChipText(){
   const st = mouseSt(); if(!st) return '';
   if(mouseLocked()) return 'Mouse · this layer is locked';
-  if(SETTINGS.mouseMode === 'drag' && movingFigure()) return figureParts().some(l=>l.lock) ? 'Mouse · unlock all figure parts to move' : 'Mouse · drag figure · wheel to scale';
-  if(SETTINGS.mouseMode === 'drag') return 'Mouse · ' + DRAG_WORDS[mouseDragKind(st.scene)];
+  if(mouseModeNow() === 'drag' && movingFigure()) return figureParts().some(l=>l.lock) ? 'Mouse · unlock all figure parts to move' : 'Mouse · drag figure · wheel to scale';
+  if(mouseModeNow() === 'drag') return 'Mouse · ' + DRAG_WORDS[mouseDragKind(st.scene)];
   const [x, y] = mouseXYPair(st.scene, SETTINGS.mouseXY, st.p), w = mouseWheelTarget(st.scene, SETTINGS.mouseWheel), lbl = k => { if(k === 'zoom') return 'Zoom'; const d = mouseParamDef(st.scene, k); return d ? d[1] : k; };
   return `Mouse · X ${lbl(x)} · Y ${lbl(y)}${w ? ' · wheel ' + lbl(w) : ''}`;
 }
@@ -88,10 +90,10 @@ function syncMouse(){
 }
 function mouseCursor(){
   if(!mouseOn() || mouseLocked()) return '';
-  return (mouseGMode || SETTINGS.mouseMode) === 'xy' ? 'crosshair' : mouseG ? 'grabbing' : 'grab';
+  return (mouseGMode || mouseModeNow()) === 'xy' ? 'crosshair' : mouseG ? 'grabbing' : 'grab';
 }
 function mouseShowCross(f){
-  const st = mouseSt(); if(!st || (mouseGMode || SETTINGS.mouseMode) !== 'xy'){ mouseCross.hidden = true; return; }
+  const st = mouseSt(); if(!st || (mouseGMode || mouseModeNow()) !== 'xy'){ mouseCross.hidden = true; return; }
   const pair = mouseXYPair(st.scene, SETTINGS.mouseXY, st.p), r = canvas.getBoundingClientRect(), s = canvas.parentNode.getBoundingClientRect();
   const cx = Math.min(1, Math.max(0, f.x)), cy = Math.min(1, Math.max(0, f.y));
   Object.assign(mouseCross.style, {left: (r.left - s.left) + 'px', top: (r.top - s.top) + 'px', width: r.width + 'px', height: r.height + 'px'});
@@ -105,7 +107,7 @@ function mouseShowCross(f){
 const mouseRefresh = ()=> { refreshSliders(); requestDraw(); if(NOTE_REFRESH) NOTE_REFRESH(); };
 // k: 1, or MOUSE_FINE with Shift (Drag moves a fifth as far; X–Y nudges from where the sliders are instead of jumping)
 function mouseApplyAt(st, f, k){
-  const mode = mouseGMode || SETTINGS.mouseMode;
+  const mode = mouseGMode || mouseModeNow();
   if(mode === 'xy'){
     const pair = mouseXYPair(st.scene, SETTINGS.mouseXY, st.p);
     if(k !== 1){ if(mouseAt) mouseXYNudge(st, pair, f.x - mouseAt.x, f.y - mouseAt.y, k, mouseLimitsFor(st)); }
@@ -113,7 +115,7 @@ function mouseApplyAt(st, f, k){
   } else if(mouseAt && movingFigure()) transformFigure(2*k*(f.x-mouseAt.x),2*k*(mouseAt.y-f.y),1);
   else if(mouseAt) mouseDragApply(st, mouseDragKind(st.scene), mouseAt, f, canvas.width/(canvas.height || 1), k);
 }
-function setMouseMode(m){ SETTINGS.mouseMode = m; saveSettings(); buildPanel(); syncMouse(); }
+function setMouseMode(m){ SETTINGS.mouseMode = m; SETTINGS.mouseStill = m === 'off'; saveSettings(); buildPanel(); syncMouse(); }
 canvas.addEventListener('pointerdown', e=>{
   if(e.button !== 0 || !mouseOn() || e.defaultPrevented) return;
   if(mouseG){   // a second finger joins the press: in Drag mode two fingers pinch to zoom
@@ -124,12 +126,12 @@ canvas.addEventListener('pointerdown', e=>{
   }
   if(flyerPartAt(e)) return;   // flyer text keeps the press
   const st = mouseSt(); if(!st) return;
-  const group = mouseModeFor(SETTINGS.mouseMode,e.altKey)==='drag' && movingFigure();
+  const group = mouseModeFor(mouseModeNow(),e.altKey)==='drag' && movingFigure();
   const snapshot = group ? ()=>JSON.stringify(figureParts().map(placeOf).map(l=>[l.x,l.y,l.scale])) : undefined;
   mouseG = mouseGesture(st, mouseLocked() || (group && figureParts().some(l=>l.lock)), saveHash, mouseRefresh, mouseSt, snapshot);   // saveHash: the link, undo (one step) and the clip on screen
   if(!mouseG){ syncMouse(); return; }
   e.preventDefault(); canvas.setPointerCapture(e.pointerId); cancelMorph();
-  mouseGMode = mouseModeFor(SETTINGS.mouseMode, e.altKey);
+  mouseGMode = mouseModeFor(mouseModeNow(), e.altKey);
   mouseAt = mouseFrac(e); mouseTouches.clear(); mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY}); mousePinch = 0;
   if(mouseGMode === 'xy'){ const f = mouseAt; if(!e.shiftKey) mouseG.apply(s => mouseApplyAt(s, f, 1)); mouseShowCross(f); }   // Shift: nudge from here, don't jump
   canvas.style.cursor = mouseCursor();
@@ -151,7 +153,7 @@ canvas.addEventListener('pointermove', e=>{
   }
   if(!flyerDrag && !flyerPartAt(e)) canvas.style.cursor = mouseCursor();
   // X–Y on hover, when press-to-play is off: saved after a pause, like a slider
-  if(SETTINGS.mouseMode === 'xy' && !SETTINGS.mouseHold && !flyerDrag && !flyerPartAt(e) && !mouseLocked() && e.pointerType === 'mouse'){
+  if(mouseModeNow() === 'xy' && !SETTINGS.mouseHold && !flyerDrag && !flyerPartAt(e) && !mouseLocked() && e.pointerType === 'mouse'){
     const st = mouseSt(); if(!st) return;
     cancelMorph(); mouseApplyAt(st, f, 1); mouseRefresh(); mouseShowCross(f); saveHashSoon();
   }
@@ -184,8 +186,8 @@ canvas.addEventListener('wheel', e=>{
   if(!mouseOn() || mouseLocked()) return;
   const st = mouseSt(); if(!st) return;
   // Ctrl-wheel zooms in either mode (a trackpad pinch arrives as one), Alt uses the other mode's wheel, Shift is fine
-  const zoomKey = e.ctrlKey, xy = mouseModeFor(SETTINGS.mouseMode, e.altKey) === 'xy' && !zoomKey;
-  const target = xy ? mouseWheelTarget(st.scene, SETTINGS.mouseWheel) : 'zoom';
+  const zoomKey = e.ctrlKey, xy = mouseModeFor(mouseModeNow(), e.altKey) === 'xy' && !zoomKey;
+  const target = xy ? mouseWheelTarget(st.scene, SETTINGS.mouseWheel) : !zoomKey && MOUSE_MAP[st.scene]?.wheel || 'zoom';
   if(!target || (target === 'zoom' && SCENES[st.scene].kind === 'fx')) return;
   e.preventDefault();
   cancelMorph();
@@ -204,15 +206,15 @@ const MOUSE_KEYS_HINT = 'Hold <b>Shift</b> for fine control, <b>Alt/⌥</b> to u
 function buildMouseSection(){
   const s = section('Mouse over the image', false), st = mouseSt(), scene = st && st.scene;
   const modes = [['off', 'Off'], ['drag', 'Drag'], ['xy', 'X–Y']];
-  s.innerHTML = `<div class="seg mouseSeg">${modes.map(([m, l]) => `<button data-m="${m}" class="${SETTINGS.mouseMode === m ? 'on' : ''}" aria-pressed="${SETTINGS.mouseMode === m}">${l}</button>`).join('')}</div><div class="mouseBody"></div>`;
+  s.innerHTML = `<div class="seg mouseSeg">${modes.map(([m, l]) => `<button data-m="${m}" class="${mouseModeNow() === m ? 'on' : ''}" aria-pressed="${mouseModeNow() === m}">${l}</button>`).join('')}</div><div class="mouseBody"></div>`;
   s.querySelectorAll('.mouseSeg button').forEach(b => b.onclick = ()=>setMouseMode(b.dataset.m));
   const body = s.querySelector('.mouseBody'), hint = h => { const n = document.createElement('div'); n.className = 'hint'; n.innerHTML = h; body.appendChild(n); };
   syncMouse();
   if(!scene) return;
   buildAutoSetup(s);   // 12e1-auto-setup.js
-  if(SETTINGS.mouseMode === 'off'){ hint(LAYERS.some(hasPointerRoutes) ? 'The layers follow the pointer. <b>Drag</b> and <b>X–Y</b> play the selected layer as well.' : 'The mouse leaves the image alone. Pick <b>Drag</b> to turn, move or zoom the form with the mouse, or <b>X–Y</b> to play two sliders by moving over the image.'); return; }
+  if(mouseModeNow() === 'off'){ hint(LAYERS.some(hasPointerRoutes) ? 'The layers follow the pointer. <b>Drag</b> and <b>X–Y</b> play the selected layer as well.' : 'The mouse leaves the image alone. Pick <b>Drag</b> to turn, move or zoom the form with the mouse, or <b>X–Y</b> to play two sliders by moving over the image.'); return; }
   if(mouseLocked()) hint('<b>This layer is locked</b> in Layers, so the mouse leaves it alone.');
-  if(SETTINGS.mouseMode === 'drag'){
+  if(mouseModeNow() === 'drag'){
     const parts=figureParts();
     if(parts.length){
       const toggle=document.createElement('button');
@@ -254,8 +256,9 @@ function buildMouseSection(){
     const what = {orbit: 'Drag sideways to turn the form and up or down to tilt it (<b>Camera azimuth</b> and <b>elevation</b>).',
       pan: pp ? `Drag to move the centre (<b>${lbl(pp[0])}</b> and <b>${lbl(pp[1])}</b>).` : '',
       spin: sp ? `Drag round the middle to turn it (<b>${lbl(sp)}</b>).` : '',
+      look: 'Drag to look round and up. The wheel walks down the street and back, and two fingers zoom.',
       none: 'This one has nothing to drag.'}[k];
-    hint(what + (SCENES[scene].kind === 'fx' ? '' : ' The wheel (or two fingers) zooms.') + ' Each drag is one step to undo. <b>D</b> switches the mode.');
+    hint(what + (SCENES[scene].kind === 'fx' || k === 'look' ? '' : ' The wheel (or two fingers) zooms.') + ' Each drag is one step to undo. <b>D</b> switches the mode.');
     hint(MOUSE_KEYS_HINT);
     return;
   }
