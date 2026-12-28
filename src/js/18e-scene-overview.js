@@ -41,7 +41,7 @@ function ovGroupGrid(counts, W, H, ar, hdr){
 function freeSceneBuild(L){
   for(const l of L){
     simDrop(l.st);
-    if(l._fb){ for(const f of l._fb.set){ gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.tex); } delete l._fb; }   // a trail effect's own buffers
+    if(l._fb){ for(const f of [...l._fb.set, ...(l._fb.below || [])]){ gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.tex); } delete l._fb; }   // a trail effect's own buffers
   }
 }
 // one scene's still at rw × rh: a canvas, null while a shader compiles or a simulation catches up, false if it can't be drawn

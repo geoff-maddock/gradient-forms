@@ -517,7 +517,7 @@ const CHECKS = {
     RT.scene('Rave stack'); RT.size(160, 1); await RT.compile([...scenesInUse(), 'fxKaleido', 'fxRgb', 'fxTrails', 'fxDither', 'flower']);
     const clean = pic();
     if(what === 'effects'){
-      for(const id of rackEffects()){ await RT.compile([id]); put(id); resetFeedback(); for(let k = 6; k; k--) pic(.3 - k/240); chk(RT.diff(clean, pic()) > .4, SCENES[id].name + ' changes nothing'); }
+      for(const id of rackEffects()){ await RT.compile([id]); put(id); if(SCENES[id].below) RACK.slots[0].L.st.p.when = 0; resetFeedback(); for(let k = 6; k; k--) pic(.3 - k/240); chk(RT.diff(clean, pic()) > .4, SCENES[id].name + ' changes nothing'); }
       return {fail, note: rackEffects().length + ' effects'};
     }
     if(what === 'draw'){
@@ -544,6 +544,14 @@ const CHECKS = {
       put('fxKaleido'); RACK.fade = .2; RACK.slots[0].on = false; pic(); t += .5; const off = pic(); rackHold(0, 'pointer', true); pic(); pic(); const mid = RACK.slots[0].ease; for(let k = 0; k < 9; k++) pic();
       chk(mid > 0 && mid < 1 && RACK.slots[0].ease === 1, 'the fade does not run: ' + mid); window.dispatchEvent(new Event('pointerup')); for(let k = 0; k < 9; k++) pic(); chk(RT.maxDiff(pic(), off) <= 1, 'letting go does not bring the picture back');
       return {fail, shot};
+    }
+    if(what === 'melt'){   // Melting cut: clean until the look changes, then the old picture carried along by the new one, then clean again
+      await RT.compile(['fxCarry', 'streakTunnel']); LAYERS.forEach(l => l.st.g.grain = 0); put('fxCarry'); Object.assign(RACK.slots[0].L.st.p, {when: 1, hold: 1, heal: 0, leak: 0}); t += 20; pic();
+      const old = pic(), same = pic(); chk(RT.maxDiff(old, same) <= 2, 'it changes a look that has not changed');
+      RT.vis('streakTunnel'); RT.size(160, 1); S.g.grain = 0; let ph = .3, held; for(let k = 0; k < 15; k++) held = pic(ph += 1/240); const shot = RT.shot(), plain = withoutRack(() => pic(ph));
+      const a = RT.diff(held, old), b = RT.diff(held, plain); chk(a > 1, 'the old picture does not move'); chk(a < b, `the old picture is gone: ${a.toFixed(1)} from it, ${b.toFixed(1)} from the new one`);
+      for(let k = 0; k < 30; k++) held = pic(ph); chk(RT.maxDiff(held, plain) <= 2, 'the new look does not come back');
+      return {fail, shot, note: `${a.toFixed(1)} from the old picture, ${b.toFixed(1)} from the new`};
     }
     if(what === 'panel'){
       setTab('live'); const add = id => { const s = q('#fxAdd'); s.value = id; s.dispatchEvent(new Event('change')); };
@@ -1197,7 +1205,7 @@ async function plan(page){
   add('part', ['timeline']);
   add('timelineFile', ['png', 'gif', ...(all.webm ? ['webm', 'recorder'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('keys', ['draw', 'panel']);
-  add('rack', ['draw', 'panel', 'effects', 'export']);
+  add('rack', ['draw', 'melt', 'panel', 'effects', 'export']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
   add('city', ['crossing', 'hoarding'].flatMap(id => ['loops', 'cast', 'picture'].map(n => id + ' ' + n)));
   add('baked', ['audio']);

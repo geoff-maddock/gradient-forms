@@ -136,7 +136,7 @@ const viewW = ()=> VIEW ? VIEW[0] : canvas.width, viewH = ()=> VIEW ? VIEW[1] : 
 
 let grainOverride = null;
 let FX_SRC = null;   // the stack below an effect layer, set by drawStack while it draws that layer
-let FX_PREV = null, FX_DT = 0;   // a feedback effect's own last frame and the seconds since it (09-layers.js)
+let FX_PREV = null, FX_WAS = null, FX_THEN = null, FX_STUCK = [0, 0], FX_DT = 0;   // a feedback effect's own last frame and the seconds since it (09-layers.js)
 let LAYER_LOOP = 0;   // the loop length of the layer being drawn (set by drawStack; 0 = the main loop)
 // real seconds per loop of what's being drawn: exports may play faster than the live view
 function loopSecondsNow(){
@@ -243,6 +243,11 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   }
   const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
   if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); }
+  if(fb && loc.uWas){   // a datamosh: the picture below it one frame ago, and how long ago the look changed
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, FX_WAS); gl.uniform1i(loc.uWas, 6); gl.activeTexture(gl.TEXTURE0);
+    if(loc.uThen){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, FX_THEN); gl.uniform1i(loc.uThen, 7); gl.activeTexture(gl.TEXTURE0); }
+    f('uStuck', FX_STUCK[0]); f('uStuckDt', FX_STUCK[1]); f('uLookAge', now - LOOK_CUT.at); f('uLoopSec', loopSecondsNow());
+  }
   if(sim){   // its state on units 6 and 7, and how much of the closing run shows
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, sim.a); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, sim.b); gl.activeTexture(gl.TEXTURE0);
     i1('uSimA', 6); i1('uSimB', 7); f('uSimMix', sim.mix); if(loc.uSimSize) gl.uniform2f(loc.uSimSize, sim.w, sim.h);
@@ -257,7 +262,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
     if(sc.mips && FX_SRC) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
   }
-  if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
+  if(fb){ for(const u of [gl.TEXTURE5, gl.TEXTURE6, gl.TEXTURE7]){ gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0); }
 }
 // everything a scene's program reads that isn't its own state: the frame, palette, globals, its controls (with motion), the
 // motion layer, transparency, its text or picture, the stack below (an effect), audio and beats; set on the scene's program and
