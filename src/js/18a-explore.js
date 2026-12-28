@@ -506,7 +506,7 @@ function exFinish(g){
 /* using a combination: save it as one of your scenes, add it to the timeline or the stage */
 function exSave(c, name){
   const nm = (typeof name === 'string' && name.replace(/\s+/g, ' ').trim() ? name.replace(/\s+/g, ' ').trim() : exName(c)).slice(0, 60);
-  USER_SCN.push({name: nm, group: MY_GROUP, layers: clone(c.layers)});
+  USER_SCN.push({name: nm, group: MY_GROUP, added: new Date().toISOString(), layers: clone(c.layers)});
   return {name: nm, ok: saveUserScn()};
 }
 function exToTl(c, still){

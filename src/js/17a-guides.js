@@ -13,6 +13,11 @@ const HOW_TO=[
     'Choose Only this to work from one set, or Everything on to list them all. Open one picks a form from a set without switching it on.',
     'Can’t find something? Search Browse. A search looks through every set, on or off. Saved work always opens, whatever is on.'
   ],'#setsBtn',['#setsBtn','#setsBtn','#visSearch']],
+  ['See the newest forms and scenes','sort order date added recent latest new oldest what changed',[
+    'Set Sort over the Browse list to Newest first. Forms and Scenes are then listed by the day they were added. Your own scenes go by the day you saved them.',
+    'The newest may be in sets that are off. The note at the top of the list says how many are left out. Press Choose sets there to switch them on.',
+    'Choose By set and group to go back to the usual lists.'
+  ],'#browseSort',['#browseSort','#setsBtn','#browseSort']],
   ['Build a layered scene','compose background blend opacity abstract overlay',[
     'Start with a scene such as Phase loom. Open Layers to see the stack. Layer 1 is the background. The top row draws last.',
     'Use the Add a layer search below the stack to add a visualizer. Selecting one from Browse replaces the selected layer instead.',

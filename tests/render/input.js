@@ -48,6 +48,21 @@ const CHECKS = {
     await page.evaluate(() => { setSets(SETS_START); lesson = {title: 'Build a layered scene', steps: [''], scene: 'Phase loom'}; walkEl('Example').onclick(); });
     assert(await page.evaluate(() => document.activeElement.textContent.includes('Phase loom')), 'a guide could not find its scene in a set that is off');
   },
+  // Browse by date: forms and scenes, newest or oldest first, kept for next time
+  async sort({page}){
+    const forms = () => page.evaluate(() => [...document.querySelectorAll('#presets li[data-sc]')].map(l => l.dataset.sc));
+    const scenes = () => page.evaluate(() => [...document.querySelectorAll('#scGroups .bank button[data-i]')].map(b => sceneList()[+b.dataset.i].name));
+    await page.evaluate(() => { setPlaying(false); setSets(SETS.map(s => s.id)); selectVisualizer('flower'); });
+    const f0 = await forms(), s0 = await scenes();
+    await page.selectOption('#browseSort', 'new'); const f1 = await forms(), s1 = await scenes();
+    assert(f1.length === f0.length && f1[0] !== 'flower' && f1.indexOf('guardian') < f1.indexOf('mecha') && f1.indexOf('mecha') < f1.indexOf('flower'), 'forms are not newest first: ' + f1.slice(0, 5));
+    assert(s1.length === new Set(s0).size && s1.indexOf('Dawn chorus') < s1.indexOf('Dust convoy') && s1.indexOf('Dust convoy') < s1.indexOf('Type window'), 'scenes are not newest first: ' + s1.slice(0, 5));
+    await page.click('#browseTabs [data-b=scenes]'); await page.evaluate(() => { document.getElementById('scManage').open = true; }); await page.fill('#scName', 'Mine today'); await page.click('#scSave');
+    assert((await scenes())[0] === 'Mine today', 'a scene just saved is not first'); assert(await page.evaluate(() => sceneTileList()[0].i === CUR_SCENE), 'Overview and the , . keys do not follow');
+    await page.selectOption('#browseSort', 'old'); assert((await forms())[0] === 'flower' && (await scenes())[0] === 'Neon over vortex', 'oldest first does not start with the first ones');
+    await page.reload(); await page.waitForFunction(() => typeof S !== 'undefined' && !!S); assert(await page.inputValue('#browseSort') === 'old' && (await scenes())[0] === 'Neon over vortex', 'the order was not kept');
+    await page.selectOption('#browseSort', ''); assert((await forms()).join() === f0.join(), 'going back to sets changed the list');
+  },
   // the site's kept copy: with the site gone, slow, broken and updated
   async offline({page, context}){
     const http = require('http'), fs = require('fs'), dist = path.join(__dirname, '../../dist'), type = {html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json'};

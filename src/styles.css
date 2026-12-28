@@ -510,6 +510,8 @@ body.allControls .moreControls{display:none}
 .barMenu hr{width:100%;border:0;border-top:1px solid var(--line);margin:5px 0}
 .barMenu .hint{margin:4px 10px}
 #browseTabs{margin:10px 14px 4px}
+#browseSortRow{display:flex;align-items:center;gap:8px;margin:4px 14px;color:var(--muted);font-size:12px}
+#browseSortRow select{flex:1;min-width:0;padding:4px 6px}
 #scenePick{padding:4px 14px 14px}
 #scenePick .saveRow:not([hidden]){display:flex;flex-wrap:wrap}
 #scenePick .saveRow input[type=text]{flex:1 1 100%}

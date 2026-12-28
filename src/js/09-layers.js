@@ -837,7 +837,10 @@ function sceneStep(tiles, cur, d){
 // the groups the scene lists show: starters whose sets are off stay out until a filter looks for them (06c-sets.js)
 function sceneGroupsShown(){
   const all = groupScenes(SCENE_DEFS, USER_SCN, STARTER_GROUPS, USER_GROUPS, SETTINGS.scFav);
-  return SC_FILTER.trim() ? all : offeredScenes(all, SCENE_DEFS, CUR_SCENE);
+  const shown = SC_FILTER.trim() ? all : offeredScenes(all, SCENE_DEFS, CUR_SCENE);
+  if(!byDate()) return shown;
+  const scn = sceneList();   // every scene once, by the day it was added (06d-added.js)
+  return groupByDay([...new Set(shown.flatMap(G => G.items))], i => sceneAdded(scn[i]), SETTINGS.browseSort).map(D => ({name: D.name, kind: 'day', items: D.items}));
 }
 // the live list: your scenes and groups, your favourites, and the filter typed in the Layers tab or Overview
 const sceneTileList = () => sceneTiles(sceneList(), sceneGroupsShown(), SC_FILTER);
@@ -1879,7 +1882,7 @@ function buildLayersSection(){
   renderSceneGroups(scs.querySelector('#scGroups'));
   const flt = scs.querySelector('#scFilter');
   flt.oninput = ()=>{ SC_FILTER = flt.value; renderSceneGroups(scs.querySelector('#scGroups')); if(overviewOn && ovMode === 'scenes'){ syncOverviewBar(); requestDraw(); } };
-  const snap = name=>({name, group: scs.querySelector('#scInto').value || MY_GROUP, layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:clone(l.st)}))});
+  const snap = name=>({name, group: scs.querySelector('#scInto').value || MY_GROUP, added: new Date().toISOString(), layers:LAYERS.map(l=>Object.assign(layerProps(l), {st:clone(l.st)}))});
   scs.querySelector('#scInto').onchange = e=>{ SC_INTO = e.target.value; };
   scs.querySelector('#scSave').onclick = ()=>{
     const name = scs.querySelector('#scName').value.trim() || `Scene ${scn.length + 1}`;
@@ -1892,7 +1895,7 @@ function buildLayersSection(){
   saveOnEnter(scs.querySelector('#scName'), scs.querySelector('#scSave'));
   if(curUser) scs.querySelector('#scOver').onclick = ()=>{
     const e = scn[CUR_SCENE]; if(!e || !e.user) return;
-    USER_SCN[CUR_SCENE - SCENE_DEFS.length] = Object.assign(snap(e.name), {group: curUser.group || MY_GROUP}); saveUserScn();
+    USER_SCN[CUR_SCENE - SCENE_DEFS.length] = Object.assign(snap(e.name), {group: curUser.group || MY_GROUP, added: curUser.added}); saveUserScn();
     scs.querySelector('#scMsg').textContent = `Updated "${e.name}".`;
   };
   if(curUser) scs.querySelector('#scDel').onclick = ()=>{
@@ -1973,7 +1976,7 @@ function renderSceneGroups(box){
     if(q && !items.length) return;
     const key = 'Scenes › ' + G.name, user = G.kind === 'user';
     const d = document.createElement('details'); d.className = 'sub scGroup'; d.dataset.group = G.name; d.dataset.kind = G.kind;
-    d.open = q ? true : key in mem ? mem[key] : (G.kind !== 'starter' || G.items.includes(CUR_SCENE));
+    d.open = q ? true : key in mem ? mem[key] : (G.kind === 'day' ? gi === 0 : G.kind !== 'starter') || G.items.includes(CUR_SCENE);
     const ui = groups.filter(x=>x.kind === 'user'), uk = ui.indexOf(G);
     d.innerHTML = `<summary><span>${esc(G.name)} <small>${q ? items.length + ' of ' : ''}${G.items.length}</small></span>${user ? `<span class="scgBtns">
       <button data-g="up" title="Move this group up" aria-label="Move ${esc(G.name)} up" ${uk === 0 ? 'disabled' : ''}>↑</button><button data-g="dn" title="Move this group down" aria-label="Move ${esc(G.name)} down" ${uk === ui.length - 1 ? 'disabled' : ''}>↓</button><button data-g="ren" title="Rename this group" aria-label="Rename ${esc(G.name)}">✎</button>${G.name === MY_GROUP && G.items.length ? '' : `<button data-g="del" title="Delete this group (its scenes move to ${MY_GROUP})" aria-label="Delete ${esc(G.name)}">×</button>`}</span>` : ''}</summary>
@@ -2025,11 +2028,11 @@ function renderSceneGroups(box){
     box.appendChild(d);
   });
   if(q && !box.children.length) box.innerHTML = '<div class="hint">No scenes match.</div>';
-  const hid = q ? 0 : SCENE_DEFS.length - new Set(groups.flatMap(G => G.kind === 'starter' ? G.items : [])).size;
+  const hid = q ? 0 : SCENE_DEFS.length - new Set(groups.flatMap(G => G.kind === 'starter' || G.kind === 'day' ? G.items : []).filter(i => i < SCENE_DEFS.length)).size;
   if(hid > 0){
     const m = document.createElement('div'); m.className = 'hint scMore';
     m.innerHTML = `${hid} more scenes use sets that are off. <button class="linkish">Choose sets</button>`;
-    m.querySelector('button').onclick = openSets; box.appendChild(m);
+    m.querySelector('button').onclick = openSets; byDate() ? box.prepend(m) : box.appendChild(m);   // by date, the newest may be among them
   }
 }
 // rows run top (layer N-1) to bottom (layer 0); dropping layer i into gap g (above row g, or g = N below the

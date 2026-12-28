@@ -58,13 +58,15 @@ function offeredIds(){
   return setsIds;
 }
 const offered = id => offeredIds().has(id);
-// the forms to browse, set by set. A form in two sets that are on is listed once, under its themed set
+// the forms to browse, set by set, or by the day they were added (06d-added.js). A form in two sets that are on is listed once, under its themed set
 function offeredSets(){
   const on = cleanSets(SETTINGS.sets);
-  return SETS.filter(s => s.kind === 'form' && on.includes(s.id))
+  const sets = SETS.filter(s => s.kind === 'form' && on.includes(s.id))
     .map(s => ({id: s.id, name: s.name, ids: isStartSet(s) ? s.ids.filter(id => !on.includes(homeSet(id).id)) : s.ids}))
     .filter(s => s.ids.length);
+  return byDate() ? daySets(sets.flatMap(s => s.ids)) : sets;
 }
+const daySets = ids => groupByDay(ids, formAdded, SETTINGS.browseSort).map(D => ({name: D.name, ids: D.items}));
 const offeredForms = () => offeredSets().flatMap(s => s.ids);
 // the form d (+1 or -1) along from this one; from a form that isn't listed, the first or the last
 function stepForm(id, d){

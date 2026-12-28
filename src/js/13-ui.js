@@ -760,7 +760,7 @@ function buildPresetList(){
   syncSetsButton();
   const hdr = t => { const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = t; ul.appendChild(h); };
   // your starred presets first (#74), from any visualizer
-  const favs = favEntries(favList(), visQuery);
+  const favs = byDate() && !visQuery.trim() ? [] : favEntries(favList(), visQuery);   // by date, the list starts with the newest or the oldest
   if(favs.length){ const h = document.createElement('li'); h.className = 'hdr'; h.setAttribute('role', 'presentation'); h.textContent = 'Favourites'; ul.appendChild(h); }
   for(const f of favs){
     const li = document.createElement('li'), on = !!S && S.scene === f.sc && (S.bank|0) === f.i, d = PTHUMBS[f.key] || THUMBS[f.sc];
@@ -776,11 +776,17 @@ function buildPresetList(){
     li.onkeydown = e=>{ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); selectVisualizer(f.sc, f.i); } };
     ul.appendChild(li); shown++;
   }
-  // then the forms, set by set (06c-sets.js). The one that is open is always listed; a search also finds those in sets that are off
+  // then the forms, set by set or day by day (06c-sets.js). The one that is open is always listed; a search also finds those in sets that are off
   const on = offeredSets(), all = on.flatMap(s => s.ids), off = PICK_ORDER().filter(sc => !all.includes(sc));
   const lists = on.map(s => [s.name, s.ids]);
   if(visQuery.trim()) lists.push(['From sets that are off', off]);
   else if(S && off.includes(S.scene)) lists.unshift(['Open now', [S.scene]]);
+  const more = !visQuery.trim() && off.length && document.createElement('li');
+  if(more){
+    more.className = 'none';
+    more.innerHTML = `${off.length} more forms are in sets that are off. <button class="linkish">Choose sets</button>`;
+    more.querySelector('button').onclick = openSets; if(byDate()) ul.appendChild(more);   // by date, the newest may be among them
+  }
   for(const [head, ids] of lists){ let headed = false; for(const sc of ids){
     const names = bankList(sc).map(e => e.name), m = visMatch(visQuery, SCENES[sc].name + ' ' + (DISCOVERY[sc] || ''), names);
     if(!m) continue;
@@ -818,11 +824,7 @@ function buildPresetList(){
     ul.appendChild(li); shown++;
   }
   if(!shown){ const li = document.createElement('li'); li.className = 'none'; li.textContent = 'No visualizer, preset or scene matches.'; ul.appendChild(li); }
-  else if(!visQuery.trim() && off.length){
-    const li = document.createElement('li'); li.className = 'none';
-    li.innerHTML = `${off.length} more forms are in sets that are off. <button class="linkish">Choose sets</button>`;
-    li.querySelector('button').onclick = openSets; ul.appendChild(li);
-  }
+  else if(more && !byDate()) ul.appendChild(more);
   markMidi();
 }
 // the search box: type to filter, Enter opens the first match, \u2193 moves into the list, Esc clears
