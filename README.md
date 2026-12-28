@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 125 visualizers, 23 layer effects and 250 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 125 visualizers, 23 layer effects and 252 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -145,12 +145,13 @@ Search **Audio life forms** in Browse for nine scenes built round the four.
 
 - **Cast of posters** draws a new set of faces, creatures and signs for each number, and **Street plan** moves the buildings. Both are drawn from code, so there are 100 of each.
 - **In the middle** puts a column or a flying saucer in the street, **Someone close by** sets a figure in front of you, and **Head in the sky** hangs a demon in the smoke.
+- Turn on **Drag** in the Look tab (Mouse over the image) to look round by dragging and walk with the wheel. **Look round**, **Look up**, **Walk down the street** and **Step to the side** are the same moves as sliders.
 - **Drive down the street** takes you a whole number of blocks a loop. **Lens: long → wide** and **Look up** set how far the towers lean in.
-- Drop a picture on the page to hang it among the posters. **Your picture on the posters** sets how many show it.
+- Drop a picture on the page to hang it among the posters. **Your picture on the posters** sets how many show it. A cut-out with a clear background can also stand on the column (**On top**) or close by (**Who**): choose **your picture**.
 
 **Hoarding** is one of those posters on a lit board, a wall of them pasted over one another, or a creature cut out on a clear background to put over other layers.
 
-**Poster ink** is an effect that redraws any layers the same way: flat inks, black shadows with sprayed edges, an ink line and a bright rim. **Colours: palette inks → its own** keeps the picture's own colours. Search **Poster city** in Browse for eight scenes.
+**Poster ink** is an effect that redraws any layers the same way: flat inks, black shadows with sprayed edges, an ink line and a bright rim. **Colours: palette inks → its own** keeps the picture's own colours. Search **Poster city** in Browse for ten scenes.
 
 ## Unlikely pairs and Folded worlds
 

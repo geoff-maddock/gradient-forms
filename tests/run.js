@@ -35,7 +35,7 @@ const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {POSTER_KINDS, POSTER_NAMES, POSTER_CUTS, POSTER_COLS, POSTER_ROWS, posterInk, posterPen, meshIndices, SONG_LIB, MASCOTS, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {POSTER_KINDS, POSTER_NAMES, POSTER_CUTS, POSTER_AT, POSTER_PX, posterInk, posterPen, meshIndices, SONG_LIB, MASCOTS, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -1274,7 +1274,7 @@ section('mouse mode');
 ok(!!M, 'mouse mode: 09g-mouse-map.js defines the mouse functions');
 if (M) {
   ok(JSON.stringify([...M.MOUSE_MODES]) === '["off","drag","xy"]', 'mouse modes are off, drag and X–Y, in that order');
-  const DRAGS = new Set(['orbit', 'pan', 'spin', 'none']);
+  const DRAGS = new Set(['orbit', 'pan', 'spin', 'look', 'none']);
   // the table: every entry names a real visualizer and real, non-switch parameters
   for (const [id, e] of Object.entries(M.MOUSE_MAP)) {
     const sc = R.SCENES[id]; ok(!!sc, `mouse table: unknown visualizer ${id}`); if (!sc) continue;
@@ -1477,7 +1477,7 @@ if (M) {
   ok(/if\(mouseG\)/.test(mf.slice(mf.indexOf("addEventListener('pointerdown'"), mf.indexOf("addEventListener('pointermove'"))), 'mouse: a second finger joins the press instead of starting a new one');
   { const ks = fs.readFileSync(path.join(__dirname, '../src/js/17-keys.js'), 'utf8');
     ok(/e\.key==='d'\|\|e\.key==='D'\)\s*setMouseMode\(mouseNextMode\(SETTINGS\.mouseMode\)\)/.test(ks) && /K\('D'\), 'Mouse over the image/.test(ks), 'mouse: D switches the mouse mode, and the shortcut list says so'); }
-  ok(/SETTINGS\.mouseWheel\b/.test(mf) && /id="mouseW"/.test(mf) && /target = xy \? mouseWheelTarget\(st\.scene, SETTINGS\.mouseWheel\) : 'zoom'/.test(mf) && /mouseWheelStep\(st, target, /.test(mf), 'mouse: in X–Y the wheel plays the Wheel menu\'s choice, kept per visualizer in settings');
+  ok(/SETTINGS\.mouseWheel\b/.test(mf) && /id="mouseW"/.test(mf) && /target = xy \? mouseWheelTarget\(st\.scene, SETTINGS\.mouseWheel\) : /.test(mf) && /mouseWheelStep\(st, target, /.test(mf), 'mouse: in X–Y the wheel plays the Wheel menu\'s choice, kept per visualizer in settings');
   ok(/mouseFlash\(/.test(mf), 'mouse: the wheel shows what it changed');
   ok(/mouseModeFor\(SETTINGS\.mouseMode, e\.altKey\)/.test(mf) && /e\.shiftKey \? MOUSE_FINE : 1/.test(mf), 'mouse: Alt and Shift are read from the pointer events');
   ok(/e\.ctrlKey/.test(mf.slice(mf.indexOf("addEventListener('wheel'"))) && /e\.deltaY \|\| e\.deltaX/.test(mf), 'mouse: Ctrl-wheel (and a trackpad pinch) zooms, and Shift-wheel\'s sideways scroll still counts');
@@ -5903,7 +5903,14 @@ section('poster city');
   }
   // inks sit on the corners of a cube, so any mix of two stays between them
   ok(R.posterInk('y') === 'rgb(255,255,0)' && R.posterInk('w') === 'rgb(255,255,255)' && R.posterInk('r', .5) === 'rgb(255,128,128)' && R.posterInk('b', -.5) === 'rgb(0,0,128)', 'inks are cube corners, lighter towards white and darker towards black');
-  ok(R.POSTER_NAMES.length === R.POSTER_KINDS && R.POSTER_COLS*R.POSTER_ROWS === 2*R.POSTER_KINDS + 2*R.POSTER_CUTS.length + 8, 'every poster and cut-out has two places on the sheet, and lettering has a row');
+  const spots = [false, true].flatMap(shut => [...R.POSTER_NAMES.map((n, i) => R.POSTER_AT.poster(i, shut)), ...R.POSTER_CUTS.map((n, i) => R.POSTER_AT.cut(i, shut))]).concat([0, 1, 2, 3, 4, 5, 6, 7].map(R.POSTER_AT.sign));
+  ok(R.POSTER_NAMES.length === R.POSTER_KINDS && spots.every(([x, y, w, h]) => x >= 0 && y >= 0 && x + w <= R.POSTER_PX && y + h <= R.POSTER_PX && Math.abs(w/h - .8) < 1e-6), 'every poster, cut-out and sign fits on the sheet');
+  ok(spots.every((a, i) => spots.every((b, j) => i >= j || a[0] + a[2] <= b[0] || b[0] + b[2] <= a[0] || a[1] + a[3] <= b[1] || b[1] + b[3] <= a[1])), 'and none covers another');
+  // dragging looks round and up, and the wheel walks
+  const st = {scene: 'crossing', p: {yaw: 0, look: .4, walk: 0, wide: 1.75}, g: {zoom: 1}};
+  M.mouseDragApply(st, 'look', {x: .5, y: .5}, {x: .6, y: .6}, .8); ok(M.mouseDragKind('crossing') === 'look' && st.p.yaw < -.1 && st.p.look > .5, 'the street follows the pointer');
+  for (let i = 0; i < 40; i++) M.mouseDragApply(st, 'look', {x: .2, y: .2}, {x: .8, y: .8}, .8); ok(Math.abs(st.p.yaw) <= 3.142 && st.p.look === 1.5, 'you can turn all the way round, and look up only so far');
+  ok(M.mouseWheelStep(st, 'walk', -100) && st.p.walk === 1.5 && st.g.zoom === 1, 'the wheel takes a step and leaves the zoom');
   const roll = n => { const P = R.posterPen({}, n); return [0, 1, 2, 3].map(() => P.rnd()).join(); }; ok(roll(5) === roll(5) && roll(5) !== roll(6), 'a number always draws the same poster');
   ok(/posterTex\.clear\(\)/.test(fnSource('forgetGLResources')), 'posters are drawn again after the graphics card is lost');
 }

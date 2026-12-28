@@ -9,11 +9,13 @@ const MOUSE_MODES = ['off', 'drag', 'xy'];
 const MOUSE_FINE = .2;   // Shift: fine control, a fifth of the speed
 const mouseModeFor = (mode, alt) => alt && mode !== 'off' ? (mode === 'drag' ? 'xy' : 'drag') : mode;   // Alt: the other mode for one press
 const mouseNextMode = m => MOUSE_MODES[(MOUSE_MODES.indexOf(m) + 1) % MOUSE_MODES.length];   // the D key
-/* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'none', xy: [x, y],
+/* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'look' | 'none', xy: [x, y],
+   look: the sliders that turn your head [round, up], fov: the angle half the frame's height covers, wheel: a slider the wheel plays in Drag, stride of it per 100 px,
    at: the look's sliders => another pair, or null}.
    A visualizer not listed here: 3D forms orbit, a centre pair pans, an angle spins, otherwise nothing; X–Y uses the
    two sliders its motion sets move most (they were picked as its most expressive), then its first sliders. */
 const MOUSE_MAP = {
+  crossing:{drag:'look', look:['yaw','look'], fov:p => 2*Math.atan(+p.wide*.5), wheel:'walk', stride:1.5, xy:['yaw','walk']},   // you stand inside this one
   underworld:{xy:['opening','height']}, phantomAir:{xy:['radius','cy']},
   charnelBank:{xy:['gap','rise']},
   drownedKeep:{xy:['gate','height']}, sunReliquary:{xy:['radius','length']},
@@ -104,6 +106,10 @@ function mouseDragApply(st, kind, a, b, asp = 1, fine = 1){
     const az = GLOBAL.find(d => d[0] === 'azim'), el = GLOBAL.find(d => d[0] === 'elev');
     st.g.azim = +mouseWrap((+st.g.azim || 0) - dx*Math.PI, az[2], az[3]).toFixed(4);   // across the whole frame: half a turn; drag right and the front turns right
     st.g.elev = +mouseClamp((+st.g.elev || 0) + dy*Math.PI/2, el[2], el[3]).toFixed(4);
+  } else if(kind === 'look'){   // the picture under the pointer goes with it, as if you took hold of the street
+    const e = MOUSE_MAP[st.scene], [kr, ku] = e.look, dr = mouseParamDef(st.scene, kr), a = 2*e.fov(st.p)/Math.max(.2, +st.g.zoom || 1);
+    st.p[kr] = +mouseWrap((+st.p[kr] || 0) - dx*asp*a, dr[2], dr[3]).toFixed(5);
+    st.p[ku] = mouseNudgeTo(mouseParamDef(st.scene, ku), (+st.p[ku] || 0) + dy*a);
   } else if(kind === 'pan'){
     const pr = mousePanPair(st.scene); if(!pr) return;
     const [kx, ky] = pr, ex = mouseParamDef(st.scene, kx), ey = mouseParamDef(st.scene, ky);
@@ -136,6 +142,7 @@ function mouseWheelStep(st, target, deltaPx, lim){
   if(target === 'zoom') return mouseWheelApply(st, deltaPx);
   const d = mouseLimited(mouseParamDef(st.scene, target), lim); if(!d || !deltaPx) return false;
   const was = +st.p[target] || 0;
+  const e = MOUSE_MAP[st.scene]; if(e && e.wheel === target){ st.p[target] = mouseNudgeTo(d, was - deltaPx/100*e.stride); return st.p[target] !== was; }
   let dv = -deltaPx/100*.05*(d[3] - d[2]);
   if(d[6] === I) dv = Math.sign(dv)*Math.max(1, Math.round(Math.abs(dv)));
   st.p[target] = mouseSnap(d, was + dv);

@@ -9,9 +9,15 @@
    Outside a cut-out the picture is clear black, which leaves no fringe round its black outline.
 
    Every poster has a second state (eyes shut, jaws closed) the shader can flick to. A poster is drawn on a 100 x 125 sheet, y down. */
-const POSTER_W = 384, POSTER_H = 480, POSTER_COLS = 8, POSTER_ROWS = 6, POSTER_KINDS = 16;   // rows: two of posters, the same two again in their second state, cut-outs, lettering
+const POSTER_KINDS = 16, POSTER_PX = 4096;
+// where each picture is on the sheet, on a grid of 4096: [x, y, width, height]. A second state is a smaller copy: it is only seen for a blink
+const POSTER_AT = {
+  poster: (k, shut) => shut ? [k % 8*256, 2560 + (k >> 3)*320, 256, 320] : [k % 8*512, (k >> 3)*640, 512, 640],
+  cut: (k, shut) => k ? (shut ? (k === 2 ? [256, 3840, 204.8, 256] : [2560 + (k > 2 ? k - 2 : 0)*512, 2560, 512, 640]) : [(k - 1)*1024, 1280, 1024, 1280]) : shut ? [0, 3840, 204.8, 256] : [2048, 2560, 512, 640],
+  sign: k => [k*512, 3200, 512, 640]
+};
 const POSTER_NAMES = ['Face 1', 'Face 2', 'Face 3', 'Face 4', 'Face 5', 'Face 6', 'Face 7', 'Face 8', 'Eyeball beast', 'Grinning cat', 'Big mouth', 'Temple beast', 'Owl', 'Skull', 'One eye', 'Robot'];
-const POSTER_CUTS = ['Smoke demon', 'Street beast', 'Watcher', 'Eyeball beast'];
+const POSTER_CUTS = ['Smoke demon', 'Street beast', 'Watcher', 'Eyeball beast', 'Standing figure'];
 const posterInk = (k, t = 0) => {   // an ink by letter, t of the way to white (or, under 0, to black)
   const c = {k:[0,0,0], w:[1,1,1], r:[1,0,0], g:[0,1,0], b:[0,0,1], m:[1,0,1], y:[1,1,0], l:[0,1,1]}[k];
   return 'rgb(' + c.map(v => Math.round(255*(t < 0 ? v*(1 + t) : v + (1 - v)*t))).join() + ')';
@@ -26,6 +32,10 @@ function posterPen(c, seed){
     line(d, w = 1.3, ink = '#000'){ d = P.path(d); c.strokeStyle = ink; c.lineWidth = w; c.stroke(d); return d; },
     ell(x, y, rx, ry = rx, ink = '#fff', w = 1.3, turn = 0){ const d = new Path2D(); d.ellipse(x, y, Math.abs(rx), Math.abs(ry), turn, 0, 7); return P.fill(d, ink, w); },
     inside(d, f){ c.save(); c.clip(P.path(d)); f(); c.restore(); },
+    // a stroke that swells and thins along a cubic: [x0, y0, ... x3, y3]. thin: how much of it tapers (1: from the middle out, 0: hardly)
+    brush(b, w, ink = '#000', thin = .7){ const L = [], R = [], n = 16; for(let i = 0; i <= n; i++){ const t = i/n, u = 1 - t, q = k => u*u*u*b[k] + 3*u*u*t*b[k + 2] + 3*u*t*t*b[k + 4] + t*t*t*b[k + 6], g = k => 3*u*u*(b[k + 2] - b[k]) + 6*u*t*(b[k + 4] - b[k + 2]) + 3*t*t*(b[k + 6] - b[k + 4]), dx = g(0), dy = g(1), l = Math.hypot(dx, dy) || 1, h = w/2*Math.pow(Math.max(0, Math.sin(Math.PI*t)), thin), x = q(0), y = q(1); L.push(`${x - dy/l*h} ${y + dx/l*h}`); R.unshift(`${x + dy/l*h} ${y - dx/l*h}`); } P.fill('M' + L.concat(R).join('L') + 'Z', ink, 0); },
+    // a limb: circles [x, y, r] and what lies between them, as one shape with one line round it. rim: a second line outside
+    blob(a, ink, w = 1.3, rim){ const d = new Path2D(); a.forEach(([x, y, r], i) => { d.moveTo(x + r, y); d.arc(x, y, r, 0, 6.2832); if(!i) return; const [X, Y, Q] = a[i - 1], g = Math.atan2(y - Y, x - X), k = Math.acos(Math.max(-1, Math.min(1, (Q - r)/(Math.hypot(x - X, y - Y) || 1)))); d.moveTo(X + Q*Math.cos(g - k), Y + Q*Math.sin(g - k)); d.lineTo(x + r*Math.cos(g - k), y + r*Math.sin(g - k)); d.lineTo(x + r*Math.cos(g + k), y + r*Math.sin(g + k)); d.lineTo(X + Q*Math.cos(g + k), Y + Q*Math.sin(g + k)); d.closePath(); }); if(w){ if(rim){ c.strokeStyle = rim; c.lineWidth = w*4; c.stroke(d); } c.strokeStyle = '#000'; c.lineWidth = w*2; c.stroke(d); } c.fillStyle = ink; c.fill(d); return d; },
     at(x, y, turn, sx, f, sy = Math.abs(sx)){ c.save(); c.translate(x, y); c.rotate(turn); c.scale(sx, sy); f(); c.restore(); },
     both(f){ f(1); c.save(); c.scale(-1, 1); f(-1); c.restore(); },
     // a strand that starts w wide and ends in a point
@@ -56,80 +66,6 @@ const POSTER_GROUNDS = {
   ring(P, a, b){ P.fill('M0 0H100V125H0Z', a, 0); for(let i = 5; i > 0; i--) P.ell(50, 52, i*14, i*14, i % 2 ? b : a, 0); },
   swirl(P, a, b){ P.fill('M0 0H100V125H0Z', a, 0); for(let k = 0; k < 7; k++){ let d = '', e = ''; for(let i = 0; i <= 40; i++){ const r = 3*Math.pow(1.105, i), t = k*.8976 + i*.1; d += (i ? 'L' : 'M') + `${50 + r*Math.cos(t)} ${50 + r*Math.sin(t)}`; e = `L${50 + r*Math.cos(t + .45)} ${50 + r*Math.sin(t + .45)}` + e; } P.fill(d + e + 'Z', b, 0); } },
 };
-// a head and shoulders, by number. shut: the second state
-function posterFace(P, shut, o = {}){
-  const {c, pick, span} = P, I = posterInk;
-  const skin = pick([['#fff', I('l', .45)], ['#fff', I('m', .55)], [I('y', .62), I('y', .1)], [I('y', .38), I('y', -.35)], [I('g', .5), I('g', -.25)], [I('l', .55), I('b', .35)]]);
-  const hair = pick(['r', 'k', 'g', 'y', 'm', 'w', 'b', 'k']), H = hair === 'k' ? '#000' : I(hair, hair === 'w' ? 0 : .04), dim = hair === 'k' ? I('b', -.55) : hair === 'w' ? I('l', .3) : I(hair, -.5), lit = hair === 'k' ? I(pick(['b', 'm', 'r']), .1) : hair === 'w' ? I('l', .7) : I(hair, .7);
-  const iris = pick(['r', 'm', 'y', 'g', 'b']), coat = pick(['k', 'k', 'r', 'm', 'b', 'g']), trim = I(pick(['r', 'g', 'y', 'm', 'l'].filter(k => k !== coat))), C = I(coat);
-  const cut = pick(['bob', 'long', 'twin', 'spiky', 'bob', 'long']), wears = o.wears || pick(['horns', 'phones', 'halo', 'cap', 'shades', 'ears', 'goggles', 'horns', 'star']), mouth = pick(['line', 'o', 'shout', 'smirk', 'lips', 'tongue']);
-  const lean = span(-.22, .22), turn = span(-1, 1), look = turn*.9 + span(-.4, .4), k = 1.2;
-  // wings or a big sign behind some of them
-  if(P.rnd() < .35) P.at(50, 84, 0, 1, () => P.both(() => { for(let i = 0; i < 6; i++) P.fill(P.lock(14, 14 - i*1.5, 44, 10 - i*9, 56 - i*1.5, 26 - i*15, 13), i % 2 ? I('l', .55) : '#fff', 1.4); }));
-  P.at(50 - turn*3, 67, lean, k, () => {
-    const X = turn*3.4;                                              // features slide as the head turns
-    // hair behind
-    if(cut === 'long') P.fill(`M-25 -8 C-32 14 -33 44 -30 72 L-20 60 L-14 76 L-4 62 L6 76 L14 60 L22 74 L30 58 C33 40 32 14 25 -8Z`, dim, 1.2);
-    else if(cut === 'twin') P.both(s => { P.fill(`M19 -17 C44 -30 50 0 41 24 C40 34 45 41 47 46 C38 44 33 38 32 28 C30 34 31 38 33 43 C24 34 23 16 24 6 C24 -2 21 -8 19 -17Z`, H, 1.2); P.line('M27 -11 C38 -8 39 8 35 24 M24 -8 C32 -2 32 10 30 18', 1, dim); P.ell(21, -15, 3.6, 3.6, trim, 1); });
-    else if(cut === 'spiky') P.fill(P.fur(0, -6, 25, 24, 13, .55), dim, 1.2);
-    else P.fill('M-26 -8 C-29 10 -29 20 -25 29 L-17 24 L-12 31 L12 31 L17 24 L25 29 C29 20 29 10 26 -8Z', dim, 1.2);
-    // shoulders: a high-collared jacket, always done up
-    P.fill('M-46 78 C-44 46 -30 41 -12 38 L12 38 C30 41 44 46 46 78 L46 90 H-46Z', C, 1.4);
-    P.inside('M-46 78 C-44 46 -30 41 -12 38 L12 38 C30 41 44 46 46 78 L46 90 H-46Z', () => { P.fill('M46 90 L46 44 L30 44 C34 56 33 74 28 90Z', coat === 'k' ? I('b', -.45) : I(coat, -.5), 0); P.line('M-38 52 C-34 47 -30 45 -24 44', 2.4, coat === 'k' ? I('l', .5) : I(coat, .75)); P.both(() => P.line('M12 40 C20 52 24 66 24 90', 2.2, trim)); });
-    P.fill('M-9 16 V38 C-5 43 5 43 9 38 V16Z', skin[1], 1.2);
-    P.fill(`M-15 34 C-9 40 9 40 15 34 L17 45 C8 51 -8 51 -17 45Z`, trim, 1.3); P.line('M0 47 V88', 1.6);
-    for(let i = -2; i < 3; i++) P.ell(i*6, 43.5 - Math.abs(i)*.9, 1.5, 1.5, '#fff', .8);
-    // face
-    const face = `M-19 -8 C-20 6 ${-17 + X*.3} 15 ${-9 + X*.7} 21.5 C${-5 + X*.8} 25 ${-2.5 + X} 28 ${X} 28 C${2.5 + X} 28 ${5 + X*.8} 25 ${9 + X*.7} 21.5 C${17 + X*.3} 15 20 6 19 -8 C19 -26 -19 -26 -19 -8Z`;
-    P.both(s => { if(s*turn < .5){ P.ell(20, 4, 4, 6, skin[0], 1.1, .2); P.line('M20 1 C22 3 21 6 19 7', .8); } });
-    P.fill(face, skin[0], 1.3);
-    P.inside(face, () => { P.fill('M-22 -30 H22 V-3 L15 -1 L10 -5 L4 0 L-2 -4 L-9 1 L-14 -3 L-22 2Z', skin[1], 0); P.fill(`M${X - 9} 30 C${X + 6} 25 14 14 16 0 L24 0 V34Z`, skin[1], 0); });
-    // eyes
-    const E = s => {
-      const x = 9.3*s + X, narrow = 1 - .16*Math.max(0, s*turn);
-      P.at(x, 4, 0, s*narrow, () => {
-        if(shut){ P.line('M-6 2 C-3 5.5 3 5.5 6 1.5', 2); P.line('M5.6 2 L9 2.6 M4 4 L7 6', 1); return; }
-        const eye = 'M-6 1 C-5 -7 4 -8 6.4 -1.6 C6.4 4 3 7.4 -1 7.4 C-4.4 7.4 -6 5 -6 1Z';
-        P.fill(eye, '#fff', 0);
-        P.inside(eye, () => { const ix = look*2.2*s; P.ell(ix, .4, 4.5, 6.2, I(iris, -.25), .8); P.ell(ix, 3, 3.5, 3.4, I(iris, .35), 0); P.ell(ix, .4, 2, 2.9, '#000', 0); P.ell(ix - 1.7*s, -2.7, 1.8, 2, '#fff', 0); P.ell(ix + 1.8*s, 3.4, .9, .9, '#fff', 0); P.fill('M-8 -10 H9 V-5.4 C4 -7 -4 -5.5 -8 -2Z', '#000', 0); });
-        P.fill('M-6.6 1.4 C-6 -7.8 4 -9.6 7 -2.6 L10.6 -4.4 L8.6 -.4 L11 .2 L7.4 2 C6 -4.4 -3 -6.4 -6.6 1.4Z', '#000', 0); P.line('M-2 7.6 C1 8 4 6.6 5.6 4', .7);
-      });
-    };
-    E(1); E(-1);
-    const angry = mouth === 'shout' || mouth === 'smirk'; for(const s of [-1, 1]) P.at(9.3*s + X, -7.5, 0, s, () => P.line(angry ? 'M-5 1.8 L6 -2.2' : 'M-5 -1 C-1 -3.4 3 -3 6 -.6', 1.3));
-    P.line(`M${X*1.35 - .3} 12 l1.6 1.4 l-1.4 .5`, .8);
-    if(P.rnd() < .5) P.both(s => { P.ell(12*1 + X*s, 13, 3.2, 1.6, I('m', .45), 0); });
-    P.at(X*1.1, 19, 0, 1, () => {
-      if(mouth === 'line') P.line('M-3.4 0 C-1 1 2 .8 3.4 -.4 M-1 2.6 H1.4', 1);
-      else if(mouth === 'o') P.ell(0, .4, 2, 2.8, I('r', -.35), 1);
-      else if(mouth === 'lips'){ P.fill('M-4.4 0 C-2.6 -2.4 -1 -2.4 0 -1.4 C1 -2.4 2.6 -2.4 4.4 0 C2.4 3.6 -2.4 3.6 -4.4 0Z', I('r', .1), .8); P.line('M-4 0 C-1 .8 1 .8 4 0', .8); P.line('M-1 2 h1.8', .7, '#fff'); }
-      else if(mouth === 'smirk'){ P.line('M-4 1 C0 2.6 4 .8 5.6 -2', 1.1); P.fill('M2.6 1.2 l1.7 2.4 l.5 -3.4Z', '#fff', .6); }
-      else if(shut) P.line('M-4 0 C-2 1.8 2 1.8 4 0', 1.1);
-      else { const m = 'M-5.4 -2 C-2 -3 3 -3 5.6 -2.4 C5 4.6 2 6.4 -.6 6.4 C-3.6 6.2 -5.2 2 -5.4 -2Z'; P.fill(m, I('r', -.6), 1.1); P.inside(m, () => { P.fill('M-6 -4 H6 V-1.4 H-6Z', '#fff', .5); P.ell(0, 6, 4, 3.2, I('r', .45), .6); P.fill('M-4 -1.6 l1 2.6 l1.2 -2.6Z M4.2 -1.8 l-1 2.6 l-1.2 -2.6Z', '#fff', .5); }); if(mouth === 'tongue') P.fill('M-2.6 3 C-3 9 -2 12 0 12 C2.4 12 3 9 2.6 3Z', I('m', .25), .9); }
-    });
-    if(P.rnd() < .5) P.fill(pick([P.heart(13 + X*.6, 14, 2.4), P.star(-12 + X*.6, 14, 3, 1.2, 5), `M${11 + X*.6} 11 l3 7 l-3.4 -1Z`]), trim, .7);
-    // hair in front
-    const top = 'M-26 2 C-32 -40 32 -40 26 2 ';
-    const fr = pick([[22, -4, 15, 3, 8, -6, 1, 1, -6, -6, -14, 2, -21, -5], [21, 2, 20, -4, 7, -5, -7, -5, -19, -4, -20, 2, -22, -3], [22, 5, 12, -10, -4, -13, -10, -6, -14, 3, -18, -4, -21, 5]]);
-    let d = top; for(let i = 0; i < fr.length; i += 2) d += `L${fr[i]} ${fr[i + 1]} `; const cap = d + 'Z';
-    P.fill(cap, H, 1.3);
-    P.inside(cap, () => { P.fill('M-24 -14 L-19 -20 L-16 -14 L-11 -21 L-7 -16 L-2 -22 L3 -17 L9 -21 L12 -16 L17 -19 L19 -23 C8 -27 -10 -28 -22 -20Z', lit, 0); P.line('M-6 -34 C-10 -22 -10 -14 -8 -7 M6 -34 C12 -24 12 -14 9 -7 M-16 -30 C-21 -18 -21 -10 -18 -4 M16 -30 C22 -18 22 -10 19 -4', .9, dim); });
-    P.both(s => { const l = cut === 'long' ? 42 : cut === 'twin' ? 14 : 21; P.fill(`M26 0 C28 ${l*.5} 27 ${l*.8} 21 ${l + 6} C22 ${l*.6} 19 10 19.4 -6Z`, H, 1.2); P.line(`M24 2 C25 ${l*.5} 24.4 ${l*.7} 22.6 ${l}`, .8, lit); });
-    if(cut === 'spiky') for(let i = 0; i < 7; i++) P.fill(P.lock(-18 + i*6, -25 - 4*Math.sin((i + .5)/7*3.14), -26 + i*9, -36, -34 + i*11.5, -38 - 11*Math.sin((i + .5)/7*3.14), 9), H, 1.2);
-    // what they wear
-    const W = {
-      horns(){ const h = I(pick(['r', 'g', 'y'])); P.both(() => { P.fill('M9 -27 C10 -42 22 -46 27 -60 C32 -44 28 -28 18 -21 C15 -20 9 -22 9 -27Z', h, 1.3); P.line('M14 -30 C18 -38 24 -42 26.4 -51', 1.6, '#fff'); }); },
-      phones(){ P.line('M-27 -2 C-32 -44 32 -44 27 -2', 6); P.line('M-27 -2 C-32 -44 32 -44 27 -2', 3.4, trim); P.both(() => { P.fill('M23 -9 C34 -11 35 13 24 13Z', trim, 1.3); P.ell(27.5, 2, 3, 5, '#000', 0); }); },
-      halo(){ P.ell(0, -42, 19, 5.4, null, 6.2); const e = new Path2D(); e.ellipse(0, -42, 19, 5.4, 0, 0, 7); P.line(e, 3.4, '#fff'); },
-      cap(){ P.fill('M-27 -13 C-28 -42 26 -44 27 -14 C10 -20 -12 -20 -27 -13Z', trim, 1.4); P.fill('M-27 -13 C-12 -21 12 -21 27 -14 C36 -13 42 -9 43 -5 C28 -11 -8 -14 -27 -7Z', '#000', 1.3, '#000'); P.at(0, -26, 0, 1, () => P.fill(P.star(0, 0, 6, 2.6, 5), '#fff', 1)); },
-      shades(){ const g = I(pick(['m', 'r', 'y'])); for(const s of [-1, 1]) P.at(9.6*s + X, 4, 0, s, () => { const e = 'M-7.6 -4 L9.6 -6 C10 3 6 8 0 8 C-6 8 -8 2 -7.6 -4Z'; P.fill(e, g, 1.6); P.inside(e, () => P.fill('M-8 -8 L1 -8 L-5 10 L-12 10Z M4 -8 L6.5 -8 L.5 10 L-2 10Z', '#fff', 0)); }); P.line(`M${X - 2.5} 1 h5`, 1.8); },
-      ears(){ P.both(() => { P.fill('M7 -29 L25 -54 L28 -15Z', H, 1.3); P.fill('M13 -30 L23 -45 L24.6 -22Z', I('m', .3), .9); }); },
-      goggles(){ P.line('M-27 -16 C-12 -24 12 -24 27 -16', 5); P.line('M-27 -16 C-12 -24 12 -24 27 -16', 2.4, trim); for(const s of [-1, 1]){ P.ell(9*s, -20, 8, 7, trim, 1.4); P.ell(9*s, -20, 5.4, 4.8, I('b'), 1.1); P.line(`M${9*s - 3} -22 l3.4 -1.6`, 1.4, '#fff'); } },
-      star(){ P.at(16, -24, .3, 1, () => P.fill(P.star(0, 0, 9, 4, 5), trim, 1.3)); P.both(() => { P.line('M21 11 v5', 1); P.ell(21, 19, 3, 3, trim, 1); }); },
-    };
-    W[wears]();
-  });
-}
 // the creatures, each on its own middle (about -45 to 45)
 const POSTER_BEASTS = {
   eyeball(P, shut, o = {}){
@@ -147,7 +83,7 @@ const POSTER_BEASTS = {
     P.fill(d, '#000', 5.5, I('m')); P.fill(d, '#000', 1); P.both(() => P.fill('M-35 -18 L-38 -39 L-24 -28Z', I('m'), 0));
     P.both(() => shut ? P.line('M-26 -4 C-22 -12 -12 -12 -8 -4', 3.2, I('g')) : (P.ell(-17, -7, 11, 10, I('g'), 0), P.ell(-17, -7, 7, 6.4, '#fff', 0), P.ell(-16, -6.5, 2.6, 5.4, '#000', 0)));
     const m = 'M-34 10 C-16 19 16 19 34 10 C30 38 -30 38 -34 10Z'; P.fill(m, '#fff', 2.4, I('g')); P.inside(m, () => { for(let i = -5; i < 6; i++) P.line(`M${i*6.2} 8 L${i*5.2} 38`, 1.3); P.line('M-40 20 C-16 28 16 28 40 20', 1.4); });
-    P.fill('M-4 5 H4 L0 9Z', I('m'), 0); P.both(() => P.line('M-30 2 L-50 -2 M-31 6 L-51 9', 1.4, I('l')));
+    P.brush([-26, -24, -14, -30, 10, -31, 24, -26], 2.6, I('b', .1), .5); P.brush([33, -10, 40, 6, 36, 28, 20, 38], 3, I('b'), .5); for(let i = 0; i < 5; i++) P.brush([-10 + i*5, -30, -9 + i*4.6, -26, -8 + i*4, -23, -6 + i*3.2, -19], 1.7, I('m'), .7); P.at(0, 50, 0, 1, () => { P.fill('M-24 -9 C-10 0 10 0 24 -9 L25 -2 C10 8 -10 8 -25 -2Z', I('r'), 1.5); P.ell(0, 5, 6, 6, I('y'), 1.5); P.line('M-4 5 h8 M0 6 v4', 1.3); }); P.fill('M-4 5 H4 L0 9Z', I('m'), 0); P.both(() => P.line('M-30 2 L-50 -2 M-31 6 L-51 9', 1.4, I('l')));
   },
   mouth(P, shut){
     const I = posterInk, body = P.fur(0, 0, 44, 46, 30, .1); P.fill(body, I('r'), 1.9); P.inside(body, () => { P.fill('M52 -60 V60 H20 C46 30 46 -20 24 -52Z', I('r', -.45), 0); P.line('M-34 -18 C-30 -32 -20 -38 -12 -40', 3, '#fff'); });
@@ -168,13 +104,13 @@ const POSTER_BEASTS = {
     const I = posterInk, d = 'M-33 -28 L-39 -52 L-14 -38 H14 L39 -52 L33 -28 C46 8 36 44 0 48 C-36 44 -46 8 -33 -28Z'; P.fill(d, '#000', 5, I('r')); P.fill(d, '#000', 1);
     P.inside(d, () => { for(let j = 0; j < 5; j++) for(let i = -5; i < 6; i++) P.line(`M${i*9 + (j % 2)*4.5 - 4} ${18 + j*7} q4 6 8 0`, 1.6, I(j % 2 ? 'm' : 'b')); });
     for(const s of [-1, 1]){ P.ell(19*s, -10, 19, 19, I('y'), 1.4); P.ell(19*s, -10, 14, 14, '#fff', 1); if(shut) P.fill(`M${19*s - 19} -10 A19 19 0 0 1 ${19*s + 19} -10Z`, I('r'), 1.5); else P.ell(19*s, -10, 9.5, 9.5, I('r'), 1); P.ell(19*s, -10, 4.4, shut ? 1.4 : 4.4, '#000', 0); if(!shut) P.ell(19*s - 3, -14, 2, 2, '#fff', 0); }
-    P.fill('M-7 0 C-3 -5 3 -5 7 0 L0 15Z', I('r', .1), 1.4);
+    P.fill('M-34 -30 C-20 -32 -8 -24 0 -12 C8 -24 20 -32 34 -30 L38 -44 C22 -42 8 -36 0 -26 C-8 -36 -22 -42 -38 -44Z', I('b'), 1.5); P.brush([-32, -37, -20, -37, -8, -30, 0, -20], 1.7, '#fff', .6); P.fill('M-7 0 C-3 -5 3 -5 7 0 L0 15Z', I('r', .1), 1.4); P.brush([-4, 0, -3, 3, -2, 6, 0, 10], 1.3, '#fff', .5); P.both(() => { for(let i = 0; i < 3; i++) P.fill(`M${-20 + i*6} 45 c-4 6 -3 9 0 12 c3 -3 4 -7 3 -12Z`, I('y'), 1.3); });
   },
   skull(P, shut){
     const I = posterInk, d = 'M-38 -10 C-40 -52 40 -52 38 -10 C38 4 32 12 25 15 L24 34 C14 40 -14 40 -24 34 L-25 15 C-32 12 -38 4 -38 -10Z'; P.fill(d, '#fff', 2); P.inside(d, () => P.fill('M44 -50 V44 H12 C34 26 34 -20 18 -44Z', I('l'), 0)); P.line(d, 2);
     for(const s of [-1, 1]) if(shut){ P.line(`M${17*s - 9} -4 l18 0 M${17*s - 7} -11 l14 14 M${17*s + 7} -11 l-14 14`, 3.2); } else { P.fill(P.heart(17*s, -5, 11), I('r'), 1.8); P.line(`M${17*s - 7} -8 q0 -4 3 -5`, 1.8, '#fff'); }
     P.fill('M0 6 L-5 15 H5Z', '#000', 1); P.line('M-22 24 C-10 28 10 28 22 24', 1.6); for(let i = -3; i < 4; i++) P.line(`M${i*6.2} 19 V34`, 1.5);
-    P.fill('M20 -44 L25 -26 L19 -22 L27 -10', null, 1.5); P.both(() => { for(const [x, y] of [[-40, 22], [-46, 30]]) P.fill(P.star(x, y, 5, 2, 4), I('y'), 1); });
+    P.fill('M20 -44 L25 -26 L19 -22 L27 -10', null, 1.5); for(const [x, y, k, q] of [[-22, -40, 11, 'r'], [-5, -46, 13, 'm'], [13, -42, 10, 'r']]){ for(let i = 0; i < 5; i++) P.fill(P.lock(x - 8 + i*4, y + 5, x - 12 + i*6, y - 4, x - 15 + i*7.5, y + 10 - (i % 2)*3, 6), I('g', -.35), .9); for(let q2 = 0; q2 < 3; q2++) P.fill(P.star(x, y, k*(1 - q2*.27), k*(.74 - q2*.2), 7 - q2, q2*.5), I(q, q2*.2 - .2), 1.2); P.ell(x, y, 1.8, 1.8, I('y'), .8); } P.brush([-33, -10, -34, -24, -28, -33, -20, -36], 2.4, '#fff', .5); P.both(() => { for(const [x, y] of [[-40, 22], [-46, 30]]) P.fill(P.star(x, y, 5, 2, 4), I('y'), 1); });
   },
   eye(P, shut){
     const I = posterInk; for(let i = 0; i < 9; i++){ const a = -2.7 + i*.285, x = Math.cos(a), y = Math.sin(a); P.fill(P.lock(x*34, y*20 + 1, x*46 + 4*x, y*40 - 4, x*(57 + (i % 2)*5), y*52 - 6, 9), '#000', .6); }
@@ -191,30 +127,55 @@ const POSTER_BEASTS = {
 };
 const POSTER_CUT_ART = [
   function demon(P, shut){                                            // a horned head for the smoke to hang from
-    const I = posterInk; P.at(50, 66, 0, .93, () => {
-      P.both(() => { const h = 'M-16 -26 C-22 -44 -40 -42 -44 -62 C-52 -44 -48 -22 -30 -16Z'; P.fill(h, I('l'), 2); P.inside(h, () => { for(let i = 0; i < 7; i++) P.line(`M${-52 + i*3} ${-50 + i*6} C${-40 + i*2} ${-48 + i*5} ${-34 + i*2} ${-54 + i*6} ${-28 + i*2} ${-58 + i*6}`, 2.4); }); for(let i = 0; i < 4; i++) P.fill(P.lock(-30, -6 + i*12, -42, -8 + i*13, -51 + i*3, -14 + i*16, 10), i % 2 ? '#000' : I('g', -.35), 1.3); });
-      const d = 'M-31 -20 C-18 -34 18 -34 31 -20 C36 -6 33 12 27 24 C24 40 12 51 0 54 C-12 51 -24 40 -27 24 C-33 12 -36 -6 -31 -20Z'; P.fill(d, I('g', -.4), 2);
-      P.inside(d, () => { P.fill('M44 -40 V60 H8 C28 30 30 -10 14 -34Z', '#000', 0); P.both(() => { P.line('M-30 4 C-22 0 -20 8 -25 9 C-28 9 -27 5 -24 6 M-6 -27 C-14 -27 -14 -19 -8 -20 M-29 -13 C-24 -21 -18 -22 -12 -19', 1.6, I('l')); }); });
-      P.glare(0, -19, 6.4, I('r'), {iris: .62}); for(const s of [-1, 1]) if(shut) P.line(`M${17*s - 8} -5 q8 6 16 0`, 2.4, I('r')); else P.at(17*s, -5, .22*s, 1, () => { P.ell(0, 0, 11, 8.6, I('r'), 1.6); P.glare(0, 0, 7.4, I('y'), {iris: .6, slit: 1}); });
-      P.fill('M-8 9 C-6 2 6 2 8 9 C4 12 -4 12 -8 9Z', I('r', -.2), 1.4); const m = shut ? 'M-26 18 C-10 14 10 14 26 18 C16 30 -16 30 -26 18Z' : 'M-27 16 C-10 11 10 11 27 16 C26 34 14 47 0 48 C-14 47 -26 34 -27 16Z';
-      P.fill(m, '#000', 2.6, I('r')); P.inside(m, () => { if(!shut) P.fill('M-10 48 C-12 30 -3 27 0 34 C4 26 13 30 10 48Z', I('r'), 1.2); P.teeth(-27, 15, 27, 15, -2, 9, shut ? 7 : 15); if(!shut) P.teeth(-22, 40, 22, 40, 8, 8, 13, -1); });
-      for(let i = 0; i < 7; i++) P.fill(P.lock(-15 + i*5, 47 - Math.abs(i - 3)*2.6, -18 + i*6, 58, -14 + i*4.6, 63 - Math.abs(i - 3)*2, 6), i % 2 ? '#000' : I('g', -.35), 1); });
+    const I = posterInk, G = I('g', -.34), D = I('g', -.68), L = I('l', .1); P.at(50, 64, 0, .92, () => {
+      for(let r = 0; r < 2; r++) P.both(() => { for(let i = 0; i < 6; i++) P.fill(P.lock(-24, -12 + i*9, -40 - r*3, -14 + i*11, -53 + i*2.4 + r*7, -26 + i*16 + r*5, 12), r ? G : '#000', 1.3); });
+      P.both(s => { const h = 'M-13 -27 C-19 -46 -38 -42 -41 -66 C-54 -46 -50 -20 -29 -15Z'; P.fill(h, '#fff', 2.1); P.inside(h, () => { P.fill(s > 0 ? 'M-41 -66 C-46 -44 -40 -28 -20 -20 L-26 -10 L-60 -20Z' : 'M-41 -66 C-34 -46 -22 -44 -14 -26 L0 -30 L-20 -70Z', L, 0); for(let i = 0; i < 9; i++) P.brush([-54 + i*3.4, -52 + i*4.6, -46 + i*3, -50 + i*4.4, -40 + i*2.8, -54 + i*4.4, -33 + i*2.4, -58 + i*4.4], 3, '#000', .5); }); });
+      const d = 'M-32 -18 C-26 -34 -10 -31 0 -27 C10 -31 26 -34 32 -18 C38 -10 33 -2 36 6 C36 16 29 20 28 27 C25 42 13 53 0 56 C-13 53 -25 42 -28 27 C-29 20 -36 16 -36 6 C-33 -2 -38 -10 -32 -18Z'; P.fill(d, G, 2.2);
+      P.inside(d, () => {
+        P.fill('M44 -40 V60 H4 C26 36 30 8 27 -4 C24 -16 18 -24 6 -30Z', D, 0); P.fill('M44 -40 V60 H14 C32 36 36 12 33 -4Z', '#000', 0);
+        P.both(s => { const q = s > 0 ? L : I('b'); P.brush([-31, 5, -22, -1, -18, 8, -24, 11], 1.7, q, .5); P.brush([-24, 11, -29, 12, -29, 7, -25, 7], 1.6, q, .5); P.brush([-3, -26, -14, -32, -18, -22, -10, -20], 1.7, q, .5); P.brush([-10, -20, -5, -20, -6, -25, -10, -24], 1.5, q, .5); P.brush([-32, -12, -27, -23, -18, -24, -11, -15], 2, q, .5); P.brush([-33, 13, -28, 17, -27, 22, -27, 30], 1.6, q, .5); for(let i = 0; i < 4; i++) P.ell(-30.5 + i*1.2, 17 + i*4.4, 1, 1, q, 0); });
+        P.fill('M-6 -16 C-3 -10 -4 -2 -9 4 L9 4 C4 -2 3 -10 6 -16Z', D, 0); P.brush([-4, -14, -2, -6, -3, 0, -7, 4], 1.6, '#fff', .6);
+      });
+      P.glare(0, -20, 5.6, I('r'), {iris: .62}); P.ell(0, -20, 7.4, 7.4, null, 1.6);
+      for(const s of [-1, 1]) if(shut) P.line(`M${17*s - 8} -5 q8 6 16 0`, 2.4, I('r')); else P.at(17*s, -5, .24*s, 1, () => { for(let i = 0; i < 3; i++) P.ell(0, 0, 12.6 - i*1.7, 9.8 - i*1.4, i === 1 ? I('y', .3) : I('r'), 1.2); P.glare(0, 0, 7.4, I('y'), {iris: .58, slit: 1}); });
+      P.both(s => { P.fill('M-4 -9 C-12 -18 -26 -20 -34 -12 C-27 -14 -18 -12 -7 -3Z', s > 0 ? G : D, 1.6); P.brush([-7, -8, -14, -14, -22, -16, -29, -14], 1.5, s > 0 ? '#fff' : L, .6); });
+      P.fill('M-11 10 C-15 2 -5 0 0 4 C5 0 15 2 11 10 C6 15 -6 15 -11 10Z', I('r', -.15), 1.6); P.brush([-10, 6, -8, 3, -5, 3, -2, 5], 1.3, '#fff', .5); P.both(() => P.ell(-5.4, 9.6, 2.4, 1.5, '#000', 0));
+      const m = shut ? 'M-27 19 C-10 15 10 15 27 19 C16 31 -16 31 -27 19Z' : 'M-29 14 C-20 19 -10 15 0 15 C10 15 20 19 29 14 C28 34 15 49 0 50 C-15 49 -28 34 -29 14Z'; P.fill(m, '#000', 5.4); P.fill(m, '#000', 3.2, I('r'));
+      P.inside(m, () => { if(!shut){ P.fill('M-12 52 C-14 32 -4 27 0 34 C5 26 15 30 12 52Z', I('r'), 1.3); P.brush([1, 35, 0, 40, 1, 45, 0, 50], 1.6, I('r', -.6), .5); P.brush([-8, 40, -8, 36, -6, 33, -3, 34], 1.5, '#fff', .5); } P.teeth(-28, 15, 28, 15, 1.4, 10, shut ? 7 : 15); if(!shut) P.teeth(-23, 40, 23, 40, 8, 9, 13, -1); }); P.both(() => P.fill('M-27 16 C-31 24 -29 31 -26 35 C-22 30 -20 24 -21 17Z', '#fff', 1.4));
+      for(let r = 0; r < 2; r++) for(let i = 0; i < 9; i++) P.fill(P.lock(-18 + i*4.5, 46 - Math.abs(i - 4)*2.8 + r*3, -22 + i*5.4, 56, -17 + i*4.4 + P.span(-2, 2), 66 - Math.abs(i - 4)*2.4 - r*4, 6), (i + r) % 3 === 0 ? L : (i + r) % 2 ? '#000' : G, 1); });
   },
-  function street(P, shut){                                           // spikes, two eyes that don't match, too many teeth
-    const I = posterInk; P.at(50, 66, 0, 1, () => {
-      const f = P.fur(0, 4, 32, 36, 23, .62, .1); P.fill(f, '#000', 5, I('b')); P.fill(f, '#000', 1); for(let i = 0; i < 30; i++){ const a = P.span(-3.1, 0), r = P.span(24, 36); P.line(`M${Math.cos(a)*r} ${Math.sin(a)*r} l${Math.cos(a)*8} ${Math.sin(a)*8}`, 1.3, I('b')); }
-      if(shut) P.both(() => P.line('M-25 -5 C-18 3 -10 3 -4 -4', 3, I('g'))); else { P.glare(-15, -5, 13.5, I('g'), {iris: .5, dx: .1}); P.glare(15, -7, 11, I('g'), {iris: .42, dx: -.2, dy: .15}); P.fill('M-31 -13 L-4 -5 L-4 -21 L-30 -23Z M30 -15 L5 -7 L5 -22 L30 -24Z', '#000', 1); }
-      const m = 'M-30 15 C-12 21 12 21 30 15 C28 40 -28 40 -30 15Z'; P.fill(m, I('m', -.6), 2.2, I('m')); P.inside(m, () => { P.teeth(-30, 16, 30, 16, 4, 11, shut ? 15 : 10); if(!shut) P.teeth(-25, 33, 25, 33, 4, 9, 9, -1); }); });
+  function street(P, shut){                                           // a crouching thing with a painted mane, tusks and its claws on the road
+    const I = posterInk; P.at(50, 62, 0, 1, () => {
+      const R = I('r', .08), Y = I('y', .1), B = I('l', .05); let f = P.fur(0, -2, 33, 36, 27, .52, .12); P.fill(f, '#000', 5.4, I('b', .05)); P.fill(f, '#000', 1);
+      for(let i = 0; i < 88; i++){ const a = P.span(-3.7, .56), r = P.span(20, 36), l = P.span(8, 15), ca = Math.cos(a), sa = Math.sin(a), t = a + .22; P.brush([ca*r, -2 + sa*r, ca*(r + l*.4), -2 + sa*(r + l*.4), Math.cos(t)*(r + l*.7), -2 + Math.sin(t)*(r + l*.7), Math.cos(t + .05)*(r + l), -2 + Math.sin(t + .05)*(r + l)], P.span(1, 2.4), i % 5 === 0 ? '#fff' : ca < -.1 ? (i % 2 ? B : I('b')) : i % 2 ? R : I('r', -.4), .9); }
+      P.both(s => { const h = 'M14 -30 C17 -42 27 -44 28 -58 C38 -46 36 -30 25 -23Z'; P.fill(h, s > 0 ? R : B, 1.7); P.inside(h, () => { for(let i = 0; i < 6; i++) P.brush([15 + i*3, -34 - i*4, 20 + i*2.6, -32 - i*4, 26 + i*2, -34 - i*4, 34 + i, -38 - i*4], 1.7); }); });
+      const face = 'M-30 -14 C-22 -26 22 -26 30 -14 C37 0 35 20 27 30 C14 39 -14 39 -27 30 C-35 20 -37 0 -30 -14Z'; P.fill(face, I('b', -.42), 1.8); P.inside(face, () => { P.fill('M40 -30 V44 H10 C28 28 30 -4 20 -24Z', '#000', 0); P.both(s => { for(let i = 0; i < 4; i++) P.brush([-34, 4 + i*5, -28, 2 + i*5, -24, 5 + i*5, -21, 10 + i*4], 1.6, s > 0 ? B : R, .5); }); });
+      P.both(s => { P.fill('M-3 -9 C-9 -25 -24 -29 -35 -22 C-30 -21 -29 -18 -31 -14 C-22 -17 -13 -13 -8 -4Z', s > 0 ? R : I('r', -.2), 1.7); for(let i = 0; i < 3; i++) P.brush([-8 - i, -9 - i*3, -14 - i*2, -17 - i*2.4, -21 - i*2, -19 - i*2, -27 - i*2, -16.4 - i*2.4], 1.4, i % 2 ? Y : '#fff', .5); });
+      for(const s of [-1, 1]) if(shut) P.brush([16*s - 9, -4, 16*s - 4, 3, 16*s + 4, 3, 16*s + 9, -4], 3, I('g')); else { P.ell(16*s, -3, 11.4, 10.4, Y, 1.5); P.glare(16*s, -3, 8.8, I('g'), {iris: .52, dx: s > 0 ? -.22 : .05, dy: .1}); }
+      P.fill('M-12 11 C-18 2 -7 -3 0 2 C7 -3 18 2 12 11 C7 16 -7 16 -12 11Z', R, 1.7); P.both(() => P.ell(-6, 9.4, 2.7, 1.9, '#000', 0)); P.brush([-12, 6, -10, 2, -6, 2, -3, 4], 1.4, '#fff', .5);
+      const m = shut ? 'M-29 18 C-12 24 12 24 29 18 C20 30 -20 30 -29 18Z' : 'M-30 16 C-14 22 14 22 30 16 C29 42 -29 42 -30 16Z'; P.fill(m, I('r', -.68), 4.8); P.fill(m, I('r', -.68), 2.6, R); P.inside(m, () => { if(!shut){ P.ell(2, 39, 14, 9, I('r', .22), 1.2); P.brush([-6, 35, -2, 32, 4, 32, 8, 34], 1.3, '#fff', .5); } P.teeth(-29, 17, 29, 17, 4.4, 11, shut ? 9 : 8); if(!shut) P.teeth(-25, 35, 25, 35, 4, 9, 8, -1); });
+      P.both(s => { const t = 'M-28 33 C-34 22 -32 9 -25 1 C-20 11 -17 24 -19 34Z'; P.fill(t, '#fff', 1.6); P.inside(t, () => P.fill('M-17 0 V36 H-24 C-21 24 -21 12 -25 1Z', B, 0)); });
+      P.both(s => { for(let i = 0; i < 4; i++){ const x = -46 + i*8.4, y = 47 + Math.abs(i - 1.4)*2; P.blob([[-32, 38, 5], [x, y, 4.6]], s > 0 ? I('b', -.1) : I('b', -.5), 1.4); P.fill(`M${x - 3.6} ${y - .6} C${x - 4.6} ${y + 8} ${x - 1} ${y + 13} ${x + 3} ${y + 15} C${x + 4.6} ${y + 9} ${x + 4.6} ${y + 3} ${x + 3.4} ${y - 1}Z`, i % 2 ? R : Y, 1.4); P.brush([x - 2, y + 1, x - 2.4, y + 6, x - .6, y + 9, x + 1.4, y + 12], 1.2, '#fff', .5); } });
+    });
   },
-  function watcher(P, shut){                                          // someone with their back to us: a hood with ears, a big collar, a patched jacket
+  function watcher(P, shut){                                          // someone with their back to us: hair on end, a big turned-up collar, a ring on the jacket
     const I = posterInk; P.at(50, 60, 0, 1, () => {
-      const j = 'M-50 66 C-50 30 -38 18 -22 13 L22 13 C38 18 50 30 50 66Z'; P.fill(j, '#000', 4.6, I('r')); P.fill(j, '#000', 1);
-      P.inside(j, () => { P.fill('M-50 30 C-40 20 -34 18 -26 16 C-36 30 -38 46 -36 66 H-52Z M30 17 C38 24 42 40 42 66 H36 C38 44 36 28 26 17Z', I('r', -.25), 0); P.ell(0, 47, 17, 17, null, 2.4); P.ell(0, 47, 16, 16, I('r'), 1); P.ell(0, 47, 12, 12, '#000', 0); shut ? P.line('M-8 47 q8 6 16 0', 2.4, I('r')) : (P.ell(0, 47, 9, 6, '#fff', 0), P.ell(0, 47, 4, 5, I('r'), 0), P.ell(0, 47, 1.7, 3.4, '#000', 0)); });
-      P.fill('M-29 20 C-34 4 -30 -4 -24 -8 L24 -8 C30 -4 34 4 29 20 C14 28 -14 28 -29 20Z', I('r'), 2); P.line('M-25 17 C-10 24 10 24 25 17', 1.6);
-      const h = 'M-25 -8 C-30 -22 -27 -34 -23 -39 L-30 -60 L-10 -48 C-4 -50 4 -50 10 -48 L30 -60 L23 -39 C27 -34 30 -22 25 -8 C16 6 -16 6 -25 -8Z'; P.fill(h, '#000', 4.2, I('r')); P.fill(h, '#000', 1);
-      P.inside(h, () => { P.line('M0 -50 V2 M-13 -47 C-19 -30 -18 -14 -12 2 M13 -47 C19 -30 18 -14 12 2', 1.4, I('b')); P.line('M-25 -50 L-22 -40 M24 -50 L22 -40', 2, I('m')); }); P.both(() => { P.ell(-26, -18, 5, 8, I('b'), 1.7); P.ell(-27, -18, 2, 4, shut ? '#000' : I('g'), 0); }); });
+      const j = 'M-55 68 C-56 38 -50 26 -36 20 C-26 16 -20 14 -14 13 H14 C20 14 26 16 36 20 C50 26 56 38 55 68Z'; P.fill(j, '#000', 5, I('r')); P.fill(j, '#000', 1);
+      P.inside(j, () => {
+        P.both(s => { P.fill('M34 68 C36 52 34 40 27 30 C36 34 41 48 41 68Z', I('r', -.1), 0); P.brush([30, 20, 42, 23, 50, 34, 51, 52], s > 0 ? 3 : 2, I('r'), .5); P.brush([44, 40, 41, 50, 44, 58, 42, 68], 1.8, I('b'), .5); P.brush([14, 22, 22, 30, 24, 46, 22, 68], 1.6, I('b', -.2), .5); });
+        P.ell(0, 47, 18.5, 18.5, I('r'), 0); P.ell(0, 47, 14.6, 14.6, '#000', 0); for(let i = 0; i < 4; i++) P.at(0, 47, i*1.5708 + .5, 1, () => P.fill('M-3 -20 h6 v8 h-6Z', '#000', 0)); P.ell(0, 47, 10.6, 10.6, I('r'), 0); P.ell(0, 47, 7.6, 7.6, '#000', 0);
+        shut ? P.line('M-6 47 q6 4 12 0', 2, I('r')) : (P.ell(0, 47, 5.4, 5.4, '#fff', 0), P.ell(0, 47, 2.4, 3.6, '#000', 0));
+      });
+      // hair, then the collar in front of its ends
+      let h = ''; const n = 17; for(let i = 0; i < n; i++){ const a = -3.75 + i*(4.36/(n - 1)), b = a + .12, r = 35 + (i % 2 ? 7 : 0) + P.span(-3, 3), q = 25; h += (i ? 'L' : 'M') + `${Math.cos(a - .1)*q} ${-25 + Math.sin(a - .1)*q} Q${Math.cos(a)*r*.8} ${-25 + Math.sin(a)*r*.8} ${Math.cos(b + .1)*r} ${-25 + Math.sin(b + .1)*r} Q${Math.cos(b + .06)*r*.7} ${-25 + Math.sin(b + .06)*r*.7} ${Math.cos(a + .2)*q} ${-25 + Math.sin(a + .2)*q}`; }
+      h += 'L27 -18 C29 -8 24 0 21 9 H-21 C-24 0 -29 -8 -27 -18Z'; P.both(s => { P.fill('M19 -20 C28 -27 32 -16 27 -9 C25 -5 21 -5 18 -8Z', I('b', -.4), 1.6); P.brush([21, -17, 27, -21, 28, -14, 24, -10], 1.2, I('r'), .5); }); P.fill(h, '#000', 3.6, I('r')); P.fill(h, '#000', .8);
+      P.inside(h, () => { for(let i = 0; i < 26; i++){ const a = -3.4 + i*.142, r0 = P.span(6, 15), r1 = P.span(22, 35); P.brush([Math.cos(a)*r0, -25 + Math.sin(a)*r0, Math.cos(a)*r0*1.5, -25 + Math.sin(a)*r0*1.5, Math.cos(a + .1)*r1*.8, -25 + Math.sin(a + .1)*r1*.8, Math.cos(a + .16)*r1, -25 + Math.sin(a + .16)*r1], i % 4 ? 1.1 : 2, i % 4 ? I('b', -.25) : i < 9 ? I('l') : I('m'), .9); } });
+      P.both(() => { P.ell(24, -4, 2, 2, null, 1.4); P.ell(24, -4, 2, 2, null, .7); });
+      const k = 'M-37 22 C-42 13 -41 5 -35 -1 C-22 9 22 9 35 -1 C41 5 42 13 37 22 C18 30 -18 30 -37 21Z'; P.fill(k, I('r'), 2.4); P.inside(k, () => { P.fill('M44 -14 V32 H12 C26 24 31 8 27 -12Z', I('r', -.5), 0); P.brush([-34, 10, -36, 2, -34, -5, -30, -7], 2.2, I('r', .75), .5); P.brush([-32, 16, -14, 24, 14, 24, 32, 16], 2, '#000', .3); P.both(() => P.brush([14, -4, 17, 4, 18, 14, 16, 24], 1.3, '#000', .6)); }); P.line(k, 2.4);
+    });
   },
   function beast(P, shut){ P.at(50, 56, 0, .82, () => POSTER_BEASTS.eyeball(P, shut, {legs: 1})); },
+  function stand(P, shut){ figStand(P, shut, figPick(P)); }
 ];
 // made-up characters: a few thick strokes on a small grid, with now and then a box, a hook or a pair of dots
 function posterGlyph(P, x, y, s, ink, round){
@@ -228,7 +189,7 @@ function drawPoster(c, kind, cast, shut){
   const P = posterPen(c, cast*131 + kind*17 + 3), I = posterInk, names = Object.keys(POSTER_BEASTS), g = P.pick(['rays', 'dots', 'hearts', 'drips', 'checks', 'ring', 'swirl']);
   const pairs = [[I('b'), I('l')], [I('r'), I('r', -.5)], [I('l'), I('b')], [I('g'), I('y')], [I('m'), I('r')], [I('y'), I('g')], [I('b', -.4), I('m')], ['#fff', I('l', .4)], ['#000', I('r')], ['#fff', I('r')]], two = P.pick(pairs);
   POSTER_GROUNDS[g](P, ...two);
-  if(kind < 8) posterFace(P, shut); else P.at(50, 64, P.span(-.14, .14), .9, () => POSTER_BEASTS[names[kind - 8]](P, shut));
+  if(kind < 8){ const who = figPick(P), flip = P.rnd() < .4; P.at(flip ? 100 : 0, 0, 0, flip ? -1 : 1, () => FIG_POSTERS[kind](P, shut, who)); } else P.at(50, 64, P.span(-.14, .14), .9, () => POSTER_BEASTS[names[kind - 8]](P, shut));
   if(P.rnd() < .5){ const x = P.rnd() < .5 ? 11 : 89, ink = P.pick(['#fff', I('y'), I('g'), I('r')]); for(let i = 0; i < 4; i++) for(const [col, k] of [['#000', 1.9], [ink, 1]]){ const R = posterPen(c, cast*31 + kind*7 + i); R.c.save(); R.c.translate(x, 14 + i*16); if(k > 1) { R.c.shadowColor = '#000'; } posterGlyph(R, k > 1 ? .9 : 0, k > 1 ? 1.1 : 0, 15, col, true); R.c.restore(); } }
 }
 function drawPosterCut(c, kind, cast, shut){ POSTER_CUT_ART[kind](posterPen(c, cast*77 + kind*13 + 5), shut); }
@@ -238,13 +199,16 @@ function drawPosterSigns(c, cell, cast){
   const board = (x, y, w, h, tall) => {
     const a = P.pick(inks), dark = P.rnd() < .5, ground = dark ? '#000' : P.pick([I(a), '#fff', I(a)]), text = dark ? I(a, .12) : ground === '#fff' ? I(a === 'l' || a === 'y' ? 'r' : a) : P.pick(['#fff', '#000', '#fff']), n = Math.max(2, Math.round((tall ? h : w)/(tall ? w : h)*1.02)), round = P.rnd() < .6;
     P.fill(`M${x} ${y}h${w}v${h}h${-w}Z`, ground, 0); P.fill(`M${x + 1.2} ${y + 1.2}h${w - 2.4}v${h - 2.4}h${2.4 - w}Z`, null, 1, dark ? text : '#000');
-    for(let i = 0; i < n; i++) posterGlyph(P, tall ? x + w/2 : x + w*(i + .5)/n, tall ? y + h*(i + .5)/n : y + h/2, Math.min(tall ? w : h, (tall ? h : w)/n)*.84, text, round);
+    const lean = tall ? 0 : P.span(-.12, .12), fancy = P.rnd() < .55, back = fancy ? I(P.pick(inks.filter(k => k !== a)), dark ? -.1 : 0) : null, seed = Math.floor(P.rnd()*9999);
+    for(const pass of fancy ? [2, 1, 0] : [0]) for(let i = 0; i < n; i++){                // the same characters three times: a thick back, its shadow, the face
+      const Q = posterPen(c, seed + i*31), s = Math.min(tall ? w : h, (tall ? h : w)/n)*(fancy ? .78 : .86); c.save(); c.translate((tall ? x + w/2 : x + w*(i + .5)/n) + pass*.7, (tall ? y + h*(i + .5)/n : y + h/2) + pass*.8); c.rotate(lean); c.transform(1, 0, tall ? 0 : -.16, 1, 0, 0); posterGlyph(Q, 0, 0, s, pass ? (pass > 1 ? back : ground === '#000' ? back : '#000') : text, round); c.restore();
+    }
   };
   if(cell < 4) for(let i = 0; i < 4; i++) board(i*25, 0, 25, 125, true); else for(let i = 0; i < 5; i++) board(0, i*25, 100, 25, false);
 }
-function posterSheet(cast){
-  const cv = document.createElement('canvas'); cv.width = POSTER_W*POSTER_COLS; cv.height = POSTER_H*POSTER_ROWS; const c = cv.getContext('2d'), k = POSTER_W/100;
-  const cell = (col, row, f) => { c.save(); c.beginPath(); c.rect(col*POSTER_W, row*POSTER_H, POSTER_W, POSTER_H); c.clip(); c.translate(col*POSTER_W, row*POSTER_H); c.scale(k, k); f(); c.restore(); };
-  for(let s = 0; s < 2; s++){ for(let i = 0; i < POSTER_KINDS; i++) cell(i % 8, (i >> 3) + s*2, () => drawPoster(c, i, cast, !!s)); for(let i = 0; i < 4; i++) cell(i + s*4, 4, () => drawPosterCut(c, i, cast, !!s)); }
-  for(let i = 0; i < 8; i++) cell(i, 5, () => drawPosterSigns(c, i, cast)); return cv;
+function posterSheet(cast, size = POSTER_PX){
+  const cv = document.createElement('canvas'); cv.width = cv.height = size; const c = cv.getContext('2d'), k = size/POSTER_PX;
+  const put = ([x, y, w, h], f) => { c.save(); c.beginPath(); c.rect(x*k, y*k, w*k, h*k); c.clip(); c.translate(x*k, y*k); c.scale(w*k/100, h*k/125); f(); c.restore(); };
+  for(const shut of [false, true]){ for(let i = 0; i < POSTER_KINDS; i++) put(POSTER_AT.poster(i, shut), () => drawPoster(c, i, cast, shut)); for(let i = 0; i < POSTER_CUTS.length; i++) put(POSTER_AT.cut(i, shut), () => drawPosterCut(c, i, cast, shut)); }
+  for(let i = 0; i < 8; i++) put(POSTER_AT.sign(i), () => drawPosterSigns(c, i, cast)); return cv;
 }

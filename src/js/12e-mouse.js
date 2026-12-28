@@ -63,7 +63,7 @@ function mouseFrac(e){
   const r = canvas.getBoundingClientRect();
   return {x: (e.clientX - r.left)/(r.width || 1), y: (e.clientY - r.top)/(r.height || 1)};
 }
-const DRAG_WORDS = {orbit: 'drag to turn and tilt', pan: 'drag to move the centre', spin: 'drag round the middle to turn', none: 'nothing to drag here'};
+const DRAG_WORDS = {orbit: 'drag to turn and tilt', pan: 'drag to move the centre', spin: 'drag round the middle to turn', look: 'drag to look round · wheel to walk', none: 'nothing to drag here'};
 function mouseChipText(){
   const st = mouseSt(); if(!st) return '';
   if(mouseLocked()) return 'Mouse · this layer is locked';
@@ -185,7 +185,7 @@ canvas.addEventListener('wheel', e=>{
   const st = mouseSt(); if(!st) return;
   // Ctrl-wheel zooms in either mode (a trackpad pinch arrives as one), Alt uses the other mode's wheel, Shift is fine
   const zoomKey = e.ctrlKey, xy = mouseModeFor(SETTINGS.mouseMode, e.altKey) === 'xy' && !zoomKey;
-  const target = xy ? mouseWheelTarget(st.scene, SETTINGS.mouseWheel) : 'zoom';
+  const target = xy ? mouseWheelTarget(st.scene, SETTINGS.mouseWheel) : !zoomKey && MOUSE_MAP[st.scene]?.wheel || 'zoom';
   if(!target || (target === 'zoom' && SCENES[st.scene].kind === 'fx')) return;
   e.preventDefault();
   cancelMorph();
@@ -254,8 +254,9 @@ function buildMouseSection(){
     const what = {orbit: 'Drag sideways to turn the form and up or down to tilt it (<b>Camera azimuth</b> and <b>elevation</b>).',
       pan: pp ? `Drag to move the centre (<b>${lbl(pp[0])}</b> and <b>${lbl(pp[1])}</b>).` : '',
       spin: sp ? `Drag round the middle to turn it (<b>${lbl(sp)}</b>).` : '',
+      look: 'Drag to look round and up. The wheel walks down the street and back, and two fingers zoom.',
       none: 'This one has nothing to drag.'}[k];
-    hint(what + (SCENES[scene].kind === 'fx' ? '' : ' The wheel (or two fingers) zooms.') + ' Each drag is one step to undo. <b>D</b> switches the mode.');
+    hint(what + (SCENES[scene].kind === 'fx' || k === 'look' ? '' : ' The wheel (or two fingers) zooms.') + ' Each drag is one step to undo. <b>D</b> switches the mode.');
     hint(MOUSE_KEYS_HINT);
     return;
   }

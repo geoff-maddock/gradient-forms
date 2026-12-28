@@ -62,7 +62,7 @@ const ADDED = [
     'Echo ring', 'Heads in the petals', 'Loom flower', 'Fever ward', 'Altar of static', 'Idol close up', 'Idol in the wreck', 'Guardian, file damaged',
     'Petals still loading', 'Congregation', 'Eight hundred fingers', 'Tank failure', 'Night swim', 'Moth in the machine', 'Porch light', 'Open wide',
     'Swallowed signal', 'Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Old adverts', 'Bake sale', 'Bootleg shelf', 'Lost episode',
-    'Visitor in the fever room', 'Six-ink city', 'Saucer over the crossing', 'No stopping', 'Escaped from the poster', 'Top of the bill',
+    'Visitor in the fever room', 'Six-ink city', 'Saucer over the crossing', 'No stopping', 'Under the column', 'Looking back', 'Escaped from the poster', 'Top of the bill',
     'Demon off the press', 'Flower in six inks', 'Guardian, second printing']],
 ];
 const ADDED_ON = new Map();   // form id, or 'scene ' + starter name → {day, n: its place in the list}
