@@ -17,6 +17,10 @@ Tick as many as you like, press **Only this** to work from one, or use **Essenti
 
 The choice applies to the Browse list, the arrow keys, Overview, Add a layer, the output effects menu, the starter scenes and Explore combinations. A starter scene is listed when the forms it uses are on. Nothing is removed: links, projects, saved scenes and favourites that use a hidden form open as before, and a search looks through every set. The choice is kept in this browser.
 
+**Sort**, over the Browse list, puts forms and scenes in the order they were added, newest or oldest first, under the day each one arrived. Your own scenes go by the time you saved them; those saved before this was added have no date and come last. Overview and the arrow keys follow the same order.
+
+A new form, effect or starter scene needs its day in `src/js/06d-added.js`; `npm test` names any that are missing.
+
 ## Install it and work offline
 
 Open the live site once with a connection. After a minute or so it has kept a copy of the page and of every font (about 7 MB), and it opens without a connection from then on. The **File** menu says **Works offline** when the copy is complete.

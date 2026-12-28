@@ -49,5 +49,13 @@ function showBrowse(which){
   setBrowse(which); resize();
 }
 document.querySelectorAll('#browseTabs button').forEach(b => b.onclick = ()=>setBrowse(b.dataset.b));
+// both lists in one order: by set and group, or by when things were added (06d-added.js). Overview and the , . keys follow
+const browseSort = document.getElementById('browseSort');
+browseSort.value = byDate() ? SETTINGS.browseSort : '';
+browseSort.onchange = ()=>{
+  SETTINGS.browseSort = browseSort.value; saveSettings();
+  buildPresetList(); renderSceneGroups(document.getElementById('scGroups')); document.getElementById('left').scrollTop = 0;
+  if(overviewOn) requestDraw();
+};
 document.getElementById('visSearch').addEventListener('input', ()=>{ if(SETTINGS.browse === 'scenes') setBrowse('forms'); });   // its results are in the forms list
 syncBrowse();
