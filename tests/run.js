@@ -35,7 +35,7 @@ const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {ADDED, ADDED_ON, formAdded, sceneAdded, groupByDay, dayName, meshIndices, SONG_LIB, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {meshIndices, SONG_LIB, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -1129,18 +1129,19 @@ section('sets');
 /* sorting by the day things were added (06d-added.js) */
 section('sort by date');
 {
-  const missing = R.VIS_ORDER.filter(id => !R.ADDED_ON.has(id)).concat(R.SCENE_DEFS.map(d => d.name).filter(n => !R.ADDED_ON.has('scene ' + n)));
+  const D = vm.runInContext('({ADDED, ADDED_ON, sceneAdded, groupByDay, dayName})', ctx);
+  const missing = R.VIS_ORDER.filter(id => !D.ADDED_ON.has(id)).concat(R.SCENE_DEFS.map(d => d.name).filter(n => !D.ADDED_ON.has('scene ' + n)));
   ok(!missing.length, `every form, effect and starter scene has the day it was added (put these in ADDED in 06d-added.js: ${missing.join(', ')})`);
-  const days = R.ADDED.map(a => a[0]), names = R.ADDED.flatMap(a => [...a[1], ...a[2].map(n => 'scene ' + n)]);
+  const days = D.ADDED.map(a => a[0]), names = D.ADDED.flatMap(a => [...a[1], ...a[2].map(n => 'scene ' + n)]);
   ok(days.every((d, i) => /^\d{4}-\d\d-\d\d$/.test(d) && (!i || days[i - 1] < d)), 'the days are in order, once each');
   ok(new Set(names).size === names.length, 'nothing is listed twice');
   const when = x => x, at = (day, n) => ({day, n}), it = [at('2026-12-02', 2), at('', 0), at('2026-12-01', 1), at('2026-12-02', 3), at('9999', Infinity), at('9999', Infinity)];
-  const run = sort => R.groupByDay(it, when, sort).map(g => [g.name, ...g.items.map(x => it.indexOf(x))].join());
-  const [d1, d2] = ['2026-12-01', '2026-12-02'].map(R.dayName);
+  const run = sort => D.groupByDay(it, when, sort).map(g => [g.name, ...g.items.map(x => it.indexOf(x))].join());
+  const [d1, d2] = ['2026-12-01', '2026-12-02'].map(D.dayName);
   ok(run('new').join('|') === `Just added,5,4|${d2},3,0|${d1},2|Date not known,1`, 'newest first: ' + run('new').join('|'));
   ok(run('old').join('|') === `${d1},2|${d2},0,3|Just added,4,5|Date not known,1`, 'oldest first: ' + run('old').join('|'));
   const mine = {user: true, name: 'Portal', added: new Date(2026, 11, 3, 9).toISOString()};
-  ok(R.sceneAdded(mine).day === '2026-12-03' && ['nonsense', undefined, 5].every(added => R.sceneAdded({user: true, name: 'Mirror press', added}).day === ''), 'your scenes go by the time you saved them, not by a starter of the same name');
+  ok(D.sceneAdded(mine).day === '2026-12-03' && ['nonsense', undefined, 5].every(added => D.sceneAdded({user: true, name: 'Mirror press', added}).day === ''), 'your scenes go by the time you saved them, not by a starter of the same name');
   const was = R.SETTINGS.sets; R.SETTINGS.sets = R.SETS.map(s => s.id);
   const plain = R.offeredForms(); R.SETTINGS.browseSort = 'new'; const newest = R.offeredForms(); R.SETTINGS.browseSort = 'junk'; const junk = R.offeredForms(); delete R.SETTINGS.browseSort; R.SETTINGS.sets = was;
   ok(newest.slice().sort().join() === plain.slice().sort().join() && newest.indexOf('guardian') < newest.indexOf('mecha') && newest.indexOf('mecha') < newest.indexOf('flower'), 'the forms list, the arrow keys and Overview go by date, with the same forms');
