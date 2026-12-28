@@ -1,7 +1,7 @@
 # Draws the page in headless Chrome with software WebGL2 (tests/render/). It never blocks a deploy;
 # pages.yml draws every visualizer itself before it deploys.
 #
-# Pull requests run the quick set. Every night, and from the Run workflow button, the full set runs in four parts.
+# Pull requests run the quick set in three parts (in two, one would get nearly all the slow loop checks). Every night, and from the Run workflow button, the full set runs in four parts.
 name: Render tests
 
 on:
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ github.event_name == 'pull_request' && fromJSON('["1/1"]') || fromJSON('["1/4", "2/4", "3/4", "4/4"]') }}
+        shard: ${{ github.event_name == 'pull_request' && fromJSON('["1/3", "2/3", "3/3"]') || fromJSON('["1/4", "2/4", "3/4", "4/4"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

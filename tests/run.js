@@ -1126,6 +1126,28 @@ section('sets');
   use(was);
 }
 
+/* sorting by the day things were added (06d-added.js) */
+section('sort by date');
+{
+  const D = vm.runInContext('({ADDED, ADDED_ON, sceneAdded, groupByDay, dayName})', ctx);
+  const missing = R.VIS_ORDER.filter(id => !D.ADDED_ON.has(id)).concat(R.SCENE_DEFS.map(d => d.name).filter(n => !D.ADDED_ON.has('scene ' + n)));
+  ok(!missing.length, `every form, effect and starter scene has the day it was added (put these in ADDED in 06d-added.js: ${missing.join(', ')})`);
+  const days = D.ADDED.map(a => a[0]), names = D.ADDED.flatMap(a => [...a[1], ...a[2].map(n => 'scene ' + n)]);
+  ok(days.every((d, i) => /^\d{4}-\d\d-\d\d$/.test(d) && (!i || days[i - 1] < d)), 'the days are in order, once each');
+  ok(new Set(names).size === names.length, 'nothing is listed twice');
+  const when = x => x, at = (day, n) => ({day, n}), it = [at('2026-12-02', 2), at('', 0), at('2026-12-01', 1), at('2026-12-02', 3), at('9999', Infinity), at('9999', Infinity)];
+  const run = sort => D.groupByDay(it, when, sort).map(g => [g.name, ...g.items.map(x => it.indexOf(x))].join());
+  const [d1, d2] = ['2026-12-01', '2026-12-02'].map(D.dayName);
+  ok(run('new').join('|') === `Just added,5,4|${d2},3,0|${d1},2|Date not known,1`, 'newest first: ' + run('new').join('|'));
+  ok(run('old').join('|') === `${d1},2|${d2},0,3|Just added,4,5|Date not known,1`, 'oldest first: ' + run('old').join('|'));
+  const mine = {user: true, name: 'Portal', added: new Date(2026, 11, 3, 9).toISOString()};
+  ok(D.sceneAdded(mine).day === '2026-12-03' && ['nonsense', undefined, 5].every(added => D.sceneAdded({user: true, name: 'Mirror press', added}).day === ''), 'your scenes go by the time you saved them, not by a starter of the same name');
+  const was = R.SETTINGS.sets; R.SETTINGS.sets = R.SETS.map(s => s.id);
+  const plain = R.offeredForms(); R.SETTINGS.browseSort = 'new'; const newest = R.offeredForms(); R.SETTINGS.browseSort = 'junk'; const junk = R.offeredForms(); delete R.SETTINGS.browseSort; R.SETTINGS.sets = was;
+  ok(newest.slice().sort().join() === plain.slice().sort().join() && newest.indexOf('guardian') < newest.indexOf('mecha') && newest.indexOf('mecha') < newest.indexOf('flower'), 'the forms list, the arrow keys and Overview go by date, with the same forms');
+  ok(junk.join() === plain.join(), 'a damaged choice lists by set');
+}
+
 /* 56. visualizer list: groups, search, thumbnails */
 section('visualizer list');
 {
@@ -3778,7 +3800,7 @@ section('scene groups');
   // UI wiring
   const ls = fnSource('buildLayersSection'), rs = fnSource('renderSceneGroups');
   ok(/id="scFilter"/.test(ls) && /SC_FILTER = flt\.value; renderSceneGroups/.test(ls), 'a filter box narrows the scene list as you type (only the groups redraw, so typing keeps its place)');
-  ok(/d\.open = q \? true : key in mem \? mem\[key\] : \(G\.kind !== 'starter' \|\| G\.items\.includes\(CUR_SCENE\)\);/.test(rs), 'groups remember being open; starter groups start closed unless they hold the current scene; filtering opens them');
+  ok(/d\.open = q \? true : key in mem \? mem\[key\] : \(G\.kind === 'day' \? gi === 0 : G\.kind !== 'starter'\) \|\| G\.items\.includes\(CUR_SCENE\);/.test(rs), 'groups remember being open; starter groups start closed unless they hold the current scene; by date the first day is open; filtering opens them');
   ok(/'Scenes › ' \+ G\.name/.test(rs), 'each group\'s open state is kept under its name');
   ok(/data-g="up"/.test(rs) && /data-g="ren"/.test(rs) && /data-g="del"/.test(rs) && /confirmDelete\(b, \(\)=>\{/.test(rs) && /, '✓'\);/.test(rs), 'your groups can be moved, renamed and deleted (confirmed in place)');
   ok(/u\.group = MY_GROUP/.test(rs), 'deleting a group moves its scenes to My scenes rather than losing them');
@@ -6585,7 +6607,7 @@ section('preset stills and favourites');
   ok(/id="pFav" aria-pressed="\$\{curFav\}"/.test(bb) && /toggleFav\(favList\(\), S\.scene, e\.name\); saveSettings\(\); buildPresetList\(\); buildPanel\(\);/.test(bb), 'the Favourite button stars the current preset, saves it and refreshes the list');
   const bl = fnSource('buildPresetList');
   ok(bl.indexOf("textContent = 'Favourites'") > 0 && bl.indexOf("textContent = 'Favourites'") < bl.indexOf('offeredSets()'), 'a Favourites group heads the visualizer list');
-  ok(/const favs = favEntries\(favList\(\), visQuery\);/.test(bl) && /li\.onclick = \(\)=>selectVisualizer\(f\.sc, f\.i\);/.test(bl) && /PTHUMBS\[f\.key\] \|\| THUMBS\[f\.sc\]/.test(bl), 'each opens its visualizer at that preset, showing its still (or the visualizer\'s until it has one)');
+  ok(/const favs = byDate\(\) && !visQuery\.trim\(\) \? \[\] : favEntries\(favList\(\), visQuery\);/.test(bl) && /li\.onclick = \(\)=>selectVisualizer\(f\.sc, f\.i\);/.test(bl) && /PTHUMBS\[f\.key\] \|\| THUMBS\[f\.sc\]/.test(bl), 'each opens its visualizer at that preset, showing its still (or the visualizer\'s until it has one)');
   // making the stills
   const ts = fnSource('thumbStep'), ps = fnSource('presetThumbStep'), st = fnSource('presetStill');
   ok(ts.indexOf('layerThumbStep()') < ts.indexOf('presetThumbStep()') && ts.indexOf('presetThumbStep()') < ts.indexOf('thumbsWanted()'), 'stills are made while idle: layer rows, then preset buttons, then the visualizer list');
