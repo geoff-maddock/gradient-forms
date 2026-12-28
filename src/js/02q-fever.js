@@ -96,12 +96,12 @@ SCENES.fever = {
     ['cables','Hanging cables',0,120,1,46,I], ['pills','Pills',0,200,1,80,I], ['eyes','Eyes on stalks',0,20,1,8,I], ['needles','Syringes',0,30,1,14,I], ['stuck','Syringes stuck in the head',0,1,.01,.6], ['prop','Size of what floats',.3,2.5,.01,1], ['drift','How far it drifts',0,2,.01,.7],
     ['aside','Idol stands aside',-2,2,.01,0], ['yaw','Walk round',-3.142,3.142,.01,.25], ['height','Eye height',-1,1.8,.01,.12], ['dist','Distance',1,3.3,.01,2.55], ['wide','Lens: long → wide',.5,2,.01,1.1],
     ['spin','Idol turns / loop',-3,3,1,1,I], ['steps','Steps / loop',0,16,1,4,I], ['lift','How high it steps',0,1,.01,.5], ['turns','Walk round it: turns / loop',-3,3,1,0,I], ['sway','Sway',0,1,.01,.4], ['swayCycles','Sway cycles / loop',1,6,1,1,I], ['flow','Cloth flows: cycles / loop',-6,6,1,1,I],
-    ['stretch','Pictures pulled into threads',0,1,.01,.8], ['push','Colours pushed past the top',0,1,.01,.35], ['glitch','Bad signal on the screens',0,1,.01,.5],
+    ['stretch','Pictures pulled into threads',0,1,.01,.8], ['neon','Pictures glow like neon',0,1,.01,.6], ['push','Colours pushed past the top',0,1,.01,.35], ['glitch','Bad signal on the screens',0,1,.01,.5],
     ['colSpan','Colour span (palette)',0,3,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['pale','Idol: stained → pale',0,1,.01,.94], ['gloss','Gloss',0,2,.01,.8], ['flat','Flat grey light',0,1,.01,.45], ['shadow','Shadows and dark creases',0,1,.01,.85], ['lens','Blur what is near or far',0,1,.01,0], ['glow','Glow',0,2,.01,.3],
   ],
   groups:{faces:'Shape', head:'Shape', crust:'Shape', hood:'Shape', wraps:'Shape', arms:'Shape', reach:'Shape', legs:'Shape', stride:'Shape', knee:'Shape', stand:'Shape', bone:'Shape', spurs:'Shape', room:'Wall', screens:'Wall', mounds:'Wall', mural:'Wall', yours:'Wall',
     cables:'Wall', pills:'Details', eyes:'Details', needles:'Details', stuck:'Details', prop:'Details', drift:'Details', aside:'Layout', yaw:'Layout', height:'Layout', dist:'Layout', wide:'Layout',
-    spin:'Animation', steps:'Animation', lift:'Animation', turns:'Animation', sway:'Animation', swayCycles:'Animation', flow:'Animation', stretch:'Glow & effects', push:'Glow & effects', glitch:'Glow & effects', glow:'Glow & effects',
+    spin:'Animation', steps:'Animation', lift:'Animation', turns:'Animation', sway:'Animation', swayCycles:'Animation', flow:'Animation', stretch:'Glow & effects', neon:'Glow & effects', push:'Glow & effects', glitch:'Glow & effects', glow:'Glow & effects',
     colSpan:'Colour & shading', offset:'Colour & shading', pale:'Colour & shading', gloss:'Colour & shading', flat:'Colour & shading', shadow:'Colour & shading', lens:'Colour & shading'},
   mesh:[
     {rows:2, cols:2, count: p => +p.room > 1.5 ? 6 : +p.room > .5 ? 1 : 0},                                   // floor, ceiling, walls
@@ -277,7 +277,8 @@ vec4 meshShade(){
   float nl = dot(N, SUN), nv = clamp(dot(N, V), 0., 1.), room = u_room < .5 ? 0. : 1.; vec3 fill = mix(vec3(.34, .33, .36), vec3(.62, .62, .66), .5 + .5*N.y) + room*.16*(ink(0.)*max(0., N.x) + ink(2.)*max(0., -N.x));
   vec3 o = c*(vec3(2.3, 2.2, 2.1)*max(nl, 0.)*sun.x + fill*hollow + .5*max(0., dot(N, normalize(vec3(-.7, .1, -.6))))); vec3 Hh = normalize(SUN + V), R = reflect(-V, N); float win = smoothstep(.5, .85, dot(R, normalize(vec3(.45, .75, .45)))) + .6*smoothstep(.08, .0, abs(R.y - .25))*step(0., R.x);
   o += u_gloss*shine*(.35*pow(max(dot(N, Hh), 0.), sharp)*sun.x*2. + win*(.05 + .5*pow(1. - nv, 5.))*.8);
-  if(own > 0.) o = mix(o, c*1.35, own);                             // a lit screen
+  if(kind < 8.){ own = m < 1.5 || m > 2.5 && m < 3.5 ? mix(own, .92, u_neon) : max(own, .45*u_neon); if(kind >= 0.) c = max(vec3(0.), mix(vec3(dot(c, vec3(.3, .5, .2))), c, 1. + .9*u_neon)); }
+  if(own > 0.) o = mix(o, c*(1.35 + 1.9*u_neon*step(0., kind)), own);   // lit pictures, past white light and into neon
   if(m < 5. && u_room > 1.5) o *= mix(1., .8, smoothstep(2.4, 5.6, length(vP - eye)));
   o = o/(1. + o*.32); o = pow(max(o, 0.)*1.12, vec3(1./2.2)); return vec4(o, 1.);
 }
