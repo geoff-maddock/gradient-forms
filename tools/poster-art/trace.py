@@ -49,7 +49,7 @@ def layers(i,box=None,t=30,tag=''):
     return r
 from concurrent.futures import ProcessPoolExecutor
 def one(n):
-    i=index(f'raw/{n}.png');o={'d':layers(i,tag=n,t=40 if n in('full','fall','cut4','saucer') else 90)}
+    i=index(f'raw/{n}.png');o={'d':layers(i,tag=n,t=40 if n in('full','fall','cut4','saucer','star','tvman') else 200 if n in('fuzz','lion','grab') else 90)}
     s=f'raw/{n}_shut.png'
     if os.path.exists(s):
         j=index(s);df=nd.binary_opening(i!=j,iterations=2);

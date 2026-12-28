@@ -63,7 +63,8 @@ const ADDED = [
     'Petals still loading', 'Congregation', 'Eight hundred fingers', 'Tank failure', 'Night swim', 'Moth in the machine', 'Porch light', 'Open wide',
     'Swallowed signal', 'Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Old adverts', 'Bake sale', 'Bootleg shelf', 'Lost episode',
     'Visitor in the fever room', 'Six-ink city', 'Saucer over the crossing', 'No stopping', 'Under the column', 'Looking back', 'Escaped from the poster', 'Top of the bill',
-    'Envoy off the press', 'Flower in six inks', 'Guardian, second printing']],
+    'Envoy off the press', 'Flower in six inks', 'Guardian, second printing', 'Everything must go', 'Monster quarter', 'The city sells teeth', 'Television walks home', 'Fur over the adverts',
+    'Cold drink for a cyborg', 'Lunch bites back', 'Demon in the shop window', 'Give me back my face', 'Sold separately']],
 ];
 const ADDED_ON = new Map();   // form id, or 'scene ' + starter name → {day, n: its place in the list}
 for(const [day, forms, scenes] of ADDED) for(const k of [...forms, ...scenes.map(s => 'scene ' + s)]) ADDED_ON.set(k, {day, n: ADDED_ON.size});

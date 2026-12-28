@@ -99,6 +99,9 @@ const VARIANTS = {
     {n:'Red alert', p:{sky:1, middle:0, watcher:.85, watchX:0, beast:1.8, street:5, plan:15, cast:21, walls:.15, lights:.25, signs:1, roadInk:0, skyInk:0, demon:1.15, curl:1, haze:.5, twinkle:.8}, pal:['#ff1a1a','#c4141c','#3a0a12','#d8c8c0','#ff5148','#f2e6d8']},
     {n:'Sugar district', p:{sky:0, walls:1, plan:8, cast:12, street:3.8, middle:1, watcher:.9, guest:3, watchX:.75, bolt:.5, skyInk:3, shade:.05, lights:.5, bulbs:1, haze:.7, curl:1}, pal:['#ff5f8f','#7fe0b0','#5aa8f0','#ffc3e6','#ff8ad8','#ffd86a']},
     {n:'One lamp left on', p:{sky:3, walls:.5, plan:2, cast:5, street:3, middle:0, bolt:0, watcher:.9, watchX:-.6, lights:.75, signs:.35, beast:0, shade:.5, roadInk:4, skyInk:3, boards:1.1, haze:.8, look:.5, patches:0}, pal:['#e8452c','#4aa6a0','#1d2f6f','#6f86c9','#b04a9a','#ffc861']},
+    {n:'Shopping street', p:{cyber:0, ads:1, kerb:1, bushes:1, cast:4, plan:9, street:4.4, sky:0, skyInk:3, curl:.4, middle:1, rider:2, bolt:.6, guest:2, watcher:.85, watchX:-.7, boards:1.6, bulbs:.6, signs:1, lights:.8, walls:.12, perch:.5, patches:.4, tilt:.3}, pal:['#ff2f2f','#c6e821','#2438c8','#8fb4ff','#ff4fa8','#ffc21a']},
+    {n:'Monster quarter', p:{cyber:0, gonzo:1, sky:1, demon:1.25, curl:.9, kerb:1, bushes:1.15, cast:7, plan:21, street:4.6, middle:2, rider:2, midX:1.9, midZ:8, bolt:0, beast:1.9, guest:0, watcher:0, perch:.7, boards:1.5, haze:.6, roadInk:1, skyInk:0, patches:.3}, pal:['#ff5a26','#4fae5c','#33389a','#9a9cec','#ef3fa4','#ffb63a']},
+    {n:'All three at once', p:{ads:1, gonzo:1, cross:.5, cast:12, plan:26, bushes:.8, kerb:1, perch:.7, boards:1.5, bulbs:.3, guest:0, watcher:.8, watchX:.75, swaps:4}, pal:['#ff2a4a','#a8e61d','#4a2fd0','#a79bff','#ff3fb0','#ff9d2e']},
   ],
   hoarding:[
     {n:'Fly-posted wall', p:{across:5, turn:.5, lean:-.35, mess:.7, wear:.3, slideY:4, sway:.6, size:1}},
@@ -106,6 +109,11 @@ const VARIANTS = {
     {n:'Halo', p:{who:19, cast:7, size:.92, turn:0, lean:0, tilt:0, sway:.7, paper:.15}, bg:{mode:2, c0:'#3b30b8', c1:'#0b0818'}},
     {n:'Visitors, torn', p:{across:4, only:2, mess:1, wear:.75, slideX:4, slideY:0, turn:-.35, lean:.15, tilt:-.15, cast:11, size:1.1}, pal:['#ff4a2a','#5fc48a','#27306f','#b9b0ea','#f04a9a','#ffbe4a']},
     {n:'The elder', p:{who:9, cast:2, turn:-.55, lean:-.3, tilt:-.08, persp:1, bulbs:0, frame:.03, frameInk:4, depth:.3, dots:.35, glow:.9}, bg:{mode:0, c0:'#180a2a', c1:'#4a1a6a'}},
+    {n:'Advert wall', p:{across:5, cyber:0, ads:1, cast:4, turn:-.4, lean:-.3, mess:.35, slideX:4, slideY:0, size:1}, pal:['#ff2f2f','#c6e821','#2438c8','#8fb4ff','#ff4fa8','#ffc21a']},
+    {n:'Gonzo wall', p:{across:4, cyber:0, gonzo:1, cast:8, turn:.35, lean:-.2, mess:.8, wear:.25, slideY:-4, size:1.05}, pal:['#ff5a26','#4fae5c','#33389a','#9a9cec','#ef3fa4','#ffb63a']},
+    {n:'Crossbred wall', p:{across:5, ads:1, gonzo:1, cross:1, cast:5, turn:.2, lean:-.25, mess:.6, slideX:-4, slideY:4, swaps:4, size:1}, pal:['#ff2a4a','#a8e61d','#4a2fd0','#a79bff','#ff3fb0','#ff9d2e']},
+    {n:'Lunch bites back', p:{who:72, dress:2, cast:3, turn:.42, lean:-.2, frame:.045, bulbs:1, depth:.2, sway:.6}, bg:{mode:2, c0:'#ff3fa0', c1:'#3a0a5a'}},
+    {n:'Fur on the loose', p:{who:75, cast:3, size:.95, turn:0, lean:0, tilt:0, sway:.8, paper:.15}, bg:{mode:2, c0:'#ffb02e', c1:'#c4145a'}},
   ],
   fxInk:[
     {n:'Its own colours', p:{own:1, simple:.5, dark:.25, light:.2, line:.8}},

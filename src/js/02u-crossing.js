@@ -20,11 +20,15 @@ function posterTexture(key, draw){
   return tex;
 }
 const posterSize = () => Math.min(POSTER_PX, gl.getParameter(gl.MAX_TEXTURE_SIZE), matchMedia('(pointer: coarse)').matches ? 2048 : POSTER_PX);   // 75 MB at full size, a quarter of that on a phone
-const posterOne = (kind, cast) => { const W = 1024, H = 1280, cv = document.createElement('canvas'); cv.width = W*2; cv.height = H; const c = cv.getContext('2d'); for(let s = 0; s < 2; s++){ c.save(); c.beginPath(); c.rect(s*W, 0, W, H); c.clip(); c.translate(s*W, 0); c.scale(W/100, W/100); const n = POSTER_CUTS.length; kind > 15 && kind < 16 + n ? drawPosterCut(c, kind - 16, cast, !!s) : drawPoster(c, kind < 16 ? kind : kind - n, cast, !!s); c.restore(); } return cv; };
+// the style controls both forms share: how much of each bank, how many posters are crossed, and (street only) whose figures
+const POSTER_MIX = [['cyber','Cyberpunk posters',0,1,.25,1], ['ads','Advertising posters',0,1,.25,0], ['gonzo','Gonzo bizarro posters',0,1,.25,0], ['cross','Mix-ups: the picture of one style, the layout and words of another',0,1,.1,0]];
+const posterMix = ep => { const q = (v, s) => Math.round((+v || 0)/s)*s; return {w:[q(ep.cyber ?? 1, .25), q(ep.ads, .25), q(ep.gonzo, .25)], cross:q(ep.cross, .1), crew:Math.round(+ep.crew) || 0}; };
+const POSTER_WHO = POSTER_KINDS + POSTER_CUTS.length;                    // how many numbers each bank has in Hoarding: 16 posters, the cut-outs, 8 more
+const posterOne = (who, cast, mix) => { const W = 1024, H = 1280, cv = document.createElement('canvas'); cv.width = W*2; cv.height = H; const c = cv.getContext('2d'); for(let s = 0; s < 2; s++){ c.save(); c.beginPath(); c.rect(s*W, 0, W, H); c.clip(); c.translate(s*W, 0); c.scale(W/100, W/100); const n = POSTER_CUTS.length, bank = Math.min(2, Math.floor(who/POSTER_WHO)), kind = who % POSTER_WHO; kind > 15 && kind < 16 + n ? drawPosterCut(c, kind - 16, cast, !!s, bank) : drawPoster(c, kind < 16 ? kind : kind - n, cast, !!s, bank, mix.dress ? mix.dress - 1 : bank); c.restore(); } return cv; };
 // on unit 5 (12-render.js calls this for a form that reads uPosters)
 function bindPosters(loc, sc, ep){
-  const cast = Math.round(+ep.cast) || 0; gl.activeTexture(gl.TEXTURE5);
-  gl.bindTexture(gl.TEXTURE_2D, (typeof sc.posters === 'function' ? sc.posters(ep) : sc.posters) === 'one' ? posterTexture(`one ${Math.round(+ep.who)} ${cast}`, () => posterOne(Math.round(+ep.who), cast)) : posterTexture('sheet ' + cast, () => posterSheet(cast, posterSize())));
+  const cast = Math.round(+ep.cast) || 0, mix = {...posterMix(ep), dress:Math.round(+ep.dress) || 0}, key = `${cast} ${mix.w} ${mix.cross} ${mix.crew}`; gl.activeTexture(gl.TEXTURE5);
+  gl.bindTexture(gl.TEXTURE_2D, (typeof sc.posters === 'function' ? sc.posters(ep) : sc.posters) === 'one' ? posterTexture(`one ${Math.round(+ep.who)} ${cast} ${mix.dress}`, () => posterOne(Math.round(+ep.who), cast, mix)) : posterTexture('sheet ' + key, () => posterSheet(cast, posterSize(), mix)));
   gl.uniform1i(loc.uPosters, 5); gl.activeTexture(gl.TEXTURE0);
 }
 const POSTER_LIB = `
@@ -51,14 +55,14 @@ float spray(float k, float rough){ k = clamp(k, 0., 1.); return rough > .9 ? ste
 SCENES.crossing = {
   name:'Neon crossing', kind:'2d', group:'forms', bg:true, image:true, posters:'sheet',
   params:[
-    ['cast','Cast of posters',0,99,1,5,I], ['plan','Street plan',0,99,1,26,I], ['street','Street width',1.6,7,.05,4], ['tall','How tall the towers are',.2,2,.01,1], ['slant','Posters turned to face you',0,1,.01,.62], ['tilt','Posters hung crooked',0,1,.01,.45], ['boards','Poster size',.4,2,.01,1.4], ['signs','Signs',0,1,.01,.85], ['bulbs','Bulbs round the frames',0,1,.01,.12], ['yours','Your picture on the posters',0,1,.01,.5],
-    ['middle','In the middle: nothing · column · saucer',0,2,1,1,I], ['midX','Middle: left → right',-3,3,.01,.1], ['midZ','Middle: how far away',5,30,.1,9], ['midH','Middle: height',.4,2,.01,1], ['rider','On top: nobody · halo · figure · your picture',0,3,1,2,I], ['bolt','Lightning',0,1.5,.01,.8], ['beast','Idol at the end of the street',0,2,.01,1], ['watcher','Someone close by',0,2,.01,.8], ['guest','Who: envoy · idol · someone from behind · halo · figure · your picture',0,5,1,2,I], ['watchX','Watcher: left → right',-1,1,.01,.72], ['bushes','Blades along the kerb',0,1.5,.01,.8], ['perch','Figures on the roofs',0,1,.01,.4],
+    ['cast','Cast of posters',0,99,1,5,I], ...POSTER_MIX, ['crew','Figures: as the posters · cyberpunk · advertising · gonzo',0,3,1,0,I], ['plan','Street plan',0,99,1,26,I], ['street','Street width',1.6,7,.05,4], ['tall','How tall the towers are',.2,2,.01,1], ['slant','Posters turned to face you',0,1,.01,.62], ['tilt','Posters hung crooked',0,1,.01,.45], ['boards','Poster size',.4,2,.01,1.4], ['signs','Signs',0,1,.01,.85], ['bulbs','Bulbs round the frames',0,1,.01,.12], ['yours','Your picture on the posters',0,1,.01,.5],
+    ['middle','In the middle: nothing · column · saucer',0,2,1,1,I], ['midX','Middle: left → right',-3,3,.01,.1], ['midZ','Middle: how far away',5,30,.1,9], ['midH','Middle: height',.4,2,.01,1], ['rider','On top: nobody · halo · figure · your picture',0,3,1,2,I], ['bolt','Lightning',0,1.5,.01,.8], ['beast','Idol at the end of the street',0,2,.01,1], ['watcher','Someone close by',0,2,.01,.8], ['guest','Who: envoy · idol · someone from behind · halo · figure · your picture',0,5,1,2,I], ['watchX','Watcher: left → right',-1,1,.01,.72], ['bushes','Along the kerb: how high',0,1.5,.01,.8], ['kerb','Along the kerb: blades · black clouds',0,1,1,0,I], ['perch','Figures on the roofs',0,1,.01,.4],
     ['sky','Sky: black sun · smoke and a giant · rays · night',0,3,1,0,I], ['curl','Sky: calm → busy',0,1,.01,.75], ['demon','Head in the sky',0,1.5,.01,.9], ['zebra','Crossing',0,1,.01,1], ['dry','Dry brush on the road',0,1,.01,0], ['crossAt','Crossing: how far away',-2,12,.05,-2], ['patches','Coloured patches on the road',0,1,.01,.7], ['bend','Road bends',-1,1,.01,0],
     ['wide','Lens: long → wide',.5,3,.01,1.75], ['look','Look up',-.6,1.5,.005,.56], ['yaw','Look round: left → right',-3.142,3.142,.005,0], ['walk','Walk down the street',-60,140,.05,0], ['step','Step to the side',-1,1,.01,0], ['roll','Head on one side',-.8,.8,.005,0], ['eye','Eye height',.3,9,.05,1.5],
     ['drive','Drive down the street: blocks / loop',0,12,1,0,I], ['sway','Sway',0,1,.01,.4], ['swayCycles','Sway cycles / loop',1,6,1,1,I], ['blinks','Blinks / loop',0,8,1,2,I], ['swaps','Posters change: times / loop',0,16,1,2,I], ['skyTurns','Sky turns / loop',-3,3,1,1,I], ['twinkle','Lights go on and off',0,1,.01,.5], ['jolts','Lightning strikes / loop',1,32,1,12,I],
     ['walls','Walls: black → coloured',0,1,.01,.06], ['lights','Lit windows',0,1,.01,.4], ['haze','Haze down the street',0,1,.01,.45], ['shade','Sprayed shadows',0,1,.01,.12], ['paper','Paper grain',0,1,.01,.06], ['glow','Glow',0,1.5,.01,.6], ['roadInk','Crossing colour: white, then the palette',0,6,1,0,I], ['skyInk','Sky colour (palette)',0,6,1,3,I], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-6,6,1,0,I],
   ],
-  groups:{cast:'Shape', plan:'Shape', street:'Shape', tall:'Shape', slant:'Shape', tilt:'Shape', boards:'Shape', signs:'Shape', bulbs:'Shape', yours:'Shape', middle:'Details', midX:'Details', midZ:'Details', midH:'Details', rider:'Details', bolt:'Details', beast:'Details', watcher:'Details', guest:'Details', watchX:'Details', bushes:'Details', perch:'Details',
+  groups:{cast:'Shape', cyber:'Shape', ads:'Shape', gonzo:'Shape', cross:'Shape', crew:'Shape', kerb:'Details', plan:'Shape', street:'Shape', tall:'Shape', slant:'Shape', tilt:'Shape', boards:'Shape', signs:'Shape', bulbs:'Shape', yours:'Shape', middle:'Details', midX:'Details', midZ:'Details', midH:'Details', rider:'Details', bolt:'Details', beast:'Details', watcher:'Details', guest:'Details', watchX:'Details', bushes:'Details', perch:'Details',
     sky:'Wall', curl:'Wall', demon:'Wall', zebra:'Wall', crossAt:'Wall', dry:'Wall', patches:'Wall', bend:'Wall', wide:'Layout', look:'Layout', yaw:'Layout', walk:'Layout', step:'Layout', roll:'Layout', eye:'Layout',
     drive:'Animation', sway:'Animation', swayCycles:'Animation', blinks:'Animation', swaps:'Animation', skyTurns:'Animation', twinkle:'Animation', jolts:'Animation',
     walls:'Colour & shading', lights:'Colour & shading', haze:'Colour & shading', shade:'Colour & shading', paper:'Glow & effects', glow:'Glow & effects', roadInk:'Colour & shading', skyInk:'Colour & shading', offset:'Colour & shading', flow:'Colour & shading'},
@@ -115,7 +119,12 @@ vec3 shop(vec2 u, float id, float px){
 vec2 hitBox(vec3 ro, vec3 inv, vec3 a, vec3 b, out float axis){ vec3 p = (a - ro)*inv, q = (b - ro)*inv, n = min(p, q), f = max(p, q); float t0 = max(n.x, max(n.y, n.z)), t1 = min(f.x, min(f.y, f.z)); axis = t0 == n.x ? 0. : t0 == n.y ? 1. : 2.; return vec2(t0, t1); }
 // along the kerb: black shards that lean on one another, lit on one side, with a bright edge. u: along and up
 vec4 bushes(vec2 u, float id, float px){
-  vec4 o = vec4(0.);
+  vec4 o = vec4(0.); float e0 = max(px, .006);
+  if(u_kerb > .5){                                                     // clouds: black, heaped up, each with a bright rim on the side of the light
+    for(int j = 0; j < 3; j++){ float fj = float(j), s = .62 - .1*fj; for(int i = -2; i < 3; i++){ float k = floor(u.x/s) + float(i), a = h1(k + id, 40. + fj), b = h1(k + id, 50. + fj), r = s*(.55 + .4*a); vec2 c = vec2((k + .5 + (b - .5)*.5)*s, (1.05 - .4*fj)*u_bushes*(.45 + .55*b)*(.7 + .3*sin(k*.6 + id))), q = u - c; float d = length(q); if(d > r && !(abs(q.x) < r && q.y < 0.)) continue;
+      float lit = dot(q/max(d, .001), vec2(-.5, .86)), rim = smoothstep(-e0, e0, d - r + .045*smoothstep(-.1, .9, lit)), arc = smoothstep(e0, -e0, abs(d - r*.66) - .012)*step(.72, lit); vec3 z = mix(gInk[0], b > .3 ? gInk[2] : gInk[6], (q.y > -.2*r ? 1. : 0.)*step(d, r)*step(-.1, lit)*max(rim, arc)); o = vec4(z, 1.); } }
+    return o;
+  }
   for(int j = 0; j < 3; j++){ float fj = float(j), s = .3 + .07*fj; for(int i = -2; i < 3; i++){ float k = floor(u.x/s) + float(i), a = h1(k + id, 40. + fj), b = h1(k + id, 50. + fj), H = (.35 + 1.15*b*b + .28*(2. - fj))*u_bushes*(.55 + .45*sin(k*.7 + fj*2.)*sin(k*.23)), lean = (a - .5)*.75, y = u.y/H; if(y > 1.) continue;
     float w = s*(.32 + .3*a)*(1. - y)*(.6 + 1.3*y), x = u.x - (k + .5)*s - lean*u.y*(.5 + .5*y); if(abs(x) > w + px) continue; vec3 c = x < -w*.15 ? toned(.12 + .75*pow(y, 1.6) + .16*a) : mix(gInk[0], b > .75 ? gInk[1] : gInk[4], .75*y*y); float e = max(px, .008); c = mix(c, mix(gInk[2], gInk[7], y), smoothstep(e, -e, abs(x + w*.15) - .008)*(.35 + .65*y)*smoothstep(.3, .05, px)); o = mix(o, vec4(c, 1.), smoothstep(px, -px, abs(x) - w)); } }
   return o;
@@ -277,13 +286,13 @@ vec3 image(vec2 p){
 SCENES.hoarding = {
   name:'Hoarding', kind:'2d', group:'forms', bg:true, image:true, posters: ep => ep.across < 1.5 ? 'one' : 'sheet',
   params:[
-    ['who','Poster: 1 to 8 people · 9 to 16 visitors and machines · 17 to 21 cut-outs · 22 to 29 more people',0,POSTER_KINDS + POSTER_CUTS.length - 1,1,3,I], ['cast','Cast',0,99,1,3,I], ['across','Posters across (1: just the one)',1,14,1,1,I], ['only','Wall: any poster · people · visitors and machines',0,2,1,0,I], ['mess','Pasted crooked',0,1,.01,.5], ['yours','Your picture among them',0,1,.01,.35],
+    ['who','Poster: 29 cyberpunk, then 29 advertising, then 29 gonzo. In each: people, things or creatures, cut-outs, more people',0,POSTER_WHO*3 - 1,1,3,I], ['dress','Its layout and words: its own · cyberpunk · advertising · gonzo',0,3,1,0,I], ['cast','Cast',0,99,1,3,I], ...POSTER_MIX.map(a => [a[0], 'Wall: ' + a[1][0].toLowerCase() + a[1].slice(1), ...a.slice(2)]), ['across','Posters across (1: just the one)',1,14,1,1,I], ['only','Wall: any poster · people · things and creatures',0,2,1,0,I], ['mess','Pasted crooked',0,1,.01,.5], ['yours','Your picture among them',0,1,.01,.35],
     ['size','Size',.2,3,.01,.86], ['turn','Turned to one side',-1.2,1.2,.01,.32], ['lean','Leans back',-1,1,.01,-.16], ['tilt','Crooked',-3.142,3.142,.005,.06], ['persp','Perspective',0,1,.01,.5],
     ['frame','Frame',0,.2,.002,.018], ['bulbs','Bulbs round the frame',0,1,1,0,B], ['depth','Thickness of the board',0,.4,.005,.12], ['wear','Worn and torn',0,1,.01,0], ['dots','Printed dots',0,1,.01,0],
     ['blinks','Blinks / loop',0,8,1,2,I], ['swaps','Posters change: times / loop',0,16,1,2,I], ['sway','Sway',0,1,.01,.4], ['swayCycles','Sway cycles / loop',1,6,1,1,I], ['slideX','Wall slides across: posters / loop',-8,8,1,0,I], ['slideY','Wall slides up: posters / loop',-8,8,1,4,I], ['run','Bulbs run',0,1,1,1,B],
     ['paper','Paper grain',0,1,.01,.1], ['glow','Glow',0,1.5,.01,.3], ['frameInk','Frame colour (palette)',0,5,1,1,I], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-6,6,1,0,I],
   ],
-  groups:{who:'Shape', cast:'Shape', across:'Shape', only:'Shape', mess:'Shape', yours:'Shape', size:'Layout', turn:'Layout', lean:'Layout', tilt:'Layout', persp:'Layout', frame:'Details', bulbs:'Details', depth:'Details', wear:'Details', dots:'Details',
+  groups:{who:'Shape', dress:'Shape', cyber:'Shape', ads:'Shape', gonzo:'Shape', cross:'Shape', cast:'Shape', across:'Shape', only:'Shape', mess:'Shape', yours:'Shape', size:'Layout', turn:'Layout', lean:'Layout', tilt:'Layout', persp:'Layout', frame:'Details', bulbs:'Details', depth:'Details', wear:'Details', dots:'Details',
     blinks:'Animation', swaps:'Animation', sway:'Animation', swayCycles:'Animation', slideX:'Animation', slideY:'Animation', run:'Animation', paper:'Glow & effects', glow:'Glow & effects', frameInk:'Colour & shading', offset:'Colour & shading', flow:'Colour & shading'},
   glsl: POSTER_LIB + `
 float hb(vec2 i, float s){ return hash12(i*1.37 + s*11.3); }
@@ -304,7 +313,7 @@ vec4 wallOf(vec2 u, float px){                                          // sheet
   return vec4(best < 0. ? mix(gInk[0], gInk[4], .3) : col, 1.);
 }
 vec3 image(vec2 p){
-  mixInks(); gSpeck = speck(); vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.); float sc = floor(u_swayCycles + .5), px = 2./uRes.y/uZoom; bool many = u_across > 1.5, cutout = !many && u_who > 15.5 && u_who < ${15.5 + POSTER_CUTS.length};
+  mixInks(); gSpeck = speck(); vec4 bg = vec4(background(gl_FragCoord.xy/uRes), 1.); float sc = floor(u_swayCycles + .5), px = 2./uRes.y/uZoom; bool many = u_across > 1.5; float kd = mod(floor(u_who + .5), ${POSTER_WHO}.); bool cutout = !many && kd > 15.5 && kd < ${15.5 + POSTER_CUTS.length};
   p *= rot(u_tilt + .03*u_sway*sin(T*sc + 1.)); float ya = u_turn + .16*u_sway*sin(T*sc), xa = u_lean + .1*u_sway*cos(T*sc); vec3 ex = vec3(cos(ya), 0., sin(ya)), ey = vec3(-sin(ya)*sin(xa), cos(xa), cos(ya)*sin(xa)), ez = cross(ex, ey);
   float D = mix(30., 2.6, u_persp), S = many ? u_size*1.16 : u_size; vec3 ro = vec3(0., 0., -D), rd = vec3(p, D); vec4 col = bg; float glowD = 1e3;
   vec2 hb2 = many ? vec2(1e3) : vec2(.8, 1.)*S; int steps = many || cutout || u_depth < .001 ? 1 : 7;
