@@ -317,16 +317,18 @@ const CHECKS = {
   },
   async outputWindow({page}){
     for(let i = 0; i < 2; i++){
+      step(page, 'opening');
       const [pop] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { document.querySelector('.ptabs [data-tab=live]').click(); document.getElementById('outBtn').click(); })]);
-      await page.evaluate(() => { setLayers([layerFromDef({vis: 'truchet', preset: 0, blend: 0, key: 0})], 0); requestDraw(); });
-      // long, because in the software renderer a list thumbnail of a heavy 3D form can hold the page up for 20 s
-      await page.waitForFunction(() => { if(!outCtx) return false; const c = outCtx.canvas; if(!c.width) return false; const d = outCtx.getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for(let i = 0; i < d.length; i += 404){ lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo > 40; }, null, {timeout: 90000});
-      if(i) await page.evaluate(() => closeOutput()); else await pop.close();   // closed by its own button, then from the page
+      await page.evaluate(() => { setLayers([layerFromDef({vis: 'truchet', preset: 0, blend: 0, key: 0})], 0); requestDraw(); }); step(page, 'picture');
+      // long, because the form the app starts with has to compile first, and on GitHub's Windows machines that has held the page up for over a minute
+      await page.waitForFunction(() => { if(!outCtx) return false; const c = outCtx.canvas; if(!c.width) return false; const d = outCtx.getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for(let i = 0; i < d.length; i += 404){ lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo > 40; }, null, {timeout: 180000}).catch(async e => { throw new Error(`no picture in the output window${stepsOf(page)}: ` + JSON.stringify(await page.evaluate(() => ({now: LAYERS.map(l => [l.st.scene, programState(l.st.scene)]), compiling: Object.keys(progPending), size: outCtx && [outCtx.canvas.width, outCtx.canvas.height]})).catch(() => e.message.split('\n')[0]))); });
+      step(page, 'closing'); if(i) await page.evaluate(() => closeOutput()); else await pop.close();   // closed by its own button, then from the page
       await page.waitForFunction(() => { mirrorOut(); return outWin === null; });
     }
   },
   async files({page}){
-    const r = await page.evaluate(() => { loadScene(SCENE_DEFS.findIndex(s => s.name === 'Kit box art')); const want = JSON.stringify(lookOfNow()), file = JSON.stringify(projectData()); setLayers([layerFromDef({vis: 'tiles', preset: 0, blend: 0, key: 0})], 0); const msg = openProject(JSON.parse(file)); return {same: JSON.stringify(lookOfNow()) === want, msg: String(msg)}; });
+    // nothing is drawn: only the saved look counts, and compiling this scene's robots through Direct3D slows every other check on the machine
+    const r = await page.evaluate(() => { window.tick = () => {}; window.draw = () => {}; loadScene(SCENE_DEFS.findIndex(s => s.name === 'Kit box art')); const want = JSON.stringify(lookOfNow()), file = JSON.stringify(projectData()); setLayers([layerFromDef({vis: 'tiles', preset: 0, blend: 0, key: 0})], 0); const msg = openProject(JSON.parse(file)); return {same: JSON.stringify(lookOfNow()) === want, msg: String(msg)}; });
     assert(r.same, 'a project did not open as it was saved: ' + r.msg);
   },
   // a browser with no WebCodecs: the export dialog says so, and GIF still works
