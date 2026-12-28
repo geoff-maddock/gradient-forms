@@ -39,7 +39,7 @@ const SETS = [
   {id:'fxFinish', kind:'fx', name:'Print & paint', about:'Redraw the picture in dots, ink, lines, glitter or fewer colours.',
     ids:['fxDust', 'fxPoster', 'fxDither', 'fxEdge', 'fxContour', 'fxMarks', 'fxPigment', 'fxPatternInk', 'fxInk', 'fxGlitter']},
   {id:'fxGlitch', kind:'fx', name:'Glitch & time', about:'Trails, stutters, cuts on the beat and broken screens.',
-    ids:['fxRgb', 'fxPixel', 'fxTrails', 'fxMosh', 'fxBoil', 'fxRecut']},
+    ids:['fxRgb', 'fxPixel', 'fxTrails', 'fxMosh', 'fxCarry', 'fxBoil', 'fxRecut']},
 ];
 const SETS_START = ['essentials', 'fxEssentials'];
 const isStartSet = s => SETS_START.includes(s.id);

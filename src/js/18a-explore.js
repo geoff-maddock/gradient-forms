@@ -553,7 +553,7 @@ function exMeasure(c, now){
   } catch(e){ return {s: -1}; }
   finally {
     LAYERS = keep.L; ACTIVE = keep.A; S = keep.S; OUT_FB = keep.out; VIEW = keep.v;
-    for(const l of L) if(l._fb){ for(const f of l._fb.set){ gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.tex); } }   // a trail effect's own buffers
+    for(const l of L) if(l._fb){ for(const f of [...l._fb.set, ...(l._fb.below || [])]){ gl.deleteFramebuffer(f.fb); gl.deleteTexture(f.tex); } }   // a trail effect's own buffers
   }
 }
 // each Overview frame while Best picks is choosing: score candidates for ~10 ms; done when all are scored or time is up
