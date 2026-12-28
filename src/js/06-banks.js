@@ -121,6 +121,13 @@ const VARIANTS = {
     {n:'Night shift', p:{faces:3,legs:12,arms:4,stride:1.6,knee:.8,bone:1,screens:72,mounds:.6,cables:110,pills:30,eyes:6,needles:8,push:.75,glitch:1,stretch:.5,flat:.15,glow:1.2,yaw:.5,height:-.35,wide:1.3,dist:2.7}, pal:['#0b3b4a','#05060a','#ff2d6f','#8fb4c9','#10309a','#ff4a1c','#e8ff5a','#22e0c8'], bg:{mode:0,c0:'#0a1420',c1:'#020306'}},
     {n:'Idol alone', p:{room:0,screens:0,mounds:0,cables:0,pills:26,eyes:3,needles:20,stuck:1,crust:1.2,wraps:1.2,flat:.1,yaw:.1,dist:2.3,height:.1,sway:.25}, pal:['#35f012','#14101c','#ff4fa8','#c9b7cf','#2b35d8','#f0201c','#f0dc20','#59e8c0'], bg:{mode:0,c0:'#d9d4d6',c1:'#8b8790'}},
   ],
+  mascots:[
+    {n:'Whole cast', p:{crowd:12,gap:.95,scale:.72,yaw:.12,sway:.15,wave:.8,persp:.2}, pal:['#ff5a4a', '#ffc93c', '#19c5b4', '#3fa9ff', '#7b3ff2', '#ff7fb8'], bg:{mode:0,c0:'#bfe9ff',c1:'#6fb6f0'}},
+    {n:'Going off', p:{who:6,weird:.45,twist:.8,melt:1,grow:1.1,extra:16}, pal:['#ff8a3a', '#ffe04a', '#3fd6a0', '#3a7bff', '#ff4f9a', '#b06aff'], bg:{mode:0,c0:'#ffe3c4',c1:'#ff9a8a'}},
+    {n:'Left in the sun', p:{who:9,weird:.9,melt:1.8,twist:.2,lumps:.3,grow:.4,slices:0,pull:0,roam:.1,extra:0,skin:.35}, pal:['#ff4a3a', '#ffb52a', '#ffe98a', '#7ad0ff', '#2a6adf', '#ff8ac0'], bg:{mode:0,c0:'#fff0b0',c1:'#ffb35a'}},
+    {n:'Bootleg', p:{who:0,cross:.55,other:8,weird:.35,own:0,skin:.2,twist:.3,extra:4,crowd:3,gap:1.1,scale:.68}, pal:['#ff3f8a', '#ffd23a', '#2fd0c0', '#5a5aff', '#ff7a2a', '#9affa0'], bg:{mode:0,c0:'#d8c8ff',c1:'#8a78e0'}},
+    {n:'Toon ink', p:{who:2,toon:1,gloss:.6,shadow:.5,own:0,yaw:.35,stand:0}, pal:['#ff3b30', '#ffd60a', '#34c759', '#0a84ff', '#5e5ce6', '#ff375f'], bg:{mode:0,c0:'#fff3d6',c1:'#ffd9a0'}},
+  ],
   staticSaint:[
     {n:'Pillar of faces', p:{tiers:5,arms:12,reach:.5,halo:0,faces:4,wraps:1.8,height:.75,dist:3.2,push:.6}, pal:['#1fd1b2', '#081018', '#ff5a3c', '#d8e2d0', '#24409e', '#ff2d55', '#f5e663', '#b58cff'], bg:{mode:0,c0:'#12343a',c1:'#050a0e'}},
     {n:'White temple', p:{tiers:2,arms:42,reach:1,neon:.15,push:.05,glitch:.1,stretch:1,flat:.7,pills:0,eyes:0,cables:0,crust:1.2,halo:24}, pal:['#e8e2d6', '#3a3632', '#d8a0a0', '#f6f2ea', '#9aa6b4', '#b04040', '#d8c08a', '#b8d0c8'], bg:{mode:0,c0:'#e6e0d6',c1:'#a39c92'}},

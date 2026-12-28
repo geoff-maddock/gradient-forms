@@ -190,6 +190,14 @@ const MOTION_DEFS = {
     'Wave and crouch | p.reach sin 2 .5; p.knee sin 1 .3',
     'Change colours | p.offset ramp 1 1',
   ],
+  mascots:[
+    'Go weird and come back | p.weird swell 1 1',
+    'Take a turn | p.yaw ramp 1 6.2832',
+    'Crack on the beat | p.weird kick 4 .5; p.bounce kick 4 .4',
+    'Drip | p.melt sin 1 .5; p.lumps sin 2 .3',
+    'Swap with the next one | p.cross swell 1 1',
+    'Show off | p.wave sin 2 .6; p.scale sin 1 .06',
+  ],
   staticSaint:[
     'Wave the fan | p.reach sin 1 .25',
     'Walk round it | p.yaw ramp 1 6.2832',

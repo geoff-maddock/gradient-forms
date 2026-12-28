@@ -995,14 +995,16 @@ const CHECKS = {
   async fever(name){
     const fail = []; let note = '', id = 'fever'; if(name.includes(' ')) [id, name] = name.split(' '); RT.vis(id); RT.size(192, 1); await RT.compile(name === 'mosh' ? [id, 'fxMosh'] : [id]);
     if(name === 'loops') for(let k = 0; k < BANKS[id].length; k++){
-      RT.vis(id, k); RT.size(192, 1); S.g.grain = 0; S.p.glitch = 0;   // a bad signal jumps on purpose
+      RT.vis(id, k); RT.size(192, 1); S.g.grain = 0; if('glitch' in S.p) S.p.glitch = 0;   // a bad signal jumps on purpose
       const e = 1/4800, f = [-2, -1, 0, 1].map(j => RT.frame(j*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])); note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
       if(s[1] > Math.max(s[0], s[2])*1.4 + .4) fail.push(`${BANKS[id][k].name}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
       if(RT.diff(f[2], RT.frame(.37)) < 2) fail.push(`${BANKS[id][k].name}: hardly moves`);
     } else if(name === 'clear'){
-      S.p.room = 0; S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache[id] = false; try{ two = RT.frame(.3); } finally { delete singlePassCache[id]; }
+      if('room' in S.p) S.p.room = 0; S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache[id] = false; try{ two = RT.frame(.3); } finally { delete singlePassCache[id]; }
       const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
       if(!one.some((v, i) => i % 4 === 3 && v < 20) || !one.some((v, i) => i % 4 === 3 && v > 250)) fail.push('not a solid idol on a clear ground');
+    } else if(name === 'slider'){                                   // clean, then further from clean the further it goes, for every character
+      S.g.grain = 0; for(let k = 0; k < MASCOTS.length; k++){ S.p.who = k; const at = w => { S.p.weird = w; return RT.frame(.2); }, clean = at(0), some = RT.diff(clean, at(.3)), lots = RT.diff(clean, at(1.2)); note += `${some.toFixed(1)}/${lots.toFixed(1)} `; if(!(some > .5 && lots > some*1.3)) fail.push(`${MASCOT_NAMES[k]}: ${some.toFixed(1)} at .3, ${lots.toFixed(1)} at 1.2`); }
     } else if(name === 'picture'){
       S.g.grain = 0; const none = RT.frame(.3), c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#00ffff'; x.fillRect(0, 0, 64, 32);
       S.img = c.toDataURL(); RT.frame(.3); await new Promise(r => setTimeout(r, 300)); const own = RT.frame(.3); S.p.yours = 0; const off = RT.frame(.3);
@@ -1161,7 +1163,7 @@ async function plan(page){
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
   add('song', ['loops', 'clear', 'hears', 'light', 'totem loops', 'totem clear', 'totem hears', 'totem light']);
-  add('fever', ['loops', 'clear', 'picture', 'mosh', ...['staticSaint', 'drowned', 'signalMoth', 'gullet'].flatMap(id => [id + ' loops', id + ' clear'])]);
+  add('fever', ['loops', 'clear', 'picture', 'mosh', ...['staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots'].flatMap(id => [id + ' loops', id + ' clear']), 'mascots slider']);
   add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);

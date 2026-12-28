@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 120 visualizers, 22 layer effects and 207 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 121 visualizers, 22 layer effects and 213 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -172,6 +172,10 @@ Search **Fever rooms** in Browse for fourteen scenes made with five rooms and an
 - **Signal moth** has wings made of pictures, in a hive of six-sided screens. **Wings** picks a heat map, brain folds or threads.
 - **Gullet** is a worm with rings of teeth and a head on its tongue, in a ribbed throat. **Mouth open** and **Tongue out** pose it.
 - **Datamosh** is an effect: blocks of the picture get stuck on an old frame and are dragged about by whatever moves below, as in a damaged video file. It works on any layers and shows most where there is movement. **How much is caught** sets how much breaks up, and **Middle left alone** protects the subject. A still picture has no earlier frames to use, so play it or export a video to see it properly.
+
+**Mascots** draws twelve well-known characters as clean vinyl toys: the 1928 mouse, the 1927 rabbit, the 1919 cat, the 1929 sailor, the 1926 bear, Uncle Sam, Humpty Dumpty, the Cheshire cat, Pinocchio, Santa Claus, the Tin Woodman and Count Orlok. Slide **Clean → weird** up to wring, melt, swell and slice them; the **Weird** controls under **Details** set how much of each. **Cross with the next one** breeds two of them, and **How many in a row** lines up the cast. Search **Mascots** for six scenes.
+
+Each is drawn after a version old enough to be in the public domain in the United States. Other countries' rules differ, and several names and likenesses are still trademarks, so check before you use one to sell something.
 
 Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).
 
