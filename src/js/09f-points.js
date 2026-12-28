@@ -74,10 +74,12 @@ float h2(vec2 p){ p = fract(p*vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); re
 float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
 void main(){
   vec2 d = gl_PointCoord*2. - 1.; float r = dot(d, d); if(r > 1.) discard;
-  if(vPuff.y < .001){ float w = clamp(vCol.a*(1. - smoothstep(vPuff.x > .5 ? .4 : 0., 1., r))*(vPuff.x > .5 ? 1. : (1. - r)), 0., 4.); fragColor = vec4(vCol.rgb*w, vPuff.x > .5 ? min(w, 1.) : 0.); if(vPuff.x > .5) fragColor.rgb = vCol.rgb*min(w, 1.); return; }
-  vec2 q = d*1.7 + vPuff.y*vec2(1.7, 3.1); float n = abs(n2(q)*2. - 1.) + .5*abs(n2(q*2.3 + 5.)*2. - 1.) - .55, thick = 1. - r - n*.6*vPuff.z*sqrt(r);
-  vec3 N = normalize(vec3(d.x, -d.y, sqrt(1. - r) + .25)); float lit = .5 + .5*dot(N, vec3(-.58, .72, .38)) - n*.22*vPuff.z;
-  float a = clamp(vCol.a, 0., 1.)*smoothstep(0., .75, thick); fragColor = vec4(vCol.rgb*mix(.42, 1.12, clamp(lit, 0., 1.))*a, a);
+  if(vPuff.y < .001){ float w = clamp(vCol.a*(vPuff.x > .5 ? 1. - smoothstep(.4, 1., r) : (1. - r)*(1. - r)*(1. - r)*(.35 + .65/(1. + 60.*r))), 0., 4.); fragColor = vec4(vCol.rgb*w, vPuff.x > .5 ? min(w, 1.) : 0.); if(vPuff.x > .5) fragColor.rgb = vCol.rgb*min(w, 1.); return; }
+  // curls: the noise is folded into round bumps, bent by itself, and looked up a little way towards the light to tell a lit side from a dark one
+  vec2 q = d*1.7 + vPuff.y*vec2(1.7, 3.1); q += .35*vec2(n2(q*1.3 + 11.), n2(q*1.3 + 23.));
+  float n = abs(n2(q)*2. - 1.) + .5*abs(n2(q*2.3 + 5.)*2. - 1.) + .26*abs(n2(q*5.1 + 9.)*2. - 1.) - .68, m = abs(n2(q + vec2(-.16, -.2))*2. - 1.) + .5*abs(n2((q + vec2(-.08, -.1))*2.3 + 5.)*2. - 1.) - .55;
+  float thick = 1. - r - n*.85*vPuff.z*sqrt(r); vec3 N = normalize(vec3(d.x, -d.y, sqrt(1. - r) + .25)); float lit = .5 + .45*dot(N, vec3(-.58, .72, .38)) + (m - n)*.42*vPuff.z;
+  float a = clamp(vCol.a, 0., 1.)*smoothstep(0., .6, thick); fragColor = vec4(vCol.rgb*mix(vec3(.3, .3, .36), vec3(1.3, 1.26, 1.2), clamp(lit, 0., 1.))*a, a);
 }`;
 // the shared prelude, for a vertex shader: no fragment output, and nothing that reads gl_FragCoord can run there
 const pointsPrelude = () => PRELUDE.replace('out vec4 fragColor;\n', '').replace(/gl_FragCoord/g, 'vec4(0.)');
