@@ -180,12 +180,12 @@ vec3 ground(vec2 p, vec3 c){
 SCENES.bloom = {
   name:'Gilded bloom', kind:'2d', group:'forms', bg:true, song:true,
   params:[
-    ['tall','Height of the trunk',.3,2.5,.01,1.45], ['wide','Trunk width',.02,.6,.005,.12], ['lump','Lumps',0,1.5,.01,.9], ['broken','Trunk broken up',0,1,.01,.45], ['lean','Trunk bends',0,2,.01,.7], ['nuggets','Nuggets of metal',0,60,1,24,I], ['nugget','Nugget size',.2,3,.01,1],
-    ['splash','Splashes',0,1,.01,.28], ['petals','Petals',0,1,.01,.65], ['ruffle','Ruffles',0,2,.01,1], ['tear','Splashes tear',0,1,.01,.9], ['reach','How far a hit throws',.2,2,.01,1], ['trails','Trails of light',0,1,.01,.5], ['rainbow','Rainbow in the trails',0,1,.01,.7], ['curl','Trails curl',-3,3,.01,1.3],
-    ['life','Seconds a piece lasts',.5,9,.05,5], ['swell','Sound swells the trunk',0,2,.01,.7], ['travel','Seconds for sound to climb the trunk',.1,6,.05,1.2],
+    ['tall','Height of the trunk',.3,2.5,.01,1.15], ['wide','Trunk width',.02,.6,.005,.06], ['lump','Lumps',0,1.5,.01,.9], ['broken','Trunk broken up',0,1,.01,.7], ['lean','Trunk bends',0,2,.01,.7], ['nuggets','Nuggets of metal',0,60,1,24,I], ['nugget','Nugget size',.2,3,.01,1],
+    ['splash','Splashes',0,1,.01,.17], ['petals','Petals',0,1,.01,.55], ['ruffle','Ruffles',0,2,.01,1], ['tear','Splashes tear',0,1,.01,.9], ['reach','How far a hit throws',.2,2,.01,.9], ['trails','Trails of light',0,1,.01,.5], ['rainbow','Rainbow in the trails',0,1,.01,.7], ['curl','Trails curl',-3,3,.01,1.3],
+    ['life','Seconds a piece lasts',.5,9,.05,3.2], ['swell','Sound swells the trunk',0,2,.01,.35], ['travel','Seconds for sound to climb the trunk',.1,6,.05,1.2],
     ['grains','Grains (thousands)',0,400,1,260,I], ['grain','Grain size',.3,3,.01,1], ['fuzz','Loose grains',0,1,.01,.4],
-    ['dust','Drifting dust (thousands)',0,150,1,60,I], ['dustSize','Dust size',.5,6,.05,1.6], ['web','Dust gathers into threads',0,2,.01,1], ['spread','How far dust drifts',.2,2,.01,1], ['smoke','Smoke',0,1,.01,.5], ['haze','Haze',0,1,.01,.05],
-    ...PIGMENT_SHARED.sound, ...PIGMENT_SHARED.view.map(d => d[0] === 'scale' ? [...d.slice(0, 5), .8] : d), ...PIGMENT_SHARED.look,
+    ['dust','Drifting dust (thousands)',0,150,1,60,I], ['dustSize','Dust size',.5,6,.05,1.6], ['web','Dust gathers into threads',0,2,.01,1.5], ['spread','How far dust drifts',.2,2,.01,1], ['smoke','Smoke',0,1,.01,.6], ['haze','Haze',0,1,.01,.05],
+    ...PIGMENT_SHARED.sound, ...PIGMENT_SHARED.view.map(d => d[0] === 'scale' ? [...d.slice(0, 5), .76] : d), ...PIGMENT_SHARED.look,
   ],
   groups: {tall:'Shape', wide:'Shape', lump:'Shape', broken:'Shape', lean:'Shape', nuggets:'Shape', nugget:'Shape', splash:'Shape', petals:'Shape', ruffle:'Shape', tear:'Animation', reach:'Shape', trails:'Shape', rainbow:'Colour & shading', curl:'Shape', swell:'Sound', travel:'Sound', grains:'Dust', grain:'Dust', fuzz:'Dust', dust:'Dust', dustSize:'Dust', web:'Dust', spread:'Dust', smoke:'Dust', haze:'Dust', ...PIGMENT_SHARED.groups},
   mesh: [

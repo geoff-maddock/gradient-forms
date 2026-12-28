@@ -41,7 +41,7 @@ const songScenes = () => {
     // gold and petals over slow dust
     {name:'Gilded garden', aspect:.8, layers:[
       air(['#4a4d1c', '#11130a']),
-      top('bloom', {label:'Bloom', preset:0, bg:{mode:2}, p:{petals:1, splash:.35, tune:41, dust:60, scale:.88}})]},
+      top('bloom', {label:'Bloom', preset:0, bg:{mode:2}, p:{petals:1, splash:.35, tune:41, dust:60, scale:.88, life:5, reach:1, wide:.12, tall:1.45, swell:.7, web:1, broken:.45, smoke:.5}})]},
     // a pressed and mirrored specimen: the same animal folded down the middle
     {name:'Songbird specimen', aspect:.8, layers:[
       air(['#e9e4d8', '#cfc8b8']),
