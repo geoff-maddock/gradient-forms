@@ -166,6 +166,22 @@ const MOTION_DEFS = {
     'Eaten away | p.hollow sin 1 .35',
     'Change colours | p.offset ramp 1 1',
   ],
+  pigment:[
+    'Breathe | p.wide sin 1 .08; m.zoom sin 1 .04',
+    'Walk round it | p.yaw ramp 1 6.2832',
+    'Heap up | p.tall sin 1 .3; p.lump sin 1 .25',
+    'Blow loose | p.fuzz sin 1 .35; p.reach sin 1 .2',
+    'Lights on the beat | p.light kick 4 1.5; p.glow kick 4 .5',
+    'Change colours | p.offset ramp 1 1',
+  ],
+  bloom:[
+    'Breathe | p.reach sin 1 .12; m.zoom sin 1 .04',
+    'Walk round it | p.yaw ramp 1 6.2832',
+    'Open and close | p.ruffle sin 1 .6; p.reach sin 1 .2',
+    'Curl the trails | p.curl sin 1 1.4',
+    'Fall to pieces | p.broken sin 1 .35; p.tear sin 1 .3',
+    'Change colours | p.offset ramp 1 1',
+  ],
   splinters:[
     'Explode | p.kick sin 1 .4; m.zoom kick 4 .05',
     'Recut | p.crop sin 1 .5',

@@ -13,7 +13,7 @@ const SETS = [
     ids:['petalVortex', 'flower', 'retroGrid', 'molten', 'gyroid', 'streakTunnel', 'tiles', 'truchet', 'metaballs', 'liquidChrome', 'particles', 'spectrum',
       'cutup', 'gradBrush', 'gradField', 'shape', 'lines', 'textBloom', 'textNeon', 'textMarquee']},
   {id:'shapes', kind:'form', name:'3D shapes', about:'Solid objects that turn, bloom and pulse.',
-    ids:['petalVortex', 'flower', 'stack', 'shell', 'chains', 'pills', 'hug', 'disco', 'bubbles', 'ribbonTorus', 'electricCube', 'minimalLattice', 'cubeField', 'seashell', 'songform', 'totem', 'mascots']},
+    ids:['petalVortex', 'flower', 'stack', 'shell', 'chains', 'pills', 'hug', 'disco', 'bubbles', 'ribbonTorus', 'electricCube', 'minimalLattice', 'cubeField', 'seashell', 'songform', 'totem', 'pigment', 'bloom', 'mascots']},
   {id:'tunnels', kind:'form', name:'Tunnels & spaces', about:'Places to fly through.',
     ids:['streakTunnel', 'retroGrid', 'gridStack', 'gyroid', 'fractal', 'droste', 'maw', 'portal', 'fever', 'staticSaint', 'drowned', 'signalMoth', 'gullet', 'streaks', 'rays', 'eclipse']},
   {id:'liquid', kind:'form', name:'Liquid & glass', about:'Metal, soap film, ink and slow drips.',

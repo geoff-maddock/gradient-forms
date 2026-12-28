@@ -10,7 +10,7 @@
      vec4 meshShade()                               (MESH_FS: its colour, premultiplied;
        sunlight(place, normal) is how much of the main light gets there)
    mesh can also be a list of parts, each with its own grid (gPart is which). A part with grains: true is drawn as round
-   grains instead, one a strip: meshAt gives each one's middle and gGrain its radius in scene units.
+   grains instead, one a strip: meshAt gives each one's middle and gGrain its radius in scene units. A part with sun: false casts no shadow.
    and has the controls shadow (cast shadows and dark creases) and lens (how far
    what is nearer or farther than the front of the body goes out of focus).
    A frame is: the strips seen from the light, for shadows; the strips, lit; the
@@ -159,6 +159,7 @@ function meshDraw(M, st, sc, setUniforms, out, w, h){
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if(L.uMeshPass) gl.uniform1f(L.uMeshPass, pass);
     for(const m of parts){
+      if(pass && m.sun === false) continue;
       const rows = m.grains ? 1 : pass ? Math.ceil(m.rows*.7) : m.rows, cols = m.grains ? 1 : pass ? m.sunCols || 7 : m.cols;   // a coarser grid is enough for shadows
       if(L.uMeshGrid) gl.uniform2f(L.uMeshGrid, rows, cols); if(L.uMeshN) gl.uniform1f(L.uMeshN, m.n); if(L.gPart) gl.uniform1i(L.gPart, m.i);
       if(m.grains){ gl.bindVertexArray(ptsVAO || (ptsVAO = gl.createVertexArray())); gl.drawArrays(gl.POINTS, 0, m.n); }
