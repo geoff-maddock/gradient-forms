@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 119 visualizers, 22 layer effects and 228 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 125 visualizers, 23 layer effects and 250 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -184,6 +184,19 @@ Search **Wreckage** in Browse for six glitch collages. They are built from three
 - **Taffy pull** drags a square picture out into long tongues, as a smear tool would. **Echoes** repeats it in steps.
 - **Fold** is an effect that bends the layers below through a mathematical map: inside out, petals, a two-ended spiral, a hyperbolic disc, a ball or arches. Plain stripes and grids turn into figures, so start with something simple.
 - **Pixel pull** is an effect: it stretches the pixels of the layers below into curtains, drips or outward streaks. Add it over anything, and a mirror from **Kaleidoscope** after it.
+
+Search **Fever rooms** in Browse for fourteen scenes made with five rooms and an effect:
+
+- **Fever room** is a room hung with collaged screens, with a pale idol walking on legs of bone among pills, syringes and eyes on stalks. Drop a picture on the page and it goes up on the screens; **Your picture on the screens** sets how many show it. **Pictures pulled into threads** drags the walls, floor and mounds out into strands, **Pictures glow like neon** sets how brightly they shine, and **Colours pushed past the top** turns bright colours inside out. Set **Room** to none for the idol alone on a transparent background.
+- **Static saint** is a tower of heads with up to 48 arms and an eye in every palm, in a tall round well with a halo of screens.
+- **Drowned signal** is a jellyfish with a head in its bell, in a flooded room. **Murky water** and **Light through the water** set the mood.
+- **Signal moth** has wings made of pictures, in a hive of six-sided screens. **Wings** picks a heat map, brain folds or threads.
+- **Gullet** is a worm with rings of teeth and a head on its tongue, in a ribbed throat. **Mouth open** and **Tongue out** pose it.
+- **Datamosh** is an effect: blocks of the picture get stuck on an old frame and are dragged about by whatever moves below, as in a damaged video file. It works on any layers and shows most where there is movement. **How much is caught** sets how much breaks up, and **Middle left alone** protects the subject. A still picture has no earlier frames to use, so play it or export a video to see it properly.
+
+**Mascots** draws twenty-one characters as clean vinyl toys. Twelve are out of books, films and folklore: the 1928 mouse, the 1927 rabbit, the 1919 cat, the 1929 sailor, the 1926 bear, Uncle Sam, Humpty Dumpty, the Cheshire cat, Pinocchio, Santa Claus, the Tin Woodman and Count Orlok. Six sold things: the 1898 tire man, the 1916 peanut, the 1898 gramophone dog, a 1904 soup kid, the 1907 Dutch boy and the 1914 salt girl. A gingerbread man, a dough baker and a circus clown are our own designs. Slide **Clean → weird** up to wring, melt, swell and slice them; the **Weird** controls under **Details** set how much of each. **Cross with the next one** breeds two of them, and **How many in a row** lines up the cast. Search **Mascots** for eight scenes.
+
+The first eighteen are drawn after versions old enough to be in the public domain in the United States. Other countries' rules differ, and several names and likenesses are still trademarks, so check before you use one to sell something.
 
 Search **Hooded coven** in Browse for six animated scenes, or swap just the figure in **Layers → Character builder → Hooded coven**. Start with The unspoken and try **Over the top** to wake the eyes and crown. See the [hood controls](docs/Painted-rituals.md#hooded-coven).
 

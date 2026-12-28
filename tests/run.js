@@ -35,7 +35,7 @@ const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {POSTER_KINDS, POSTER_NAMES, POSTER_CUTS, POSTER_COLS, POSTER_ROWS, posterInk, posterPen, meshIndices, SONG_LIB, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {POSTER_KINDS, POSTER_NAMES, POSTER_CUTS, POSTER_COLS, POSTER_ROWS, posterInk, posterPen, meshIndices, SONG_LIB, MASCOTS, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -55,7 +55,7 @@ for (const id of R.VIS_ORDER) {
     const [pid, , min, max, step, def] = p;
     ok(min < max && step > 0, `${id}.${pid}: bad range`);
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
-    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || !!(sc.posters && pid === 'cast') || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
+    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || !!(sc.posters && pid === 'cast') || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
   ok(R.BANKS[id] && R.BANKS[id].length >= 6, `${id}: expected at least 6 presets`);
   for (const e of R.BANKS[id] || []) {
@@ -1569,7 +1569,7 @@ section('recorded performances');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxPull,fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxFold,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk,fxInk', `twenty-two effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxMosh,fxPull,fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxFold,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk,fxInk', `twenty-three effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -5919,6 +5919,63 @@ section('wreckage');
   ok(G && G.items.length === 6 && G.items.every(i => defs[i].layers.some(l => ids.includes(l.vis)) && defs[i].layers.every(l => l.label)), 'six scenes built from them, every layer named');
 }
 
+/* Fever room and Datamosh (02q-fever.js, 05f-mosh.js) */
+section('fever room');
+{
+  const strip = g => g.replace(/\/\/.*$/gm, ''), sc = R.SCENES.fever, gc = strip(sc.glsl), mosh = R.SCENES.fxMosh, mc = strip(mosh.glsl);
+  ok(sc.name === 'Fever room' && sc.image && sc.bg && R.homeSet('fever').id === 'tunnels', 'a form that takes your own picture, listed with the rooms');
+  const kin = ['staticSaint', 'drowned', 'signalMoth', 'gullet'];
+  for (const id of ['fever', ...kin, 'fxMosh']) {
+    const s = R.SCENES[id];
+    ok(R.BANKS[id].length === 6 && R.MOTION_BANKS[id].length === 6, `${id}: six presets and six motion sets`);
+    for (const b of R.BANKS[id]) for (const k of Object.keys(b.p)) { const d = s.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${id}: ${b.name} sets ${k} within its range`); }
+  }
+  // seamless: a clock is always a whole number of turns or steps a loop
+  ok(/float cyc\(float n\)\{ return T\*floor\(n \+ \.5\); \}/.test(gc), 'a control that counts cycles is rounded');
+  for (const id of ['fever', ...kin]) {
+  const gc = strip(R.SCENES[id].glsl), clocks = (gc.match(/\bT\*.{0,24}|\buPhase\b.{0,24}/g) || []);
+  ok(clocks.length > 6 && clocks.every(c => /^(T\*(floor\(|k1 |[23]\.|\(hs\(f, 5\.\) < \.5 \? 1\. : -)|uPhase\*(\d+\.|floor\())/.test(c)), `${id}: everything runs a whole number of times a loop: ` + clocks.join(' | '));
+  }
+  ok(/mod\(cell, 20\.\)/.test(gc) && /uPhase\*floor\(4\.\*run\)\*20\./.test(gc), 'the running rows of colour repeat after as many cells as they travel');
+  ok(/at = uPhase\*N \+ own/.test(mc) && /N = floor\(u_cuts \+ \.5\)/.test(mc), 'Datamosh lets each block go a whole number of times a loop');
+  // parts that are turned off are not drawn
+  const p = Object.fromEntries(sc.params.map(d => [d[0], d[5]])), n = o => sc.mesh.map(m => m.count({...p, ...o}));
+  ok(sc.mesh.every(m => m.rows*m.cols < 65536) && n({})[0] === 6 && n({room: 1})[0] === 1, 'a whole room has six sides, a floor has one');
+  ok(n({room: 0}).slice(0, 3).every(v => v === 0) && n({room: 0})[5] === 0 && n({legs: 0, arms: 0})[4] === 0, 'with no room there are no walls, screens, mounds or cables');
+  ok(n({pills: 0, eyes: 0, needles: 0})[6] === 1 && n({})[6] === 1 + p.pills + 2*p.eyes + p.needles, 'an eye brings its stalk');
+  // the four rooms made from the same template
+  for (const id of kin) {
+    const k = R.SCENES[id], q = Object.fromEntries(k.params.map(d => [d[0], d[5]])), fixed = [...k.glsl.matchAll(/^#define u_(\w+)/gm)].map(m => m[1]);
+    ok(R.homeSet(id).id === 'tunnels' && k.image && new RegExp('#define WHO [1-4]\\n').test(k.glsl), `${id}: listed with the rooms, takes your picture`);
+    ok(sc.params.every(d => fixed.includes(d[0]) !== k.params.some(e => e[0] === d[0])), `${id}: each of the room's controls is either kept or fixed, never both`);
+    ok(k.params.every(d => k.groups[d[0]]), `${id}: every control has a group`);
+    ok(k.mesh.every(m => m.rows*m.cols < 65536 && Number.isFinite(m.count(q))) && k.mesh[0].count({...q, room: 0}) === 0, `${id}: its parts can be counted, and the room can be turned off`);
+    if(k.params.some(d => d[0] === 'needles')) ok(k.mesh[6].count({...q, needles: 9}) === k.mesh[6].count({...q, needles: 0}) + 9, `${id}: the syringes control adds syringes`);
+  }
+  const saint = R.SCENES.staticSaint; ok(saint.mesh[1].count({room: 0, screens: 40, halo: 12}) === 12, 'the halo stays when the room goes');
+  // the shared solid drawing: a form may set its own distance and focus, and the rest are as they were
+  ok(/if\(gW != 0\. &&/.test(script) && /focus \?\? \.3/.test(script) && Object.keys(R.SCENES).filter(id => R.SCENES[id].focus !== undefined).join() === ['fever', ...kin].join(), 'only these forms change the distance and the focus');
+  ok(mosh.feedback && /uFbDt <= 0\./.test(mc) && /for\(int j = 0; j < 17; j\+\+\)/.test(mc), 'Datamosh searches its own last frame, and has a look for stills');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Fever rooms');
+  ok(G && G.items.length === 14 && G.items.every(i => defs[i].layers.some(l => ['fever', ...kin, 'fxMosh'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'fourteen scenes built from them, every layer named');
+}
+
+/* Mascots (02s-mascots.js) */
+section('mascots');
+{
+  const sc = R.SCENES.mascots, M = R.MASCOTS, t = sc.table, gc = sc.glsl.replace(/\/\/.*$/gm, ''), who = sc.params.find(d => d[0] === 'who');
+  ok(M.length === 21 && who[1].split(':')[1].split('·').length === 21 && who[3] === 20, 'twenty-one characters, each named');
+  ok(M.every(m => m.every(p => p.length === 16 && p.every(Number.isFinite) && [0, 1, 2].includes(p[3]) && [0, 1, 2, 3, 4].includes(p[13]) && [0, 1, 2, 3].includes(p[14]) && p[12] >= 0 && p[12] <= 0xffffff)), 'every part has a shape, a colour, a finish and a joint');
+  const parts = Math.max(...M.map(m => m.length)); ok(t.w === parts*4 + 1 && t.h === 21 && t.px.length === t.w*t.h*4 && M.every((m, c) => t.px[c*t.w*4 + 3] === m[0][3] && (m.length === parts || t.px[(c*t.w + m.length*4)*4 + 3] === -1)), 'the table holds every part, and marks where a shorter character ends');
+  ok(sc.params.find(d => d[0] === 'weird')[5] === 0 && /if\(w < \.002\) return P;/.test(gc), 'clean by default, and nothing is bent at 0');
+  const p = Object.fromEntries(sc.params.map(d => [d[0], d[5]])), n = o => sc.mesh.map(m => m.count({...p, ...o})); ok(n({}).join() === [parts, p.extra, 1].join() && n({crowd: 2, stand: 0}).join() === [parts*2, 2*p.extra, 0].join() && /if\(big < \.004\) return none\(\);/.test(gc) && /big = .*min\(1\., u_weird/.test(gc), 'a line-up repeats every part, and extra eyes have no size until it is weird');
+  const clocks = gc.match(/\b(T\*|uPhase).{0,20}/g) || []; ok(clocks.length && clocks.every(c => /^(T\*floor\(|uPhase\*TAU)/.test(c)), 'everything runs a whole number of times a loop: ' + clocks.join(' | '));
+  ok(R.homeSet('mascots').id === 'shapes' && R.BANKS.mascots.length === 6 && R.MOTION_BANKS.mascots.length === 6, 'listed with the 3D shapes, six presets and six motion sets');
+  for (const b of R.BANKS.mascots) for (const k of Object.keys(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${b.name} sets ${k} within its range`); }
+  ok(/TABLE_TEX\.clear\(\)/.test(fnSource('forgetGLResources')), 'a restored context loads the table again');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Mascots'); ok(G && G.items.length === 8 && G.items.every(i => defs[i].layers.some(l => l.vis === 'mascots') && defs[i].layers.every(l => l.label)), 'eight scenes, every layer named');
+}
+
 /* Guardian: a mirrored, lacquered face */
 section('guardian');
 {
@@ -8204,7 +8261,8 @@ section('explore combinations (#229)');
   // steering: a link where there was none, or another way or form for the one there is; the pictures of the rest untouched
   for(const p of parents){
     const v = X.exVary(p, 'steering', r), was = linkedCombo(p), kept = v.layers.filter(l => l.on !== false);
-    if(!linkedCombo(v) || J(kept.map(l => l.st)) !== J(p.layers.filter(l => l.on !== false).map(l => l.st))) res.steering = 0;
+    const can = p.layers.some(l => !X.isFx(l.st.scene) && X.steerTargets(l.st.scene).length);   // two point clouds or solid forms: nothing here can be steered, so nothing changes
+    if((can ? !linkedCombo(v) : J(v.layers) !== J(p.layers)) || J(kept.map(l => l.st)) !== J(p.layers.filter(l => l.on !== false).map(l => l.st))) res.steering = 0;
     if(was && v.layers.length !== p.layers.length) res.steering = 0;
     if(linkedCombo(p) && !['layers', 'presets', 'params', 'effects', 'palette', 'framing', 'motion', 'blends'].every(d => { const q = X.exVary(p, d, r); return X.exSteererOf(q.layers[0], q.layers); })) res.steering = 0;
   }

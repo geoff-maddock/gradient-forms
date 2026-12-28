@@ -262,6 +262,16 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
 // everything a scene's program reads that isn't its own state: the frame, palette, globals, its controls (with motion), the
 // motion layer, transparency, its text or picture, the stack below (an effect), audio and beats; set on the scene's program and
 // on its points pass alike (09f-points.js)
+// a form's table ({w, h, px: four floats a texel}), on unit 5
+const TABLE_TEX = new Map();
+function bindTable(loc, t){
+  gl.activeTexture(gl.TEXTURE5); let tex = TABLE_TEX.get(t);
+  if(!tex || !gl.isTexture(tex)){
+    TABLE_TEX.set(t, tex = gl.createTexture()); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, t.w, t.h, 0, gl.RGBA, gl.FLOAT, t.px);
+    for(const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  } else gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.uniform1i(loc.uTable, 5); gl.activeTexture(gl.TEXTURE0);
+}
 function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   const f = (n,v)=>{ if(loc[n]!==undefined) gl.uniform1f(loc[n], v); };
   const v3 = (n,v)=>{ if(loc[n]!==undefined) gl.uniform3fv(loc[n], v); };
@@ -299,6 +309,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uDrawn) bindDrawn(st, loc);
   if(sc.image) bindCutout(st, loc);
   if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', (recording ? recording.spec : audioActive()) ? 1 : 0); }   // Spectrum: live audio, an export's baked file, or its own loop
+  if(loc.uTable) bindTable(loc, sc.table);   // numbers a form looks up instead of holding them in its shader
   if(loc.uSong) bindSong(loc, st.p, ph);   // the sound of the last few seconds, or a made-up song (08a1-song.js)
   if(loc.uIcons) bindIcons(loc, ep.family, sc.icons && !sc.icons(ep));
   if(loc.uPosters) bindPosters(loc, sc, ep);   // poster art, drawn the first time a cast is seen (02t-posters.js)

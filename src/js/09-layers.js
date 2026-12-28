@@ -705,6 +705,8 @@ const SCENE_DEFS = [
   ...brushScenes(),
   ...songScenes(),
   ...pairingScenes(),
+  ...feverScenes(),
+  ...mascotScenes(),
   ...crossingScenes(),
   // Portal and Collage glyphs together. With an audio file or live audio, the doors and the glyphs follow its beat
   {name:'Hall of wonders', layers:[
@@ -744,6 +746,8 @@ const STARTER_GROUPS = [
   ['Mech yard', ['Dust convoy', 'Red sun duel', 'Turnaround sheet', 'Kit box art', 'Squad cards', 'Neon patrol']],
   ['Guardians', ['Lamp warden', 'Mirror temple', 'Signal loss', 'Idol poster', 'Three wardens', 'Changing of the guard', 'Inner sanctum']],
   ['Audio life forms', ['Canopy caller', 'Dawn chorus', 'Call and answer', 'Trill weave', 'Honey totem', 'Totem duet', 'Powder keg', 'Gilded garden', 'Songbird specimen']],
+  ['Fever rooms', ['Fever ward', 'Altar of static', 'Idol close up', 'Idol in the wreck', 'Guardian, file damaged', 'Petals still loading', 'Congregation', 'Eight hundred fingers', 'Tank failure', 'Night swim', 'Moth in the machine', 'Porch light', 'Open wide', 'Swallowed signal']],
+  ['Mascots', ['Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Old adverts', 'Bake sale', 'Bootleg shelf', 'Lost episode', 'Visitor in the fever room']],
   ...pairingGroups(),
   ...crossingGroups(),
   ['Wreckage', ['Glitch totem', 'Shard gate', 'Liquid on wire', 'Dragged portrait', 'Wreck sheet', 'Square burst']],
