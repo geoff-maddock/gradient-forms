@@ -703,6 +703,7 @@ const SCENE_DEFS = [
   ...wreckScenes(),
   ...steeredScenes(),
   ...brushScenes(),
+  ...songScenes(),
   // Portal and Collage glyphs together. With an audio file or live audio, the doors and the glyphs follow its beat
   {name:'Hall of wonders', layers:[
     {vis:'rays', preset:2, ...BOTTOM, pal:['#ffcf33', '#ff7f3f', '#e8356d'], bg:{mode:0, c0:'#ffcf33', c1:'#ff7f3f'}},
@@ -740,6 +741,7 @@ const STARTER_GROUPS = [
   ['Shell collection', ['Specimen plate', 'Night tide pool', 'Cutaway spiral']],
   ['Mech yard', ['Dust convoy', 'Red sun duel', 'Turnaround sheet', 'Kit box art', 'Squad cards', 'Neon patrol']],
   ['Guardians', ['Lamp warden', 'Mirror temple', 'Signal loss', 'Idol poster', 'Three wardens', 'Changing of the guard', 'Inner sanctum']],
+  ['Audio life forms', ['Canopy caller', 'Dawn chorus', 'Call and answer', 'Trill weave', 'Honey totem', 'Totem duet', 'Songbird specimen']],
   ['Wreckage', ['Glitch totem', 'Shard gate', 'Liquid on wire', 'Dragged portrait', 'Wreck sheet', 'Square burst']],
   ['Steered figures', ['Engraved guardian', 'Pressed rings', 'Hyperbolic rings', 'Ribbon under the spiral', 'Two suns of checks', 'Late petals']],
   ['Brush studies', ['Rubbed out', 'Punched rings', 'Letter ribbon', 'Rolling word', 'Drawn flower', 'Loose scrawl']],

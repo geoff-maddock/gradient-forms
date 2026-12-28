@@ -21,7 +21,7 @@ const TIMEOUT = (FULL ? 20 : 8)*60e3;   // one check, on a slow CPU renderer. Gi
 
 // The quick set: scenes that between them use masks, panels, mattes or stencils, effects, feedback, text,
 // transparent 3D and shaped frames.
-const QUICK_SCENES = ['Rave stack', 'Split horizon', 'Blend panels', 'Porthole', 'Light painting', 'Gallery wall', 'Mercury seal', 'Night watcher', 'Engraved guardian', 'Hyperbolic rings'];
+const QUICK_SCENES = ['Rave stack', 'Split horizon', 'Blend panels', 'Porthole', 'Light painting', 'Gallery wall', 'Mercury seal', 'Night watcher', 'Engraved guardian', 'Hyperbolic rings', 'Dawn chorus'];
 const QUICK_LOOPS = ['flower', 'truchet', 'kineticStamps', 'textNeon', 'fxKaleido'];
 const QUICK_TRANSPARENT = ['flower', 'portal', 'boneOracle', 'lissajous', 'textReveal'];
 const QUICK_STEER = ['opArt', 'flower', 'droste', 'fxFold', 'textNeon'];   // 2D, 3D, a spiral, an effect, text
@@ -957,6 +957,40 @@ const CHECKS = {
     }
     return {fail, note, shot: RT.shot()};
   },
+  // Sound creature: no seam, one-pass transparency, and an audio file that shapes it by time alone
+  async song(name){
+    const fail = []; let note = '', id = 'songform'; if(name.startsWith('totem ')){ id = 'totem'; name = name.slice(6); }
+    RT.vis(id); RT.size(192, 1); await RT.compile([id]);
+    if(name === 'loops') for(let k = 0; k < BANKS[id].length; k++){
+      RT.vis(id, k); RT.size(192, 1); S.g.grain = 0;
+      const e = 1/2400, f = [-2, -1, 0, 1].map(j => RT.frame(j*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])); note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
+      if(s[1] > Math.max(s[0], s[2])*1.4 + .2) fail.push(`${BANKS[id][k].name}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
+      if(RT.diff(f[2], RT.frame(.37)) < 2) fail.push(`${BANKS[id][k].name}: hardly moves`);
+    } else if(name === 'light'){   // each part of the light changes the picture the way its name says
+      RT.vis(id, 1); RT.size(256, 1); S.g.grain = 0; S.p.dust = 0; S.p.haze = 0; S.p.glow = 0; S.p.lens = 0;
+      const at = o => { const keep = {...S.p}; Object.assign(S.p, o); const f = RT.frame(.4); S.p = keep; return f; }, sum = f => f.reduce((t, x, i) => i % 4 < 3 ? t + x : t, 0);
+      const plain = at({}), flat = at({shadow: 0}), glow = at({glow: 1}), lens = at({lens: 1});
+      if(!(sum(plain) < sum(flat)*.93)) fail.push('shadows hardly darken it');
+      if(!(sum(glow) > sum(plain)*1.03)) fail.push('the glow adds no light');
+      if(RT.diff(plain, lens) < .5) fail.push('the lens blurs nothing');
+      if(RT.maxDiff(plain, at({})) > 0) fail.push('the same moment draws differently twice');
+      const e = gl.getError(); if(e) fail.push('graphics error ' + e);
+    } else if(name === 'clear'){
+      S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache[id] = false; try{ two = RT.frame(.3); } finally { delete singlePassCache[id]; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
+      if(!one.some((v, i) => i % 4 === 3 && v < 20) || !one.some((v, i) => i % 4 === 3 && v > 250)) fail.push('not a solid body on a clear ground');
+    } else try{
+      S.g.grain = 0; const chirp = t => [2, 5, 6.5].reduce((s, at) => s + (t > at && t < at + .3 ? .6*Math.sin(2*Math.PI*(2500 + 3000*(t - at))*(t - at)) : 0), 0);
+      const buffer = await decodeAudioFile(RT.wav(8, chirp)); recording = {cancel: false}; exportJob = recording; const envelopes = await bakeBands(buffer);
+      const plan = at => { const song = songNew(); return {envelopes, audioAt: at, song, spectrum: spectrumBaker(buffer, true, song)}; };
+      const see = (o, t) => { recording = {cancel: false}; bakeFrame(t, o); return RT.frame(.3); };
+      const own = (recording = {cancel: false}, RT.frame(.3)), a = plan(0), quiet = see(a, 1.8), call = see(a, 2.25), later = see(a, 7), jumped = see(plan(5), 2);
+      if(RT.diff(own, quiet) < 1) fail.push('the baked file is ignored');
+      if(RT.diff(quiet, call) < 2) fail.push('a chirp changes nothing');
+      if(RT.maxDiff(later, jumped) > 24 || RT.diff(later, jumped) > .2) fail.push(`an export that starts later draws the same moment differently (${RT.diff(later, jumped).toFixed(2)})`);
+    } finally { recording = exportJob = null; }
+    return {fail, note, shot: RT.shot()};
+  },
   // swaps and doors that wait for the beat: a kick changes the picture, it holds still until the next, and no beat means the loop
   async onBeat(name){
     const fail = [], live = [window.kickCount, window.kickAge], [id, preset] = {corridor: ['portal', 'Night circus'], wall: ['portal', 'Cabinet of signs'], stamps: ['glyphs', 'Beat stamps']}[name];
@@ -1099,6 +1133,7 @@ async function plan(page){
   add('fragments', ['cuts', 'papers', 'loops', 'clear']);
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
+  add('song', ['loops', 'clear', 'hears', 'light', 'totem loops', 'totem clear', 'totem hears', 'totem light']);
   add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
