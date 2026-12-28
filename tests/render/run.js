@@ -958,6 +958,21 @@ const CHECKS = {
     return {fail, note, shot: RT.shot()};
   },
   // Sound creature: no seam, one-pass transparency, and an audio file that shapes it by time alone
+  // Neon crossing and Hoarding: no seam in any preset, a clear ground, your own picture among the posters, a new cast for a new number
+  async city(name){
+    const fail = []; let note = '', shot = '', id; [id, name] = name.split(' '); RT.vis(id); RT.size(192, 1); await RT.compile([id]);
+    if(name === 'loops') for(let k = 0; k < BANKS[id].length; k++){
+      RT.vis(id, k); RT.size(192, 1); const e = 1/4800, f = [-2, -1, 0, 1].map(j => RT.frame(j*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])); note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
+      if(s[1] > Math.max(s[0], s[2])*1.4 + .4) fail.push(`${BANKS[id][k].name}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
+      if(RT.diff(f[2], RT.frame(.37)) < 1) fail.push(`${BANKS[id][k].name}: hardly moves`);
+    } else {
+      const was = RT.frame(.3); shot = RT.shot();
+      if(name === 'cast'){ S.p.cast = 40; const now = RT.frame(.3); S.p.cast = SCENES[id].params.find(d => d[0] === 'cast')[5]; if(RT.diff(was, now) < 3) fail.push('a new cast looks the same'); if(RT.diff(was, RT.frame(.3)) > 0) fail.push('the first cast did not come back'); }
+      else { S.p.yours = 1; if(RT.diff(was, RT.frame(.3)) > 0) fail.push('with no picture, its slider changes something');
+        const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#00ffff'; x.fillRect(0, 0, 64, 64); S.img = c.toDataURL(); RT.frame(.3); await new Promise(r => setTimeout(r, 300)); if(RT.diff(was, RT.frame(.3)) < 2) fail.push('your picture is not on the posters'); }
+    }
+    const e = gl.getError(); if(e) fail.push('graphics error ' + e); return {fail, note, shot};
+  },
   async song(name){
     const fail = []; let note = '', id = 'songform'; if(name.includes(' ')) [id, name] = name.split(' ');
     RT.vis(id); RT.size(192, 1); await RT.compile([id]);
@@ -1148,6 +1163,7 @@ async function plan(page){
   add('keys', ['draw', 'panel']);
   add('rack', ['draw', 'panel', 'effects', 'export']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
+  add('city', ['crossing', 'hoarding'].flatMap(id => ['loops', 'cast', 'picture'].map(n => id + ' ' + n)));
   add('baked', ['audio']);
   if(all.webm) add('sound', ['webm look', 'webm timeline', 'mp4 look']);
   add('music', ['beats']);

@@ -301,6 +301,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', (recording ? recording.spec : audioActive()) ? 1 : 0); }   // Spectrum: live audio, an export's baked file, or its own loop
   if(loc.uSong) bindSong(loc, st.p, ph);   // the sound of the last few seconds, or a made-up song (08a1-song.js)
   if(loc.uIcons) bindIcons(loc, ep.family, sc.icons && !sc.icons(ep));
+  if(loc.uPosters) bindPosters(loc, sc, ep);   // poster art, drawn the first time a cast is seen (02t-posters.js)
   if(sc.kind === 'fx') i1('uSrc', 4);
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
   if(sc.kicks){ f('uKickN', kickCount()); f('uKickAge', kickAge()); }
