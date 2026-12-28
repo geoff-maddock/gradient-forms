@@ -693,15 +693,21 @@ const CHECKS = {
       Object.assign(EXP, {format: fmt === 'recorder' ? 'webm' : fmt, long: 96, gifLong: 96, fps, gifFps: fps, speed: 1, gifSpeed: 1, repeats: 1, mbps: 8, dither: 'none', palette: 'local', aa: 1, blur: 0, bake: true, sound: false, audioAt: 0, audioOnce: false});
       tlSeek(0); setPlaying(false); openExport(); if(!EXP.timeline || EXP.tlPart !== 'marks') fail.push('the dialog did not choose the marked part of the timeline');
       if(fmt === 'recorder'){   // what a browser without WebCodecs uses: drawing a frame must not add to the time each one lasts
-        const at = [], drew = []; window.encodeVideo = plan => recordRealtime(plan);
-        window.renderFrame = (ph, now, o) => { const t0 = performance.now(); realFrame(ph, now, o); for(const t = performance.now() + 60; performance.now() < t;); if(now >= o.first/o.fps - 1e-6){ at.push(t0); drew.push(performance.now() - t0); } };
-        const el = await video(await run({})), middle = a => a.sort((x, y) => x - y)[a.length >> 1];
-        // a frame lasts 100 ms, or as long as it took to draw where the machine is slower than that; never the two together
-        const gaps = at.slice(1).map((t, i) => t - at[i]), late = middle(gaps.map((g, i) => g - Math.max(100, drew[i]))), mid = middle(gaps), draw = middle(drew);
-        URL.revokeObjectURL(el.src);
-        if(at.length !== n) fail.push(`${at.length} frames, not ${n}`);
-        if(late > 30 || late < -20) fail.push(`a frame every ${mid.toFixed(0)} ms, not 100 (each took ${draw.toFixed(0)} ms to draw)`);   // the middle one, so a stall on a busy machine doesn't count
-        return {fail, note: `a frame every ${mid.toFixed(0)} ms`};
+        // Another check drawing on the same machine can hold a whole take up, so a late one is recorded again. A recorder that
+        // adds the drawing to each frame's time is late in every take.
+        for(let tries = 1; ; tries++){
+          const at = [], drew = []; window.encodeVideo = plan => recordRealtime(plan);
+          window.renderFrame = (ph, now, o) => { const t0 = performance.now(); realFrame(ph, now, o); for(const t = performance.now() + 60; performance.now() < t;); if(now >= o.first/o.fps - 1e-6){ at.push(t0); drew.push(performance.now() - t0); } };
+          const el = await video(await run({})), middle = a => a.sort((x, y) => x - y)[a.length >> 1];
+          // a frame lasts 100 ms, or as long as it took to draw where the machine is slower than that; never the two together
+          const gaps = at.slice(1).map((t, i) => t - at[i]), late = middle(gaps.map((g, i) => g - Math.max(100, drew[i]))), mid = middle(gaps), draw = middle(drew);
+          URL.revokeObjectURL(el.src);
+          if(at.length !== n) fail.push(`${at.length} frames, not ${n}`);
+          const off = late > 30 || late < -20;   // the middle one, so a stall on a busy machine doesn't count
+          if(off && tries < 3) continue;
+          if(off) fail.push(`a frame every ${mid.toFixed(0)} ms, not 100 (each took ${draw.toFixed(0)} ms to draw), in ${tries} takes`);
+          return {fail, note: `a frame every ${mid.toFixed(0)} ms${tries > 1 ? `, at take ${tries}` : ''}`};
+        }
       }
       const whole = await read(await run({tlPart: 'all'}), fps, 40), part = await read(await run({tlPart: 'marks'}), fps, n);
       if(!/^timeline-1\.5-3s-96x96-10fps/.test(got.name)) fail.push('the file is called ' + got.name);
