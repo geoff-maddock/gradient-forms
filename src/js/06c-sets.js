@@ -15,7 +15,7 @@ const SETS = [
   {id:'shapes', kind:'form', name:'3D shapes', about:'Solid objects that turn, bloom and pulse.',
     ids:['petalVortex', 'flower', 'stack', 'shell', 'chains', 'pills', 'hug', 'disco', 'bubbles', 'ribbonTorus', 'electricCube', 'minimalLattice', 'cubeField', 'seashell', 'songform', 'totem']},
   {id:'tunnels', kind:'form', name:'Tunnels & spaces', about:'Places to fly through.',
-    ids:['streakTunnel', 'retroGrid', 'gridStack', 'gyroid', 'fractal', 'droste', 'maw', 'portal', 'streaks', 'rays', 'eclipse']},
+    ids:['streakTunnel', 'retroGrid', 'gridStack', 'gyroid', 'fractal', 'droste', 'maw', 'portal', 'fever', 'streaks', 'rays', 'eclipse']},
   {id:'liquid', kind:'form', name:'Liquid & glass', about:'Metal, soap film, ink and slow drips.',
     ids:['molten', 'liquidChrome', 'metaballs', 'ferrofluid', 'iridescent', 'gradientGlass', 'marbling', 'jellyfish', 'prism', 'taffy', 'dripCurtain', 'drops']},
   {id:'maths', kind:'form', name:'Maths & growth', about:'Fractals, tilings, swarms and simulations.',
@@ -39,7 +39,7 @@ const SETS = [
   {id:'fxFinish', kind:'fx', name:'Print & paint', about:'Redraw the picture in dots, ink, lines, glitter or fewer colours.',
     ids:['fxDust', 'fxPoster', 'fxDither', 'fxEdge', 'fxContour', 'fxMarks', 'fxPigment', 'fxPatternInk', 'fxGlitter']},
   {id:'fxGlitch', kind:'fx', name:'Glitch & time', about:'Trails, stutters, cuts on the beat and broken screens.',
-    ids:['fxRgb', 'fxPixel', 'fxTrails', 'fxBoil', 'fxRecut']},
+    ids:['fxRgb', 'fxPixel', 'fxTrails', 'fxMosh', 'fxBoil', 'fxRecut']},
 ];
 const SETS_START = ['essentials', 'fxEssentials'];
 const isStartSet = s => SETS_START.includes(s.id);

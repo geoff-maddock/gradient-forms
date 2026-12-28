@@ -114,6 +114,20 @@ const VARIANTS = {
     {n:'Turbine', p:{combs:1,plates:0,rings:.12,beads:0,column:.2,ribs:24,hollow:.35,reach:1.15,rods:120,crumple:.05,drape:0,off:0,life:5,spread:1,calls:13,tune:30,call:4,gloss:1.8,thick:.016,tilt:.36,turns:1,scale:.76,vary:1,colSpan:1.6}, pal:['#cfd8e6','#5b7cff','#ff4fa8','#20e3ff','#2b2f45'], bg:{mode:0,c0:'#10131f',c1:'#030408'}},
     {n:'Reef caller', p:{combs:.3,plates:.35,rings:.2,beads:1,column:.24,reach:.95,crumple:1.1,drape:-.5,bead:1.7,life:6,grit:1,grain:1.4,grains:220,calls:11,tune:44,call:2,off:.6,vary:1,tilt:.2,lens:.3,haze:.4}, pal:['#ff5e8a','#ffb347','#7d5cff','#2de0c8','#ffe9c9'], bg:{mode:0,c0:'#0a1c2b',c1:'#02070d'}},
   ],
+  fever:[
+    {n:'Bone ward', p:{faces:2,legs:6,arms:2,knee:.9,bone:1.9,spurs:1,hood:0,crust:1.2,wraps:1.6,screens:24,mounds:1.1,cables:20,pills:140,eyes:0,needles:26,stuck:.9,push:.1,glitch:.2,stretch:.95,flat:.6,yaw:-.5}, pal:['#c9d3c4','#191d1c','#d98a8f','#e7e2d6','#6a7f86','#9c1f22','#d6c27a','#8fd0c0'], bg:{mode:0,c0:'#8a908c',c1:'#2a2d2c'}},
+    {n:'Purple altar', p:{aside:-1.25,faces:2,legs:8,arms:4,reach:1.1,screens:36,mounds:.5,cables:80,pills:60,eyes:12,needles:0,push:.5,glitch:.7,yaw:0,height:.3,dist:2.9,wide:1.15,glow:1,head:1.1,stand:.1}, pal:['#8a2be2','#0c0614','#ff4fd8','#e6d6f2','#3a1fb8','#ff5a1f','#ffb52e','#59e8ff'], bg:{mode:0,c0:'#2a1240',c1:'#07030c'}},
+    {n:'Candy flood', p:{faces:4,legs:8,arms:0,head:1.6,crust:.2,pale:.35,hood:.0,mounds:1.4,stretch:1,pills:200,prop:1.7,eyes:4,needles:4,screens:40,cables:30,push:.2,glitch:.2,flat:.2,yaw:.8,height:.6}, pal:['#ff8ac4','#3a1430','#ffd23f','#fff1f4','#4cc9ff','#ff3b5c','#ffe98a','#7af0c0'], bg:{mode:0,c0:'#ffd6e8',c1:'#ff9ac0'}},
+    {n:'Night shift', p:{faces:3,legs:12,arms:4,stride:1.6,knee:.8,bone:1,screens:72,mounds:.6,cables:110,pills:30,eyes:6,needles:8,push:.75,glitch:1,stretch:.5,flat:.15,glow:1.2,yaw:.5,height:-.35,wide:1.3,dist:2.7}, pal:['#0b3b4a','#05060a','#ff2d6f','#8fb4c9','#10309a','#ff4a1c','#e8ff5a','#22e0c8'], bg:{mode:0,c0:'#0a1420',c1:'#020306'}},
+    {n:'Idol alone', p:{room:0,screens:0,mounds:0,cables:0,pills:26,eyes:3,needles:20,stuck:1,crust:1.2,wraps:1.2,flat:.1,yaw:.1,dist:2.3,height:.1,sway:.25}, pal:['#35f012','#14101c','#ff4fa8','#c9b7cf','#2b35d8','#f0201c','#f0dc20','#59e8c0'], bg:{mode:0,c0:'#d9d4d6',c1:'#8b8790'}},
+  ],
+  fxMosh:[
+    {n:'Heavy loss', p:{keep:0.2, cover:.8, cuts:4, patch:1.6, block:64, split:.7, drag:1, search:30, slide:.35, melt:.35, swap:.3, torn:.35}},
+    {n:'Pulled threads', p:{keep:0.3, cover:.6, cuts:4, patch:1.3, block:36, split:.8, drag:1, search:12, slide:.8, fall:1, melt:1, swap:0, torn:0}},
+    {n:'Slow ghost', p:{keep:0, cover:1, cuts:3, patch:1, block:24, split:.3, drag:.97, search:10, slide:0, melt:0, swap:0, torn:0}},
+    {n:'Wrong file', p:{keep:0.3, cover:.6, cuts:16, patch:.5, block:96, split:.8, drag:.8, search:20, slide:.1, melt:.2, swap:1, torn:.8}},
+    {n:'Few bad blocks', p:{keep:0.5, cover:.22, cuts:12, patch:.45, block:40, split:.8, drag:.9, search:18, slide:.2, melt:.25, swap:.3, torn:.4}},
+  ],
   splinters:[
     {n:'Paper square', p:{mode:0,count:60,layers:6,fill:1,length:.7,width:1.2,jag:1,core:0,drag:.5,facet:.3,crop:.7,sheet:2.2,swirl:1.8,bands:14,span:2,bevel:.3,gloss:.1,fringe:0,mesh:0,depth:.1,block:1,blockSize:.6,ragged:.5,fly:0,flow:.6}, pal:['#111111','#f4f4f2','#8d8d8a','#ffffff','#3c3c3c','#dcdcd8'], bg:'white'},
     {n:'Raked glass', p:{mode:1,count:30,layers:6,fill:.7,drag:1,facet:.8,length:1.6,width:.9,jag:.4,angle:-.65,crop:.35,sheet:.8,bands:8,span:.8,bevel:.7,gloss:.9,fringe:.8,mesh:.5,depth:.6,fly:3}, pal:['#5a1e6e','#2f6f8a','#7ff0c8','#b9a0ff','#ff3a7a','#24104a'], bg:'black'},

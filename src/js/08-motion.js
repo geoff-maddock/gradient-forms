@@ -182,6 +182,22 @@ const MOTION_DEFS = {
     'Fan out | p.echoTurn sin 1 .15; p.echoSize sin 2 .05',
     'Fat and thin | p.finger sin 2 .06; p.size sin 1 .1',
   ],
+  fever:[
+    'Breathe | p.head sin 1 .05; p.reach sin 2 .15',
+    'Walk round it | p.yaw ramp 1 6.2832',
+    'Look up and down | p.height sin 1 .5; p.wide sin 1 .12',
+    'Bad signal | p.glitch kick 4 .5; p.push kick 4 .4',
+    'Wave and crouch | p.reach sin 2 .5; p.knee sin 1 .3',
+    'Change colours | p.offset ramp 1 1',
+  ],
+  fxMosh:[
+    'Come and go | p.cover sin 1 .35',
+    'Break on the beat | p.cover kick 4 .5; p.torn kick 4 .4',
+    'Melt | p.melt sin 1 .4; p.fall sin 1 .4',
+    'Slide | p.slide sin 1 .4',
+    'Big and small blocks | p.block sin 1 24; p.split sin 1 .4',
+    'Fall apart | p.swap sin 1 .4; p.patch sin 1 .4',
+  ],
   fxPull:[
     'Lengthen | p.length sin 1 .6',
     'Swing | p.angle sin 1 .4',

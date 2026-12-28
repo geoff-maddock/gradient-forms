@@ -25,6 +25,7 @@ uniform int gPart;
 const vec3 SUN = vec3(-0.5802, 0.7203, 0.3802);
 const vec3 SUN_X = vec3(0.5480, 0.0000, 0.8365), SUN_Y = vec3(0.6025, 0.6937, -0.3947);
 vec3 gMeshAt = vec3(0.); float gGrain = 0.;
+float gW = 0.;              // a form seen from inside its own space says how far off a corner is, so what is behind the viewer is cut away and big flat faces keep their perspective
 // a place as the light sees it: across, up, and how far from the light, each 0 to 1
 vec3 sunSpace(vec3 P, float size){ return vec3(dot(P, SUN_X), dot(P, SUN_Y), -dot(P, SUN))/size*.5 + .5; }
 `;
@@ -34,6 +35,7 @@ void main(){
   T = uPhase*TAU; int c = int(uMeshGrid.y); vec2 uv = vec2(float(gl_VertexID/c), float(gl_VertexID % c))/max(uMeshGrid - 1., 1.);
   vec3 q = meshAt(uMeshGrid.x < 1.5 ? gl_VertexID : gl_InstanceID, uv, uMeshN);
   gl_Position = uMeshPass > .5 ? vec4(sunSpace(gMeshAt, meshSize())*2. - 1., 1.) : vec4((q.xy*uZoom - uShift)*vec2(uRes.y/uRes.x, 1.), ptDepth(q.z), 1.);
+  if(gW != 0. && uMeshPass < .5) gl_Position = vec4(gl_Position.xy*gW, -q.z*.3*gW, gW);
   gl_PointSize = clamp(gGrain*(uMeshPass > .5 ? float(${SUN_SIZE})/meshSize() : uZoom*uRes.y*q.z/(abs(gMeshAt.z) < 1e-4 ? 1e-4 : gMeshAt.z)), 1., 64.);
 }`;
 const MESH_FS_LIB = `
@@ -75,7 +77,7 @@ float crease(ivec2 c){
   }
   return clamp(1. - sum/16.*2.7, 0., 1.);
 }
-float blurOf(float z){ return u_lens*clamp(abs(z - .3) - .12, 0., 1.2)*uZoom*uRes.y*.011; }
+float blurOf(float z){ return u_lens*clamp(abs(z - FOCUS) - .12, 0., 1.2)*uZoom*uRes.y*.011; }
 void main(){
   ivec2 c = ivec2(gl_FragCoord.xy);
   if(uStep < .5){ fragColor = vec4(crease(c)); return; }
@@ -96,7 +98,7 @@ void main(){
   fragColor = S/W;
 }`;
 function meshStart(id, uni){
-  const g = SCENES[id].glsl, vsrc = pointsPrelude() + uni + MESH_LIB + '\n#define POINTS_VS\n#define MESH_VS\n' + g + MESH_VS_MAIN, fsrc = PRELUDE + uni + MESH_LIB + MESH_FS_LIB + '\n#define MESH_FS\n' + g + MESH_FS_MAIN, look = PRELUDE + uni + SOLID_LIB;
+  const g = SCENES[id].glsl, vsrc = pointsPrelude() + uni + MESH_LIB + '\n#define POINTS_VS\n#define MESH_VS\n' + g + MESH_VS_MAIN, fsrc = PRELUDE + uni + MESH_LIB + MESH_FS_LIB + '\n#define MESH_FS\n' + g + MESH_FS_MAIN, look = PRELUDE + uni + `\n#define FOCUS ${(SCENES[id].focus ?? .3).toFixed(3)}   // how near the sharpest part is\n` + SOLID_LIB;
   return Object.assign({vsrc, fsrc, mesh: Object.assign({vsrc: SOLID_VS, fsrc: look}, beginProgram(SOLID_VS, look))}, beginProgram(vsrc, fsrc));   // mesh.mesh: the passes that follow
 }
 // the grid every strip is made from: rows × cols corners, two triangles a square

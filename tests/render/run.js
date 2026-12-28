@@ -991,6 +991,33 @@ const CHECKS = {
     } finally { recording = exportJob = null; }
     return {fail, note, shot: RT.shot()};
   },
+  // Fever room and Datamosh: no seam, a clear ground, your own picture on the screens, and blocks that really hold an old frame
+  async fever(name){
+    const fail = []; let note = ''; RT.vis('fever'); RT.size(192, 1); await RT.compile(name === 'mosh' ? ['fever', 'fxMosh'] : ['fever']);
+    if(name === 'loops') for(let k = 0; k < BANKS.fever.length; k++){
+      RT.vis('fever', k); RT.size(192, 1); S.g.grain = 0; S.p.glitch = 0;   // a bad signal jumps on purpose
+      const e = 1/4800, f = [-2, -1, 0, 1].map(j => RT.frame(j*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])); note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
+      if(s[1] > Math.max(s[0], s[2])*1.4 + .4) fail.push(`${BANKS.fever[k].name}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
+      if(RT.diff(f[2], RT.frame(.37)) < 2) fail.push(`${BANKS.fever[k].name}: hardly moves`);
+    } else if(name === 'clear'){
+      S.p.room = 0; S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache.fever = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.fever; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
+      if(!one.some((v, i) => i % 4 === 3 && v < 20) || !one.some((v, i) => i % 4 === 3 && v > 250)) fail.push('not a solid idol on a clear ground');
+    } else if(name === 'picture'){
+      S.g.grain = 0; const none = RT.frame(.3), c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#00ffff'; x.fillRect(0, 0, 64, 32);
+      S.img = c.toDataURL(); RT.frame(.3); await new Promise(r => setTimeout(r, 300)); const own = RT.frame(.3); S.p.yours = 0; const off = RT.frame(.3);
+      if(RT.diff(none, own) < 1) fail.push('your picture is not on the screens');
+      if(RT.diff(none, off) > .01) fail.push('at none, the screens still change');
+    } else {
+      S.g.grain = 0; const plain = RT.frame(.2); addLayer('fxMosh'); S.p.cover = 1; S.p.swap = S.p.torn = S.p.slide = S.p.melt = 0; S.p.keep = 0; S.p.drag = 1; S.p.search = 1;
+      let t = 50, held; for(let i = 0; i <= 12; i++) held = RT.frame(.2 + i*.004, t += 1/30);
+      const film = RT.diff(plain, held); S.p.cover = 0; RT.frame(.248, t += 1/30); const now = RT.frame(.248, t += 1/30), moved = RT.diff(plain, now);
+      note = `${film.toFixed(1)} from the first frame, ${RT.diff(now, held).toFixed(1)} from the present one, which has moved ${moved.toFixed(1)}`;
+      if(moved < 1 || RT.diff(now, held) < moved*.3) fail.push('no block holds on to an old frame: ' + note);
+    }
+    const e = gl.getError(); if(e) fail.push('graphics error ' + e);
+    return {fail, note, shot: RT.shot()};
+  },
   // swaps and doors that wait for the beat: a kick changes the picture, it holds still until the next, and no beat means the loop
   async onBeat(name){
     const fail = [], live = [window.kickCount, window.kickAge], [id, preset] = {corridor: ['portal', 'Night circus'], wall: ['portal', 'Cabinet of signs'], stamps: ['glyphs', 'Beat stamps']}[name];
@@ -1134,6 +1161,7 @@ async function plan(page){
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
   add('song', ['loops', 'clear', 'hears', 'light', 'totem loops', 'totem clear', 'totem hears', 'totem light']);
+  add('fever', ['loops', 'clear', 'picture', 'mosh']);
   add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
