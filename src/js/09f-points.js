@@ -28,6 +28,8 @@ float ptHash(int i, int k){
 }
 // how near a point is, among solid strips (09f1-solids.js); everything else leaves it alone
 float gPtZ = 0.;
+// what a point is, in a form whose points can be smoke (points.smoke): x 0: light, added; 1: covers what is behind it. y: a puff's own number, 0 for a plain dot. z: how lumpy
+vec4 gPuff = vec4(0.);
 float ptDepth(float z){ return clamp(-z*.3, -.99, .99); }
 `;
 // the points pass's vertex shader: the scene's pointAt, placed on screen; a point under a pixel across fades instead of shrinking
@@ -36,6 +38,9 @@ const POINTS_VS_MAIN = `
 #define PT_MAX 48.   // the most pixels a point may be across
 #endif
 out vec4 vCol;
+#ifdef PT_SMOKE
+flat out vec4 vPuff;
+#endif
 void main(){
   T = uPhase*TAU;
   vec2 q; float sz; vec4 c;
@@ -45,6 +50,9 @@ void main(){
   vCol = vec4(c.rgb, a);
   gl_Position = vec4((q*uZoom - uShift)*vec2(uRes.y/uRes.x, 1.), ptDepth(gPtZ), 1.);
   gl_PointSize = min(px, PT_MAX);
+#ifdef PT_SMOKE
+  vPuff = gPuff;
+#endif
 }`;
 // each point a soft round dot, premultiplied: added up, rgb/a is the points' average colour and a how many cover the pixel
 const POINTS_FS = `#version 300 es
@@ -56,12 +64,29 @@ void main(){
   float w = vCol.a*(1. - smoothstep(.4, 1., dot(d, d)));
   fragColor = vec4(vCol.rgb*w, w);
 }`;
+// for a form with points.smoke, blended with what is behind: lights add and leave the cover alone, dots and puffs cover. A puff is a
+// ball of cloud, lit from the same side as the solids, its edge broken up by noise
+const SMOKE_FS = `#version 300 es
+precision highp float;
+in vec4 vCol; flat in vec4 vPuff;
+out vec4 fragColor;
+float h2(vec2 p){ p = fract(p*vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y)*p.x*7.13); }
+float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(h2(i), h2(i + vec2(1., 0.)), f.x), mix(h2(i + vec2(0., 1.)), h2(i + 1.), f.x), f.y); }
+void main(){
+  vec2 d = gl_PointCoord*2. - 1.; float r = dot(d, d); if(r > 1.) discard;
+  if(vPuff.y < .001){ float w = clamp(vCol.a*(vPuff.x > .5 ? 1. - smoothstep(.4, 1., r) : (1. - r)*(1. - r)*(1. - r)*(.35 + .65/(1. + 60.*r))), 0., 4.); fragColor = vec4(vCol.rgb*w, vPuff.x > .5 ? min(w, 1.) : 0.); if(vPuff.x > .5) fragColor.rgb = vCol.rgb*min(w, 1.); return; }
+  // curls: the noise is folded into round bumps, bent by itself, and looked up a little way towards the light to tell a lit side from a dark one
+  vec2 q = d*1.7 + vPuff.y*vec2(1.7, 3.1); q += .35*vec2(n2(q*1.3 + 11.), n2(q*1.3 + 23.));
+  float n = abs(n2(q)*2. - 1.) + .5*abs(n2(q*2.3 + 5.)*2. - 1.) + .26*abs(n2(q*5.1 + 9.)*2. - 1.) - .68, m = abs(n2(q + vec2(-.16, -.2))*2. - 1.) + .5*abs(n2((q + vec2(-.08, -.1))*2.3 + 5.)*2. - 1.) - .55;
+  float thick = 1. - r - n*.85*vPuff.z*sqrt(r); vec3 N = normalize(vec3(d.x, -d.y, sqrt(1. - r) + .25)); float lit = .5 + .45*dot(N, vec3(-.58, .72, .38)) + (m - n)*.42*vPuff.z;
+  float a = clamp(vCol.a, 0., 1.)*smoothstep(0., .6, thick); fragColor = vec4(vCol.rgb*mix(vec3(.3, .3, .36), vec3(1.3, 1.26, 1.2), clamp(lit, 0., 1.))*a, a);
+}`;
 // the shared prelude, for a vertex shader: no fragment output, and nothing that reads gl_FragCoord can run there
 const pointsPrelude = () => PRELUDE.replace('out vec4 fragColor;\n', '').replace(/gl_FragCoord/g, 'vec4(0.)');
 const pointsUniforms = sc => sc.params.map(p => `uniform float u_${p[0]};`).join('\n') + (sc.image ? IMAGE_LIB : '') + (sc.kind === 'fx' ? FX_LIB : '') + POINTS_LIB;
 function pointsSources(id){
   const sc = SCENES[id], uni = pointsUniforms(sc);
-  return [pointsPrelude() + uni + '\n#define POINTS_VS\n' + sc.glsl + POINTS_VS_MAIN, POINTS_FS];
+  return [pointsPrelude() + uni + '\n#define POINTS_VS\n' + sc.glsl + POINTS_VS_MAIN, sc.points.smoke ? SMOKE_FS : POINTS_FS];
 }
 // the points pass's program: started with the scene's own (12-render.js startProgram) and collected with it
 function pointsStart(id){
@@ -117,7 +142,7 @@ function pointsPass(Pp, st, sc, setUniforms){
   const d = sc.points.data ? pointsData(sc, st.p) : null;
   if(d){ gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, d.tex); gl.activeTexture(gl.TEXTURE0); if(L.uPtsData) gl.uniform1i(L.uPtsData, 6); if(L.uPtsDataSize) gl.uniform2f(L.uPtsDataSize, d.w, d.h); }
   gl.bindVertexArray(ptsVAO || (ptsVAO = gl.createVertexArray()));
-  gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); if(solid) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE);
+  gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); if(sc.points.smoke) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); else if(solid) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); else gl.blendFunc(gl.ONE, gl.ONE);
   gl.drawArrays(gl.POINTS, 0, n*per);
   gl.disable(gl.BLEND); bindQuad();
   if(solid) meshDone(set[0]);

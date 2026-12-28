@@ -41,12 +41,20 @@ function songHitsRound(px, dt){
   return hits.filter(h => h.row >= SONG_H).map(h => ({...h, row: h.row - SONG_H}));
 }
 // what the shader gets: age in seconds, pitch, loudness and a number of its own for each hit younger than `life`, newest first
-const hitData = new Float32Array(HITS*4);
+const hitData = new Float32Array(HITS*4), hitAt = new Float32Array(HIT_SLOTS);
 function hitPack(hits, now, dt, life, round){
   hitData.fill(0); for(let i = 0; i < HITS; i++) hitData[i*4] = -1;
   const list = hits.map(h => { let age = (now - h.row)*dt; if(round) age = ((age % (SONG_H*dt)) + SONG_H*dt) % (SONG_H*dt); return {h, age}; }).filter(o => o.age >= 0 && o.age < life).sort((a, b) => a.age - b.age);
   list.slice(0, HITS).forEach(({h, age}, i) => { const x = Math.sin((h.row + 1)*12.9898)*43758.5453; hitData.set([age, h.band, h.loud, x - Math.floor(x)], i*4); });
   return hitData;
+}
+// which of the hits in hitPack's list has each slot, or -1. A hit's slot comes from when it sounded, so it keeps it for life, while its
+// place in the list moves down each time something new is heard. Hits closer than HIT_SLOTS*HIT_GAP seconds never share one
+function hitSlots(hits, now, dt, life, round){
+  hitAt.fill(-1); const span = SONG_H*dt;
+  const list = hits.map(h => { let age = (now - h.row)*dt; if(round) age = ((age % span) + span) % span; return {h, age}; }).filter(o => o.age >= 0 && o.age < life).sort((a, b) => a.age - b.age).slice(0, HITS);
+  for(let i = list.length - 1; i >= 0; i--) hitAt[Math.floor(list[i].h.row*dt/HIT_GAP + 1e-6) % HIT_SLOTS] = i;
+  return hitAt;
 }
 // bands of row `row` from the spectrum's columns (spectrumColumns, 08a-audio.js); dt: the time a row stands for
 function songRow(R, cols, row, dt = 1/SONG_HZ){
@@ -126,6 +134,6 @@ function bindSong(loc, p, ph){
   if(loc.uHits){
     const dt = R ? 1/SONG_HZ : seconds/SONG_H, life = Math.min(+p.life || 5, R ? 9.5 : seconds*.96);
     if(made && !made.hits) made.hits = songHitsRound(made.px, dt);
-    gl.uniform4fv(loc.uHits, hitPack(R ? R.hits : made.hits, now, dt, life, !R)); if(loc.uLife) gl.uniform1f(loc.uLife, life);
+    gl.uniform4fv(loc.uHits, hitPack(R ? R.hits : made.hits, now, dt, life, !R)); if(loc.uLife) gl.uniform1f(loc.uLife, life); if(loc.uHitAt) gl.uniform1fv(loc.uHitAt, hitSlots(R ? R.hits : made.hits, now, dt, life, !R));
   }
 }

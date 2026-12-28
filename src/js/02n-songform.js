@@ -7,6 +7,7 @@
    With no sound playing, a made-up song that repeats with the loop stands in.
    mesh: solid strips with depth and light (09f1-solids.js). points: the dust and haze round them (09f-points.js). */
 const HITS = 32;                         // the most hits a form is told about (songHit, 08a1-song.js)
+const HIT_SLOTS = 48;                    // and the places they take turns in, so particles can stay with their hit (hitSlots)
 const SONG_LIB = `
 uniform sampler2D uSong;                // pitch across, time down (wraps): r how loud that band was, g how loud everything was, b how high the pitch was, a the band again, smoothed
 uniform float uSongNow, uSongRate;      // where now is in it, and how much of it a second covers
@@ -20,6 +21,9 @@ float songSwell(float band){
 `;
 // the finished picture of a form made of strips and dust that listens to the song (this one and 02o-totem.js): controls offset, haze and glow
 const SOLID_IMAGE = `
+#ifndef GROUND
+#define GROUND(p, c) c        // a form can paint something behind itself
+#endif
 // a wide smooth blur of the body and its dust, from one of its smaller copies
 vec3 soft(vec2 p, float lod){
   vec2 uv = ((p*uZoom - uShift)*uRes.y/uRes + 1.)*.5, e = exp2(lod)/uRes; vec3 c = vec3(0.);
@@ -29,7 +33,7 @@ vec3 soft(vec2 p, float lod){
 // the picture: the ground, a breath of light behind the body when it is loud, then the body, its dust and the glow of both
 vec3 image(vec2 p){
   vec4 a = textureLod(uPts, ((p*uZoom - uShift)*uRes.y/uRes + 1.)*.5, 0.); float all = songAt(.5, .05).g + .6*songAt(.5, .3).g;
-  vec4 c = vec4(background(gl_FragCoord.xy/uRes), 1.);
+  vec4 c = vec4(GROUND(p, background(gl_FragCoord.xy/uRes)), 1.);
   c.rgb += pal(u_offset + .3)*u_haze*.16*(.35 + all)*exp(-dot(p, p)*1.6)*(1. - a.a);
   float l = log2(max(uRes.y, 64.)/1080.); vec3 g = vec3(0.);
   if(u_glow > .001){ g = soft(p, max(l + 3., 0.))*.2 + soft(p, max(l + 5., 0.))*.3 + soft(p, max(l + 6.6, 0.))*.5; g *= u_glow*(.35 + .5*all)*(1. - .92*a.a); }
