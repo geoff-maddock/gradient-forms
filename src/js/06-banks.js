@@ -102,10 +102,10 @@ const VARIANTS = {
   ],
   hoarding:[
     {n:'Fly-posted wall', p:{across:5, turn:.5, lean:-.35, mess:.7, wear:.3, slideY:4, sway:.6, size:1}},
-    {n:'Smoke demon', p:{who:16, size:.9, turn:0, lean:0, tilt:0, blinks:3, paper:.15}, pal:['#ff3a1a','#2f9a52','#3a3f8f','#a5a8ee','#e8309a','#ffb24a'], bg:{mode:2, c0:'#3b30b8', c1:'#0b0818'}},
-    {n:'Eyeball beast', p:{who:19, cast:7, size:.92, turn:0, lean:0, tilt:0, sway:.7, paper:.15}, bg:{mode:2, c0:'#3b30b8', c1:'#0b0818'}},
+    {n:'Plated demon', p:{who:16, size:.9, turn:0, lean:0, tilt:0, blinks:3, paper:.15}, pal:['#ff3a1a','#2f9a52','#3a3f8f','#a5a8ee','#e8309a','#ffb24a'], bg:{mode:2, c0:'#3b30b8', c1:'#0b0818'}},
+    {n:'Wheel of eyes', p:{who:19, cast:7, size:.92, turn:0, lean:0, tilt:0, sway:.7, paper:.15}, bg:{mode:2, c0:'#3b30b8', c1:'#0b0818'}},
     {n:'Creatures, torn', p:{across:4, only:2, mess:1, wear:.75, slideX:4, slideY:0, turn:-.35, lean:.15, tilt:-.15, cast:11, size:1.1}, pal:['#ff4a2a','#5fc48a','#27306f','#b9b0ea','#f04a9a','#ffbe4a']},
-    {n:'Corner cat', p:{who:9, cast:2, turn:-.55, lean:-.3, tilt:-.08, persp:1, bulbs:0, frame:.03, frameInk:4, depth:.3, dots:.35, glow:.9}, bg:{mode:0, c0:'#180a2a', c1:'#4a1a6a'}},
+    {n:'Porcelain', p:{who:9, cast:2, turn:-.55, lean:-.3, tilt:-.08, persp:1, bulbs:0, frame:.03, frameInk:4, depth:.3, dots:.35, glow:.9}, bg:{mode:0, c0:'#180a2a', c1:'#4a1a6a'}},
   ],
   fxInk:[
     {n:'Its own colours', p:{own:1, simple:.5, dark:.25, light:.2, line:.8}},

@@ -146,7 +146,7 @@ function autoApply(list){
     autoWriteRoutes(l, list.find(x => x.layer === l)?.routes);
     for(const k of Object.keys(l.perf || {})) if(isPointerRoute(l.routes?.[k])) delete l.perf[k];   // it follows the pointer now, not what was recorded
   }
-  SETTINGS.mouseMode = 'off'; saveSettings();   // the layers follow the pointer now, so it shouldn't move sliders as well
+  SETTINGS.mouseMode = 'off'; SETTINGS.mouseStill = true; saveSettings();   // the layers follow the pointer now, so it shouldn't move sliders as well
   requestDraw(); saveHash();
 }
 const autoStackSetup = kind => autoRun(async ()=>{

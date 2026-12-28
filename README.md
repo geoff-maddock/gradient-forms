@@ -141,11 +141,11 @@ Search **Audio life forms** in Browse for nine scenes built round the four.
 
 ## Poster city
 
-**Neon crossing** looks up a city street through a very wide lens: posters of faces and creatures, signs in made-up lettering, bushes, a brushed zebra crossing, and a sky of curls, smoke, rays or stars. Everything is in six flat inks from the palette plus black and white. It is modelled on the crowded city collages of [Zabiwa](https://zabiwa.com/), with its own characters.
+**Neon crossing** looks up a city street through a very wide lens: posters of half-machine people and stranger creatures, signs in letters nobody can read, towers of black glass, blades along the kerb and a black sun in the middle of its orbits. Everything is drawn in fine lines and airbrushed metal, in six inks from the palette plus black and white. It is modelled on the crowded city collages of [Zabiwa](https://zabiwa.com/), with its own characters.
 
 - **Cast of posters** draws a new set of faces, creatures and signs for each number, and **Street plan** moves the buildings. Both are drawn from code, so there are 100 of each.
-- **In the middle** puts a column or a flying saucer in the street, **Someone close by** sets a figure in front of you, and **Head in the sky** hangs a demon in the smoke.
-- Turn on **Drag** in the Look tab (Mouse over the image) to look round by dragging and walk with the wheel. **Look round**, **Look up**, **Walk down the street** and **Step to the side** are the same moves as sliders.
+- **In the middle** puts a column or a flying saucer in the street, **Someone close by** sets a figure in front of you, **Creatures on the roofs** puts more of them above the shops, and **Head in the sky** hangs a demon in the smoke.
+- Drag the picture to look round and use the wheel to walk. **Off** in the Look tab (Mouse over the image) stops that. **Look round**, **Look up**, **Walk down the street** and **Step to the side** are the same moves as sliders.
 - **Drive down the street** takes you a whole number of blocks a loop. **Lens: long → wide** and **Look up** set how far the towers lean in.
 - Drop a picture on the page to hang it among the posters. **Your picture on the posters** sets how many show it. A cut-out with a clear background can also stand on the column (**On top**) or close by (**Who**): choose **your picture**.
 
