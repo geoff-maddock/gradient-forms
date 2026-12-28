@@ -191,6 +191,20 @@ const VARIANTS = {
     {n:'Hand me in', p:{arms:16,reach:1.2,gape:1.3,teeth:0,fangs:0,lick:0,girth:1.4,head:1.5,pills:140,crust:1.2}, pal:['#ff8a5a', '#2a0e08', '#ffd23a', '#f2d0b8', '#3a4ad8', '#d83a1a', '#ffb03a', '#7af0c8'], bg:{mode:0,c0:'#6a2a18',c1:'#1a0804'}},
     {n:'Worm alone', p:{room:0,screens:0,cables:0,fangs:0,arms:10,pills:20,eyes:4,yaw:.6,dist:3.2,flat:.1}, pal:['#ff5a86', '#1a0610', '#ff9ab0', '#e9b9b4', '#5a2bd8', '#d8142e', '#ffd23a', '#4fe6c0'], bg:{mode:0,c0:'#e6c8c4',c1:'#96706c'}},
   ],
+  fxBloom:[
+    {n:'Blown open', p:{cuts:2, hold:3, push:4, grow:.6, burst:.35, block:12}},
+    {n:'Hiccup', p:{cuts:8, hold:.5, push:3.5, grow:0, burst:0, block:24, heal:.3}},
+    {n:'Sucked in', p:{cuts:2, hold:2.6, push:1.5, grow:.6, burst:-.5, block:16}},
+    {n:'Bloom on the beat', p:{when:2, hold:.45, push:4, grow:0, burst:.3, block:20, heal:.8}},
+    {n:'Bloom on a new look', p:{when:1, hold:4, push:3, grow:.4, burst:.1, block:12, heal:.9}},
+  ],
+  fxSmear:[
+    {n:'Wet paint', p:{least:20, hang:8, still:0, block:8, push:1.2, lost:0}},
+    {n:'Big blocks behind', p:{least:60, hang:3, still:.3, block:56, push:2, lost:.3}},
+    {n:'Pulled backwards', p:{least:40, hang:3, still:.4, block:16, push:-2, lost:.1}},
+    {n:'Wrong way round', p:{least:20, hang:2, still:.3, block:32, push:2, lost:1}},
+    {n:'Quick flick', p:{least:150, hang:.6, still:.8, block:16, push:3, lost:.1}},
+  ],
   fxCarry:[
     {n:'Smoke from the old one', p:{hold:7, block:8, push:2.4, smooth:1, leak:.1, heal:.9}},
     {n:'New shape, old skin', p:{hold:9, block:16, push:1.2, leak:.8, heal:.3}},

@@ -265,7 +265,7 @@ async function startExport(){
 // Trails need history: start them afresh, then render the end of the loop first, so frame 1 already
 // has the trails it would have had coming round from the last frame (a whole timeline just starts afresh)
 async function warmFeedback(plan){
-  resetFeedback();
+  resetFeedback(); LOOK_CUT.at = -1e9;   // the last look change in the live view is not part of the film
   if(plan.first > 0 && plan.scenes.concat(rackScenes()).some(id => SCENES[id] && SCENES[id].feedback)){   // a part: draw what comes just before it
     const n = Math.min(plan.first, Math.ceil(plan.fps*WARM_SECONDS));
     for(let k = n; k >= 1; k--){

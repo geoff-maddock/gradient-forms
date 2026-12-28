@@ -1566,7 +1566,7 @@ function drawStack(ph, now, over){
       const fbk = !!SCENES[L.st.scene].feedback;
       // no box for Trails (its next frame reads all of this one) or a displaced layer (it can be read from anywhere)
       const box = !LAYER_BOXES || fbk || field || preview ? undefined : unseen(P,L) ? null : layerBox(P.layer,P.pivot,P.owner.track,LAYERS[0]?.camera,ph,w,h);
-      if(fbk) feedbackBegin(L, w, h, now, SCENES[L.st.scene].below);   // before the layer's buffer is bound: it may clear its own
+      if(fbk) feedbackBegin(L, w, h, now, SCENES[L.st.scene].below, ph);   // before the layer's buffer is bound: it may clear its own
       const reach = layerReach(P.layer,P.pivot,P.owner.track,LAYERS[0]?.camera,ph,w,h);
       const size = preview || box === null ? 1 : detailSize(L, reach, !!field), D = size < 1 ? detailBuffers(size, w, h) : null;
       const own = D ? D.layer[0] : layerFBs[0];
@@ -1581,7 +1581,7 @@ function drawStack(ph, now, over){
       STEER = P.steer || null;
       VIEW_SHIFT = focalShift(P.parent || L, P.owner, LAYERS[0]?.camera, w, h);
       try{ if(box !== null || keepsState(L)) withLinkedPal(L, ()=>drawScene(L.st, lp, now, P.parent?.st, wingDrift(L,LAYERS,ph))); }
-      finally { STEER = DETAIL = DRAW_BOX = FX_SRC = FX_PREV = FX_WAS = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = [0, 0]; }
+      finally { STEER = DETAIL = DRAW_BOX = FX_SRC = FX_PREV = FX_WAS = FX_THEN = null; FX_DT = 0; LAYER_LOOP = 0; VIEW_SHIFT = [0, 0]; }
       if(fbk && SCENES[L.st.scene].below) keepBelow(L, base, w, h);
       if(fbk) feedbackEnd(L, w, h);   // keep what it drew for its next frame
       const dst = capture ? capture[0] : k === vis.length - 1 ? null : layerFBs[1 + (k % 2)];
@@ -1628,7 +1628,7 @@ function drawStack(ph, now, over){
 let FB_GEN = 0; let feedbackEpoch = 0;
 function resetFeedback(){ FB_GEN++; }
 function fbClear(f){ gl.bindFramebuffer(gl.FRAMEBUFFER, f.fb); gl.viewport(0, 0, f.w, f.h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
-function feedbackBegin(L, w, h, now, below){
+function feedbackBegin(L, w, h, now, below, ph){
   if(L._fb && L._fb.epoch !== feedbackEpoch) delete L._fb;
   const F = L._fb || (L._fb = {epoch: feedbackEpoch, set: [], now: null, dt: 0, gen: -1});
   let moved = false;
@@ -1642,30 +1642,45 @@ function feedbackBegin(L, w, h, now, below){
     F.now = now; moved = true; F.set.reverse();   // last frame's picture becomes the one read
   }
   FX_PREV = F.set[0].tex; FX_DT = F.dt;
-  if(below){   // Melting cut measures movement, so it also keeps the picture below it as it was
+  if(below){   // the datamoshes measure movement, so they also keep the picture below them as it was
     F.below ||= []; ensureFBSet(F.below, 2, w, h);
-    if(moved) F.below.reverse();
-    FX_WAS = F.below[0].tex;
+    if(below === 'stuck') stuckStep(L, F, ph, now, moved);
+    else if(moved) F.below.reverse();
+    FX_WAS = F.below[0].tex; FX_THEN = F.below[1].tex;
   }
 }
 // keep the picture an effect reads (a texture) for its next frame
 let copyFB = null;
+/* Datamosh bloom repeats one movement, so it keeps two frames in a row and holds on to them until it starts again.
+   F.stuck: what started it (id), how many of the two frames it has (n), when it got the second (at) and the time between them (dt) */
+function stuckStep(L, F, ph, now, moved){
+  const p = L.st.p, id = p.when < .5 ? 'l' + Math.floor(ph*Math.max(1, Math.round(p.cuts)) + 1e-6) : p.when < 1.5 ? 'c' + LOOK_CUT.at : 'k' + (kickCount() < 0 ? Math.floor(ph*4 + 1e-6) : kickCount());
+  let k = F.stuck;
+  if(!k || moved && !(F.dt > 0)) k = F.stuck = {id: p.when < .5 ? null : id, n: 3, at: now, dt: 0};   // 3: nothing to repeat until something starts it
+  if(moved && k.n === 1){ k.n = 2; k.dt = now - k.at; k.at = now; }
+  if(moved && (k.id !== id || k.n === 2 && k.at === now && LOOK_CUT.at === now)) F.stuck = k = {id, n: 0, at: now, dt: 0};   // two frames either side of a cut are no movement
+  FX_STUCK = k.n === 2 ? [now - k.at, k.dt] : [0, 0];
+}
 function keepBelow(L, tex, w, h){
   const F = L._fb; if(!F?.below) return;
-  if(!tex){ fbClear(F.below[1]); return; }
+  let to = F.below[1];
+  if(F.stuck){ const k = F.stuck; if(k.n === 0){ to = F.below[0]; k.n = 1; } else if(k.n !== 2 || k.at !== F.now) return; }
+  if(!tex){ fbClear(to); return; }
   if(!copyFB || !gl.isFramebuffer(copyFB)) copyFB = gl.createFramebuffer();
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, copyFB); gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, F.below[1].fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
 }
 // when what plays last changed to something else (another look, preset or clip), in the clock draw() is given
-const LOOK_CUT = {key: null, at: -1e9};
+const LOOK_CUT = {key: null, at: -1e9, last: -1e9, ids: new WeakMap(), n: 0};   // ids: each stack of layers seen, so two clips of one look count as a change
 function lookCut(now){
-  const key = LAYERS.map(l => l.st.scene + (l.st.bank|0)).join() + '|' + S.scene + (S.bank|0) + '|' + TL_OVER.map(o => o.look.s.scene).join();
-  if(LOOK_CUT.key !== null && LOOK_CUT.key !== key) LOOK_CUT.at = now;
+  if(!LOOK_CUT.ids.has(LAYERS)) LOOK_CUT.ids.set(LAYERS, ++LOOK_CUT.n);
+  const key = LOOK_CUT.ids.get(LAYERS) + '|' + LAYERS.map(l => l.st.scene + (l.st.bank|0)).join() + '|' + S.scene + (S.bank|0) + '|' + TL_OVER.map(o => o.look.s.scene).join();
+  const gap = now - LOOK_CUT.last;   // after a seek, a pause or an export's start there is no old picture to carry over
+  if(LOOK_CUT.key !== null && LOOK_CUT.key !== key && gap >= 0 && gap < .5) LOOK_CUT.at = now;
   if(LOOK_CUT.at > now) LOOK_CUT.at = -1e9;
-  LOOK_CUT.key = key;
+  LOOK_CUT.key = key; LOOK_CUT.last = now;
 }
 function feedbackEnd(L, w, h){
   if(L._fb && L._fb.epoch !== feedbackEpoch) delete L._fb;

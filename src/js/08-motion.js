@@ -270,6 +270,22 @@ const MOTION_DEFS = {
     'Squirm | p.coil sin 1 .5; p.girth sin 2 .12',
     'Change colours | p.offset ramp 1 1',
   ],
+  fxBloom:[
+    'Stronger and weaker | p.push sin 1 2',
+    'Push on the beat | p.push kick 4 3',
+    'In and out | p.burst sin 1 .5',
+    'Longer and shorter | p.hold sin 1 1',
+    'Big and small blocks | p.block sin 1 12',
+    'Faster and faster | p.grow sin 1 .3',
+  ],
+  fxSmear:[
+    'Longer and shorter | p.hang sin 1 2',
+    'Push on the beat | p.push kick 4 2',
+    'There and back | p.push sin 1 2.5',
+    'Lose the way | p.lost sin 1 .4',
+    'Big and small blocks | p.block sin 1 12',
+    'Easily set off | p.least sin 1 60',
+  ],
   fxCarry:[
     'Stronger and weaker | p.push sin 1 1',
     'Push on the beat | p.push kick 4 2',

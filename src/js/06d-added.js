@@ -55,7 +55,7 @@ const ADDED = [
   ['2026-12-27', ['songform', 'totem'],
     ['Hall of wonders', 'The fortune wheel', 'Knock on the beat', 'Moon procession', 'Totem dance', 'Window shopping', 'Canopy caller', 'Dawn chorus',
     'Call and answer', 'Trill weave', 'Honey totem', 'Totem duet', 'Songbird specimen']],
-  ['2026-12-28', ['pigment', 'bloom', 'fever', 'staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots', 'fxMosh', 'fxCarry', 'crossing', 'hoarding', 'fxInk'],
+  ['2026-12-28', ['pigment', 'bloom', 'fever', 'staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots', 'fxMosh', 'fxCarry', 'fxBloom', 'fxSmear', 'crossing', 'hoarding', 'fxInk'],
     ['Powder keg', 'Gilded garden', 'Banknote orchid', 'Rose window', 'Black sun orchid', 'Eclipse caller', 'Chrome drain', 'Reef on the radar',
     'Pearl tide', 'Anchor in the storm', 'Wired heart', 'Static idol', 'Totem hall', 'Wire star mercury', 'Flame window', 'Disco crypt', 'Lattice moon',
     'Woven planet', 'Ice mandala', 'Coral without end', 'Orchard under rain', 'Contour ghost', 'Pill weather', 'Lens at the end of the tunnel',
