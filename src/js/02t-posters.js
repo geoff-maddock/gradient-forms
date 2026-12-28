@@ -72,7 +72,8 @@ const POSTER_GROUNDS = {
 function posterGlyph(P, x, y, s, ink, thin){
   const {rnd} = P, t = thin ? .055 : .125, q = [-.36, 0, .36], bar = (i, a = -.45, b = .45, w = t) => `M${a} ${q[i] - w/2} H${b - w*.5} L${b} ${q[i] + w/2} H${a + w*.5}Z`, stem = (i, a = -.5, b = .5, w = t) => `M${q[i] - w/2} ${a + w*.6} L${q[i] + w/2} ${a} V${b - w*.6} L${q[i] - w/2} ${b}Z`;
   const kinds = [() => bar(0), () => bar(2), () => bar(1, -.45, .2), () => stem(0), () => stem(2), () => stem(1), () => stem(2, -.1, .72), () => `M.42 -.5 L${.42 - t*1.4} -.5 L-.44 .5 H${-.44 + t*1.4}Z`, () => bar(1, -.5, .5, .035) + stem(1, -.74, .3, .05), () => { const r = .3, w = t*.8; return `M${r} 0 A${r} ${r} 0 1 1 ${-r} 0 A${r} ${r} 0 1 1 ${r} 0Z M${r - w} 0 A${r - w} ${r - w} 0 1 0 ${w - r} 0 A${r - w} ${r - w} 0 1 0 ${r - w} 0Z`; }, () => `M-.46 .1 L.1 .06 L.5 -.3 L.14 .2 L-.46 .22Z`, () => `M-.1 -.2 L0 -.8 L.1 -.2 L.06 .5 H-.06Z`];
-  const used = new Set(); let d = ''; for(let i = 0; i < 3 + Math.floor(rnd()*1.8); i++){ const k = Math.floor(rnd()*kinds.length); if(used.has(k)) continue; used.add(k); d += kinds[k](); } P.at(x, y, 0, s*.92, () => P.fill(d, ink, 0));
+  const used = new Set(), middle = [2, 5, 7, 8, 10, 11]; let d = '';   // a ring is never crossed: a cross in a circle is a real symbol, and not one to hang up
+  for(let i = 0; i < 3 + Math.floor(rnd()*1.8); i++){ const k = Math.floor(rnd()*kinds.length); if(used.has(k) || (k === 9 ? middle.some(m => used.has(m)) : middle.includes(k) && used.has(9))) continue; used.add(k); d += kinds[k](); } P.at(x, y, 0, s*.92, () => P.fill(d, ink, 0));
 }
 // what a printer would add: corner ticks, a bar code, a column of characters, small print
 function posterPrint(P, ink){
