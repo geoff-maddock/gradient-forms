@@ -34,6 +34,14 @@ const songScenes = () => {
       air(['#1b1526', '#050408']),
       top('totem', {label:'Left', preset:4, bg:{mode:2}, x:-.46, p:{tune:6, turns:0, scale:.72, haze:0}}),
       top('totem', {label:'Right', preset:1, bg:{mode:2}, x:.46, p:{tune:31, scale:.76, haze:0}})]},
+    // a heap of powder under coloured air, lit by its own wires
+    {name:'Powder keg', aspect:.8, layers:[
+      air(['#2b1c14', '#0b0708']),
+      top('pigment', {label:'Tower', preset:0, bg:{mode:2}, p:{scale:.84, ground:.6, light:1.6, tune:17}})]},
+    // gold and petals over slow dust
+    {name:'Gilded garden', aspect:.8, layers:[
+      air(['#4a4d1c', '#11130a']),
+      top('bloom', {label:'Bloom', preset:0, bg:{mode:2}, p:{petals:1, splash:.35, tune:41, dust:60, scale:.88}})]},
     // a pressed and mirrored specimen: the same animal folded down the middle
     {name:'Songbird specimen', aspect:.8, layers:[
       air(['#e9e4d8', '#cfc8b8']),

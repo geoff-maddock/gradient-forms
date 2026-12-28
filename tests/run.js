@@ -5798,8 +5798,8 @@ section('sound creature');
     ok(a.every((p, i) => a.every((q, j) => Math.abs(dot(p, q) - (i === j ? 1 : 0)) < .002)), 'the light looks straight at the body');
   }
   // the song itself
-  const c = {console, HITS: 32}; vm.createContext(c);
-  vm.runInContext(script.slice(script.indexOf('const SONG_W = 32'), script.indexOf('const SONG_TEX')) + ';globalThis.Q = {SONG_W, SONG_H, SONG_HZ, SONG_CALLS, songNew, songReset, songRow, madeSong, songStep, SONG, songHitsRound, hitPack, HIT_GAP};', c);
+  const c = {console, HITS: 32, HIT_SLOTS: 48}; vm.createContext(c);
+  vm.runInContext(script.slice(script.indexOf('const SONG_W = 32'), script.indexOf('const SONG_TEX')) + ';globalThis.Q = {SONG_W, SONG_H, SONG_HZ, SONG_CALLS, songNew, songReset, songRow, madeSong, songStep, SONG, songHitsRound, hitPack, hitSlots, HIT_GAP};', c);
   const Q = c.Q, at = (px, row, b, k = 0) => px[(((row % Q.SONG_H) + Q.SONG_H) % Q.SONG_H*Q.SONG_W + b)*4 + k];
   const cols = (from, to, v, hum = 0) => Float32Array.from({length: 256}, (_, i) => i >= from && i < to ? v : hum);
   ok(Q.SONG_CALLS.length === 6 && Q.SONG_H/Q.SONG_HZ > 10, 'ten seconds are kept');
@@ -5834,12 +5834,16 @@ section('sound creature');
     const dt = 8/Q.SONG_H, H = Q.songHitsRound(songs[5], dt), end = [...Q.hitPack(H, Q.SONG_H, dt, 5, true)], start = [...Q.hitPack(H, 0, dt, 5, true)];
     ok(end.every((v, i) => Math.abs(v - start[i]) < 1e-4) && end[0] >= 0, 'the end of the loop has the same pieces at the same ages as its start');
   }
+  { // a hit keeps its slot while newer ones push it down the list, so its grains don't jump to another
+    const hits = [0, 40, 55, 90].map(row => ({row, band: .5, loud: 1})), dt = 1/50, slot = now => { const list = Q.hitPack(hits, now, dt, 5, false).slice(), at = Q.hitSlots(hits, now, dt, 5, false); return [...at].map(i => i < 0 ? null : Math.round(now - list[i*4]/dt)); };
+    const a = slot(60), b = slot(95); ok(a.filter(r => r !== null).join() === '0,40,55' && b.filter(r => r !== null).join() === '0,40,55,90' && a.every((r, i) => r === null || r === b[i]), 'a hit keeps its slot for as long as it lasts');
+  }
   // wiring
   ok(/if\(loc\.uSong\) bindSong\(loc, st\.p, ph\);/.test(fnSource('sceneUniforms')) && /recording \? recording\.song : audioActive\(\) \? SONG : null/.test(fnSource('bindSong')), 'an export hears the made-up song unless it bakes a file');
   ok(/gl\.blendFuncSeparate\(gl\.ONE, gl\.ONE, gl\.ZERO, gl\.ONE\); else gl\.blendFunc\(gl\.ONE, gl\.ONE\);/.test(fnSource('pointsPass')), 'dust adds light without covering the background, and other point forms are untouched');
   ok(/SONG_TEX\.clear\(\); SOLID_FB\.length = SUN_FB\.length = 0;/.test(fnSource('forgetGLResources')), 'a restored context rebuilds the song and the depth buffers');
   const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Audio life forms');
-  ok(G && G.items.length === 7 && G.items.every(i => defs[i].layers.some(l => l.vis === 'songform' || l.vis === 'totem') && defs[i].layers.every(l => l.label)), 'seven scenes built round the two forms, every layer named');
+  ok(G && G.items.length === 9 && G.items.every(i => defs[i].layers.some(l => ['songform', 'totem', 'pigment', 'bloom'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'nine scenes built round the four forms, every layer named');
 }
 
 /* Sound totem: a piece for every hit in the song (02o-totem.js) */
@@ -5855,6 +5859,19 @@ section('sound totem');
   ok(sc.mesh.length === 5 && n[1] === 32*p.rods && n[2] === 2 && n[4] === p.grains*1000 && sc.mesh.slice(0, 4).every(m => m.rows*m.cols < 65536), 'discs, rods, column, beads and grains');
   const none = {...p, combs: 0, column: 0, beads: 0, grit: 0}; ok(sc.mesh.slice(1).every(m => m.count(none) === 0), 'a part that is turned off is not drawn');
 }
+
+/* Pigment tower and Gilded bloom (02p-pigment.js) */
+section('pigment and bloom');
+for (const id of ['pigment', 'bloom']) {
+  const sc = R.SCENES[id], gc = sc.glsl.replace(/\/\/.*$/gm, '');
+  ok(sc.song && sc.points.smoke && R.homeSet(id).id === 'shapes' && R.BANKS[id].length === 6 && R.MOTION_BANKS[id].length === 6, `${id}: draws from the song, with six presets and six motion sets`);
+  for (const d of sc.params) { ok(new RegExp('u_' + d[0] + '\\b').test(gc) || ['listen', 'call', 'calls', 'tune', 'life', 'lens', 'nuggets', 'grains'].includes(d[0]), `${id}: ${d[0]} is used`); ok(sc.groups[d[0]], `${id}: ${d[0]} has a group`); }
+  for (const b of R.BANKS[id]) for (const k of Object.keys(b.p)) ok(sc.params.some(d => d[0] === k), `${id}: ${b.name} sets ${k}, which exists`);
+  const clocks = gc.match(/\b(uPhase|T)\b.{0,30}/g) || [];
+  ok(clocks.length > 4 && clocks.every(c => /^(uPhase\*(floor\(u_flow \+ \.5\)|turns)|T(\*floor\(u_(swayCycles|turns) \+ \.5\)|\)))/.test(c)), `${id}: everything runs a whole number of times a loop: ` + clocks.join(' | '));
+  const p = Object.fromEntries(sc.params.map(d => [d[0], d[5]])); ok(sc.mesh.every(m => m.grains || m.rows*m.cols < 65536) && sc.mesh.every(m => m.count(p) > 0) && sc.points.count(p)[0] < 1 << 18, `${id}: every part draws, within its limits`);
+}
+ok(/if\(sc\.points\.smoke\) gl\.blendFunc\(gl\.ONE, gl\.ONE_MINUS_SRC_ALPHA\); else if\(solid\)/.test(fnSource('pointsPass')), 'smoke covers what is behind it, and only in forms that ask');
 
 /* Wreckage: grid wreck, splinters, taffy pull and the pixel pull effect */
 section('wreckage');

@@ -959,7 +959,7 @@ const CHECKS = {
   },
   // Sound creature: no seam, one-pass transparency, and an audio file that shapes it by time alone
   async song(name){
-    const fail = []; let note = '', id = 'songform'; if(name.startsWith('totem ')){ id = 'totem'; name = name.slice(6); }
+    const fail = []; let note = '', id = 'songform'; if(name.includes(' ')) [id, name] = name.split(' ');
     RT.vis(id); RT.size(192, 1); await RT.compile([id]);
     if(name === 'loops') for(let k = 0; k < BANKS[id].length; k++){
       RT.vis(id, k); RT.size(192, 1); S.g.grain = 0;
@@ -984,9 +984,10 @@ const CHECKS = {
       const buffer = await decodeAudioFile(RT.wav(8, chirp)); recording = {cancel: false}; exportJob = recording; const envelopes = await bakeBands(buffer);
       const plan = at => { const song = songNew(); return {envelopes, audioAt: at, song, spectrum: spectrumBaker(buffer, true, song)}; };
       const see = (o, t) => { recording = {cancel: false}; bakeFrame(t, o); return RT.frame(.3); };
-      const own = (recording = {cancel: false}, RT.frame(.3)), a = plan(0), quiet = see(a, 1.8), call = see(a, 2.25), later = see(a, 7), jumped = see(plan(5), 2);
+      const own = (recording = {cancel: false}, RT.frame(.3)), a = plan(0), still = see(a, 1.6), quiet = see(a, 1.8), call = see(a, 2.25), later = see(a, 7), jumped = see(plan(5), 2);
       if(RT.diff(own, quiet) < 1) fail.push('the baked file is ignored');
-      if(RT.diff(quiet, call) < 2) fail.push('a chirp changes nothing');
+      note = `quiet ${RT.diff(still, quiet).toFixed(2)}, a chirp ${RT.diff(quiet, call).toFixed(2)}`;
+      if(RT.diff(quiet, call) < Math.max(1, 3*RT.diff(still, quiet))) fail.push('a chirp changes hardly more than silence does');
       if(RT.maxDiff(later, jumped) > 24 || RT.diff(later, jumped) > .2) fail.push(`an export that starts later draws the same moment differently (${RT.diff(later, jumped).toFixed(2)})`);
     } finally { recording = exportJob = null; }
     return {fail, note, shot: RT.shot()};
@@ -1133,7 +1134,7 @@ async function plan(page){
   add('fragments', ['cuts', 'papers', 'loops', 'clear']);
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
-  add('song', ['loops', 'clear', 'hears', 'light', 'totem loops', 'totem clear', 'totem hears', 'totem light']);
+  add('song', ['loops', 'clear', 'hears', 'light', 'totem loops', 'totem clear', 'totem hears', 'totem light', ...['pigment', 'bloom'].flatMap(f => ['loops', 'clear', 'hears', 'light'].map(k => f + ' ' + k))]);
   add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);
