@@ -146,7 +146,7 @@ const MOTION_DEFS = {
     'Look round | p.yaw sin 1 .35; p.look sin 1 .1',
     'Down the street | p.eye sin 1 .8; p.wide sin 1 .25',
     'Lightning on the beat | p.bolt kick 4 1; p.glow kick 4 .5',
-    'Creatures jump | p.beast kick 2 .3; p.demon kick 2 .25',
+    'Giants jump | p.beast kick 2 .3; p.demon kick 2 .25',
     'Lights up | p.lights sin 1 .35; p.walls sin 1 .3',
     'Change colours | p.offset ramp 1 1',
   ],
