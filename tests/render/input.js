@@ -80,7 +80,7 @@ const CHECKS = {
       await page.goto('about:blank');   // the page every check starts with would go on drawing, and take the graphics process from the visits
       // without Google: its answer isn't what this is about, and a slow one holds the page up
       const first = await visit(home, false); await ready(first); if(!await first.evaluate(() => 'serviceWorker' in navigator)) return 'this browser has no service workers here';
-      step(page, 'keep files'); await first.waitForFunction(() => appKept !== null, null, {polling: 200}); assert(await first.evaluate(() => appKept), 'some files were not kept');
+      step(page, 'keep files'); await first.waitForFunction(() => typeof appKept !== 'undefined' && appKept !== null, null, {polling: 200}); assert(await first.evaluate(() => appKept), 'some files were not kept');
       await first.evaluate(() => { document.getElementById('fileMenu').open = true; }); assert(await first.isVisible('#installApp') && /^Works offline/.test(await first.textContent('#appMsg')), 'the File menu does not say so');
       await first.evaluate(() => { appPrompt = null; }); await first.click('#installApp'); assert(await first.isVisible('#appMsg') && !/^Works offline/.test(await first.textContent('#appMsg')), 'no steps to install');
       const link = await first.evaluate(async () => { setLayers(['julia', 'fxGlitter'].map(vis => layerFromDef({vis, preset: 0, blend: 0, key: 0})), 0); await linkForNow(); return location.hash; }); await first.close();
@@ -90,7 +90,7 @@ const CHECKS = {
       assert(gaps.join() === '0', 'fonts missing offline: ' + gaps); assert(await off.evaluate(() => loadVendor('mp4-muxer').then(() => !!window.Mp4Muxer)), 'the MP4 writer did not open offline');
       const help = await visit(home + 'help.html'); await help.waitForSelector('h1'); await help.close(); await off.close();
       for(const m of ['broken', 'slow']){ mode = m; const t = Date.now(), p = await visit(); assert(await p.title() === 'Gradient Forms', `a ${m} site opened ${await p.title()}`); assert(m !== 'slow' || Date.now() - t > 3000, 'the slow site was not waited for'); await p.close(); }
-      site.closeAllConnections(); mode = 'new'; asked = []; const next = await visit(); assert(await next.title() === 'Newer Gradient Forms', 'a new version did not show at once'); await next.waitForFunction(() => appKept !== null, null, {polling: 200});
+      site.closeAllConnections(); mode = 'new'; asked = []; const next = await visit(); assert(await next.title() === 'Newer Gradient Forms', 'a new version did not show at once'); await next.waitForFunction(() => typeof appKept !== 'undefined' && appKept !== null, null, {polling: 200});
       assert(!asked.some(f => f.startsWith('fonts/')), 'a new version downloaded the fonts again'); await next.close();
       mode = 'gone'; const again = await visit(); assert(await again.title() === 'Newer Gradient Forms', 'the new version was not kept'); await again.close();
     }catch(e){ throw new Error(e.message.split('\n')[0] + stepsOf(page)); }
