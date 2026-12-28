@@ -745,7 +745,7 @@ const STARTER_GROUPS = [
   ['Guardians', ['Lamp warden', 'Mirror temple', 'Signal loss', 'Idol poster', 'Three wardens', 'Changing of the guard', 'Inner sanctum']],
   ['Audio life forms', ['Canopy caller', 'Dawn chorus', 'Call and answer', 'Trill weave', 'Honey totem', 'Totem duet', 'Songbird specimen']],
   ['Fever rooms', ['Fever ward', 'Altar of static', 'Idol close up', 'Idol in the wreck', 'Guardian, file damaged', 'Petals still loading', 'Congregation', 'Eight hundred fingers', 'Tank failure', 'Night swim', 'Moth in the machine', 'Porch light', 'Open wide', 'Swallowed signal']],
-  ['Mascots', ['Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Bootleg shelf', 'Lost episode', 'Visitor in the fever room']],
+  ['Mascots', ['Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Old adverts', 'Bake sale', 'Bootleg shelf', 'Lost episode', 'Visitor in the fever room']],
   ['Wreckage', ['Glitch totem', 'Shard gate', 'Liquid on wire', 'Dragged portrait', 'Wreck sheet', 'Square burst']],
   ['Steered figures', ['Engraved guardian', 'Pressed rings', 'Hyperbolic rings', 'Ribbon under the spiral', 'Two suns of checks', 'Late petals']],
   ['Brush studies', ['Rubbed out', 'Punched rings', 'Letter ribbon', 'Rolling word', 'Drawn flower', 'Loose scrawl']],

@@ -122,7 +122,7 @@ const VARIANTS = {
     {n:'Idol alone', p:{room:0,screens:0,mounds:0,cables:0,pills:26,eyes:3,needles:20,stuck:1,crust:1.2,wraps:1.2,flat:.1,yaw:.1,dist:2.3,height:.1,sway:.25}, pal:['#35f012','#14101c','#ff4fa8','#c9b7cf','#2b35d8','#f0201c','#f0dc20','#59e8c0'], bg:{mode:0,c0:'#d9d4d6',c1:'#8b8790'}},
   ],
   mascots:[
-    {n:'Whole cast', p:{crowd:12,gap:.95,scale:.72,yaw:.12,sway:.15,wave:.8,persp:.2}, pal:['#ff5a4a', '#ffc93c', '#19c5b4', '#3fa9ff', '#7b3ff2', '#ff7fb8'], bg:{mode:0,c0:'#bfe9ff',c1:'#6fb6f0'}},
+    {n:'Line-up', p:{crowd:12,gap:.95,scale:.72,yaw:.12,sway:.15,wave:.8,persp:.2}, pal:['#ff5a4a', '#ffc93c', '#19c5b4', '#3fa9ff', '#7b3ff2', '#ff7fb8'], bg:{mode:0,c0:'#bfe9ff',c1:'#6fb6f0'}},
     {n:'Going off', p:{who:6,weird:.45,twist:.8,melt:1,grow:1.1,extra:16}, pal:['#ff8a3a', '#ffe04a', '#3fd6a0', '#3a7bff', '#ff4f9a', '#b06aff'], bg:{mode:0,c0:'#ffe3c4',c1:'#ff9a8a'}},
     {n:'Left in the sun', p:{who:9,weird:.9,melt:1.8,twist:.2,lumps:.3,grow:.4,slices:0,pull:0,roam:.1,extra:0,skin:.35}, pal:['#ff4a3a', '#ffb52a', '#ffe98a', '#7ad0ff', '#2a6adf', '#ff8ac0'], bg:{mode:0,c0:'#fff0b0',c1:'#ffb35a'}},
     {n:'Bootleg', p:{who:0,cross:.55,other:8,weird:.35,own:0,skin:.2,twist:.3,extra:4,crowd:3,gap:1.1,scale:.68}, pal:['#ff3f8a', '#ffd23a', '#2fd0c0', '#5a5aff', '#ff7a2a', '#9affa0'], bg:{mode:0,c0:'#d8c8ff',c1:'#8a78e0'}},

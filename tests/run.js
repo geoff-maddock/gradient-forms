@@ -5921,16 +5921,16 @@ section('fever room');
 section('mascots');
 {
   const sc = R.SCENES.mascots, M = R.MASCOTS, t = sc.table, gc = sc.glsl.replace(/\/\/.*$/gm, ''), who = sc.params.find(d => d[0] === 'who');
-  ok(M.length === 12 && who[1].split(':')[1].split('·').length === 12 && who[3] === 11, 'twelve characters, each named');
+  ok(M.length === 21 && who[1].split(':')[1].split('·').length === 21 && who[3] === 20, 'twenty-one characters, each named');
   ok(M.every(m => m.every(p => p.length === 16 && p.every(Number.isFinite) && [0, 1, 2].includes(p[3]) && [0, 1, 2, 3, 4].includes(p[13]) && [0, 1, 2, 3].includes(p[14]) && p[12] >= 0 && p[12] <= 0xffffff)), 'every part has a shape, a colour, a finish and a joint');
-  const parts = Math.max(...M.map(m => m.length)); ok(t.w === parts*4 + 1 && t.h === 12 && t.px.length === t.w*t.h*4 && M.every((m, c) => t.px[c*t.w*4 + 3] === m[0][3] && (m.length === parts || t.px[(c*t.w + m.length*4)*4 + 3] === -1)), 'the table holds every part, and marks where a shorter character ends');
+  const parts = Math.max(...M.map(m => m.length)); ok(t.w === parts*4 + 1 && t.h === 21 && t.px.length === t.w*t.h*4 && M.every((m, c) => t.px[c*t.w*4 + 3] === m[0][3] && (m.length === parts || t.px[(c*t.w + m.length*4)*4 + 3] === -1)), 'the table holds every part, and marks where a shorter character ends');
   ok(sc.params.find(d => d[0] === 'weird')[5] === 0 && /if\(w < \.002\) return P;/.test(gc), 'clean by default, and nothing is bent at 0');
   const p = Object.fromEntries(sc.params.map(d => [d[0], d[5]])), n = o => sc.mesh.map(m => m.count({...p, ...o})); ok(n({}).join() === [parts, p.extra, 1].join() && n({crowd: 2, stand: 0}).join() === [parts*2, 2*p.extra, 0].join() && /if\(big < \.004\) return none\(\);/.test(gc) && /big = .*min\(1\., u_weird/.test(gc), 'a line-up repeats every part, and extra eyes have no size until it is weird');
   const clocks = gc.match(/\b(T\*|uPhase).{0,20}/g) || []; ok(clocks.length && clocks.every(c => /^(T\*floor\(|uPhase\*TAU)/.test(c)), 'everything runs a whole number of times a loop: ' + clocks.join(' | '));
   ok(R.homeSet('mascots').id === 'shapes' && R.BANKS.mascots.length === 6 && R.MOTION_BANKS.mascots.length === 6, 'listed with the 3D shapes, six presets and six motion sets');
   for (const b of R.BANKS.mascots) for (const k of Object.keys(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${b.name} sets ${k} within its range`); }
   ok(/TABLE_TEX\.clear\(\)/.test(fnSource('forgetGLResources')), 'a restored context loads the table again');
-  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Mascots'); ok(G && G.items.length === 6 && G.items.every(i => defs[i].layers.some(l => l.vis === 'mascots') && defs[i].layers.every(l => l.label)), 'six scenes, every layer named');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Mascots'); ok(G && G.items.length === 8 && G.items.every(i => defs[i].layers.some(l => l.vis === 'mascots') && defs[i].layers.every(l => l.label)), 'eight scenes, every layer named');
 }
 
 /* Guardian: a mirrored, lacquered face */
