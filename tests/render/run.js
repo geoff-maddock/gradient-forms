@@ -973,7 +973,7 @@ const CHECKS = {
       if(!(sum(plain) < sum(flat)*.93)) fail.push('shadows hardly darken it');
       if(!(sum(glow) > sum(plain)*1.03)) fail.push('the glow adds no light');
       if(RT.diff(plain, lens) < .5) fail.push('the lens blurs nothing');
-      if(RT.maxDiff(plain, at({})) > 0) fail.push('the same moment draws differently twice');
+      const again = at({}); if(RT.maxDiff(plain, again) > 0) fail.push(`the same moment draws differently twice: ${plain.filter((v, i) => v !== again[i]).length} of ${plain.length} values, by up to ${RT.maxDiff(plain, again)}`);
       const e = gl.getError(); if(e) fail.push('graphics error ' + e);
     } else if(name === 'clear'){
       S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache[id] = false; try{ two = RT.frame(.3); } finally { delete singlePassCache[id]; }

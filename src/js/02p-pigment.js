@@ -323,7 +323,7 @@ vec4 meshShade(){
   }
   float gap = gPart == 1 ? torn(vO, vM.y) : -1.; vec3 V = normalize(vec3(-vP.xy*u_persp*.5, 1.)), N = normalize(vN); if(gPart != 0 && dot(N, V) < 0.) N = -N;
   if(gPart == 1){                                                    // liquid is drawn up thick along a torn edge, so the edge is round
-    vec3 px = dFdx(vP), py = dFdy(vP), a = cross(py, N), b = cross(N, px); float det = dot(px, a), lip = smoothstep(-.16, 0., gap); vec3 g = (dFdx(gap)*a + dFdy(gap)*b)*sign(det); N = normalize(N + g/max(length(g), 1e-9)*lip*1.3);
+    vec3 px = dFdx(vP), py = dFdy(vP), a = cross(py, N), b = cross(N, px); float det = dot(px, a) + 1e-12, lip = smoothstep(-.16, 0., gap); vec3 g = (dFdx(gap)*a + dFdy(gap)*b)*sign(det); N = normalize(N + g/max(length(g), 1e-9)*lip*1.3);
     N = normalize(N + .5*(vec3(vnoise3(vO*9.), vnoise3(vO*9. + 7.), vnoise3(vO*9. + 17.)) - .5));
   }
   if(gap > 0.) discard;
@@ -331,7 +331,7 @@ vec4 meshShade(){
   if(gPart == 0){ vec2 d = gl_PointCoord*2. - 1.; if(dot(d, d) > 1.) discard; N = normalize(N + .7*vec3(d.x, -d.y, sqrt(max(0., 1. - dot(d, d))))); base *= .75 + .5*vM.x; }
   float vein = 0.;
   if(gPart == 2){                                                    // a petal: veins that fork towards the rim, fine ribs between them, and another colour soaking in from the heart and at the very edge
-    float s = length(vO.xy), t = atan(vO.y, vO.x); vec2 w = vO.xy/max(s, 1e-3); vein = pow(1. - abs(2.*vnoise3(vec3(w*9., vO.z + s*.8)) - 1.), 5.)*smoothstep(1., .5, s) + .5*pow(1. - abs(2.*vnoise3(vec3(w*24., vO.z + s*1.5)) - 1.), 4.);
+    float s = length(vO.xy), t = atan(vO.y, vO.x); vec2 w = vO.xy/max(s, 1e-3); vein = pow(max(0., 1. - abs(2.*vnoise3(vec3(w*9., vO.z + s*.8)) - 1.)), 5.)*smoothstep(1., .5, s) + .5*pow(max(0., 1. - abs(2.*vnoise3(vec3(w*24., vO.z + s*1.5)) - 1.)), 4.);
     vec3 px = dFdx(vP), py = dFdy(vP), a = cross(py, N), b = cross(N, px); float det = dot(px, a) + 1e-12, h = vein*.0045 + .0012*vnoise3(vec3(w*40., s*3.)); vec3 g = (dFdx(h)*a + dFdy(h)*b)*sign(det); N = normalize(abs(det)*N - clamp(g, -.8*abs(det), .8*abs(det)));
     vec3 heart = lin(pal(hueAt(3.) + .08)); base = mix(base, heart, .75*smoothstep(.55, .05, s)); base = mix(base, base*base*.8, .4*vein); base = mix(base, mix(base, vec3(1.), .5), .5*smoothstep(.9, 1., s)); base *= .72;
   }
