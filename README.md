@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 117 visualizers, 21 layer effects and 195 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 117 visualizers, 21 layer effects and 220 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -131,9 +131,13 @@ Turn on a microphone or an audio file under **Motion → Audio** and it grows fr
 
 **Pigment tower** is a heap of coloured powder on a soft mound. A hit throws up a clump, a finger or a ball of dots, and some light a tangle of white wires that shines on the powder round it. **Loose powder**, **Smoke**, **Fans of light** and **Soft mound** set the air it sits in.
 
-**Gilded bloom** is a grainy trunk studded with metal. A hit throws out a splash that tears into threads of liquid metal, or a ruffled petal, and some send off a fan of light. Dust drifts and gathers into threads round it. Both are modelled on Andy Thomas's sound pieces, and like the totem they work out every piece from its age instead of running a simulation. They draw several hundred thousand grains, so lower **Grains** if they run slowly.
+**Gilded bloom** is a grainy trunk studded with metal. A hit throws out a splash that tears into threads of liquid metal, or a ruffled petal, and some send off a fan of light. Dust drifts and gathers into threads round it. Both are modelled on Andy Thomas's sound pieces, and like the totem they work out every piece from its age instead of running a simulation. They draw a hundred thousand grains or more, so lower **Loose grains** if they run slowly.
 
 Search **Audio life forms** in Browse for nine scenes built round the four.
+
+## Unlikely pairs and Folded worlds
+
+Search **Unlikely pairs** in Browse for fifteen scenes that set one form against another: an orchid of sound in a banknote's engraving, plasma beating inside a gold lattice, liquid chrome thrown out of a whirlpool. **Folded worlds** has ten more that look at a form through a fold, a mirror, a spiral or its own contours. Swap any layer's preset or palette in **Layers** to make your own version.
 
 ## Hooded coven
 

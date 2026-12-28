@@ -5846,6 +5846,17 @@ section('sound creature');
   ok(G && G.items.length === 9 && G.items.every(i => defs[i].layers.some(l => ['songform', 'totem', 'pigment', 'bloom'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'nine scenes built round the four forms, every layer named');
 }
 
+/* Unlikely pairs and Folded worlds (08j-pairings.js) */
+section('pairings');
+{
+  const defs = R.SCENE_DEFS, groups = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []), pick = n => groups.find(g => g.name === n).items.map(i => defs[i]), pairs = pick('Unlikely pairs'), folds = pick('Folded worlds');
+  ok(pairs.length === 15 && folds.length === 10 && new Set(defs.map(d => d.name)).size === defs.length, 'fifteen pairs and ten folded worlds, each with a name of its own');
+  for (const d of [...pairs, ...folds]) {
+    ok(d.layers.length > 1 && d.layers.every(l => l.label && l.g.loop === 10), `${d.name}: more than one layer, all named, on one loop`);
+    for (const l of d.layers) { ok(l.preset < R.BANKS[l.vis].length, `${d.name}: ${l.label} has its preset`); for (const k of Object.keys(l.p || {})) ok(R.SCENES[l.vis].params.some(q => q[0] === k), `${d.name}: ${l.label} sets ${k}, which exists`); }
+  }
+}
+
 /* Sound totem: a piece for every hit in the song (02o-totem.js) */
 section('sound totem');
 {
