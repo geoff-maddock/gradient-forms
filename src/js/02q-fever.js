@@ -87,33 +87,9 @@ vec3 picture(vec2 p, float a, float k, float kind){
 // colours driven past the top, so they come round again from the other side
 vec3 pushed(vec3 c, float n){ vec3 k = 1. + u_push*vec3(1.6, 1.35, 1.9)*(.4 + 1.2*n); return mix(c, 1. - abs(1. - mod(c*k, 2.)), clamp(u_push*1.5, 0., 1.)); }
 `;
-SCENES.fever = {
-  name:'Fever room', kind:'2d', group:'forms', bg:true, image:true, focus:-2.24,
-  params:[
-    ['faces','Faces round the head',1,4,1,3,I], ['head','Head size',.4,1.8,.01,1.42], ['crust','Crust of ornament',0,1.5,.01,.7], ['hood','Leather hood',0,1,.01,1], ['wraps','Wrapped cloth',0,2,.01,1], ['arms','Arms',0,6,1,4,I], ['reach','Arms raised',-1,1.2,.01,.85],
-    ['legs','Legs',0,12,1,8,I], ['stride','Legs spread',.4,1.8,.01,1.25], ['knee','Knees raised',0,1.6,.01,.55], ['stand','How high it stands',-.2,.8,.01,.22], ['bone','Leg thickness',.3,2.5,.01,1.5], ['spurs','Spurs on the legs',0,1,.01,.8],
-    ['room','Room: none · floor · whole',0,2,1,2,I], ['screens','Screens on the walls',0,72,1,48,I], ['mounds','Draped mounds',0,1.5,.01,.8], ['mural','Face on the end wall',0,1,1,1,B], ['yours','Your picture on the screens',0,1,.01,.6],
-    ['cables','Hanging cables',0,120,1,46,I], ['pills','Pills',0,200,1,80,I], ['eyes','Eyes on stalks',0,20,1,8,I], ['needles','Syringes',0,30,1,14,I], ['stuck','Syringes stuck in the head',0,1,.01,.6], ['prop','Size of what floats',.3,2.5,.01,1], ['drift','How far it drifts',0,2,.01,.7],
-    ['aside','Idol stands aside',-2,2,.01,0], ['yaw','Walk round',-3.142,3.142,.01,.25], ['height','Eye height',-1,1.8,.01,.12], ['dist','Distance',1,3.3,.01,2.55], ['wide','Lens: long → wide',.5,2,.01,1.1],
-    ['spin','Idol turns / loop',-3,3,1,1,I], ['steps','Steps / loop',0,16,1,4,I], ['lift','How high it steps',0,1,.01,.5], ['turns','Walk round it: turns / loop',-3,3,1,0,I], ['sway','Sway',0,1,.01,.4], ['swayCycles','Sway cycles / loop',1,6,1,1,I], ['flow','Cloth flows: cycles / loop',-6,6,1,1,I],
-    ['stretch','Pictures pulled into threads',0,1,.01,.8], ['neon','Pictures glow like neon',0,1,.01,.6], ['push','Colours pushed past the top',0,1,.01,.35], ['glitch','Bad signal on the screens',0,1,.01,.5],
-    ['colSpan','Colour span (palette)',0,3,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['pale','Idol: stained → pale',0,1,.01,.94], ['gloss','Gloss',0,2,.01,.8], ['flat','Flat grey light',0,1,.01,.45], ['shadow','Shadows and dark creases',0,1,.01,.85], ['lens','Blur what is near or far',0,1,.01,0], ['glow','Glow',0,2,.01,.3],
-  ],
-  groups:{faces:'Shape', head:'Shape', crust:'Shape', hood:'Shape', wraps:'Shape', arms:'Shape', reach:'Shape', legs:'Shape', stride:'Shape', knee:'Shape', stand:'Shape', bone:'Shape', spurs:'Shape', room:'Wall', screens:'Wall', mounds:'Wall', mural:'Wall', yours:'Wall',
-    cables:'Wall', pills:'Details', eyes:'Details', needles:'Details', stuck:'Details', prop:'Details', drift:'Details', aside:'Layout', yaw:'Layout', height:'Layout', dist:'Layout', wide:'Layout',
-    spin:'Animation', steps:'Animation', lift:'Animation', turns:'Animation', sway:'Animation', swayCycles:'Animation', flow:'Animation', stretch:'Glow & effects', neon:'Glow & effects', push:'Glow & effects', glitch:'Glow & effects', glow:'Glow & effects',
-    colSpan:'Colour & shading', offset:'Colour & shading', pale:'Colour & shading', gloss:'Colour & shading', flat:'Colour & shading', shadow:'Colour & shading', lens:'Colour & shading'},
-  mesh:[
-    {rows:2, cols:2, count: p => +p.room > 1.5 ? 6 : +p.room > .5 ? 1 : 0},                                   // floor, ceiling, walls
-    {rows:7, cols:7, count: p => +p.room > 1.5 ? Math.round(+p.screens) : 0},                                 // screens
-    {rows:90, cols:60, sunCols:40, count: p => +p.room > .5 && +p.mounds > .01 ? 2 : 0},                      // mounds
-    {rows:150, cols:170, sunCols:80, count: () => 2},                                                         // the wrapped body, the head
-    {rows:40, cols:14, sunCols:8, count: p => Math.round(+p.legs)*(1 + FEVER_SPURS) + Math.round(+p.arms)*(1 + FEVER_FINGERS)},
-    {rows:40, cols:7, count: p => +p.room > 1.5 ? Math.round(+p.cables) : 0},                                // cables
-    {rows:26, cols:19, sunCols:10, count: p => 1 + Math.round(+p.pills) + 2*Math.round(+p.eyes) + Math.round(+p.needles)},
-  ],
-  points:{keys:['legs', 'arms', 'pills', 'eyes', 'needles', 'screens', 'cables', 'room'], cpu:[], count: () => [1, 1]},
-  glsl: FEVER_LIB + `
+// the shader is a template: 02r-fever-kin.js hands in other creatures and other shapes of room (WHO above 0) and shares the rest
+const feverGLSL = (kin = {who: 0}) => FEVER_LIB + `
+#define WHO ${kin.who}
 float meshSize(){ return 2.6; }
 #ifdef POINTS_VS
 #ifndef MESH_VS
@@ -157,7 +133,14 @@ vec3 bodyAt(int id, float u, float a){
   return vec3(sin(a)*r, mix(.6, 1.2, y), cos(a)*r*.92);
 }
 // where a leg's or an arm's joints are, and one of its spurs or fingers
+#if WHO > 0
+bool kinJoints(int k, bool arm, out vec3 a, out vec3 b, out vec3 c, out vec3 d);
+vec3 kinLimb(int id, float s, out float r, out float kind);
+#endif
 void joints(int k, bool arm, out vec3 a, out vec3 b, out vec3 c, out vec3 d){
+#if WHO > 0
+  if(kinJoints(k, arm, a, b, c, d)) return;
+#endif
   float n = floor((arm ? u_arms : u_legs) + .5), f = float(k), h1 = hs(f, arm ? 41. : 1.), h2 = hs(f, arm ? 42. : 2.);
   if(!arm){
     float w = (f + .5 + (h1 - .5)*.35)/n*TAU, st = cyc(u_steps) + PI*mod(f, 2.) + h2*.7, up = max(0., sin(st))*step(.5, u_steps), go = .16*cos(st)*step(.5, u_steps), R = u_stride*(.82 + .4*h2), w2 = w + go; vec3 o = vec3(sin(w), 0., cos(w)), o2 = vec3(sin(w2), 0., cos(w2));
@@ -170,54 +153,90 @@ void joints(int k, bool arm, out vec3 a, out vec3 b, out vec3 c, out vec3 d){
 vec3 bentAt(vec3 a, vec3 b, vec3 c, vec3 d, float s){ float t = s*3.; vec3 p = vec3(0.); for(int i = 0; i < 3; i++){ float x = clamp(t + (float(i) - 1.)*.09, 0., 3.); p += x < 1. ? mix(a, b, x) : x < 2. ? mix(b, c, x - 1.) : mix(c, d, x - 2.); } return p/3.; }
 // strip id of the limbs at s along it: its middle, and how thick
 vec3 limb(int id, float s, out float r, out float kind){
-  int L = int(u_legs + .5), A = int(u_arms + .5), leg = L*(1 + SPURS); vec3 a, b, c, d; bool arm = id >= leg; if(arm) id -= leg; float f = float(id), h = hs(f, 7.); int k = arm ? (id < A ? id : (id - A)/FINGERS) : id < L ? id : (id - L)/SPURS; kind = arm ? 1. : 0.;
+  int L = int(u_legs + .5), A = int(u_arms + .5), leg = L*(1 + SPURS);
+#if WHO > 0
+  int most = leg + A*(1 + FINGERS); if(id >= most) return kinLimb(id - most, s, r, kind);
+#endif
+  vec3 a, b, c, d; bool arm = id >= leg; if(arm) id -= leg; float f = float(id), h = hs(f, 7.); int k = arm ? (id < A ? id : (id - A)/FINGERS) : id < L ? id : (id - L)/SPURS; kind = arm ? 1. : 0.;
   joints(k, arm, a, b, c, d); bool main1 = id < (arm ? A : L); float at = main1 || arm ? s : .1 + .75*(float((id - L) % SPURS) + h)/float(SPURS), t = at*3.; vec3 p = bentAt(a, b, c, d, at);
   if(!arm){
     float knob = exp(-pow((t - 1.)/.16, 2.)) + .8*exp(-pow((t - 2.)/.13, 2.)) + .5*exp(-t*t*8.); r = .045*u_bone*(1. - .62*at)*(1. + .75*knob)*(1. - smoothstep(.93, 1., at)*.95)*(.8 + .4*sin(at*31. + f)*sin(at*13.)); if(main1) return p;
     if(h > u_spurs){ r = 0.; return p; } vec3 q = normalize(vec3(hs(f, 8.) - .5, hs(f, 9.)*.8 - .15, hs(f, 10.) - .5) + 1e-3); float l = (.07 + .2*hs(f, 11.)*hs(f, 11.))*u_bone, r0 = r; r = min(r0*.75, .03*u_bone)*pow(1. - s, .8)*(1. + .4*sin(s*20. + f)); return p + q*(s*l + r0*.4) + vec3(0., -.35, 0.)*l*s*s + cross(q, vec3(0., 1., 0.))*l*.3*s*s;
   }
   if(main1){ r = .062*(1. - .3*s)*(1. + .16*sin(t*2.2))*(1. - .35*exp(-pow((t - 2.)/.22, 2.)))*sqrt(max(0., 1. - pow(max(0., s - .9)/.1, 2.))); return p; }
-  float j = float((id - A) % FINGERS) - 2.; vec3 z = normalize(d - c), x = normalize(cross(z, vec3(sin(float(k)*2.), .4, cos(float(k)*2.)))), y = cross(x, z); float l = j < -1.5 ? .075 : .115 - .012*abs(j), cl = .5 + .45*sin(cyc(u_swayCycles)*2. + f*1.3);
+  float j = float((id - A) % FINGERS) - 2.; vec3 z = normalize(d - c), x = normalize(cross(z, WHO == 1 ? vec3(0., .02, 1.) : vec3(sin(float(k)*2.), .4, cos(float(k)*2.)))), y = cross(x, z); float l = j < -1.5 ? .075 : .115 - .012*abs(j), cl = .5 + .45*sin(cyc(u_swayCycles)*2. + f*1.3);
   p = j < -1.5 ? c + (d - c)*.3 - x*.035 : d - z*.012 + x*j*.019; r = .0135*(1. - .25*s)*sqrt(max(0., 1. - pow(max(0., s - .85)/.15, 2.))); return p + normalize(z + x*(j < -1.5 ? -1. : j*.16))*l*s + y*l*.55*cl*s*s; }
+float bodyTurn(){ return WHO == 1 ? 0. : turnNow(); }
+#if WHO > 0
+${kin.vs}
+// a wall, a screen or a cable, moved from the plain box to where this room has it
+vec3 set(vec3 P, vec3 N){
+  vec3 t = normalize(cross(N, vec3(.31, .87, .13))), b = cross(N, t), Q = place(P), n = cross(place(P + t*.02) - Q, place(P + b*.02) - Q); return done(Q, normalize(n*sign(dot(n, N) + 1e-9) + 1e-9));
+}
+#else
+vec3 place(vec3 P){ return P; }
+vec3 set(vec3 P, vec3 N){ return done(P, N); }
+#endif
 vec3 meshAt(int id, vec2 uv, float count){
   mixInks(); float e = .006, f = float(id);
   if(gPart == 0){                                                    // the room
     vec2 p = uv*2. - 1.; vec3 P, N; float m = 1.;
     if(id < 2){ float y = id == 0 ? 0. : TALL; P = vec3(p.x*ROOM, y, p.y*ROOM); N = vec3(0., id == 0 ? 1. : -1., 0.); vO = vec3(P.xz, 0.); m = id == 0 ? 2. : 1.; }
     else { float a = (f - 2.)*PI*.5; P = turned(vec3(p.x*ROOM, uv.y*TALL, -ROOM), a); N = turned(vec3(0., 0., 1.), a); vO = vec3(p.x*ROOM, uv.y*TALL - TALL*.5, 0.); }
-    vM = vec4(f, id == 2 ? u_mural : 0., 0., m); vTone = vec3(1.); return done(P, N);
+    vM = vec4(f, id == 2 ? u_mural : 0., 0., m); vTone = vec3(1.); return set(P, N);
   }
   if(gPart == 1){                                                    // a screen: the grid's outer ring folds back into its sides
-    float n = floor(u_screens + .5), wall = mod(f, 4.), row = floor(f/4.), per = ceil(n/4.), h1 = hs(f, 1.), h2 = hs(f, 2.), h3 = hs(f, 3.); vec2 z = vec2(.2 + .34*h1*h1, .17 + .24*h2*h2); float lane = mod(row, 3.), x = ((floor(row/3.) + .5 + (h3 - .5)*.7)/max(1., ceil(per/3.))*2. - 1.)*(ROOM - .35), y = .62 + lane*.86 + (hs(f, 4.) - .5)*.45;
+    float n = floor(u_screens + .5);
+#if WHO == 1
+    float ring = floor(u_halo + .5); if(f < ring - .5){              // the saint's halo: a ring of screens turning behind it
+      float w = f/ring*TAU + cyc(u_haloTurns); vec2 p = uv*2. - 1., z = vec2(.24, .18); float side = step(.9, max(abs(p.x), abs(p.y))); p = clamp(p*1.5, -1., 1.);
+      vO = vec3(p, z.x/z.y); vM = vec4(f + 3., hs(f, 7.), side, 3.); vTone = vec3(1.); return done(vec3(u_aside, 1.6, -.95 - .1*side) + vec3(sin(w), cos(w), 0.)*1.62 + vec3(rot(-w)*(p*z), 0.), side > .5 ? normalize(vec3(p, .3)) : vec3(0., 0., 1.));
+    }
+    f -= ring;
+#endif
+    float wall = mod(f, 4.), row = floor(f/4.), per = ceil(n/4.), h1 = hs(f, 1.), h2 = hs(f, 2.), h3 = hs(f, 3.); vec2 z = vec2(.2 + .34*h1*h1, .17 + .24*h2*h2); float lane = mod(row, 3.), x = ((floor(row/3.) + .5 + (h3 - .5)*.7)/max(1., ceil(per/3.))*2. - 1.)*(ROOM - .35), y = .62 + lane*.86 + (hs(f, 4.) - .5)*.45;
     if(wall < .5 && u_mural > .5 && abs(x) < 2.75) x = sign(x + .001)*(2.75 + .3*h3);
     vec2 p = uv*2. - 1.; float side = step(.9, max(abs(p.x), abs(p.y))); p = clamp(p*1.5, -1., 1.); float out1 = .05 + .3*hs(f, 5.) + .16*row/max(per, 1.), tip = (hs(f, 6.) - .5)*.25, a = wall*PI*.5; vec2 w = rot(tip)*(p*z);
-    vec3 P = vec3(x + w.x, clamp(y + w.y, .05, TALL), -ROOM + mix(out1, 0., side) + p.y*.06); vO = vec3(p, z.x/z.y); vM = vec4(f + 3., hs(f, 7.), side, 3.); vTone = vec3(1.); return done(turned(P, a), turned(side > .5 ? normalize(vec3(p, .3)) : vec3(0., 0., 1.), a));
+    vec3 P = vec3(x + w.x, clamp(y + w.y, .05, TALL), -ROOM + mix(out1, 0., side) + p.y*.06); vO = vec3(p, z.x/z.y); vM = vec4(f + 3., hs(f, 7.), side, 3.); vTone = vec3(1.); return set(turned(P, a), turned(side > .5 ? normalize(vec3(p, .3)) : vec3(0., 0., 1.), a));
   }
   if(gPart == 2){                                                    // a mound of cloth down each side
     float sd = id == 0 ? -1. : 1., z = (uv.x*2. - 1.)*ROOM; vec3 P[3]; for(int i = 0; i < 3; i++){ float v = uv.y + (i == 1 ? .012 : 0.), zz = z + (i == 2 ? .04 : 0.), x = v*2.35, l = vnoise3(vec3(zz*1.15, x*.9, sd*4.)), l2 = vnoise3(vec3(zz*3.1, x*2.6, sd*9. + 2.)), hump = smoothstep(0., .5, v)*(1. - .45*smoothstep(.6, 1., v)); P[i] = vec3(sd*(ROOM + .1 - 2.35 + x), 0., zz); P[i].x -= sd*.16*(l2 - .5)*smoothstep(.4, 0., v); P[i].y = -.01 + u_mounds*hump*(.18 + 1.15*l*l + .2*l2) + .012*sin(cyc(u_flow) + zz*4. + x*3.)*hump; }
-    vec3 N = normalize(cross(P[2] - P[0], P[1] - P[0])); if(N.y < 0.) N = -N; vO = vec3(uv.y*2.35 + P[0].y*.8, z, sd); vM = vec4(f, 0., 0., 4.); vTone = vec3(1.); return done(P[0], N);
+    vec3 N = normalize(cross(P[2] - P[0], P[1] - P[0])); if(N.y < 0.) N = -N; vO = vec3(uv.y*2.35 + P[0].y*.8, z, sd); vM = vec4(f, 0., 0., 4.); vTone = vec3(1.); return set(P[0], N);
   }
+#if WHO > 0
+  if(gPart == 3) return kinBody(id, uv);
+  if(gPart == 7) return kinBit(id, uv);
+#else
   if(gPart == 3){
     float a = uv.y*TAU, tn = turnNow() + (id == 1 ? .1*sin(cyc(u_swayCycles)) : 0.), s = clamp(uv.x, .0015, .9985); vec3 Q[5]; for(int i = 0; i < 5; i++) Q[i] = bodyAt(id, s + (i == 1 ? e : i == 2 ? -e : 0.), a + (i == 3 ? .012 : i == 4 ? -.012 : 0.)); vec3 P = Q[0], du = Q[1] - Q[2], da = Q[3] - Q[4], N = normalize(cross(da, du) + 1e-9); if(dot(N, P - vec3(0., id == 1 ? .98 + .3*u_head : .9, 0.)) < 0.) N = -N;
     vO = vec3(a, uv.x, float(id)); vM = vec4(f, 0., 0., 5.); vTone = P; P.y += bob(); return done(stood(P, tn), turned(N, tn));
   }
+#endif
   if(gPart == 4){
     float r, r1, k, s = uv.x, a = uv.y*TAU, s1 = s < .97 ? s + .02 : s - .02; vec3 c, t; for(int i = 1; i >= 0; i--){ t = c; r1 = r; c = limb(id, i == 0 ? s : s1, r, k); } t = (t - c)*(s1 > s ? 1. : -1.); if(r <= 0. && s < .5) return none(); float len = length(t); t = normalize(t + 1e-6);
     vec3 b = normalize(cross(t, vec3(.23, .17, .96))), n = cross(t, b), d = b*cos(a) + n*sin(a); float rough = k < .5 ? .5 + .75*vnoise3(vec3(cos(a)*1.4, sin(a)*1.4, s*15. + f*3.)) + .45*pow(1. - abs(vnoise3(vec3(cos(a)*2.4, sin(a)*2.4, s*34. + f))*2. - 1.), 2.) : 1.; float slope = clamp((r1 - r)*(s1 > s ? 1. : -1.)/max(len, 1e-3), -2., 2.);
-    vec3 P = c + d*r*rough, N = normalize(d - t*slope); float tn = turnNow(); vO = vec3(s, a, f); vTone = P*1.; vM = vec4(f, k, 0., k < .5 ? 6. : 5.); if(k > .5) vO = vec3(a, s, 2.); P.y += bob()*(k > .5 ? 1. : smoothstep(0., .6, c.y)); return done(stood(P, tn), turned(N, tn));
+    vec3 P = c + d*r*rough, N = normalize(d - t*slope); float tn = bodyTurn(); vO = vec3(s, a, f); vTone = P*1.; vM = vec4(f, k, 0., k < .5 ? 6. : 5.); if(k > .5) vO = vec3(a, s, 2.);
+#if WHO > 0
+    if(k > 1.5){ vM.w = k < 2.5 ? 8. : k < 3.5 ? 12. : 13.; vM.x = f + u_pills + 2.; vO = vec3(k > 3.5 ? .2 : s, a, 0.); if(k < 2.5) vTone = ink(floor(2. + 6.*hs(f, 14.)))*(.55 + .45*step(.5, fract(s*14.))); }
+#endif
+    P.y += bob()*(k > .5 ? 1. : smoothstep(0., .6, c.y)); return done(stood(P, tn), turned(N, tn));
   }
   if(gPart == 5){                                                    // a cable from the ceiling to a wall or the ceiling again, sagging
     float h1 = hs(f, 1.), h2 = hs(f, 2.), h3 = hs(f, 3.), h4 = hs(f, 4.), wall = mod(f, 4.), x0 = (h1*2. - 1.)*(ROOM - .2), x1 = x0 + (h2 - .5)*2.2; vec3 A = vec3(x0, TALL - .02, -ROOM + .1 + .9*h3*h3), B = h4 < .6 ? vec3(x1, TALL - .1 - 2.2*h2*h1, -ROOM + .22) : vec3(x1, TALL, -ROOM + .1 + h2); float sag = .25 + 1.1*h3*h4, s = uv.x, th = uv.y*TAU, w = .008 + .02*hs(f, 5.)*hs(f, 6.);
     vec3 m0 = mix(A, B, s) - vec3(0., sag*4.*s*(1. - s), 0.) + vec3(.03*sin(T + s*4. + f)*sin(PI*s), 0., .02*sin(s*17. + f)), t = normalize(B - A - vec3(0., sag*4.*(1. - 2.*s), 0.)), b = normalize(cross(t, vec3(.23, .17, .96))), n = cross(t, b), N = b*cos(th) + n*sin(th);
-    if(h4 > .8) w *= 2.5; float q = wall*PI*.5; vTone = ink(floor(hs(f, 7.)*8.))*(h4 > .4 ? 1. : .25); vO = vec3(s, th, 0.); vM = vec4(f + u_pills + 2., 0., 0., 8.); return done(turned(m0 + N*w, q), turned(N, q));
+    if(h4 > .8) w *= 2.5; float q = wall*PI*.5; vTone = ink(floor(hs(f, 7.)*8.))*(h4 > .4 ? 1. : .25); vO = vec3(s, th, 0.); vM = vec4(f + u_pills + 2., 0., 0., 8.); return done(place(turned(m0 + N*w, q)), turned(N, q));
   }
   // things in the air, and the gold collar
   float a = uv.y*TAU, s = uv.x; vec3 d = vec3(cos(a), 0., sin(a)); int np = int(u_pills + .5), ne = int(u_eyes + .5);
-  if(id == 0){ float b = s*TAU, w = .35 + .015*sin(a*3.); vec3 P = vec3(d.x*(w + .032*cos(b)), .66 + .045*sin(b) + .012*sin(a*2.), d.z*(w + .032*cos(b))*.95), N = vec3(d.x*cos(b), sin(b), d.z*cos(b)); float tn = turnNow(); vO = vec3(s, a, 0.); vTone = ink(6.); vM = vec4(0., 0., 0., 7.); P.y += bob(); return done(stood(P, tn), turned(N, tn)); }
+  if(id == 0){ if(WHO > 0) return none(); float b = s*TAU, w = .35 + .015*sin(a*3.); vec3 P = vec3(d.x*(w + .032*cos(b)), .66 + .045*sin(b) + .012*sin(a*2.), d.z*(w + .032*cos(b))*.95), N = vec3(d.x*cos(b), sin(b), d.z*cos(b)); float tn = turnNow(); vO = vec3(s, a, 0.); vTone = ink(6.); vM = vec4(0., 0., 0., 7.); P.y += bob(); return done(stood(P, tn), turned(N, tn)); }
   bool stalk = id > np + ne && id <= np + 2*ne; int own = stalk ? id - ne : id; f = float(own); float h1 = hs(f, 1.), h2 = hs(f, 2.), h3 = hs(f, 3.), h4 = hs(f, 4.), w = h1*TAU, big = own <= np ? 1. : own <= np + ne ? 1.25 : 1.1; float R = (own <= np ? .5 + 2.3*sqrt(h2) : .75 + 1.2*h2);
   bool dart = own > np + ne && !stalk && h2 < u_stuck; vec3 C = vec3(sin(w)*R, .25 + 2.1*h3, cos(w)*R); float k1 = floor(1. + 2.*h4); C += u_drift*.32*vec3(sin(T*k1 + h1*40.), cos(T + h2*40.), sin(T + h3*40.)); C.y = max(C.y, .09);
   vec3 ax = normalize(vec3(sin(h4*40. + T*floor(1. + 2.*h2)), .35 + cos(h3*30. + T), cos(h4*40. + T*floor(1. + 2.*h2)))), bx = normalize(cross(ax, vec3(.12, .9, .31))), cx = cross(ax, bx); if(dart){ float yy = (h3 - .35)*1.7, tn = turnNow(); vec3 o = vec3(sin(w)*cos(yy), sin(yy), cos(w)*cos(yy)); C = turned(o*vec3(1., 1.2, 1.)*(.32*u_head*(1.02 + .25*h4) + .15*u_prop) + vec3(0., .98 + .3*u_head + bob(), 0.), tn) + vec3(u_aside, 0., 0.); ax = turned(-o, tn); bx = normalize(cross(ax, vec3(.12, .9, .31))); cx = cross(ax, bx); } vec3 eye, ea, eu, ei; viewer(eye, ea, eu, ei); float r, y; vec2 g; float sc = u_prop*big*smoothstep(.55, 1.15, distance(C, eye)); if(!dart && own > np){ float d = dot(C - eye, ei), D = dot(vec3(0., EYE, 0.) - eye, ei); if(d < D) sc *= smoothstep(.45, .8, abs(dot(C - eye, ea))/max(d, .1)*D); } if(sc < .01) return none();
-  if(own <= np){ sc *= .6 + .9*h4*h4; float L = .052, q = .021, z = s*2. - 1., t = z*(L + q); y = t; r = abs(t) < L - 0. ? q : q*sqrt(max(0., 1. - pow((abs(t) - L)/q, 2.))); g = vec2(1., abs(t) < L ? 0. : (abs(t) - L)*sign(t)/max(r, 1e-4)); vTone = ink(floor(hs(f, 9.)*7.) + 1.); if(hs(f, 9.) < .15) vTone = ink(7.); vM = vec4(f, 0., 0., 8.); }
+  if(own <= np){ sc *= .6 + .9*h4*h4; float L = .052, q = .021, z = s*2. - 1., t = z*(L + q); y = t; r = abs(t) < L - 0. ? q : q*sqrt(max(0., 1. - pow((abs(t) - L)/q, 2.))); g = vec2(1., abs(t) < L ? 0. : (abs(t) - L)*sign(t)/max(r, 1e-4)); vTone = ink(floor(hs(f, 9.)*7.) + 1.); if(hs(f, 9.) < .15) vTone = ink(7.); vM = vec4(f, 0., 0., 8.);
+#if WHO == 2
+    float qb = (s - .5)*PI; r = .04*cos(qb); y = .04*sin(qb); g = vec2(cos(qb), sin(qb)); vTone = mix(ink(7.), vec3(.95), .6); vM.x += u_pills + 2.;          // bubbles
+#endif
+  }
   else if(own <= np + ne && !stalk){ float q = (s - .5)*PI; r = .1*cos(q); y = .1*sin(q) ; g = vec2(cos(q), sin(q)); vTone = vec3(.93, .9, .86); vM = vec4(f, 0., 0., 9.); }
   else if(stalk){ vec3 p0 = -ax*.09; float l = .42 + .3*h4; float q = s*l; vec3 m0 = p0 - ax*q + bx*.16*sin(q*7. + h1*9. + T) *s + vec3(0., -.5, 0.)*q*q, m1 = p0 - ax*(q + .01) + bx*.16*sin((q + .01)*7. + h1*9. + T)*(s + .01/l) + vec3(0., -.5, 0.)*(q + .01)*(q + .01), t = normalize(m1 - m0), b = normalize(cross(t, vec3(.23, .17, .96))), n = cross(t, b), N = b*cos(a) + n*sin(a); r = .026*sqrt(max(0., 1. - pow(max(0., s - .93)/.07, 2.))); vTone = ink(floor(2. + hs(f, 9.)*6.)); vO = vec3(s, a, 0.); vM = vec4(f, 0., 0., 8.); return done(C + (m0 + N*r)*sc, N); }
   else { y = (s - .5)*.42; float b = y + .21; r = b < .012 ? .034*smoothstep(0., .004, b) : b < .1 ? .008 : b < .11 ? .036 : b < .3 ? .025 : b < .32 ? .012 : .0022*(1. - smoothstep(.41, .42, b)); g = vec2(1., 0.); vTone = b > .11 && b < .3 ? mix(ink(7.), vec3(.9), .25) : b < .11 ? vec3(.2) : vec3(.75); vM = vec4(f, 0., 0., 8.); }
@@ -237,16 +256,22 @@ vec4 meshShade(){
     if(vM.y > .5 && abs(vO.x) < 2.6){ at2 = vec2(vO.x/1.75, vO.y/1.4 - .22); shape = 1.15; which = 5.; kind = FACE; over = 1.; own = .55; }
     else {
       kind = TAFFY; at2 = vO.xy*1.3 + vM.x; which = 40.; over = .45; own = .3;
-      for(int i = 0; i < 4; i++){ float z = i == 0 ? 1.35 : i == 1 ? .85 : i == 2 ? .52 : .27; vec2 g = (vO.xy + vec2(3.7, 5.1)*float(i + 1) + vM.x*4.3)/z, c0 = floor(g); float k = hash12(c0 + vec2(float(i)*17., vM.x)); if(k > (i == 0 ? .8 : i == 3 ? .2 : .5)) continue; vec2 h = vec2(.28 + .2*hs(k, 1.), .2 + .28*hs(k, 2.)), q = (g - c0 - .5 - (vec2(hs(k, 3.), hs(k, 4.)) - .5)*(1. - 2.*h))/h; if(max(abs(q.x), abs(q.y)) < 1.){ at2 = q; shape = h.x/h.y; gFine = clamp(z*1.1, .3, 1.); k *= 2.; which = floor(k*97.) + 9.; kind = hs(k, 5.); if(kind < .3 && hs(k, 8.) < .45) kind = .4 + kind; rim = max(abs(q.x), abs(q.y)); over = .5 + .5*hs(k, 7.); if(kind > .9 && kind < .97) kind = TAFFY; } }
+${kin.wall || ''}      for(int i = 0; i < ${kin.sheets ?? 4}; i++){ float z = i == 0 ? 1.35 : i == 1 ? .85 : i == 2 ? .52 : .27; vec2 g = (vO.xy + vec2(3.7, 5.1)*float(i + 1) + vM.x*4.3)/z, c0 = floor(g); float k = hash12(c0 + vec2(float(i)*17., vM.x)); if(k > (i == 0 ? .8 : i == 3 ? .2 : .5)) continue; vec2 h = vec2(.28 + .2*hs(k, 1.), .2 + .28*hs(k, 2.)), q = (g - c0 - .5 - (vec2(hs(k, 3.), hs(k, 4.)) - .5)*(1. - 2.*h))/h; if(max(abs(q.x), abs(q.y)) < 1.){ at2 = q; shape = h.x/h.y; gFine = clamp(z*1.1, .3, 1.); k *= 2.; which = floor(k*97.) + 9.; kind = hs(k, 5.); if(kind < .3 && hs(k, 8.) < .45) kind = .4 + kind; rim = max(abs(q.x), abs(q.y)); over = .5 + .5*hs(k, 7.); if(kind > .9 && kind < .97) kind = TAFFY; } }
     }
   } else if(m < 2.5){ kind = TAFFY; at2 = vO.xy*vec2(.9, .7); which = 2.; }
   else if(m < 3.5){ float fr = .86 + .08*hs(vM.x, 9.); rim = max(abs(vO.x), abs(vO.y)); if(vM.z < .001 && rim < fr){ kind = vM.y; at2 = vO.xy/fr; shape = vO.z; which = vM.x; } rim -= fr; }
   else if(m < 4.5){ vec2 g = vO.xy*vec2(1.3, 1.) + .25*vec2(sin(vO.y*2.), sin(vO.x*3.)); float k = hash12(floor(g) + 3.); kind = TAFFY; at2 = vO.xy*vec2(1.1, .8); which = vO.z*3. + 20.; over = 1.; if(k < .22){ kind = .3 + k*3.2; at2 = fract(g)*2. - 1.; which = 31. + floor(k*50.); over = .6; } }
+#if WHO > 0
+  if(m > 9.5 && m < 10.5){ kind = vM.y; at2 = vO.xy; which = vM.x; over = 1.; own = .4; }
+#endif
   vec3 pic = kind < 8. ? picture(at2, shape, which, kind) : vec3(0.);
   // how a surface leans because of the noises in it (xyz), and the noises (w), at three sizes
   vec4 G[3]; G[0] = G[1] = G[2] = vec4(0.);
-  if(idol || bone) for(int j = 0; j < 3; j++){ vec3 q = vTone*(j == 0 ? (idol ? 30. : 34.) : j == 1 ? (idol ? 7. : 11.) : idol ? 75. : 90.) + float(j)*3.; vec4 v; for(int i = 0; i < 4; i++) v[i] = vnoise3(q + (i == 0 ? vec3(.09, 0., 0.) : i == 1 ? vec3(0., .09, 0.) : i == 2 ? vec3(0., 0., .09) : vec3(0.))); G[j] = vec4((v.xyz - v.w)/.09, v.w); }
-  vec4 g = G[0], g2 = G[1], g3 = G[2]; float patchy = 0.; if(m > 1.5 && m < 2.5 || idol || bone || m > 8.5) patchy = vnoise3(m < 2.5 ? vec3(vO.xy*vec2(2.6, .8), 12.) : m > 8.5 ? vec3(cos(vO.y)*3., sin(vO.y)*3., vO.x*2.) : idol ? vTone*vec3(9., 4., 9.) + 7. : vTone*6. + 9.);
+  if(idol || bone || m > 11.5) for(int j = 0; j < 3; j++){ vec3 q = vTone*(j == 0 ? (idol ? 30. : 34.) : j == 1 ? (idol ? 7. : 11.) : idol ? 75. : 90.) + float(j)*3.; vec4 v; for(int i = 0; i < 4; i++) v[i] = vnoise3(q + (i == 0 ? vec3(.09, 0., 0.) : i == 1 ? vec3(0., .09, 0.) : i == 2 ? vec3(0., 0., .09) : vec3(0.))); G[j] = vec4((v.xyz - v.w)/.09, v.w); }
+  vec4 g = G[0], g2 = G[1], g3 = G[2]; float patchy = 0.; if(m > 1.5 && m < 2.5 || idol || bone || m > 8.5) patchy = vnoise3(m > 9.5 ? vTone*4. : m < 2.5 ? vec3(vO.xy*vec2(2.6, .8), 12.) : m > 8.5 ? vec3(cos(vO.y)*3., sin(vO.y)*3., vO.x*2.) : idol ? vTone*vec3(9., 4., 9.) + 7. : vTone*6. + 9.);
+#if WHO > 0
+  if(m > 9.5){ ${kin.skin}; } else
+#endif
   if(kind < 0.) c = pic; else if(m < 1.5) c = pushed(rim > .95 ? (hs(which, 6.) < .4 ? ink(0.) : ink(1.)*.4) : pic*over, hash12(floor(vO.xy*2.)));
   else if(m < 2.5){                                                  // floor: a green cloth with everything on it smeared
     float edge = abs(abs(vP.x) - 1.12); c = mix(ink(0.), ink(1.), .62)*(.8 + .4*hash12(floor(vO.xy*160.))*patchy + .2*patchy); c = mix(c, pic, abs(vP.x) > 1.12 ? 1. : .85*smoothstep(.54, .7, patchy));
@@ -280,6 +305,9 @@ vec4 meshShade(){
   if(kind < 8.){ own = m < 1.5 || m > 2.5 && m < 3.5 ? mix(own, .92, u_neon) : max(own, .45*u_neon); if(kind >= 0.) c = max(vec3(0.), mix(vec3(dot(c, vec3(.3, .5, .2))), c, 1. + .9*u_neon)); }
   if(own > 0.) o = mix(o, c*(1.35 + 1.9*u_neon*step(0., kind)), own);   // lit pictures, past white light and into neon
   if(m < 5. && u_room > 1.5) o *= mix(1., .8, smoothstep(2.4, 5.6, length(vP - eye)));
+#if WHO > 0
+  ${kin.air}
+#endif
   o = o/(1. + o*.32); o = pow(max(o, 0.)*1.12, vec3(1./2.2)); return vec4(o, 1.);
 }
 #endif
@@ -294,5 +322,32 @@ vec3 image(vec2 p){
 }
 #endif
 #endif
-`
+`;
+SCENES.fever = {
+  name:'Fever room', kind:'2d', group:'forms', bg:true, image:true, focus:-2.24,
+  params:[
+    ['faces','Faces round the head',1,4,1,3,I], ['head','Head size',.4,1.8,.01,1.42], ['crust','Crust of ornament',0,1.5,.01,.7], ['hood','Leather hood',0,1,.01,1], ['wraps','Wrapped cloth',0,2,.01,1], ['arms','Arms',0,6,1,4,I], ['reach','Arms raised',-1,1.2,.01,.85],
+    ['legs','Legs',0,12,1,8,I], ['stride','Legs spread',.4,1.8,.01,1.25], ['knee','Knees raised',0,1.6,.01,.55], ['stand','How high it stands',-.2,.8,.01,.22], ['bone','Leg thickness',.3,2.5,.01,1.5], ['spurs','Spurs on the legs',0,1,.01,.8],
+    ['room','Room: none · floor · whole',0,2,1,2,I], ['screens','Screens on the walls',0,72,1,48,I], ['mounds','Draped mounds',0,1.5,.01,.8], ['mural','Face on the end wall',0,1,1,1,B], ['yours','Your picture on the screens',0,1,.01,.6],
+    ['cables','Hanging cables',0,120,1,46,I], ['pills','Pills',0,200,1,80,I], ['eyes','Eyes on stalks',0,20,1,8,I], ['needles','Syringes',0,30,1,14,I], ['stuck','Syringes stuck in the head',0,1,.01,.6], ['prop','Size of what floats',.3,2.5,.01,1], ['drift','How far it drifts',0,2,.01,.7],
+    ['aside','Idol stands aside',-2,2,.01,0], ['yaw','Walk round',-3.142,3.142,.01,.25], ['height','Eye height',-1,1.8,.01,.12], ['dist','Distance',1,3.3,.01,2.55], ['wide','Lens: long → wide',.5,2,.01,1.1],
+    ['spin','Idol turns / loop',-3,3,1,1,I], ['steps','Steps / loop',0,16,1,4,I], ['lift','How high it steps',0,1,.01,.5], ['turns','Walk round it: turns / loop',-3,3,1,0,I], ['sway','Sway',0,1,.01,.4], ['swayCycles','Sway cycles / loop',1,6,1,1,I], ['flow','Cloth flows: cycles / loop',-6,6,1,1,I],
+    ['stretch','Pictures pulled into threads',0,1,.01,.8], ['neon','Pictures glow like neon',0,1,.01,.6], ['push','Colours pushed past the top',0,1,.01,.35], ['glitch','Bad signal on the screens',0,1,.01,.5],
+    ['colSpan','Colour span (palette)',0,3,.01,1], ['offset','Colour offset (palette pos)',0,1,.005,0], ['pale','Idol: stained → pale',0,1,.01,.94], ['gloss','Gloss',0,2,.01,.8], ['flat','Flat grey light',0,1,.01,.45], ['shadow','Shadows and dark creases',0,1,.01,.85], ['lens','Blur what is near or far',0,1,.01,0], ['glow','Glow',0,2,.01,.3],
+  ],
+  groups:{faces:'Shape', head:'Shape', crust:'Shape', hood:'Shape', wraps:'Shape', arms:'Shape', reach:'Shape', legs:'Shape', stride:'Shape', knee:'Shape', stand:'Shape', bone:'Shape', spurs:'Shape', room:'Wall', screens:'Wall', mounds:'Wall', mural:'Wall', yours:'Wall',
+    cables:'Wall', pills:'Details', eyes:'Details', needles:'Details', stuck:'Details', prop:'Details', drift:'Details', aside:'Layout', yaw:'Layout', height:'Layout', dist:'Layout', wide:'Layout',
+    spin:'Animation', steps:'Animation', lift:'Animation', turns:'Animation', sway:'Animation', swayCycles:'Animation', flow:'Animation', stretch:'Glow & effects', neon:'Glow & effects', push:'Glow & effects', glitch:'Glow & effects', glow:'Glow & effects',
+    colSpan:'Colour & shading', offset:'Colour & shading', pale:'Colour & shading', gloss:'Colour & shading', flat:'Colour & shading', shadow:'Colour & shading', lens:'Colour & shading'},
+  mesh:[
+    {rows:2, cols:2, count: p => +p.room > 1.5 ? 6 : +p.room > .5 ? 1 : 0},                                   // floor, ceiling, walls
+    {rows:7, cols:7, count: p => +p.room > 1.5 ? Math.round(+p.screens) : 0},                                 // screens
+    {rows:90, cols:60, sunCols:40, count: p => +p.room > .5 && +p.mounds > .01 ? 2 : 0},                      // mounds
+    {rows:150, cols:170, sunCols:80, count: () => 2},                                                         // the wrapped body, the head
+    {rows:40, cols:14, sunCols:8, count: p => Math.round(+p.legs)*(1 + FEVER_SPURS) + Math.round(+p.arms)*(1 + FEVER_FINGERS)},
+    {rows:40, cols:7, count: p => +p.room > 1.5 ? Math.round(+p.cables) : 0},                                // cables
+    {rows:26, cols:19, sunCols:10, count: p => 1 + Math.round(+p.pills) + 2*Math.round(+p.eyes) + Math.round(+p.needles)},
+  ],
+  points:{keys:['legs', 'arms', 'pills', 'eyes', 'needles', 'screens', 'cables', 'room'], cpu:[], count: () => [1, 1]},
+  glsl: feverGLSL()
 };

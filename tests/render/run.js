@@ -993,14 +993,14 @@ const CHECKS = {
   },
   // Fever room and Datamosh: no seam, a clear ground, your own picture on the screens, and blocks that really hold an old frame
   async fever(name){
-    const fail = []; let note = ''; RT.vis('fever'); RT.size(192, 1); await RT.compile(name === 'mosh' ? ['fever', 'fxMosh'] : ['fever']);
-    if(name === 'loops') for(let k = 0; k < BANKS.fever.length; k++){
-      RT.vis('fever', k); RT.size(192, 1); S.g.grain = 0; S.p.glitch = 0;   // a bad signal jumps on purpose
+    const fail = []; let note = '', id = 'fever'; if(name.includes(' ')) [id, name] = name.split(' '); RT.vis(id); RT.size(192, 1); await RT.compile(name === 'mosh' ? [id, 'fxMosh'] : [id]);
+    if(name === 'loops') for(let k = 0; k < BANKS[id].length; k++){
+      RT.vis(id, k); RT.size(192, 1); S.g.grain = 0; S.p.glitch = 0;   // a bad signal jumps on purpose
       const e = 1/4800, f = [-2, -1, 0, 1].map(j => RT.frame(j*e)), s = [0, 1, 2].map(i => RT.diff(f[i], f[i + 1])); note += s.map(v => v.toFixed(2)).join(' ') + ' · ';
-      if(s[1] > Math.max(s[0], s[2])*1.4 + .4) fail.push(`${BANKS.fever[k].name}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
-      if(RT.diff(f[2], RT.frame(.37)) < 2) fail.push(`${BANKS.fever[k].name}: hardly moves`);
+      if(s[1] > Math.max(s[0], s[2])*1.4 + .4) fail.push(`${BANKS[id][k].name}: ${s[1].toFixed(2)} as the loop closes, ${s[0].toFixed(2)} before it`);
+      if(RT.diff(f[2], RT.frame(.37)) < 2) fail.push(`${BANKS[id][k].name}: hardly moves`);
     } else if(name === 'clear'){
-      S.p.room = 0; S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache.fever = false; try{ two = RT.frame(.3); } finally { delete singlePassCache.fever; }
+      S.p.room = 0; S.bg.mode = 2; S.g.grain = 0; const one = RT.frame(.3); let two; singlePassCache[id] = false; try{ two = RT.frame(.3); } finally { delete singlePassCache[id]; }
       const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`);
       if(!one.some((v, i) => i % 4 === 3 && v < 20) || !one.some((v, i) => i % 4 === 3 && v > 250)) fail.push('not a solid idol on a clear ground');
     } else if(name === 'picture'){
@@ -1161,7 +1161,7 @@ async function plan(page){
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
   add('song', ['loops', 'clear', 'hears', 'light', 'totem loops', 'totem clear', 'totem hears', 'totem light']);
-  add('fever', ['loops', 'clear', 'picture', 'mosh']);
+  add('fever', ['loops', 'clear', 'picture', 'mosh', ...['staticSaint', 'drowned', 'signalMoth', 'gullet'].flatMap(id => [id + ' loops', id + ' clear'])]);
   add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);

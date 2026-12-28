@@ -55,7 +55,7 @@ for (const id of R.VIS_ORDER) {
     const [pid, , min, max, step, def] = p;
     ok(min < max && step > 0, `${id}.${pid}: bad range`);
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
-    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
+    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
   ok(R.BANKS[id] && R.BANKS[id].length >= 6, `${id}: expected at least 6 presets`);
   for (const e of R.BANKS[id] || []) {
@@ -5881,15 +5881,18 @@ section('fever room');
 {
   const strip = g => g.replace(/\/\/.*$/gm, ''), sc = R.SCENES.fever, gc = strip(sc.glsl), mosh = R.SCENES.fxMosh, mc = strip(mosh.glsl);
   ok(sc.name === 'Fever room' && sc.image && sc.bg && R.homeSet('fever').id === 'tunnels', 'a form that takes your own picture, listed with the rooms');
-  for (const id of ['fever', 'fxMosh']) {
+  const kin = ['staticSaint', 'drowned', 'signalMoth', 'gullet'];
+  for (const id of ['fever', ...kin, 'fxMosh']) {
     const s = R.SCENES[id];
     ok(R.BANKS[id].length === 6 && R.MOTION_BANKS[id].length === 6, `${id}: six presets and six motion sets`);
     for (const b of R.BANKS[id]) for (const k of Object.keys(b.p)) { const d = s.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${id}: ${b.name} sets ${k} within its range`); }
   }
   // seamless: a clock is always a whole number of turns or steps a loop
   ok(/float cyc\(float n\)\{ return T\*floor\(n \+ \.5\); \}/.test(gc), 'a control that counts cycles is rounded');
-  const clocks = (gc.match(/\bT\*.{0,24}|\buPhase\b.{0,24}/g) || []);
-  ok(clocks.length > 6 && clocks.every(c => /^(T\*(floor\(|k1 |3\.)|uPhase\*(\d+\.|floor\())/.test(c)), 'everything runs a whole number of times a loop: ' + clocks.join(' | '));
+  for (const id of ['fever', ...kin]) {
+  const gc = strip(R.SCENES[id].glsl), clocks = (gc.match(/\bT\*.{0,24}|\buPhase\b.{0,24}/g) || []);
+  ok(clocks.length > 6 && clocks.every(c => /^(T\*(floor\(|k1 |[23]\.|\(hs\(f, 5\.\) < \.5 \? 1\. : -)|uPhase\*(\d+\.|floor\())/.test(c)), `${id}: everything runs a whole number of times a loop: ` + clocks.join(' | '));
+  }
   ok(/mod\(cell, 20\.\)/.test(gc) && /uPhase\*floor\(4\.\*run\)\*20\./.test(gc), 'the running rows of colour repeat after as many cells as they travel');
   ok(/at = uPhase\*N \+ own/.test(mc) && /N = floor\(u_cuts \+ \.5\)/.test(mc), 'Datamosh lets each block go a whole number of times a loop');
   // parts that are turned off are not drawn
@@ -5897,11 +5900,21 @@ section('fever room');
   ok(sc.mesh.every(m => m.rows*m.cols < 65536) && n({})[0] === 6 && n({room: 1})[0] === 1, 'a whole room has six sides, a floor has one');
   ok(n({room: 0}).slice(0, 3).every(v => v === 0) && n({room: 0})[5] === 0 && n({legs: 0, arms: 0})[4] === 0, 'with no room there are no walls, screens, mounds or cables');
   ok(n({pills: 0, eyes: 0, needles: 0})[6] === 1 && n({})[6] === 1 + p.pills + 2*p.eyes + p.needles, 'an eye brings its stalk');
+  // the four rooms made from the same template
+  for (const id of kin) {
+    const k = R.SCENES[id], q = Object.fromEntries(k.params.map(d => [d[0], d[5]])), fixed = [...k.glsl.matchAll(/^#define u_(\w+)/gm)].map(m => m[1]);
+    ok(R.homeSet(id).id === 'tunnels' && k.image && new RegExp('#define WHO [1-4]\\n').test(k.glsl), `${id}: listed with the rooms, takes your picture`);
+    ok(sc.params.every(d => fixed.includes(d[0]) !== k.params.some(e => e[0] === d[0])), `${id}: each of the room's controls is either kept or fixed, never both`);
+    ok(k.params.every(d => k.groups[d[0]]), `${id}: every control has a group`);
+    ok(k.mesh.every(m => m.rows*m.cols < 65536 && Number.isFinite(m.count(q))) && k.mesh[0].count({...q, room: 0}) === 0, `${id}: its parts can be counted, and the room can be turned off`);
+    if(k.params.some(d => d[0] === 'needles')) ok(k.mesh[6].count({...q, needles: 9}) === k.mesh[6].count({...q, needles: 0}) + 9, `${id}: the syringes control adds syringes`);
+  }
+  const saint = R.SCENES.staticSaint; ok(saint.mesh[1].count({room: 0, screens: 40, halo: 12}) === 12, 'the halo stays when the room goes');
   // the shared solid drawing: a form may set its own distance and focus, and the rest are as they were
-  ok(/if\(gW != 0\. &&/.test(script) && /focus \?\? \.3/.test(script) && Object.keys(R.SCENES).filter(id => R.SCENES[id].focus !== undefined).join() === 'fever', 'only this form changes the distance and the focus');
+  ok(/if\(gW != 0\. &&/.test(script) && /focus \?\? \.3/.test(script) && Object.keys(R.SCENES).filter(id => R.SCENES[id].focus !== undefined).join() === ['fever', ...kin].join(), 'only these forms change the distance and the focus');
   ok(mosh.feedback && /uFbDt <= 0\./.test(mc) && /for\(int j = 0; j < 17; j\+\+\)/.test(mc), 'Datamosh searches its own last frame, and has a look for stills');
   const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Fever rooms');
-  ok(G && G.items.length === 6 && G.items.every(i => defs[i].layers.some(l => l.vis === 'fever' || l.vis === 'fxMosh') && defs[i].layers.every(l => l.label)), 'six scenes built from them, every layer named');
+  ok(G && G.items.length === 14 && G.items.every(i => defs[i].layers.some(l => ['fever', ...kin, 'fxMosh'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'fourteen scenes built from them, every layer named');
 }
 
 /* Guardian: a mirrored, lacquered face */

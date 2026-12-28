@@ -15,7 +15,7 @@ const SETS = [
   {id:'shapes', kind:'form', name:'3D shapes', about:'Solid objects that turn, bloom and pulse.',
     ids:['petalVortex', 'flower', 'stack', 'shell', 'chains', 'pills', 'hug', 'disco', 'bubbles', 'ribbonTorus', 'electricCube', 'minimalLattice', 'cubeField', 'seashell', 'songform', 'totem']},
   {id:'tunnels', kind:'form', name:'Tunnels & spaces', about:'Places to fly through.',
-    ids:['streakTunnel', 'retroGrid', 'gridStack', 'gyroid', 'fractal', 'droste', 'maw', 'portal', 'fever', 'streaks', 'rays', 'eclipse']},
+    ids:['streakTunnel', 'retroGrid', 'gridStack', 'gyroid', 'fractal', 'droste', 'maw', 'portal', 'fever', 'staticSaint', 'drowned', 'signalMoth', 'gullet', 'streaks', 'rays', 'eclipse']},
   {id:'liquid', kind:'form', name:'Liquid & glass', about:'Metal, soap film, ink and slow drips.',
     ids:['molten', 'liquidChrome', 'metaballs', 'ferrofluid', 'iridescent', 'gradientGlass', 'marbling', 'jellyfish', 'prism', 'taffy', 'dripCurtain', 'drops']},
   {id:'maths', kind:'form', name:'Maths & growth', about:'Fractals, tilings, swarms and simulations.',
