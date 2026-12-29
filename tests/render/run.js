@@ -61,6 +61,20 @@ const CHECKS = {
     if(!shows && flat > 1) fail.push('moving it changes nothing');
     return {fail, note, shot};
   },
+  // the program with the resting sliders written in draws the same picture as the ordinary one, and gives way when a slider moves
+  async settled(id){
+    const fail = []; RT.vis(id); RT.size(160, 1); await RT.compile(scenesInUse()); S.g.grain = 0; window.tooSlow = () => true; pscExt ||= {COMPLETION_STATUS_KHR: gl.LINK_STATUS};
+    const P = progCache[id], pic = (ph, now) => { playing = now > 0; draw(ph, now); playing = false; const px = new Uint8Array(160*160*4); gl.readPixels(0, 0, 160, 160, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    const phs = [.13, .47, .81], was = phs.map(ph => pic(ph, 0));
+    for(let t = 1, end = performance.now() + 120000; !P.settled?.length && performance.now() < end; t += .5){ pic(.13, 100 + t); if(P.settledOff) break; await new Promise(r => setTimeout(r, 20)); if(t > 20) t = 10; }
+    if(!P.settled?.length) return {fail: ['no second program was made' + (P.settledOff ? ': it does not compile' : '')]};
+    const now = phs.map((ph, k) => pic(ph, 500 + k)); let off = 0, n = 0;
+    was.forEach((f, k) => { for(let i = 0; i < f.length; i++){ if(Math.abs(f[i] - now[k][i]) > 2) off++; n++; } });
+    if(off > n*.003) fail.push(`${(off/n*100).toFixed(2)}% of the picture changes`);
+    const [key, , lo, hi] = SCENES[id].params.find(p => P.settled.every(Q => Q.fixed.some(f => f[0] === p[0]))); S.p[key] = S.p[key] === hi ? lo : hi;
+    const live = pic(.47, 600), plain = pic(.47, 0); if(RT.maxDiff(live, plain)) fail.push('a moved slider still draws with the old number');
+    return {fail, note: `${(off/n*100).toFixed(3)}% of the picture changes`, shot: RT.shot()};
+  },
   // every layer of a starter scene draws something: switching it off changes the picture
   async scene(name){
     RT.scene(name); RT.size(160, S.aspect); await RT.compile(scenesInUse());
@@ -1197,6 +1211,7 @@ async function plan(page){
     vis: Object.keys(SCENES), scenes: SCENE_DEFS.map(s => s.name),
     loops: Object.keys(SCENES).filter(id => !SCENES[id].feedback), one: Object.keys(SCENES).filter(singlePassTransparency),
     boxed: SCENE_DEFS.filter(s => s.layers.some(l => l.mask || l.scale || l.x || l.y)).map(s => s.name),
+    settled: [...SETTLED_FORMS],
     sized: Object.keys(SCENES).filter(id => SCENES[id].kind !== 'fx' && !SCENES[id].feedback),
     steered: Object.keys(SCENES).filter(id => steerTargets(id).length), webm: hasWebCodecs,
     mp4: hasWebCodecs && await VideoEncoder.isConfigSupported({codec: 'avc1.640034', width: 240, height: 240, avc: {format: 'avc'}}).then(r => r.supported, () => false)}));
@@ -1208,6 +1223,7 @@ async function plan(page){
   add('contextLoss', ['flyer', 'trails', 'timeline']);
   add('export', ['gif', 'png', ...(all.webm ? ['webm'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('draws', all.vis);   // every shader compiles, in both sets
+  add('settled', all.settled);
   add('moves', ['linked arms', ...(FULL ? all.vis.filter(id => all.sized.includes(id)) : ['liquidType', 'flower', 'truchet', 'mascots', 'video'])]);
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);

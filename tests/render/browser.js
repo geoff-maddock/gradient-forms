@@ -3,7 +3,8 @@
 //   --browser=chrome     the Chrome installed on this computer, drawing the way it normally does
 //   --browser=firefox    Playwright's Firefox
 //   --browser=webkit     Playwright's WebKit, the engine Safari is built on. Use it on a Mac: elsewhere it draws differently
-//   --angle=d3d11-warp   Chrome only: how it draws (here Direct3D in software, for Windows without a graphics card)
+//   --angle=d3d11-warp   Chromium and Chrome: how it draws. This one is Direct3D in software, for Windows without a graphics card;
+//   --angle=gl-egl       is the computer's own OpenGL, on Linux without a graphics card Mesa's software one (apt: libegl-mesa0 libgl1-mesa-dri)
 // Install one with:  npx --prefix tests/render playwright-core install firefox
 'use strict';
 const opt = k => { const a = process.argv.find(a => a.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : ''; };
