@@ -431,12 +431,14 @@ No dependencies beyond Node 18+.
 npm run build    # src/ → dist/index.html
 npm run watch    # rebuild on every change in src/
 npm run build:offline   # the same page with every font inside, in dist/offline.html
+npm run build:single    # the usual page with the poster art inside, in dist/single.html
 npm test         # build, then check data, motion sets, scenes and the GIF encoder
 ```
 
-Open `dist/index.html` straight in a browser (no server needed). There are two builds:
+Open `dist/index.html` straight in a browser (no server needed). There are three builds:
 
-- `npm run build` writes `dist/index.html`, the one on the live site. It holds the Latin letters of 17 core fonts (about 400 KB, the limit `npm test` checks) and loads the others from Google Fonts.
+- `npm run build` writes `dist/index.html`, the one on the live site. It holds the Latin letters of 17 core fonts (about 400 KB, the limit `npm test` checks) and loads the others from Google Fonts. The poster art of Neon crossing and Hoarding is beside it, in `dist/poster-art.js`, and is fetched when one of them is first drawn: keep the two files together.
+- `npm run build:single` (`node build.js --single`) writes `dist/single.html`, the same page with that art inside, to pass on as one file.
 - `npm run build:offline` (`node build.js --fonts=all`) writes `dist/offline.html`, about 6.4 MB. It holds every script of all 48 fonts and never contacts Google Fonts.
 
 `npm run test:input` tries touch, modifier keys, image files, a stand-in microphone and MIDI controller, the output window and a browser with no video encoder. [Browser and hardware checks](docs/browser-checks.md) lists what has been tried and what still needs a real device. These tests and the drawing tests below also run in Safari's engine and in Chrome on Mac and Windows, and these run in Firefox too (`.github/workflows/browsers.yml`).

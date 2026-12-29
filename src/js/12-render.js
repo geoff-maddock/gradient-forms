@@ -27,7 +27,7 @@ function quadProgram(fs, names, vs = VS){
    we only ask whether it's done; without it, the result is collected a frame later, which still
    lets the badge show before the wait. */
 let pscExt = gl ? gl.getExtension('KHR_parallel_shader_compile') : null;
-const progPending = {}, progFailed = {};
+const progPending = {}, progFailed = {}, progAside = {};   // aside: started, but its poster art did not come (dropArtPrograms)
 let startsThisFrame = 0;
 const startsPerFrame = ()=> pscExt ? 4 : 1;
 // compile and link without asking how it went (that would wait for the compile)
@@ -42,6 +42,8 @@ function beginProgram(vsrc, fsrc){
 }
 function startProgram(id){
   if(progCache[id] || progPending[id] || progFailed[id] || startsThisFrame >= startsPerFrame()) return;
+  if(!artHere(id)) askArt();   // fetched while it compiles (02t-posters.js)
+  if(progAside[id]){ progPending[id] = progAside[id]; delete progAside[id]; return; }
   startsThisFrame++;
   const sc = SCENES[progScene(id)], src = programSource(id), {pr, vs, fs} = beginProgram(VS, src);
   progPending[id] = {pr, vs, fs, src, polls: 0, sim: sc.sim && !simProgs[id] ? simStart(id) : null,   // a simulation's passes compile alongside (09e-sim.js)
@@ -55,7 +57,7 @@ function activeLocs(pr){
 }
 // collect a pending program (waits for the driver if it isn't done yet)
 function finishProgram(id){
-  const P = progPending[id]; if(!P) return;
+  const P = progPending[id]; if(!P || !artHere(id)) return;
   delete progPending[id];
   if(!gl.getProgramParameter(P.pr, gl.LINK_STATUS)){
     const err = !gl.getShaderParameter(P.fs, gl.COMPILE_STATUS) ? shaderError(P.fs, P.src)
@@ -71,6 +73,15 @@ function finishProgram(id){
   const err = simErr || (pts && pts.err) || '';
   if(err){ progFailed[id] = err; gl.deleteProgram(P.pr); return; }
   progCache[id] = {pr: P.pr, loc, pts};
+}
+// forms whose poster art didn't come: failed for now ('' lets them start again). What was compiling is set aside for the next try, not deleted:
+// the driver may still be at work on it, and the next try would have to compile it again
+let artWhy = '';
+function dropArtPrograms(why){
+  for(const id of Object.keys(progPending)) if(!artHere(id)){ progAside[id] = progPending[id]; delete progPending[id]; }
+  if(artWhy) for(const id of Object.keys(progFailed)) if(progFailed[id] === artWhy) delete progFailed[id];   // also when the art came after all, too late
+  artWhy = why;
+  if(why) for(const id of Object.keys(SCENES)) if(!artHere(id)) progFailed[id] = why;
 }
 function pollPrograms(){
   for(const id of Object.keys(progPending)){
@@ -411,7 +422,7 @@ function prewarmStep(now){
   if(now - prewarmAt < 250 || Object.keys(progPending).length) return;
   while(prewarmQueue.length){
     const id = prewarmQueue.shift();
-    if(SCENES[id] && !progCache[id] && !progFailed[id]){ startProgram(id); prewarmAt = now; break; }
+    if(SCENES[id] && artHere(id) && !progCache[id] && !progFailed[id]){ startProgram(id); prewarmAt = now; break; }
   }
 }
 /* Frame rate and Auto resolution. While playing, frame times are averaged over the last ~1.5 s.

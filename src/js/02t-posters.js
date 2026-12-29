@@ -178,3 +178,19 @@ function posterSheet(cast, size = POSTER_PX, mix = POSTER_PLAIN){
   for(const shut of [false, true]){ for(let i = 0; i < POSTER_KINDS; i++){ const [bank, dress] = posterPair(i, cast, mix); put(POSTER_AT.poster(i, shut), () => drawPoster(c, i, cast, shut, bank, dress)); } for(let i = 0; i < POSTER_CUTS.length; i++) put(POSTER_AT.cut(i, shut), () => drawPosterCut(c, i, cast, shut, mix.crew ? mix.crew - 1 : posterBank(i, cast, mix.w))); }
   for(let i = 0; i < 8; i++) put(POSTER_AT.sign(i), () => drawPosterSigns(c, i, cast, mix.w)); return cv;
 }
+
+/* The pictures (02t1-poster-art.js) are 2.3 MB and only these forms need them, so the page fetches them the first time one is drawn. Until then
+   the form counts as still compiling (12-render.js): the last picture stays up, and exports wait. A copy of the app in one file has them inside. */
+const ART_URL = '@@ART@@', ART_WAIT = 60000, ART_AGAIN = 10000;
+let artAsked = false;
+const artHere = id => !SCENES[progScene(id)].posters || typeof POSTER_ART !== 'undefined';
+function askArt(){
+  if(artAsked || !ART_URL) return; artAsked = true;
+  const el = document.createElement('script'); let over = false;
+  const done = ok => {
+    if(over) return; over = true; clearTimeout(timer); if(ok && typeof POSTER_ART !== 'undefined'){ requestDraw(); return; }
+    el.remove(); dropArtPrograms('The poster art did not download. Check the connection: it tries again every few seconds.'); requestDraw();
+    setTimeout(() => { artAsked = false; dropArtPrograms(''); requestDraw(); }, ART_AGAIN);
+  };
+  const timer = setTimeout(done, ART_WAIT, false); el.onload = () => done(true); el.onerror = () => done(false); el.src = ART_URL; document.head.append(el);
+}

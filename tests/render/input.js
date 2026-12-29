@@ -89,6 +89,7 @@ const CHECKS = {
       assert(await off.evaluate(() => LAYERS.map(l => l.st.scene).join()) === 'julia,fxGlitter', 'a shared link did not open offline');
       step(page, 'fonts'); const gaps = await off.evaluate(async () => { const g = await checkFonts(new Map(TEXT_FONTS.filter(f => f !== 'Arial Black').map(f => [f, 'Loop'])), 60000); const ru = await checkFonts(new Map([['Oswald', 'Привет']]), 60000); return [offlineFonts().length, ...[...g, ...ru].map(x => x.fam)]; });
       assert(gaps.join() === '0', 'fonts missing offline: ' + gaps); assert(await off.evaluate(() => loadVendor('mp4-muxer').then(() => !!window.Mp4Muxer)), 'the MP4 writer did not open offline');
+      step(page, 'poster art'); assert(await off.evaluate(() => new Promise(ok => { askArt(); const t = Date.now(), look = () => typeof POSTER_ART !== 'undefined' ? ok(true) : Date.now() - t > 20000 ? ok(false) : setTimeout(look, 50); look(); })), 'the poster art did not open offline');
       const help = await visit(home + 'help.html'); await help.waitForSelector('h1'); await help.close(); await off.close();
       for(const m of ['broken', 'slow']){ mode = m; const t = Date.now(), p = await visit(); assert(await titleOf(p) === 'Gradient Forms', `a ${m} site opened ${await titleOf(p)}`); assert(m !== 'slow' || Date.now() - t > 3000, 'the slow site was not waited for'); await p.close(); }
       site.closeAllConnections(); mode = 'new'; asked = []; const next = await visit(); assert(await titleOf(next) === 'Newer Gradient Forms', 'a new version did not show at once'); await next.waitForFunction(() => typeof appKept !== 'undefined' && appKept !== null, null, {polling: 200});
@@ -96,6 +97,19 @@ const CHECKS = {
       mode = 'gone'; const again = await visit(); assert(await titleOf(again) === 'Newer Gradient Forms', 'the new version was not kept'); await again.close();
     }catch(e){ throw new Error(e.message.split('\n')[0] + stepsOf(page)); }
     finally { site.closeAllConnections(); site.close(); }
+  },
+  // the poster art comes from its own file: a form that needs it waits, says so when it can't be had, and draws once it can
+  async posterArt({context}){
+    const p = await context.newPage(); p.setDefaultTimeout(120000); await p.addInitScript(quiet); await p.route(/^https?:/, r => r.abort());
+    await p.goto(PAGE); await p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); await small(p); assert(await p.evaluate(() => typeof POSTER_ART === 'undefined' && !artAsked), 'the art is fetched before anything needs it');
+    // a wrong address stands in for a lost connection: not every browser lets a test block a file
+    await p.evaluate(() => { window.artUp = false; window.artTries = 0; document.head.append = el => { if(/poster-art/.test(el.src)){ artTries++; if(!artUp) el.src = el.src.replace('poster-art', 'no-poster-art'); } Element.prototype.append.call(document.head, el); };
+      setLayers([layerFromDef({vis: 'hoarding', preset: 0, blend: 0, key: 0})], 0); });
+    step(p, 'no art'); await p.waitForFunction(() => /poster art did not download/.test(errBox.textContent) && errBox.style.display === 'block');
+    assert(await p.evaluate(() => { savePNG(); return /still downloading/.test(errBox.textContent); }), 'a PNG is saved without its posters');
+    const glOk = async when => { const e = await p.evaluate(() => gl.getError()); assert(!e, `WebGL error ${e} ${when}`); }; await glOk('while the art is missing');
+    step(p, 'art'); await p.evaluate(() => { artUp = true; }); await p.waitForFunction(() => progCache.hoarding && errBox.style.display === 'none').catch(e => { throw new Error(e.message.split('\n')[0] + stepsOf(p)); }); assert(await p.evaluate(() => artTries) >= 2, 'it was not asked for again');
+    await glOk('once the art is there'); await p.evaluate(() => draw(.3, 1)); await glOk('drawing it'); await p.close();
   },
   async modifiers({page}){
     const drag = async key => { await mouseLook(page); const [x, y] = await middle(page), a = await page.evaluate(() => S.g.azim); if(key) await page.keyboard.down(key); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, {steps: 4}); const mode = await page.evaluate(() => mouseGMode); await page.mouse.up(); if(key) await page.keyboard.up(key); return [Math.abs(await page.evaluate(() => S.g.azim) - a), mode]; };
@@ -374,7 +388,8 @@ const CHECKS = {
       // long, because the form the app starts with has to compile first, and on GitHub's Windows machines that has held the page up for over a minute
       await page.waitForFunction(() => { if(!outCtx) return false; const c = outCtx.canvas; if(!c.width) return false; const d = outCtx.getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for(let i = 0; i < d.length; i += 404){ lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo > 40; }, null, {timeout: 180000}).catch(async e => { throw new Error(`no picture in the output window${stepsOf(page)}: ` + JSON.stringify(await page.evaluate(() => ({now: LAYERS.map(l => [l.st.scene, programState(l.st.scene)]), compiling: Object.keys(progPending), size: outCtx && [outCtx.canvas.width, outCtx.canvas.height]})).catch(() => e.message.split('\n')[0]))); });
       step(page, 'closing'); if(i) await page.evaluate(() => closeOutput()); else await pop.close();   // closed by its own button, then from the page
-      await page.waitForFunction(() => { mirrorOut(); return outWin === null; });
+      // as long as for the picture: the same compiles can hold the page up here
+      await page.waitForFunction(() => { mirrorOut(); return outWin === null; }, null, {timeout: 180000}).catch(e => { throw new Error(e.message.split('\n')[0] + stepsOf(page)); });
     }
   },
   // a video file as a layer: dropped, followed live, frame for frame in exports, cut up on the timeline, found again after a reload, and asked for when it is gone.

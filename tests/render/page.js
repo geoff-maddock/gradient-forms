@@ -9,7 +9,9 @@ window.RT = (() => {
     canvas.width = Math.max(8, Math.round(ar >= 1 ? long : long*ar)); canvas.height = Math.max(8, Math.round(ar >= 1 ? long/ar : long));
   };
   async function compile(ids){
-    await waitForPrograms(ids);
+    // the app gives up after three minutes. On GitHub's Windows machines, which draw in software, two of the biggest shaders side by side can take
+    // that long, and the compile goes on in the browser: wait for it once more. One that is really stuck or broken still fails
+    await waitForPrograms(ids).catch(() => waitForPrograms(ids));
     const bad = ids.filter(id => progFailed[id]);
     if(bad.length) throw new Error('shader failed: ' + bad.map(id => id + '\n' + progFailed[id]).join('\n'));
   }
