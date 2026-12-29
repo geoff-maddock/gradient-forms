@@ -199,7 +199,7 @@ async function videoTurned(p, t){
   for(let go = 0; go < 12; go++){
     const at = videoStamp(p.el); if(at === null) return;
     if(p.at !== undefined && Math.abs(at - p.at) > .001) p.clip.step = Math.min(p.clip.step || 1, Math.abs(at - p.at));
-    const stale = p.at === at && !(t >= at && t - at < .9*(p.clip.step || .01)); p.at = at;
+    const stale = at > t + .002 || p.at === at && t - at >= .9*(p.clip.step || .01); p.at = at;
     if(!stale) return;
     await new Promise(r => setTimeout(r, 8));
   }
@@ -213,6 +213,7 @@ async function seekVideo(p, t){
       if(el.readyState < 2 || el.seeking || Math.abs(el.currentTime - t) > .0005){
         const there = videoEvent(el, ['seeked'], 15000), shown = APPLE_BROWSER && el.requestVideoFrameCallback ? new Promise(r => { el.requestVideoFrameCallback(r); setTimeout(r, 120); }) : null;
         el.currentTime = t; if(!await there) throw new Error('stalled');
+        while(el.seeking) if(!await videoEvent(el, ['seeked'], 15000)) throw new Error('stalled');   // that was the end of an earlier seek, from the picture on screen
         if(shown) await shown;   // Safari says it is there a moment before the picture is
         if(el.readyState < 2 && !await videoEvent(el, ['canplay', 'loadeddata'], 15000)) throw new Error('stalled');
         await videoTurned(p, t);
