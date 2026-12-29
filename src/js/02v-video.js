@@ -21,8 +21,8 @@ vec3 vcLeader(vec2 uv, float px){
   vec2 q = (uv - .5)*vec2(16./9., 1.); float r = length(q), a = fract(atan(q.x, q.y)/TAU - uPhase*4.);
   vec3 lo = pal(0.), hi = pal(.5);
   vec3 c = mix(lo, hi, .16 + .5*a*a + .1*uv.y);
-  float line = min(abs(q.x), abs(q.y)); c = mix(c, lo*.35, 1. - smoothstep(px, 2.5*px, line - .0015));
-  for(int i = 0; i < 2; i++) c = mix(c, pal(.83), 1. - smoothstep(px, 2.5*px, abs(r - .4 + .05*float(i)) - .004));
+  float line = min(abs(q.x), abs(q.y)); c = mix(c, lo*.35, 1. - smoothstep(-px, px, line - .003));
+  for(int i = 0; i < 2; i++) c = mix(c, pal(.83), 1. - smoothstep(-px, px, abs(r - .4 + .05*float(i)) - .0055));
   c = mix(c, pal(.33), 1. - smoothstep(-px, px, r - .2));
   vec2 t = q - vec2(-.02, 0.); float tri = max(-t.x - .07, dot(vec2(abs(t.y), t.x), normalize(vec2(1.732, 1.))) - .07);
   return mix(c, pal(.83), 1. - smoothstep(-px, px, tri));

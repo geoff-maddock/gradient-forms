@@ -210,7 +210,8 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   if(!P){ drawPending = true; return; }
   errBox.style.display='none';
   const sim = SCENES[st.scene].sim ? simPrepare(st, ph) : null;   // a simulation runs its own passes first (09e-sim.js)
-  const {pr, loc} = P, sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(keyed(st, 'g'), GLOBAL, M.g, true), ep = motionApply(keyed(st, 'p'), sc.params, M.p);
+  const sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(keyed(st, 'g'), GLOBAL, M.g, true), ep = motionApply(keyed(st, 'p'), sc.params, M.p);
+  const {pr, loc} = STEER ? P : settledProgram(st.scene, P, sc, st, ep, now);   // the faster program of a heavy form at rest (12a-settled.js)
   const fx = sc.kind === 'fx';   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
   if(fx){
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, FX_SRC);

@@ -20,7 +20,9 @@ try { new vm.Script(script, {filename: 'dist/index.html'}); ok(true); } catch (e
 section('data');
 const cut = script.indexOf('/* ============================================================================\n   WebGL');
 // a top-level function's full source, found by matching braces
-function fnSource(name) {
+const fnSources = new Map();   // the page script is 5 MB, and the checks ask for the same functions again and again
+function fnSource(name) { if (!fnSources.has(name)) fnSources.set(name, findSource(name)); return fnSources.get(name); }
+function findSource(name) {
   const i = script.indexOf('function ' + name + '('); if (i < 0) return '';
   for (let k = script.indexOf('{', i), depth = 0; k < script.length; k++) {
     if (script[k] === '{') depth++; else if (script[k] === '}' && --depth === 0) return script.slice(i, k + 1) + '\n';
@@ -1885,7 +1887,7 @@ section('spectrum');
   ok(A.specDirty === true, 'new data is uploaded on the next draw');
   ok(/texSubImage2D/.test(fnSource('bindSpectrum')) && /specTex = /.test(fnSource('forgetGLResources')), 'the texture is updated in place, and rebuilt after a lost context');
   // each question put to the graphics card about a handle holds the page up until the browser has drawn everything asked for so far
-  ok(!/gl\.is(Texture|Framebuffer|Program|Buffer)\(/.test(script) && /copyFB = null/.test(fnSource('forgetGLResources')), 'drawing never waits to ask whether a texture is still there: a lost context drops them all');
+  ok(!/gl\.is(Texture|Framebuffer|Program|Buffer)\(/.test(script) && /copyFB = settling = null/.test(fnSource('forgetGLResources')), 'drawing never waits to ask whether a texture is still there: a lost context drops them all');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'spectrum')), 'a starter scene uses Spectrum');
 }
 

@@ -18,7 +18,7 @@ function forgetGLResources(){
   posterTex.clear(); flyerTex = flyerProg = specTex = iconTex = null;
   flyerKey = '';
   feedbackEpoch++;
-  textCache.clear(); copyFB = null;
+  textCache.clear(); copyFB = settling = null;
   accState = null; accProg = null; resolveProg = null;
   PTS_FB.length = 0; PTS_DATA.clear(); ptsVAO = null;   // point visualizers' buffer and data (09f-points.js)
   SIMS.length = 0; simFmt = null; simVAO = null; for(const k of Object.keys(simProgs)) delete simProgs[k];   // simulations restart from their seed

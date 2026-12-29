@@ -45,12 +45,21 @@ const CHECKS = {
     const [W, d] = [96, 24], linked = id === 'linked arms', fail = [];
     if(linked) setLayers([{vis: 'boneOracle', preset: 0, blend: 0, key: 0}, {vis: 'relicBearer', preset: 0, p: {attach: 1, solo: 0}, blend: 0, key: .02}].map(layerFromDef), 1); else RT.vis(id);
     RT.size(W, 1); await RT.compile(scenesInUse()); for(const l of LAYERS) l.st.g.grain = 0;
-    const was = RT.frame(.3); mouseMove(S, {x: .5, y: .5}, {x: .75, y: .5}, 1);   // a quarter of the frame
-    if(linked && (S.g.posX || LAYERS[0].st.g.posX !== .5)) fail.push('dragging linked arms did not move the body');
-    const now = RT.frame(.3); let off = 0, still = 0, n = 0;
-    for(let y = 0; y < W; y++) for(let x = 4; x < W - d - 4; x++) for(let c = 0; c < 3; c++){ const v = was[4*(y*W + x) + c]; off += Math.abs(now[4*(y*W + x + d) + c] - v); still += Math.abs(now[4*(y*W + x) + c] - v); n++; }
-    if(!(still/n > 2 && off < still*.3)) fail.push(`moved a quarter of the frame, the picture is off by ${(off/n).toFixed(1)} (${(still/n).toFixed(1)} if it had stayed)`);
-    return {fail, note: `off by ${(off/n).toFixed(1)}`, shot: RT.shot()};
+    // over by a quarter of the frame, sideways and then up: a form of level stripes, or of one flat colour, looks the same moved along itself
+    let shows = false, note = '', shot = '', flat = 0;
+    for(const up of [0, 1]){
+      S.g.posX = S.g.posY = 0; for(const l of LAYERS) l.st.g.posX = l.st.g.posY = 0;
+      const was = RT.frame(.3); mouseMove(S, {x: .5, y: .5}, up ? {x: .5, y: .25} : {x: .75, y: .5}, 1);
+      if(linked && !up && (S.g.posX || LAYERS[0].st.g.posX !== .5)) fail.push('dragging linked arms did not move the body');
+      const now = RT.frame(.3), [sx, sy] = up ? [0, d] : [d, 0]; let off = 0, still = 0, n = 0; if(!up) shot = RT.shot();
+      flat = Math.max(flat, RT.spread(was));
+      for(let y = up*4; y < W - sy - up*4; y++) for(let x = 4; x < W - sx - 4; x++) for(let c = 0; c < 3; c++){ const v = was[4*(y*W + x) + c]; off += Math.abs(now[4*((y + sy)*W + x + sx) + c] - v); still += Math.abs(now[4*(y*W + x) + c] - v); n++; }
+      off /= n; still /= n; if(still > .5) shows = true;
+      if(off > Math.max(still*.3, .15)) fail.push(`moved a quarter of the frame ${up ? 'up' : 'over'}, the picture is off by ${off.toFixed(1)} (${still.toFixed(1)} if it had stayed)`);
+      note += `${up ? ', up' : 'over'} off by ${off.toFixed(1)}`; if(still > .5) break;
+    }
+    if(!shows && flat > 1) fail.push('moving it changes nothing');
+    return {fail, note, shot};
   },
   // every layer of a starter scene draws something: switching it off changes the picture
   async scene(name){
