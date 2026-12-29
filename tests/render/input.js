@@ -8,7 +8,7 @@ const ONLY = arg('only') || '', SOAK = +(arg('soak') || 0);
 const assert = (ok, what) => { if(!ok) throw new Error(what); };
 // touch points are sent through Chrome's own protocol, and WebKit has no stand-in microphone
 const CHROMIUM_ONLY = ['touch', ...(ENGINE === 'webkit' ? ['microphone'] : [])];
-const mouseLook = page => page.evaluate(() => { setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); SETTINGS.mouseMode = 'drag'; syncMouse(); });
+const mouseLook = page => page.evaluate(() => { setLayers([layerFromDef({vis: 'flower', preset: 0, blend: 0, key: 0})], 0); setPlaying(false); SETTINGS.mouseMode = 'drag'; SETTINGS.mousePick = {flower: 'orbit'}; syncMouse(); });
 const middle = async page => { const b = await page.locator('canvas#c, #stage canvas').first().boundingBox(); return [b.x + b.width/2, b.y + b.height/2]; };
 const steps = page => page.evaluate(() => { flushPendingSave(); return histIdx; });
 const CHECKS = {
@@ -103,6 +103,30 @@ const CHECKS = {
     await mouseLook(page); const [x, y] = await middle(page), z = await page.evaluate(() => S.g.zoom); await page.mouse.move(x, y);
     await page.keyboard.down('Control'); await page.mouse.wheel(0, -120); await page.keyboard.up('Control'); await page.waitForTimeout(100);
     assert(await page.evaluate(() => S.g.zoom) > z, 'Ctrl and the wheel did not zoom');
+  },
+  // D starts with Move, which puts lettering where you drag it, alone or in a stack, and steps through each form's own options
+  async moveForm({page}){
+    const put = (...v) => page.evaluate(v => { draw = () => {}; setLayers(v.map(o => Object.assign(layerFromDef({vis: o.vis, preset: 0, blend: 0, key: 0}), o.at)), v.length - 1); setPlaying(false); setMouseMode('off'); SETTINGS.mousePick = {}; SETTINGS.mouseMore = false; document.activeElement?.blur?.(); }, v);
+    const [x, y] = await middle(page), box = await page.locator('#stage canvas').first().boundingBox(), chip = () => page.textContent('#mouseChip');
+    const now = () => page.evaluate(() => ({g: [S.g.posX, S.g.posY], l: [LAYERS[ACTIVE].x, LAYERS[ACTIVE].y], p: JSON.stringify(S.p)}));
+    const drag = async () => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 40, y - 30, {steps: 4}); await page.mouse.up(); };
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < .02), half = [80/box.height, 60/box.height];
+    await put({vis: 'liquidType'}); await page.keyboard.press('d'); assert(/drag to move it/.test(await chip()), 'D on lettering says ' + await chip());
+    const n = await steps(page), was = await now(); await drag(); const a = await now();
+    assert(near(a.g, half) && a.p === was.p, `the lettering moved by ${a.g}, not ${half}`); assert(await steps(page) === n + 1, 'moving is not one undo step');
+    await page.evaluate(() => histGo(-1)); assert(near((await now()).g, [0, 0]), 'Undo did not put it back');
+    // the front layer of a stack moves inside its picture; one that is smaller than the frame moves as a layer
+    await put({vis: 'flower'}, {vis: 'liquidType'}); await page.keyboard.press('d'); await drag(); assert(near((await now()).g, half) && near((await now()).l, [0, 0]), 'a layer did not move');
+    await put({vis: 'flower'}, {vis: 'liquidType', at: {scale: .5}}); await page.keyboard.press('d'); const m = await steps(page); await drag(); const c = await now();
+    assert(near(c.g, [0, 0]) && near(c.l, [80/box.width, 60/box.height]) && await steps(page) === m + 1, `a small layer moved by ${c.l}, form ${c.g}`);
+    // every option in turn, and more of them
+    const walk = async key => { const got = []; for(let i = 0; i < 14; i++){ await page.keyboard.press(key); const id = await page.evaluate(() => mouseOpt()?.id || 'off'); got.push(id); if(id === 'off') break; } return got; };
+    await put({vis: 'flower'}); assert((await walk('d')).join() === 'move,orbit,xy,off', 'D did not go through the options'); assert((await walk('Shift+D')).join() === 'xy,orbit,move,off', 'Shift+D did not go back');
+    await page.evaluate(() => { document.querySelectorAll('#panel details').forEach(d => { d.open = true; }); }); await page.check('#mouseMore'); assert(await page.locator('.mouseSeg button').count() === 11, 'More options lists ' + await page.locator('.mouseSeg button').count());
+    await page.evaluate(() => document.activeElement.blur()); const many = await walk('d'); assert(many.length === 11 && many[0] === 'move' && new Set(many).size === 11, 'the longer list is ' + many);
+    const pair = many.find(i => i.startsWith('xy:')); await page.evaluate(id => setMouseMode('xy', id), pair); const p0 = JSON.parse((await now()).p); await page.mouse.move(x + 50, y + 60); await page.mouse.down(); await page.mouse.up(); const p1 = JSON.parse((await now()).p);
+    const moved = Object.keys(p0).filter(k => p0[k] !== p1[k]); assert(moved.length && moved.every(k => pair.slice(3).split(',').includes(k)), `${pair} moved ${moved}`);
+    const bare = await page.evaluate(() => VIS_ORDER.find(id => isFx(id) && mouseDragKind(id) === 'none')); await put({vis: 'flower'}, {vis: bare}); await page.keyboard.press('d'); assert(/ X .* Y /.test(await chip()), 'an effect with nothing to drag says ' + await chip());
   },
   // In a street, dragging turns your head, the wheel walks, and Ctrl with the wheel still zooms
   async lookRound({page}){

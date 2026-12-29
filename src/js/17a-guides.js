@@ -135,14 +135,15 @@ const HOW_TO=[
     'Change what a key plays in its menu, or choose Shuffle. Pulses can wait for the beat. Press ` or Esc to stop. Exports leave out what you play, unless you record it.'
   ],'Play from the keyboard'],
   ['Record a performance as a loop','record take loop mouse keys pointer slider perform export video capture',[
-    'Set up what you want to play: the keys, X–Y or Drag under Mouse over the image, or a layer setup such as Parallax. With nothing set up, the keys are turned on for you.',
+    'Set up what you want to play: the keys, any of the options under Mouse over the image, or a layer setup such as Parallax. With nothing set up, the keys are turned on for you.',
     'Press Shift+` or choose Look → Record what you play. It starts with your first key or move, follows one whole loop, and stops by itself.',
     'The recording repeats without a jump and shows in exports and links. Record more to add to it, or clear one movement with ×. Undo takes back the last recording. Output effects are not recorded.'
   ],'Record what you play'],
-  ['Animate with the mouse','drag touch interaction x y pointer',[
+  ['Animate with the mouse','drag touch interaction x y pointer move position place text lettering',[
     'Select the layer you want to move, then open Look → Mouse over the image.',
-    'Use Drag to move or turn the visualizer. In X–Y mode, assign a different parameter to each axis and move across the canvas.',
-    'Hold Shift for fine adjustments. Press D outside a text field to cycle mouse modes.'
+    'Press D, or choose Move, and drag to put the form where you want it. Press D again for its other options, such as Turn, Centre or X–Y, which plays two sliders. Shift+D goes back.',
+    'Turn on More options for up to ten, with further pairs of this form’s own sliders.',
+    'Hold Shift for fine adjustments. Position X and Y are also sliders, next to Zoom.'
   ],'Mouse over the image'],
   ['Make a layer react to music','audio file mic bass pulse beat sound',[
     'Select a layer and open Look → Motion. Choose Audio file or Microphone. For a microphone, allow access in the browser.',
