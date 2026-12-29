@@ -214,6 +214,22 @@ const MOTION_DEFS = {
     'Jolt on the beat | p.len kick 4 .3; p.rim kick 4 .8',
     'Change colours | p.offset ramp 1 1',
   ],
+  fireworks:[
+    'Bigger and smaller | p.size sin 1 .15',
+    'Dashes stretch | p.dash sin 2 .25',
+    'Drift across | m.panX sin 1 .06; m.zoom sin 1 .04',
+    'Flash on the beat | p.glow kick 4 .8; p.bright kick 4 .4',
+    'Ball to ring | p.ring tri 1 .8',
+    'Change colours | p.offset ramp 1 1',
+  ],
+  lightTrails:[
+    'Reach out | p.reach sin 1 .3',
+    'Curl and uncurl | p.curl sin 1 1.6',
+    'Turn all the way round | p.aim ramp 1 6.2832',
+    'Flare on the beat | p.bright kick 4 .8; p.core kick 4 .6',
+    'Thread to silk | p.silk tri 1 .6; p.width sin 1 .15',
+    'Change colours | p.offset ramp 1 1',
+  ],
   burst:[
     'Breathe | p.reach sin 1 .15; m.zoom sin 1 .04',
     'Melt and set | p.melt sin 1 .4',

@@ -160,6 +160,11 @@ function strobeKick(ep){
 function kickCount(){ return recording ? recording.kicks ?? -1 : audioActive() ? AUDIO.hits : -1; }
 // and how many seconds ago the last one was
 function kickAge(){ return recording ? recording.kick ? recording.kick(0, recording.audioTime) : 1e3 : audioActive() ? (performance.now() - AUDIO.lastHit)/1000 : 1e3; }
+// and the last four, the newest first (1000: not that many yet)
+function kickAges(){
+  if(recording) return [0, 1, 2, 3].map(i => recording.kick ? recording.kick(0, recording.audioTime, i) : 1e3);
+  return [0, 1, 2, 3].map(i => audioActive() && AUDIO.lately[i] !== undefined ? (performance.now() - AUDIO.lately[i])/1000 : 1e3);
+}
 let phase = 0, playing = true, lastNow = performance.now(), recording = null;
 // DRAW_BOX: only this part of the target needs drawing, [x, y, width, height] (09-layers.js). It goes round a scene's own
 // draw and its transparency merge, never round the passes that feed them (simulations, points, mip levels).
@@ -321,7 +326,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uPosters) bindPosters(loc, sc, ep);   // poster art, drawn the first time a cast is seen (02t-posters.js)
   if(sc.kind === 'fx') i1('uSrc', 4);
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
-  if(sc.kicks){ f('uKickN', kickCount()); f('uKickAge', kickAge()); }
+  if(sc.kicks){ f('uKickN', kickCount()); f('uKickAge', kickAge()); if(loc.uKickAges) gl.uniform4fv(loc.uKickAges, kickAges()); }
 }
 
 /* transparent background: render over black and over white, alpha = 1 - (white - black). Most 3D

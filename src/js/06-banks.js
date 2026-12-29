@@ -164,6 +164,20 @@ const VARIANTS = {
     {n:'Tendril garden', p:{up:-.6, shape:2, ribs:34, rows:2, lift:0, curve:.2, reach:.75, aim:1.55, twist:-.7, curl:.5, len:1, grow:0, thick:.026, knob:1.3, wave:.7, waves:1, delay:1.4, tips:1, depth:.2, scale:.72, colSpan:1.6}, pal:['#0f6f86','#1fbfa8','#7ee0b8','#ffd08a','#ff7a66'], bg:{mode:0,c0:'#04202c',c1:'#0a4a55'}},
     {n:'Bone to tendril', p:{up:-.4, shape:0, change:2, ribs:16, lift:.1, curve:1, reach:.7, aim:1.3, curl:.8, len:.75, thick:.042, wave:.8, waves:1, delay:.8, tips:.8, depth:.4, scale:.8, gloss:1}, pal:['#22306e','#5a35c8','#b45cff','#ffe0f4','#ff6fb5','#1b1a5a'], bg:{mode:0,c0:'#0b0a1e',c1:'#2a1a4c'}},
   ],
+  fireworks:[
+    {n:'Chrysanthemum', p:{shells:5, rays:220, size:.75, dash:.7, w:.004, front:.15, fall:.18, vary:.4, spreadX:.6, spreadY:.4, midY:.3, lop:.1, crackle:.6, glow:.4, shellCol:1, rate:2}, pal:['#ff3b30','#ffd34a','#fff6d8','#38c8ff','#c04dff'], bg:{mode:0,c0:'#03040c',c1:'#141433'}},
+    {n:'Gold willow', p:{shells:4, rays:150, size:.85, dash:1, w:.0036, front:.08, fall:.75, vary:.3, spreadX:.5, spreadY:.25, midY:.45, lop:0, crackle:.8, glow:.7, rise:.22, rate:2}, pal:['#c98a2a','#ffcf6b','#fff3cf','#ff9a3a'], bg:{mode:0,c0:'#05040a',c1:'#1c1420'}},
+    {n:'Rocket night', p:{shells:9, rays:90, size:.4, dash:.35, w:.006, front:.5, rise:.35, fall:.3, spreadX:.85, spreadY:.35, midY:.4, shellCol:1, glow:.8, lop:.1, rate:2}, pal:['#ff4d6d','#ffd23f','#3bceac','#4d7cff','#f78bff'], bg:{mode:0,c0:'#0a0a24',c1:'#3a1f4f'}},
+    {n:'Paper rings', p:{shells:7, rays:72, size:.6, ring:1, dash:.45, w:.014, front:.5, fall:0, lop:0, vary:.6, crackle:0, glow:0, shellCol:.6, spreadX:.7, spreadY:.7, midY:0, rate:3}, pal:['#e8483a','#f2a83b','#1f6f8b','#26304f','#e98aa0'], bg:{mode:0,c0:'#f6ecd9',c1:'#ecdcc0'}},
+    {n:'Sparklers', p:{shells:14, rays:48, size:.26, dash:.2, w:.0032, front:.6, fall:.6, vary:.8, lop:.7, crackle:1, glow:1.2, spreadX:.9, spreadY:.9, midY:0, rate:8}, pal:['#ff8a3a','#ffb648','#ffe2a0','#ff6a2a'], bg:{mode:0,c0:'#0a0503',c1:'#24100a'}},
+  ],
+  lightTrails:[
+    {n:'Silk scarf', p:{sheets:5, reach:1.5, curl:2.2, width:.9, threads:140, silk:1, edge:.9, tips:.2, arcs:0, wave:.8, root:.4, stay:.95, swing:1, rate:2, byWay:.2, colSpan:.8, core:0, white:.3, together:0, bright:1.1}, pal:['#ff4f8b','#ff9a5a','#7a3cff','#2ac8ff'], bg:{mode:0,c0:'#0c0618',c1:'#241038'}},
+    {n:'Halo of feathers', p:{sheets:12, reach:.95, curl:.6, width:.5, threads:60, silk:.35, edge:.2, tips:1, arcs:.6, fan:3.14, root:.02, mirror:1, stay:.9, swing:.3, rate:3, core:.3, byWay:.4, white:.5}, pal:['#ffe9b0','#ffc15a','#ff7a4a','#fff8e6'], bg:{mode:0,c0:'#120a06',c1:'#3a1c10'}},
+    {n:'Combed wires', p:{sheets:7, reach:1.6, curl:-1.8, width:.7, threads:44, silk:0, edge:.1, tips:.5, arcs:.8, wave:.15, stay:1, swing:.8, rate:2, core:0, together:0, byWay:.5, colSpan:1, bright:1.3, white:.2}, pal:['#d8fff4','#49e6c0','#2a78ff','#0fd0ff'], bg:{mode:0,c0:'#04070c',c1:'#0a1c26'}},
+    {n:'Tail lights', p:{sheets:9, reach:2.2, curl:.35, width:.16, threads:14, silk:.15, edge:0, tips:.3, arcs:.2, fan:.9, aim:1.57, root:.5, stay:.8, swing:.15, rate:4, byWay:0, colSpan:.2, core:0, together:0, bright:1.6, white:1.5}, pal:['#ff2a1a','#ff7a1a','#fff0d0','#ffb84a'], bg:{mode:0,c0:'#08060c',c1:'#1c1420'}},
+    {n:'Aurora fan', p:{sheets:8, reach:1.7, curl:.4, width:1.1, threads:80, silk:.9, edge:.5, tips:.9, arcs:0, aim:1.57, fan:.9, root:.6, wave:1, stay:1, swing:.4, rate:1, together:0, byWay:.3, colSpan:.5, core:0, white:0, bright:.9}, pal:['#38f0a0','#1fd0c0','#5a6cff','#b04dff'], bg:{mode:0,c0:'#030a1a',c1:'#0a2438'}},
+  ],
   burst:[
     {n:'Wet lumps', p:{melt:1, grains:14, stick:.4, clots:46, clot:1.5, pull:.75, gloss:1.6, size:1, reach:.85, core:.1}, pal:['#a01a6a','#ff5fb0','#5a35c8','#ffd0ea','#ff8a5c','#3a1080'], bg:{mode:0,c0:'#16081c',c1:'#4a1a48'}},
     {n:'Berry splash', p:{grains:60, size:1.9, stick:.85, melt:.1, clots:26, clot:1.7, pull:.2, bursts:1, together:.7, reach:.95, mirror:0, fall:.6, core:0, gloss:1.4}, pal:['#d8263a','#7a0f2c','#ff6a5c','#3a1450','#ffb0a0'], bg:{mode:0,c0:'#f3e6d8',c1:'#dcc3ae'}},

@@ -6,11 +6,13 @@ const ribScenes = () => {
   return [
     {name:'Bone carnival', aspect:.5625, layers:[
       top('gradField', 0, 'Sea air', {g:{grain:.012}, p:{shape:0, angle:1.57, flow:0, scale:.25, cy:-1, warp:.22, warpScale:1.1, mirror:1}, pal:['#0c6f94', '#0a5f86', '#06505f', '#04404a', '#02262e', '#011a21']}),
+      top('fireworks', 0, 'Fireworks', {...clear, p:{size:.34, midY:.68, spreadY:.22, w:.0032, rate:5}}),
       top('ribs', 1, 'Wiry spine', {...clear, p:{scale:.8, up:-.45}}),
       top('ribs', 0, 'Wings behind', {...clear, pal:wings, p:{up:-.1, ribs:12, lift:-.35, aim:-1.5, twist:.7, curl:-.9, reach:.62, len:.5, depth:-.3, colSpan:.6, tips:.8, wave:.7, delay:.5, scale:.75, change:.8}}),
       top('ribs', 0, 'Limbs', {...clear, pal:['#6a0d3e', '#7a1048', '#3a17a6', '#8a1552'], p:{up:-.05, ribs:3, lift:.05, aim:-.1, twist:-1.6, curl:-1.4, reach:.1, len:.62, grow:.2, thick:.075, lumps:1, knob:1.1, wave:.6, scale:.72, colSpan:.6, gloss:.3, tips:0}}),
       top('ribs', 0, 'Ribs', {...clear, pal:wings, p:{up:0, ribs:14, lift:.12, aim:1.35, reach:.66, len:.62, wave:.9, delay:.6, scale:.75, depth:.4, colSpan:.6, rim:1.2, tips:.9, change:1.3}}),
       top('burst', 0, 'Clots', {...clear, p:{scale:.6}}),
+      top('lightTrails', 0, 'Light trails', {...clear, blend:2, p:{reach:1, root:.12, rate:6, sheets:12, bright:2.4}}),
       top('liquidType', 0, 'Chrome title', {...clear, y:.12, scale:.95}),
       top('liquidType', 1, 'Coral title', {...clear, y:-.42, p:{tsize:.46}, txt:{str:'2AM', font:'Creepster', track:.15}})]},
     {name:'Rib cage over the sun', aspect:.8, layers:[

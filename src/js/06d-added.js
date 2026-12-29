@@ -67,6 +67,8 @@ const ADDED = [
     'Cold drink for a cyborg', 'Lunch bites back', 'Demon in the shop window', 'Give me back my face', 'Sold separately', 'Bone carnival', 'Rib cage over the sun',
     'Claws round the engraving', 'Tendrils on the tide', 'Winged title', 'Spine in the snow', 'Slime reliquary', 'Marrow mandala',
     'Chrome over bones', 'Coral reef sign', 'Balloon shop', 'Oil on the dance floor', 'Gold drip marquee', 'Now you see it']],
+  ['2026-12-29', ['fireworks', 'lightTrails'],
+    ['Midnight over the bones', 'Countdown', 'Sparklers round the reliquary', 'Comb the dark', 'Round the world at midnight', 'Long exposure title']],
 ];
 const ADDED_ON = new Map();   // form id, or 'scene ' + starter name → {day, n: its place in the list}
 for(const [day, forms, scenes] of ADDED) for(const k of [...forms, ...scenes.map(s => 'scene ' + s)]) ADDED_ON.set(k, {day, n: ADDED_ON.size});

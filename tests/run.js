@@ -6033,6 +6033,21 @@ for (const id of ['ribs', 'burst']) {
   ok(G && G.items.length === 8 && G.items.every(i => defs[i].layers.some(l => ['ribs', 'burst'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'eight scenes, every layer named');
 }
 
+/* Fireworks and Light trails (02w-fireworks.js) */
+section('fireworks and light trails');
+for (const id of ['fireworks', 'lightTrails']) {
+  const sc = R.SCENES[id], gc = sc.glsl.replace(/\/\/.*$/gm, '');
+  ok(R.homeSet(id).id === 'light' && R.BANKS[id].length === 6 && R.MOTION_BANKS[id].length === 6 && sc.params.every(d => sc.groups[d[0]]), `${id}: listed with Light & rhythm, six presets, six motion sets, every control in a group`);
+  for (const b of R.BANKS[id]) for (const k of Object.keys(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${id}: ${b.name} sets ${k} within its range`); }
+  ok(sc.kicks && /N = floor\(u_rate \+ \.5\), t = uPhase\*N/.test(gc) && (gc.match(/\buPhase\b/g) || []).length === 1 && !/\bT\b/.test(gc), `${id}: one clock, a whole number of times a loop`);
+}
+{
+  const kick = new Function(fnSource('bakedKick') + '; return bakedKick;')()([10, 60, 110], 200, 0), at = t => [0, 1, 2, 3].map(i => +kick(t, i).toFixed(2)).join();
+  ok(at(1.2) === '0.1,0.6,1.1,1000' && at(2.15) === '0.05,1.05,1.55,2.05' && +kick(1.2).toFixed(2) === .1, 'an export knows how long ago each of the last four beats was: ' + at(1.2) + ' | ' + at(2.15));
+  ok(/AUDIO\.lately = \[now, \.\.\.AUDIO\.lately\]\.slice\(0, 4\)/.test(html), 'so does live sound');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Fireworks and light trails'); ok(G && G.items.length === 6 && G.items.every(i => defs[i].layers.some(l => ['fireworks', 'lightTrails'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'six scenes, every layer named');
+}
+
 /* Liquid lettering (05h-liquid-type.js) */
 section('liquid lettering');
 {
@@ -8192,8 +8207,8 @@ section('specimen sheet and beat recut (#225)');
   ok(/if\(hash11\(now\*1\.37 \+ 5\.3\) < u_blackout\) col = vec3\(0\.\);/.test(fc), 'a share of steps black out');
   ok(/smoothstep\(t - \.12 - w, t - \.12 \+ w, l\) \+ \.5\*smoothstep\(t \+ \.12 - w, t \+ \.12 \+ w, l\)/.test(fc), '1-bit with grey has three levels');
   // kicks reach the shader live, never in exports
-  ok(/function kickCount\(\)\{ return recording \? recording\.kicks \?\? -1 : audioActive\(\) \? AUDIO\.hits : -1; \}/.test(script) && /if\(sc\.kicks\)\{ f\('uKickN', kickCount\(\)\); f\('uKickAge', kickAge\(\)\); \}/.test(script), 'kick scenes get the live kick count, and none while exporting');
-  ok(/AUDIO\.lastHit = now; AUDIO\.hits\+\+; \}/.test(script), 'each detected beat counts one kick');
+  ok(/function kickCount\(\)\{ return recording \? recording\.kicks \?\? -1 : audioActive\(\) \? AUDIO\.hits : -1; \}/.test(script) && /if\(sc\.kicks\)\{ f\('uKickN', kickCount\(\)\); f\('uKickAge', kickAge\(\)\); if\(loc\.uKickAges\) gl\.uniform4fv\(loc\.uKickAges, kickAges\(\)\); \}/.test(script), 'kick scenes get the live kick count, and none while exporting');
+  ok(/AUDIO\.lastHit = now; AUDIO\.hits\+\+; /.test(script), 'each detected beat counts one kick');
   // presets, motion sets and starters
   for (const id of ['specimen', 'fxRecut']) {
     const B = R.BANKS[id], ids = R.SCENES[id].params.map(d => d[0]);

@@ -21,7 +21,7 @@ const SETS = [
   {id:'maths', kind:'form', name:'Maths & growth', about:'Fractals, tilings, swarms and simulations.',
     ids:['truchet', 'particles', 'lissajous', 'julia', 'voronoi', 'hyperbolic', 'attractors', 'flowField', 'reactDiff', 'slimeMould', 'cymatics', 'markerVortex']},
   {id:'light', kind:'form', name:'Light & rhythm', about:'Flat patterns that work hard with a beat.',
-    ids:['tiles', 'spectrum', 'bands', 'jaggedRings', 'opArt', 'strobe', 'patternRoom']},
+    ids:['tiles', 'spectrum', 'bands', 'jaggedRings', 'opArt', 'strobe', 'patternRoom', 'fireworks', 'lightTrails']},
   {id:'design', kind:'form', name:'Graphic design', about:'Backgrounds, shapes, brushes and printed marks to build a poster from.',
     ids:['gradField', 'shape', 'lines', 'gradBrush', 'gradBlend', 'gradLens', 'cutout', 'texture', 'registration', 'kineticStamps', 'sigil', 'glyphSynth', 'guilloche', 'ribbonLoom', 'signalOrchard']},
   {id:'collage', kind:'form', name:'Collage & illustration', about:'Cut paper, faces, gems, flowers and wrecked pictures.',
