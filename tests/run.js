@@ -1883,7 +1883,9 @@ section('spectrum');
   R.spectrumStep(zero, .5);
   ok(Math.abs(A.spec[2 * N] - 255 * .7) < 2, 'after the half-second hold the caps fall (~0.6/s)');
   ok(A.specDirty === true, 'new data is uploaded on the next draw');
-  ok(/texSubImage2D/.test(fnSource('bindSpectrum')) && /gl\.isTexture\(specTex\)/.test(fnSource('bindSpectrum')), 'the texture is updated in place, and rebuilt after a lost context');
+  ok(/texSubImage2D/.test(fnSource('bindSpectrum')) && /specTex = /.test(fnSource('forgetGLResources')), 'the texture is updated in place, and rebuilt after a lost context');
+  // each question put to the graphics card about a handle holds the page up until the browser has drawn everything asked for so far
+  ok(!/gl\.is(Texture|Framebuffer|Program|Buffer)\(/.test(script) && /copyFB = null/.test(fnSource('forgetGLResources')), 'drawing never waits to ask whether a texture is still there: a lost context drops them all');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'spectrum')), 'a starter scene uses Spectrum');
 }
 
@@ -6907,7 +6909,7 @@ section('reaction-diffusion');
     ok(S5.p.feed === to.p.feed && S5.p.kill === to.p.kill && S5.g.loop === 20, 'after halfway: the second preset\'s simulation');
   }
   // wiring
-  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simBuffer') + fnSource('simFormats'), ctxReset = script.slice(script.indexOf('function forgetGLResources'), script.indexOf('function forgetGLResources') + 1000);
+  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simBuffer') + fnSource('simFormats'), ctxReset = fnSource('forgetGLResources');
   ok(/sc\.sim \? SIM_LIB : ''/.test(bs), 'simulation scenes get the state uniforms');
   ok(prep.includes('gl.getParameter(gl.FRAMEBUFFER_BINDING)') && prep.indexOf('gl.getParameter(gl.FRAMEBUFFER_BINDING)') < prep.indexOf('simFor(') && prep.includes('gl.bindFramebuffer(gl.FRAMEBUFFER, keepFB)'), 'save the layer target before allocating simulation buffers and restore it for the first frame');
   ok(raw.indexOf('simPrepare(st, ph)') > 0 && raw.indexOf('simPrepare(st, ph)') < raw.indexOf('gl.useProgram') && /TEXTURE6\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.a\)/.test(raw) && /TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.b\)/.test(raw) && /f\('uSimMix', sim\.mix\)/.test(raw), 'the scene steps its simulation before drawing, then reads both runs and the blend');

@@ -6,7 +6,9 @@
    programs, the fullscreen triangle, offscreen buffers and text textures.
    ========================================================================== */
 function forgetGLResources(){
-  // the old handles belong to the lost context: drop them (deleting is pointless), they are recreated on use
+  // the old handles belong to the lost context: drop them (deleting is pointless), they are recreated on use.
+  // Every one kept anywhere has to be dropped here: drawing never asks the card whether a handle still works (gl.isTexture), as each such
+  // question holds the page up until the browser's graphics process has caught up
   for(const o of [progCache, progPending, progFailed]) for(const k of Object.keys(o)) delete o[k];
   resetStagePreview(); TABLE_TEX.clear(); liquidTex.clear();
   compProg = null; layerFBs.length = 0; coverageFBs.length = 0; fieldFBs.length = 0; steerFBs.length = 0; fbFloat = null;
@@ -16,7 +18,7 @@ function forgetGLResources(){
   posterTex.clear(); flyerTex = flyerProg = specTex = iconTex = null;
   flyerKey = '';
   feedbackEpoch++;
-  textCache.clear();
+  textCache.clear(); copyFB = null;
   accState = null; accProg = null; resolveProg = null;
   PTS_FB.length = 0; PTS_DATA.clear(); ptsVAO = null;   // point visualizers' buffer and data (09f-points.js)
   SIMS.length = 0; simFmt = null; simVAO = null; for(const k of Object.keys(simProgs)) delete simProgs[k];   // simulations restart from their seed

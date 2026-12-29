@@ -1674,7 +1674,7 @@ function keepBelow(L, tex, w, h){
   let to = F.below[1];
   if(F.stuck){ const k = F.stuck; if(k.n === 0){ to = F.below[0]; k.n = 1; } else if(k.n !== 2 || k.at !== F.now) return; }
   if(!tex){ fbClear(to); return; }
-  if(!copyFB || !gl.isFramebuffer(copyFB)) copyFB = gl.createFramebuffer();
+  if(!copyFB) copyFB = gl.createFramebuffer();
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, copyFB); gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
   gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
   gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);

@@ -27,6 +27,9 @@ const QUICK_TRANSPARENT = ['flower', 'portal', 'boneOracle', 'lissajous', 'textR
 const QUICK_STEER = ['opArt', 'flower', 'droste', 'fxFold', 'textNeon'];   // 2D, 3D, a spiral, an effect, text
 const QUICK_DETAIL = ['flower', 'mechkit', 'truchet', 'textNeon', 'lines'];   // 3D, a line pattern, text, and one that Auto draws in full
 const {KNOWN_JUMPS} = require('./exempt.js');
+// how long each slow check took on GitHub's Linux machines, by its name (--times=FILE writes a new list). Only the order and the split
+// between machines come from it, so an old list costs a little time and nothing else
+const TIMES = JSON.parse(fs.readFileSync(path.join(__dirname, 'times.json'), 'utf8')), secondsOf = c => TIMES[`${c.kind} ${c.name}`] ?? TIMES[c.kind] ?? 3;
 
 /* Each check runs in the page and returns {fail: [...], note, shot}. RT is in page.js. */
 const CHECKS = {
@@ -121,8 +124,9 @@ const CHECKS = {
   async boxes(name){
     const [kind, arg] = name.split(': '), fail = [], phases = [.13, .47, .81]; let saved = 0;
     const same = what => {
+      const trails = LAYERS.some(l => SCENES[l.st.scene].feedback);   // only these need a frame before the one that is compared
       for(const ph of phases) for(const aa of [0, 1]){
-        const pics = [false, true].map(on => { LAYER_BOXES = on; resetFeedback(); JITTER = aa ? [.375, .125] : [0, 0]; try{ RT.frame(ph, 1); return RT.frame(ph, 1.03); } finally { LAYER_BOXES = true; JITTER = [0, 0]; } });
+        const pics = [false, true].map(on => { LAYER_BOXES = on; resetFeedback(); JITTER = aa ? [.375, .125] : [0, 0]; try{ if(trails) RT.frame(ph, 1); return RT.frame(ph, 1.03); } finally { LAYER_BOXES = true; JITTER = [0, 0]; } });
         const d = RT.maxDiff(...pics); if(d > 2) fail.push(`${what} differs by up to ${d} at phase ${ph}`);
       }
     };
@@ -1253,9 +1257,10 @@ async function openPage(browser){
   let list = await plan(first);
   await browser.close();
   if(ONLY) list = list.filter(c => (c.kind + ' ' + c.name).toLowerCase().includes(ONLY));
-  const [part, of] = String(arg('shard') || '1/1').split('/').map(Number);
-  list = list.filter((_, i) => i % of === part - 1);
-  const failed = [], total = list.length; let done = 0;
+  // the longest first, each to the machine with the least to do, so all the parts finish together and no long check starts last
+  const [part, of] = String(arg('shard') || '1/1').split('/').map(Number), load = new Array(of).fill(0);
+  list = list.map(c => ({...c, s: secondsOf(c)})).sort((a, b) => b.s - a.s).filter(c => { const k = load.indexOf(Math.min(...load)); load[k] += c.s; return k === part - 1; });
+  const failed = [], took = {}, total = list.length; let done = 0;
   async function worker(){
     let b = null, P = null, used = 0;
     const close = async () => { if(b) await b.close().catch(() => {}); b = P = null; };
@@ -1275,7 +1280,7 @@ async function openPage(browser){
       clearTimeout(timer);
       if(fresh) await close();
       done++;
-      const secs = ((Date.now() - t)/1000).toFixed(1), id = `${c.kind} ${c.name}`;
+      const secs = ((Date.now() - t)/1000).toFixed(1), id = `${c.kind} ${c.name}`; if(+secs >= 5) took[id] = Math.round(+secs);
       if(r.fail.length){
         failed.push(id); console.log(`FAIL ${id} (${secs} s)\n     ${r.fail.join('\n     ').slice(0, 3000)}`);
         if(r.shot){ fs.mkdirSync(OUT, {recursive: true}); fs.writeFileSync(path.join(OUT, id.replace(/[^\w-]+/g, '_') + '.png'), Buffer.from(r.shot.split(',')[1], 'base64')); }
@@ -1285,6 +1290,7 @@ async function openPage(browser){
   }
   await Promise.all(Array.from({length: Math.min(JOBS, total)}, worker));
   console.log(`\n${total - failed.length} of ${total} render checks passed in ${((Date.now() - t0)/60e3).toFixed(1)} min` + (failed.length ? `\nFailed: ${failed.join(', ')}${fs.existsSync(OUT) ? '\nPictures: tests/render/out/' : ''}` : ''));
+  if(typeof arg('times') === 'string') fs.writeFileSync(arg('times'), JSON.stringify(took, null, 1) + '\n');
   if(!total) console.log('No check matches.');
   process.exitCode = failed.length || !total ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(1); });

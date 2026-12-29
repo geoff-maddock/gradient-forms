@@ -5,12 +5,38 @@ on:
 permissions:
   contents: read
 jobs:
-  bake:
-    runs-on: macos-latest
-    timeout-minutes: 25
+  exp:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: full 1, os: ubuntu-24.04-arm, cmd: run.js --angle=gl-egl --full --times=times-out.json --shard=1/4}
+          - {name: full 2, os: ubuntu-24.04-arm, cmd: run.js --angle=gl-egl --full --times=times-out.json --shard=2/4}
+          - {name: full 3, os: ubuntu-24.04-arm, cmd: run.js --angle=gl-egl --full --times=times-out.json --shard=3/4}
+          - {name: full 4, os: ubuntu-24.04-arm, cmd: run.js --angle=gl-egl --full --times=times-out.json --shard=4/4}
+          - {name: input mesa, os: ubuntu-24.04-arm, cmd: input.js --angle=gl-egl}
+          - {name: win 1, os: windows-latest, cmd: run.js --browser=chrome --angle=d3d11-warp --jobs=2 --shard=1/3}
+          - {name: win 2, os: windows-latest, cmd: run.js --browser=chrome --angle=d3d11-warp --jobs=2 --shard=2/3}
+          - {name: win 3, os: windows-latest, cmd: run.js --browser=chrome --angle=d3d11-warp --jobs=2 --shard=3/3}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm ci --prefix tests/render && node build.js
-      - run: node tests/exp/bake.js --browser=chrome
+      - if: runner.os == 'Linux'
+        run: npx --prefix tests/render playwright-core install --with-deps chromium && sudo apt-get install -y -qq libegl-mesa0 libgl1-mesa-dri libegl1 > /dev/null
+      - run: node tests/render/${{ matrix.cmd }}
+      - if: always()
+        run: cat times-out.json || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pictures-${{ strategy.job-index }}
+          path: tests/render/out
+          if-no-files-found: ignore

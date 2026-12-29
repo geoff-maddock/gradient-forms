@@ -119,7 +119,7 @@ function liquidField(t, p, area){
 function bindLiquid(loc, st, ep){
   const t = st.text || TEXT_DEFAULT, p = Object.fromEntries(LIQUID_KEYS.map(k => [k, +ep[k] || 0])), key = textKey(t) + '\u0002' + LIQUID_KEYS.map(k => p[k].toFixed(3)).join(), dragging = !exportJob && !!document.querySelector('input[type=range]:active'); gl.activeTexture(gl.TEXTURE5);
   let e = liquidTex.get(key); liquidTex.delete(key); if(e && e.quick && !dragging){ gl.deleteTexture(e.tex); e = null; }
-  if(!e || !gl.isTexture(e.tex)){ e = liquidField(t, p, dragging ? 110000 : undefined); e.quick = dragging; } else gl.bindTexture(gl.TEXTURE_2D, e.tex);   // coarse while a slider is held, so it keeps up
+  if(!e){ e = liquidField(t, p, dragging ? 110000 : undefined); e.quick = dragging; } else gl.bindTexture(gl.TEXTURE_2D, e.tex);   // coarse while a slider is held, so it keeps up
   liquidTex.set(key, e); while(liquidTex.size > 6){ const [k, v] = liquidTex.entries().next().value; gl.deleteTexture(v.tex); liquidTex.delete(k); }
   if(e.quick) setTimeout(requestDraw, 200);
   gl.uniform1i(loc.uLiquid, 5); if(loc.uLiquidBox) gl.uniform4fv(loc.uLiquidBox, e.box); gl.activeTexture(gl.TEXTURE0);

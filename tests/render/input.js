@@ -1,7 +1,7 @@
 /* Real input in headless Chrome (#310): touch, modifier keys, the file picker, drag and drop, a microphone and
    MIDI stand-in, the output window, files and a browser with no video encoder. It can't replace a phone, a
    controller or another browser: docs/browser-checks.md lists what still needs those.
-   node tests/render/input.js [--only=touch] [--soak=60] [--jobs=1] [--browser=firefox] (run node build.js first) */
+   node tests/render/input.js [--only=touch] [--soak=60] [--jobs=1] [--shard=1/2] [--browser=firefox] (run node build.js first) */
 const path = require('path'), {ENGINE, launch} = require('./browser.js');
 const PAGE = 'file://' + path.join(__dirname, '../../dist/index.html'), arg = n => (process.argv.find(a => a.startsWith(`--${n}=`)) || '').split('=')[1];
 const ONLY = arg('only') || '', SOAK = +(arg('soak') || 0);
@@ -463,6 +463,11 @@ async function takeTools(page){
 // a small canvas, for checks that draw layered scenes many times: at full size they took over two minutes on GitHub's machines
 const small = page => page.evaluate(() => { resize = () => {}; canvas.width = canvas.height = 200; });
 async function open(page){ await page.addInitScript(quiet); await page.route(/^https?:/, r => r.abort()); await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0, null, {polling: 100}); }   // on a timer: no frames come while the graphics process is busy with another page's shaders
+// --shard=1/2: the longest checks first, each to the part with the least to do so far (times.json)
+function parts(list){
+  const [part, of] = (arg('shard') || '1/1').split('/').map(Number), load = new Array(of).fill(0), times = require('./times.json'), s = ([n]) => times['input ' + n] ?? 3;
+  return list.sort((a, b) => s(b) - s(a)).filter(c => { const k = load.indexOf(Math.min(...load)); load[k] += s(c); return k === part - 1; });
+}
 (async () => {
   let failed = 0; const args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info'];
   const run = async (name, fn) => {
@@ -476,7 +481,8 @@ async function open(page){ await page.addInitScript(quiet); await page.route(/^h
     }catch(e){ failed++; console.log(`FAIL ${name}: ${e.message.split('\n')[0].slice(0, 700)}`); }
     finally{ clearTimeout(timer); await browser.close(); }
   };
-  const list = Object.entries(CHECKS).filter(([n]) => ENGINE === 'chromium' || !CHROMIUM_ONLY.includes(n)).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) list.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
+  const all = Object.entries(CHECKS).filter(([n]) => ENGINE === 'chromium' || !CHROMIUM_ONLY.includes(n)).filter(([n]) => n.toLowerCase().includes(ONLY.toLowerCase())); if(SOAK) all.splice(0, list.length, ['soak', c => soak(c, SOAK)]);
+  const list = parts(all);
   await Promise.all(Array.from({length: +arg('jobs') || (ENGINE === 'webkit' ? 1 : 3)}, async () => { for(let c; (c = list.shift());) await run(...c); }));
   process.exitCode = failed ? 1 : 0;
 })();

@@ -107,7 +107,7 @@ function madeSong(call, calls, tune, seconds){
 /* on the graphics card */
 const SONG_TEX = new Map();   // key -> {tex, ring: the ring it was filled from}; the made-up songs last used, and one for sound
 function songTexture(key, px, dirty){
-  let o = SONG_TEX.get(key); const fresh = !o || !gl.isTexture(o.tex);
+  let o = SONG_TEX.get(key); const fresh = !o;
   if(fresh){
     o = {tex: gl.createTexture()}; gl.bindTexture(gl.TEXTURE_2D, o.tex);
     for(const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
