@@ -136,7 +136,7 @@ const autoFormSetup = shuffle => autoRun(async ()=>{
   if(got.w) SETTINGS.mouseWheel[scene] = got.w;
   const ids = {}; for(const s of scores || []) if([got.x, got.y, got.w].includes(s.id)) ids[s.id] = s.lim;
   SETTINGS.mouseLimits[scene] = {bank: st.bank|0, ids};
-  SETTINGS.mouseMode = 'xy'; saveSettings();
+  SETTINGS.mouseMode = 'xy'; delete SETTINGS.mousePick[scene]; saveSettings();
   return scores ? '' : 'This one builds its picture up over time, so its sliders were picked without a test.';
 });
 /* every layer: pointer routes on the layers themselves, so they are saved with the look and undo takes them off */

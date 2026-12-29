@@ -113,7 +113,7 @@ In **Mouth of the pit**, change Valley floor to reveal the chest. In **Basalt cr
 
 ### Moving a figure
 
-Open **The iron oath** and select **Bone oracle** in Layers. In Look, expand **Mouse over the image**, choose **Drag** and enable **Move whole figure**. Drag to reposition the character and scroll or pinch to scale around the body layer origin. Shift gives finer control. Alt temporarily plays X–Y on the selected part.
+Open **The iron oath** and select **Bone oracle** in Layers. In Look, expand **Mouse over the image**, choose **Move** and enable **Move whole figure**. Drag to reposition the character and scroll or pinch to scale around the body layer origin. Shift gives finer control. Alt temporarily plays X–Y on the selected part.
 
 The selection includes one Bone oracle and all Relic bearer and Thorn wings layers, including hidden parts. Unlock them all before moving. Sky, lighting, crowns, effects and foregrounds stay in place. The toggle is temporary. The layer offsets and scales save with the project.
 
@@ -152,7 +152,7 @@ For audio, try Kindle on the landscape for bass-driven light, Smoke on the fog f
 1. Load **Violet conduit** and open **Layers → Character builder**. To start from scenery instead, open **Cinder lake** and choose **Add character**.
 2. Choose **Head**, **Body** and **Wings**. Try a raven head, plate body and feather wings. The detailed sliders for each part remain available in Look. If a shroud hides the head, reduce Shroud coverage on Bone oracle.
 3. Choose **Split pair**. Give the right hand a lantern and the left a spear. Set the left action to Strike. Each arm can be linked, detached or hidden separately. A standalone weapon stays outside the character.
-4. Try **Randomise character**. Lock any parts you want to keep in the layer list. Undo restores the previous combination. **Pose with mouse** selects the body and opens Drag mode for the whole figure. Unlock all parts before posing.
+4. Try **Randomise character**. Lock any parts you want to keep in the layer list. Undo restores the previous combination. **Pose with mouse** selects the body and turns on Move for the whole figure. Unlock all parts before posing.
 5. Choose **Caldera** or **Cathedral** to change the terrain. **No terrain** hides the Underworld layer. Other scenery stays in place. When a scene has multiple Underworld layers, change their settings individually.
 6. Name the character and press **Save**. Switch to another scene, choose the name under Saved, then press **Load character** or **Replace character**. The saved figure includes Bone oracle, Thorn wings and the arm layers, with their palettes, gestures and layer transforms. The destination keeps its own frame shape. Check the outer edges when moving from a wide to a narrow frame.
 

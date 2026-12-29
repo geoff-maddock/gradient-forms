@@ -14,6 +14,8 @@ const GLOBAL = [
   ['spec','Specular',0,1,.01,0,null,'3d'],
   ['glow','Glow',0,1,.01,0,null,'3d'],
   ['zoom','Zoom',.3,3,.01,1,null,'all'],
+  ['posX','Position X',-2,2,.005,0,null,'all'],   // where the form sits, in half frame heights; its background stays put
+  ['posY','Position Y',-2,2,.005,0,null,'all'],
   ['elev','Camera elevation',-1.4,1.4,.01,.1,null,'3d'],
   ['azim','Camera azimuth',-3.15,3.15,.01,0,null,'3d'],
   ['orbit','Orbit cycles / loop',-4,4,1,0,I,'3d'],

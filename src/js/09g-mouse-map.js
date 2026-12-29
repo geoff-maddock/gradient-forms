@@ -1,15 +1,15 @@
 /* ============================================================================
    Mouse mode over the image (the rules; 12e-mouse.js wires the canvas).
-   Off: the mouse leaves the image alone. Drag: 3D forms orbit (camera azimuth
-   and elevation), forms with a centre pan it, forms with an angle turn round
-   the middle; the wheel zooms. X–Y: the pointer plays two sliders, X left to
-   right and Y bottom to top.
+   Off: the mouse leaves the image alone. Drag: moves the form about the frame;
+   further options turn 3D forms (camera azimuth and elevation), move a centre,
+   or turn round the middle; the wheel zooms. X–Y: the pointer plays two
+   sliders, X left to right and Y bottom to top. Each form has its own list of
+   options (mouseOptions), which the D key steps through.
    ========================================================================== */
 const MOUSE_MODES = ['off', 'drag', 'xy'];
 const MOUSE_FINE = .2;   // Shift: fine control, a fifth of the speed
 const mouseModeFor = (mode, alt) => alt && mode !== 'off' ? (mode === 'drag' ? 'xy' : 'drag') : mode;   // Alt: the other mode for one press
-const mouseNextMode = m => MOUSE_MODES[(MOUSE_MODES.indexOf(m) + 1) % MOUSE_MODES.length];   // the D key
-/* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'look' | 'none', xy: [x, y],
+/* per-visualizer choices where the rules below pick badly: {drag: 'orbit' | 'pan' | 'spin' | 'look' | 'none' (what it has besides Move), xy: [x, y],
    look: the sliders that turn your head [round, up], fov: the angle half the frame's height covers, wheel: a slider the wheel plays in Drag, stride of it per 100 px,
    at: the look's sliders => another pair, or null}.
    A visualizer not listed here: 3D forms orbit, a centre pair pans, an angle spins, otherwise nothing; X–Y uses the
@@ -50,6 +50,44 @@ function mouseDragKind(scene){
   if(mousePanPair(scene)) return 'pan';
   if(mouseSpinParam(scene)) return 'spin';
   return 'none';
+}
+/* What the mouse can do on this form, in the order the D key offers it. The first is the default: moving the form, or
+   looking round one you stand inside, or, on an effect (which has no place of its own), whatever it has.
+   more: the longer list, up to MOUSE_MORE, with every way to drag it and then its other sliders in pairs. */
+const MOUSE_MORE = 10;
+const MOUSE_DRAGS = {
+  move: {name: 'Move', words: 'drag to move it'},
+  look: {name: 'Look round', words: 'drag to look round · wheel to walk'},
+  orbit: {name: 'Turn', words: 'drag to turn and tilt'},
+  pan: {name: 'Centre', words: 'drag to move the centre'},
+  spin: {name: 'Spin', words: 'drag round the middle to turn'},
+  zoom: {name: 'Size', words: 'drag up or down to zoom'}
+};
+const mouseShort = d => d[1].replace(/\s*\(.*?\)/g, '').replace(/^[^:]+:\s*/, '');   // a slider's label without its notes
+function mouseOptions(scene, p, more){
+  const sc = SCENES[scene]; if(!sc) return [];
+  const own = mouseDragKind(scene), fx = sc.kind === 'fx', kinds = fx ? [] : ['move'], add = k => { if(!kinds.includes(k)) kinds.push(k); };
+  if(own === 'look') kinds.unshift(own); else if(own !== 'none') add(own);
+  const basic = kinds.length;
+  if(more){ if(!fx) add('zoom'); if(mousePanPair(scene)) add('pan'); if(mouseSpinParam(scene)) add('spin'); }
+  const drags = kinds.map(k => ({id: k, mode: 'drag', kind: k, ...MOUSE_DRAGS[k]})), xy = mouseXYDefault(scene, p);
+  const out = drags.slice(0, basic); if(xy.length === 2) out.push({id: 'xy', mode: 'xy', name: 'X–Y'});
+  if(!more) return out;
+  out.push(...drags.slice(basic));
+  // the sliders nothing above plays, that do something in this look; not lists of shapes, nor those that rebuild the form
+  const used = new Set([...xy, ...(kinds.includes('pan') ? mousePanPair(scene) : []), ...(kinds.includes('spin') ? [mouseSpinParam(scene)] : []), ...(sc.hides && p ? sc.hides(p) : []), ...(sc.sim?.keys || []), ...(sc.points?.keys || [])]);
+  const slow = id => mouseParamDef(scene, id)[6] === BUILT;   // these work the whole word out again at every step: last
+  const left = mouseRanked(scene).filter(id => { const d = mouseParamDef(scene, id); return !used.has(id) && !(d[6] === I && d[1].includes('·')); }).sort((a, b) => slow(a) - slow(b));
+  for(let i = 0; i + 1 < left.length && out.length < MOUSE_MORE; i += 2){
+    const pair = [left[i], left[i + 1]]; out.push({id: 'xy:' + pair, mode: 'xy', pair, name: pair.map(k => mouseShort(mouseParamDef(scene, k))).join(' + ')});
+  }
+  return out;
+}
+// the option in use: the one picked for this form if it is still there and in this mode, else the mode's first, else the first of all
+const mouseOptionOf = (list, mode, pick) => list.find(o => o.id === pick && o.mode === mode) || list.find(o => o.mode === mode) || list[0] || null;
+// the D key: the next option (or the one before), with Off between the last and the first; null is Off
+function mouseNextOption(list, id, dir = 1){
+  const n = list.length + 1; return list[(list.findIndex(o => o.id === id) + 1 + dir + n) % n - 1] || null;
 }
 // a visualizer's sliders, most expressive first: smooth ones before whole numbers, then by how often its motion sets move them
 function mouseRanked(scene){
@@ -97,12 +135,18 @@ function mouseXYNudge(st, pair, dx, dy, k, lim){
   if(ex) st.p[pair[0]] = mouseNudgeTo(ex, (+st.p[pair[0]] || 0) + dx*k*(ex[3] - ex[2]));
   if(ey) st.p[pair[1]] = mouseNudgeTo(ey, (+st.p[pair[1]] || 0) - dy*k*(ey[3] - ey[2]));
 }
+// move a form by x and y half frame heights
+function mouseMoveForm(st, x, y){
+  for(const [k, v] of [['posX', x], ['posY', y]]) st.g[k] = mouseNudgeTo(GLOBAL.find(d => d[0] === k), (+st.g[k] || 0) + v);
+}
 const mouseWrap = (v, lo, hi) => { const w = hi - lo; return lo + ((v - lo)%w + w)%w; };
 // a, b: the pointer before and after, as fractions of the frame (y down); asp: the frame's width over its height
 // fine: 1, or MOUSE_FINE with Shift
 function mouseDragApply(st, kind, a, b, asp = 1, fine = 1){
   const dx = (b.x - a.x)*fine, dy = (b.y - a.y)*fine;
-  if(kind === 'orbit'){
+  if(kind === 'move') mouseMoveForm(st, dx*2*asp, -dy*2);
+  else if(kind === 'zoom') mouseWheelApply(st, dy*2000);   // half the frame up: about e times larger
+  else if(kind === 'orbit'){
     const az = GLOBAL.find(d => d[0] === 'azim'), el = GLOBAL.find(d => d[0] === 'elev');
     st.g.azim = +mouseWrap((+st.g.azim || 0) - dx*Math.PI, az[2], az[3]).toFixed(4);   // across the whole frame: half a turn; drag right and the front turns right
     st.g.elev = +mouseClamp((+st.g.elev || 0) + dy*Math.PI/2, el[2], el[3]).toFixed(4);

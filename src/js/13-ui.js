@@ -375,10 +375,10 @@ function buildPanel(){
 
   if(sc.kind==='3d'){
     const s3 = section('Shading & camera', false);
-    for(const d of GLOBAL.filter(d=>(sc.custom ? ['zoom','elev','azim','orbit'] : ['light','ao','spec','glow','zoom','elev','azim','orbit']).includes(d[0]))) s3.appendChild(sliderRow(d, S.g, saveHashSoon));
+    for(const d of GLOBAL.filter(d=>(sc.custom ? ['zoom','posX','posY','elev','azim','orbit'] : ['light','ao','spec','glow','zoom','posX','posY','elev','azim','orbit']).includes(d[0]))) s3.appendChild(sliderRow(d, S.g, saveHashSoon));
   } else {
     const s3 = section('View', false);
-    s3.appendChild(sliderRow(GLOBAL.find(d=>d[0]==='zoom'), S.g, saveHashSoon));
+    for(const d of GLOBAL.filter(d=>['zoom','posX','posY'].includes(d[0]))) s3.appendChild(sliderRow(d, S.g, saveHashSoon));
   }
   function bgSection(){
     const s4 = section('Background', textShown(S) || S.bg.mode===2);

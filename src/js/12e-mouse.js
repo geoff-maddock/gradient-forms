@@ -8,9 +8,11 @@
 if(!MOUSE_MODES.includes(SETTINGS.mouseMode)) SETTINGS.mouseMode = 'off';
 if(!SETTINGS.mouseXY || typeof SETTINGS.mouseXY !== 'object' || Array.isArray(SETTINGS.mouseXY)) SETTINGS.mouseXY = {};
 if(!SETTINGS.mouseWheel || typeof SETTINGS.mouseWheel !== 'object' || Array.isArray(SETTINGS.mouseWheel)) SETTINGS.mouseWheel = {};   // X–Y: what the wheel plays, per visualizer
+if(!SETTINGS.mousePick || typeof SETTINGS.mousePick !== 'object' || Array.isArray(SETTINGS.mousePick)) SETTINGS.mousePick = {};   // which of its options each visualizer is on; none: the first
+SETTINGS.mouseMore = !!SETTINGS.mouseMore;   // the longer list of options
 if(typeof SETTINGS.mouseHold !== 'boolean') SETTINGS.mouseHold = true;   // X–Y plays only while pressed, so reaching for the panel doesn't change the look
 
-let mouseG = null, mouseAt = null, mouseGMode = null;   // the press being dragged, where the pointer was (fractions of the frame), and its mode (Alt swaps Drag and X–Y)
+let mouseG = null, mouseAt = null, mouseGMode = null, mouseGOpt = null;   // the press being dragged, where the pointer was (fractions of the frame), and its mode (Alt swaps Drag and X–Y)
 const mouseTouches = new Map();   // the pointers down in this press (id → client position), for a two-finger pinch
 let mousePinch = 0;   // while two fingers are down in Drag mode: how far apart they were (px)
 const mouseSpread = ()=> { const [a, b] = [...mouseTouches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -22,7 +24,30 @@ canvas.parentNode.appendChild(mouseChip); canvas.parentNode.appendChild(mouseCro
 
 const mouseIgnored = ()=> overviewOn || stageMode || liveOn || !!recording;   // Overview, Stage mode, clean output and exports
 // a form you stand inside (a street) turns and walks without switching Drag on first, until Off is picked
-const mouseModeNow = ()=> SETTINGS.mouseMode === 'off' && !SETTINGS.mouseStill && mouseSt() && MOUSE_MAP[mouseSt().scene]?.look ? 'drag' : SETTINGS.mouseMode;
+const mouseBase = ()=> SETTINGS.mouseMode === 'off' && !SETTINGS.mouseStill && mouseSt() && MOUSE_MAP[mouseSt().scene]?.look ? 'drag' : SETTINGS.mouseMode;
+const mouseList = ()=> { const st = mouseSt(); return st ? mouseOptions(st.scene, st.p, SETTINGS.mouseMore) : []; };
+// what the mouse does now ({id, mode, ...} from mouseOptions); alt: with Alt held. null when it is off
+function mouseOpt(alt){ const m = mouseModeFor(mouseBase(), alt), st = mouseSt(); return m === 'off' || !st ? null : mouseOptionOf(mouseList(), m, SETTINGS.mousePick[st.scene]); }
+const mouseModeNow = ()=> mouseOpt()?.mode || 'off';
+const mousePair = (st, o = mouseGOpt || mouseOpt()) => o?.pair || mouseXYPair(st.scene, SETTINGS.mouseXY, st.p);   // the two sliders X–Y plays
+/* Move. The form slides about inside its picture, so nothing is cut off and its background stays. A layer that is already
+   smaller, moved, turned or repeated moves as a whole instead, or the form would run into its own picture's edge. Arms
+   linked to a body move with the body. */
+const mouseMoved = ()=> { const l = mouseLayer(); return l && (shoulderParent(l, LAYERS) || l); };
+function mouseMovesLayer(l){
+  if(!(layered() || l.camera || l.formats || l.repeater || l.routes || l.track || l.turn || l.flipX || l.flipY)) return false;   // drawn without its layer settings (drawStack)
+  const at = placeOf(l);
+  return at !== l || +at.scale < 1 || !!(+at.x || +at.y || l.turn || l.flipX || l.flipY || l.repeater || trackOwner(l, LAYERS).track);
+}
+function mouseMove(st, a, b, k){
+  const l = mouseMoved(), w = canvas.width || 1, h = canvas.height || 1; if(!l){ mouseDragApply(st, 'move', a, b, w/h, k); return; }
+  let x = (b.x - a.x)*w*k, y = (a.y - b.y)*h*k; const whole = mouseMovesLayer(l), owner = trackOwner(l, LAYERS), at = placeOf(l);
+  // back through the scene camera and the layer's shared motion, so it stays under the pointer
+  for(const [, , c, s] of [cameraPose(LAYERS[0]?.camera, owner, phase, w, h), ...(owner.track ? [trackPose(owner.track, phase)] : [])]) [x, y] = [c*x + s*y, c*y - s*x];
+  if(!whole){ const s = layered() ? Math.max(1, +at.scale || 1) : 1; mouseMoveForm(l.st, x*2/h/s, y*2/h/s); return; }
+  at.x = mouseClamp((+at.x || 0) + 2*x/w, -2, 2); at.y = mouseClamp((+at.y || 0) + 2*y/h, -2, 2);
+}
+const mouseTouched = st => { const l = mouseMoved(), at = l && placeOf(l); return JSON.stringify([st.p, st.g, l && l.st.g, at && [at.x, at.y]]); };   // everything one drag can change
 const mouseOn = ()=> mouseModeNow() !== 'off' && !mouseIgnored();
 const mouseLayer = ()=> LAYERS[ACTIVE] || null;
 const mouseSt = ()=> { const L = mouseLayer(); return L ? L.st : S; };
@@ -65,14 +90,14 @@ function mouseFrac(e){
   const r = canvas.getBoundingClientRect();
   return {x: (e.clientX - r.left)/(r.width || 1), y: (e.clientY - r.top)/(r.height || 1)};
 }
-const DRAG_WORDS = {orbit: 'drag to turn and tilt', pan: 'drag to move the centre', spin: 'drag round the middle to turn', look: 'drag to look round · wheel to walk', none: 'nothing to drag here'};
 function mouseChipText(){
   const st = mouseSt(); if(!st) return '';
   if(mouseLocked()) return 'Mouse · this layer is locked';
-  if(mouseModeNow() === 'drag' && movingFigure()) return figureParts().some(l=>l.lock) ? 'Mouse · unlock all figure parts to move' : 'Mouse · drag figure · wheel to scale';
-  if(mouseModeNow() === 'drag') return 'Mouse · ' + DRAG_WORDS[mouseDragKind(st.scene)];
-  const [x, y] = mouseXYPair(st.scene, SETTINGS.mouseXY, st.p), w = mouseWheelTarget(st.scene, SETTINGS.mouseWheel), lbl = k => { if(k === 'zoom') return 'Zoom'; const d = mouseParamDef(st.scene, k); return d ? d[1] : k; };
-  return `Mouse · X ${lbl(x)} · Y ${lbl(y)}${w ? ' · wheel ' + lbl(w) : ''}`;
+  const o = mouseOpt(), list = mouseList(), at = `Mouse ${list.findIndex(x => x.id === o?.id) + 1}/${list.length} · `; if(!o) return '';
+  if(o.id === 'move' && movingFigure()) return figureParts().some(l=>l.lock) ? 'Mouse · unlock all figure parts to move' : 'Mouse · drag figure · wheel to scale';
+  if(o.mode === 'drag') return at + o.words;
+  const [x, y] = mousePair(st, o), w = mouseWheelTarget(st.scene, SETTINGS.mouseWheel), lbl = k => { if(k === 'zoom') return 'Zoom'; const d = mouseParamDef(st.scene, k); return d ? d[1] : k; };
+  return `${at}X ${lbl(x)} · Y ${lbl(y)}${w ? ' · wheel ' + lbl(w) : ''}`;
 }
 function mousePlace(el, x, y){   // x, y: fractions of the frame, placed over the canvas inside #stage
   const r = canvas.getBoundingClientRect(), st = canvas.parentNode.getBoundingClientRect();
@@ -94,7 +119,7 @@ function mouseCursor(){
 }
 function mouseShowCross(f){
   const st = mouseSt(); if(!st || (mouseGMode || mouseModeNow()) !== 'xy'){ mouseCross.hidden = true; return; }
-  const pair = mouseXYPair(st.scene, SETTINGS.mouseXY, st.p), r = canvas.getBoundingClientRect(), s = canvas.parentNode.getBoundingClientRect();
+  const pair = mousePair(st), r = canvas.getBoundingClientRect(), s = canvas.parentNode.getBoundingClientRect();
   const cx = Math.min(1, Math.max(0, f.x)), cy = Math.min(1, Math.max(0, f.y));
   Object.assign(mouseCross.style, {left: (r.left - s.left) + 'px', top: (r.top - s.top) + 'px', width: r.width + 'px', height: r.height + 'px'});
   mouseCross.querySelector('.h').style.top = (cy*100) + '%'; mouseCross.querySelector('.v').style.left = (cx*100) + '%';
@@ -107,15 +132,22 @@ function mouseShowCross(f){
 const mouseRefresh = ()=> { refreshSliders(); requestDraw(); if(NOTE_REFRESH) NOTE_REFRESH(); };
 // k: 1, or MOUSE_FINE with Shift (Drag moves a fifth as far; X–Y nudges from where the sliders are instead of jumping)
 function mouseApplyAt(st, f, k){
-  const mode = mouseGMode || mouseModeNow();
-  if(mode === 'xy'){
-    const pair = mouseXYPair(st.scene, SETTINGS.mouseXY, st.p);
+  const o = mouseGOpt || mouseOpt(); if(!o) return;
+  if(o.mode === 'xy'){
+    const pair = mousePair(st, o);
     if(k !== 1){ if(mouseAt) mouseXYNudge(st, pair, f.x - mouseAt.x, f.y - mouseAt.y, k, mouseLimitsFor(st)); }
     else mouseXYApply(st, pair, f.x, f.y, mouseLimitsFor(st));
-  } else if(mouseAt && movingFigure()) transformFigure(2*k*(f.x-mouseAt.x),2*k*(mouseAt.y-f.y),1);
-  else if(mouseAt) mouseDragApply(st, mouseDragKind(st.scene), mouseAt, f, canvas.width/(canvas.height || 1), k);
+  } else if(!mouseAt) return;
+  else if(o.id === 'move' && movingFigure()) transformFigure(2*k*(f.x-mouseAt.x),2*k*(mouseAt.y-f.y),1);
+  else if(o.id === 'move') mouseMove(st, mouseAt, f, k);
+  else mouseDragApply(st, o.kind, mouseAt, f, canvas.width/(canvas.height || 1), k);
 }
-function setMouseMode(m){ SETTINGS.mouseMode = m; SETTINGS.mouseStill = m === 'off'; saveSettings(); buildPanel(); syncMouse(); }
+// id: one of the form's options in that mode; without one, the mode's first
+function setMouseMode(m, id){
+  const st = mouseSt(); if(st){ if(id) SETTINGS.mousePick[st.scene] = id; else delete SETTINGS.mousePick[st.scene]; }
+  SETTINGS.mouseMode = m; SETTINGS.mouseStill = m === 'off'; saveSettings(); buildPanel(); syncMouse();
+}
+function mouseCycle(dir){ const o = mouseNextOption(mouseList(), mouseOpt()?.id, dir); if(o) setMouseMode(o.mode, o.id); else setMouseMode('off'); }
 canvas.addEventListener('pointerdown', e=>{
   if(e.button !== 0 || !mouseOn() || e.defaultPrevented) return;
   if(mouseG){   // a second finger joins the press: in Drag mode two fingers pinch to zoom
@@ -126,12 +158,12 @@ canvas.addEventListener('pointerdown', e=>{
   }
   if(flyerPartAt(e)) return;   // flyer text keeps the press
   const st = mouseSt(); if(!st) return;
-  const group = mouseModeFor(mouseModeNow(),e.altKey)==='drag' && movingFigure();
-  const snapshot = group ? ()=>JSON.stringify(figureParts().map(placeOf).map(l=>[l.x,l.y,l.scale])) : undefined;
-  mouseG = mouseGesture(st, mouseLocked() || (group && figureParts().some(l=>l.lock)), saveHash, mouseRefresh, mouseSt, snapshot);   // saveHash: the link, undo (one step) and the clip on screen
+  const opt = mouseOpt(e.altKey), group = opt.id === 'move' && movingFigure();
+  const snapshot = group ? ()=>JSON.stringify(figureParts().map(placeOf).map(l=>[l.x,l.y,l.scale])) : ()=>mouseTouched(st);
+  mouseG = mouseGesture(st, mouseLocked() || (opt.id === 'move' && !group && !!mouseMoved()?.lock) || (group && figureParts().some(l=>l.lock)), saveHash, mouseRefresh, mouseSt, snapshot);   // saveHash: the link, undo (one step) and the clip on screen
   if(!mouseG){ syncMouse(); return; }
   e.preventDefault(); canvas.setPointerCapture(e.pointerId); cancelMorph();
-  mouseGMode = mouseModeFor(mouseModeNow(), e.altKey);
+  mouseGOpt = opt; mouseGMode = opt.mode;
   mouseAt = mouseFrac(e); mouseTouches.clear(); mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY}); mousePinch = 0;
   if(mouseGMode === 'xy'){ const f = mouseAt; if(!e.shiftKey) mouseG.apply(s => mouseApplyAt(s, f, 1)); mouseShowCross(f); }   // Shift: nudge from here, don't jump
   canvas.style.cursor = mouseCursor();
@@ -145,7 +177,7 @@ canvas.addEventListener('pointermove', e=>{
   if(mouseG){
     if(!mouseTouches.has(e.pointerId)) return;   // a pointer that isn't part of this press
     mouseTouches.set(e.pointerId, {x: e.clientX, y: e.clientY});
-    if(mousePinch){ const d = mouseSpread(); if(d > 0){ const r = d/mousePinch; mousePinch = d; mouseG.apply(s => movingFigure() ? transformFigure(0,0,r) : mousePinchApply(s, r)); } return; }
+    if(mousePinch){ const d = mouseSpread(); if(d > 0){ const r = d/mousePinch; mousePinch = d; mouseG.apply(s => mouseGOpt.id === 'move' && movingFigure() ? transformFigure(0,0,r) : mousePinchApply(s, r)); } return; }
     const k = e.shiftKey ? MOUSE_FINE : 1;
     mouseG.apply(s => mouseApplyAt(s, f, k)); mouseAt = f;
     if(mouseGMode === 'xy') mouseShowCross(f);
@@ -160,7 +192,7 @@ canvas.addEventListener('pointermove', e=>{
 });
 function mouseEnd(){
   if(!mouseG) return;
-  const g = mouseG; mouseG = null; mouseAt = null; mouseGMode = null; mouseTouches.clear(); mousePinch = 0; g.end();   // the whole press, pinch and all, is one undo step
+  const g = mouseG; mouseG = null; mouseAt = null; mouseGMode = mouseGOpt = null; mouseTouches.clear(); mousePinch = 0; g.end();   // the whole press, pinch and all, is one undo step
   if(SETTINGS.mouseHold) mouseCross.hidden = true;
   canvas.style.cursor = mouseCursor();
 }
@@ -186,14 +218,14 @@ canvas.addEventListener('wheel', e=>{
   if(!mouseOn() || mouseLocked()) return;
   const st = mouseSt(); if(!st) return;
   // Ctrl-wheel zooms in either mode (a trackpad pinch arrives as one), Alt uses the other mode's wheel, Shift is fine
-  const zoomKey = e.ctrlKey, xy = mouseModeFor(mouseModeNow(), e.altKey) === 'xy' && !zoomKey;
-  const target = xy ? mouseWheelTarget(st.scene, SETTINGS.mouseWheel) : !zoomKey && MOUSE_MAP[st.scene]?.wheel || 'zoom';
+  const opt = mouseOpt(e.altKey), zoomKey = e.ctrlKey, xy = opt.mode === 'xy' && !zoomKey;
+  const target = xy ? mouseWheelTarget(st.scene, SETTINGS.mouseWheel) : !zoomKey && opt.kind === 'look' && MOUSE_MAP[st.scene]?.wheel || 'zoom';
   if(!target || (target === 'zoom' && SCENES[st.scene].kind === 'fx')) return;
   e.preventDefault();
   cancelMorph();
   const pinch = zoomKey && Math.abs(e.deltaY) < 50 ? 10 : 1;   // a trackpad pinch sends small steps
   const px = mouseWheelPx(e.deltaY || e.deltaX, e.deltaMode, canvas.getBoundingClientRect().height || 800)*(e.shiftKey ? MOUSE_FINE : 1)*pinch;   // Shift-wheel may scroll sideways
-  if(!xy && movingFigure()){
+  if(opt.id === 'move' && movingFigure()){
     if(transformFigure(0,0,Math.exp(-px*.001))){ mouseRefresh(); saveHashSoon(); }
     return;
   }
@@ -205,17 +237,19 @@ window.addEventListener('resize', ()=>{ if(!mouseChip.hidden) mousePlace(mouseCh
 const MOUSE_KEYS_HINT = 'Hold <b>Shift</b> for fine control, <b>Alt/⌥</b> to use the other mode for that drag or scroll, and <b>Ctrl</b> while scrolling (or pinch a trackpad) to zoom.';
 function buildMouseSection(){
   const s = section('Mouse over the image', false), st = mouseSt(), scene = st && st.scene;
-  const modes = [['off', 'Off'], ['drag', 'Drag'], ['xy', 'X–Y']];
-  s.innerHTML = `<div class="seg mouseSeg">${modes.map(([m, l]) => `<button data-m="${m}" class="${mouseModeNow() === m ? 'on' : ''}" aria-pressed="${mouseModeNow() === m}">${l}</button>`).join('')}</div><div class="mouseBody"></div>`;
-  s.querySelectorAll('.mouseSeg button').forEach(b => b.onclick = ()=>setMouseMode(b.dataset.m));
+  const opt = mouseOpt(), list = mouseList(), tip = o => o.pair ? o.pair.map(k => mouseParamDef(scene, k)[1]).join(' and ') : o.words || 'two sliders you choose';
+  s.innerHTML = `<div class="mouseSeg">${[{id: '', name: 'Off'}, ...list].map(o => { const on = (opt?.id || '') === o.id; return `<button data-o="${esc(o.id)}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${esc(o.id ? tip(o) : 'the mouse leaves the image alone')}">${esc(o.name)}</button>`; }).join('')}</div>
+    <div class="row chk" title="Up to ${MOUSE_MORE} for this form, on these buttons and the D key"><label for="mouseMore">More options</label><input type="checkbox" id="mouseMore"${SETTINGS.mouseMore ? ' checked' : ''}></div><div class="mouseBody"></div>`;
+  s.querySelectorAll('.mouseSeg button').forEach(b => b.onclick = ()=>{ const o = list.find(o => o.id === b.dataset.o); if(o) setMouseMode(o.mode, o.id); else setMouseMode('off'); });
+  s.querySelector('#mouseMore').onchange = e=>{ SETTINGS.mouseMore = e.target.checked; saveSettings(); buildPanel(); syncMouse(); document.getElementById('mouseMore')?.focus({preventScroll: true}); };
   const body = s.querySelector('.mouseBody'), hint = h => { const n = document.createElement('div'); n.className = 'hint'; n.innerHTML = h; body.appendChild(n); };
   syncMouse();
   if(!scene) return;
   buildAutoSetup(s);   // 12e1-auto-setup.js
-  if(mouseModeNow() === 'off'){ hint(LAYERS.some(hasPointerRoutes) ? 'The layers follow the pointer. <b>Drag</b> and <b>X–Y</b> play the selected layer as well.' : 'The mouse leaves the image alone. Pick <b>Drag</b> to turn, move or zoom the form with the mouse, or <b>X–Y</b> to play two sliders by moving over the image.'); return; }
+  if(mouseModeNow() === 'off'){ hint(LAYERS.some(hasPointerRoutes) ? 'The layers follow the pointer. The options above play the selected layer as well.' : 'The mouse leaves the image alone. Press <b>D</b> or pick what dragging does to this form. <b>X–Y</b> plays two sliders by moving over the image.'); return; }
   if(mouseLocked()) hint('<b>This layer is locked</b> in Layers, so the mouse leaves it alone.');
   if(mouseModeNow() === 'drag'){
-    const parts=figureParts();
+    const parts=opt.id==='move' ? figureParts() : [];
     if(parts.length){
       const toggle=document.createElement('button');
       toggle.textContent='Move whole figure ('+parts.length+' layers)';
@@ -252,17 +286,18 @@ function buildMouseSection(){
         return;
       }
     }
-    const k = mouseDragKind(scene), sp = mouseSpinParam(scene), pp = mousePanPair(scene), lbl = id => esc((mouseParamDef(scene, id) || [, id])[1]);
-    const what = {orbit: 'Drag sideways to turn the form and up or down to tilt it (<b>Camera azimuth</b> and <b>elevation</b>).',
+    const k = opt.kind, sp = mouseSpinParam(scene), pp = mousePanPair(scene), lbl = id => esc((mouseParamDef(scene, id) || [, id])[1]);
+    const what = {move: 'Drag to move the form about the frame. It has <b>Position X</b> and <b>Y</b> sliders next to Zoom, and a smaller or already moved layer moves by its <b>Offset</b> in Layers.',
+      zoom: 'Drag up to make it larger and down to make it smaller (<b>Zoom</b>).',
+      orbit: 'Drag sideways to turn the form and up or down to tilt it (<b>Camera azimuth</b> and <b>elevation</b>).',
       pan: pp ? `Drag to move the centre (<b>${lbl(pp[0])}</b> and <b>${lbl(pp[1])}</b>).` : '',
       spin: sp ? `Drag round the middle to turn it (<b>${lbl(sp)}</b>).` : '',
-      look: 'Drag to look round and up. The wheel walks down the street and back, and two fingers zoom.',
-      none: 'This one has nothing to drag.'}[k];
-    hint(what + (SCENES[scene].kind === 'fx' || k === 'look' ? '' : ' The wheel (or two fingers) zooms.') + ' Each drag is one step to undo. <b>D</b> switches the mode.');
+      look: 'Drag to look round and up. The wheel walks down the street and back, and two fingers zoom.'}[k];
+    hint(what + (SCENES[scene].kind === 'fx' || k === 'look' ? '' : ' The wheel (or two fingers) zooms.') + ' Each drag is one step to undo. <b>D</b> goes to the next option, <b>Shift+D</b> back.');
     hint(MOUSE_KEYS_HINT);
     return;
   }
-  const pair = mouseXYPair(scene, SETTINGS.mouseXY, mouseSt().p), opts = SCENES[scene].params.filter(mouseSlider);
+  const pair = mousePair(st, opt), opts = SCENES[scene].params.filter(mouseSlider);
   const menu = (id, label, cur) => `<div class="row mouseRow"><label for="${id}">${label}</label><select id="${id}">${opts.map(p => `<option value="${esc(p[0])}"${p[0] === cur ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></div>`;
   const wt = mouseWheelTarget(scene, SETTINGS.mouseWheel), noZoom = SCENES[scene].kind === 'fx';
   const wheel = `<div class="row mouseRow"><label for="mouseW">Wheel</label><select id="mouseW">${noZoom ? '' : `<option value="zoom"${wt === 'zoom' ? ' selected' : ''}>Zoom</option>`}${opts.map(p => `<option value="${esc(p[0])}"${p[0] === wt ? ' selected' : ''}>${esc(p[1])}</option>`).join('')}</select></div>`;
@@ -271,16 +306,17 @@ function buildMouseSection(){
   for(const [id, k, name] of [['mouseX', 'x', 'X'], ['mouseY', 'y', 'Y'], ['mouseW', 'w', 'the wheel']]) autoLockRow(body.querySelector('#' + id).parentNode, k, name);
   const xs = body.querySelector('#mouseX'), ys = body.querySelector('#mouseY');
   const pick = (mine, other)=>{
-    const was = mouseXYPair(scene, SETTINGS.mouseXY, mouseSt().p), x = xs.value, y = ys.value;
+    const was = mousePair(mouseSt()), x = xs.value, y = ys.value;
     let next = [x, y];
     if(x === y) next = mine === xs ? [x, was[0]] : [was[1], y];   // picking the other menu's slider swaps them
     delete SETTINGS.mouseLimits[scene];   // picked by hand: the whole range
-    SETTINGS.mouseXY[scene] = next; saveSettings(); xs.value = next[0]; ys.value = next[1]; syncMouse();
+    SETTINGS.mouseXY[scene] = next; if(opt.pair){ setMouseMode('xy'); return; }   // one of the extra pairs, changed: it becomes the form's X–Y
+    saveSettings(); xs.value = next[0]; ys.value = next[1]; syncMouse();
   };
   xs.onchange = ()=>pick(xs, ys); ys.onchange = ()=>pick(ys, xs);
   body.querySelector('#mouseW').onchange = e=>{ delete SETTINGS.mouseLimits[scene]; SETTINGS.mouseWheel[scene] = e.target.value; saveSettings(); syncMouse(); };
   body.querySelector('#mouseHold').onchange = e=>{ SETTINGS.mouseHold = e.target.checked; saveSettings(); buildPanel(); };
-  const custom = Array.isArray(SETTINGS.mouseXY[scene]);
+  const custom = !opt.pair && Array.isArray(SETTINGS.mouseXY[scene]);
   hint(`${SETTINGS.mouseHold ? 'Press and move' : 'Move'} over the image to play these two sliders, and scroll to play the wheel's. Each visualizer remembers its own pair${custom ? ' · <a href="#" class="mouseReset">back to the default pair</a>' : ''}.`);
   hint(MOUSE_KEYS_HINT);
   const rs = body.querySelector('.mouseReset');

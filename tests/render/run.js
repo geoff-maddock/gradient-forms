@@ -37,6 +37,18 @@ const CHECKS = {
     for(const ph of [.15, .4, .8, 0]){ const f = RT.frame(ph, ph*4), s = Math.max(RT.spread(f), prev ? RT.diff(prev, f) : 0); prev = f; if(s > best){ best = s; shot = RT.shot(); } if(best > 4) break; }
     return {fail: best > 1.5 ? [] : [`blank picture (spread ${best.toFixed(2)})`], note: 'spread ' + best.toFixed(1), shot};
   },
+  // Position X puts the whole form that far over: the picture is the same one, moved, with nothing cut off at the old edge
+  async moves(id){
+    const [W, d] = [96, 24], linked = id === 'linked arms', fail = [];
+    if(linked) setLayers([{vis: 'boneOracle', preset: 0, blend: 0, key: 0}, {vis: 'relicBearer', preset: 0, p: {attach: 1, solo: 0}, blend: 0, key: .02}].map(layerFromDef), 1); else RT.vis(id);
+    RT.size(W, 1); await RT.compile(scenesInUse()); for(const l of LAYERS) l.st.g.grain = 0;
+    const was = RT.frame(.3); mouseMove(S, {x: .5, y: .5}, {x: .75, y: .5}, 1);   // a quarter of the frame
+    if(linked && (S.g.posX || LAYERS[0].st.g.posX !== .5)) fail.push('dragging linked arms did not move the body');
+    const now = RT.frame(.3); let off = 0, still = 0, n = 0;
+    for(let y = 0; y < W; y++) for(let x = 4; x < W - d - 4; x++) for(let c = 0; c < 3; c++){ const v = was[4*(y*W + x) + c]; off += Math.abs(now[4*(y*W + x + d) + c] - v); still += Math.abs(now[4*(y*W + x) + c] - v); n++; }
+    if(!(still/n > 2 && off < still*.3)) fail.push(`moved a quarter of the frame, the picture is off by ${(off/n).toFixed(1)} (${(still/n).toFixed(1)} if it had stayed)`);
+    return {fail, note: `off by ${(off/n).toFixed(1)}`, shot: RT.shot()};
+  },
   // every layer of a starter scene draws something: switching it off changes the picture
   async scene(name){
     RT.scene(name); RT.size(160, S.aspect); await RT.compile(scenesInUse());
@@ -1183,6 +1195,7 @@ async function plan(page){
   add('contextLoss', ['flyer', 'trails', 'timeline']);
   add('export', ['gif', 'png', ...(all.webm ? ['webm'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('draws', all.vis);   // every shader compiles, in both sets
+  add('moves', ['linked arms', ...(FULL ? all.vis.filter(id => all.sized.includes(id)) : ['liquidType', 'flower', 'truchet', 'mascots'])]);
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('steer', FULL ? all.steered : QUICK_STEER);
