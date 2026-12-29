@@ -107,8 +107,9 @@ const CHECKS = {
       setLayers([layerFromDef({vis: 'hoarding', preset: 0, blend: 0, key: 0})], 0); });
     step(p, 'no art'); await p.waitForFunction(() => /poster art did not download/.test(errBox.textContent) && errBox.style.display === 'block');
     assert(await p.evaluate(() => { savePNG(); return /still downloading/.test(errBox.textContent); }), 'a PNG is saved without its posters');
+    const glOk = async when => { const e = await p.evaluate(() => gl.getError()); assert(!e, `WebGL error ${e} ${when}`); }; await glOk('while the art is missing');
     step(p, 'art'); await p.evaluate(() => { artUp = true; }); await p.waitForFunction(() => progCache.hoarding && errBox.style.display === 'none').catch(e => { throw new Error(e.message.split('\n')[0] + stepsOf(p)); }); assert(await p.evaluate(() => artTries) >= 2, 'it was not asked for again');
-    await p.evaluate(() => draw(.3, 1)); const err = await p.evaluate(() => gl.getError()); assert(!err, 'WebGL error ' + err); await p.close();
+    await glOk('once the art is there'); await p.evaluate(() => draw(.3, 1)); await glOk('drawing it'); await p.close();
   },
   async modifiers({page}){
     const drag = async key => { await mouseLook(page); const [x, y] = await middle(page), a = await page.evaluate(() => S.g.azim); if(key) await page.keyboard.down(key); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, {steps: 4}); const mode = await page.evaluate(() => mouseGMode); await page.mouse.up(); if(key) await page.keyboard.up(key); return [Math.abs(await page.evaluate(() => S.g.azim) - a), mode]; };
@@ -387,7 +388,8 @@ const CHECKS = {
       // long, because the form the app starts with has to compile first, and on GitHub's Windows machines that has held the page up for over a minute
       await page.waitForFunction(() => { if(!outCtx) return false; const c = outCtx.canvas; if(!c.width) return false; const d = outCtx.getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for(let i = 0; i < d.length; i += 404){ lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo > 40; }, null, {timeout: 180000}).catch(async e => { throw new Error(`no picture in the output window${stepsOf(page)}: ` + JSON.stringify(await page.evaluate(() => ({now: LAYERS.map(l => [l.st.scene, programState(l.st.scene)]), compiling: Object.keys(progPending), size: outCtx && [outCtx.canvas.width, outCtx.canvas.height]})).catch(() => e.message.split('\n')[0]))); });
       step(page, 'closing'); if(i) await page.evaluate(() => closeOutput()); else await pop.close();   // closed by its own button, then from the page
-      await page.waitForFunction(() => { mirrorOut(); return outWin === null; });
+      // as long as for the picture: the same compiles can hold the page up here
+      await page.waitForFunction(() => { mirrorOut(); return outWin === null; }, null, {timeout: 180000}).catch(e => { throw new Error(e.message.split('\n')[0] + stepsOf(page)); });
     }
   },
   // a video file as a layer: dropped, followed live, frame for frame in exports, cut up on the timeline, found again after a reload, and asked for when it is gone.

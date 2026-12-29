@@ -216,13 +216,20 @@ section('shader compile');
       simFinish(id, list){ if(list.some(p => !p.ok)) return 'sim pass failed'; c.simProgs[id] = list; return ''; }};
     vm.createContext(c);
     vm.runInContext(script.slice(script.indexOf('function shaderError'), script.indexOf('function drawSceneRaw')).replace(/^function resize[\s\S]*$/m, '') +
-      '\n;globalThis.P = {programState, getProgram, pollPrograms, finishProgramsNow, scenesReady, progPending, progFailed, resetFrame(){ startsThisFrame = 0; }, get drawPending(){ return drawPending; }};', c);
+      '\n;globalThis.P = {programState, getProgram, pollPrograms, finishProgramsNow, scenesReady, dropArtPrograms, progPending, progFailed, resetFrame(){ startsThisFrame = 0; }, get drawPending(){ return drawPending; }};', c);
     return {P: c.P, made, cache: c.progCache, c};
   };
   { // Neon crossing and Hoarding wait for their pictures too (02t-posters.js)
     const {P, made, cache, c} = mk(true); P.programState('street'); made[0].done = true; P.pollPrograms(); P.finishProgramsNow(['street']);
     ok(!cache.street && P.programState('street') === 'pending', 'a compiled form is not ready before its poster art is');
     c.art = true; P.pollPrograms(); ok(!!cache.street, 'and is as soon as the art is there');
+  }
+  { // the art did not come: failed for a while, then the same compile goes on
+    const {P, made, cache, c} = mk(true); c.SCENES = {street: {}}; P.programState('street'); P.dropArtPrograms('no art');
+    ok(P.programState('street') === 'failed' && !P.progPending.street, 'without its art a form fails, and holds up no other compile');
+    P.dropArtPrograms(''); ok(P.programState('street') === 'pending' && made.length === 1, 'the next try goes on with the same compile');
+    P.dropArtPrograms('no art'); c.art = true; P.dropArtPrograms(''); P.programState('street'); made[0].done = true; P.pollPrograms();
+    ok(!!cache.street && made.length === 1, 'art that comes too late still counts');
   }
   { // with the extension: pending until the driver says done, then ready
     const {P, made, cache} = mk(true);
