@@ -75,7 +75,8 @@ const CHECKS = {
     await new Promise(ok => site.listen(0, 'localhost', ok)); const home = `http://localhost:${site.address().port}/gf/`;
     // this is about what loads, not what draws: without the draw loop, a slow machine isn't held up by eight visits' shaders
     context.setDefaultTimeout(120000); const still = () => document.addEventListener('DOMContentLoaded', () => { window.tick = () => {}; });
-    const visit = async (url = home, google = true) => { step(page, `${mode} visit`); const p = await context.newPage(); p.on('framenavigated', f => step(page, 'opened ' + f.url().replace(home, '/').slice(0, 20))); p.on('crash', () => step(page, 'crashed')); p.on('pageerror', e => step(page, 'error ' + e.message)); await p.addInitScript(quiet); await p.addInitScript(still); if(!google) await p.route(/fonts\.g/, r => r.abort()); await p.goto(url, {waitUntil: 'commit'}); return p; }, ready = p => p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0, null, {polling: 100});
+    const visit = async (url = home, google = true) => { step(page, `${mode} visit`); const p = await context.newPage(); p.on('framenavigated', f => step(page, 'opened ' + f.url().replace(home, '/').slice(0, 20))); p.on('crash', () => step(page, 'crashed')); p.on('pageerror', e => step(page, 'error ' + e.message)); await p.addInitScript(quiet); await p.addInitScript(still); if(!google) await p.route(/fonts\.g/, r => r.abort()); await p.goto(url, {waitUntil: 'commit'}); return p; }, titleOf = async p => { await p.waitForFunction(() => document.title, null, {polling: 50}); return p.title(); },   // visit() returns when the answer starts, before there is a title
+      ready = p => p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0, null, {polling: 100});
     try{
       await page.goto('about:blank');   // the page every check starts with would go on drawing, and take the graphics process from the visits
       // without Google: its answer isn't what this is about, and a slow one holds the page up
@@ -89,10 +90,10 @@ const CHECKS = {
       step(page, 'fonts'); const gaps = await off.evaluate(async () => { const g = await checkFonts(new Map(TEXT_FONTS.filter(f => f !== 'Arial Black').map(f => [f, 'Loop'])), 60000); const ru = await checkFonts(new Map([['Oswald', 'Привет']]), 60000); return [offlineFonts().length, ...[...g, ...ru].map(x => x.fam)]; });
       assert(gaps.join() === '0', 'fonts missing offline: ' + gaps); assert(await off.evaluate(() => loadVendor('mp4-muxer').then(() => !!window.Mp4Muxer)), 'the MP4 writer did not open offline');
       const help = await visit(home + 'help.html'); await help.waitForSelector('h1'); await help.close(); await off.close();
-      for(const m of ['broken', 'slow']){ mode = m; const t = Date.now(), p = await visit(); assert(await p.title() === 'Gradient Forms', `a ${m} site opened ${await p.title()}`); assert(m !== 'slow' || Date.now() - t > 3000, 'the slow site was not waited for'); await p.close(); }
-      site.closeAllConnections(); mode = 'new'; asked = []; const next = await visit(); assert(await next.title() === 'Newer Gradient Forms', 'a new version did not show at once'); await next.waitForFunction(() => typeof appKept !== 'undefined' && appKept !== null, null, {polling: 200});
+      for(const m of ['broken', 'slow']){ mode = m; const t = Date.now(), p = await visit(); assert(await titleOf(p) === 'Gradient Forms', `a ${m} site opened ${await titleOf(p)}`); assert(m !== 'slow' || Date.now() - t > 3000, 'the slow site was not waited for'); await p.close(); }
+      site.closeAllConnections(); mode = 'new'; asked = []; const next = await visit(); assert(await titleOf(next) === 'Newer Gradient Forms', 'a new version did not show at once'); await next.waitForFunction(() => typeof appKept !== 'undefined' && appKept !== null, null, {polling: 200});
       assert(!asked.some(f => f.startsWith('fonts/')), 'a new version downloaded the fonts again'); await next.close();
-      mode = 'gone'; const again = await visit(); assert(await again.title() === 'Newer Gradient Forms', 'the new version was not kept'); await again.close();
+      mode = 'gone'; const again = await visit(); assert(await titleOf(again) === 'Newer Gradient Forms', 'the new version was not kept'); await again.close();
     }catch(e){ throw new Error(e.message.split('\n')[0] + stepsOf(page)); }
     finally { site.closeAllConnections(); site.close(); }
   },
