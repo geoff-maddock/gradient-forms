@@ -206,6 +206,22 @@ const MOTION_DEFS = {
     'Fall to pieces | p.broken sin 1 .35; p.tear sin 1 .3',
     'Change colours | p.offset ramp 1 1',
   ],
+  ribs:[
+    'Flap | p.lift sin 1 .35; p.aim sin 1 .3',
+    'Fan out | p.twist sin 1 .7; p.reach sin 1 .15',
+    'Clench | p.curl sin 1 1.1',
+    'Walk round it | p.yaw ramp 1 6.2832',
+    'Jolt on the beat | p.len kick 4 .3; p.rim kick 4 .8',
+    'Change colours | p.offset ramp 1 1',
+  ],
+  burst:[
+    'Breathe | p.reach sin 1 .15; m.zoom sin 1 .04',
+    'Melt and set | p.melt sin 1 .4',
+    'Walk round it | p.yaw ramp 1 6.2832',
+    'Jump on the beat | p.reach kick 4 .3; p.glow kick 4 .5',
+    'String out | p.pull sin 1 .4; p.flat sin 1 .3',
+    'Change colours | p.offset ramp 1 1',
+  ],
   splinters:[
     'Explode | p.kick sin 1 .4; m.zoom kick 4 .05',
     'Recut | p.crop sin 1 .5',

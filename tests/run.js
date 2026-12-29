@@ -6016,6 +6016,23 @@ section('mascots');
   const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Mascots'); ok(G && G.items.length === 8 && G.items.every(i => defs[i].layers.some(l => l.vis === 'mascots') && defs[i].layers.every(l => l.label)), 'eight scenes, every layer named');
 }
 
+/* Rib fan and Clot burst (02v-ribs.js) */
+section('ribs and bursts');
+for (const id of ['ribs', 'burst']) {
+  const sc = R.SCENES[id], gc = sc.glsl.replace(/\/\/.*$/gm, ''), p = Object.fromEntries(sc.params.map(d => [d[0], d[5]])), n = o => sc.mesh.map(m => m.count({...p, ...o}));
+  ok(!sc.song && R.homeSet(id).id === 'shapes' && R.BANKS[id].length === 6 && R.MOTION_BANKS[id].length === 6, `${id}: needs no sound, listed with the 3D shapes, six presets and six motion sets`);
+  for (const d of sc.params) ok(sc.groups[d[0]], `${id}: ${d[0]} has a group`);
+  for (const b of R.BANKS[id]) for (const k of Object.keys(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${id}: ${b.name} sets ${k} within its range`); }
+  const clocks = gc.match(/\b(uPhase|T)\*.{0,30}/g) || []; ok(clocks.length > 2 && clocks.every(c => /^(uPhase|T)\*floor\(u_\w+ \+ \.5\)/.test(c)), `${id}: everything runs a whole number of times a loop: ` + clocks.join(' | '));
+  if (id === 'ribs') ok(n({}).join() === '28,0' && n({mirror: 0, rows: 3, wiry: 1}).join() === '0,' + 14*3*7 && n({wiry: .5}).join() === '28,' + 28*7, 'a rib is one smooth piece, seven strands, or both on the way between');
+  else ok(n({}).join() === '48000,80' && n({melt: 0, grains: 0}).join() === '0,0', 'lumps are drawn only once some have melted');
+  ok(sc.mesh.every(m => m.grains || m.rows*m.cols < 65536), `${id}: every part within its limits`);
+}
+{
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Bones and bursts');
+  ok(G && G.items.length === 8 && G.items.every(i => defs[i].layers.some(l => ['ribs', 'burst'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'eight scenes, every layer named');
+}
+
 /* Guardian: a mirrored, lacquered face */
 section('guardian');
 {
