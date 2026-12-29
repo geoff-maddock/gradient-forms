@@ -5,13 +5,12 @@ on:
 permissions:
   contents: read
 jobs:
-  live:
+  bake:
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm ci --prefix tests/render && node build.js
-      - run: node tests/exp/live.js --browser=chrome
-      - run: WHAT=visualizers node tests/exp/bench.js --browser=chrome
+      - run: node tests/exp/bake.js --browser=chrome
