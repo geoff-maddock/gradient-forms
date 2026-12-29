@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 131 visualizers, 23 layer effects and 287 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 133 visualizers, 23 layer effects and 293 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -166,6 +166,22 @@ The shape is worked out once for each word, which can take a moment when you dra
 - Over other layers, set the layer's blend to **Screen** so that it only adds light.
 
 Both run on the loop by themselves. With sound playing, each beat sets off new shells or flashes; turn that off with **Burst on the beat** or **Flash on the beat**. Search **Fireworks and light trails** in Browse for six scenes. **Bone carnival** has both too.
+
+## Data diagrams and Decoding names
+
+These two are flat layers that work alone or as a pair. Items take turns round the frame. Each one flicks through a few others, settles, then holds still.
+
+**Data diagrams** draws molecules, bar charts, wire surfaces, dials, solids, graphs, threads and signals in thin lines.
+
+- **Kind** picks one sort or mixes them, and **Set of drawings** gives you other ones.
+- **Small print** adds the codes, crosses and labels. **Drawings flicked through** and **Torn while it changes** set how restless an item is before it settles.
+
+**Decoding names** takes your own list from the **Text** box, one name a line, up to 32 names of 48 letters. Letters start wrong and settle one by one.
+
+- **Show the whole list** puts every name up at once, like a departures board, and changes one line at a time.
+- **Letter weight** and **Letter width** thin or widen any font. **Line up** and **Away from its place** move the names.
+
+To pair them, use both as layers and give them the same **Items / loop**, **Showing at once** and **Places** settings: each name then lands beside its diagram. With sound playing, a new item comes every four beats; change that with **On the beat: beats for each item**. Search **Diagrams and names** in Browse for six scenes. **Bone carnival** has both too.
 
 ## Bones and bursts
 

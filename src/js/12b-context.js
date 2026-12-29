@@ -10,7 +10,7 @@ function forgetGLResources(){
   // Every one kept anywhere has to be dropped here: drawing never asks the card whether a handle still works (gl.isTexture), as each such
   // question holds the page up until the browser's graphics process has caught up
   for(const o of [progCache, progPending, progFailed]) for(const k of Object.keys(o)) delete o[k];
-  resetStagePreview(); TABLE_TEX.clear(); liquidTex.clear();
+  resetStagePreview(); TABLE_TEX.clear(); liquidTex.clear(); diagramTex.clear(); namesTex.clear();
   compProg = null; layerFBs.length = 0; coverageFBs.length = 0; fieldFBs.length = 0; steerFBs.length = 0; fbFloat = null;
   matteProg = null; matteFBs.length = 0;
   forgetXfade();

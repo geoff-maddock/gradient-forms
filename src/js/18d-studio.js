@@ -23,6 +23,8 @@ const DISCOVERY = {
   cutup:'paper collage print', portal:'niche shrine wall of doors glyphs symbols gate door doorway arch corridor tunnel travel fly through temple arcade moon gate keyhole trefoil torii columns stairs palace dream',
   glyphs:'mandala wheel rosette totem symbols icons eye hand moon sun star flame moth mushroom flower lips record dice crown tarot loteria mosaic tiles stickers cut paper pop art mystic garden torn fragments scraps shredded shattered newspaper newsprint sheet music barcode map ransom note letters face skull cat bird fish snake camera television fruit food occult witch pentagram tarot ankh goat candle cauldron potion dagger ouroboros bat spider horus alchemy', textHalftone:'paper print type',
   liquidType:'shiny bubble letters chrome metal liquid mercury y2k balloon inflated puffy glossy drip melt coral twigs branches logo title type text words black metal gold',
+  diagrams:'data diagrams charts graph molecule chemistry science technical blueprint wireframe hud readout infographic line drawing histogram beat',
+  decode:'names line-up lineup scramble decode decrypt hacker matrix departures split flap board list credits terminal text words type beat',
   fireworks:'fireworks shells sparks rockets sparkler explosion celebration new year night sky party dashes neon beat',
   lightTrails:'light trails long exposure light painting feathers silk threads hair swoosh streaks flash glow aurora beat',
   ribs:'bones rib cage spine skeleton wings claw talon horn tendril tentacle vertebra creature organic surreal 3d', burst:'beads clots splash explosion splatter goo slime wet melted lumps drops confetti spores organic 3d',

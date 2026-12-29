@@ -317,7 +317,8 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uShift) gl.uniform2f(loc.uShift, VIEW_SHIFT[0] - (g.posX || 0), VIEW_SHIFT[1] - (g.posY || 0));
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
   f('uSingleTr', single ? 1 : 0); f('uOpaqueOut', single === 2 ? 1 : 0);
-  if(sc.text){ if(!sc.textFor || textShown(st, ep)) bindText(st, loc); else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); } }
+  if(sc.list) bindNames(loc, st);   // a list of names, a letter at a time (05i-diagrams.js)
+  else if(sc.text){ if(!sc.textFor || textShown(st, ep)) bindText(st, loc); else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); } }
   if(loc.uDrawn) bindDrawn(st, loc);
   if(sc.image) bindCutout(st, loc, ph);
   if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', (recording ? recording.spec : audioActive()) ? 1 : 0); }   // Spectrum: live audio, an export's baked file, or its own loop
@@ -325,10 +326,11 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(loc.uSong) bindSong(loc, st.p, ph);   // the sound of the last few seconds, or a made-up song (08a1-song.js)
   if(loc.uIcons) bindIcons(loc, ep.family, sc.icons && !sc.icons(ep));
   if(loc.uLiquid) bindLiquid(loc, st, ep);   // the swollen letters, worked out once for each word (05h-liquid-type.js)
+  if(loc.uDiagrams) bindDiagrams(loc, st, ep);   // line drawings, sixteen to a sheet (05i-diagrams.js)
   if(loc.uPosters) bindPosters(loc, sc, ep);   // poster art, drawn the first time a cast is seen (02t-posters.js)
   if(sc.kind === 'fx') i1('uSrc', 4);
   if(sc.strobe){ f('uLoopSec', loopSecondsNow()); const k = strobeKick(ep); f('uKickOn', k.on); f('uKickAge', k.age); }
-  if(sc.kicks){ f('uKickN', kickCount()); f('uKickAge', kickAge()); if(loc.uKickAges) gl.uniform4fv(loc.uKickAges, kickAges()); }
+  if(sc.kicks){ f('uLoopSec', loopSecondsNow()); f('uKickN', kickCount()); f('uKickAge', kickAge()); if(loc.uKickAges) gl.uniform4fv(loc.uKickAges, kickAges()); }
 }
 
 /* transparent background: render over black and over white, alpha = 1 - (white - black). Most 3D
