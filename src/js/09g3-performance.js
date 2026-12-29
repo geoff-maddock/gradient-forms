@@ -5,14 +5,14 @@
    itself can still be changed afterwards. It runs on the main loop, so exports,
    links, projects and the timeline carry it like any other setting.
    layer.perf: {target: {lo, hi, d}}. Targets are named as in ROUTE_TARGETS ('x',
-   'scale', 'p.<slider>'), plus 'g.zoom', 'g.azim' and 'g.elev'. d is a list of
+   'scale', 'p.<slider>'), plus 'g.zoom', 'g.azim', 'g.elev', 'g.posX' and 'g.posY'. d is a list of
    points, four characters each: the loop position and the amount, 0-4095.
    ========================================================================== */
 const PERF_RATE = 30, PERF_CELLS = 1800;   // values read per second of the loop, and the most of them
 const PERF_JOIN = .6;       // seconds played past the end, to blend the end into the start
 const PERF_KEYS = 24, PERF_POINTS = 400;   // the most curves on a layer, and points in a curve
 const PERF_TOL = .004;      // how far a curve may stray from what was played, as a share of the slider's range
-const PERF_VIEW = ['zoom', 'azim', 'elev'];
+const PERF_VIEW = ['zoom', 'azim', 'elev', 'posX', 'posY'];
 const PERF_ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 
 // what a target is: its slider row, and whether its two ends are the same place (an angle). null: it can't be recorded

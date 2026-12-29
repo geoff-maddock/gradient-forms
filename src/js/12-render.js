@@ -201,7 +201,7 @@ function shoulderPose(parent, ph){
   const m=motionOffsets(parent,ph);
   const p=motionApply(keyed(parent,'p'),SCENES.boneOracle.params,m.p);
   const g=motionApply(keyed(parent,'g'),GLOBAL,m.g,true);
-  return {zoom:g.zoom*p.size,height:p.height/p.size,breath:p.breath/p.size,lift:p.hover*Math.sin(ph*2*Math.PI)/p.size,hit:p.hit};
+  return {posX:g.posX || 0,posY:g.posY || 0,zoom:g.zoom*p.size,height:p.height/p.size,breath:p.breath/p.size,lift:p.hover*Math.sin(ph*2*Math.PI)/p.size,hit:p.hit};
 }
 function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   let P;
@@ -244,6 +244,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   }
   if(st.scene==='thornWings') f('uFigureLift',wingLift/g.zoom);
   if(pose){
+    if(loc.uShift) gl.uniform2f(loc.uShift, VIEW_SHIFT[0] - pose.posX, VIEW_SHIFT[1] - pose.posY);   // where the body is
     f('uZoom',pose.zoom); f('u_height',pose.height); f('u_breath',pose.breath);
   }
   const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
@@ -312,7 +313,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   if(keys?.hue != null) M.m.hue = (M.m.hue || 0) + keys.hue;
   setMotionUniforms(loc, M.m);
   if(loc.uJitter) gl.uniform2f(loc.uJitter, JITTER[0], JITTER[1]);
-  if(loc.uShift) gl.uniform2f(loc.uShift, VIEW_SHIFT[0], VIEW_SHIFT[1]);
+  if(loc.uShift) gl.uniform2f(loc.uShift, VIEW_SHIFT[0] - (g.posX || 0), VIEW_SHIFT[1] - (g.posY || 0));
   f('uTransp', matte >= 0 ? 1 : 0); f('uMatte', Math.max(0, matte));
   f('uSingleTr', single ? 1 : 0); f('uOpaqueOut', single === 2 ? 1 : 0);
   if(sc.text){ if(!sc.textFor || textShown(st, ep)) bindText(st, loc); else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); } }

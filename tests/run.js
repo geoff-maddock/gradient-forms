@@ -38,7 +38,7 @@ vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
   '\n;globalThis.R = {LIQUID_KEYS, POSTER_KINDS, POSTER_BANKS, POSTER_THINGS, posterBank, posterPair, posterMix, posterSheet, POSTER_LIST, POSTER_ART, POSTER_GLYPHS, POSTER_WORDS, POSTER_GROUNDS, posterLines, posterSwap, POSTER_NAMES, POSTER_CUTS, POSTER_AT, POSTER_PX, POSTER_TALL, posterInk, posterPen, meshIndices, SONG_LIB, MASCOTS, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
-const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
+const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseOptions, mouseOptionOf, mouseNextOption, MOUSE_MORE, mouseMoveForm, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
 
 ok(R.VIS_ORDER.length === Object.keys(R.SCENES).length, 'every scene is listed in VIS_ORDER');
 {
@@ -1373,7 +1373,28 @@ if (M) {
     ok(st.g.zoom === 3, 'a pinch stops at the zoom limit');
     const fx = {scene: 'fxMarks', p: {}, g: {}};
     ok(M.mousePinchApply(fx, 2) === false && fx.g.zoom === undefined, 'a pinch leaves an effect layer alone');
-    ok(M.mouseNextMode('off') === 'drag' && M.mouseNextMode('drag') === 'xy' && M.mouseNextMode('xy') === 'off', 'D steps Off → Drag → X–Y → Off');
+  }
+  // what D steps through: every form's own list, Move first
+  for (const id of R.VIS_ORDER) {
+    const sc = R.SCENES[id], fx = sc.kind === 'fx', p = Object.fromEntries(sc.params.map(d => [d[0], d[5]])), few = M.mouseOptions(id, p, false), many = M.mouseOptions(id, p, true), ids = l => l.map(o => o.id);
+    ok(few.length >= 1 && few.length <= 4 && many.length <= M.MOUSE_MORE && ids(few).every(k => ids(many).includes(k)), `${id}: a few mouse options, and up to ${M.MOUSE_MORE} (got ${few.length} and ${many.length})`);
+    ok(new Set(ids(many)).size === many.length && !ids(many).includes('none') && many.every(o => o.name && (o.mode === 'xy' || o.words)), `${id}: every mouse option is different and named (got ${ids(many)})`);
+    if (!fx) { const first = sc.params.length && M.mouseDragKind(id) === 'look' ? 'look' : 'move'; ok(few[0].id === first && ids(few).includes('move'), `${id}: dragging moves the form unless told otherwise (got ${ids(few)})`); }
+    else ok(!ids(many).includes('move') && !ids(many).includes('zoom'), `${id}: an effect has no place of its own to drag`);
+    const hid = sc.hides ? sc.hides(p) : [];
+    for (const o of many) if (o.pair) ok(o.pair.length === 2 && o.pair.every(k => { const d = M.mouseParamDef(id, k); return d && d[6] !== M.B && d[2] < d[3] && !hid.includes(k); }), `${id}: the pair ${o.pair} is two sliders on show`);
+  }
+  ok(M.mouseOptions('liquidType', {}, false)[0].id === 'move' || !R.SCENES.liquidType, 'lettering moves when dragged');
+  {
+    const L = M.mouseOptions('flower', {}, false), walk = dir => { const got = []; let at = null; do { at = M.mouseNextOption(L, at && at.id, dir); got.push(at ? at.id : 'off'); } while (at && got.length < 20); return got.join(); };
+    ok(walk(1) === 'move,orbit,xy,off' && walk(-1) === 'xy,orbit,move,off', `D steps through the list to Off, and Shift+D back (got ${walk(1)}; ${walk(-1)})`);
+    ok(M.mouseOptionOf(L, 'drag').id === 'move' && M.mouseOptionOf(L, 'drag', 'orbit').id === 'orbit' && M.mouseOptionOf(L, 'xy', 'orbit').id === 'xy' && M.mouseOptionOf(L, 'drag', 'gone').id === 'move', 'the option picked for a form is kept, and one that is gone or from the other mode gives the first');
+    const fx = M.mouseOptions('fxMarks', {}, false); ok(M.mouseOptionOf(fx, 'drag') === fx[0], 'Drag on an effect with nothing to drag plays what it has');
+    const st = {scene: 'flower', p: {}, g: {posX: 0, posY: 0, zoom: 1}};
+    M.mouseDragApply(st, 'move', {x: .5, y: .5}, {x: .6, y: .4}, .5625);
+    ok(Math.abs(st.g.posX - .1125) < 1e-6 && Math.abs(st.g.posY - .2) < 1e-6, `Move follows the pointer one to one (got ${st.g.posX}, ${st.g.posY})`);
+    M.mouseDragApply(st, 'move', {x: 0, y: 0}, {x: 9, y: 9}, 1); ok(st.g.posX === 2 && st.g.posY === -2, 'Move stops at the ends of its range');
+    M.mouseDragApply(st, 'zoom', {x: .5, y: .5}, {x: .5, y: .3}); ok(st.g.zoom > 1, 'Size: dragging up makes it larger');
   }
   // the wheel in X–Y mode: Zoom, or a third slider
   {
@@ -1469,17 +1490,17 @@ if (M) {
   ok(/touchAction/.test(mf), 'mouse: touch drags play the image instead of scrolling the page');
   ok(/style\.cursor = mouseCursor\(\)/.test(mf) && /'grab'/.test(mf) && /'crosshair'/.test(mf), 'mouse: the cursor shows the mode');
   ok(/buildMouseSection\(\)/.test(fs.readFileSync(path.join(__dirname, '../src/js/13-ui.js'), 'utf8').match(/sc\.kind === 'fx'\)\{[\s\S]*?return;\n  \}/)[0]) && (fs.readFileSync(path.join(__dirname, '../src/js/13-ui.js'), 'utf8').match(/buildMouseSection\(\)/g) || []).length === 2, 'mouse: the Look tab has the Mouse control, for effects too');
-  ok(/'Off'.*'Drag'.*'X–Y'/.test(mf), 'mouse: the control offers Off, Drag and X–Y');
+  ok(/name: 'Off'\}, \.\.\.list\]/.test(mf) && /id="mouseMore"/.test(mf), 'mouse: the control offers Off and the form\'s own options, and the longer list');
   ok(/!SETTINGS\.mouseHold && !flyerDrag && !flyerPartAt\(e\)/.test(mf), 'mouse: hovering over flyer text doesn\'t play the X–Y sliders');
   ok(/#mouseHold'\)\.onchange = e=>\{ SETTINGS\.mouseHold = e\.target\.checked; saveSettings\(\); buildPanel\(\);/.test(mf) && !/'while pressing' : ''/.test(mf), 'mouse: the hint follows press-to-play');
   ok(/L\.lock = !L\.lock;[\s\S]{0,400}syncMouse\(\)/.test(fs.readFileSync(path.join(__dirname, '../src/js/09-layers.js'), 'utf8')), 'mouse: locking a layer updates the chip and cursor');
   ok(/mouseTouches/.test(mf) && /mousePinchApply\(/.test(mf), 'mouse: two fingers pinch to zoom');
   ok(/if\(mouseG\)/.test(mf.slice(mf.indexOf("addEventListener('pointerdown'"), mf.indexOf("addEventListener('pointermove'"))), 'mouse: a second finger joins the press instead of starting a new one');
   { const ks = fs.readFileSync(path.join(__dirname, '../src/js/17-keys.js'), 'utf8');
-    ok(/e\.key==='d'\|\|e\.key==='D'\)\s*setMouseMode\(mouseNextMode\(mouseModeNow\(\)\)\)/.test(ks) && /K\('D'\), 'Mouse over the image/.test(ks), 'mouse: D switches the mouse mode, and the shortcut list says so'); }
+    ok(/e\.key==='d'\|\|e\.key==='D'\)\s*mouseCycle\(e\.shiftKey \? -1 : 1\)/.test(ks) && /K\('⇧ D'\), 'Mouse over the image/.test(ks), 'mouse: D switches the mouse mode, and the shortcut list says so'); }
   ok(/SETTINGS\.mouseWheel\b/.test(mf) && /id="mouseW"/.test(mf) && /target = xy \? mouseWheelTarget\(st\.scene, SETTINGS\.mouseWheel\) : /.test(mf) && /mouseWheelStep\(st, target, /.test(mf), 'mouse: in X–Y the wheel plays the Wheel menu\'s choice, kept per visualizer in settings');
   ok(/mouseFlash\(/.test(mf), 'mouse: the wheel shows what it changed');
-  ok(/mouseModeFor\(mouseModeNow\(\), e\.altKey\)/.test(mf) && /e\.shiftKey \? MOUSE_FINE : 1/.test(mf), 'mouse: Alt and Shift are read from the pointer events');
+  ok(/mouseOpt\(e\.altKey\)/.test(mf) && /e\.shiftKey \? MOUSE_FINE : 1/.test(mf), 'mouse: Alt and Shift are read from the pointer events');
   ok(/e\.ctrlKey/.test(mf.slice(mf.indexOf("addEventListener('wheel'"))) && /e\.deltaY \|\| e\.deltaX/.test(mf), 'mouse: Ctrl-wheel (and a trackpad pinch) zooms, and Shift-wheel\'s sideways scroll still counts');
   { const ks = fs.readFileSync(path.join(__dirname, '../src/js/17-keys.js'), 'utf8');
     ok(/Fine control/.test(ks) && /the other mouse mode/.test(ks), 'mouse: the shortcut list explains Shift and Alt'); }

@@ -596,6 +596,9 @@ body.live #studioDrawer{display:none}
 #focalMark:active{cursor:grabbing}
 #focalMark[hidden]{display:none}
 body.live #focalMark,body.live #mouseChip,body.live #mouseCross{display:none}
+.mouseSeg{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.mouseSeg button{flex:1 1 auto;min-width:0;max-width:100%;padding:5px 9px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mouseSeg button.on{background:#2c3550;border-color:#4a5a88}
 .row.mouseRow{grid-template-columns:118px minmax(0,1fr) auto}
 .autoSet .btns{flex-wrap:wrap}
 .autoSet #autoNote:empty{display:none}
