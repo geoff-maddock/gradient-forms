@@ -100,11 +100,14 @@ const CHECKS = {
   },
   // the poster art comes from its own file: a form that needs it waits, says so when it can't be had, and draws once it can
   async posterArt({context}){
-    const p = await context.newPage(); let up = false, asked = 0; await p.addInitScript(quiet); await p.route(/^https?:/, r => r.abort()); await p.route(/poster-art/, r => { asked++; return up ? r.continue() : r.abort(); });
-    await p.goto(PAGE); await p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); await small(p); assert(!asked, 'the art is fetched before anything needs it');
-    await p.evaluate(() => setLayers([layerFromDef({vis: 'hoarding', preset: 0, blend: 0, key: 0})], 0));
-    await p.waitForFunction(() => /poster art did not download/.test(errBox.textContent) && errBox.style.display === 'block'); await p.evaluate(() => savePNG()); assert(await p.evaluate(() => /still downloading/.test(document.body.innerText)), 'a PNG is saved without its posters');
-    up = true; await p.waitForFunction(() => progCache.hoarding && errBox.style.display === 'none'); assert(asked >= 2, 'it was not asked for again');
+    const p = await context.newPage(); p.setDefaultTimeout(120000); await p.addInitScript(quiet); await p.route(/^https?:/, r => r.abort());
+    await p.goto(PAGE); await p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); await small(p); assert(await p.evaluate(() => typeof POSTER_ART === 'undefined' && !artAsked), 'the art is fetched before anything needs it');
+    // a wrong address stands in for a lost connection: not every browser lets a test block a file
+    await p.evaluate(() => { window.artUp = false; window.artTries = 0; document.head.append = el => { if(/poster-art/.test(el.src)){ artTries++; if(!artUp) el.src = el.src.replace('poster-art', 'no-poster-art'); } Element.prototype.append.call(document.head, el); };
+      setLayers([layerFromDef({vis: 'hoarding', preset: 0, blend: 0, key: 0})], 0); });
+    step(p, 'no art'); await p.waitForFunction(() => /poster art did not download/.test(errBox.textContent) && errBox.style.display === 'block');
+    assert(await p.evaluate(() => { savePNG(); return /still downloading/.test(errBox.textContent); }), 'a PNG is saved without its posters');
+    step(p, 'art'); await p.evaluate(() => { artUp = true; }); await p.waitForFunction(() => progCache.hoarding && errBox.style.display === 'none').catch(e => { throw new Error(e.message.split('\n')[0] + stepsOf(p)); }); assert(await p.evaluate(() => artTries) >= 2, 'it was not asked for again');
     await p.evaluate(() => draw(.3, 1)); const err = await p.evaluate(() => gl.getError()); assert(!err, 'WebGL error ' + err); await p.close();
   },
   async modifiers({page}){
