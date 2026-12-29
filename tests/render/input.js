@@ -74,7 +74,7 @@ const CHECKS = {
     });
     await new Promise(ok => site.listen(0, 'localhost', ok)); const home = `http://localhost:${site.address().port}/gf/`;
     // this is about what loads, not what draws: without the draw loop, a slow machine isn't held up by eight visits' shaders
-    context.setDefaultTimeout(120000); const still = () => document.addEventListener('DOMContentLoaded', () => { window.tick = () => {}; });
+    const still = () => document.addEventListener('DOMContentLoaded', () => { window.tick = () => {}; });
     const visit = async (url = home, google = true) => { step(page, `${mode} visit`); const p = await context.newPage(); p.on('framenavigated', f => step(page, 'opened ' + f.url().replace(home, '/').slice(0, 20))); p.on('crash', () => step(page, 'crashed')); p.on('pageerror', e => step(page, 'error ' + e.message)); await p.addInitScript(quiet); await p.addInitScript(still); if(!google) await p.route(/fonts\.g/, r => r.abort()); await p.goto(url, {waitUntil: 'commit'}); return p; }, titleOf = async p => { await p.waitForFunction(() => document.title, null, {polling: 50}); return p.title(); },   // visit() returns when the answer starts, before there is a title
       ready = p => p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0, null, {polling: 100});
     try{
@@ -100,7 +100,7 @@ const CHECKS = {
   },
   // the poster art comes from its own file: a form that needs it waits, says so when it can't be had, and draws once it can
   async posterArt({context}){
-    const p = await context.newPage(); p.setDefaultTimeout(120000); await p.addInitScript(quiet); await p.route(/^https?:/, r => r.abort());
+    const p = await context.newPage(); await p.addInitScript(quiet); await p.route(/^https?:/, r => r.abort());
     await p.goto(PAGE); await p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); await small(p); assert(await p.evaluate(() => typeof POSTER_ART === 'undefined' && !artAsked), 'the art is fetched before anything needs it');
     // a wrong address stands in for a lost connection: not every browser lets a test block a file
     await p.evaluate(() => { window.artUp = false; window.artTries = 0; document.head.append = el => { if(/poster-art/.test(el.src)){ artTries++; if(!artUp) el.src = el.src.replace('poster-art', 'no-poster-art'); } Element.prototype.append.call(document.head, el); };
@@ -513,7 +513,7 @@ function parts(list){
     const browser = await launch(args), t = Date.now(); let timer;
     try{
       const context = await browser.newContext({viewport: {width: 1300, height: 850}, hasTouch: true}), page = await context.newPage(), errors = [];
-      page.setDefaultTimeout(120000);   // a software renderer on a busy machine can hold a page up for a minute
+      context.setDefaultTimeout(120000);   // also for pages a check opens itself: a software renderer on a busy machine can hold a page up for a minute
       page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept()); await open(page);   // opening a project asks first
       const note = await Promise.race([fn({page, context, cdp: ENGINE === 'chromium' ? await context.newCDPSession(page) : null}), new Promise((_, no) => { timer = setTimeout(() => no(new Error('timed out' + stepsOf(page))), (ENGINE === 'firefox' ? 600000 : 420000) + SOAK*1500); })]);
       assert(!errors.length, 'page error: ' + errors[0]); console.log(`ok   ${name}  ${typeof note === 'object' ? '\n' + note.map(m => '     ' + JSON.stringify(m)).join('\n') : note || ''} (${((Date.now() - t)/1000).toFixed(1)} s)`);

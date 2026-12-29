@@ -134,6 +134,8 @@ function videoUpload(p, now){
   const made = !p.tex; if(made) p.tex = gl.createTexture();
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  // Safari now and then takes a new picture for the one already in the texture and copies nothing: exports there empty it first
+  if(now && APPLE_BROWSER) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, el);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.generateMipmap(gl.TEXTURE_2D);
@@ -197,12 +199,13 @@ function videoStamp(el){ try{ const f = new VideoFrame(el), at = f.timestamp/1e6
 // tells a late frame from one that is meant to stay, as in slow motion
 async function videoTurned(p, t){
   for(let go = 0; go < 12; go++){
-    const at = videoStamp(p.el); if(at === null) return;
+    const at = videoStamp(p.el); if(at === null) return true;
     if(p.at !== undefined && Math.abs(at - p.at) > .001) p.clip.step = Math.min(p.clip.step || 1, Math.abs(at - p.at));
     const stale = at > t + .002 || p.at === at && t - at >= .9*(p.clip.step || .01); p.at = at;
-    if(!stale) return;
+    if(!stale) return true;
     await new Promise(r => setTimeout(r, 8));
   }
+  return !(p.at > t + .002);   // false: still on a picture from after t, so from an earlier seek
 }
 async function seekVideo(p, t){
   t = Math.min(t + .004, p.clip.dur - .001);   // a little into the frame: files round the times their frames start at
@@ -216,7 +219,8 @@ async function seekVideo(p, t){
         while(el.seeking) if(!await videoEvent(el, ['seeked'], 15000)) throw new Error('stalled');   // that was the end of an earlier seek, from the picture on screen
         if(shown) await shown;   // Safari says it is there a moment before the picture is
         if(el.readyState < 2 && !await videoEvent(el, ['canplay', 'loadeddata'], 15000)) throw new Error('stalled');
-        await videoTurned(p, t);
+        // stuck on an earlier seek's picture: a second seek, a hair further, brings the right one. A file whose first frame starts after t stays as it is
+        for(let more = 1; !await videoTurned(p, t) && more < 3; more++){ const again = videoEvent(el, ['seeked'], 15000); el.currentTime = t + .001*more; if(!await again) throw new Error('stalled'); }
       }
       return;
     }catch(e){
