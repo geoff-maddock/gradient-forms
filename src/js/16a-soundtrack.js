@@ -64,7 +64,7 @@ function spectrumBaker(buffer, once, song = null, lead = song ? SONG_LEAD : SPEC
     }
     const cols = spectrumColumns(bytes, rate, N, SPEC_W);
     spectrumStep(cols, .01, out, wave);
-    if(song && n % 2 === 0) songRow(song, cols, n/2);
+    if(song && n % 2 === 0) songRow(song, cols, n/2, 1/SONG_HZ, audioGain());
   }
   return n => {
     if(at === null || n < at || n - at > lead){ for(const a of [smooth, out.slow, out.peak, out.hold]) a.fill(0); if(song) songReset(song); at = n - lead; step(at); }

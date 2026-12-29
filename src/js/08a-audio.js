@@ -11,6 +11,11 @@ const AUDIO_KEYS = ['bass', 'mid', 'treble', 'level'];
 const AUDIO = {ctx:null, analyser:null, src:null, stream:null, el:null, url:null, kind:'', data:null, last:0, lastHit:0, hits:0, lately:[],
   bass:0, mid:0, treble:0, level:0, onset:0, prevBass:0, peaks:{bass:.05, mid:.05, treble:.05, level:.05}};
 const audioActive = ()=> !!AUDIO.analyser;
+/* Sensitivity, 0 to 4, live and in exports that bake a file: it scales the band levels, the beat pulse, Spectrum's rows and the
+   song, and a beat needs a smaller jump the higher it is. Levels may go past 1, up to AUDIO_TOP, so a loud song doesn't just stay at the top. */
+const AUDIO_GAIN_MAX = 4, AUDIO_TOP = 2;
+const audioGain = ()=> +SETTINGS.audioGain >= 0 ? Math.min(AUDIO_GAIN_MAX, +SETTINGS.audioGain) : 1;
+const gained = (v, g) => Math.min(AUDIO_TOP, v*g);
 
 /* The Spectrum visualizer (#61) reads the analyser through a 256×4 texture, one row each:
    0 the spectrum (log frequency, 30 Hz–16 kHz), 1 the same with a slow fall-off, 2 peak caps
@@ -42,9 +47,9 @@ function triggerStart(wave){
 // fall-off: rises at once, falls ~1.2 per second; caps hold half a second, then fall
 // A: where the rows are kept (the live ones, or an export's); wave: the byte waveform, read from the live analyser if not given
 function spectrumStep(cols, dt, A = AUDIO, wave){
-  const W = SPEC_W, s = A.spec;
+  const W = SPEC_W, s = A.spec, g = audioGain();
   for(let j = 0; j < W; j++){
-    const v = cols[j];
+    const v = Math.min(1, cols[j]*g);
     A.slow[j] = Math.max(v, A.slow[j] - dt*1.2);
     if(v >= A.peak[j]){ A.peak[j] = v; A.hold[j] = .5; }
     else if((A.hold[j] -= dt) < 0) A.peak[j] = Math.max(v, A.peak[j] - dt*.6);
@@ -57,7 +62,7 @@ function spectrumStep(cols, dt, A = AUDIO, wave){
   }
   if(wave){
     const w = wave, st = triggerStart(w), step = Math.max(1, Math.floor((w.length - st)/W/2));   // ~half the buffer after the trigger
-    for(let j = 0; j < W; j++) s[3*W + j] = w[Math.min(w.length - 1, st + j*step)];
+    for(let j = 0; j < W; j++) s[3*W + j] = Math.max(0, Math.min(255, 128 + (w[Math.min(w.length - 1, st + j*step)] - 128)*g));
   }
   AUDIO.specDirty = true;
 }
@@ -96,16 +101,16 @@ function audioStep(now){
   AUDIO.analyser.getByteFrequencyData(AUDIO.data);
   const b = bandsFromSpectrum(AUDIO.data, AUDIO.ctx.sampleRate, AUDIO.analyser.fftSize);
   const cols = spectrumColumns(AUDIO.data, AUDIO.ctx.sampleRate, AUDIO.analyser.fftSize, SPEC_W);
-  spectrumStep(cols, dt); songStep(dt, cols);
-  const sens = Math.max(0, Math.min(1, +SETTINGS.audioSens >= 0 ? +SETTINGS.audioSens : .5)), shape = 2 - 1.5*sens;
+  spectrumStep(cols, dt); const g = audioGain();
+  songStep(dt, cols, g);
   for(const k of AUDIO_KEYS){
     const p = AUDIO.peaks[k] = Math.max(.02, b[k], AUDIO.peaks[k]*(1 - dt*.25));   // peaks fade over ~4 s
-    const target = Math.pow(Math.min(1, b[k]/p), shape);
+    const target = gained(Math.pow(Math.min(1, b[k]/p), 1.25), g);
     AUDIO[k] += (target - AUDIO[k])*(target > AUDIO[k] ? 1 - Math.exp(-dt*40) : 1 - Math.exp(-dt*6));
   }
   const flux = (b.bass - AUDIO.prevBass)/AUDIO.peaks.bass; AUDIO.prevBass = b.bass;
   AUDIO.onset *= Math.exp(-dt*7);
-  if(flux > .12 && now - AUDIO.lastHit > 120){ AUDIO.onset = 1; AUDIO.lastHit = now; AUDIO.hits++; AUDIO.lately = [now, ...AUDIO.lately].slice(0, 4); }
+  if(flux*g > .12 && now - AUDIO.lastHit > 120){ AUDIO.onset = gained(1, g); AUDIO.lastHit = now; AUDIO.hits++; AUDIO.lately = [now, ...AUDIO.lately].slice(0, 4); }
 }
 // value of an "Audio: …" wave. An export uses the motion baked from the file, or silence, so its loop stays seamless
 function audioWave(kind){

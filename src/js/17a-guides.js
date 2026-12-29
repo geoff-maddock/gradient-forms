@@ -148,8 +148,10 @@ const HOW_TO=[
   ['Make a layer react to music','audio file mic bass pulse beat sound',[
     'Select a layer and open Look → Motion. Choose Audio file or Microphone. For a microphone, allow access in the browser.',
     'Choose add a bass pulse to drive zoom and brightness, or pick an Audio wave on a transform. Adjust the amount while listening.',
+    'While sound is on, a bar above Play has Sensitivity. Raise it if the picture barely moves, or lower it if every sound sets it off. It covers beats too, and exports with Bake file motion.',
+    'With an audio file, the same bar shows where you are in the song. Drag it to jump to another part.',
     'Stop releases the input. Save project keeps the motion settings but does not embed the audio file.'
-  ],'Motion',['Motion','Motion','#auStop']],
+  ],'Motion',['Motion','Motion','#audioGain','#audioScrub','#auStop']],
   ['Play looks one after another','timeline sequence playlist saved clips tracks transitions lanes arrange',[
     'Open Timeline in the top bar and choose + Add current look. Load another look and add it too: each goes after the last, two loops long. Drag a clip\'s end to change how long it plays.',
     'Drag a clip over the one before it to make a transition, as long as the overlap. Pick a higher lane to lay looks over one another. Press ▶ to play.',
@@ -308,6 +310,8 @@ walkEl('Show').onclick=()=>{
   const [fallback,note]=({
     '#tlSavedB':['#tlBtn','Open Timeline first'],
     '#auStop':['Motion','Start audio first'],
+    '#audioGain':['Motion','Start audio first'],
+    '#audioScrub':['Motion','Play an audio file first'],
     '#revealPad':['Character builder','Open the pad first'],
     '#playReveal':['Character builder','Record a drag first'],
     '#installApp':['#fileMenu','Only on the live site'],

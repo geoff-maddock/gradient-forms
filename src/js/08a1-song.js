@@ -57,13 +57,13 @@ function hitSlots(hits, now, dt, life, round){
   return hitAt;
 }
 // bands of row `row` from the spectrum's columns (spectrumColumns, 08a-audio.js); dt: the time a row stands for
-function songRow(R, cols, row, dt = 1/SONG_HZ){
+function songRow(R, cols, row, dt = 1/SONG_HZ, gain = 1){
   const v = new Float32Array(SONG_W), n = (SONG_COL1 - SONG_COL0)/SONG_W;
   for(let b = 0; b < SONG_W; b++){
     let x = 0; for(let j = Math.floor(SONG_COL0 + b*n); j < SONG_COL0 + (b + 1)*n; j++) x = Math.max(x, cols[j]);
     R.floor[b] += (x*.85 - R.floor[b])*(1 - Math.exp(-dt*(x*.85 > R.floor[b] ? .8 : 4)));          // creeps up under a steady sound, drops away quickly
     R.top[b] = Math.max(x, .3, R.top[b] - dt*.05);
-    v[b] = Math.pow(Math.max(0, Math.min(1, (x - R.floor[b] - .05)/Math.max(.18, R.top[b] - R.floor[b] - .05))), 1.5);
+    v[b] = Math.min(1, gain*Math.pow(Math.max(0, Math.min(1, (x - R.floor[b] - .05)/Math.max(.18, R.top[b] - R.floor[b] - .05))), 1.5));
   }
   const at = r => ((r % SONG_H) + SONG_H) % SONG_H;
   songSmooth(R.slow, v, dt); songPut(R.px, at(row), v, R.slow); songPut(R.px, at(row + 1), v, R.slow);   // and the next one, which "now" leans on until it is heard
@@ -74,10 +74,10 @@ function songRow(R, cols, row, dt = 1/SONG_HZ){
 /* live sound: as many rows as time has passed, from the spectrum audioStep has just read */
 const SONG = songNew();
 let songClock = 0;
-function songStep(dt, cols){
+function songStep(dt, cols, gain = 1){
   songClock += dt; const to = Math.floor(songClock*SONG_HZ);
   if(SONG.row < 0 || to - SONG.row > SONG_H) SONG.row = to - 1;
-  while(SONG.row < to) songRow(SONG, cols, SONG.row + 1);
+  while(SONG.row < to) songRow(SONG, cols, SONG.row + 1, 1/SONG_HZ, gain);
 }
 
 /* The made-up song: `calls` calls a loop, each a few notes with a pitch that glides. The same settings always give the same song. */

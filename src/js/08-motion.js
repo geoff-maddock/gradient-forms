@@ -1466,7 +1466,9 @@ function buildMotionSection(){
   sec.querySelector('#auStop').onclick = ()=>{ audioStop(); buildPanel(); tlRender(); };
   const pulse = sec.querySelector('#auPulse');
   if(pulse) pulse.onclick = e=>{ e.preventDefault(); addAudioPulse(); buildPanel(); saveHashSoon(); };
-  sec.appendChild(sliderRow(['audioSens','Audio sensitivity',0,1,.01,.5], SETTINGS, saveSettings));
+  const sens = sliderRow(['audioGain','Sensitivity',0,AUDIO_GAIN_MAX,.05,1], SETTINGS, saveSettings);
+  sens.id = 'auSens'; sens.title = 'How strongly everything reacts to the sound, beats included. 1 is normal, 0 is not at all';
+  sec.querySelector('.aumeters').after(sens); adv(sens, !!(AUDIO.pending || audioActive()) || SETTINGS.audioGain !== 1);
   sec.querySelector('#moAdd').onchange = e=>{
     const info = tgtInfo(S.scene, e.target.value); if(!info) return;
     const [wave, cyc, amt] = info.def;
@@ -1475,7 +1477,7 @@ function buildMotionSection(){
     buildPanel(); saveHashSoon();
   };
   // the transforms behind a set, one by one: shown while sound is on, since that is where a wave is picked
-  for(const el of [list, sec.querySelector('#moAdd'), sec.querySelector('.saveRow'), sec.querySelector('#moMsg'), sec.lastElementChild]) adv(el, !!(AUDIO.pending || audioActive()));
+  for(const el of [list, sec.querySelector('#moAdd'), sec.querySelector('.saveRow'), sec.querySelector('#moMsg')]) adv(el, !!(AUDIO.pending || audioActive()));
   const msg = t=>{ sec.querySelector('#moMsg').textContent = t; };
   sec.querySelector('#moSave').onclick = ()=>{
     const inp = sec.querySelector('#moName');

@@ -800,7 +800,7 @@ section('shortcuts');
 /* 23. audio-reactive motion (synthetic spectra) */
 section('audio');
 {
-  const c = {console, SETTINGS: {audioSens: .5}, recording: null, songStep(){}, songReset(){}};
+  const c = {console, SETTINGS: {audioGain: 1}, recording: null, songStep(){}, songReset(){}};
   vm.createContext(c);
   vm.runInContext(script.slice(script.indexOf('const AUDIO_BANDS'), script.indexOf('async function audioConnect')) +
     ';globalThis.A = {AUDIO, bandsFromSpectrum, audioStep, audioWave, audioActive};', c);
@@ -821,6 +821,13 @@ section('audio');
   step(20);
   ok(A.AUDIO.bass > .7 && A.AUDIO.bass <= 1, `loud bass reads near the top, never above 1 (${A.AUDIO.bass.toFixed(2)})`);
   ok(A.audioWave('aBass') === A.AUDIO.bass && A.audioWave('aOnset') === A.AUDIO.onset, 'audio waves read the live envelopes');
+  // sensitivity: 0 is still, 2 doubles the levels, and a small jump is a beat only when it is high
+  const jump = (gain, v) => { c.SETTINGS.audioGain = gain; frame = spectrum(40, 120, 150); step(400); const n = A.AUDIO.hits; frame = spectrum(40, 120, v); step(20); return {hits: A.AUDIO.hits - n, bass: A.AUDIO.bass}; };
+  const still = jump(0, 240), plain = jump(1, 240), twice = jump(2, 240);
+  ok(still.hits === 0 && still.bass < .01, 'at sensitivity 0 nothing reacts');
+  ok(plain.hits === 1 && Math.abs(twice.bass - 2*plain.bass) < .02, `sensitivity 2 doubles the bass level (${plain.bass.toFixed(2)}, ${twice.bass.toFixed(2)})`);
+  ok(jump(1, 162).hits === 0 && jump(3, 162).hits === 1, 'a small jump in the bass is a beat only at a high sensitivity');
+  c.SETTINGS.audioGain = 1;
   frame = spectrum(40, 120, 0); step(60);
   ok(A.AUDIO.bass < .1 && A.AUDIO.onset < .05, 'silence brings the envelopes and beat pulse back down');
   c.recording = {}; frame = spectrum(40, 120, 240); step(10);
@@ -1715,7 +1722,7 @@ section('live');
   M.onMidi([0xb0, 64, 127]); M.onMidi([0xb0, 64, 127]); M.onMidi([0xb0, 64, 0]); M.onMidi([0xb0, 64, 127]);
   ok(calls.filter(x => x === 'vis:flower').length === 2, 'a CC button fires once per press, not on every repeat');
   // wiring
-  ok(/body\.live #left, body\.live #panel, body\.live #transport, body\.live #tlDock\{display:none\}/.test(html), 'clean output hides the panels, transport and timeline');
+  ok(/body\.live #left, body\.live #panel, body\.live #transport, body\.live #audioBar, body\.live #tlDock\{display:none\}/.test(html), 'clean output hides the panels, transport and timeline');
   ok(/setLive\(!liveOn\)/.test(script) && /e\.key === 'Escape' && liveOn/.test(script), 'F toggles clean output and Esc leaves it');
   ok(/requestFullscreen\(\)\.catch/.test(fnSource('setLive')), 'clean output asks for fullscreen and copes when an embedded page may not');
   ok(/outScale\(w, h, base\)/.test(fnSource('resize')) && /liveOn \? 0 : 32/.test(fnSource('resize')), 'the canvas renders at the output window\'s size, and fills the screen in clean output');
@@ -7836,7 +7843,7 @@ section('timeline');
   }
   ok(/tlSetLane\(\+el\.dataset\.track, \+el\.value\); if\(tlPlay\) tlShow\(tlHead\);/.test(fnSource('tlRender')) && /\$\{tr \? `<select data-track/.test(fnSource('tlRender')), 'each lane above V1 has its blend mode beside it');
   ok(/histRecord\(\);\s*tlEdited\(\);/.test(fnSource('saveHash')), 'every saved change to the look reaches the timeline');
-  ok(/<div id="stage">[\s\S]*<\/div>\s*<div id="tlDock" hidden tabindex="-1" aria-label="Timeline"><\/div>\s*<div id="transport">/.test(html) && /<button id="tlBtn"[^>]*>Timeline<\/button>/.test(html), 'the timeline docks under the picture, above the transport, opened from its button');
+  ok(/<div id="stage">[\s\S]*<\/div>\s*<div id="tlDock" hidden tabindex="-1" aria-label="Timeline"><\/div>\s*<div id="audioBar"[\s\S]*?<\/div>\s*<div id="transport">/.test(html) && /<button id="tlBtn"[^>]*>Timeline<\/button>/.test(html), 'the timeline docks under the picture, above the transport, opened from its button');
   const rd = fnSource('tlRender'), pd = fnSource('tlPointerDown');
   ok(/<b>\$\{esc\(sel\.name\)\}<\/b>/.test(rd) && /<span class="tlBlkN">\$\{esc\(c\.name\)\}<\/span>/.test(rd) && /title="\$\{esc\(c\.name\)\}/.test(rd) && /from \$\{esc\(z\.out\.name\)\} to \$\{esc\(z\.inc\.name\)\}/.test(rd), 'clip names are escaped everywhere they show');
   ok(/const track = TL_TRACKS - 1 - k;/.test(rd) && /const tr = TL_TRACKS - 1 - k; return `<div class="\$\{tr === tlLane \? 'cur' : ''\}"><button class="tlLaneB"/.test(rd), 'the top lane is drawn at the top');
