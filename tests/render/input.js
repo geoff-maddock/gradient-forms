@@ -376,6 +376,43 @@ const CHECKS = {
       await page.waitForFunction(() => { mirrorOut(); return outWin === null; });
     }
   },
+  // a video file as a layer: dropped, followed live, frame for frame in exports, cut up on the timeline, found again after a reload, and asked for when it is gone.
+  // count.webm is 3 s at 30 a second and shows its own frame number: the left half's grey is the ones, the right half's the tens
+  async videos({page}){
+    if(!await page.evaluate(() => document.createElement('video').canPlayType('video/webm; codecs="vp8"'))) return 'this browser plays no WebM here';
+    const b64 = require('fs').readFileSync(path.join(__dirname, 'count.webm')).toString('base64');
+    const tools = () => page.evaluate(() => {
+      resize = () => {}; canvas.width = 320; canvas.height = 180;
+      window.shown = () => { const q = new Uint8Array(4), at = x => { gl.readPixels(x, 90, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, q); return Math.round(q[0]/25.6); }; return at(80) + 10*at(240); };
+      window.frames = async (list, fps = 30) => { Object.assign(EXP, {format: 'webm', fps, speed: 1}); const plan = exportPlan(), out = []; plan.w = 320; plan.h = 180; recording = exportJob = {cancel: false}; try{ await videosReady(plan); for(const i of list){ await exportFrame(plan, i, i/fps); out.push(shown()); } }finally{ recording = exportJob = null; } return out.join(); };
+      window.timed = o => { S.video = cleanVideo({...S.video, from: 0, to: 0, speed: 1, fit: 0, times: 1, ...o}); };
+    });
+    const drop = () => page.evaluate(b64 => { const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'count.webm', {type: 'video/webm'}), d = new DataTransfer(); d.items.add(f); for(const t of ['dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, {bubbles: true, cancelable: true, dataTransfer: d})); }, b64);
+    const same = (got, want, what) => assert(got === want, `${what}: frames ${got}, not ${want}`);
+    step(page, 'drop'); await page.evaluate(() => { setLayers(['tiles', 'fxMosh'].map(vis => layerFromDef({vis, preset: 0, blend: 0, key: 0})), 0); setPlaying(false); }); await tools(); await drop();
+    await page.waitForFunction(() => LAYERS.some(l => l.st.video)); assert(await page.evaluate(() => LAYERS.map(l => l.st.scene).join()) === 'tiles,video,fxMosh', 'a dropped video did not go in under the effect');
+    await page.evaluate(async () => { const v = S.video; setLayers([layerFromDef({vis: 'video', preset: 0, blend: 0, key: 0})], 0); S.video = v; S.aspect = 1.7778; S.g.loop = 2; await waitForPrograms(['video']); buildPanel(); });
+    step(page, 'live'); const live = await page.evaluate(async () => {
+      setPlaying(true); let off = 99; for(const end = performance.now() + 60000; performance.now() < end && off > 6;){ await new Promise(r => setTimeout(r, 100)); const s = VID.seen.get(S.video.id); if(!s) continue; draw(phase, 1); const want = Math.floor(videoAt(S.video, 0, VID.clock - s.base)*30), d = Math.abs(shown() - want); if(want > 9) off = Math.min(d, 90 - d); }
+      setPlaying(false); return off; }); assert(live <= 6, `the picture is ${live} frames off while it plays`);
+    step(page, 'exports'); const run = (o, list, fps) => page.evaluate(async ([o, list, fps]) => { timed(o); return frames(list, fps); }, [o, list, fps]), first = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 40, 59];
+    same(await run({}, first), first.join(), 'at its own speed'); same(await run({from: 1, to: 2, speed: 2}, [0, 1, 14, 15, 16]), '30,32,58,30,32', 'a part at double speed');
+    same(await run({fit: 1, times: 2}, [0, 1, 29, 30, 31]), '0,3,87,0,3', 'twice in a loop'); same(await run({speed: .5}, [0, 1, 2, 3, 4, 5]), '0,0,1,1,2,2', 'at half speed'); same(await run({}, [0, 4, 5, 25, 49], 25), '0,4,6,30,58', 'at 25 a second');
+    step(page, 'timeline'); const cut = await page.evaluate(async () => {
+      timed({}); TL.clips = []; tlHead = 0; const a = tlAdd(0); timed({from: 1, speed: 2}); const b = tlAdd(0); a.end = 1; b.start = 1; b.end = 1.5; a.trans = b.trans = 'cut'; EXP.timeline = true; EXP.tlPart = 'all'; const was = tlPlay; tlPlay = {cur: null, out: null};
+      const plan = exportPlan(); const out = {timeline: !!plan.timeline, got: await frames([0, 10, 29, 30, 31, 44])}; tlPlay = was; EXP.timeline = false; return out; });
+    assert(cut.timeline, 'the export is not of the timeline'); same(cut.got, '0,10,29,30,32,58', 'two clips on the timeline');
+    step(page, 'gif'); const gif = await page.evaluate(async () => { TL.clips = []; tlHead = 0; tlRender(); timed({}); let size = 0; window.saveFile = async (n, b) => { size = b.size; return 'saved'; }; Object.assign(EXP, {format: 'gif', gifLong: 240, gifFps: 10}); openExport(); await startExport(); const said = expEl.querySelector('#eStatus').textContent; closeExport(); return {size, said}; });
+    assert(gif.size > 1000, 'no GIF: ' + gif.said);
+    step(page, 'project'); assert(await page.evaluate(() => { const was = JSON.stringify(S.video), file = JSON.stringify(projectData()); setLayers([layerFromDef({vis: 'tiles', preset: 0, blend: 0, key: 0})], 0); openProject(JSON.parse(file)); return JSON.stringify(S.video) === was; }), 'a project lost its video');
+    step(page, 'reload'); const kept = await page.waitForFunction(() => VID.clips.get(S.video.id).kept !== null, null, {timeout: 20000}).then(() => page.evaluate(() => VID.clips.get(S.video.id).kept));
+    const again = async () => { await page.evaluate(() => { saveHash(); flushPendingSave(); }); await page.reload(); await page.waitForFunction(() => typeof S !== 'undefined' && !!S?.video); await tools(); await page.evaluate(() => { setPlaying(false); return waitForPrograms(['video']); }); await page.waitForFunction(() => videoClip(S.video).state !== 'loading', null, {polling: 100}); return page.evaluate(() => VID.clips.get(S.video.id).state); };
+    if(kept){ assert(await again() === 'ready', 'the video was not found after a reload'); same(await page.evaluate(() => frames([3, 33])), '3,33', 'after a reload'); await page.evaluate(() => forgetVideos()); }
+    step(page, 'gone'); assert(await again() === 'missing', 'a forgotten video is still there'); assert(/count\.webm/.test(await page.evaluate(() => frames([0]).catch(e => e.message))), 'an export without the file does not name it');
+    await page.evaluate(() => setLayers([...LAYERS, layerFromDef({vis: 'tiles', preset: 0, blend: 0, key: 0})], 1)); await drop(); await page.waitForFunction(() => [...VID.clips.values()][0].state === 'ready');
+    assert(await page.evaluate(() => LAYERS.map(l => l.st.scene).join()) === 'video,tiles', 'choosing the missing file again added a layer');
+    return kept ? '' : 'not kept: this browser stores no files for a page opened from disk';
+  },
   async files({page}){
     // nothing is drawn: only the saved look counts, and compiling this scene's robots through Direct3D slows every other check on the machine
     const r = await page.evaluate(() => { window.tick = () => {}; window.draw = () => {}; loadScene(SCENE_DEFS.findIndex(s => s.name === 'Kit box art')); const want = JSON.stringify(lookOfNow()), file = JSON.stringify(projectData()); setLayers([layerFromDef({vis: 'tiles', preset: 0, blend: 0, key: 0})], 0); const msg = openProject(JSON.parse(file)); return {same: JSON.stringify(lookOfNow()) === want, msg: String(msg)}; });

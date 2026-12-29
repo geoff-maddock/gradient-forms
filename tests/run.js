@@ -3523,10 +3523,10 @@ section('more effect layers');
   const raw = fnSource('drawSceneRaw');
   ok(/TEXTURE5\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_PREV\)/.test(raw) && /for\(const u of \[gl\.TEXTURE5, gl\.TEXTURE6, gl\.TEXTURE7\]\)\{ gl\.activeTexture\(u\); gl\.bindTexture\(gl\.TEXTURE_2D, null\); \}/.test(raw) && /f\('uFbDt', FX_DT\)/.test(raw), 'the history is bound for the draw and unbound after');
   const wf = fnSource('warmFeedback');
-  ok(/resetFeedback\(\);/.test(wf) && /renderFrame\(plan\.phaseAt\(plan\.perLoop - k\), -k\/plan\.fps, plan\)/.test(wf), 'exports start trails afresh and render the end of the loop first, so frame 1 has its trails');
+  ok(/resetFeedback\(\);/.test(wf) && /await exportFrame\(plan, plan\.perLoop - k, -k\/plan\.fps\)/.test(wf), 'exports start trails afresh and render the end of the loop first, so frame 1 has its trails');
   for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'recordRealtime']) ok(/warmFeedback\(plan\);/.test(fnSource(fn)), `${fn} warms the trails up before its first frame`);
   // a part of a timeline keeps its place in the whole export: baked audio and the trails follow this time
-  for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'recordRealtime']) ok(/renderFrame\(plan\.phaseAt\(i\), \(plan\.first \+ i\)\/(plan\.)?fps, plan\)/.test(fnSource(fn)), `${fn} times each frame from the start of the whole export`);
+  for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'recordRealtime']) ok(/await exportFrame\(plan, i, \(plan\.first \+ i\)\/(plan\.)?fps\)/.test(fnSource(fn)), `${fn} times each frame from the start of the whole export`);
   // Dither: the Bayer matrix, the glyph ramp, blue noise
   const dg = R.SCENES.fxDither.glsl;
   const bayer = (x, y, bits) => { let v = 0; for (let b = 0; b < bits; b++) { const xb = (x >> b) & 1, yb = (y >> b) & 1; v = (v << 2) | ((xb ^ yb) << 1) | yb; } return v; };
@@ -4653,7 +4653,7 @@ section('image cut-out');
   ok(/UNPACK_FLIP_Y_WEBGL, true\); gl\.pixelStorei\(gl\.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true\)/.test(gc) && /UNPACK_FLIP_Y_WEBGL, false\); gl\.pixelStorei\(gl\.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false\)/.test(gc), 'uploaded premultiplied and flipped, and the unpack state put back for the other textures');
   ok(/generateMipmap/.test(gc) && /LINEAR_MIPMAP_LINEAR/.test(gc) && /CLAMP_TO_EDGE/.test(gc) && /cutoutTex\.size > 6/.test(gc), 'mipmapped (shrinks cleanly), and only a few pictures kept on the GPU');
   ok(/gl\.TEXTURE3/.test(bc) && /uniform1i\(loc\.uImg, 3\)/.test(bc) && /SAFE_IMAGE\.test\(url\)/.test(bc) && /uImgOn, e \? 1 : url \? -1 : 0/.test(bc), 'bound on unit 3 (clear of the other textures); only an inline image is ever loaded; loaded / decoding / absent');
-  ok(/if\(sc\.image\) bindCutout\(st, loc\);/.test(script) && /\(sc\.image \? IMAGE_LIB : ''\)/.test(fnSource('buildSource')) && /uniform sampler2D uImg;\\nuniform vec2 uImgSize;\\nuniform float uImgOn;/.test(script), 'the picture is bound and declared only for the cut-out');
+  ok(/if\(sc\.image\) bindCutout\(st, loc, ph\);/.test(script) && /\(sc\.image \? IMAGE_LIB : ''\)/.test(fnSource('buildSource')) && /uniform sampler2D uImg;\\nuniform vec2 uImgSize;\\nuniform float uImgOn;/.test(script), 'the picture is bound and declared only for the cut-out');
   // storage: the picture belongs to the look (links, scenes, saved layers), not to presets
   const st = R.stateFromEntry(R.BANKS.cutout[0], 0), other = R.stateFromEntry(R.BANKS.flora[0], 0);
   ok(st.img === '' && other.img === undefined, 'a cut-out starts with no picture (presets carry none); other visualizers have no picture field');
@@ -4666,7 +4666,7 @@ section('image cut-out');
   ok(/if\(sc\.image\)\{/.test(uf) && /imageFileToDataURL\(f, CUTOUT_MAX, 'image\/webp'\)/.test(uf) && /S\.img = data;/.test(uf) && /Images work on Image cut-out, Gradient brush and the text visualizers/.test(uf), 'a chosen or dropped image goes to the cut-out (as WebP), or a text visualizer\'s logo as before');
   ok(/const CUTOUT_MAX = 640;/.test(script) && /cv\.toDataURL\('image\/webp', \.9\)/.test(fnSource('imageFileToDataURL')) && /k = Math\.min\(1, \(max \|\| 256\)\/Math\.max\(w, h\)\)/.test(fnSource('imageFileToDataURL')), 'pictures are capped at 640 px on the longest side (text logos stay at 256), never scaled up');
   const ib = fnSource('buildImageSection');
-  ok(/accept="image\/\*"/.test(ib) && /S\.img = ''; buildPanel\(\); saveHash\(\);/.test(ib) && /if\(sc\.image\) buildImageSection\(\);/.test(script), 'the panel has an Image section: choose, change or remove the picture');
+  ok(/accept="image\/\*"/.test(ib) && /S\.img = ''; buildPanel\(\); saveHash\(\);/.test(ib) && /if\(sc\.image && \(!sc\.clip \|\| S\.img\)\) buildImageSection\(\);/.test(script), 'the panel has an Image section: choose, change or remove the picture');
   // presets and motion
   const B = R.BANKS.cutout, base = B[0];
   ok(B.length === 6 && R.MOTION_DEFS.cutout.length === 6 && sc.params.every(d => d[0] in base.p), 'six presets (the base sets every control) and six motion sets');
@@ -4675,6 +4675,31 @@ section('image cut-out');
   const hs = B.find(b => b.name === 'Hanging sway').p, up = B.find(b => b.name === 'Urn pair').p, sb = B.find(b => b.name === 'Spinning badge').p;
   ok(hs.pivot === 1 && hs.sway > 0 && up.mirror === 1 && up.gap > 0 && Number.isInteger(sb.spin) && sb.spin !== 0, 'hanging sway turns about the top; the urns are a mirrored pair; the badge spins whole turns');
   ok(!/p\.(bob|sway|breathe|spin)\b/.test(R.MOTION_DEFS.cutout.join('\n')), 'motion sets move the placement, never the motion amounts themselves');
+}
+
+section('video files');
+{
+  const V = vm.runInContext('({cleanVideo, videoSpan, videoAt, isVideoFile, videoSeconds})', ctx), near = (a, b) => Math.abs(a - b) < 1e-9;
+  const ref = o => V.cleanVideo({id: 'vabc1234', name: 'a.mp4', dur: 10, ...o});
+  // the reference in a look: a file's id and how it plays, and nothing else gets through
+  ok([null, 5, 'vabc1234', {}, {id: 'https://example.com/a.mp4'}, {id: 'v"><img>'}, {id: 7}].every(o => V.cleanVideo(o) === null), 'only an id this app could have made is a video');
+  ok(JSON.stringify(ref()) === '{"id":"vabc1234","name":"a.mp4","dur":10,"from":0,"to":0,"speed":1,"fit":0,"times":1}', 'a new clip plays all of it at its own speed');
+  const odd = ref({from: 99, to: -4, speed: 1e9, fit: 'yes', times: 2.6, url: 'x', dur: NaN}); ok(odd.dur === 0 && odd.from === 0 && odd.to === 0 && odd.speed === 8 && odd.fit === 1 && odd.times === 3 && !('url' in odd), 'values out of range are brought back, and nothing extra is kept');
+  ok(ref({from: 6, to: 3}).to === 0 && ref({from: 2, to: 5}).to === 5, 'an end before the start means the end of the file');
+  // which moment of the file shows
+  const cut = ref({from: 2, to: 5, speed: 2});
+  ok(near(V.videoAt(cut, .9, 0), 2) && near(V.videoAt(cut, 0, 1), 4) && near(V.videoAt(cut, 0, 1.5), 2) && near(V.videoAt(cut, 0, -.25), 4.5), 'at its own speed: from its start, twice as fast, round again at its end');
+  const fit = ref({from: 2, to: 5, fit: 1, times: 2});
+  ok(near(V.videoAt(fit, 0, 99), 2) && near(V.videoAt(fit, .25, 99), 3.5) && near(V.videoAt(fit, .5, 99), 2) && near(V.videoAt(fit, 1, 99), V.videoAt(fit, 0, 99)), 'in step with the loop: a whole number of times, so the loop closes');
+  ok(['video/mp4', 'video/webm', 'video/quicktime'].every(type => V.isVideoFile({type, name: 'x'})) && V.isVideoFile({type: '', name: 'A.MOV'}) && !V.isVideoFile({type: 'audio/mpeg', name: 'a.mp3'}) && !V.isVideoFile({type: '', name: 'mp4.json'}), 'video files are known by type or by name');
+  // kept with the look, on forms that take a picture only
+  const clean = o => R.sanitizeState(Object.assign({p: {}, g: {}}, o)), v = ref({from: 1});
+  ok(['video', 'cutout', 'pictureDust', 'fever', 'crossing', 'hoarding'].every(scene => clean({scene, video: v}).video?.from === 1) && !('video' in clean({scene: 'flower', video: v})) && !('video' in clean({scene: 'video', video: {id: 'x'}})), 'every form that takes a picture takes a video, and no other');
+  ok(/if\(st\.video\) o\.v = st\.video;/.test(fnSource('compactLook')) && /if\(o\.v\) st\.video = o\.v;/.test(fnSource('expandLook')), 'links carry which video it is');
+  ok(/S\.video && !next\.video\) next\.video = S\.video;/.test(fnSource('applyState')), 'choosing another preset keeps the video');
+  ok(!/fetch\(|XMLHttpRequest|sendBeacon/.test(script.slice(script.indexOf('Video files. A form that takes a picture'), script.indexOf('   GPU context loss'))), 'nothing sends the file anywhere');
+  const g = R.SCENES.video.glsl; ok((g.match(/fwidth/g) || []).length === 1 && !/\btexture\(/.test(g), 'pixel width taken once; the frame is read with an explicit level');
+  ok(/uPhase\*4\./.test(g) && R.SCENES.video.clip && R.BANKS.video.filter(b => b.bg.mode === 2).length === 2, 'the film leader sweeps whole turns, and two presets are on clear grounds');
 }
 
 section('drip curtain');

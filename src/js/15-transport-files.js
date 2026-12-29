@@ -2,7 +2,7 @@
 const playBtn = document.getElementById('play');
 function setPlaying(v){ playing = v; playBtn.textContent = v ? 'Pause' : 'Play'; if(!v) musicHold(); }
 playBtn.onclick = ()=>setPlaying(!playing);
-scrub.oninput = ()=>{ setPlaying(false); phase = +scrub.value; };
+scrub.oninput = ()=>{ setPlaying(false); VID.clock += (+scrub.value - phase)*masterLoop(); phase = +scrub.value; };
 const aspectSel = document.getElementById('aspect'), resSel = document.getElementById('res');
 aspectSel.onchange = ()=>{ for(const l of LAYERS) l.st.aspect = +aspectSel.value; S.aspect = +aspectSel.value; buildPanel(); resize(); saveHashSoon(); };
 resSel.onchange = ()=>{ for(const l of LAYERS) l.st.res = +resSel.value; S.res = +resSel.value; resize(); saveHashSoon(); };
