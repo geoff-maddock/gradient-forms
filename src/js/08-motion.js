@@ -1242,6 +1242,14 @@ const MOTION_DEFS = {
     'Hand-held | m.panX noise 4 .01; m.panY noise 4 .01; m.roll noise 4 .02',
     'Colour steps | p.colorStep sin 1 .2; m.hue step 4 .25',
   ],
+  liquidType:[
+    'Breathe | p.puff sin 1 .25; m.zoom sin 1 .03',
+    'Pour | p.sway sin 1 .5; p.liquid sin 2 .3',
+    'Turn to metal | p.stuff tri 1 .5; p.gloss sin 1 .3',
+    'Change colours | p.ink ramp 1 1',
+    'Jolt on the beat | p.puff kick 4 .5; p.gloss kick 4 .8',
+    'Float | m.panY sin 1 .04; m.roll sin 1 .04',
+  ],
   textDrip:[
     'Ooze | p.goo sin 2 .3; p.width sin 2 .15',
     'Long drips | p.len swell 1 .4',

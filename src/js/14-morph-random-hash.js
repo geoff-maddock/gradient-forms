@@ -3,6 +3,7 @@ let morph = null;
 const sliderReg = [];
 function morphKind(def){
   const [id, label, , , , , type] = def;
+  if(type === 'built') return 'switch';   // worked out once for the whole word, so it changes in one step
   if(type === B || id === 'seed' || id === 'invert') return 'switch';
   if(type === I && label.includes(':')) return 'switch';
   if(type === I && !/loop|cycle|beat|turn|per /i.test(label)) return 'round';

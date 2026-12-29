@@ -27,7 +27,7 @@ const SETS = [
   {id:'collage', kind:'form', name:'Collage & illustration', about:'Cut paper, faces, gems, flowers and wrecked pictures.',
     ids:['cutup', 'pictureDust', 'glyphs', 'beadCoils', 'arcadeConsole', 'flora', 'ribbons', 'gems', 'mask', 'inkPaint', 'carvedRelief', 'specimen', 'gridWreck', 'splinters', 'crossing', 'hoarding']},
   {id:'type', kind:'form', name:'Type', about:'Your words, as neon, chrome, ink and more.',
-    ids:['textBloom', 'textNeon', 'textMarquee', 'textEcho', 'textGlitch', 'textRing', 'textHalftone', 'textDissolve', 'textSynth', 'wordWarp', 'textTopo', 'textReveal', 'textDrip']},
+    ids:['textBloom', 'textNeon', 'textMarquee', 'textEcho', 'textGlitch', 'textRing', 'textHalftone', 'textDissolve', 'textSynth', 'wordWarp', 'textTopo', 'textReveal', 'textDrip', 'liquidType']},
   {id:'machines', kind:'form', name:'Robots & guardians', about:'Walking machines and temple figures.',
     ids:['mecha', 'mechkit', 'guardian']},
   {id:'rituals', kind:'form', name:'Painted rituals', about:'Dark painted figures, wings, relics and ruined places.',

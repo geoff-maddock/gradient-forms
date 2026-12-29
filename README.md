@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 127 visualizers, 23 layer effects and 270 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 128 visualizers, 23 layer effects and 276 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -138,6 +138,18 @@ Turn on a microphone or an audio file under **Motion → Audio** and it grows fr
 **Gilded bloom** is a grainy trunk studded with metal. A hit throws out a splash that tears into threads of liquid metal, or a ruffled petal, and some send off a fan of light. Dust drifts and gathers into threads round it. Both are modelled on Andy Thomas's sound pieces, and like the totem they work out every piece from its age instead of running a simulation. They draw a hundred thousand grains or more, so lower **Loose grains** if they run slowly.
 
 Search **Audio life forms** in Browse for nine scenes built round the four.
+
+## Liquid lettering
+
+**Liquid lettering** swells your words into shiny tubes that run together like something wet. Type in the **Text** box, or use a logo picture there instead.
+
+- **Flat ink → balloon → liquid metal** changes what the letters are made of.
+- **Horns**, **Drips**, **Threads and drops** and **Coral twigs** grow out of them. **Another set of drips and twigs** moves them all.
+- **Run together** joins each letter to the next. **Thinner → bolder** helps when the holes in a heavy font close up.
+- **Outer letters reach up and down** gives the arched outline of a metal band's logo.
+- **Melts away and back** takes the words off in patches once a loop.
+
+The shape is worked out once for each word, which can take a moment when you drag one of the shape sliders. Motion can move the look of the letters but not their shape. Search **Shiny lettering** in Browse for six scenes.
 
 ## Bones and bursts
 

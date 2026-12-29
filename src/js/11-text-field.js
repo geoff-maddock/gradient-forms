@@ -3,7 +3,7 @@ const textCache = new Map();
 // forget the fields drawn with a font, so they're drawn again
 function dropText(fam){
   for(const [k, v] of textCache) if(k.includes('\u0001' + fam + '\u0001')){ gl.deleteTexture(v.tex); textCache.delete(k); }
-  requestDraw();
+  forgetLiquid(); requestDraw();
 }
 let hashMemo = ['', 0];
 function strHash(s){ if(hashMemo[0] === s) return hashMemo[1]; let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } hashMemo = [s, h >>> 0]; return h >>> 0; }
@@ -18,7 +18,7 @@ function getImage(url){
   let e = imageCache.get(url);
   if(!e){
     e = {img: new Image(), ok: false};
-    e.img.onload = ()=>{ e.ok = true; for(const [k, v] of textCache) if(k.startsWith('img\u0001')){ gl.deleteTexture(v.tex); textCache.delete(k); } requestDraw(); };
+    e.img.onload = ()=>{ e.ok = true; for(const [k, v] of textCache) if(k.startsWith('img\u0001')){ gl.deleteTexture(v.tex); textCache.delete(k); } forgetLiquid(); requestDraw(); };
     e.img.src = url; imageCache.set(url, e);
   }
   return e.ok ? e.img : null;
@@ -43,7 +43,7 @@ function labelParts(inside, W, H){
 // a logo or picture as a distance field: the image height is one em (unless very wide); inside is
 // opaque pixels for images with transparency, else bright pixels (dark-on-light is detected from
 // the border), and Invert flips it
-function buildImageField(t, img){
+function buildImageField(t, img, keep){
   const F = 220, iw = img.naturalWidth || 512, ih = img.naturalHeight || 512, ar = iw/ih;
   let dh = F, dw = F*ar; if(dw > 1800){ dw = 1800; dh = dw/ar; }
   const pad = Math.round(F*.55), W = Math.ceil(dw + 2*pad), H = Math.ceil(dh + 2*pad);
@@ -62,7 +62,7 @@ function buildImageField(t, img){
     inside[i] = ((flip ? 1 - m : m) > thr) ? 1 : 0;
   }
   const parts = labelParts(inside, W, H);
-  const tex = sdfTexture(inside, x => parts.col[x], W, H, F);
+  const tex = sdfTexture(inside, x => parts.col[x], W, H, F, keep);
   const pos = charBuf(); parts.big.forEach((p, i)=>setChar(pos, i, ((p.x0 + p.x1 + 1)/2 - W/2)/F, (H/2 - (p.y0 + p.y1 + 1)/2)/F, (p.x1 - p.x0 + 1)/F, (p.y1 - p.y0 + 1)/F));
   return {tex, box:[W/F, H/F], size:[W, H], ink:[dw/F, dh/F], chars: parts.count, pos};
 }
@@ -86,7 +86,8 @@ function edt2d(grid, W, H){
 }
 // signed distance field texture from an inside/outside mask: R = distance in em (negative inside),
 // G = part index (letter, or connected shape of an image) from idAt(x, y)
-function sdfTexture(inside, idAt, W, H, F){
+// keep: give the numbers back instead of a texture (Liquid lettering builds on them, 05h-liquid-type.js)
+function sdfTexture(inside, idAt, W, H, F, keep){
   const N = W*H, outG = new Float64Array(N), inG = new Float64Array(N);
   for(let i = 0; i < N; i++){ outG[i] = inside[i] ? 0 : 1e20; inG[i] = inside[i] ? 1e20 : 0; }
   edt2d(outG, W, H); edt2d(inG, W, H);
@@ -98,6 +99,7 @@ function sdfTexture(inside, idAt, W, H, F){
     for(let y = 0; y < H; y++){ const o = y*W; for(let x = 0; x < W; x++){ let acc = 0; for(let k = -R; k <= R; k++){ const xx = Math.min(W - 1, Math.max(0, x + k)); acc += sdf[o + xx]; } tmp[o + x] = acc*inv; } }
     for(let x = 0; x < W; x++){ for(let y = 0; y < H; y++){ let acc = 0; for(let k = -R; k <= R; k++){ const yy = Math.min(H - 1, Math.max(0, y + k)); acc += tmp[yy*W + x]; } sdf[y*W + x] = acc*inv; } }
   }
+  if(keep){ for(let i = 0; i < N; i++) sdf[i] /= F; return sdf; }
   const data = new Float32Array(N*2);
   for(let y = 0; y < H; y++) for(let x = 0; x < W; x++){ const i = y*W + x; data[i*2] = sdf[i]/F; data[i*2 + 1] = idAt(x, y); }
   const tex = gl.createTexture();
@@ -110,8 +112,8 @@ function sdfTexture(inside, idAt, W, H, F){
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return tex;
 }
-function buildTextField(t, F){
-  if(+t.useImage && t.image && SAFE_IMAGE.test(t.image)){ const img = getImage(t.image); if(img) return buildImageField(t, img); t = Object.assign({}, t, {str: ' '}); }   // blank until the image has loaded
+function buildTextField(t, F, keep){
+  if(+t.useImage && t.image && SAFE_IMAGE.test(t.image)){ const img = getImage(t.image); if(img) return buildImageField(t, img, keep); t = Object.assign({}, t, {str: ' '}); }   // blank until the image has loaded
   F = F || 150;
   const fam = TEXT_FONTS.includes(t.font) ? t.font : 'Anton';
   const font = `${FONT_WEIGHT[fam] || '400'} ${F}px ${FONTS_OUT.has(fam) ? '' : `"${fam}", `}"Arial Black", sans-serif`;
@@ -129,7 +131,7 @@ function buildTextField(t, F){
   const inkW = Math.max(...layout.map(l => l.w)), inkH = lines.length*lineH;
   const pad = Math.round(F*.55);
   const W = Math.ceil(inkW + 2*pad), H = Math.ceil(inkH + 2*pad);
-  if(W > 2048 && F > 40) return buildTextField(t, Math.floor(F*2000/W));
+  if(W > 2048 && F > 40) return buildTextField(t, Math.floor(F*2000/W), keep);
   cv.width = W; cv.height = H;
   cx.font = font; cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H); cx.fillStyle = '#fff'; cx.textBaseline = 'middle';
   const idRow = [], pos = charBuf();
@@ -146,7 +148,7 @@ function buildTextField(t, F){
   });
   const px = cx.getImageData(0, 0, W, H).data, N = W*H, inside = new Uint8Array(N);
   for(let i = 0; i < N; i++) inside[i] = px[i*4] > 127 ? 1 : 0;
-  const tex = sdfTexture(inside, (x, y)=>idRow[Math.max(0, Math.min(lines.length - 1, Math.floor((y - pad)/lineH)))][x], W, H, F);
+  const tex = sdfTexture(inside, (x, y)=>idRow[Math.max(0, Math.min(lines.length - 1, Math.floor((y - pad)/lineH)))][x], W, H, F, keep);
   return {tex, box:[W/F, H/F], size:[W, H], ink:[inkW/F, inkH/F], chars:id, pos};
 }
 function getTextField(t){

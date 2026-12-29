@@ -1,7 +1,7 @@
 /* ============================================================================
    Scenes: geometry + their own parameters (each param becomes uniform u_<id>)
    ========================================================================== */
-const B = 'bool', I = 'int';
+const B = 'bool', I = 'int', BUILT = 'built';   // built: the page works something out from it once, so nothing moves it during a loop
 const SCENES = {
 flower: {
   name:'Flower', kind:'3d', steps:150, step:.8,
