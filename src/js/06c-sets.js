@@ -23,7 +23,7 @@ const SETS = [
   {id:'light', kind:'form', name:'Light & rhythm', about:'Flat patterns that work hard with a beat.',
     ids:['tiles', 'spectrum', 'bands', 'jaggedRings', 'opArt', 'strobe', 'patternRoom', 'fireworks', 'lightTrails']},
   {id:'design', kind:'form', name:'Graphic design', about:'Backgrounds, shapes, brushes and printed marks to build a poster from.',
-    ids:['gradField', 'shape', 'lines', 'gradBrush', 'gradBlend', 'gradLens', 'cutout', 'texture', 'registration', 'kineticStamps', 'sigil', 'glyphSynth', 'guilloche', 'ribbonLoom', 'signalOrchard']},
+    ids:['gradField', 'shape', 'lines', 'gradBrush', 'gradBlend', 'gradLens', 'cutout', 'video', 'texture', 'registration', 'kineticStamps', 'sigil', 'glyphSynth', 'guilloche', 'ribbonLoom', 'signalOrchard']},
   {id:'collage', kind:'form', name:'Collage & illustration', about:'Cut paper, faces, gems, flowers and wrecked pictures.',
     ids:['cutup', 'pictureDust', 'glyphs', 'beadCoils', 'arcadeConsole', 'flora', 'ribbons', 'gems', 'mask', 'inkPaint', 'carvedRelief', 'specimen', 'gridWreck', 'splinters', 'crossing', 'hoarding']},
   {id:'type', kind:'form', name:'Type', about:'Your words, as neon, chrome, ink and more.',
@@ -74,7 +74,7 @@ function stepForm(id, d){
   return L[i < 0 ? (d > 0 ? 0 : L.length - 1) : (i + d + L.length) % L.length];
 }
 // a starter scene is offered when its forms are; its effects and the plain backgrounds under it don't count
-const SCENE_PLAIN = ['gradField', 'shape', 'lines', 'registration', 'texture', 'cutout'];
+const SCENE_PLAIN = ['gradField', 'shape', 'lines', 'registration', 'texture', 'cutout', 'video'];
 const sceneForms = def => def.layers.map(l => l.vis).filter(v => !isFx(v) && !SCENE_PLAIN.includes(v));
 const sceneOffered = def => sceneForms(def).every(offered);
 // scene groups (groupScenes) without the starters whose sets are off. Yours, your favourites and the scene that is open always stay

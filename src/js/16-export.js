@@ -217,6 +217,7 @@ async function startExport(){
       if(missing.length && gapKey(missing) !== fontsTold){ gaps = missing; throw new Error('Missing fonts'); }
       holdFonts(missing.filter(g => g.late).map(g => g.fam));
     }
+    await videosReady(plan);   // the video files in it (11b-video.js)
     if(flyerActive()) await flyerImagesOrTimeout(4000);   // ...and its logos and photos
     if(exportJob.cancel) throw new Error('Cancelled');
     if(flyerActive()){
@@ -271,7 +272,7 @@ async function warmFeedback(plan){
     for(let k = n; k >= 1; k--){
       if(exportJob.cancel) return;
       if(k % 4 === 0){ setProgress(0, 'Preparing trails… '+(n-k)+' / '+n); await yieldUI(); }
-      renderFrame(plan.phaseAt(-k), (plan.first - k)/plan.fps, plan);
+      await exportFrame(plan, -k, (plan.first - k)/plan.fps);
     }
     return;
   }
@@ -280,7 +281,7 @@ async function warmFeedback(plan){
   for(let k = n; k >= 1; k--){
     if(exportJob.cancel) return;
     if(k % 4 === 0){ setProgress(0, 'Preparing trails… '+(n-k)+' / '+n); await yieldUI(); }
-    renderFrame(plan.phaseAt(plan.perLoop - k), -k/plan.fps, plan);
+    await exportFrame(plan, plan.perLoop - k, -k/plan.fps);
   }
 }
 // webm-muxer gives a file the length at which its last frame starts, so a looping player cuts that frame off.
@@ -332,7 +333,7 @@ async function encodeVideo(plan, fmt){
     for(let i=0;i<total;i++){
       if(exportJob.cancel) return null;
       if(encErr) throw encErr;
-      renderFrame(plan.phaseAt(i), (plan.first + i)/fps, plan);
+      await exportFrame(plan, i, (plan.first + i)/fps); if(exportJob.cancel) return null;
       const vf = videoFrame(copy, {timestamp: Math.round(i*dur), duration: Math.round(dur)});
       try{ enc.encode(vf, {keyFrame: i % gop === 0}); }finally{ vf.close(); }
       if(sound) await sound.upTo((i + 1)/fps, () => exportJob.cancel);
@@ -352,12 +353,12 @@ async function encodeVideo(plan, fmt){
 async function encodeGif(plan){
   const {w, h, fps, perLoop, total} = plan;
   const px = new Uint8Array(w*h*4);
-  const grab = (i)=>{ renderFrame(plan.phaseAt(i), (plan.first + i)/fps, plan); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+  const grab = async i => { await exportFrame(plan, i, (plan.first + i)/fps); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); };
   let gPal = null, gLut = null;
   if(EXP.palette === 'global'){
     setProgress(0, 'Building palette…');
     const samples = [], n = Math.min(12, total);
-    for(let k=0;k<n;k++){ grab(Math.floor(k*total/n)); GifEnc.sampleRGBA(px, w, h, 6000, samples); if(exportJob.cancel) return null; }
+    for(let k=0;k<n;k++){ await grab(Math.floor(k*total/n)); GifEnc.sampleRGBA(px, w, h, 6000, samples); if(exportJob.cancel) return null; }
     gPal = GifEnc.medianCut(samples, 256); gLut = GifEnc.makeLut(gPal);
     await yieldUI();
   }
@@ -368,7 +369,7 @@ async function encodeGif(plan){
   await warmFeedback(plan);   // after the palette samples, which jump about the loop
   for(let i=0;i<total;i++){
     if(exportJob.cancel) return null;
-    grab(i);
+    await grab(i);
     let pal = gPal, lut = gLut;
     if(!pal){ pal = GifEnc.medianCut(GifEnc.sampleRGBA(px, w, h, 12000, []), 256); lut = GifEnc.makeLut(pal); }
     GifEnc.setDiffusePalette(pal);
@@ -398,7 +399,7 @@ async function encodePngSequence(plan){
   await warmFeedback(plan);
   for(let i = 0; i < total; i++){
     if(exportJob.cancel) return null;
-    renderFrame(plan.phaseAt(i), (plan.first + i)/plan.fps, plan);
+    await exportFrame(plan, i, (plan.first + i)/plan.fps);
     const png = await canvasPng();   // the canvas holds premultiplied colour; toBlob writes straight alpha, as PNG needs
     zip.add(`${base}_${String(i + 1).padStart(digits, '0')}.png`, new Uint8Array(await png.arrayBuffer()), png);
     setProgress((i + 1)/total, `Rendering frame ${i + 1} of ${total}${timeLeft(t0, i + 1, total)}`);
@@ -426,11 +427,11 @@ async function recordRealtime(plan){
     mr.onstop = ()=>{ release(); resolve(exportJob && exportJob.cancel ? null : new Blob(chunks, {type:'video/webm'})); };
     try{ mr.start(); }catch(e){ release(); reject(e); return; }
     let i = 0, due = performance.now();   // each frame's time by the clock, so drawing it doesn't add to the length
-    const step = ()=>{
+    const step = async ()=>{
       if(mr.state === 'inactive') return;
       try{
       if(i >= total || !exportJob || exportJob.cancel){ mr.stop(); return; }
-      renderFrame(plan.phaseAt(i), (plan.first + i)/fps, plan); track.requestFrame && track.requestFrame();
+      await exportFrame(plan, i, (plan.first + i)/fps); track.requestFrame && track.requestFrame();
       setProgress(i/total, `Recording frame ${i+1} of ${total} (real time)`);
       i++; due = Math.max(due + 1000/fps, performance.now());   // a slow frame delays the rest, never bunches them up
       setTimeout(step, due - performance.now());

@@ -152,6 +152,7 @@ function compactLook(st){
   if(st.revealTrack) o.rt=st.revealTrack;
   if(st.drawn) o.d = st.drawn;   // strokes drawn on the canvas
   if(st.img) o.i = st.img;   // the cut-out's picture travels with the look
+  if(st.video) o.v = st.video;   // which video file, never the file
   if(!same(st.pal, base.pal)) o.pal = st.pal;
   if(!same(st.bg, base.bg)) o.bg = st.bg;
   if(st.mo && !same(st.mo, base.mo)) o.mo = st.mo;
@@ -168,6 +169,7 @@ function expandLook(o){
   if(o.rt) st.revealTrack=o.rt;
   if(o.d) st.drawn = o.d;
   if(typeof o.i === 'string') st.img = o.i;   // checked by sanitizeState
+  if(o.v) st.video = o.v;
   if(o.pal) st.pal = o.pal; if(o.bg) st.bg = o.bg; if(o.mo) st.mo = o.mo;
   st.aspect = o.ar ?? .5625; st.res = o.r ?? 1;
   return sanitizeState(st);
@@ -216,10 +218,10 @@ function shareUrl(h, loc = location, inViewer = !!(window.claude && typeof windo
   const local = !/^https?:$/.test(loc.protocol) || /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(loc.hostname);
   return (inViewer || local ? SHARE_HOME : loc.origin + loc.pathname + loc.search) + '#' + h;
 }
-function withoutPictures(o){   // the link object with every layer's picture left out; null if there were none
-  const strip = st => { if(!st || st.i === undefined) return st; const c = Object.assign({}, st); delete c.i; return c; };
-  if(Array.isArray(o.L)) return o.L.some(l => l.st && l.st.i !== undefined) ? Object.assign({}, o, {L: o.L.map(l => Object.assign({}, l, {st: strip(l.st)}))}) : null;
-  return o.i !== undefined ? strip(o) : null;
+function withoutPictures(o){   // the link object with every layer's picture and video left out; null if there were none
+  const has = st => !!st && (st.i !== undefined || st.v !== undefined), strip = st => { if(!has(st)) return st; const c = Object.assign({}, st); delete c.i; delete c.v; return c; };
+  if(Array.isArray(o.L)) return o.L.some(l => has(l.st)) ? Object.assign({}, o, {L: o.L.map(l => Object.assign({}, l, {st: strip(l.st)}))}) : null;
+  return has(o) ? strip(o) : null;
 }
 const shortCache = new Map();
 async function shortenUrl(url, get = fetch){
@@ -239,7 +241,7 @@ async function shortLinkForNow(get){
   const o = linkObject(), h = await encodeHash(o);
   hashSeq++; try{ history.replaceState(null, '', '#' + h); }catch(e){}
   const bare = withoutPictures(o), full = shareUrl(bare ? await encodeHash(bare) : h);
-  try{ return {url: await shortenUrl(full, get), note: bare ? 'without your picture' : ''}; }
+  try{ return {url: await shortenUrl(full, get), note: bare ? /"i":/.test(JSON.stringify(o)) ? 'without your picture' : 'without your video' : ''}; }
   catch(e){ return {url: shareUrl(h), note: full.length > SHORT_MAX ? 'full link: too long to shorten' : 'full link: is.gd didn\'t answer'}; }
 }
 function saveHashSoon(){ clearTimeout(hashTimer); hashTimer = setTimeout(()=>{ hashTimer = null; saveHash(); }, 400); }

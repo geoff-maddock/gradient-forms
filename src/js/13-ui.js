@@ -314,7 +314,8 @@ function buildPanel(){
   if(sc.kind !== 'fx' && hasBg(S.scene)) bgSection();   // near the top: below the form's sliders it was hard to find
   if(textShown(S)) buildTextSection();
   if(sc.drawn) buildDrawnSection(); else syncDrawPad();
-  if(sc.image) buildImageSection();
+  if(sc.image) buildVideoSection();   // 13e-video-panel.js
+  if(sc.image && (!sc.clip || S.img)) buildImageSection();
   const s1 = section('Form & motion', true);
   if(sc.lenses) buildLensList(s1);   // Gradient lens: add, remove and reorder its lenses
   if(sc.params.length > 15) buildGroupedParams(s1, S.scene);
@@ -454,8 +455,9 @@ window.addEventListener('drop', e=>{
   e.preventDefault();
   if(/\.json$/i.test(f.name) || f.type === 'application/json') openLibraryFile(f);
   else if(/^image\//.test(f.type)) useImageFile(f);   // a picture for the image cut-out, or a logo for the text visualizers
+  else if([...e.dataTransfer.files].some(isVideoFile)) useVideoFiles(e.dataTransfer.files, 'drop');
   else if(/^audio\//.test(f.type) && !tlDock.hidden) musicLoad(f);
-  else showLibraryMsg(`"${f.name}" is not a .json or image file.${/^audio\//.test(f.type) ? ' Open the timeline to drop a track on it.' : ''}`);
+  else showLibraryMsg(`"${f.name}" is not a .json, image or video file.${/^audio\//.test(f.type) ? ' Open the timeline to drop a track on it.' : ''}`);
 });
 function openLibraryText(text){
   let o; try{ o = JSON.parse(text); }catch(e){ return 'That file is not valid JSON.'; }
@@ -702,7 +704,7 @@ async function imageFileToDataURL(f, max, type){
 async function useImageFile(f){
   const sc = SCENES[S.scene];
   if(sc.image){
-    try{ const data = await imageFileToDataURL(f, CUTOUT_MAX, 'image/webp'); cancelMorph(); S.img = data; buildPanel(); saveHash(); }
+    try{ const data = await imageFileToDataURL(f, CUTOUT_MAX, 'image/webp'); cancelMorph(); S.img = data; delete S.video; buildPanel(); saveHash(); }
     catch(e){ const m = document.getElementById('iMsg'); if(m) m.textContent = 'Couldn\u2019t use that file (' + e.message + ').'; }
     return;
   }
@@ -841,6 +843,7 @@ function buildPresetList(){
 function applyState(next){
   next.aspect = S ? S.aspect : next.aspect; next.res = S ? S.res : next.res;
   if(S && S.scene === next.scene && SCENES[next.scene].image && !next.img) next.img = S.img || '';   // another preset keeps the picture
+  if(S && S.scene === next.scene && S.video && !next.video) next.video = S.video;   // or the video
   if(S && S.scene === next.scene && S.drawn && !next.drawn) next.drawn = S.drawn;   // and your drawing
   if(!next.mo){
     if(S && S.mo && S.scene === next.scene) next.mo = S.mo;

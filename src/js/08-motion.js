@@ -150,6 +150,14 @@ const MOTION_DEFS = {
     'Lights up | p.lights sin 1 .35; p.walls sin 1 .3',
     'Change colours | p.offset ramp 1 1',
   ],
+  video:[
+    'Slow push in | p.size swell 1 .25',
+    'Handheld | p.x sin 1 .02; p.y sin 2 .015; p.rot sin 1 .015; p.size sin 1 .03',
+    'Punch on the beat | p.size kick 4 .1',
+    'Flash on the beat | p.light kick 4 .6',
+    'Colour comes and goes | p.sat sin 1 1',
+    'Tint drift | p.tintPos ramp 1 1',
+  ],
   hoarding:[
     'Swing | p.turn sin 1 .4; p.lean sin 1 .1',
     'Come closer | p.size swell 1 .5',

@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 130 visualizers, 23 layer effects and 282 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 131 visualizers, 23 layer effects and 287 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -195,6 +195,17 @@ Search **Bones and bursts** in Browse for eight scenes built from the two.
 **Hoarding** is one of those posters on a lit board, a wall of them pasted over one another, or a figure cut out on a clear background to put over other layers.
 
 **Poster ink** is an effect that redraws any layers the same way: flat inks, black shadows with sprayed edges, an ink line and a bright rim. **Colours: palette inks → its own** keeps the picture's own colours. Search **Poster city** or **Adverts and monsters** in Browse for ten scenes each.
+
+## Your own video
+
+Drop a video file on the page, or press **+ Add a video file…** in **Layers**. It becomes a **Video clip** layer, under any effects already on top, so Datamosh, Pattern ink, Kaleidoscope and the rest work on your own footage. Search **Your own video** in Browse for five scenes to drop a clip on.
+
+- **From** and **To** pick the part to use. **At its own speed** plays it as filmed or at 0.1 to 8 times that; **In step with the loop** plays it a whole number of times in each loop, so the export repeats without a jump. **Make the loop … like the clip** matches the loop to the clip.
+- The form can fill the frame or show all of the clip, change its brightness, contrast and colour, tint it with the palette, soften its edges, or cut out one colour such as a green screen.
+- **Image cut-out**, **Picture dust**, **Fever room**, **Neon crossing** and **Hoarding** can show a clip instead of a picture: select the layer, then drop the file.
+- On the timeline a clip starts from its **From** point where its timeline clip starts. Exports ask the file for each frame in turn, so no frame is dropped or repeated on a slow computer. That takes longer when the file has few key frames, as downloads often do; footage straight from a phone is quicker.
+- The file never leaves your computer. The browser keeps a copy (up to 2 GB in all) so a saved look finds it again. Links and project files hold only its name and settings: on another computer, choose the same file again and it goes back where it was.
+- Clips play without sound; add music in the export or on the timeline. MP4 with H.264 plays in every browser. Many browsers can't play HEVC or ProRes files, and the app says so.
 
 ## Unlikely pairs and Folded worlds
 
