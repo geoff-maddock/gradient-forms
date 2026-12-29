@@ -16,7 +16,7 @@ catch(e){ console.error(`The render tests need Playwright. Run:\n  npm install -
 function launch(args = []){
   if(ENGINE === 'firefox') return playwright.firefox.launch({firefoxUserPrefs: {'webgl.force-enabled': true, 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true, 'media.autoplay.default': 0}});
   if(ENGINE === 'webkit') return playwright.webkit.launch();
-  const draw = BROWSER === 'chrome' ? (ANGLE ? ['--use-angle=' + ANGLE] : []) : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  const draw = ANGLE ? ['--use-gl=angle', '--use-angle=' + ANGLE] : BROWSER === 'chrome' ? [] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   return playwright.chromium.launch({...(BROWSER === 'chrome' ? {channel: 'chrome'} : {executablePath: process.env.CHROME || undefined}), args: [...draw, '--ignore-gpu-blocklist', '--disable-gpu-watchdog', ...args]});
 }
 module.exports = {BROWSER, ENGINE, launch};

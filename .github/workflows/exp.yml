@@ -6,34 +6,31 @@ permissions:
   contents: read
 jobs:
   exp:
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-latest, mode: swift}
-          - {os: ubuntu-24.04, mode: swift}
-          - {os: ubuntu-latest, mode: swift, channel: chrome}
-          - {os: ubuntu-latest, mode: gl}
-          - {os: ubuntu-24.04-arm, mode: swift}
-          - {os: ubuntu-24.04-arm, mode: gl}
-    env: {CHANNEL: "${{ matrix.channel }}"}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: {node-version: 22}
-      - run: npm ci --prefix tests/render && npx --prefix tests/render playwright-core install --with-deps chromium && node build.js
-      - run: sudo apt-get install -y -qq mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libegl1 > /dev/null
-      - run: lscpu | grep -E "Model name|^CPU|cache"; free -m | head -2
-      - run: node tests/exp/drv.js ${{ matrix.mode }} flower,truchet,fever,songform,guardian,mecha,textNeon
-      - run: timeout 60 node tests/exp/drv.js ${{ matrix.mode }} fever,fever,fever "" 96
-  mac:
-    runs-on: macos-latest
-    timeout-minutes: 30
+          - {name: arm mesa, os: ubuntu-24.04-arm, flags: --angle=gl-egl}
+          - {name: arm swift, os: ubuntu-24.04-arm, flags: }
+          - {name: x86 mesa, os: ubuntu-latest, flags: --angle=gl-egl}
+          - {name: mac full, os: macos-latest, flags: --browser=chrome --full}
+          - {name: mac webkit full, os: macos-latest, flags: --browser=webkit --full}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm ci --prefix tests/render && node build.js
-      - run: node tests/exp/bench.js --browser=chrome | sed 's/^--.*//'
+      - if: runner.os == 'Linux'
+        run: npx --prefix tests/render playwright-core install --with-deps chromium && sudo apt-get install -y -qq mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libegl1 > /dev/null
+      - if: contains(matrix.flags, 'webkit')
+        run: npx --prefix tests/render playwright-core install --with-deps webkit
+      - run: node tests/render/run.js ${{ matrix.flags }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pictures-${{ strategy.job-index }}
+          path: tests/render/out
+          if-no-files-found: ignore
