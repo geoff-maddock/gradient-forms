@@ -570,7 +570,10 @@ const CHECKS = {
       RT.vis('flower'); const before = JSON.stringify(lookOfNow()), plain = withoutRack(() => pic()); chk(RT.diff(pic(), plain) > 1, 'nothing happens over a single form'); chk(JSON.stringify(lookOfNow()) === before, 'drawing changed the look'); chk(LAYERS.length === 1, 'drawing changed the layers');
       // Trails keep a history here too; the still of a slot is of the look alone
       put('fxTrails'); resetFeedback(); for(const p of [.1, .15, .2, .25]) pic(p); chk(RT.diff(pic(), plain) > .5, 'Trails leave no trail');
-      put('fxDither'); const still = stageStill(); RACK.slots = []; pic(phase); chk(still === stageStill(), 'a slot still has the effects in it');
+      put('fxDither'); const still = stageStill(); pic(phase); const withThem = thumbData(canvas, 0, 0, canvas.width, canvas.height); RACK.slots = []; pic(phase); const plainStill = stageStill();
+      // as pictures, not as files: Chrome may move the small canvas between the graphics chip and the processor, and they shrink a picture a shade differently
+      const px = async url => { const i = new Image(); i.src = url; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+      const [a, b, c] = await Promise.all([still, plainStill, withThem].map(px)), same = RT.diff(a, b), far = RT.diff(c, b); chk(same < 1 && far > same*4 + 1, `a slot still has the effects in it (${same.toFixed(2)} from the bare look, which the effects change by ${far.toFixed(2)})`);
       // Finish comes after the effects: a crushed black can only darken what they drew
       put('fxKaleido'); GRADE.black = 1; const graded = pic(); GRADE.black = 0; const un = pic(); chk(RT.diff(graded, un) > .5 && graded.every((v, i) => i % 4 === 3 || v <= un[i] + 2), 'Finish is not applied after the effects');
       // the flyer's type stays clear of them unless asked

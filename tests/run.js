@@ -36,7 +36,8 @@ const looksCode = between('const LOOP_DEF', '/* ====');
 const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >= TEMPO_MIN && b <= TEMPO_MAX;` + between('const MUSIC_RATE', '/* the picture of it: one canvas') + between('const TL_KEY', '/* the docked editor'), tlSavedCode = between('const TL_LIB_KEY', "/* Saved, in the timeline's header */");
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
-vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
+const posterArt = fs.readFileSync(path.join(ROOT, 'dist/poster-art.js'), 'utf8');   // the page fetches it when a form needs it
+vm.runInContext(posterArt + script.slice(0, cut) + '\n' + morphKind +
   '\n;globalThis.R = {LIQUID_KEYS, POSTER_KINDS, POSTER_BANKS, POSTER_THINGS, posterBank, posterPair, posterMix, posterSheet, POSTER_LIST, POSTER_ART, POSTER_GLYPHS, POSTER_WORDS, POSTER_GROUNDS, posterLines, posterSwap, POSTER_NAMES, POSTER_CUTS, POSTER_AT, POSTER_PX, POSTER_TALL, posterInk, posterPen, meshIndices, SONG_LIB, MASCOTS, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
@@ -209,15 +210,20 @@ section('shader compile');
       getProgramParameter: (p, k) => k === 99 ? p.done : k === 3 ? p.ok : 0, getShaderParameter: () => false,
       getShaderInfoLog: () => 'ERROR: 0:2: oops', getProgramInfoLog: () => 'link failed', getActiveUniform: () => null, getUniformLocation: () => null,
       getExtension: n => n === 'KHR_parallel_shader_compile' && ext ? {COMPLETION_STATUS_KHR: 99} : null};
-    const c = {console, gl, VS: 'vs', progCache: {}, programSource: id => 'void main(){}\n' + id, progScene: id => id, SCENES: new Proxy({sim1: {sim: {}}}, {get: (t, k) => t[k] || {}}), simProgs: {},
+    const c = {console, gl, VS: 'vs', progCache: {}, programSource: id => 'void main(){}\n' + id, progScene: id => id, art: false, artHere: id => id !== 'street' || c.art, askArt() {}, SCENES: new Proxy({sim1: {sim: {}}}, {get: (t, k) => t[k] || {}}), simProgs: {},
       // the simulation passes (09e-sim.js), faked: one program each, collected or failed as the fake GL says
       simStart: () => [gl.createProgram(), gl.createProgram()], simCompiled: (list) => list.every(p => p.done),
       simFinish(id, list){ if(list.some(p => !p.ok)) return 'sim pass failed'; c.simProgs[id] = list; return ''; }};
     vm.createContext(c);
     vm.runInContext(script.slice(script.indexOf('function shaderError'), script.indexOf('function drawSceneRaw')).replace(/^function resize[\s\S]*$/m, '') +
       '\n;globalThis.P = {programState, getProgram, pollPrograms, finishProgramsNow, scenesReady, progPending, progFailed, resetFrame(){ startsThisFrame = 0; }, get drawPending(){ return drawPending; }};', c);
-    return {P: c.P, made, cache: c.progCache};
+    return {P: c.P, made, cache: c.progCache, c};
   };
+  { // Neon crossing and Hoarding wait for their pictures too (02t-posters.js)
+    const {P, made, cache, c} = mk(true); P.programState('street'); made[0].done = true; P.pollPrograms(); P.finishProgramsNow(['street']);
+    ok(!cache.street && P.programState('street') === 'pending', 'a compiled form is not ready before its poster art is');
+    c.art = true; P.pollPrograms(); ok(!!cache.street, 'and is as soon as the art is there');
+  }
   { // with the extension: pending until the driver says done, then ready
     const {P, made, cache} = mk(true);
     ok(P.programState('a') === 'pending' && P.getProgram('a') === null, 'ext: first use starts a compile and draws nothing');
@@ -6001,6 +6007,18 @@ section('poster city');
   for (let i = 0; i < 40; i++) M.mouseDragApply(st, 'look', {x: .2, y: .2}, {x: .8, y: .8}, .8); ok(Math.abs(st.p.yaw) <= 3.142 && st.p.look === 1.5, 'you can turn all the way round, and look up only so far');
   ok(M.mouseWheelStep(st, 'walk', -100) && st.p.walk === 1.5 && st.g.zoom === 1, 'the wheel takes a step and leaves the zoom');
   const roll = n => { const P = R.posterPen({}, n); return [0, 1, 2, 3].map(() => P.rnd()).join(); }; ok(roll(5) === roll(5) && roll(5) !== roll(6), 'a number always draws the same poster');
+  ok(!script.includes('const POSTER_ART = ') && script.includes(`const ART_URL = 'poster-art.js?v=${require('crypto').createHash('sha256').update(posterArt).digest('hex').slice(0, 12)}'`), 'the poster art is beside the page, not in it, under an address that changes with it');
+  {
+    const code = between('const ART_URL', 'function askArt') + fnSource('askArt'), tags = [], timers = [], told = [];
+    const w = {SCENES: {street: {posters: 'sheet'}, plain: {}}, progScene: id => id.split(/[~#]/)[0], requestDraw() {}, dropArtPrograms: why => told.push(why), setTimeout: (f, ms, ...a) => timers.push(() => f(...a)), clearTimeout() {},
+      document: {createElement: () => ({remove() {}}), head: {append: el => tags.push(el)}}};
+    vm.createContext(w); vm.runInContext(code + ';this.R = {artHere, askArt};', w);
+    ok(w.R.artHere('plain') && !w.R.artHere('street') && !w.R.artHere('street~time'), 'only the forms with posters wait for the art');
+    w.R.askArt(); w.R.askArt(); ok(tags.length === 1, 'it is asked for once');
+    tags[0].onerror(); w.R.askArt(); ok(told.length === 1 && /did not download/.test(told[0]) && tags.length === 1, 'a failed download is explained');
+    timers[1](); w.R.askArt(); ok(told[1] === '' && tags.length === 2, 'and tried again later');
+    vm.runInContext('var POSTER_ART = {}', w); tags[1].onload(); ok(w.R.artHere('street') && told.length === 2, 'once it is there the form draws');
+  }
   ok(/posterTex\.clear\(\)/.test(fnSource('forgetGLResources')), 'posters are drawn again after the graphics card is lost');
 }
 

@@ -42,6 +42,7 @@ function savePNG(){
     fontsTold = gapKey(gaps);
     alertBox(`No PNG saved yet: ${gaps.map(g => g.fam).join(', ')} can’t draw all of the text, so a system font would stand in. Save again to go ahead.`); return;
   }
+  if(!scenesInUse().concat(rackScenes()).every(artHere)){ alertBox('No PNG saved yet: the poster art is still downloading. Try again in a moment.'); requestDraw(); return; }
   finishProgramsNow(scenesInUse().concat(rackScenes()));
   // Auto resolution may have lowered the live view: a PNG is always saved at full size
   const keep = autoIdx, scaled = autoRes() && autoIdx < AUTO_STEPS.length - 1;

@@ -89,6 +89,7 @@ const CHECKS = {
       assert(await off.evaluate(() => LAYERS.map(l => l.st.scene).join()) === 'julia,fxGlitter', 'a shared link did not open offline');
       step(page, 'fonts'); const gaps = await off.evaluate(async () => { const g = await checkFonts(new Map(TEXT_FONTS.filter(f => f !== 'Arial Black').map(f => [f, 'Loop'])), 60000); const ru = await checkFonts(new Map([['Oswald', 'Привет']]), 60000); return [offlineFonts().length, ...[...g, ...ru].map(x => x.fam)]; });
       assert(gaps.join() === '0', 'fonts missing offline: ' + gaps); assert(await off.evaluate(() => loadVendor('mp4-muxer').then(() => !!window.Mp4Muxer)), 'the MP4 writer did not open offline');
+      step(page, 'poster art'); assert(await off.evaluate(() => new Promise(ok => { askArt(); const t = Date.now(), look = () => typeof POSTER_ART !== 'undefined' ? ok(true) : Date.now() - t > 20000 ? ok(false) : setTimeout(look, 50); look(); })), 'the poster art did not open offline');
       const help = await visit(home + 'help.html'); await help.waitForSelector('h1'); await help.close(); await off.close();
       for(const m of ['broken', 'slow']){ mode = m; const t = Date.now(), p = await visit(); assert(await titleOf(p) === 'Gradient Forms', `a ${m} site opened ${await titleOf(p)}`); assert(m !== 'slow' || Date.now() - t > 3000, 'the slow site was not waited for'); await p.close(); }
       site.closeAllConnections(); mode = 'new'; asked = []; const next = await visit(); assert(await titleOf(next) === 'Newer Gradient Forms', 'a new version did not show at once'); await next.waitForFunction(() => typeof appKept !== 'undefined' && appKept !== null, null, {polling: 200});
@@ -96,6 +97,15 @@ const CHECKS = {
       mode = 'gone'; const again = await visit(); assert(await titleOf(again) === 'Newer Gradient Forms', 'the new version was not kept'); await again.close();
     }catch(e){ throw new Error(e.message.split('\n')[0] + stepsOf(page)); }
     finally { site.closeAllConnections(); site.close(); }
+  },
+  // the poster art comes from its own file: a form that needs it waits, says so when it can't be had, and draws once it can
+  async posterArt({context}){
+    const p = await context.newPage(); let up = false, asked = 0; await p.addInitScript(quiet); await p.route(/^https?:/, r => r.abort()); await p.route(/poster-art/, r => { asked++; return up ? r.continue() : r.abort(); });
+    await p.goto(PAGE); await p.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0); await small(p); assert(!asked, 'the art is fetched before anything needs it');
+    await p.evaluate(() => setLayers([layerFromDef({vis: 'hoarding', preset: 0, blend: 0, key: 0})], 0));
+    await p.waitForFunction(() => /poster art did not download/.test(errBox.textContent) && errBox.style.display === 'block'); await p.evaluate(() => savePNG()); assert(await p.evaluate(() => /still downloading/.test(document.body.innerText)), 'a PNG is saved without its posters');
+    up = true; await p.waitForFunction(() => progCache.hoarding && errBox.style.display === 'none'); assert(asked >= 2, 'it was not asked for again');
+    await p.evaluate(() => draw(.3, 1)); const err = await p.evaluate(() => gl.getError()); assert(!err, 'WebGL error ' + err); await p.close();
   },
   async modifiers({page}){
     const drag = async key => { await mouseLook(page); const [x, y] = await middle(page), a = await page.evaluate(() => S.g.azim); if(key) await page.keyboard.down(key); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 60, y, {steps: 4}); const mode = await page.evaluate(() => mouseGMode); await page.mouse.up(); if(key) await page.keyboard.up(key); return [Math.abs(await page.evaluate(() => S.g.azim) - a), mode]; };
