@@ -65,6 +65,8 @@ const ADDED = [
     'Visitor in the fever room', 'Six-ink city', 'Saucer over the crossing', 'No stopping', 'Under the column', 'Looking back', 'Escaped from the poster', 'Top of the bill',
     'Envoy off the press', 'Flower in six inks', 'Guardian, second printing', 'Everything must go', 'Monster quarter', 'The city sells teeth', 'Television walks home', 'Fur over the adverts',
     'Cold drink for a cyborg', 'Lunch bites back', 'Demon in the shop window', 'Give me back my face', 'Sold separately']],
+  ['2026-12-29', ['video'],
+    ['Your video, datamoshed', 'Your video in pattern ink', 'Your video in a kaleidoscope', 'Your video in six inks', 'Your video on the city’s screens']],
 ];
 const ADDED_ON = new Map();   // form id, or 'scene ' + starter name → {day, n: its place in the list}
 for(const [day, forms, scenes] of ADDED) for(const k of [...forms, ...scenes.map(s => 'scene ' + s)]) ADDED_ON.set(k, {day, n: ADDED_ON.size});

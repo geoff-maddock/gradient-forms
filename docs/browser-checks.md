@@ -18,6 +18,7 @@ What has been tried, and what still needs a person with a device ([#310](https:/
 | Touch: drag and pinch in mouse mode | Emulated touch points; each gesture is one undo step |
 | Shift, Alt and Ctrl in mouse mode | Real key and mouse events |
 | Image picker, drag and drop, WebP conversion | Size and transparency of the result |
+| Video files as layers | A short clip that shows its own frame number: dropped, played, exported frame by frame, on the timeline, after a reload, and with its file gone |
 | Microphone, audio file | Chrome's fake microphone; a generated tone |
 | MIDI learn, pickup, unplug, reconnect | A stand-in for the browser's MIDI, no controller |
 | MIDI clock: lock on, start, drop out | Generated messages with timing jitter, no device |
@@ -36,6 +37,7 @@ Write the browser, version and device beside each line.
 - [ ] Chrome on Windows: the same list. Shaders compile through Direct3D there
 - [ ] MP4 with sound in Chrome or Safari, played in QuickTime, a phone and an editor. AAC adds a short delay at the start that the app measures and removes, which has only run on GitHub's Macs
 - [ ] Pinch and drag in mouse mode on a phone and a tablet
+- [ ] Your own footage as a layer: a phone clip (upright, and HEVC from an iPhone), a 4K clip, and two clips at once
 - [ ] A real microphone
 - [ ] A real MIDI controller: learn, pickup, unplug and reconnect
 - [ ] MIDI clock from DJ software or a drum machine: tempo, start, stop, and unplugging it mid-set

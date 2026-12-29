@@ -312,7 +312,7 @@ function sceneUniforms(loc, st, sc, ph, now, g, ep, M, matte, single){
   f('uSingleTr', single ? 1 : 0); f('uOpaqueOut', single === 2 ? 1 : 0);
   if(sc.text){ if(!sc.textFor || textShown(st, ep)) bindText(st, loc); else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); } }
   if(loc.uDrawn) bindDrawn(st, loc);
-  if(sc.image) bindCutout(st, loc);
+  if(sc.image) bindCutout(st, loc, ph);
   if(loc.uAudio){ bindSpectrum(loc); f('uAudioOn', (recording ? recording.spec : audioActive()) ? 1 : 0); }   // Spectrum: live audio, an export's baked file, or its own loop
   if(loc.uTable) bindTable(loc, sc.table);   // numbers a form looks up instead of holding them in its shader
   if(loc.uSong) bindSong(loc, st.p, ph);   // the sound of the last few seconds, or a made-up song (08a1-song.js)
@@ -442,8 +442,10 @@ function tick(now){
   keyStep(now);   // keyboard play (12e2-key-play.js)
   tempoStep(now);   // the beat clock, and loops that follow it (14c2-tempo.js)
   if(stagePending>=0) stageReady=stageIsReady(STAGE.slots[stagePending]);
+  if(playing && !recording && !tlPlay) VID.clock += dt;   // clips at their own speed (11b-video.js)
   if(playing && !recording && tlPlay) tlTick(dt);   // the timeline sets the look and phase itself (14d-timeline.js)
   else if(playing && !recording){ const prev = phase; phase = (phase + dt*tempoRate(now)/masterLoop()) % 1; if(phase < prev) stageOnLoop(); }   // loop wrapped: a waiting stage slot goes
+  if(playing && tlPlay) videoAhead(tlHead);
   stageCueTick(now);
   perfStep(now/1000);   // a performance being recorded (12e3-performance.js)
   if(!recording && glReady()){
@@ -457,6 +459,7 @@ function tick(now){
       if(overviewOn) drawOverview(phase, now/1000);
       else draw(phase, now/1000);
       drew = !drawPending;
+      if(drew) videoDrawn();
       if(drew && !overviewOn) mirrorOut();   // the output window shows each new frame
       if(drawPending) sig = '';   // try again next frame; the last picture stays up meanwhile
     }

@@ -20,6 +20,7 @@ function forgetGLResources(){
   accState = null; accProg = null; resolveProg = null;
   PTS_FB.length = 0; PTS_DATA.clear(); ptsVAO = null;   // point visualizers' buffer and data (09f-points.js)
   SIMS.length = 0; simFmt = null; simVAO = null; for(const k of Object.keys(simProgs)) delete simProgs[k];   // simulations restart from their seed
+  cutoutTex.clear(); forgetVideoTextures();   // pictures and video files (11-text-field.js, 11b-video.js)
   detailFBs.clear();   // the smaller layers' buffers (09-layers.js)
   SONG_TEX.clear(); SOLID_FB.length = SUN_FB.length = 0; for(const k of Object.keys(MESH_VAO)) delete MESH_VAO[k];   // the song (08a1-song.js) and solid strips (09f1-solids.js)
 }

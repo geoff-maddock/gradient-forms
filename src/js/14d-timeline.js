@@ -99,10 +99,11 @@ function keyTracks(keys){
   }
   return [...tracks.values()];
 }
-function clearClip(layers){ for(const l of layers){ clipValues.delete(l.st); keyValues.delete(l.st); } }
+function clearClip(layers){ for(const l of layers){ clipValues.delete(l.st); keyValues.delete(l.st); videoSeconds.delete(l.st); } }
 // put clip c's keyframes at timeline time t on its layers, as drawn; st: the active layer's state
 function animateClip(c, layers, st, t){
   clearClip(layers);
+  if(c) for(const l of layers) if(l.st.video) videoSeconds.set(l.st, t - c.start + (+c.off || 0));
   if(!c?.keys?.length) return;
   const at = t - c.start + c.off;
   clipValues.set(st, clipKeys(c.keys, at));

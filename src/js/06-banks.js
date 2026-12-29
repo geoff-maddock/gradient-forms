@@ -103,6 +103,13 @@ const VARIANTS = {
     {n:'Monster quarter', p:{cyber:0, gonzo:1, sky:1, demon:1.25, curl:.9, kerb:1, bushes:1.15, cast:7, plan:21, street:4.6, middle:2, rider:2, midX:1.9, midZ:8, bolt:0, beast:1.9, guest:0, watcher:0, perch:.7, boards:1.5, haze:.6, roadInk:1, skyInk:0, patches:.3}, pal:['#ff5a26','#4fae5c','#33389a','#9a9cec','#ef3fa4','#ffb63a']},
     {n:'All three at once', p:{ads:1, gonzo:1, cross:.5, cast:12, plan:26, bushes:.8, kerb:1, perch:.7, boards:1.5, bulbs:.3, guest:0, watcher:.8, watchX:.75, swaps:4}, pal:['#ff2a4a','#a8e61d','#4a2fd0','#a79bff','#ff3fb0','#ff9d2e']},
   ],
+  video:[
+    {n:'Night tint', p:{contrast:1.25, tint:1, tintSpan:.75}},
+    {n:'Green screen', p:{key:.6}, bg:'clear'},
+    {n:'On a small screen', p:{fit:1, size:.72, edge:.08}, pal:['#1b1a2e','#e2b714','#e94f37','#3f88c5','#f6f7eb','#44bba4']},
+    {n:'Hard black and white', p:{sat:0, contrast:2.4, light:1.1}},
+    {n:'Floating glow', p:{fit:1, size:.95, edge:1, sat:1.5, light:1.15}, bg:'clear'},
+  ],
   hoarding:[
     {n:'Fly-posted wall', p:{across:5, turn:.5, lean:-.35, mess:.7, wear:.3, slideY:4, sway:.6, size:1}},
     {n:'The envoy', p:{who:16, size:.9, turn:0, lean:0, tilt:0, blinks:3, paper:.15}, pal:['#ff3a1a','#2f9a52','#3a3f8f','#a5a8ee','#e8309a','#ffb24a'], bg:{mode:2, c0:'#3b30b8', c1:'#0b0818'}},

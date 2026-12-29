@@ -165,6 +165,11 @@ const HOW_TO=[
     'Press Stop recording, then Replay. Firing a slot interrupts replay. Live input, knob moves and microphone audio are not recorded.',
     'Use Save take for a separate JSON file. Load take restores those scene snapshots even if you have changed the slots. Choose Replay to run it.'
   ],'#takeControls',['#takeControls','#takeReplay','#takeSave']],
+  ['Run your own video through the effects','video clip footage movie film mp4 mov webm import datamosh glitch layer trim speed green screen chroma key',[
+    'Drop a video file on the page, or press Add a video file in Layers. It becomes a layer under any effects already on top. MP4 with H.264 works in every browser. The clip stays on your computer and plays without sound.',
+    'In the Look tab, From and To pick the part to use. At its own speed plays it as filmed. In step with the loop fits it to the loop, so an export repeats without a jump.',
+    'Add an effect above it in Layers, such as Datamosh smear or Pattern ink, or open the Live tab and put one over everything. Image cut-out, Picture dust, Neon crossing and Hoarding can also show the clip: select the layer first, then drop the file.'
+  ],'Layers',['#lyVideo','Look','#lyAdd'],'Your video, datamoshed'],
   ['Put effects over everything','output effects stack kaleidoscope trails glitch live perform vj hold bypass midi',[
     'Open Output effects in the Live tab. Pick one under + Add effect. It covers whatever is playing, one look or many layers, and stays when the look changes.',
     'Add more, up to eight. They apply from top to bottom, and the arrows change the order. Turn each one on or off with its switch or Alt+1 to Alt+8. Hold flips one only while you press it. Amount blends it with the clean picture.',

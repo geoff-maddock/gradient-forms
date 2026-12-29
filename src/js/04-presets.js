@@ -750,4 +750,9 @@ const PRESETS = [
   g:{loop:8,palCycles:0,palScale:1,grain:0,stopSoft:0,zoom:1,invert:0},
   pal:{mode:1,stops:['#f01818','#c6e012','#3b30b8','#9a86e6','#f0209a','#f5a21a']},
   bg:{mode:0,c0:'#3b30b8',c1:'#0b0818',shift:0,cycles:0}},
+ {name:'As filmed', scene:'video',
+  p:Object.fromEntries(SCENES.video.params.map(d => [d[0], d[5]])),
+  g:{loop:12,palCycles:0,palScale:1,grain:0,stopSoft:1,zoom:1,invert:0},
+  pal:{mode:1,stops:['#120c2e','#8a1f6a','#ff5a3c','#ffc24a','#2bb3a3','#f7efdc']},
+  bg:{mode:0,c0:'#1a1530',c1:'#07060d',shift:0,cycles:0}},
 ];
