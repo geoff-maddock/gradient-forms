@@ -35,7 +35,7 @@ const tlCode = `;const TEMPO_MIN = 30, TEMPO_MAX = 300; const tempoOk = b => b >
 const ctx = {console, performance, localStorage: {getItem: () => null, setItem() {}}, document: {}, window: {}};
 vm.createContext(ctx);
 vm.runInContext(script.slice(0, cut) + '\n' + morphKind +
-  '\n;globalThis.R = {POSTER_KINDS, POSTER_BANKS, POSTER_THINGS, posterBank, posterPair, posterMix, posterSheet, POSTER_LIST, POSTER_ART, POSTER_GLYPHS, POSTER_WORDS, POSTER_GROUNDS, posterLines, posterSwap, POSTER_NAMES, POSTER_CUTS, POSTER_AT, POSTER_PX, POSTER_TALL, posterInk, posterPen, meshIndices, SONG_LIB, MASCOTS, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
+  '\n;globalThis.R = {LIQUID_KEYS, POSTER_KINDS, POSTER_BANKS, POSTER_THINGS, posterBank, posterPair, posterMix, posterSheet, POSTER_LIST, POSTER_ART, POSTER_GLYPHS, POSTER_WORDS, POSTER_GROUNDS, posterLines, posterSwap, POSTER_NAMES, POSTER_CUTS, POSTER_AT, POSTER_PX, POSTER_TALL, posterInk, posterPen, meshIndices, SONG_LIB, MASCOTS, MESH_VS_MAIN, MESH_LIB, SOLID_LIB, SETS, SETS_START, SETTINGS, homeSet, cleanSets, offered, offeredSets, offeredForms, stepForm, sceneOffered, offeredScenes, isStartSet, GLYPH_LIB, SYMBOLS, SYMBOL_FAMILIES, SYMBOL_LIB, ICONS, ICON_LINE, parseIconPart, INK_LIB, INK_PATTERNS, ROOMS, I, ATTRACTORS, ATTR_RUNIN, attractorRaw, attractorPath, pointsCount, pointsSources, pointsPrelude, POINTS_MAX, POINTS_LIB, POINTS_VS_MAIN, SCENES, PRESETS, BANKS, VIS_ORDER, GLOBAL, MOTION_DEFS, MOTION_BANKS, parseMotion, waveAt, tgtInfo, SCENE_DEFS, sceneMatches, groupScenes, STARTER_GROUPS, stateFromEntry, sanitizeState, BLENDS, VIS_GROUPS, groupOf, PICK_ORDER, visMatch, isFx, layerAddMatches, LAYER_ADD_GROUPS, GRADIENT_SETS, PALS, spectrumColumns, triggerStart, spectrumStep, AUDIO, SPEC_W, FLYER_LOOKS, FLYER_LAYOUTS, FLYER_DEFAULT, FLYER_FIELDS, FLYER_FONTS, FLYER, drawFlyer, flyerHeads, FLYER_PACK, FLYER_SLOT, flyerImageUrl, fduo, ftint, FLYER_ENERGY, FLYER_ARRANGE, flyerRegions, flyerShows, FLYER_EXTRAS, fstack, FLYER_PART_KEY, flyerOpt, flyerOpts, toonJig, toonSplit, toonMix};', ctx);
 const R = ctx.R;
 // mouse mode over the image (09g-mouse-map.js); null until it exists, so its checks fail instead of the run
 const M = vm.runInContext("typeof mouseValue === 'function' ? {MOUSE_MAP, MOUSE_MODES, mouseDragKind, mousePanPair, mouseSpinParam, mouseXYDefault, mouseXYPair, mouseParamDef, mouseValue, mouseXYApply, mouseDragApply, mouseWheelApply, mouseGesture, mouseWheelPx: typeof mouseWheelPx === 'function' ? mouseWheelPx : () => NaN, mousePinchApply: typeof mousePinchApply === 'function' ? mousePinchApply : () => null, mouseNextMode: typeof mouseNextMode === 'function' ? mouseNextMode : () => null, mouseWheelTarget: typeof mouseWheelTarget === 'function' ? mouseWheelTarget : () => null, mouseWheelStep: typeof mouseWheelStep === 'function' ? mouseWheelStep : () => null, mouseModeFor: typeof mouseModeFor === 'function' ? mouseModeFor : () => null, mouseXYNudge: typeof mouseXYNudge === 'function' ? mouseXYNudge : () => null, MOUSE_FINE: typeof MOUSE_FINE === 'number' ? MOUSE_FINE : null, B} : null", ctx);
@@ -55,7 +55,7 @@ for (const id of R.VIS_ORDER) {
     const [pid, , min, max, step, def] = p;
     ok(min < max && step > 0, `${id}.${pid}: bad range`);
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
-    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (sc.below === 'stuck' && fnSource('stuckStep').includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || !!(sc.posters && (pid === 'cast' || pid === 'dress' || new RegExp('ep\\.' + pid + '\\b').test(R.posterMix.toString()))) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
+    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (sc.below === 'stuck' && fnSource('stuckStep').includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || (p[6] === 'built' && fnSource('liquidShape').includes('p.' + pid)) || !!(sc.posters && (pid === 'cast' || pid === 'dress' || new RegExp('ep\\.' + pid + '\\b').test(R.posterMix.toString()))) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
   ok(R.BANKS[id] && R.BANKS[id].length >= 6, `${id}: expected at least 6 presets`);
   for (const e of R.BANKS[id] || []) {
@@ -6039,6 +6039,39 @@ section('mascots');
   for (const b of R.BANKS.mascots) for (const k of Object.keys(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${b.name} sets ${k} within its range`); }
   ok(/TABLE_TEX\.clear\(\)/.test(fnSource('forgetGLResources')), 'a restored context loads the table again');
   const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Mascots'); ok(G && G.items.length === 8 && G.items.every(i => defs[i].layers.some(l => l.vis === 'mascots') && defs[i].layers.every(l => l.label)), 'eight scenes, every layer named');
+}
+
+/* Rib fan and Clot burst (02v-ribs.js) */
+section('ribs and bursts');
+for (const id of ['ribs', 'burst']) {
+  const sc = R.SCENES[id], gc = sc.glsl.replace(/\/\/.*$/gm, ''), p = Object.fromEntries(sc.params.map(d => [d[0], d[5]])), n = o => sc.mesh.map(m => m.count({...p, ...o}));
+  ok(!sc.song && R.homeSet(id).id === 'shapes' && R.BANKS[id].length === 6 && R.MOTION_BANKS[id].length === 6, `${id}: needs no sound, listed with the 3D shapes, six presets and six motion sets`);
+  for (const d of sc.params) ok(sc.groups[d[0]], `${id}: ${d[0]} has a group`);
+  for (const b of R.BANKS[id]) for (const k of Object.keys(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${id}: ${b.name} sets ${k} within its range`); }
+  const clocks = gc.match(/\b(uPhase|T)\*.{0,30}/g) || []; ok(clocks.length > 2 && clocks.every(c => /^(uPhase|T)\*floor\(u_\w+ \+ \.5\)/.test(c)), `${id}: everything runs a whole number of times a loop: ` + clocks.join(' | '));
+  if (id === 'ribs') ok(n({}).join() === '28,0' && n({mirror: 0, rows: 3, wiry: 1}).join() === '0,' + 14*3*7 && n({wiry: .5}).join() === '28,' + 28*7, 'a rib is one smooth piece, seven strands, or both on the way between');
+  else ok(n({}).join() === '48000,80' && n({melt: 0, grains: 0}).join() === '0,0', 'lumps are drawn only once some have melted');
+  ok(sc.mesh.every(m => m.grains || m.rows*m.cols < 65536), `${id}: every part within its limits`);
+}
+{
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Bones and bursts');
+  ok(G && G.items.length === 8 && G.items.every(i => defs[i].layers.some(l => ['ribs', 'burst'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'eight scenes, every layer named');
+}
+
+/* Liquid lettering (05h-liquid-type.js) */
+section('liquid lettering');
+{
+  const sc = R.SCENES.liquidType, gc = sc.glsl.replace(/\/\/.*$/gm, ''), built = sc.params.filter(d => d[6] === 'built').map(d => d[0]);
+  ok(R.homeSet('liquidType').id === 'type' && R.BANKS.liquidType.length === 6 && R.MOTION_BANKS.liquidType.length === 6 && sc.params.every(d => sc.groups[d[0]]), 'listed with Type, six presets, six motion sets, every control in a group');
+  ok(built.join() === R.LIQUID_KEYS.join() && built.every(k => !gc.includes('u_' + k + ';') && R.tgtInfo('liquidType', 'p.' + k) === null) && R.tgtInfo('liquidType', 'p.puff'), 'what is worked out once for a word is not offered to motion, and the rest is');
+  for (const b of R.BANKS.liquidType) for (const k of Object.keys(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${b.name} sets ${k} within its range`); }
+  const clocks = gc.match(/\bT\*.{0,30}/g) || []; ok(clocks.length === 2 && clocks.every(c => /^T\*floor\(u_\w+ \+ \.5\)/.test(c)), 'everything runs a whole number of times a loop');
+  ok(/liquidTex\.clear\(\)/.test(fnSource('forgetGLResources')), 'letters are swollen again after the graphics card is lost');
+  ok(/else gl\.bindTexture\(gl\.TEXTURE_2D, e\.tex\)/.test(fnSource('bindLiquid').replace(/\/\/.*$/gm, '')), 'a word drawn before is bound again, so two layers of lettering keep their own words');
+  // a long bar: u is a² - x²
+  const W = 121, H = 61, d = new Float32Array(W*H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) d[y*W + x] = Math.abs(y - 30) - 12;
+  const s = new Function(['edt2d', 'trueDistance', 'blurInside', 'liquidSwell'].map(fnSource).join('\n') + '; return liquidSwell;')()({d, W, H}), mid = s.u[30*W + 60]; ok(Math.abs(mid - 144) < 16 && Math.abs(s.u[24*W + 60] - (mid - 36)) < 6 && Math.abs(s.gy[24*W + 60] - 12) < 1.5 && Math.abs(s.gx[24*W + 60]) < .2, 'a long stroke swells into a round tube: ' + [mid, s.u[24*W + 60], s.gy[24*W + 60]].map(x => x.toFixed(1)).join());
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Shiny lettering'); ok(G && G.items.length === 6 && G.items.every(i => defs[i].layers.some(l => l.vis === 'liquidType') && defs[i].layers.every(l => l.label)), 'six scenes, every layer named');
 }
 
 /* Guardian: a mirrored, lacquered face */
