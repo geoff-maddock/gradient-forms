@@ -215,10 +215,11 @@ function getCutoutTex(url){
   while(cutoutTex.size > 6){ const [k, v] = cutoutTex.entries().next().value; gl.deleteTexture(v.tex); cutoutTex.delete(k); }
   return e;
 }
-function bindCutout(st, loc){
-  let url = typeof st.img === 'string' ? st.img : '';
+function bindCutout(st, loc, ph){
+  const clip = st.video ? videoPicture(st, ph) : null;   // a video file takes the picture's place (11b-video.js)
+  let url = !st.video && typeof st.img === 'string' ? st.img : '';
   if(url && url !== cutoutOk){ if(SAFE_IMAGE.test(url)) cutoutOk = url; else url = ''; }
-  const e = url ? getCutoutTex(url) : null;
+  const e = clip?.tex ? clip : url ? getCutoutTex(url) : null; if(clip === 'wait') url = clip;
   gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, e ? e.tex : null); gl.activeTexture(gl.TEXTURE0);
   if(loc.uImg) gl.uniform1i(loc.uImg, 3);
   if(loc.uImgSize) gl.uniform2f(loc.uImgSize, e ? e.w : 512, e ? e.h : 512);

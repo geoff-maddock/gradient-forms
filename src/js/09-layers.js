@@ -709,6 +709,7 @@ const SCENE_DEFS = [
   ...mascotScenes(),
   ...ribScenes(), ...liquidScenes(),
   ...crossingScenes(),
+  ...videoScenes(),
   // Portal and Collage glyphs together. With an audio file or live audio, the doors and the glyphs follow its beat
   {name:'Hall of wonders', layers:[
     {vis:'rays', preset:2, ...BOTTOM, pal:['#ffcf33', '#ff7f3f', '#e8356d'], bg:{mode:0, c0:'#ffcf33', c1:'#ff7f3f'}},
@@ -753,6 +754,7 @@ const STARTER_GROUPS = [
   ['Mascots', ['Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Old adverts', 'Bake sale', 'Bootleg shelf', 'Lost episode', 'Visitor in the fever room']],
   ...pairingGroups(),
   ...crossingGroups(),
+  ['Your own video', videoScenes().map(s => s.name)],
   ['Wreckage', ['Glitch totem', 'Shard gate', 'Liquid on wire', 'Dragged portrait', 'Wreck sheet', 'Square burst']],
   ['Steered figures', ['Engraved guardian', 'Pressed rings', 'Hyperbolic rings', 'Ribbon under the spiral', 'Two suns of checks', 'Late petals']],
   ['Brush studies', ['Rubbed out', 'Punched rings', 'Letter ribbon', 'Rolling word', 'Drawn flower', 'Loose scrawl']],
@@ -919,6 +921,8 @@ function sanitizeState(o){
   }
   // a cut-out's picture: only an inline base64 image (links and files carry it), never a URL or markup
   if(SCENES[o.scene].image){ if(typeof o.img !== 'string' || (o.img && !SAFE_IMAGE.test(o.img))) o.img = ''; } else delete o.img;
+  const video = SCENES[o.scene].image && cleanVideo(o.video);   // a video file in its place: only which one and how it plays (11b-video.js)
+  if(video) o.video = video; else delete o.video;
   const drawn = SCENES[o.scene].drawn && cleanDrawn(o.drawn);   // strokes drawn on the canvas
   if(drawn) o.drawn = drawn; else delete o.drawn;
   o.bank = Math.max(0, Math.min(o.bank, bankList(o.scene).length - 1));
@@ -1824,6 +1828,7 @@ function buildLayersSection(){
     </div>
     <div id="figurePlacement"></div>
     <div class="lyAddBox"><input type="search" class="pfilter" id="lyAdd" placeholder="+ Add a layer on top: search…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lyAddList" aria-label="Add a layer on top: search visualizers and presets"><ul id="lyAddList" role="listbox" aria-label="Visualizers to add" hidden></ul></div>
+    <div class="btns"><button id="lyVideo" title="Add a video file from your computer as a layer. Effects already on top stay on top of it">+ Add a video file…</button></div>
     <div id="lyProps"></div>
     <details class="sub" id="formatLayout"></details>
     <details class="sub" id="orientation"><summary>Rotate &amp; flip</summary></details>
@@ -1904,6 +1909,7 @@ function buildLayersSection(){
     row.querySelector('.lthumb').onpointerdown = e=>layerDragStart(e, i, sec.querySelector('.layers'));
   });
   layerAddSearch(sec.querySelector('#lyAdd'), sec.querySelector('#lyAddList'));
+  sec.querySelector('#lyVideo').onclick = ()=>pickVideo('layer');
   sec.querySelector('#lyExplore').onclick = ()=>{ if(!exFromNow()) flash('#lyExplore', 'Not with a simulation or Strobe'); };
   sec.querySelector('#lyGap').onchange = e=>{ PANEL_GAP = +e.target.value || 0; };
   sec.querySelector('#lyPanels').onchange = e=>{ if(e.target.value !== '') applyPanels(+e.target.value, PANEL_GAPS[PANEL_GAP][1]); };

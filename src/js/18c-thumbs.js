@@ -63,7 +63,7 @@ function layerThumbStep(){
 const stillStates = {};   // a still's state, kept until it's made (a simulation takes a few goes to catch up)
 function presetStill(sc, i, e, key){
   const st = stillStates[key] || (stillStates[key] = Object.assign(stateFromEntry(e, i), {aspect: 1, mo: null}));
-  if(SCENES[sc].image && S && S.scene === sc) st.img = S.img || '';   // a picture visualizer shows your picture
+  if(SCENES[sc].image && S && S.scene === sc) { st.img = S.img || ''; if(S.video) st.video = S.video; }   // a picture visualizer shows your picture
   const d = renderThumb(st);
   if(simWaiting) return;
   delete stillStates[key]; simDrop(st);

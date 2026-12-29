@@ -515,9 +515,10 @@ body.allControls .moreControls{display:none}
 #scenePick{padding:4px 14px 14px}
 #scenePick .saveRow:not([hidden]){display:flex;flex-wrap:wrap}
 #scenePick .saveRow input[type=text]{flex:1 1 100%}
+#vFrom,#vTo{width:88px;flex:0 0 auto}
 #scenePick .saveRow select{flex:1;min-width:0}
 .saveRow[hidden]{display:none}
-#layerLabel,#loopSeconds,#tempo input[type=number]{background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:12px}
+#layerLabel,#loopSeconds,#vFrom,#vTo,#tempo input[type=number]{background:#20232b;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:12px}
 #projectStatus,#tempo,.positions{font-size:12px;color:#adb4c4}
 #storageWarning{color:#ffc479}
 #tempo summary,.positions summary{cursor:pointer;padding:6px}
