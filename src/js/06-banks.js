@@ -171,6 +171,13 @@ const VARIANTS = {
     {n:'Tendril garden', p:{up:-.6, shape:2, ribs:34, rows:2, lift:0, curve:.2, reach:.75, aim:1.55, twist:-.7, curl:.5, len:1, grow:0, thick:.026, knob:1.3, wave:.7, waves:1, delay:1.4, tips:1, depth:.2, scale:.72, colSpan:1.6}, pal:['#0f6f86','#1fbfa8','#7ee0b8','#ffd08a','#ff7a66'], bg:{mode:0,c0:'#04202c',c1:'#0a4a55'}},
     {n:'Bone to tendril', p:{up:-.4, shape:0, change:2, ribs:16, lift:.1, curve:1, reach:.7, aim:1.3, curl:.8, len:.75, thick:.042, wave:.8, waves:1, delay:.8, tips:.8, depth:.4, scale:.8, gloss:1}, pal:['#22306e','#5a35c8','#b45cff','#ffe0f4','#ff6fb5','#1b1a5a'], bg:{mode:0,c0:'#0b0a1e',c1:'#2a1a4c'}},
   ],
+  diagrams:[
+    {n:'Amber readouts', p:{kind:2, size:.36, together:4, wide:.45, high:.45, steps:8, line:1.4, settle:1}, pal:['#ffb52e','#ffe2a0'], bg:{mode:0,c0:'#0a0703',c1:'#1c1408'}},
+    {n:'Blue ink molecules', p:{kind:1, size:.4, together:2, wide:.4, high:.42, line:2.2, glitch:0, flips:3}, pal:['#1f3a8a','#2a5ad8'], bg:{mode:0,c0:'#f4f1e6',c1:'#e6e0cc'}},
+    {n:'One turning thought', p:{kind:3, size:.8, wide:0, high:0, together:1, steps:6, line:1.2, settle:.9, flips:8}, pal:['#7af0e0','#ffffff'], bg:{mode:0,c0:'#04060e',c1:'#0c1a30'}},
+    {n:'Blueprint', p:{kind:5, size:.44, together:3, wide:.5, high:.45, line:1.8, places:12, faint:.6}, pal:['#e4f0ff','#a8ccff'], bg:{mode:0,c0:'#123a86',c1:'#0c2a66'}},
+    {n:'Loud signals', p:{size:.5, together:4, steps:16, wide:.45, high:.5, line:3, own:1, glitch:.8, settle:.5, flips:6, notes:.4}, pal:['#ff3d6e','#ffd23f','#2ee8c8','#5a7aff'], bg:{mode:0,c0:'#120a1c',c1:'#2a1238'}},
+  ],
   fireworks:[
     {n:'Chrysanthemum', p:{shells:5, rays:220, size:.75, dash:.7, w:.004, front:.15, fall:.18, vary:.4, spreadX:.6, spreadY:.4, midY:.3, lop:.1, crackle:.6, glow:.4, shellCol:1, rate:2}, pal:['#ff3b30','#ffd34a','#fff6d8','#38c8ff','#c04dff'], bg:{mode:0,c0:'#03040c',c1:'#141433'}},
     {n:'Gold willow', p:{shells:4, rays:150, size:.85, dash:1, w:.0036, front:.08, fall:.75, vary:.3, spreadX:.5, spreadY:.25, midY:.45, lop:0, crackle:.8, glow:.7, rise:.22, rate:2}, pal:['#c98a2a','#ffcf6b','#fff3cf','#ff9a3a'], bg:{mode:0,c0:'#05040a',c1:'#1c1420'}},

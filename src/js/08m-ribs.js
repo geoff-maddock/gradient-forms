@@ -13,6 +13,8 @@ const ribScenes = () => {
       top('ribs', 0, 'Ribs', {...clear, pal:wings, p:{up:0, ribs:14, lift:.12, aim:1.35, reach:.66, len:.62, wave:.9, delay:.6, scale:.75, depth:.4, colSpan:.6, rim:1.2, tips:.9, change:1.3}}),
       top('burst', 0, 'Clots', {...clear, p:{scale:.6}}),
       top('lightTrails', 0, 'Light trails', {...clear, blend:2, p:{reach:1, root:.12, rate:6, sheets:12, bright:2.4}}),
+      top('diagrams', 0, 'Diagrams', {...clear, p:{size:.2, high:.62, wide:.5}}),
+      top('decode', 0, 'Names', {...clear, p:{tsize:.045, high:.62, wide:.5, above:.26}}),
       top('liquidType', 0, 'Chrome title', {...clear, y:.12, scale:.95}),
       top('liquidType', 1, 'Coral title', {...clear, y:-.42, p:{tsize:.46}, txt:{str:'2AM', font:'Creepster', track:.15}})]},
     {name:'Rib cage over the sun', aspect:.8, layers:[

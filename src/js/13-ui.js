@@ -624,9 +624,9 @@ function showTypeSample(sec, font, str){
   fontNote(sec.querySelector('#tFontNote'), font, str, near => { const fs = sec.querySelector('#tFont'); fs.value = near; fs.onchange(); });
 }
 function buildTextSection(){
-  const sec = section('Text', true), img = +S.text.useImage === 1, offline = offlineFonts();
-  sec.innerHTML = `<div class="seg" id="tSrc"><button data-v="0" class="${img ? '' : 'on'}">Words</button><button data-v="1" class="${img ? 'on' : ''}">Image</button></div>
-    <div id="tWords" ${img ? 'hidden' : ''}><textarea id="tStr" rows="2" maxlength="80" spellcheck="false" aria-label="Text to show"></textarea>
+  const sec = section('Text', true), list = !!SCENES[S.scene].list, img = !list && +S.text.useImage === 1, offline = offlineFonts();
+  sec.innerHTML = `<div class="seg" id="tSrc" ${list ? 'style="display:none"' : ''}><button data-v="0" class="${img ? '' : 'on'}">Words</button><button data-v="1" class="${img ? 'on' : ''}">Image</button></div>
+    <div id="tWords" ${img ? 'hidden' : ''}><textarea id="tStr" rows="${list ? 7 : 2}" maxlength="${list ? 1600 : 80}" spellcheck="false" aria-label="Text to show"></textarea>
     <div class="typePicker">
       <label for="tFont">Font</label>
       <select id="tFont">${Object.entries(TEXT_FONT_GROUPS).map(([group, fonts])=>
@@ -686,7 +686,7 @@ function buildTextSection(){
   image.appendChild(sliderRow(['imgInvert','Invert',0,1,1,0,B], S.text, saveHashSoon));
   sec.appendChild(sliderRow(['x','Offset X',-3,3,.01], S.text, saveHashSoon));
   sec.appendChild(sliderRow(['y','Offset Y',-3,3,.01], S.text, saveHashSoon));
-  if(!img){ const h = document.createElement('div'); h.className = 'hint'; h.textContent = 'Press Enter for a new line (up to 6 lines).'; words.appendChild(h); }
+  if(!img){ const h = document.createElement('div'); h.className = 'hint'; h.textContent = list ? `One name a line, up to ${NAME_ROWS} names of ${NAME_LETTERS} letters. They take turns in this order: set Items / loop to how many there are to see each one once.` : 'Press Enter for a new line (up to 6 lines).'; words.appendChild(h); }
 }
 // an image file becomes a small data URL: a PNG (longest side 256 px) for the text visualizers; for the
 // image cut-out a WebP with its transparency (longest side CUTOUT_MAX), PNG where WebP can't be written
