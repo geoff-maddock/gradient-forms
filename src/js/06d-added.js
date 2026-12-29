@@ -55,7 +55,7 @@ const ADDED = [
   ['2026-12-27', ['songform', 'totem'],
     ['Hall of wonders', 'The fortune wheel', 'Knock on the beat', 'Moon procession', 'Totem dance', 'Window shopping', 'Canopy caller', 'Dawn chorus',
     'Call and answer', 'Trill weave', 'Honey totem', 'Totem duet', 'Songbird specimen']],
-  ['2026-12-28', ['pigment', 'bloom', 'fever', 'staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots', 'fxMosh', 'fxCarry', 'fxBloom', 'fxSmear', 'crossing', 'hoarding', 'fxInk'],
+  ['2026-12-28', ['pigment', 'bloom', 'fever', 'staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots', 'fxMosh', 'fxCarry', 'fxBloom', 'fxSmear', 'crossing', 'hoarding', 'fxInk', 'ribs', 'burst', 'liquidType'],
     ['Powder keg', 'Gilded garden', 'Banknote orchid', 'Rose window', 'Black sun orchid', 'Eclipse caller', 'Chrome drain', 'Reef on the radar',
     'Pearl tide', 'Anchor in the storm', 'Wired heart', 'Static idol', 'Totem hall', 'Wire star mercury', 'Flame window', 'Disco crypt', 'Lattice moon',
     'Woven planet', 'Ice mandala', 'Coral without end', 'Orchard under rain', 'Contour ghost', 'Pill weather', 'Lens at the end of the tunnel',
@@ -64,7 +64,9 @@ const ADDED = [
     'Swallowed signal', 'Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Old adverts', 'Bake sale', 'Bootleg shelf', 'Lost episode',
     'Visitor in the fever room', 'Six-ink city', 'Saucer over the crossing', 'No stopping', 'Under the column', 'Looking back', 'Escaped from the poster', 'Top of the bill',
     'Envoy off the press', 'Flower in six inks', 'Guardian, second printing', 'Everything must go', 'Monster quarter', 'The city sells teeth', 'Television walks home', 'Fur over the adverts',
-    'Cold drink for a cyborg', 'Lunch bites back', 'Demon in the shop window', 'Give me back my face', 'Sold separately']],
+    'Cold drink for a cyborg', 'Lunch bites back', 'Demon in the shop window', 'Give me back my face', 'Sold separately', 'Bone carnival', 'Rib cage over the sun',
+    'Claws round the engraving', 'Tendrils on the tide', 'Winged title', 'Spine in the snow', 'Slime reliquary', 'Marrow mandala',
+    'Chrome over bones', 'Coral reef sign', 'Balloon shop', 'Oil on the dance floor', 'Gold drip marquee', 'Now you see it']],
 ];
 const ADDED_ON = new Map();   // form id, or 'scene ' + starter name → {day, n: its place in the list}
 for(const [day, forms, scenes] of ADDED) for(const k of [...forms, ...scenes.map(s => 'scene ' + s)]) ADDED_ON.set(k, {day, n: ADDED_ON.size});

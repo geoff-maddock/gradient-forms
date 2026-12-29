@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 125 visualizers, 23 layer effects and 262 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 128 visualizers, 23 layer effects and 276 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -138,6 +138,31 @@ Turn on a microphone or an audio file under **Motion → Audio** and it grows fr
 **Gilded bloom** is a grainy trunk studded with metal. A hit throws out a splash that tears into threads of liquid metal, or a ruffled petal, and some send off a fan of light. Dust drifts and gathers into threads round it. Both are modelled on Andy Thomas's sound pieces, and like the totem they work out every piece from its age instead of running a simulation. They draw a hundred thousand grains or more, so lower **Loose grains** if they run slowly.
 
 Search **Audio life forms** in Browse for nine scenes built round the four.
+
+## Liquid lettering
+
+**Liquid lettering** swells your words into shiny tubes that run together like something wet. Type in the **Text** box, or use a logo picture there instead.
+
+- **Flat ink → balloon → liquid metal** changes what the letters are made of.
+- **Horns**, **Drips**, **Threads and drops** and **Coral twigs** grow out of them. **Another set of drips and twigs** moves them all.
+- **Run together** joins each letter to the next. **Thinner → bolder** helps when the holes in a heavy font close up.
+- **Outer letters reach up and down** gives the arched outline of a metal band's logo.
+- **Melts away and back** takes the words off in patches once a loop.
+
+The shape is worked out once for each word, which can take a moment when you drag one of the shape sliders. Motion can move the look of the letters but not their shape. Search **Shiny lettering** in Browse for six scenes.
+
+## Bones and bursts
+
+**Rib fan** is one rib copied along a curve, each copy turned, grown and delayed a little more than the last, so a wave runs through the fan. It is made to be stacked with itself: in the scene **Bone carnival** it does the spine, two pairs of wings and the limbs.
+
+- **Shape: bone → claw → tendril** changes what a rib is. **Shape changes as it moves** passes that change along the fan.
+- **Smooth → open strands** takes each rib apart into seven strands you can see between.
+- **How far the fan reaches**, **Fan climbs** and **Ribs point** make wings, a cage or a spine. For a wheel, set the reach near 0, **Turn from rib to rib** to 3 and **Ribs point** to -1.5.
+- **Up or down** moves it without cutting it off at the edge of the layer.
+
+**Clot burst** throws beads and lumps from the middle, over and over. **Loose → stuck together** gathers the beads into clots, **Beads → wet lumps** melts the clots into shiny solids, and **Pulled into strings** draws them out along their flight. With sound playing, **Kicked outwards by the beat** pushes them further. Neither form needs sound to move.
+
+Search **Bones and bursts** in Browse for eight scenes built from the two.
 
 ## Poster city
 
