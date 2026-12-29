@@ -1195,7 +1195,7 @@ async function plan(page){
   add('contextLoss', ['flyer', 'trails', 'timeline']);
   add('export', ['gif', 'png', ...(all.webm ? ['webm'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('draws', all.vis);   // every shader compiles, in both sets
-  add('moves', ['linked arms', ...(FULL ? all.vis.filter(id => all.sized.includes(id)) : ['liquidType', 'flower', 'truchet', 'mascots'])]);
+  add('moves', ['linked arms', ...(FULL ? all.vis.filter(id => all.sized.includes(id)) : ['liquidType', 'flower', 'truchet', 'mascots', 'video'])]);
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
   add('steer', FULL ? all.steered : QUICK_STEER);
