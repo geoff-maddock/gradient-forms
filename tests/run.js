@@ -55,7 +55,7 @@ for (const id of R.VIS_ORDER) {
     const [pid, , min, max, step, def] = p;
     ok(min < max && step > 0, `${id}.${pid}: bad range`);
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
-    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (sc.below === 'stuck' && fnSource('stuckStep').includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || (p[6] === 'built' && fnSource('liquidShape').includes('p.' + pid)) || !!(sc.posters && (pid === 'cast' || pid === 'dress' || new RegExp('ep\\.' + pid + '\\b').test(R.posterMix.toString()))) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
+    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (sc.below === 'stuck' && fnSource('stuckStep').includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || (p[6] === 'built' && fnSource('liquidShape').includes('p.' + pid)) || (id === 'diagrams' && new RegExp('\\bp\\.' + pid + '\\b').test(fnSource('diagramSheet'))) || (id === 'decode' && fnSource('bindNames').includes('p.' + pid)) || !!(sc.posters && (pid === 'cast' || pid === 'dress' || new RegExp('ep\\.' + pid + '\\b').test(R.posterMix.toString()))) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
   ok(R.BANKS[id] && R.BANKS[id].length >= 6, `${id}: expected at least 6 presets`);
   for (const e of R.BANKS[id] || []) {
@@ -6094,6 +6094,24 @@ for (const id of ['fireworks', 'lightTrails']) {
   const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Fireworks and light trails'); ok(G && G.items.length === 6 && G.items.every(i => defs[i].layers.some(l => ['fireworks', 'lightTrails'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'six scenes, every layer named');
 }
 
+/* Data diagrams and Decoding names (05i-diagrams.js) */
+section('diagrams and names');
+for (const [id, set] of [['diagrams', 'light'], ['decode', 'type']]) {
+  const sc = R.SCENES[id], gc = sc.glsl.replace(/\/\/.*$/gm, '');
+  ok(R.homeSet(id).id === set && R.BANKS[id].length === 6 && R.MOTION_BANKS[id].length === 6 && sc.params.every(d => sc.groups[d[0]]), `${id}: listed in its set, six presets, six motion sets, every control in a group`);
+  for (const b of R.BANKS[id]) for (const k of Object.keys(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && b.p[k] >= d[2] && b.p[k] <= d[3], `${id}: ${b.name} sets ${k} within its range`); }
+  ok(sc.kicks && /n = floor\(u_steps \+ \.5\), t = uPhase\*n/.test(gc) && (gc.match(/\buPhase\b/g) || []).length === 1 && !/\bT\b/.test(gc), `${id}: one clock, a whole number of items a loop`);
+}
+{
+  const {diagrams: D, decode: N} = R.SCENES, shared = ['steps', 'together', 'settle', 'beat', 'every', 'places', 'wide', 'high'], def = sc => shared.map(k => sc.params.find(d => d[0] === k).join()).join('|');
+  ok(def(D) === def(N) && D.glsl.split('uniform sampler2D')[0] === N.glsl.split('uniform sampler2D')[0], 'both have the same places, timing and starting values, so a name lands with its diagram');
+  const mk = new Function('NAME_ABC', 'NAME_ROWS', 'NAME_LETTERS', 'NAME_COLS', 'NAME_LINES', fnSource('nameTable') + '; return nameTable;'), abc = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'], {sheet, data} = mk(abc, 32, 48, 16, 10)([[...'Ab 9&é']], () => .5, .1), at = c => [...data.slice(c*4, c*4 + 4)].map(x => +x.toFixed(2)).join();
+  ok(at(0) === '6,3.5,0,0' && at(1) === '0,0.25,0.5,26' && at(2) === `27,0.85,0.5,${26*256 + 26}` && at(3).startsWith('-1,') && at(4).endsWith(`,${52*256 + 10}`), 'a wrong letter is of the same sort as the right one: capital, small or figure, and a space stays a space');
+  ok(sheet.length === 64 && at(5).startsWith('62,') && at(5).endsWith(',0') && at(6).startsWith('63,'), 'signs and accents get a square of their own on the sheet');
+  ok(/diagramTex\.clear\(\); namesTex\.clear\(\)/.test(fnSource('forgetGLResources')) && /forgetNames\(\)/.test(fnSource('dropText')), 'sheets are drawn again after the graphics card is lost, and names when their font arrives');
+  const defs = R.SCENE_DEFS, G = R.groupScenes(defs, [], R.STARTER_GROUPS, [], []).find(x => x.name === 'Diagrams and names'); ok(G && G.items.length === 6 && G.items.every(i => defs[i].layers.some(l => ['diagrams', 'decode'].includes(l.vis)) && defs[i].layers.every(l => l.label)), 'six scenes, every layer named');
+}
+
 /* Liquid lettering (05h-liquid-type.js) */
 section('liquid lettering');
 {
@@ -6907,7 +6925,7 @@ section('reaction-diffusion');
     ok(S5.p.feed === to.p.feed && S5.p.kill === to.p.kill && S5.g.loop === 20, 'after halfway: the second preset\'s simulation');
   }
   // wiring
-  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simBuffer') + fnSource('simFormats'), ctxReset = script.slice(script.indexOf('function forgetGLResources'), script.indexOf('function forgetGLResources') + 1000);
+  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simBuffer') + fnSource('simFormats'), ctxReset = script.slice(script.indexOf('function forgetGLResources'), script.indexOf('function forgetGLResources') + 1100);
   ok(/sc\.sim \? SIM_LIB : ''/.test(bs), 'simulation scenes get the state uniforms');
   ok(prep.includes('gl.getParameter(gl.FRAMEBUFFER_BINDING)') && prep.indexOf('gl.getParameter(gl.FRAMEBUFFER_BINDING)') < prep.indexOf('simFor(') && prep.includes('gl.bindFramebuffer(gl.FRAMEBUFFER, keepFB)'), 'save the layer target before allocating simulation buffers and restore it for the first frame');
   ok(raw.indexOf('simPrepare(st, ph)') > 0 && raw.indexOf('simPrepare(st, ph)') < raw.indexOf('gl.useProgram') && /TEXTURE6\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.a\)/.test(raw) && /TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.b\)/.test(raw) && /f\('uSimMix', sim\.mix\)/.test(raw), 'the scene steps its simulation before drawing, then reads both runs and the blend');
@@ -8253,7 +8271,7 @@ section('specimen sheet and beat recut (#225)');
   ok(/if\(hash11\(now\*1\.37 \+ 5\.3\) < u_blackout\) col = vec3\(0\.\);/.test(fc), 'a share of steps black out');
   ok(/smoothstep\(t - \.12 - w, t - \.12 \+ w, l\) \+ \.5\*smoothstep\(t \+ \.12 - w, t \+ \.12 \+ w, l\)/.test(fc), '1-bit with grey has three levels');
   // kicks reach the shader live, never in exports
-  ok(/function kickCount\(\)\{ return recording \? recording\.kicks \?\? -1 : audioActive\(\) \? AUDIO\.hits : -1; \}/.test(script) && /if\(sc\.kicks\)\{ f\('uKickN', kickCount\(\)\); f\('uKickAge', kickAge\(\)\); if\(loc\.uKickAges\) gl\.uniform4fv\(loc\.uKickAges, kickAges\(\)\); \}/.test(script), 'kick scenes get the live kick count, and none while exporting');
+  ok(/function kickCount\(\)\{ return recording \? recording\.kicks \?\? -1 : audioActive\(\) \? AUDIO\.hits : -1; \}/.test(script) && /if\(sc\.kicks\)\{ f\('uLoopSec', loopSecondsNow\(\)\); f\('uKickN', kickCount\(\)\); f\('uKickAge', kickAge\(\)\); if\(loc\.uKickAges\) gl\.uniform4fv\(loc\.uKickAges, kickAges\(\)\); \}/.test(script), 'kick scenes get the live kick count, and none while exporting');
   ok(/AUDIO\.lastHit = now; AUDIO\.hits\+\+; /.test(script), 'each detected beat counts one kick');
   // presets, motion sets and starters
   for (const id of ['specimen', 'fxRecut']) {

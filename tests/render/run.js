@@ -46,7 +46,8 @@ const CHECKS = {
     if(linked && (S.g.posX || LAYERS[0].st.g.posX !== .5)) fail.push('dragging linked arms did not move the body');
     const now = RT.frame(.3); let off = 0, still = 0, n = 0;
     for(let y = 0; y < W; y++) for(let x = 4; x < W - d - 4; x++) for(let c = 0; c < 3; c++){ const v = was[4*(y*W + x) + c]; off += Math.abs(now[4*(y*W + x + d) + c] - v); still += Math.abs(now[4*(y*W + x) + c] - v); n++; }
-    if(!(still/n > 2 && off < still*.3)) fail.push(`moved a quarter of the frame, the picture is off by ${(off/n).toFixed(1)} (${(still/n).toFixed(1)} if it had stayed)`);
+    const least = {diagrams: .5, drops: .5, decode: .2}[id] || 2;   // thin lines and a couple of names cover little of the frame
+    if(!(still/n > least && off < still*.3)) fail.push(`moved a quarter of the frame, the picture is off by ${(off/n).toFixed(1)} (${(still/n).toFixed(1)} if it had stayed)`);
     return {fail, note: `off by ${(off/n).toFixed(1)}`, shot: RT.shot()};
   },
   // every layer of a starter scene draws something: switching it off changes the picture
@@ -1035,6 +1036,26 @@ const CHECKS = {
     } finally { recording = exportJob = null; }
     return {fail, note, shot: RT.shot()};
   },
+  // Data diagrams and Decoding names: items that change by hard cuts, only when a new one is due, and hold still once settled
+  async items(what){
+    const [id, name] = what.split(' '), fail = []; let note = ''; RT.vis(id); RT.size(480, 1); await RT.compile([id]); await document.fonts.ready; S.g.grain = 0;
+    if(name === 'loops') for(let k = 0; k < BANKS[id].length; k++){
+      RT.vis(id, k); RT.size(360, 1); S.g.grain = 0; const n = S.p.steps, e = 1/20000, cut = [], hold = [];
+      for(let i = 1; i <= n; i++){ const a = RT.frame((i - .04)/n), b = RT.frame(i/n - e), c = RT.frame(i === n ? e : i/n + e); hold.push(RT.maxDiff(a, b)); cut.push(RT.diff(b, c)); }
+      note += `${Math.min(...cut).toFixed(1)} `; if(Math.max(...hold) > 0) fail.push(`${BANKS[id][k].name}: moves after it has settled`); if(Math.min(...cut) < .1) fail.push(`${BANKS[id][k].name}: nothing new when an item is due`);
+      if(RT.maxDiff(RT.frame(0), RT.frame(1)) > 0) fail.push(`${BANKS[id][k].name}: the loop does not end where it starts`);
+    } else if(name === 'clear'){
+      S.bg.mode = 2; const one = RT.frame(.3); let two; singlePassCache[id] = false; try{ two = RT.frame(.3); } finally { delete singlePassCache[id]; }
+      const d = RT.diff(one, two); if(d > 1.5) fail.push(`one pass and two differ by ${d.toFixed(2)}`); if(!one.some((v, i) => i % 4 === 3 && v < 5) || !one.some((v, i) => i % 4 === 3 && v > 250)) fail.push('not solid lines on a clear ground');
+    } else {                                                         // a stand-in microphone: four beats make an item, which then stays whatever the loop does
+      const was = {...AUDIO}; try{
+        AUDIO.analyser = {}; AUDIO.src = {}; AUDIO.kind = 'mic'; const at = (hits, ago, ph) => { AUDIO.hits = hits; const n = performance.now(); AUDIO.lately = [0, 500, 1000, 1500].map(s => n - ago*1000 - s); AUDIO.lastHit = AUDIO.lately[0]; return RT.frame(ph); };
+        const a = at(11, .3, .1), b = at(11, .3, .6), next = at(12, .9, .1), later = at(13, .5, .4); note = `${RT.diff(a, next).toFixed(1)} at the fourth beat`;
+        if(RT.maxDiff(a, b) > 0) fail.push('the loop still changes it'); if(RT.diff(a, next) < .1) fail.push('the fourth beat brings nothing new'); if(RT.maxDiff(next, later) > 0) fail.push('the fifth beat changes it');
+      } finally { for(const k of Object.keys(AUDIO)) if(!(k in was)) delete AUDIO[k]; Object.assign(AUDIO, was); }
+    }
+    return {fail, note, shot: RT.shot()};
+  },
   // Fever room and Datamosh: no seam, a clear ground, your own picture on the screens, and blocks that really hold an old frame
   async fever(name){
     const fail = []; let note = '', id = 'fever'; if(name.includes(' ')) [id, name] = name.split(' '); RT.vis(id); RT.size(192, 1); await RT.compile(name === 'mosh' ? [id, 'fxMosh'] : [id]);
@@ -1208,6 +1229,7 @@ async function plan(page){
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
   add('song', ['loops', 'clear', 'hears', 'light', 'totem loops', 'totem clear', 'totem hears', 'totem light', ...['pigment', 'bloom'].flatMap(f => ['loops', 'clear', 'hears', 'light'].map(k => f + ' ' + k))]);
+  add('items', ['diagrams', 'decode'].flatMap(id => [id + ' loops', id + ' clear', id + ' beat']));
   add('fever', ['loops', 'clear', 'picture', 'mosh', ...['staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots', 'ribs', 'burst', 'liquidType', 'fireworks', 'lightTrails'].flatMap(id => [id + ' loops', id + ' clear']), 'mascots slider']);
   add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);

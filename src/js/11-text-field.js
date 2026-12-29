@@ -3,7 +3,7 @@ const textCache = new Map();
 // forget the fields drawn with a font, so they're drawn again
 function dropText(fam){
   for(const [k, v] of textCache) if(k.includes('\u0001' + fam + '\u0001')){ gl.deleteTexture(v.tex); textCache.delete(k); }
-  forgetLiquid(); requestDraw();
+  forgetLiquid(); forgetNames(); requestDraw();
 }
 let hashMemo = ['', 0];
 function strHash(s){ if(hashMemo[0] === s) return hashMemo[1]; let h = 2166136261; for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } hashMemo = [s, h >>> 0]; return h >>> 0; }

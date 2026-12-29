@@ -222,6 +222,22 @@ const MOTION_DEFS = {
     'Jolt on the beat | p.len kick 4 .3; p.rim kick 4 .8',
     'Change colours | p.offset ramp 1 1',
   ],
+  diagrams:[
+    'Closer and further | m.zoom sin 1 .06',
+    'Drift | m.panX sin 1 .05; m.panY sin 2 .03',
+    'Swell on the beat | p.size kick 4 .05',
+    'Out and in | p.wide sin 1 .2; p.high sin 1 .1',
+    'Tilt | m.roll sin 1 .05; m.zoom sin 2 .03',
+    'Change colours | p.ink ramp 1 1',
+  ],
+  decode:[
+    'Closer and further | m.zoom sin 1 .06',
+    'Drift | m.panX sin 1 .05; m.panY sin 2 .03',
+    'Swell on the beat | p.tsize kick 4 .015',
+    'Out and in | p.wide sin 1 .2; p.high sin 1 .1',
+    'Tilt | m.roll sin 1 .05; m.zoom sin 2 .03',
+    'Change colours | p.ink ramp 1 1',
+  ],
   fireworks:[
     'Bigger and smaller | p.size sin 1 .15',
     'Dashes stretch | p.dash sin 2 .25',
