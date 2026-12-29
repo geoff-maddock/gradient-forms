@@ -1,7 +1,10 @@
 # Draws the page in headless Chrome with software WebGL2 (tests/render/). It never blocks a deploy;
 # pages.yml draws every visualizer itself before it deploys.
 #
-# Pull requests run the quick set in three parts (in two, one would get nearly all the slow loop checks). Every night, and from the Run workflow button, the full set runs in four parts.
+# Pull requests run the quick set in two parts and the input checks beside them. Every night, and from the Run workflow button, the full
+# set runs in four. tests/render/times.json says how long each check takes, which keeps the parts the same length.
+#
+# Mesa draws here (--angle=gl-egl): on GitHub's machines it is about four times faster than Chromium's own software renderer.
 name: Render tests
 
 on:
@@ -19,25 +22,26 @@ concurrency:
 
 jobs:
   render:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ github.event_name == 'pull_request' && fromJSON('["1/3", "2/3", "3/3"]') || fromJSON('["1/4", "2/4", "3/4", "4/4"]') }}
+        part: ${{ github.event_name == 'pull_request' && fromJSON('["input", "drawing 1/2", "drawing 2/2"]') || fromJSON('["input", "drawing 1/4", "drawing 2/4", "drawing 3/4", "drawing 4/4"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci --prefix tests/render
-      - id: browser
-        run: npx --prefix tests/render playwright-core install --with-deps chromium
-      - run: npm run test:input
-        if: strategy.job-index == 0
-      # also after a failed input check, so one failure doesn't hide this part's drawing checks
-      - if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
-        run: npm run test:render -- --shard=${{ matrix.shard }} ${{ github.event_name != 'pull_request' && '--full' || '' }}
+      - run: npx --prefix tests/render playwright-core install --with-deps chromium && sudo apt-get install -y -qq libegl-mesa0 libgl1-mesa-dri
+      - if: matrix.part == 'input'
+        run: npm run test:input -- --angle=gl-egl
+      - if: matrix.part != 'input'
+        run: |
+          part="${{ matrix.part }}"
+          npm run test:render -- --angle=gl-egl --shard=${part#drawing } ${{ github.event_name != 'pull_request' && '--full' || '' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

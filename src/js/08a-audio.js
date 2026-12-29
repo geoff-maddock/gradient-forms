@@ -64,7 +64,7 @@ function spectrumStep(cols, dt, A = AUDIO, wave){
 let specTex = null;
 // bind the spectrum texture on unit 5 for a scene that reads it (uAudio), uploading new data once per frame
 function bindSpectrum(loc){
-  if(!specTex || !gl.isTexture(specTex)){
+  if(!specTex){
     specTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, specTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, SPEC_W, 4, 0, gl.RED, gl.UNSIGNED_BYTE, null);

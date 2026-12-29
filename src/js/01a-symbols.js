@@ -201,7 +201,7 @@ function bakeIcon(k){
 let iconTex = null, iconDone = null;
 // bind the icons on unit 5 for a scene that reads them (uIcons), baking the ones this family uses the first time (idle: none shows now)
 function bindIcons(loc, family, idle){
-  if(!iconTex || !gl.isTexture(iconTex)){
+  if(!iconTex){
     iconTex = gl.createTexture(); iconDone = new Set(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, iconTex);
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(ICON_PX) - 2, gl.RGBA8, ICON_PX, ICON_PX, ICONS.length);
     for(const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, v);

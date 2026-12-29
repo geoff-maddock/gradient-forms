@@ -443,6 +443,8 @@ Open `dist/index.html` straight in a browser (no server needed). There are two b
 
 `npm run test:render` draws the page in headless Chrome with software WebGL2. It checks that every shader compiles and draws, that loops close, that the picture comes back after a lost graphics context, and that short exports have the right size and length. Add `-- --full` for every starter scene, or `-- --only=mechkit` for one thing. It needs Playwright, once: `npm install --prefix tests/render && npx --prefix tests/render playwright-core install chromium`. Pull requests run the quick set and the full set runs nightly (`.github/workflows/render.yml`). Pictures of failures go to `tests/render/out/`.
 
+On Linux, `-- --angle=gl-egl` draws with Mesa (`apt install libegl-mesa0 libgl1-mesa-dri`), about four times faster on GitHub's machines, which use it. `-- --shard=1/3` runs one of three parts of equal length, going by the seconds in `tests/render/times.json`. `-- --times=FILE` writes the seconds of a run, to bring that file up to date.
+
 The optional integration test `node tests/studio.cjs` runs after the build with jsdom installed. It simulates the DOM and graphics calls, exercises project import, timeline export and cancellation, and does not validate actual pixels or codec output. The regular test suite has no external dependencies. See [the review](docs/visualizer-review.md) for the original roadmap and hardware verification scenarios.
 
 ## Layout

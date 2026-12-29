@@ -20,7 +20,9 @@ try { new vm.Script(script, {filename: 'dist/index.html'}); ok(true); } catch (e
 section('data');
 const cut = script.indexOf('/* ============================================================================\n   WebGL');
 // a top-level function's full source, found by matching braces
-function fnSource(name) {
+const fnSources = new Map();   // the page script is 5 MB, and the checks ask for the same functions again and again
+function fnSource(name) { if (!fnSources.has(name)) fnSources.set(name, findSource(name)); return fnSources.get(name); }
+function findSource(name) {
   const i = script.indexOf('function ' + name + '('); if (i < 0) return '';
   for (let k = script.indexOf('{', i), depth = 0; k < script.length; k++) {
     if (script[k] === '{') depth++; else if (script[k] === '}' && --depth === 0) return script.slice(i, k + 1) + '\n';
@@ -1883,8 +1885,38 @@ section('spectrum');
   R.spectrumStep(zero, .5);
   ok(Math.abs(A.spec[2 * N] - 255 * .7) < 2, 'after the half-second hold the caps fall (~0.6/s)');
   ok(A.specDirty === true, 'new data is uploaded on the next draw');
-  ok(/texSubImage2D/.test(fnSource('bindSpectrum')) && /gl\.isTexture\(specTex\)/.test(fnSource('bindSpectrum')), 'the texture is updated in place, and rebuilt after a lost context');
+  ok(/texSubImage2D/.test(fnSource('bindSpectrum')) && /specTex = /.test(fnSource('forgetGLResources')), 'the texture is updated in place, and rebuilt after a lost context');
+  // each question put to the graphics card about a handle holds the page up until the browser has drawn everything asked for so far
+  ok(!/gl\.is(Texture|Framebuffer|Program|Buffer)\(/.test(script) && /copyFB = settling = null/.test(fnSource('forgetGLResources')), 'drawing never waits to ask whether a texture is still there: a lost context drops them all');
   ok(R.SCENE_DEFS.some(s => s.layers.some(l => l.vis === 'spectrum')), 'a starter scene uses Spectrum');
+}
+
+/* Settled programs: a heavy form's shader with its resting sliders written in (12a-settled.js) */
+{
+  const code = script.slice(script.indexOf('const SETTLED_FORMS'), script.indexOf('function settledProgram')) + fnSource('settledProgram');
+  const LINK = 1, made = [], dropped = [], src = 'uniform float u_a;\nuniform float u_ab;\nuniform float uPhase;\nfloat f(){ return u_a + u_ab; }';
+  const world = {gl: {LINK_STATUS: LINK, getProgramParameter: () => world.done, deleteShader() {}, deleteProgram: p => dropped.push(p)}, pscExt: {COMPLETION_STATUS_KHR: 2}, done: false, recording: null, playing: true, VIEW: null, VS: '', liveOn: false, outWin: null, fpsNow: 60, autoRes: () => true, autoIdx: 4, AUTO_STEPS: [.5, .6, .7, .85, 1],
+    activeLocs: () => ({}), programSource: () => src, beginProgram: (v, f) => { made.push(f); return {pr: made.length}; }};
+  vm.createContext(world); vm.runInContext(code + ';this.R = {SETTLED_FORMS, settledSource, settledProgram, settling: () => settling};', world);
+  const {R} = world, sc = {params: [['a'], ['ab']]}, st = {}, P = {pr: 'own'}, at = (t, a, ab) => R.settledProgram('guardian', P, sc, st, {a, ab}, t).pr;
+  ok([...R.SETTLED_FORMS].every(id => ctx.SCENES ? ctx.SCENES[id] : script.includes('\n' + id + ': {') || new RegExp(`\\b${id}\\s*[:=]\\s*\\{`).test(script)), 'every form with a settled program exists');
+  ok(R.settledSource(src, [['a', 2]]) === src.replace('uniform float u_a;', 'const float u_a = 2.;'), 'a resting slider becomes a constant, and only that one');
+  ok(/u_a = 0\.10000000149011612;/.test(R.settledSource(src, [['a', .1]])), 'as the 32-bit number the card would have been given');
+  ok(at(0, 1, 0) === 'own' && at(2.9, 1, .2) === 'own' && !made.length, 'nothing is compiled while the sliders have only just come to rest');
+  for (let t = 3; t < 6.2; t += .5) at(t, 1, t);
+  ok(!made.length, 'nor while the form keeps up');
+  world.fpsNow = 30; world.liveOn = true; at(6.2, 1, 6.2); ok(!made.length, 'nor on stage, where the long frame of the change would show');
+  world.liveOn = false; at(6.2, 1, 6.2);
+  ok(made.length === 1 && /const float u_a = 1\.;/.test(made[0]) && /uniform float u_ab;/.test(made[0]), 'a slider that keeps moving (motion, sound) stays a slider');
+  ok(at(6.2, 1, 6.2) === 'own', 'the ordinary program draws until the second one is ready');
+  world.done = true;
+  ok(at(6.5, 1, 6.5) === 1 && at(7, 1, 7) === 1, 'then the second one does, whatever the moving slider does');
+  ok(at(7.1, 1.01, 7) === 'own', 'and the ordinary one is back in the frame in which a written-in number changes');
+  ok(at(7.2, 1, 7) === 1, 'the second one is kept for when the slider comes back');
+  world.recording = {}; ok(at(7.3, 1, 7) === 'own', 'exports always use the ordinary program'); world.recording = null;
+  world.playing = false; ok(at(7.4, 1, 7) === 'own', 'and so does a paused frame'); world.playing = true;
+  for (let k = 0, t = 10; k < 3; k++, t += 10) { at(t, 5 + k, 0); at(t + 4, 5 + k, 0); at(t + 4.1, 5 + k, 0); }
+  ok(P.settled.length === 2 && dropped.length === 2, 'a form keeps two, and frees the rest');
 }
 
 /* Truchet tiles visualizer (#62) */
@@ -6925,7 +6957,7 @@ section('reaction-diffusion');
     ok(S5.p.feed === to.p.feed && S5.p.kill === to.p.kill && S5.g.loop === 20, 'after halfway: the second preset\'s simulation');
   }
   // wiring
-  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simBuffer') + fnSource('simFormats'), ctxReset = script.slice(script.indexOf('function forgetGLResources'), script.indexOf('function forgetGLResources') + 1100);
+  const prep = fnSource('simPrepare'), raw = fnSource('drawSceneRaw'), bs = fnSource('buildSource'), fbs = fnSource('simBuffer') + fnSource('simFormats'), ctxReset = fnSource('forgetGLResources');
   ok(/sc\.sim \? SIM_LIB : ''/.test(bs), 'simulation scenes get the state uniforms');
   ok(prep.includes('gl.getParameter(gl.FRAMEBUFFER_BINDING)') && prep.indexOf('gl.getParameter(gl.FRAMEBUFFER_BINDING)') < prep.indexOf('simFor(') && prep.includes('gl.bindFramebuffer(gl.FRAMEBUFFER, keepFB)'), 'save the layer target before allocating simulation buffers and restore it for the first frame');
   ok(raw.indexOf('simPrepare(st, ph)') > 0 && raw.indexOf('simPrepare(st, ph)') < raw.indexOf('gl.useProgram') && /TEXTURE6\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.a\)/.test(raw) && /TEXTURE7\); gl\.bindTexture\(gl\.TEXTURE_2D, sim\.b\)/.test(raw) && /f\('uSimMix', sim\.mix\)/.test(raw), 'the scene steps its simulation before drawing, then reads both runs and the blend');

@@ -898,12 +898,15 @@ float planeWire(vec3 q, float pl, float amp){
   vec2 gi = clamp(floor(g), 0., N - 1.), f = g - gi;
   vec2 rl = clamp(round(g), 0., N);
   // wire running along x at z = rl.y
-  float h0 = vtx(vec2(gi.x, rl.y), pl)*amp, h1 = vtx(vec2(gi.x + 1., rl.y), pl)*amp;
+  // the two wires share the nearest corner, so three heights do for both
+  bool rx = rl.x > gi.x, ry = rl.y > gi.y;
+  float c0 = vtx(rl, pl)*amp, ch = vtx(vec2(rx ? gi.x : gi.x + 1., rl.y), pl)*amp, cv = vtx(vec2(rl.x, ry ? gi.y : gi.y + 1.), pl)*amp;
+  float h0 = rx ? ch : c0, h1 = rx ? c0 : ch;
   float hx = mix(h0, h1, f.x), sx = (h1 - h0)/cs;
   float dz = (g.y - rl.y)*cs;
   float d1 = length(vec2(dz, (q.y - hx)/sqrt(1. + sx*sx)));
   // wire running along z at x = rl.x
-  float k0 = vtx(vec2(rl.x, gi.y), pl)*amp, k1 = vtx(vec2(rl.x, gi.y + 1.), pl)*amp;
+  float k0 = ry ? cv : c0, k1 = ry ? c0 : cv;
   float hz = mix(k0, k1, f.y), sz = (k1 - k0)/cs;
   float dx = (g.x - rl.x)*cs;
   float d2 = length(vec2(dx, (q.y - hz)/sqrt(1. + sz*sz)));
@@ -917,11 +920,14 @@ vec3 map(vec3 p){
   float focus = sin(T*u_focusCycles)*u_focusRange;
   float i0 = round(p.y/sp + (N - 1.)*.5);
   float d = 1e9;
-  for(int k=-3;k<=1;k++){
-    float i = i0 + float(k);
+  for(int j=0;j<5;j++){                                       // nearest planes first: 0, 1, -1, -2, -3
+    float i = i0 + float(j < 2 ? j : 1 - j);
     if(i < 0. || i > N - 1.) continue;
     float yi = (i - (N - 1.)*.5)*sp;
     float amp = u_amp*exp(-pow((yi - focus)/u_focusWidth, 2.));
+    // a plane lies between its lowest valley and its highest peak: skip one that can't come nearer than d
+    float gap = max(p.y - yi - amp, yi - amp*u_valleys - p.y), steep = amp*(1. + u_valleys)*u_cells/(2.*u_size);
+    if(gap > 0. && gap/sqrt(1. + steep*steep) - u_wireW > d) continue;
     d = min(d, planeWire(p - vec3(0., yi, 0.), i, amp));
   }
   gWire = d;

@@ -8,7 +8,7 @@
 const posterTex = new Map();   // 'sheet cast' or 'one kind cast' -> texture, most recent last
 function posterTexture(key, draw){
   let tex = posterTex.get(key); posterTex.delete(key);
-  if(!tex || !gl.isTexture(tex)){
+  if(!tex){
     const cv = draw(), P = gl.pixelStorei.bind(gl); tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
     P(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, cv); P(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
     gl.generateMipmap(gl.TEXTURE_2D);

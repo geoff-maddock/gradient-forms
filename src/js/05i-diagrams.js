@@ -126,7 +126,7 @@ function stencilTexture(cv, mips){
 // on unit 5 (12-render.js calls this for a form that reads uDiagrams)
 function bindDiagrams(loc, st, ep){
   const T = +st.p.size > .5 ? 1000 : 640, p = {kind: +ep.kind || 0, seed: +ep.seed || 0, line: +st.p.line || 1, notes: +st.p.notes || 0}, key = [T, Math.round(p.kind), Math.round(p.seed), p.line.toFixed(2), p.notes.toFixed(2)].join(); gl.activeTexture(gl.TEXTURE5);
-  let e = diagramTex.get(key); diagramTex.delete(key); if(e && gl.isTexture(e)) gl.bindTexture(gl.TEXTURE_2D, e); else e = stencilTexture(diagramSheet(p, T), true);
+  let e = diagramTex.get(key); diagramTex.delete(key); if(e) gl.bindTexture(gl.TEXTURE_2D, e); else e = stencilTexture(diagramSheet(p, T), true);
   diagramTex.set(key, e); while(diagramTex.size > 4){ const [k, v] = diagramTex.entries().next().value; gl.deleteTexture(v); diagramTex.delete(k); }
   gl.uniform1i(loc.uDiagrams, 5); if(loc.uDiagramPx) gl.uniform1f(loc.uDiagramPx, T); gl.activeTexture(gl.TEXTURE0);
 }
@@ -180,7 +180,7 @@ function namesFor(t, F, weight){
 // on units 0 and 5 (12-render.js calls this for a form with a list of names)
 function bindNames(loc, st){
   const t = st.text || TEXT_DEFAULT, F = +st.p.tsize > .22 ? 200 : 96, weight = +st.p.weight || 0, key = [F, weight.toFixed(2), t.font, (+t.track || 0).toFixed(3), t.str].join('\u0001'); let e = namesTex.get(key); namesTex.delete(key);
-  gl.activeTexture(gl.TEXTURE5); if(!e || !gl.isTexture(e.tex)) e = namesFor(t, F, weight); namesTex.set(key, e);
+  gl.activeTexture(gl.TEXTURE5); if(!e) e = namesFor(t, F, weight); namesTex.set(key, e);
   while(namesTex.size > 6){ const [k, v] = namesTex.entries().next().value; gl.deleteTexture(v.tex); gl.deleteTexture(v.table); namesTex.delete(k); }
   gl.bindTexture(gl.TEXTURE_2D, e.table); gl.uniform1i(loc.uTable1, 5); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.uniform1i(loc.uLetters, 0);
   if(loc.uNames) gl.uniform2f(loc.uNames, e.many, e.px); if(loc.uNamesOff) gl.uniform3f(loc.uNamesOff, +t.x || 0, +t.y || 0, +t.lineH || 1);

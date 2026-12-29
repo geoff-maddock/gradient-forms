@@ -27,6 +27,9 @@ const QUICK_TRANSPARENT = ['flower', 'portal', 'boneOracle', 'lissajous', 'textR
 const QUICK_STEER = ['opArt', 'flower', 'droste', 'fxFold', 'textNeon'];   // 2D, 3D, a spiral, an effect, text
 const QUICK_DETAIL = ['flower', 'mechkit', 'truchet', 'textNeon', 'lines'];   // 3D, a line pattern, text, and one that Auto draws in full
 const {KNOWN_JUMPS} = require('./exempt.js');
+// how long each slow check took on GitHub's Linux machines, by its name (--times=FILE writes a new list). Only the order and the split
+// between machines come from it, so an old list costs a little time and nothing else
+const TIMES = JSON.parse(fs.readFileSync(path.join(__dirname, 'times.json'), 'utf8')), secondsOf = c => TIMES[`${c.kind} ${c.name}`] ?? TIMES[c.kind] ?? 3;
 
 /* Each check runs in the page and returns {fail: [...], note, shot}. RT is in page.js. */
 const CHECKS = {
@@ -42,13 +45,35 @@ const CHECKS = {
     const [W, d] = [96, 24], linked = id === 'linked arms', fail = [];
     if(linked) setLayers([{vis: 'boneOracle', preset: 0, blend: 0, key: 0}, {vis: 'relicBearer', preset: 0, p: {attach: 1, solo: 0}, blend: 0, key: .02}].map(layerFromDef), 1); else RT.vis(id);
     RT.size(W, 1); await RT.compile(scenesInUse()); for(const l of LAYERS) l.st.g.grain = 0;
-    const was = RT.frame(.3); mouseMove(S, {x: .5, y: .5}, {x: .75, y: .5}, 1);   // a quarter of the frame
-    if(linked && (S.g.posX || LAYERS[0].st.g.posX !== .5)) fail.push('dragging linked arms did not move the body');
-    const now = RT.frame(.3); let off = 0, still = 0, n = 0;
-    for(let y = 0; y < W; y++) for(let x = 4; x < W - d - 4; x++) for(let c = 0; c < 3; c++){ const v = was[4*(y*W + x) + c]; off += Math.abs(now[4*(y*W + x + d) + c] - v); still += Math.abs(now[4*(y*W + x) + c] - v); n++; }
-    const least = {diagrams: .5, drops: .5, decode: .2}[id] || 2;   // thin lines and a couple of names cover little of the frame
-    if(!(still/n > least && off < still*.3)) fail.push(`moved a quarter of the frame, the picture is off by ${(off/n).toFixed(1)} (${(still/n).toFixed(1)} if it had stayed)`);
-    return {fail, note: `off by ${(off/n).toFixed(1)}`, shot: RT.shot()};
+    // over by a quarter of the frame, sideways and then up: a form of level stripes, or of one flat colour, looks the same moved along itself
+    let shows = false, note = '', shot = '', flat = 0;
+    for(const up of [0, 1]){
+      S.g.posX = S.g.posY = 0; for(const l of LAYERS) l.st.g.posX = l.st.g.posY = 0;
+      const was = RT.frame(.3); mouseMove(S, {x: .5, y: .5}, up ? {x: .5, y: .25} : {x: .75, y: .5}, 1);
+      if(linked && !up && (S.g.posX || LAYERS[0].st.g.posX !== .5)) fail.push('dragging linked arms did not move the body');
+      const now = RT.frame(.3), [sx, sy] = up ? [0, d] : [d, 0]; let off = 0, still = 0, n = 0; if(!up) shot = RT.shot();
+      flat = Math.max(flat, RT.spread(was));
+      for(let y = up*4; y < W - sy - up*4; y++) for(let x = 4; x < W - sx - 4; x++) for(let c = 0; c < 3; c++){ const v = was[4*(y*W + x) + c]; off += Math.abs(now[4*((y + sy)*W + x + sx) + c] - v); still += Math.abs(now[4*(y*W + x) + c] - v); n++; }
+      off /= n; still /= n; if(still > .15) shows = true;   // thin lines and a couple of names cover little of the frame
+      if(off > Math.max(still*.3, .15)) fail.push(`moved a quarter of the frame ${up ? 'up' : 'over'}, the picture is off by ${off.toFixed(1)} (${still.toFixed(1)} if it had stayed)`);
+      note += `${up ? ', up' : 'over'} off by ${off.toFixed(1)}`; if(still > .15) break;
+    }
+    if(!shows && flat > 1) fail.push('moving it changes nothing');
+    return {fail, note, shot};
+  },
+  // the program with the resting sliders written in draws the same picture as the ordinary one, and gives way when a slider moves
+  async settled(id){
+    const fail = []; RT.vis(id); RT.size(160, 1); await RT.compile(scenesInUse()); S.g.grain = 0; window.tooSlow = () => true; pscExt ||= {COMPLETION_STATUS_KHR: gl.LINK_STATUS};
+    const P = progCache[id], pic = (ph, now) => { playing = now > 0; draw(ph, now); playing = false; const px = new Uint8Array(160*160*4); gl.readPixels(0, 0, 160, 160, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    const phs = [.13, .47, .81], was = phs.map(ph => pic(ph, 0));
+    for(let t = 1, end = performance.now() + 120000; !P.settled?.length && performance.now() < end; t += .5){ pic(.13, 100 + t); if(P.settledOff) break; await new Promise(r => setTimeout(r, 20)); if(t > 20) t = 10; }
+    if(!P.settled?.length) return {fail: ['no second program was made' + (P.settledOff ? ': it does not compile' : '')]};
+    const now = phs.map((ph, k) => pic(ph, 500 + k)); let off = 0, n = 0;
+    was.forEach((f, k) => { for(let i = 0; i < f.length; i++){ if(Math.abs(f[i] - now[k][i]) > 2) off++; n++; } });
+    if(off > n*.003) fail.push(`${(off/n*100).toFixed(2)}% of the picture changes`);
+    const [key, , lo, hi] = SCENES[id].params.find(p => P.settled.every(Q => Q.fixed.some(f => f[0] === p[0]))); S.p[key] = S.p[key] === hi ? lo : hi;
+    const live = pic(.47, 600), plain = pic(.47, 0); if(RT.maxDiff(live, plain)) fail.push('a moved slider still draws with the old number');
+    return {fail, note: `${(off/n*100).toFixed(3)}% of the picture changes`, shot: RT.shot()};
   },
   // every layer of a starter scene draws something: switching it off changes the picture
   async scene(name){
@@ -122,8 +147,9 @@ const CHECKS = {
   async boxes(name){
     const [kind, arg] = name.split(': '), fail = [], phases = [.13, .47, .81]; let saved = 0;
     const same = what => {
+      const trails = LAYERS.some(l => SCENES[l.st.scene].feedback);   // only these need a frame before the one that is compared
       for(const ph of phases) for(const aa of [0, 1]){
-        const pics = [false, true].map(on => { LAYER_BOXES = on; resetFeedback(); JITTER = aa ? [.375, .125] : [0, 0]; try{ RT.frame(ph, 1); return RT.frame(ph, 1.03); } finally { LAYER_BOXES = true; JITTER = [0, 0]; } });
+        const pics = [false, true].map(on => { LAYER_BOXES = on; resetFeedback(); JITTER = aa ? [.375, .125] : [0, 0]; try{ if(trails) RT.frame(ph, 1); return RT.frame(ph, 1.03); } finally { LAYER_BOXES = true; JITTER = [0, 0]; } });
         const d = RT.maxDiff(...pics); if(d > 2) fail.push(`${what} differs by up to ${d} at phase ${ph}`);
       }
     };
@@ -1205,6 +1231,7 @@ async function plan(page){
     vis: Object.keys(SCENES), scenes: SCENE_DEFS.map(s => s.name),
     loops: Object.keys(SCENES).filter(id => !SCENES[id].feedback), one: Object.keys(SCENES).filter(singlePassTransparency),
     boxed: SCENE_DEFS.filter(s => s.layers.some(l => l.mask || l.scale || l.x || l.y)).map(s => s.name),
+    settled: [...SETTLED_FORMS],
     sized: Object.keys(SCENES).filter(id => SCENES[id].kind !== 'fx' && !SCENES[id].feedback),
     steered: Object.keys(SCENES).filter(id => steerTargets(id).length), webm: hasWebCodecs,
     mp4: hasWebCodecs && await VideoEncoder.isConfigSupported({codec: 'avc1.640034', width: 240, height: 240, avc: {format: 'avc'}}).then(r => r.supported, () => false)}));
@@ -1216,6 +1243,7 @@ async function plan(page){
   add('contextLoss', ['flyer', 'trails', 'timeline']);
   add('export', ['gif', 'png', ...(all.webm ? ['webm'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('draws', all.vis);   // every shader compiles, in both sets
+  add('settled', all.settled);
   add('moves', ['linked arms', ...(FULL ? all.vis.filter(id => all.sized.includes(id)) : ['liquidType', 'flower', 'truchet', 'mascots', 'video'])]);
   add('scene', FULL ? all.scenes : QUICK_SCENES);
   add('loop', FULL ? all.loops : QUICK_LOOPS);
@@ -1275,9 +1303,10 @@ async function openPage(browser){
   let list = await plan(first);
   await browser.close();
   if(ONLY) list = list.filter(c => (c.kind + ' ' + c.name).toLowerCase().includes(ONLY));
-  const [part, of] = String(arg('shard') || '1/1').split('/').map(Number);
-  list = list.filter((_, i) => i % of === part - 1);
-  const failed = [], total = list.length; let done = 0;
+  // the longest first, each to the machine with the least to do, so all the parts finish together and no long check starts last
+  const [part, of] = String(arg('shard') || '1/1').split('/').map(Number), load = new Array(of).fill(0);
+  list = list.map(c => ({...c, s: secondsOf(c)})).sort((a, b) => b.s - a.s).filter(c => { const k = load.indexOf(Math.min(...load)); load[k] += c.s; return k === part - 1; });
+  const failed = [], took = {}, total = list.length; let done = 0;
   async function worker(){
     let b = null, P = null, used = 0;
     const close = async () => { if(b) await b.close().catch(() => {}); b = P = null; };
@@ -1297,7 +1326,7 @@ async function openPage(browser){
       clearTimeout(timer);
       if(fresh) await close();
       done++;
-      const secs = ((Date.now() - t)/1000).toFixed(1), id = `${c.kind} ${c.name}`;
+      const secs = ((Date.now() - t)/1000).toFixed(1), id = `${c.kind} ${c.name}`; if(+secs >= 5) took[id] = Math.round(+secs);
       if(r.fail.length){
         failed.push(id); console.log(`FAIL ${id} (${secs} s)\n     ${r.fail.join('\n     ').slice(0, 3000)}`);
         if(r.shot){ fs.mkdirSync(OUT, {recursive: true}); fs.writeFileSync(path.join(OUT, id.replace(/[^\w-]+/g, '_') + '.png'), Buffer.from(r.shot.split(',')[1], 'base64')); }
@@ -1307,6 +1336,7 @@ async function openPage(browser){
   }
   await Promise.all(Array.from({length: Math.min(JOBS, total)}, worker));
   console.log(`\n${total - failed.length} of ${total} render checks passed in ${((Date.now() - t0)/60e3).toFixed(1)} min` + (failed.length ? `\nFailed: ${failed.join(', ')}${fs.existsSync(OUT) ? '\nPictures: tests/render/out/' : ''}` : ''));
+  if(typeof arg('times') === 'string') fs.writeFileSync(arg('times'), JSON.stringify(took, null, 1) + '\n');
   if(!total) console.log('No check matches.');
   process.exitCode = failed.length || !total ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(1); });

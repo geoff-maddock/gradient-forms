@@ -41,7 +41,7 @@ jobs:
   # A shader that doesn't compile, or draws one flat colour, stops the deploy (tests/render/).
   visualizers:
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     permissions:
       contents: read
@@ -51,8 +51,9 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --prefix tests/render
-      - run: npx --prefix tests/render playwright-core install --with-deps chromium
-      - run: npm run test:render -- --only=draws
+      - run: npx --prefix tests/render playwright-core install --with-deps chromium && sudo apt-get install -y -qq libegl-mesa0 libgl1-mesa-dri
+      # drawn by Mesa, as in render.yml
+      - run: npm run test:render -- --angle=gl-egl --only=draws
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
