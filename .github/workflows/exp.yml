@@ -5,32 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
-  exp:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: arm mesa, os: ubuntu-24.04-arm, flags: --angle=gl-egl}
-          - {name: arm swift, os: ubuntu-24.04-arm, flags: }
-          - {name: x86 mesa, os: ubuntu-latest, flags: --angle=gl-egl}
-          - {name: mac full, os: macos-latest, flags: --browser=chrome --full}
-          - {name: mac webkit full, os: macos-latest, flags: --browser=webkit --full}
+  live:
+    runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: npm ci --prefix tests/render && node build.js
-      - if: runner.os == 'Linux'
-        run: npx --prefix tests/render playwright-core install --with-deps chromium && sudo apt-get install -y -qq mesa-vulkan-drivers libegl-mesa0 libgl1-mesa-dri libegl1 > /dev/null
-      - if: contains(matrix.flags, 'webkit')
-        run: npx --prefix tests/render playwright-core install --with-deps webkit
-      - run: node tests/render/run.js ${{ matrix.flags }}
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: pictures-${{ strategy.job-index }}
-          path: tests/render/out
-          if-no-files-found: ignore
+      - run: node tests/exp/live.js --browser=chrome
+      - run: WHAT=visualizers node tests/exp/bench.js --browser=chrome
