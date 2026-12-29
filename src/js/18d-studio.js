@@ -314,7 +314,7 @@ async function bakeBands(buffer, seconds=0){
   const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
   const rate=buffer.sampleRate, pole=f=>1-Math.exp(-2*Math.PI*f/rate);
   const low=pole(150), mid=pole(2000), high=pole(9000), dc=pole(20);
-  let a=0,b=0,c=0,d=0,last=0,beat=0,hit=-20,hits=0;
+  let a=0,b=0,c=0,d=0,last=0,beat=0,hit=-20,hits=0; const gain=audioGain();   // the same sensitivity as live
   const length=Math.max(buffer.length,Math.ceil(seconds*rate));
   const frames=[], peaks=[.025,.025,.025,.025], env=[0,0,0,0];
   for(let i=0;i<Math.ceil(length*100/rate);i++){
@@ -333,9 +333,9 @@ async function bakeBands(buffer, seconds=0){
       env[k]+=(target-env[k])*(target>env[k] ? .33 : .058);
     }
     beat*=.932;
-    if(env[0]-last>.1 && i-hit>=12){ hit=i; beat=1; hits++; }
+    if((env[0]-last)*gain>.1 && i-hit>=12){ hit=i; beat=gained(1,gain); hits++; }
     last=env[0];
-    frames.push({aBass:env[0],aMid:env[1],aTreble:env[2],aLevel:env[3],aOnset:beat,hits});
+    frames.push({aBass:gained(env[0],gain),aMid:gained(env[1],gain),aTreble:gained(env[2],gain),aLevel:gained(env[3],gain),aOnset:beat,hits});
     if(i%500===0){ await yieldUI(); if(exportJob.cancel) break; }
   }
   return frames;

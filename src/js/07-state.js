@@ -50,7 +50,9 @@ try{ Object.assign(SETTINGS, JSON.parse(localStorage.getItem(SET_KEY) || '{}'));
 // Randomise: which groups to keep, and how far to move from the preset (0.5 = the original behaviour)
 SETTINGS.keep = Object.assign({form:false, colour:false, motion:true, text:true}, SETTINGS.keep);
 if(!(SETTINGS.variation >= 0)) SETTINGS.variation = .5;
-if(!(SETTINGS.audioSens >= 0)) SETTINGS.audioSens = .5;
+// how strongly sound drives everything, 1 = as heard. It replaces a 0–1 slider that only bent the band levels
+if(!(SETTINGS.audioGain >= 0)) SETTINGS.audioGain = SETTINGS.audioSens >= 0 ? Math.round(Math.pow(4, 2*Math.min(1, SETTINGS.audioSens) - 1)*20)/20 : 1;
+delete SETTINGS.audioSens;
 // Legacy 1 means wait for a loop. The other choices are beat, bar and manual.
 SETTINGS.stageQuant = [1,2,3,4].includes(+SETTINGS.stageQuant) ? +SETTINGS.stageQuant : 0;
 SETTINGS.sets = cleanSets(SETTINGS.sets);   // which sets of forms and effects are listed (06c-sets.js)

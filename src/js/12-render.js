@@ -191,7 +191,7 @@ function stepTestBeat(now){
   requestDraw(); // also repaint the resting pose when playback is paused
 }
 function figurePulse(st){
-  const live=audioWave('aOnset');
+  const live=Math.min(1,audioWave('aOnset'));   // a figure's strike has no pose past its full one
   return !recording && !simExact && testBeat?.st===st ? Math.max(live,testBeat.value) : live;
 }
 
@@ -448,7 +448,7 @@ function tick(now){
   const rawDt = (now - lastNow)/1000, dt = Math.min(.1, rawDt); lastNow = now;
   let drew = false;
   if(recording){ requestAnimationFrame(tick); return; }
-  stepTestBeat(now); stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters();
+  stepTestBeat(now); stepMorph(now); stepXfade(now); stepMotion(now); audioStep(now); updateAudioMeters(); audioBarStep();
   keyStep(now);   // keyboard play (12e2-key-play.js)
   tempoStep(now);   // the beat clock, and loops that follow it (14c2-tempo.js)
   if(stagePending>=0) stageReady=stageIsReady(STAGE.slots[stagePending]);

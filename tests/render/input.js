@@ -294,6 +294,29 @@ const CHECKS = {
     await page.evaluate(() => audioStart(RT.wav(3, t => .7*Math.sin(2*Math.PI*90*t)))); let top = 0; for(let i = 0; i < 200 && top <= .2; i++){ await page.waitForTimeout(100); top = Math.max(top, await page.evaluate(() => AUDIO.bass)); }
     assert(top > .2, 'the file played with no bass'); await page.evaluate(() => audioStop());
   },
+  // the bar for a playing file: drag, arrow keys, then the timeline, where it moves the playhead too
+  async audioBar({page}){
+    await page.addScriptTag({path: path.join(__dirname, 'page.js')});
+    assert(!await page.isVisible('#audioBar'), 'the bar shows with no file');
+    const fine = await page.evaluate(() => audioStart(RT.wav(60, t => .3*Math.sin(2*Math.PI*90*t)))); assert(fine, 'the file did not start');
+    await page.waitForSelector('#audioBar', {state: 'visible', timeout: 60000});
+    const box = await page.locator('#audioScrub').boundingBox(), at = () => page.evaluate(() => AUDIO.el.currentTime);
+    await page.mouse.move(box.x + 8, box.y + box.height/2); await page.mouse.down(); await page.mouse.move(box.x + box.width/4, box.y + box.height/2); await page.mouse.move(box.x + box.width/2, box.y + box.height/2); await page.mouse.up();
+    const half = await at(); assert(half > 28 && half < 50, 'a drag to the middle went to ' + half);
+    await page.evaluate(() => { audioSeek(20); }); await page.focus('#audioScrub'); await page.keyboard.press('ArrowRight'); const on = await at(); assert(on >= 24.9 && on < 40, 'the arrow key went to ' + on);
+    assert(await page.evaluate(() => !AUDIO.el.paused), 'moving through the file stopped it');
+    await page.locator('#audioGain').fill('2.5'); assert(await page.evaluate(() => SETTINGS.audioGain === 2.5 && audioGain() === 2.5 && +document.querySelector('#auSens input[type=range]').value === 2.5), 'the bar and the Motion panel disagree on sensitivity');
+    // an export that bakes the file reacts as strongly as the live picture
+    const baked = await page.evaluate(async () => {
+      const b = await decodeAudioFile(RT.wav(4, RT.thumps([.5, 1.5, 2.5]))), at = async g => { setAudioGain(g); exportJob = {cancel: false}; try{ const f = await bakeBands(b); return {top: Math.max(...f.map(x => x.aBass)), hits: f[f.length - 1].hits}; } finally { exportJob = null; } };
+      return {none: await at(0), one: await at(1), half: await at(.5)};
+    });
+    assert(baked.none.top === 0 && baked.none.hits === 0 && baked.one.hits === 3 && Math.abs(baked.half.top*2 - baked.one.top) < .01, 'baked: ' + JSON.stringify(baked));
+    await page.evaluate(() => setAudioGain(1));
+    const tl = await page.evaluate(() => { TL.clips = []; tlAdd(0); const c = TL.clips[0]; c.start = 0; c.end = 30; tlMusic().at = 10; tlSeek(1); setPlaying(false); audioSeek(25); const r = {head: tlHead, at: audioAt(AUDIO.el)}; tlStop(); TL.clips = []; return r; });
+    assert(Math.abs(tl.head - 15) < .1 && Math.abs(tl.at - 25) < .1, 'on the timeline it went to ' + JSON.stringify(tl));
+    await page.evaluate(() => audioStop()); await page.waitForSelector('#audioBar', {state: 'hidden', timeout: 60000});
+  },
   // a stand-in for the browser's MIDI: learn a knob, pickup, unplug, plug back in
   async midi({page}){
     await page.evaluate(() => {
