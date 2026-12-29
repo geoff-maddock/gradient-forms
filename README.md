@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 129 visualizers, 23 layer effects and 281 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 131 visualizers, 23 layer effects and 287 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -150,6 +150,22 @@ Search **Audio life forms** in Browse for nine scenes built round the four.
 - **Melts away and back** takes the words off in patches once a loop.
 
 The shape is worked out once for each word, which can take a moment when you drag one of the shape sliders. Motion can move the look of the letters but not their shape. Search **Shiny lettering** in Browse for six scenes.
+
+## Fireworks and light trails
+
+**Fireworks** are shells of dashes. The front of each dash is one colour and its tail another, so a new shell starts as a solid ball of the front colour, then opens into streaks that slow down and go out.
+
+- **Dash length**, **Dash width** and **Front colour: share of the dash** set how a spark is drawn. **Lopsided** makes shells less even, and **Ball → flat ring** flattens them.
+- **Fall** bends the sparks down like a willow, and **Rocket climbs first** sends up a streak before each shell.
+- **Colours differ from shell to shell** gives each its own place in the palette.
+
+**Light trails** are sheets of fine threads that flash out from the middle and curl, like a long exposure.
+
+- **Separate threads → silk** and **One bright edge** change what a sheet is made of. **Start as a point → as a wide sheet** changes how it begins.
+- **Point towards** and **Spread round** aim them, and **Colour goes by direction** ties the colour to where a sheet goes.
+- Over other layers, set the layer's blend to **Screen** so that it only adds light.
+
+Both run on the loop by themselves. With sound playing, each beat sets off new shells or flashes; turn that off with **Burst on the beat** or **Flash on the beat**. Search **Fireworks and light trails** in Browse for six scenes. **Bone carnival** has both too.
 
 ## Bones and bursts
 

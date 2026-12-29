@@ -77,10 +77,10 @@ function spectrumBaker(buffer, once, song = null, lead = song ? SONG_LEAD : SPEC
 function bakedKick(hits, len, gap){
   const pass = []; let k = 0;
   const hit = i => (hits[i % hits.length] + Math.floor(i/hits.length)*len)/100;
-  return t => {
+  return (t, back = 0) => {                       // back: 1 for the one before the last, and so on
     if(!hits.length) return 1e3;
     for(; hit(k) <= t + 1e-6; k++) if(!pass.length || hit(k) - pass[pass.length - 1] >= gap - 1e-6) pass.push(hit(k));
-    let i = pass.length - 1; while(i >= 0 && pass[i] > t + 1e-6) i--;
+    let i = pass.length - 1; while(i >= 0 && pass[i] > t + 1e-6) i--; i -= back;
     return i < 0 ? 1e3 : Math.max(0, t - pass[i]);
   };
 }
@@ -92,7 +92,7 @@ function bakeFrame(now, o){
   recording.bands = frames[recording.routeIndex];
   recording.kicks = Math.max(0, Math.floor(step/n)*frames[n - 1].hits + recording.bands.hits);
   recording.audioTime = step/100;
-  if(!recording.kick){ const hits = [], gaps = {}; frames.forEach((f, i) => { if(f.hits > (i ? frames[i - 1].hits : 0)) hits.push(i); }); recording.kick = (gap, t) => (gaps[gap] || (gaps[gap] = bakedKick(hits, n, gap)))(t); }
+  if(!recording.kick){ const hits = [], gaps = {}; frames.forEach((f, i) => { if(f.hits > (i ? frames[i - 1].hits : 0)) hits.push(i); }); recording.kick = (gap, t, back) => (gaps[gap] || (gaps[gap] = bakedKick(hits, n, gap)))(t, back); }
   if(o.song){ recording.song = o.song; recording.songNow = now + (o.audioAt || 0); }
   if(o.spectrum){ recording.spec = o.spectrum(step); AUDIO.specDirty = true; }
 }

@@ -1208,7 +1208,7 @@ async function plan(page){
   add('corridor', ['loops', 'clear', 'doorways']);
   add('arcade', ['loops', 'glyphs', 'clear']);
   add('song', ['loops', 'clear', 'hears', 'light', 'totem loops', 'totem clear', 'totem hears', 'totem light', ...['pigment', 'bloom'].flatMap(f => ['loops', 'clear', 'hears', 'light'].map(k => f + ' ' + k))]);
-  add('fever', ['loops', 'clear', 'picture', 'mosh', ...['staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots', 'ribs', 'burst', 'liquidType'].flatMap(id => [id + ' loops', id + ' clear']), 'mascots slider']);
+  add('fever', ['loops', 'clear', 'picture', 'mosh', ...['staticSaint', 'drowned', 'signalMoth', 'gullet', 'mascots', 'ribs', 'burst', 'liquidType', 'fireworks', 'lightTrails'].flatMap(id => [id + ' loops', id + ' clear']), 'mascots slider']);
   add('onBeat', ['corridor', 'wall', 'stamps']);
   add('hidden', ['layers']);
   add('formats', ['focal plain', 'focal points', 'focal solid', 'focal brush', 'focal placed', 'layers']);

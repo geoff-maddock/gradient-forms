@@ -707,7 +707,7 @@ const SCENE_DEFS = [
   ...pairingScenes(),
   ...feverScenes(),
   ...mascotScenes(),
-  ...ribScenes(), ...liquidScenes(),
+  ...ribScenes(), ...liquidScenes(), ...lightScenes(),
   ...crossingScenes(),
   ...videoScenes(),
   // Portal and Collage glyphs together. With an audio file or live audio, the doors and the glyphs follow its beat
@@ -750,6 +750,7 @@ const STARTER_GROUPS = [
   ['Audio life forms', ['Canopy caller', 'Dawn chorus', 'Call and answer', 'Trill weave', 'Honey totem', 'Totem duet', 'Powder keg', 'Gilded garden', 'Songbird specimen']],
   ['Fever rooms', ['Fever ward', 'Altar of static', 'Idol close up', 'Idol in the wreck', 'Guardian, file damaged', 'Petals still loading', 'Congregation', 'Eight hundred fingers', 'Tank failure', 'Night swim', 'Moth in the machine', 'Porch light', 'Open wide', 'Swallowed signal']],
   ['Bones and bursts', ['Bone carnival', 'Rib cage over the sun', 'Claws round the engraving', 'Tendrils on the tide', 'Winged title', 'Spine in the snow', 'Slime reliquary', 'Marrow mandala']],
+  ['Fireworks and light trails', ['Midnight over the bones', 'Countdown', 'Sparklers round the reliquary', 'Comb the dark', 'Round the world at midnight', 'Long exposure title']],
   ['Shiny lettering', ['Chrome over bones', 'Coral reef sign', 'Balloon shop', 'Oil on the dance floor', 'Gold drip marquee', 'Now you see it']],
   ['Mascots', ['Mascot parade', 'Perfectly normal mouse', 'Santa left in the sun', 'Old adverts', 'Bake sale', 'Bootleg shelf', 'Lost episode', 'Visitor in the fever room']],
   ...pairingGroups(),

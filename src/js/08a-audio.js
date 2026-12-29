@@ -8,7 +8,7 @@
    ========================================================================== */
 const AUDIO_BANDS = {bass:[20, 150], mid:[150, 2000], treble:[2000, 9000]};
 const AUDIO_KEYS = ['bass', 'mid', 'treble', 'level'];
-const AUDIO = {ctx:null, analyser:null, src:null, stream:null, el:null, url:null, kind:'', data:null, last:0, lastHit:0, hits:0,
+const AUDIO = {ctx:null, analyser:null, src:null, stream:null, el:null, url:null, kind:'', data:null, last:0, lastHit:0, hits:0, lately:[],
   bass:0, mid:0, treble:0, level:0, onset:0, prevBass:0, peaks:{bass:.05, mid:.05, treble:.05, level:.05}};
 const audioActive = ()=> !!AUDIO.analyser;
 
@@ -105,7 +105,7 @@ function audioStep(now){
   }
   const flux = (b.bass - AUDIO.prevBass)/AUDIO.peaks.bass; AUDIO.prevBass = b.bass;
   AUDIO.onset *= Math.exp(-dt*7);
-  if(flux > .12 && now - AUDIO.lastHit > 120){ AUDIO.onset = 1; AUDIO.lastHit = now; AUDIO.hits++; }
+  if(flux > .12 && now - AUDIO.lastHit > 120){ AUDIO.onset = 1; AUDIO.lastHit = now; AUDIO.hits++; AUDIO.lately = [now, ...AUDIO.lately].slice(0, 4); }
 }
 // value of an "Audio: …" wave. An export uses the motion baked from the file, or silence, so its loop stays seamless
 function audioWave(kind){
@@ -138,7 +138,7 @@ function audioStop(){
   if(AUDIO.el){ AUDIO.el.pause(); AUDIO.el.removeAttribute('src'); }
   if(AUDIO.url) URL.revokeObjectURL(AUDIO.url);
   Object.assign(AUDIO, {analyser:null, src:null, stream:null, el:null, file:null, url:null, kind:'', pending:'',
-    data:null, wave:null, specDirty:true, hits:0, lastHit:-1e9, onset:0, prevBass:0});
+    data:null, wave:null, specDirty:true, hits:0, lastHit:-1e9, lately:[], onset:0, prevBass:0});
   for(const k of AUDIO_KEYS){ AUDIO[k]=0; AUDIO.peaks[k]=.05; }
   songReset(SONG);
   for(const buffer of [AUDIO.spec,AUDIO.slow,AUDIO.peak,AUDIO.hold]) buffer.fill(0);
