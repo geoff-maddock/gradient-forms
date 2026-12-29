@@ -9025,7 +9025,19 @@ section('fonts');
   } finally { fs.rmSync(tmp, {recursive: true, force: true}); }
 }
 
-Promise.all([linkTests, vendorTests, zipTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
+// exports wait for the picture a seek asked for (11b-video.js), and say so when an earlier seek's stays
+const turnTests = (async () => {
+  const turned = async (t, shows, was, clip = {}) => {
+    let now = 0; const p = {clip, el: {}, at: was}, w = {setTimeout: (f, ms) => { now += ms; f(); }, videoStamp: () => shows(now)};
+    vm.createContext(w); vm.runInContext(between('async function videoTurned', 'async function seekVideo') + ';this.go = videoTurned;', w); return {right: await w.go(p, t), at: p.at, now};
+  };
+  const late = await turned(.004, now => now < 40 ? 41/30 : 0); ok(late.right && late.at === 0 && late.now === 40, 'a picture that comes a little late is waited for');
+  const stuck = await turned(.004, () => 41/30); ok(!stuck.right && stuck.now < 100, 'one from after the asked time that stays needs another seek');
+  ok((await turned(.03, () => 0, 0, {step: 1/30})).right, 'a frame that is meant to stay does not');
+  ok((await turned(1, () => null)).right, 'nor does a browser that cannot say');
+})();
+
+Promise.all([linkTests, vendorTests, zipTests, turnTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
 });
