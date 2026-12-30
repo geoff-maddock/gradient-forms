@@ -4,7 +4,7 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 133 visualizers, 23 layer effects and 293 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 133 visualizers, 23 layer effects and 300 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
@@ -199,6 +199,8 @@ Search **Bones and bursts** in Browse for eight scenes built from the two.
 ## Poster city
 
 **Neon crossing** looks up a city street through a very wide lens: posters of science-fiction anime people, visitors from elsewhere and machines, signs in Japanese, Korean and Chinese, black towers, blades along the kerb and a black sun in the middle of its orbits. Everything is printed flat, in six inks from the palette plus black and white. It is modelled on the crowded city collages of [Zabiwa](https://zabiwa.com/), with its own characters.
+
+The posters can play the app's other visualizers. In Neon crossing or Hoarding, raise **Posters that play a form**, then choose what plays with **Forms**: favourites, patterns, tunnels, faces and monsters, light or living things. **Colours of the forms** keeps their own, takes the street's palette, or prints them in flat inks like the drawn posters. To play your own, set **Forms** to the last choice, add up to six layers and switch them off with the eye: each one plays on the posters just as you tuned it. Simulations, point clouds and trails can't play there. Search **Forms on the posters** for seven scenes.
 
 - **Cast of posters** gives the pictures new grounds, colours and slogans for each number, and **Street plan** moves the buildings. There are 100 of each.
 - There are three banks of posters: **Cyberpunk posters**, **Advertising posters** (drinks, noodles, shades, a lucky cat) and **Gonzo bizarro posters** (fur, teeth, eyeballs, a television for a head). Each slider sets how much of the street that bank gets, so all three can hang side by side. **Mix-ups** crosses them: the picture of one bank with the layout and words of another, often with one of its things pasted on. **Figures** picks whose people and giants stand in the street.

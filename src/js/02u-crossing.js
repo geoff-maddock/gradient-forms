@@ -22,6 +22,9 @@ function posterTexture(key, draw){
 const posterSize = () => Math.min(POSTER_PX, gl.getParameter(gl.MAX_TEXTURE_SIZE), matchMedia('(pointer: coarse)').matches ? 2048 : POSTER_PX);   // 75 MB at full size, a quarter of that on a phone
 // the style controls both forms share: how much of each bank, how many posters are crossed, and (street only) whose figures
 const POSTER_MIX = [['cyber','Cyberpunk posters',0,1,.25,1], ['ads','Advertising posters',0,1,.25,0], ['gonzo','Gonzo bizarro posters',0,1,.25,0], ['cross','Mix-ups: the picture of one style, the layout and words of another',0,1,.1,0]];
+// posters that play the app's other forms (02u1-live-posters.js)
+const POSTER_LIVE = [['live','Posters that play a form',0,1,.01,0], ['reel','Forms: favourites · patterns · tunnels · faces and monsters · light · living things · your own switched-off layers',0,6,1,0,I], ['solo','Which of the six: all · only the first, second …',0,6,1,0,I], ['liveInk','Colours of the forms: their own · the street\u2019s · flat inks',0,2,1,0,I], ['label','Forms with lettering',0,1,.01,.45], ['liveRate','Forms run: times / loop',1,8,1,1,I]];
+const LIVE_GROUPS = {live:'Shape', reel:'Shape', solo:'Shape', liveInk:'Colour & shading', label:'Shape', liveRate:'Animation'};
 const posterMix = ep => { const q = (v, s) => Math.round((+v || 0)/s)*s; return {w:[q(ep.cyber ?? 1, .25), q(ep.ads, .25), q(ep.gonzo, .25)], cross:q(ep.cross, .1), crew:Math.round(+ep.crew) || 0}; };
 const POSTER_WHO = POSTER_KINDS + POSTER_CUTS.length;                    // how many numbers each bank has in Hoarding: 16 posters, the cut-outs, 8 more
 const posterOne = (who, cast, mix) => { const W = 1024, H = 1280, cv = document.createElement('canvas'); cv.width = W*2; cv.height = H; const c = cv.getContext('2d'); for(let s = 0; s < 2; s++){ c.save(); c.beginPath(); c.rect(s*W, 0, W, H); c.clip(); c.translate(s*W, 0); c.scale(W/100, W/100); const n = POSTER_CUTS.length, bank = Math.min(2, Math.floor(who/POSTER_WHO)), kind = who % POSTER_WHO; kind > 15 && kind < 16 + n ? drawPosterCut(c, kind - 16, cast, !!s, bank) : drawPoster(c, kind < 16 ? kind : kind - n, cast, !!s, bank, mix.dress ? mix.dress - 1 : bank); c.restore(); } return cv; };
@@ -47,6 +50,17 @@ vec4 cutAt(float k, bool shut){ return shut ? vec4(512. + k*512., 3840., 512., 6
 vec3 inks(vec3 c){ return mix(mix(mix(gInk[0], gInk[1], c.r), mix(gInk[2], gInk[3], c.r), c.g), mix(mix(gInk[4], gInk[5], c.r), mix(gInk[6], gInk[7], c.r), c.g), c.b); }
 vec3 toned(float t){ return t < .2 ? gInk[0] : t < .5 ? gInk[4] : t < .8 ? gInk[6] : gInk[7]; }   // black, violet, lavender or white, with nothing between
 float sheen(float s){ s = fract(s); return s < .16 ? mix(.1, .95, s/.16) : s < .47 ? mix(.95, .4, (s - .16)/.31) : s < .5 ? mix(.4, .02, (s - .47)/.03) : s < .8 ? mix(.02, .45, (s - .5)/.3) : mix(.45, .1, (s - .8)/.2); }                      // light on a tube of metal
+// a form playing on a poster. k, 0 to 1: which one. lab, id: whether it carries lettering, and what
+uniform highp sampler2DArray uShows; uniform float uShowN;
+float gLive = 0.;
+vec3 nearInk(vec3 c){ vec3 b = gInk[0]; float m = 1e3; for(int i = 0; i < 8; i++){ vec3 e = c - gInk[i]; float d = dot(e*e, vec3(1., 1.3, .8)); if(d < m){ m = d; b = gInk[i]; } } return b; }
+vec3 liveForm(float k, float lab, float id, vec2 st, float f){
+  gLive = 1.; k = u_solo > .5 ? min(floor(u_solo + .5), uShowN) - 1. : min(floor(k*uShowN), uShowN - 1.);
+  if(lab < .62*u_label){ if(st.y > .8) return inks(readSheet(vec4(2048. + floor(mod(id, 20.)/5.)*512., 3200. + mod(floor(id), 5.)*128., 512., 128.), vec2(st.x, (st.y - .8)*5.), f*5.).rgb); }
+  else if(lab < u_label && st.x > .75){ float n = mod(floor(id), 16.); return inks(readSheet(vec4(floor(n/4.)*512. + mod(n, 4.)*128., 3200., 128., 640.), vec2((st.x - .75)*4., st.y), f).rgb); }
+  vec4 c = textureLod(uShows, vec3(st.x, 1. - st.y, k), log2(max(1., f*float(textureSize(uShows, 0).y)))); vec3 col = c.rgb + (1. - c.a)*stopInk(k + 1.);
+  return u_liveInk > 1.5 ? nearInk(col) : col;
+}
 float line01(float d, float w, float px){ return 1. - smoothstep(w - px, w + px, abs(d)); }
 // paint blown on through a stencil: a soft edge that breaks into specks
 float speck(){ return hash12(floor(gl_FragCoord.xy*max(1., 1080./uRes.y)*.75) + 7.); }
@@ -55,14 +69,14 @@ float spray(float k, float rough){ k = clamp(k, 0., 1.); return rough > .9 ? ste
 SCENES.crossing = {
   name:'Neon crossing', kind:'2d', group:'forms', bg:true, image:true, posters:'sheet',
   params:[
-    ['cast','Cast of posters',0,99,1,5,I], ...POSTER_MIX, ['crew','Figures: as the posters · cyberpunk · advertising · gonzo',0,3,1,0,I], ['plan','Street plan',0,99,1,26,I], ['street','Street width',1.6,7,.05,4], ['tall','How tall the towers are',.2,2,.01,1], ['slant','Posters turned to face you',0,1,.01,.62], ['tilt','Posters hung crooked',0,1,.01,.45], ['boards','Poster size',.4,2,.01,1.4], ['signs','Signs',0,1,.01,.85], ['bulbs','Bulbs round the frames',0,1,.01,.12], ['yours','Your picture on the posters',0,1,.01,.5],
+    ['cast','Cast of posters',0,99,1,5,I], ...POSTER_MIX, ['crew','Figures: as the posters · cyberpunk · advertising · gonzo',0,3,1,0,I], ['plan','Street plan',0,99,1,26,I], ['street','Street width',1.6,7,.05,4], ['tall','How tall the towers are',.2,2,.01,1], ['slant','Posters turned to face you',0,1,.01,.62], ['tilt','Posters hung crooked',0,1,.01,.45], ['boards','Poster size',.4,2,.01,1.4], ['signs','Signs',0,1,.01,.85], ['bulbs','Bulbs round the frames',0,1,.01,.12], ['yours','Your picture on the posters',0,1,.01,.5], ...POSTER_LIVE,
     ['middle','In the middle: nothing · column · saucer',0,2,1,1,I], ['midX','Middle: left → right',-3,3,.01,.1], ['midZ','Middle: how far away',5,30,.1,9], ['midH','Middle: height',.4,2,.01,1], ['rider','On top: nobody · halo · figure · your picture',0,3,1,2,I], ['bolt','Lightning',0,1.5,.01,.8], ['beast','Idol at the end of the street',0,2,.01,1], ['watcher','Someone close by',0,2,.01,.8], ['guest','Who: envoy · idol · someone from behind · halo · figure · your picture',0,5,1,2,I], ['watchX','Watcher: left → right',-1,1,.01,.72], ['bushes','Along the kerb: how high',0,1.5,.01,.8], ['kerb','Along the kerb: blades · black clouds',0,1,1,0,I], ['perch','Figures on the roofs',0,1,.01,.4],
     ['sky','Sky: black sun · smoke and a giant · rays · night',0,3,1,0,I], ['curl','Sky: calm → busy',0,1,.01,.75], ['demon','Head in the sky',0,1.5,.01,.9], ['zebra','Crossing',0,1,.01,1], ['dry','Dry brush on the road',0,1,.01,0], ['crossAt','Crossing: how far away',-2,12,.05,-2], ['patches','Coloured patches on the road',0,1,.01,.7], ['bend','Road bends',-1,1,.01,0],
     ['wide','Lens: long → wide',.5,3,.01,1.75], ['look','Look up',-.6,1.5,.005,.56], ['yaw','Look round: left → right',-3.142,3.142,.005,0], ['walk','Walk down the street',-60,140,.05,0], ['step','Step to the side',-1,1,.01,0], ['roll','Head on one side',-.8,.8,.005,0], ['eye','Eye height',.3,9,.05,1.5],
     ['drive','Drive down the street: blocks / loop',0,12,1,0,I], ['sway','Sway',0,1,.01,.4], ['swayCycles','Sway cycles / loop',1,6,1,1,I], ['blinks','Blinks / loop',0,8,1,2,I], ['swaps','Posters change: times / loop',0,16,1,2,I], ['skyTurns','Sky turns / loop',-3,3,1,1,I], ['twinkle','Lights go on and off',0,1,.01,.5], ['jolts','Lightning strikes / loop',1,32,1,12,I],
     ['walls','Walls: black → coloured',0,1,.01,.06], ['lights','Lit windows',0,1,.01,.4], ['haze','Haze down the street',0,1,.01,.45], ['shade','Sprayed shadows',0,1,.01,.12], ['paper','Paper grain',0,1,.01,.06], ['glow','Glow',0,1.5,.01,.6], ['roadInk','Crossing colour: white, then the palette',0,6,1,0,I], ['skyInk','Sky colour (palette)',0,6,1,3,I], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-6,6,1,0,I],
   ],
-  groups:{cast:'Shape', cyber:'Shape', ads:'Shape', gonzo:'Shape', cross:'Shape', crew:'Shape', kerb:'Details', plan:'Shape', street:'Shape', tall:'Shape', slant:'Shape', tilt:'Shape', boards:'Shape', signs:'Shape', bulbs:'Shape', yours:'Shape', middle:'Details', midX:'Details', midZ:'Details', midH:'Details', rider:'Details', bolt:'Details', beast:'Details', watcher:'Details', guest:'Details', watchX:'Details', bushes:'Details', perch:'Details',
+  groups:{...LIVE_GROUPS, cast:'Shape', cyber:'Shape', ads:'Shape', gonzo:'Shape', cross:'Shape', crew:'Shape', kerb:'Details', plan:'Shape', street:'Shape', tall:'Shape', slant:'Shape', tilt:'Shape', boards:'Shape', signs:'Shape', bulbs:'Shape', yours:'Shape', middle:'Details', midX:'Details', midZ:'Details', midH:'Details', rider:'Details', bolt:'Details', beast:'Details', watcher:'Details', guest:'Details', watchX:'Details', bushes:'Details', perch:'Details',
     sky:'Wall', curl:'Wall', demon:'Wall', zebra:'Wall', crossAt:'Wall', dry:'Wall', patches:'Wall', bend:'Wall', wide:'Layout', look:'Layout', yaw:'Layout', walk:'Layout', step:'Layout', roll:'Layout', eye:'Layout',
     drive:'Animation', sway:'Animation', swayCycles:'Animation', blinks:'Animation', swaps:'Animation', skyTurns:'Animation', twinkle:'Animation', jolts:'Animation',
     walls:'Colour & shading', lights:'Colour & shading', haze:'Colour & shading', shade:'Colour & shading', paper:'Glow & effects', glow:'Glow & effects', roadInk:'Colour & shading', skyInk:'Colour & shading', offset:'Colour & shading', flow:'Colour & shading'},
@@ -91,6 +105,7 @@ vec3 poster(float id, float pick, vec2 st, float texels){
   float sw = floor(u_swaps + .5), t = sw > .5 ? fract(uPhase + h1(id, 8.))*sw : 0., turn = sw > .5 ? smoothstep(.93, 1., fract(t)) : 0., n = floor(t);
   st.y += turn; if(st.y > 1.){ st.y -= 1.; n = mod(n + 1., max(sw, 1.)); } if(turn > 0. && turn < 1. && st.y < .012) return gInk[0];
   float pid = id + n*13.7, k = h1(pid, 9.);
+  if(uShowN > .5 && h1(pid, 12.) < u_live) return liveForm(h1(pid, 13.), h1(pid, 14.), h1(pid, 15.)*20., st, texels);
   if(uImgOn > .5 && h1(pid, 10.) < u_yours){ vec2 q = st - .5; float a = uImgSize.x/max(uImgSize.y, 1.)/.8; q *= a > 1. ? vec2(1./a, 1.) : vec2(1., a); vec4 c = textureLod(uImg, vec2(q.x + .5, .5 - q.y), log2(max(1., texels*uImgSize.y))); return mix(gInk[7], c.rgb/max(c.a, .001), c.a); }
   k = pick < 0. ? floor(k*${POSTER_KINDS}.) : mod(pick + n*7., ${POSTER_KINDS}.); return inks(readSheet(posterAt(k, shut(pid)), st, texels).rgb);
 }
@@ -216,7 +231,7 @@ vec4 look(vec2 p){
       float bk = j == 2 ? -1. : 1.; vec3 ex = vec3(-sin(A)*bk, 0., cos(A)), nn = vec3(-cos(A), 0., -sin(A)*bk), C = vec3(W + .9 - sin(A)*pw*.28, py, z0 + BLOCK*(j == 2 ? .3 : .62 - .1*float(j))); float face = smoothstep(.1, .34, dot(normalize(O - C), nn)); if(face <= 0.) continue; pw *= face; ph *= face; float den = dot(R, nn), t = dot(C - O, nn)/den; if(den >= -.03 || t <= 0. || t >= tH) continue;
       vec3 q = O + R*t - C; vec2 u = rot((h1(g, 27.) - .5)*.62*u_tilt)*vec2(-dot(q, ex), q.y); u.x += u.y*(h1(g, 28.) - .5)*.5*u_tilt; vec2 a = abs(u)/vec2(pw, ph)*2.; if(max(a.x, a.y) > 1.) continue;
       tH = t; cover = 1.; float px = gAsk*t/max(sqrt(-den), .3), pickF = h1(g, 29.), fw = .1*u_boards; vec2 in2 = vec2(pw, ph)*.5 - abs(u); float e = min(in2.x, in2.y); vec3 fr = pickF < .3 ? gInk[1] : pickF < .55 ? gInk[2] : pickF < .7 ? gInk[5] : pickF < .85 ? gInk[7] : gInk[0]; vec2 st = u/(vec2(pw, ph) - 2.*fw)*vec2(side > 0. ? 1. : -1., -1.) + .5;
-      if(e >= fw){ col = poster(g, mod((dr > .5 ? mod(b, dr) : b)*5. + (side > 0. ? 3. : 8.) + float(j)*(mod(b, 2.) < .5 ? 9. : 5.) + u_plan, ${POSTER_KINDS}.), st, px/ph); own = .3; continue; }
+      if(e >= fw){ col = poster(g, mod((dr > .5 ? mod(b, dr) : b)*5. + (side > 0. ? 3. : 8.) + float(j)*(mod(b, 2.) < .5 ? 9. : 5.) + u_plan, ${POSTER_KINDS}.), st, px/ph); own = gLive > .5 ? .7 : .3; gLive = 0.; continue; }
       col = mix(gInk[0], mix(fr, gInk[7], .25), smoothstep(px, -px, abs(e - fw*.55) - .018)) + fr*.35*u_glow*exp(-abs(e - fw*.55)*26.); own = .35;
       if(h1(g, 35.) < u_bulbs){ float along = in2.x < in2.y ? u.y : u.x, gap = .3, bd = length(vec2((fract(along/gap) - .5)*gap, e - fw*.5)), run = step(.4, fract(floor(along/gap)/3. + uPhase*floor(4. + 8.*u_twinkle) + .13)); col = mix(col, mix(gInk[3], gInk[7], run), smoothstep(px, -px, bd - .034)); }
     }
@@ -286,13 +301,13 @@ vec3 image(vec2 p){
 SCENES.hoarding = {
   name:'Hoarding', kind:'2d', group:'forms', bg:true, image:true, posters: ep => ep.across < 1.5 ? 'one' : 'sheet',
   params:[
-    ['who','Poster: 29 cyberpunk, then 29 advertising, then 29 gonzo. In each: people, things or creatures, cut-outs, more people',0,POSTER_WHO*3 - 1,1,3,I], ['dress','Its layout and words: its own · cyberpunk · advertising · gonzo',0,3,1,0,I], ['cast','Cast',0,99,1,3,I], ...POSTER_MIX.map(a => [a[0], 'Wall: ' + a[1][0].toLowerCase() + a[1].slice(1), ...a.slice(2)]), ['across','Posters across (1: just the one)',1,14,1,1,I], ['only','Wall: any poster · people · things and creatures',0,2,1,0,I], ['mess','Pasted crooked',0,1,.01,.5], ['yours','Your picture among them',0,1,.01,.35],
+    ['who','Poster: 29 cyberpunk, then 29 advertising, then 29 gonzo. In each: people, things or creatures, cut-outs, more people',0,POSTER_WHO*3 - 1,1,3,I], ['dress','Its layout and words: its own · cyberpunk · advertising · gonzo',0,3,1,0,I], ['cast','Cast',0,99,1,3,I], ...POSTER_MIX.map(a => [a[0], 'Wall: ' + a[1][0].toLowerCase() + a[1].slice(1), ...a.slice(2)]), ['across','Posters across (1: just the one)',1,14,1,1,I], ['only','Wall: any poster · people · things and creatures',0,2,1,0,I], ['mess','Pasted crooked',0,1,.01,.5], ['yours','Your picture among them',0,1,.01,.35], ...POSTER_LIVE,
     ['size','Size',.2,3,.01,.86], ['turn','Turned to one side',-1.2,1.2,.01,.32], ['lean','Leans back',-1,1,.01,-.16], ['tilt','Crooked',-3.142,3.142,.005,.06], ['persp','Perspective',0,1,.01,.5],
     ['frame','Frame',0,.2,.002,.018], ['bulbs','Bulbs round the frame',0,1,1,0,B], ['depth','Thickness of the board',0,.4,.005,.12], ['wear','Worn and torn',0,1,.01,0], ['dots','Printed dots',0,1,.01,0],
     ['blinks','Blinks / loop',0,8,1,2,I], ['swaps','Posters change: times / loop',0,16,1,2,I], ['sway','Sway',0,1,.01,.4], ['swayCycles','Sway cycles / loop',1,6,1,1,I], ['slideX','Wall slides across: posters / loop',-8,8,1,0,I], ['slideY','Wall slides up: posters / loop',-8,8,1,4,I], ['run','Bulbs run',0,1,1,1,B],
     ['paper','Paper grain',0,1,.01,.1], ['glow','Glow',0,1.5,.01,.3], ['frameInk','Frame colour (palette)',0,5,1,1,I], ['offset','Colour offset (palette pos)',0,1,.005,0], ['flow','Colour flow cycles / loop',-6,6,1,0,I],
   ],
-  groups:{who:'Shape', dress:'Shape', cyber:'Shape', ads:'Shape', gonzo:'Shape', cross:'Shape', cast:'Shape', across:'Shape', only:'Shape', mess:'Shape', yours:'Shape', size:'Layout', turn:'Layout', lean:'Layout', tilt:'Layout', persp:'Layout', frame:'Details', bulbs:'Details', depth:'Details', wear:'Details', dots:'Details',
+  groups:{...LIVE_GROUPS, who:'Shape', dress:'Shape', cyber:'Shape', ads:'Shape', gonzo:'Shape', cross:'Shape', cast:'Shape', across:'Shape', only:'Shape', mess:'Shape', yours:'Shape', size:'Layout', turn:'Layout', lean:'Layout', tilt:'Layout', persp:'Layout', frame:'Details', bulbs:'Details', depth:'Details', wear:'Details', dots:'Details',
     blinks:'Animation', swaps:'Animation', sway:'Animation', swayCycles:'Animation', slideX:'Animation', slideY:'Animation', run:'Animation', paper:'Glow & effects', glow:'Glow & effects', frameInk:'Colour & shading', offset:'Colour & shading', flow:'Colour & shading'},
   glsl: POSTER_LIB + `
 float hb(vec2 i, float s){ return hash12(i*1.37 + s*11.3); }
@@ -308,7 +323,7 @@ vec4 wallOf(vec2 u, float px){                                          // sheet
   for(int j = 0; j < 9; j++){ vec2 c = c0 + vec2(j % 3, j/3) - 1., i = mod(c, rep); float z = hb(i, 1.); vec2 q = u - c - .5 - (vec2(hb(i, 2.), hb(i, 3.)) - .5)*.5*u_mess; q = rot((hb(i, 4.) - .5)*.4*u_mess)*(q*vec2(.8, 1.))/vec2(.8, 1.); q /= 1. + .3*u_mess*hb(i, 5.); vec2 a = abs(q)*2.;
     if(max(a.x, a.y) > 1. || z < best) continue; float rip = torn(q*1.4 + i*3.1, z) - 1.1 + .5*u_wear; if(u_wear > 0. && rip > 0.){ if(rip < .035){ best = z; col = gInk[7]; } continue; } best = z;
     float t = sw > .5 ? fract(uPhase + hb(i, 6.))*sw : 0., n = floor(t), h = hb(i + n*7.7, 7.); vec2 st = vec2(q.x, -q.y) + .5; float k = u_only < .5 ? floor(h*${POSTER_KINDS}.) : u_only < 1.5 ? floor(h*16.) : 8. + floor(h*8.); if(u_only > .5 && u_only < 1.5 && k > 7.5) k += 8.;
-    if(uImgOn > .5 && hb(i + n, 8.) < u_yours) col = own(st, px); else col = fromSheet(k, st, shutNow(z), px).rgb;
+    if(uShowN > .5 && hb(i + n, 9.) < u_live) col = liveForm(hb(i + n*3.1, 10.), hb(i + n, 11.), hb(i + n, 12.)*20., st, px); else if(uImgOn > .5 && hb(i + n, 8.) < u_yours) col = own(st, px); else col = fromSheet(k, st, shutNow(z), px).rgb;
     float e = min(1. - a.x, 1. - a.y); if(e < .035) col = gInk[7]; col *= mix(.72, 1., smoothstep(0., .02, e)); }
   return vec4(best < 0. ? mix(gInk[0], gInk[4], .3) : col, 1.);
 }
@@ -327,7 +342,7 @@ vec3 image(vec2 p){
     float fw = u_frame*S*2.; vec2 in2 = hb2 - fw; vec2 st = vec2(u.x, -u.y)/(in2*2.) + .5; vec3 k; 
     if(d < fw){ k = mix(gInk[0], stopInk(floor(u_frameInk + .5)), smoothstep(.12*fw - w, .12*fw + w, min(d, fw - d)));
       if(u_bulbs > .5 && fw > .02){ vec2 len = hb2 - fw*.5; float n1 = floor(2.*len.x/(fw*1.15)), n2 = floor(2.*len.y/(fw*1.15)), n = a.x < a.y ? n2 : n1, L = a.x < a.y ? len.y : len.x, al = (a.x < a.y ? u.y : u.x)/L*.5*n + .5*mod(n, 2.); float dist = length(vec2((al - floor(al + .5))*2.*L/n, d - fw*.5)), on = u_run > .5 ? step(.34, fract(floor(al + .5)/3. + uPhase*8. + .13)) : 1.; k = mix(k, gInk[0], smoothstep(w, -w, dist - fw*.34)); k = mix(k, mix(gInk[3]*.7, gInk[7], on), smoothstep(w, -w, dist - fw*.26)); } }
-    else { vec4 c4 = uImgOn > .5 && u_yours > .99 ? vec4(own(st, w/(2.*S)), 1.) : onePoster(st, w/(2.*S)); k = c4.rgb; if(u_dots > 0.){ vec2 f = fract(rot(.4)*u*70./S) - .5; k *= 1. - u_dots*.5*smoothstep(.34, .2, length(f)); } if(u_wear > 0.){ float rip = torn(u*1.6, 3.) - 1.35 + .5*u_wear; k = mix(k, gInk[7], smoothstep(-.004, .004, rip)); k = mix(k, mix(gInk[6], gInk[4], step(.5, fract(u.y*9. + u.x*3.))), smoothstep(.03, .034, rip)); } }
+    else { vec4 c4 = uShowN > .5 && u_live > .5 ? vec4(liveForm((mod(floor(u_who + .5), uShowN) + .5)/uShowN, 2., 0., st, w/(2.*S)), 1.) : uImgOn > .5 && u_yours > .99 ? vec4(own(st, w/(2.*S)), 1.) : onePoster(st, w/(2.*S)); k = c4.rgb; if(u_dots > 0.){ vec2 f = fract(rot(.4)*u*70./S) - .5; k *= 1. - u_dots*.5*smoothstep(.34, .2, length(f)); } if(u_wear > 0.){ float rip = torn(u*1.6, 3.) - 1.35 + .5*u_wear; k = mix(k, gInk[7], smoothstep(-.004, .004, rip)); k = mix(k, mix(gInk[6], gInk[4], step(.5, fract(u.y*9. + u.x*3.))), smoothstep(.03, .034, rip)); } }
     col = bgOver(col, k, m);
   }
   if(!many && !cutout) col.rgb += stopInk(floor(u_frameInk + .5))*u_glow*.6*exp(-glowD*7.)*col.a;

@@ -58,7 +58,7 @@ for (const id of R.VIS_ORDER) {
     const [pid, , min, max, step, def] = p;
     ok(min < max && step > 0, `${id}.${pid}: bad range`);
     if (def !== undefined) ok(def >= min && def <= max, `${id}.${pid}: default ${def} outside ${min}..${max}`);
-    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (sc.below === 'stuck' && fnSource('stuckStep').includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || (p[6] === 'built' && fnSource('liquidShape').includes('p.' + pid)) || (id === 'diagrams' && new RegExp('\\bp\\.' + pid + '\\b').test(fnSource('diagramSheet'))) || (id === 'decode' && fnSource('bindNames').includes('p.' + pid)) || !!(sc.posters && (pid === 'cast' || pid === 'dress' || new RegExp('ep\\.' + pid + '\\b').test(R.posterMix.toString()))) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
+    ok(sc.glsl.includes('u_' + pid) || !!(sc.mesh && R.SOLID_LIB.includes('u_' + pid)) || [sc.mesh || []].flat().some(m => String(m.count).includes('p.' + pid)) || (sc.below === 'stuck' && fnSource('stuckStep').includes('p.' + pid)) || (pid === 'needles' && /#define WHO [1-4]/.test(sc.glsl)) || (p[6] === 'built' && fnSource('liquidShape').includes('p.' + pid)) || (id === 'diagrams' && new RegExp('\\bp\\.' + pid + '\\b').test(fnSource('diagramSheet'))) || (id === 'decode' && fnSource('bindNames').includes('p.' + pid)) || !!(sc.posters && (pid === 'cast' || pid === 'dress' || pid === 'reel' || pid === 'liveRate' || new RegExp('ep\\.' + pid + '\\b').test(R.posterMix.toString()))) || !!(sc.sim && sc.sim.cpu && sc.sim.cpu.includes(pid)) || !!(sc.points && sc.points.cpu && sc.points.cpu.includes(pid)), `${id}.${pid}: not used by the shader`);   // a simulation's step counts and a point visualizer's counts and paths are read by the page
   }
   ok(R.BANKS[id] && R.BANKS[id].length >= 6, `${id}: expected at least 6 presets`);
   for (const e of R.BANKS[id] || []) {
@@ -5995,9 +5995,10 @@ section('sound totem');
 section('poster city');
 {
   for (const [id, set] of [['crossing', 'collage'], ['hoarding', 'collage'], ['fxInk', 'fxFinish']]) {
-    const sc = R.SCENES[id]; ok(R.homeSet(id).id === set && R.BANKS[id].length === ({crossing:9, hoarding:11}[id] || 6) && R.MOTION_BANKS[id].length === 6, `${id}: in its set, with its presets and six motion sets`);
+    const sc = R.SCENES[id]; ok(R.homeSet(id).id === set && R.BANKS[id].length === ({crossing:11, hoarding:13}[id] || 6) && R.MOTION_BANKS[id].length === 6, `${id}: in its set, with its presets and six motion sets`);
     for (const b of R.BANKS[id]) for (const [k, v] of Object.entries(b.p)) { const d = sc.params.find(d => d[0] === k); ok(d && v >= d[2] && v <= d[3], `${id}: ${b.name} sets ${k} to ${v}, within its range`); }
     if (id !== 'fxInk') for (const d of sc.params) ok(sc.groups[d[0]], `${id}: ${d[0]} has a group`);
+    if (id !== 'fxInk') ok(sc.params.find(d => d[0] === 'live')[5] === 0 && /uShowN > \.5 && \w+\([^;]*< u_live\)/.test(sc.glsl), `${id}: a look saved before posters could play a form keeps its posters`);
   }
   // inks sit on the corners of a cube, so any mix of two stays between them
   ok(R.posterInk('y') === 'rgb(255,255,0)' && R.posterInk('w') === 'rgb(255,255,255)' && R.posterInk('r', .5) === 'rgb(255,128,128)' && R.posterInk('b', -.5) === 'rgb(0,0,128)', 'inks are cube corners, lighter towards white and darker towards black');
@@ -6013,6 +6014,13 @@ section('poster city');
   ok(share([1, 0, 0]) === '24,0,0' && share([0, 1, 0]) === '0,24,0' && share([1, 1, 1]) === '8,8,8' && share([1, 0, 1]) === '12,0,12' && share([0, 0, 0]) === '24,0,0', 'the banks share the posters out as their sliders say, and cyberpunk fills in when all are at nothing');
   const pairs = (w, cross) => Array.from({length:24}, (_, k) => R.posterPair(k, 5, {w, cross}));
   ok(pairs([1, 1, 1], 0).every(([a, b]) => a === b) && pairs([1, 1, 1], 1).every(([a, b]) => a !== b) && pairs([1, 0, 1], 1).every(([a, b]) => a !== b && b !== 1), 'mix-ups cross two different banks, and only banks that are in the mix');
+  {
+    const reels = vm.runInContext('SHOW_REELS', ctx), can = vm.runInContext('canShow', ctx), size = vm.runInContext('showSize', ctx);
+    ok(reels.length === 6 && reels.every(([, L]) => L.length === 6 && new Set(L.map(e => e[0])).size === 6 && L.every(([vis, n]) => can({scene:vis}) && R.BANKS[vis][n])), 'six sets of six forms that can play on a poster, each with its preset');
+    ok(!['crossing', 'hoarding', 'fxInk', 'pigment', 'slimeMould', 'nope'].some(scene => can({scene})) && !can(undefined), 'posters, effects, point clouds and simulations do not play on posters');
+    ok([[1920, 1080], [320, 400], [40, 30], [7680, 4320]].every(([w, h]) => { const [a, b] = size(w, h); return Math.abs(a/b - .8) < .02 && b >= 48 && b <= 720; }) && size(1920, 1080)[1] === 456, 'a form is drawn at about the size of the biggest posters');
+    ok(/showTex = null/.test(fnSource('forgetGLResources')), 'its texture is made again after the graphics card is lost');
+  }
   const old = R.posterMix({cast:5}); ok(old.w.join() === '1,0,0' && !old.cross && !old.crew, 'a look saved before there were banks stays cyberpunk');
   ok(['r', 'y', 'g', 'm'].every(k => new Set([0, 1, 2, 3].map(t => R.posterSwap(k, t))).size === 4) && ['k', 'w', 'b', 'l'].every(k => R.posterSwap(k, 2) === k), 'a cast swaps the bright inks round and leaves black, white and skin alone');
   // dragging looks round and up, and the wheel walks

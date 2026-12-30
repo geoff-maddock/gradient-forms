@@ -1429,7 +1429,7 @@ function previewDisplacement(){
     document.getElementById('previewField')?.checked && matteSource(LAYERS[ACTIVE],LAYERS,'displace');
 }
 function scenesInUse(){
-  if(!layered()) return [S.scene];
+  if(!layered()) return [S.scene, ...showPrograms(S, LAYERS)];
   const vis=previewDisplacement() ? [LAYERS[ACTIVE]] : soloLayers() || LAYERS.filter(l=>layerOn(l));
   return layerPrograms(vis.flatMap(l=>[l,matteSource(l,LAYERS),matteSource(l,LAYERS,'displace')].filter(Boolean)),LAYERS);
 }

@@ -13,6 +13,19 @@ const bankScenes = top => [
   {name:'Give me back my face', aspect:.8, layers:[top('hoarding', 7, 'Wall', {across:2, only:1, cast:6, slideY:2, swaps:3})]},
   {name:'Sold separately', aspect:1.7778, layers:[top('hoarding', 8, 'Wall', {across:7, cast:31, slideY:0, slideX:8, turn:.45})]},
 ];
+// posters that play the app's other forms (02u1-live-posters.js); the last one plays its own switched-off layers
+const liveScenes = top => [
+  {name:'Every form in town', aspect:.8, layers:[top('crossing', 9, 'Street')]},
+  {name:'Op art district', aspect:.8, layers:[top('crossing', 10, 'Street')]},
+  {name:'The posters watch back', aspect:.8, layers:[top('crossing', 3, 'Street', {live:.9, reel:3, boards:1.7, demon:.8, watcher:.7})]},
+  {name:'Avenue of tunnels', aspect:1.7778, layers:[top('crossing', 2, 'Street', {live:.9, reel:2, wide:1.5, look:.4, boards:1.8, beast:1.2, liveRate:2})]},
+  {name:'Wall of moving light', aspect:.8, layers:[top('hoarding', 11, 'Wall', {live:.85})]},
+  {name:'Botany, badly pasted', aspect:.8, layers:[top('hoarding', 1, 'Wall', {live:.7, reel:5, liveInk:2, across:4, cast:22, wear:.15}), top('hoarding', 3, 'Halo', {size:.78, sway:1})]},
+  {name:'Your layers on the posters', aspect:.8, layers:[
+    top('ribbonLoom', 0, 'On a poster: loom', {}, {on:false, g:{loop:12}}), top('kineticStamps', 0, 'On a poster: stamps', {}, {on:false}), top('signalOrchard', 0, 'On a poster: orchard', {}, {on:false}),
+    top('textMarquee', 0, 'On a poster: words', {}, {on:false, txt:{str:'OPEN LATE'}}), top('petalVortex', 0, 'On a poster: petals', {}, {on:false}),
+    top('crossing', 0, 'Street', {live:1, reel:6, plan:13, boards:1.7, watcher:.8, bolt:0, swaps:4})]},
+];
 const crossingScenes = () => {
   const top = (vis, preset, label, p = {}, o = {}) => ({vis, preset, label, ...BOTTOM, p, ...o});
   return [
@@ -27,7 +40,10 @@ const crossingScenes = () => {
     {name:'Envoy off the press', aspect:.8, layers:[top('marbling', 0, 'Smoke'), top('fxInk', 3, 'Ink', {simple:.7}), top('hoarding', 2, 'Envoy')]},
     {name:'Flower in six inks', aspect:1, layers:[top('flower', 0, 'Flower'), top('fxInk', 0, 'Ink')]},
     {name:'Guardian, second printing', aspect:.8, layers:[top('guardian', 0, 'Guardian'), top('fxInk', 3, 'Ink', {spray:.6, dark:.45})]},
-    ...bankScenes(top),
+    ...bankScenes(top), ...liveScenes(top),
   ];
 };
-const crossingGroups = () => { const names = crossingScenes().map(s => s.name), extra = bankScenes(() => ({})).map(s => s.name); return [['Poster city', names.filter(n => !extra.includes(n))], ['Adverts and monsters', extra]]; };
+const crossingGroups = () => {
+  const names = list => list(() => ({})).map(s => s.name), banks = names(bankScenes), live = names(liveScenes);
+  return [['Poster city', crossingScenes().map(s => s.name).filter(n => !banks.includes(n) && !live.includes(n))], ['Adverts and monsters', banks], ['Forms on the posters', live]];
+};

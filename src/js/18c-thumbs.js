@@ -46,7 +46,7 @@ function layerThumbStep(){
   for(const l of LAYERS){
     if(isFx(l.st.scene)) continue;
     const key = layerThumbKey(l);
-    if(l._thumbKey === key || programState(l.st.scene) !== 'ready') continue;
+    if(l._thumbKey === key || formState(l.st, LAYERS) !== 'ready') continue;
     if(!l._thumbSt || l._thumbStKey !== key){ hide(l, '_thumbSt', Object.assign({}, l.st, {pal: linkedPal(l) || l.st.pal, aspect: 1})); hide(l, '_thumbStKey', key); }
     const d = renderThumb(l._thumbSt);
     if(simWaiting) return true;   // a simulation catching up: the same state next time
@@ -64,6 +64,7 @@ const stillStates = {};   // a still's state, kept until it's made (a simulation
 function presetStill(sc, i, e, key){
   const st = stillStates[key] || (stillStates[key] = Object.assign(stateFromEntry(e, i), {aspect: 1, mo: null}));
   if(SCENES[sc].image && S && S.scene === sc) { st.img = S.img || ''; if(S.video) st.video = S.video; }   // a picture visualizer shows your picture
+  if(formState(st) !== 'ready') return;   // the forms on its posters are still compiling
   const d = renderThumb(st);
   if(simWaiting) return;
   delete stillStates[key]; simDrop(st);

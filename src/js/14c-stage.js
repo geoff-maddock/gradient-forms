@@ -202,7 +202,7 @@ function stageThumbStep(){
     if(s.still || s._noStill) continue;
     const l = s.look.layers.find(l => l.on !== false && SCENES[l.st.scene] && !isFx(l.st.scene)), st = l && sanitizeState(clone(l.st));
     if(!st){ Object.defineProperty(s, '_noStill', {value: true, configurable: true}); continue; }   // not enumerable: never saved
-    if(programState(st.scene) !== 'ready'){ if(!progCache[st.scene] && pscExt && !Object.keys(progPending).length) startProgram(st.scene); continue; }
+    if(formState(st, s.look.layers) !== 'ready'){ if(!progCache[st.scene] && pscExt && !Object.keys(progPending).length) startProgram(st.scene); continue; }
     st.aspect = 1; st.mo = null;
     s.still = renderThumb(st) || '';
     if(!s.still) Object.defineProperty(s, '_noStill', {value: true, configurable: true});

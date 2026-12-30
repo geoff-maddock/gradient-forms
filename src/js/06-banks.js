@@ -102,6 +102,8 @@ const VARIANTS = {
     {n:'Shopping street', p:{cyber:0, ads:1, kerb:1, bushes:1, cast:4, plan:9, street:4.4, sky:0, skyInk:3, curl:.4, middle:1, rider:2, bolt:.6, guest:2, watcher:.85, watchX:-.7, boards:1.6, bulbs:.6, signs:1, lights:.8, walls:.12, perch:.5, patches:.4, tilt:.3}, pal:['#ff2f2f','#c6e821','#2438c8','#8fb4ff','#ff4fa8','#ffc21a']},
     {n:'Monster quarter', p:{cyber:0, gonzo:1, sky:1, demon:1.25, curl:.9, kerb:1, bushes:1.15, cast:7, plan:21, street:4.6, middle:2, rider:2, midX:1.9, midZ:8, bolt:0, beast:1.9, guest:0, watcher:0, perch:.7, boards:1.5, haze:.6, roadInk:1, skyInk:0, patches:.3}, pal:['#ff5a26','#4fae5c','#33389a','#9a9cec','#ef3fa4','#ffb63a']},
     {n:'All three at once', p:{ads:1, gonzo:1, cross:.5, cast:12, plan:26, bushes:.8, kerb:1, perch:.7, boards:1.5, bulbs:.3, guest:0, watcher:.8, watchX:.75, swaps:4}, pal:['#ff2a4a','#a8e61d','#4a2fd0','#a79bff','#ff3fb0','#ff9d2e']},
+    {n:'Forms in the street', p:{live:.85, reel:0, swaps:4, plan:26, cast:5, boards:1.6, watcher:.85, watchX:-.72, guest:2, bolt:0, sky:3, lights:.6, haze:.6, bulbs:.3}, pal:['#ff3b2f','#19d3c5','#241a66','#8f9bff','#ff4fc3','#ffc21a']},
+    {n:'Flat-ink broadcast', p:{live:1, reel:1, liveInk:2, swaps:3, plan:9, cast:14, street:4.4, boards:1.7, middle:2, midX:2.4, midZ:8, bolt:0, sky:2, watcher:0, haze:.4, signs:.7}, pal:['#ff4a1c','#c6e821','#2c2f8f','#8fb4ff','#ff4fa8','#ffc21a']},
   ],
   video:[
     {n:'Night tint', p:{contrast:1.25, tint:1, tintSpan:.75}},
@@ -121,6 +123,8 @@ const VARIANTS = {
     {n:'Crossbred wall', p:{across:5, ads:1, gonzo:1, cross:1, cast:5, turn:.2, lean:-.25, mess:.6, slideX:-4, slideY:4, swaps:4, size:1}, pal:['#ff2a4a','#a8e61d','#4a2fd0','#a79bff','#ff3fb0','#ff9d2e']},
     {n:'Lunch bites back', p:{who:72, dress:2, cast:3, turn:.42, lean:-.2, frame:.045, bulbs:1, depth:.2, sway:.6}, bg:{mode:2, c0:'#ff3fa0', c1:'#3a0a5a'}},
     {n:'Fur on the loose', p:{who:75, cast:3, size:.95, turn:0, lean:0, tilt:0, sway:.8, paper:.15}, bg:{mode:2, c0:'#ffb02e', c1:'#c4145a'}},
+    {n:'Wall of screens', p:{across:4, live:.7, reel:4, turn:.4, lean:-.25, mess:.3, slideY:4, sway:.6, size:1.05}},
+    {n:'A form in a frame', p:{live:1, reel:0, solo:1, turn:.42, lean:-.18, frame:.045, bulbs:1, depth:.22, sway:.7}, bg:{mode:0, c0:'#1a0d3a', c1:'#5a1a6a'}},
   ],
   fxInk:[
     {n:'Its own colours', p:{own:1, simple:.5, dark:.25, light:.2, line:.8}},
