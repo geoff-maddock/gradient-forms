@@ -53,7 +53,7 @@ function drawOverview(ph, now){
       ovTiles.push({x:x/dpr, y:y/dpr, w:w/dpr, h:h/dpr, pick: t.pick, base: t.base});
       if(t.wait){ ovLabel(t, x, y, w, h, dpr); return; }   // Explore's Best picks, still choosing
       if(t.look){ if(exDrawTile(t.look, ph, now)){ octx.drawImage(canvas, 0, canvas.height - rh, rw, rh, x, y, w, h); ovLabel(t, x, y, w, h, dpr); } return; }
-      if(programState(t.scene) !== 'ready'){ if(!progFailed[t.scene]) drawPending = true; return; }   // compiling in the background
+      if(formState(t.st) !== 'ready'){ if(!progFailed[t.scene]) drawPending = true; return; }   // compiling in the background
       t.st.aspect = S.aspect; simWaiting = false;
       drawScene(t.st, ph, now);
       octx.drawImage(canvas, 0, canvas.height - rh, rw, rh, x, y, w, h);

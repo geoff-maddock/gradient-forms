@@ -222,6 +222,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   errBox.style.display='none';
   const sim = SCENES[st.scene].sim ? simPrepare(st, ph) : null;   // a simulation runs its own passes first (09e-sim.js)
   const sc = SCENES[st.scene], M = motionOffsets(st, ph), g = motionApply(keyed(st, 'g'), GLOBAL, M.g, true), ep = motionApply(keyed(st, 'p'), sc.params, M.p);
+  const shows = sc.posters ? drawShows(st, ep, ph, now) : 0;   // forms playing on its posters are drawn first (02u1-live-posters.js)
   const {pr, loc} = STEER ? P : settledProgram(st.scene, P, sc, st, ep, now);   // the faster program of a heavy form at rest (12a-settled.js)
   const fx = sc.kind === 'fx';   // an effect layer reads the stack below it (unit 4; nothing bound draws black)
   if(fx){
@@ -259,6 +260,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
     if(loc.uShift) gl.uniform2f(loc.uShift, VIEW_SHIFT[0] - pose.posX, VIEW_SHIFT[1] - pose.posY);   // where the body is
     f('uZoom',pose.zoom); f('u_height',pose.height); f('u_breath',pose.breath);
   }
+  if(sc.posters) bindShows(loc, shows);
   const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
   if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); }
   if(fb && loc.uWas){   // a datamosh: the picture below it one frame ago, and how long ago the look changed

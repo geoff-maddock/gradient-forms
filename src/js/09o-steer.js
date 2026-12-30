@@ -36,12 +36,12 @@ function steerOf(l, stack){
 // every program these layers draw with, each once; stack: the layers their sources are looked up in
 function layerPrograms(layers, stack = layers){
   return [...new Set(layers.flatMap(l => {
-    const s = steerOf(l, stack);
-    return s ? [s.prog, s.src.st.scene + (s.depth ? '#depth' : '')] : [l.st.scene];
+    const s = steerOf(l, stack), shows = showPrograms(l.st, stack);   // forms on its posters (02u1-live-posters.js)
+    return s ? [s.prog, s.src.st.scene + (s.depth ? '#depth' : ''), ...shows] : [l.st.scene, ...shows];
   }))];
 }
 // the layers whose own programs are needed: the ones shown, and hidden ones that mask or displace (what a hidden one steers with is in steerOf)
-const drawnLayers = layers => layers.filter(l => layerOn(l) !== false || (l.matteId && layers.some(t => t.matte === l.matteId || t.displace === l.matteId)));
+const drawnLayers = layers => layers.filter(l => layerOn(l) !== false || (l.matteId && layers.some(t => t.matte === l.matteId || t.displace === l.matteId)) || onPoster(l, layers));
 
 const STEER_LIB = `
 uniform highp sampler2D uSteer;   // the layer that steers, as it stands in the frame: its brightness or depth in green
