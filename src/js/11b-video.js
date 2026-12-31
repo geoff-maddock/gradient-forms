@@ -193,8 +193,10 @@ function videoWants(ph){
   for(const o of TL_OVER) for(const c of o.from ? [o.from, o] : [o]) add(c.look.layers, c.ph);
   return out;
 }
-// the time of the frame a <video> would draw now, or null where the browser can't say
-function videoStamp(el){ try{ const f = new VideoFrame(el), at = f.timestamp/1e6; f.close(); return at; }catch(e){ return null; } }
+// the time of the frame a <video> would draw now, or null where the browser can't say: Firefox answers 0 for every frame,
+// which would make each one look late
+const FIREFOX_BROWSER = typeof navigator !== 'undefined' && / Firefox\//.test(navigator.userAgent || '');
+function videoStamp(el){ if(FIREFOX_BROWSER) return null; try{ const f = new VideoFrame(el), at = f.timestamp/1e6; f.close(); return at; }catch(e){ return null; } }
 // now and then a browser says a seek is done while it still draws the frame before. The shortest step between frames so far
 // tells a late frame from one that is meant to stay, as in slow motion
 async function videoTurned(p, t){

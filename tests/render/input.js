@@ -442,7 +442,9 @@ const CHECKS = {
       timed({}); const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'); let lost = 0;
       Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {configurable: true, get(){ return this.told ?? own.get.call(this); }, set(t){ this.told = undefined; if(!lost && recording && Math.abs(t - 11/30) < .01){ lost = 1; this.told = t; t = 10/30 + .005; } own.set.call(this, t); }});
       try{ return {got: await frames([9, 10, 11, 12, 13]), lost}; }finally{ Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', own); } });
-    assert(stuck.lost, 'no seek was lost, so this checks nothing'); same(stuck.got, '9,10,11,12,13', 'after a lost seek');
+    assert(stuck.lost, 'no seek was lost, so this checks nothing');
+    // Firefox gives every frame the time 0, so nothing there can tell that the seek was lost
+    if(!await page.evaluate(() => FIREFOX_BROWSER)) same(stuck.got, '9,10,11,12,13', 'after a lost seek');
     step(page, 'timeline'); const cut = await page.evaluate(async () => {
       timed({}); TL.clips = []; tlHead = 0; const a = tlAdd(0); timed({from: 1, speed: 2}); const b = tlAdd(0); a.end = 1; b.start = 1; b.end = 1.5; a.trans = b.trans = 'cut'; EXP.timeline = true; EXP.tlPart = 'all'; const was = tlPlay; tlPlay = {cur: null, out: null};
       const plan = exportPlan(); const out = {timeline: !!plan.timeline, got: await frames([0, 10, 29, 30, 31, 44])}; tlPlay = was; EXP.timeline = false; return out; });
