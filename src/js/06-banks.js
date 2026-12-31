@@ -245,6 +245,14 @@ const VARIANTS = {
     {n:'Hand me in', p:{arms:16,reach:1.2,gape:1.3,teeth:0,fangs:0,lick:0,girth:1.4,head:1.5,pills:140,crust:1.2}, pal:['#ff8a5a', '#2a0e08', '#ffd23a', '#f2d0b8', '#3a4ad8', '#d83a1a', '#ffb03a', '#7af0c8'], bg:{mode:0,c0:'#6a2a18',c1:'#1a0804'}},
     {n:'Worm alone', p:{room:0,screens:0,cables:0,fangs:0,arms:10,pills:20,eyes:4,yaw:.6,dist:3.2,flat:.1}, pal:['#ff5a86', '#1a0610', '#ff9ab0', '#e9b9b4', '#5a2bd8', '#d8142e', '#ffd23a', '#4fe6c0'], bg:{mode:0,c0:'#e6c8c4',c1:'#96706c'}},
   ],
+  fxGrowth:[
+    {n:'Ink maze', p:{colours:1, size:34, hold:.4, relief:0, sharp:.8, gaps:0, vary:.2, follow:.8}, pal:['#1b1a2e','#f3ead7']},
+    {n:'Reef', p:{colours:1, size:60, hold:.35, relief:.9, vary:.5, crawl:.3, follow:-.4}, pal:['#062a3a','#0f8b8d','#ff7f51','#ffe5b4']},
+    {n:'Leopard', p:{fill:-.5, size:52, hold:.2, follow:0, relief:0, colours:3, gaps:0}},
+    {n:'Fingerprint', p:{size:22, hold:.45, follow:1, vary:0, sharp:.7, relief:0, zoom:0, crawl:.4, colours:1, gaps:0}, pal:['#0b0d12','#e8f1f2']},
+    {n:'Bristling', p:{size:36, hold:.6, follow:-1, vary:.2, relief:.6, zoom:.1, crawl:0}},
+    {n:'Pushing through', p:{zoom:.7, spin:.25, size:50, hold:.3, follow:.3, crawl:0, relief:.6}},
+  ],
   fxBloom:[
     {n:'Blown open', p:{cuts:2, hold:3, push:4, grow:.6, burst:.35, block:12}},
     {n:'Hiccup', p:{cuts:8, hold:.5, push:3.5, grow:0, burst:0, block:24, heal:.3}},

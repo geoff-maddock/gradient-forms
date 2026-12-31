@@ -323,6 +323,18 @@ const CHECKS = {
     if(seen.size < 6) fail.push('too few linked combinations');
     return {fail, note: 'changes ' + changes.map(d => d.toFixed(1)).join(' '), shot};
   },
+  // Growth: a pattern grows, the second and third time round the loop are the same picture, and any frame rate gives much the same one
+  async growth(){
+    const fail = []; setLayers(['metaballs', 'fxGrowth'].map(vis => layerFromDef({vis, preset: 0, blend: 0, key: 0})), 1); RT.size(200, 1); await RT.compile(scenesInUse());
+    for(const l of LAYERS) Object.assign(l.st.g, {loop: 2, grain: 0}); S.p.cover = .5;
+    const go = (fps, loops, at) => { resetFeedback(); const out = [], n = fps*2; for(let k = 0; k <= loops*n; k++){ const f = RT.frame(k/n, 50 + k/fps); if(at.includes(k/n)) out.push(f); } return out; };
+    const [a, end] = go(30, 2.5, [1.5, 2.5]), shot = RT.shot(), [slow] = go(20, .5, [.5]), [fast] = go(60, .5, [.5]);
+    S.p.mix = 0; const [bare] = go(30, .5, [.5]); S.p.mix = 1;
+    const far = RT.diff(a, bare); if(far < 5) fail.push('no pattern grows: ' + far.toFixed(1));
+    if(RT.apart(a, end) > 2) fail.push(`the loop does not come round: up to ${RT.apart(a, end)} off`);
+    if(RT.diff(slow, fast) > far*.6) fail.push(`20 and 60 frames a second differ by ${RT.diff(slow, fast).toFixed(1)}, the pattern itself by ${far.toFixed(1)}`);
+    return {fail, note: `pattern ${far.toFixed(1)}, frame rates ${RT.diff(slow, fast).toFixed(1)} apart`, shot};
+  },
   // Fold: every map closes its loop, and the spiral has no seam where its angle wraps
   async fold(mode){
     const fail = [], m = +mode.split(' ')[0]; RT.vis('fxFold'); RT.size(240, 1.5); await RT.compile(scenesInUse());
@@ -1267,6 +1279,7 @@ async function plan(page){
   add('steering', ['place', 'depth', 'keeps']);
   add('explore', ['linked', 'basis']);
   add('fold', ['0 inside out', '1 petals', '2 spiral', '3 disc', '4 ball', '5 arches']);
+  add('growth', ['loop']);
   add('truchet', ['edges', 'loops', 'clear']);
   add('symbols', ['draws', 'loops', 'clear']);
   add('fragments', ['cuts', 'papers', 'loops', 'clear']);

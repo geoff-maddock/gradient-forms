@@ -17,6 +17,9 @@ float srcLumLod(vec2 p, float lod){ return dot(textureLod(uSrc, srcST(p), lod).r
 // palette position for a 0 → 1 ramp: palettes of stops are cyclic (1 wraps back to the first stop), so a ramp ends on the last stop
 float fxRamp(float t){ return uPalMode == 0 ? t : t*(float(uNStops) - 1.)/float(uNStops); }
 `;
+// an effect with keeps:true sets gKeep, a number of its own per pixel that it finds in uPrev's alpha on its next frame. It has none
+// when it draws straight to the screen, where alpha would show the page behind
+const KEEP_LIB = 'uniform float uKeeps;\nfloat gKeep = 0.;\n', KEEP_MAIN = MAIN2D.replace(/vec4\(a, 1\.\);\s*}\s*$/, 'vec4(a, uKeeps > .5 ? gKeep : 1.);\n}\n');
 const isFx = id => !!SCENES[id] && SCENES[id].kind === 'fx';
 
 Object.assign(SCENES, {

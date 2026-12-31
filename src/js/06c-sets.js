@@ -33,11 +33,11 @@ const SETS = [
   {id:'rituals', kind:'form', name:'Painted rituals', about:'Dark painted figures, wings, relics and ruined places.',
     ids:['stormGround', 'thornWings', 'boneOracle', 'watchBriar', 'forkFire', 'vigil', 'relicBearer', 'drownedKeep', 'sunReliquary', 'charnelBank', 'underworld', 'phantomAir']},
   {id:'fxEssentials', kind:'fx', name:'Essential effects', about:'The ones to reach for first.',
-    ids:['fxKaleido', 'fxRgb', 'fxPixel', 'fxTrails', 'fxDisplace', 'fxDust', 'fxPoster', 'fxCarry', 'fxBloom']},
+    ids:['fxKaleido', 'fxRgb', 'fxPixel', 'fxTrails', 'fxDisplace', 'fxDust', 'fxPoster', 'fxCarry', 'fxBloom', 'fxGrowth']},
   {id:'fxBend', kind:'fx', name:'Mirror & bend', about:'Move the picture around: mirrors, folds, ripples and slices.',
     ids:['fxKaleido', 'fxDisplace', 'fxDroste', 'fxFold', 'fxWire', 'fxSlit', 'fxPull']},
   {id:'fxFinish', kind:'fx', name:'Print & paint', about:'Redraw the picture in dots, ink, lines, glitter or fewer colours.',
-    ids:['fxDust', 'fxPoster', 'fxDither', 'fxEdge', 'fxContour', 'fxMarks', 'fxPigment', 'fxPatternInk', 'fxInk', 'fxGlitter']},
+    ids:['fxDust', 'fxPoster', 'fxDither', 'fxEdge', 'fxContour', 'fxMarks', 'fxPigment', 'fxPatternInk', 'fxInk', 'fxGlitter', 'fxGrowth']},
   {id:'fxGlitch', kind:'fx', name:'Glitch & time', about:'Trails, stutters, cuts on the beat and broken screens.',
     ids:['fxRgb', 'fxPixel', 'fxTrails', 'fxMosh', 'fxCarry', 'fxBloom', 'fxSmear', 'fxBoil', 'fxRecut']},
 ];

@@ -1634,7 +1634,7 @@ section('recorded performances');
 section('effect layers');
 {
   const fx = R.VIS_ORDER.filter(id => R.SCENES[id].kind === 'fx');
-  ok(fx.join() === 'fxCarry,fxBloom,fxSmear,fxMosh,fxPull,fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxFold,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk,fxInk', `twenty-six effects (${fx.join(', ')})`);
+  ok(fx.join() === 'fxGrowth,fxCarry,fxBloom,fxSmear,fxMosh,fxPull,fxKaleido,fxPixel,fxRgb,fxDisplace,fxWire,fxDroste,fxFold,fxTrails,fxDither,fxPoster,fxEdge,fxBoil,fxRecut,fxSlit,fxGlitter,fxDust,fxMarks,fxContour,fxPigment,fxPatternInk,fxInk', `twenty-seven effects (${fx.join(', ')})`);
   for (const id of fx) {
     const g = R.SCENES[id].glsl;
     ok(/vec3 image\(vec2 p\)/.test(g) && /\bsrc\(/.test(g), `${id}: draws by reading the layers below (src)`);
@@ -2807,6 +2807,17 @@ section('fold');
   // the smallest number of tiles round a corner that is still hyperbolic: (p - 2)(q - 2) > 4
   for (let p = 3; p <= 12; p++){ const q = Math.floor(4 / (p - 2) + 1e-4) + 3; ok((p - 2) * (q - 2) > 4 && (p - 2) * (q - 3) <= 4, `${p}-sided tiles: at least ${q} round a corner`); }
   ok(/floor\(4\.\/\(P - 2\.\) \+ 1e-4\) \+ 3\./.test(g), 'the shader keeps to that');
+}
+
+section('growth');
+{
+  const sc = R.SCENES.fxGrowth, g = sc.glsl.replace(/\/\/.*$/gm, '');
+  ok(sc.feedback && sc.keeps && R.BANKS.fxGrowth.length === 7 && R.MOTION_DEFS.fxGrowth.length === 6, 'seven presets and six motion sets');
+  ok(/gKeep = u;/.test(g) && g.indexOf('gKeep = u;') < g.indexOf('return s;'), 'how full a spot is is kept even where nothing shows (Mix at 0)');
+  ok(/uKeeps > \.5 \? gKeep : 1\./.test(script.match(/KEEP_MAIN = .*/)[0]) && /f\('uKeeps', FX_PREV \? 1 : 0\)/.test(script), 'it goes into alpha, but only when there is a next frame to read it');
+  ok(/age = fract\(uPhase\*N\)\*all/.test(g) && /N = floor\(u_fresh \+ \.5\)/.test(g), 'it grows afresh everywhere at one moment, a whole number of times a loop, so the loop closes');
+  const defs = R.SCENE_DEFS.filter(d => d.layers.some(l => l.vis === 'fxGrowth'));
+  ok(defs.length === 6 && defs.every(d => d.layers.every(l => l.label) && d.layers[0].vis !== 'fxGrowth'), 'six scenes, each with something under it to grow on');
 }
 
 section('steering');
