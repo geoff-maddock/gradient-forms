@@ -1770,6 +1770,42 @@ const zipTests = (async () => {
   ok(/clearColor\(0, 0, 0, recording && recording\.alpha \? 0 : 1\)/.test(fnSource('drawStack')), 'layers start from transparent, not black, in alpha mode');
 })();
 
+/* HAP video (#378): the encoder and the .mov writer, read back by tests/hap-read.js and by ffmpeg if it is there */
+const hapTests = (async () => {
+  section('hap');
+  const {frame, blocks, snappy, HapMov} = require(path.join(ROOT, 'src/lib/hap-encoder.js')), {hapRead, unsnap} = require('./hap-read.js'), os = require('os'), cp = require('child_process');
+  // Snappy: long runs, noise, short and far repeats
+  let seed = 7; const rnd = () => (seed = Math.imul(seed, 1103515245) + 12345 >>> 0) >>> 16;
+  const packs = [0, 1, 3, 59, 60, 61, 255, 256, 257, 70000].flatMap(n => [new Uint8Array(n), Uint8Array.from({length: n}, () => rnd()), Uint8Array.from({length: n}, (_, i) => i % 70 < 60 ? i % 7 : rnd())]);
+  packs.push(Uint8Array.from({length: 200000}, (_, i) => i*i >> 7 & 255));
+  ok(packs.every(p => Buffer.compare(Buffer.from(unsnap(snappy(p))), Buffer.from(p)) === 0), 'packed data unpacks to the same bytes');
+  ok(snappy(new Uint8Array(1e5)).length < 5000, 'an empty stretch packs to very little');
+  // a picture as WebGL gives it: bottom row first, colour multiplied by alpha. Smooth colour, a soft-edged disc, clear corners
+  const w = 64, h = 48, top = (x, y) => { const a = Math.max(0, Math.min(1, (20 - Math.hypot(x - 32, y - 20))/4)); return [40 + x*3, 200 - y*3, 90 + x, Math.round(a*255)]; };
+  const make = clear => { const px = new Uint8Array(w*h*4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const [r, g, b, a] = top(x, y), k = clear ? a/255 : 1; px.set([Math.round(r*k), Math.round(g*k), Math.round(b*k), clear ? a : 255], ((h - 1 - y)*w + x)*4); } return px; };
+  const film = async (kind, n = 3) => { const m = new HapMov({width: w, height: h, fps: 25, alpha: kind !== 'opaque'}); for (let i = 0; i < n; i++) m.add(frame(make(kind !== 'opaque'), w, h, kind)); return Buffer.from(await m.end().arrayBuffer()); };
+  const off = (pic, want) => { let s = 0, n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = want(x, y); if (!v) continue; for (let c = 0; c < 4; c++) { s += Math.abs(pic[(y*w + x)*4 + c] - v[c]); n++; } } return s/n; };
+  const opaque = hapRead(await film('opaque')), straight = hapRead(await film('straight')), pre = hapRead(await film('premultiplied'));
+  ok(opaque.tag === 'Hap1' && straight.tag === 'Hap5' && pre.tag === 'Hap5', 'the kind of HAP is named in the file');
+  ok([opaque, straight, pre].every(f => f.w === w && f.h === h && f.frames.length === 3 && f.seconds === 3/25), 'size, frame count and length are right');
+  const e = [off(opaque.picture(2), (x, y) => [...top(x, y).slice(0, 3), 255]), off(straight.picture(0), (x, y) => top(x, y)[3] > 40 && top(x, y)), off(pre.picture(0), (x, y) => { const [r, g, b, a] = top(x, y); return [r*a/255, g*a/255, b*a/255, a]; })];
+  ok(e.every(v => v < 3), `pictures come back the right way up and close to the original (off by ${e.map(v => v.toFixed(2)).join(', ')} of 255)`);
+  const s0 = straight.picture(0); let dark = 0, clear = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const at = (y*w + x)*4; if (s0[at + 3]) continue; if (top(x, y)[3] === 0) clear++; if ([4, -4, w*4, -w*4].some(d => s0[at + d + 3] > 0) && s0[at] + s0[at + 1] + s0[at + 2] < 150) dark++; }
+  ok(clear > 500 && !dark, 'with straight alpha, clear pixels beside visible ones have their colour, so scaling draws no dark outline');
+  const one = blocks(new Uint8Array(64).map((_, i) => [37, 142, 201, 255][i & 3]), 4, 4, 'opaque'); ok((one[0] | one[1] << 8) >= (one[2] | one[3] << 8), 'DXT1 blocks never use the mode with a hole in it');
+  let refused = false; try { blocks(new Uint8Array(6*4*4), 6, 4, 'opaque'); } catch (x) { refused = true; } ok(refused, 'a size that is not a multiple of 4 is refused');
+  const tmp = path.join(os.tmpdir(), 'gf-hap-' + process.pid + '.mov'); let ff = 'skip';
+  try { fs.writeFileSync(tmp, await film('straight')); const raw = cp.execFileSync('ffmpeg', ['-v', 'error', '-i', tmp, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], {stdio: ['ignore', 'pipe', 'pipe']}); ff = raw.length === w*h*4*3 && off(raw, (x, y) => top(x, y)[3] > 40 && top(x, y)) < 3; }
+  catch (x) { ff = x.code === 'ENOENT' ? 'skip' : x.message; } finally { fs.rmSync(tmp, {force: true}); }
+  ok(ff === 'skip' || ff === true, `ffmpeg reads the file and sees the same picture (${ff})`);
+  // wiring
+  ok(/fmt === 'hap' && kind !== 'opaque'/.test(fnSource('startExport')) && /grainOverride = 0; blob = await encodeHap/.test(fnSource('startExport')), 'it records with alpha when the look has some, and without grain');
+  ok(/EXP\.format==='hap' \|\| .*\? 1 : EXP\.repeats/.test(fnSource('exportPlan')), 'a clip is one loop, never repeated');
+  const sizes = vm.runInNewContext(`const EXP = {format: 'hap'}; const S = {aspect: 1}; ${between('const even = v', 'function exportPlan')}; const out = []; for(const a of [.5625, .8, 1, 1.7778]) for(const l of [480,720,960,1280,1350,1440,1920,2160,2560,3840]){ S.aspect = a; EXP.long = l; out.push(exportSize()); } out`, {document: {getElementById: () => null}});
+  ok(sizes.length === 40 && sizes.every(s => s.w % 4 === 0 && s.h % 4 === 0), 'every size on offer is made of whole blocks');
+})();
+
 /* Shape visualizer (#59) */
 section('shape');
 {
@@ -3587,9 +3623,9 @@ section('more effect layers');
   ok(/TEXTURE5\); gl\.bindTexture\(gl\.TEXTURE_2D, FX_PREV\)/.test(raw) && /for\(const u of \[gl\.TEXTURE5, gl\.TEXTURE6, gl\.TEXTURE7\]\)\{ gl\.activeTexture\(u\); gl\.bindTexture\(gl\.TEXTURE_2D, null\); \}/.test(raw) && /f\('uFbDt', FX_DT\)/.test(raw), 'the history is bound for the draw and unbound after');
   const wf = fnSource('warmFeedback');
   ok(/resetFeedback\(\);/.test(wf) && /await exportFrame\(plan, plan\.perLoop - k, -k\/plan\.fps\)/.test(wf), 'exports start trails afresh and render the end of the loop first, so frame 1 has its trails');
-  for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'recordRealtime']) ok(/warmFeedback\(plan\);/.test(fnSource(fn)), `${fn} warms the trails up before its first frame`);
+  for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'encodeHap', 'recordRealtime']) ok(/warmFeedback\(plan\);/.test(fnSource(fn)), `${fn} warms the trails up before its first frame`);
   // a part of a timeline keeps its place in the whole export: baked audio and the trails follow this time
-  for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'recordRealtime']) ok(/await exportFrame\(plan, i, \(plan\.first \+ i\)\/(plan\.)?fps\)/.test(fnSource(fn)), `${fn} times each frame from the start of the whole export`);
+  for (const fn of ['encodeVideo', 'encodeGif', 'encodePngSequence', 'encodeHap', 'recordRealtime']) ok(/await exportFrame\(plan, i, \(plan\.first \+ i\)\/(plan\.)?fps\)/.test(fnSource(fn)), `${fn} times each frame from the start of the whole export`);
   // Dither: the Bayer matrix, the glyph ramp, blue noise
   const dg = R.SCENES.fxDither.glsl;
   const bayer = (x, y, bits) => { let v = 0; for (let b = 0; b < bits; b++) { const xb = (x >> b) & 1, yb = (y >> b) & 1; v = (v << 2) | ((xb ^ yb) << 1) | yb; } return v; };
@@ -9056,7 +9092,7 @@ const turnTests = (async () => {
   ok((await turned(1, () => null)).right, 'nor does a browser that cannot say');
 })();
 
-Promise.all([linkTests, vendorTests, zipTests, turnTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
+Promise.all([linkTests, vendorTests, zipTests, hapTests, turnTests]).catch(e => { failures++; console.log('  FAIL async tests threw', e); }).finally(() => {
   console.log(failures ? `\n${failures} of ${checks} checks failed` : `\nall ${checks} checks passed`);
   process.exit(failures ? 1 : 0);
 });

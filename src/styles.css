@@ -393,6 +393,7 @@
   .btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
   .seg{display:flex;gap:0;margin:6px 0}
   .seg button{border-radius:0;flex:1}
+  #fmtSeg button{flex:1 1 auto;min-width:0;padding-inline:4px}
   .seg button:first-child{border-radius:6px 0 0 6px}
   .seg button:last-child{border-radius:0 6px 6px 0}
   .seg button.on{background:#2c3550;border-color:#4a5a88}

@@ -715,7 +715,9 @@ const CHECKS = {
     // every picture in a saved file
     const read = async (blob, fps, n) => {
       const out = [];
-      if(fmt === 'png'){
+      if(fmt === 'hap'){
+        const f = hapRead(new Uint8Array(await blob.arrayBuffer())); f.frames.forEach((_, i) => out.push(f.picture(i)));
+      } else if(fmt === 'png'){
         const b = new Uint8Array(await blob.arrayBuffer()), v = new DataView(b.buffer);
         for(let at = 0; v.getUint32(at, true) === 0x04034b50;){   // stored, not compressed: each file follows its header
           const size = v.getUint32(at + 18, true), from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
@@ -1225,20 +1227,31 @@ const CHECKS = {
     return {fail: [...(s > 4 ? [] : ['blank after the context came back']), ...(d < 1 ? [] : [`the picture changed by ${d.toFixed(2)}`])], note: 'changed by ' + d.toFixed(3), shot};
   },
   // a short export: size, frame count and length; then cancel one and draw again
-  async export(fmt){
-    RT.vis('truchet'); S.aspect = 1; S.g.loop = 2; resize(); await RT.compile(scenesInUse());
+  async export(name){
+    const fmt = name.split(' ')[0], clear = name === 'hap clear', RealWorker = window.Worker;
+    if(name === 'hap no workers') window.Worker = function(){ throw new Error('not allowed'); };
+    RT.vis(clear ? 'flower' : 'truchet'); if(clear) S.bg.mode = 2; S.aspect = 1; S.g.loop = 2; resize(); await RT.compile(scenesInUse());
     const fail = [], keep = {...EXP}, realSave = saveFile, realFrame = renderFrame;
     const small = (src, flip) => { const c = document.createElement('canvas'); c.width = c.height = 60; const x = c.getContext('2d'); if(flip) x.setTransform(1, 0, 0, -1, 0, 60); x.drawImage(src, 0, 0, 60, 60); return x.getImageData(0, 0, 60, 60).data; };
     let first = null, note; window.renderFrame = (ph, now, o) => { realFrame(ph, now, o); if(!first && o.first !== undefined && now >= 0) first = [small(canvas), small(canvas, true)]; };
     let got = null; window.saveFile = async (name, blob) => { got = {name, blob}; return 'saved'; };
     const status = () => expEl.querySelector('#eStatus').textContent;
     try{
-      Object.assign(EXP, {format: fmt, long: 240, gifLong: 240, fps: 24, gifFps: 10, speed: 1, gifSpeed: 1, repeats: 1, mbps: 4, aa: 1, blur: 0, seq: false, timeline: false});
+      Object.assign(EXP, {format: fmt, long: 240, gifLong: 240, hapAlpha: 'auto', fps: 24, gifFps: 10, speed: 1, gifSpeed: 1, repeats: 1, mbps: 4, aa: 1, blur: 0, seq: false, timeline: false});
       openExport(); await startExport();
       if(!got) return {fail: ['nothing was saved: ' + status()]};
       const b = new Uint8Array(await got.blob.arrayBuffer()), v = new DataView(b.buffer);
       if(fmt === 'png'){
         const n = v.getUint16(b.length - 22 + 10, true); if(n !== 48) fail.push(`${n} frames, not 48`);
+      } else if(fmt === 'hap'){
+        const film = hapRead(b), want = clear ? 'Hap5' : 'Hap1', seen = document.createElement('canvas'); seen.width = film.w; seen.height = film.h;
+        if(film.w !== 240 || film.h !== 240 || film.frames.length !== 48 || film.seconds !== 2) fail.push(`${film.w}×${film.h}, ${film.frames.length} frames, ${film.seconds} s; not 240×240, 48, 2`);
+        if(film.tag !== want || !got.name.endsWith('-24fps-hap.mov')) fail.push(`${got.name} is ${film.tag}, not ${want}`);
+        const pic = film.picture(0); seen.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pic), film.w, film.h), 0, 0);
+        const see = small(seen), right = RT.diff(see, first[0]), over = RT.diff(see, first[1]); note = `differs by ${right.toFixed(1)}, upside down by ${over.toFixed(1)}`;
+        if(!(right < 8 && over > right*1.5)) fail.push('the first picture ' + note);
+        let holes = 0; for(let i = 3; i < pic.length; i += 4) if(!pic[i]) holes++;
+        if(clear ? holes < pic.length/16 || holes > pic.length/4.2 : holes) fail.push(`${holes} of ${pic.length/4} pixels are clear`);
       } else if(fmt === 'gif'){
         const W = v.getUint16(6, true), H = v.getUint16(8, true); if(W !== 240 || H !== 240) fail.push(`${W}×${H}, not 240×240`);
         let n = 0; for(let i = 0; i < b.length - 3; i++) if(b[i] === 0x21 && b[i + 1] === 0xf9 && b[i + 2] === 4 && b[i + 7] === 0) n++;
@@ -1258,7 +1271,7 @@ const CHECKS = {
       const run = startExport(); setTimeout(() => { if(exportJob) exportJob.cancel = true; }, 150); await run;
       if(got) fail.push('a cancelled export was saved');
       if(!/cancelled/i.test(status())) fail.push('after cancelling, the status says: ' + status());
-    } finally { window.saveFile = realSave; window.renderFrame = realFrame; closeExport(); Object.assign(EXP, keep); }
+    } finally { window.Worker = RealWorker; window.saveFile = realSave; window.renderFrame = realFrame; closeExport(); Object.assign(EXP, keep); }
     if(recording || exportJob) fail.push('still recording after cancelling');
     RT.size(160, 1); const s = RT.spread(RT.frame(.3)); if(s < 4) fail.push('blank after an export');
     return {fail, note, shot: RT.shot()};
@@ -1280,7 +1293,7 @@ async function plan(page){
   const add = (kind, names) => { for(const name of names) list.push({kind, name}); };
   add('firstLoad', ['Porthole']);
   add('contextLoss', ['flyer', 'trails', 'timeline']);
-  add('export', ['gif', 'png', ...(all.webm ? ['webm'] : []), ...(all.mp4 ? ['mp4'] : [])]);
+  add('export', ['gif', 'png', 'hap', 'hap clear', 'hap no workers', ...(all.webm ? ['webm'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('draws', all.vis);   // every shader compiles, in both sets
   add('settled', all.settled);
   add('moves', ['linked arms', ...(FULL ? all.vis.filter(id => all.sized.includes(id)) : ['liquidType', 'flower', 'truchet', 'mascots', 'video'])]);
@@ -1306,7 +1319,7 @@ async function plan(page){
   add('detail', FULL ? all.sized : QUICK_DETAIL);
   add('brush', ['erase', 'letters', 'drawn']);
   add('part', ['timeline']);
-  add('timelineFile', ['png', 'gif', ...(all.webm ? ['webm', 'recorder'] : []), ...(all.mp4 ? ['mp4'] : [])]);
+  add('timelineFile', ['png', 'gif', 'hap', ...(all.webm ? ['webm', 'recorder'] : []), ...(all.mp4 ? ['mp4'] : [])]);
   add('keys', ['draw', 'panel']);
   add('rack', ['draw', 'melt', 'panel', 'effects', 'export']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
@@ -1332,7 +1345,7 @@ async function openPage(browser){
   await page.route(/^https?:/, r => r.abort());   // offline: web fonts are the only thing it would fetch
   await page.goto(PAGE); await page.waitForFunction(() => typeof S !== 'undefined' && !!S && LAYERS.length > 0);
   if(!await page.evaluate(() => glReady())) throw new Error('WebGL2 is not available in this browser');
-  await page.addScriptTag({path: path.join(__dirname, 'page.js')});
+  await page.addScriptTag({path: path.join(__dirname, 'page.js')}); await page.addScriptTag({path: path.join(__dirname, '..', 'hap-read.js')});
   return {page, errors};
 }
 (async () => {

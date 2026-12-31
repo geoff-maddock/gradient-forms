@@ -195,8 +195,8 @@ function soundRows(plan){
 // one line that says what is and isn't in the file
 function soundNote(){
   const video = EXP.format === 'mp4' || EXP.format === 'webm', found = soundFound[EXP.format], live = 'The microphone and other live input are never exported.';
+  if(!video) return `${EXP.format === 'gif' ? 'GIFs' : EXP.format === 'hap' ? 'HAP files' : 'PNG frames'} have no sound. ${live}`;
   if(!AUDIO.file) return `No sound: load an audio file in Motion to include one. ${live}`;
-  if(!video) return `${EXP.format === 'gif' ? 'GIFs' : 'PNG frames'} have no sound. ${live}`;
   if(!hasWebCodecs) return `Real-time recording has no sound. ${live}`;
   if(found === null) return `No sound: this browser can't encode it${EXP.format === 'mp4' ? ' for MP4. Try WebM' : ''}. ${live}`;
   if(!EXP.sound) return `No sound in this file. ${live}`;

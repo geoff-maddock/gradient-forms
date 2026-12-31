@@ -102,9 +102,9 @@ function parseProject(o){
   for(const item of [...o.stage,...o.timeline.clips]) check(item?.look?.layers?.every(l=>Object.hasOwn(SCENES,l?.st?.scene)));
   for(const item of [...slots,...clips]) item.look = look(item.look);
   const output = {};
-  const options = {format:['mp4','webm','gif','png'], fps:[24,25,30,50,60], gifFps:[10,12,15,20,25,30],
+  const options = {format:['mp4','webm','gif','png','hap'], fps:[24,25,30,50,60], gifFps:[10,12,15,20,25,30],
     speed:[.5,.75,1,1.5,2,3,4,6], gifSpeed:[.5,.75,1,1.5,2,3,4,6], repeats:[1,2,3,4,6,8],
-    mbps:[4,8,16,24,40,60], dither:['ordered','diffuse','none'], palette:['global','local'],
+    mbps:[4,8,16,24,40,60], dither:['ordered','diffuse','none'], palette:['global','local'], hapAlpha:HAP_ALPHA.map(a=>a[0]),
     aa:AA_CHOICES.map(a=>a[0]), blur:BLUR_CHOICES.map(a=>a[0])};
   for(const [k,values] of Object.entries(options)) if(values.includes(o.output?.[k])) output[k]=o.output[k];
   for(const k of ['long','gifLong']) if(Number.isInteger(o.output?.[k]) && o.output[k]>=240 && o.output[k]<=3840) output[k]=o.output[k];
