@@ -203,7 +203,7 @@ async function videoTurned(p, t){
   for(let go = 0; go < 12; go++){
     const at = videoStamp(p.el); if(at === null) return true;
     if(p.at !== undefined && Math.abs(at - p.at) > .001) p.clip.step = Math.min(p.clip.step || 1, Math.abs(at - p.at));
-    const stale = at > t + .002 || p.at === at && t - at >= (p.clip.step ? p.clip.step + .002 : .009); p.at = at;
+    const stale = at > t + .002 || t - at >= (p.clip.step ? p.clip.step + .002 : .009); p.at = at;
     if(!stale) return true;
     await new Promise(r => setTimeout(r, 8));
   }
