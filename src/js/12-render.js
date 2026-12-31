@@ -262,7 +262,7 @@ function drawSceneRaw(st, ph, now, matte, single, parent, wingLift=0){
   }
   if(sc.posters) bindShows(loc, shows);
   const fb = sc.feedback && loc.uPrev;   // Trails: its own last frame on unit 5 (nothing bound reads black: no trails yet)
-  if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); }
+  if(fb){ gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, FX_PREV); gl.uniform1i(loc.uPrev, 5); gl.activeTexture(gl.TEXTURE0); f('uFbDt', FX_DT); f('uKeeps', FX_PREV ? 1 : 0); }
   if(fb && loc.uWas){   // a datamosh: the picture below it one frame ago, and how long ago the look changed
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, FX_WAS); gl.uniform1i(loc.uWas, 6); gl.activeTexture(gl.TEXTURE0);
     if(loc.uThen){ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, FX_THEN); gl.uniform1i(loc.uThen, 7); gl.activeTexture(gl.TEXTURE0); }

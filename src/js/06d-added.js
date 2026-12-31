@@ -73,6 +73,8 @@ const ADDED = [
     'Line-up over the reef', 'Lab notebook', 'Mission control', 'Night train', 'Constellation of dials', 'Answer in chrome']],
   ['2026-12-30', [],
     ['Every form in town', 'Op art district', 'The posters watch back', 'Avenue of tunnels', 'Wall of moving light', 'Botany, badly pasted', 'Your layers on the posters']],
+  ['2026-12-31', ['fxGrowth'],
+    ['Striped guardian', 'Rings round the eclipse', 'Coral reef at night', 'Overgrown title', 'Cell mandala', 'Fingerprint of a flower']],
 ];
 const ADDED_ON = new Map();   // form id, or 'scene ' + starter name → {day, n: its place in the list}
 for(const [day, forms, scenes] of ADDED) for(const k of [...forms, ...scenes.map(s => 'scene ' + s)]) ADDED_ON.set(k, {day, n: ADDED_ON.size});

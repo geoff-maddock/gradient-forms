@@ -707,7 +707,7 @@ const SCENE_DEFS = [
   ...pairingScenes(),
   ...feverScenes(),
   ...mascotScenes(),
-  ...ribScenes(), ...liquidScenes(), ...lightScenes(), ...diagramScenes(),
+  ...ribScenes(), ...liquidScenes(), ...lightScenes(), ...diagramScenes(), ...growthScenes(),
   ...crossingScenes(),
   ...videoScenes(),
   // Portal and Collage glyphs together. With an audio file or live audio, the doors and the glyphs follow its beat
@@ -758,6 +758,7 @@ const STARTER_GROUPS = [
   ...crossingGroups(),
   ['Your own video', videoScenes().map(s => s.name)],
   ['Wreckage', ['Glitch totem', 'Shard gate', 'Liquid on wire', 'Dragged portrait', 'Wreck sheet', 'Square burst']],
+  ['Grown pictures', ['Striped guardian', 'Rings round the eclipse', 'Coral reef at night', 'Overgrown title', 'Cell mandala', 'Fingerprint of a flower']],
   ['Steered figures', ['Engraved guardian', 'Pressed rings', 'Hyperbolic rings', 'Ribbon under the spiral', 'Two suns of checks', 'Late petals']],
   ['Brush studies', ['Rubbed out', 'Punched rings', 'Letter ribbon', 'Rolling word', 'Drawn flower', 'Loose scrawl']],
   ['Type', ['Neon over vortex', 'Type window', 'Synth sphere', 'Rave stack', 'Glitch fringe']],

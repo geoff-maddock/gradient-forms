@@ -4,11 +4,11 @@
 
 [![Gradient Forms](site/og.jpg)](https://geoff-maddock.github.io/gradient-forms/)
 
-Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 133 visualizers, 23 layer effects and 300 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
+Gradient Forms makes looping WebGL2 visuals, animated flyers and multi-lane motion graphics in one HTML file. Browse 133 visualizers, 27 layer effects and 306 starter scenes. It opens on a short **Essentials** list; the **Sets** button over the Browse list switches the rest on. Search for **Studio studies** or try **Mercury seal**, **Offset press**, **Ink tide**, **Afterimage** and **Spore atlas**.
 
 ## Sets of forms and effects
 
-The app opens with 20 forms and 7 effects listed, not all of them. Press **Sets** over the Browse list to choose what you pick from:
+The app opens with 20 forms and 10 effects listed, not all of them. Press **Sets** over the Browse list to choose what you pick from:
 
 - **Forms**: Essentials, 3D shapes, Tunnels & spaces, Liquid & glass, Maths & growth, Light & rhythm, Graphic design, Collage & illustration, Type, Robots & guardians, Painted rituals.
 - **Effects**: Essential effects, Mirror & bend, Print & paint, Glitch & time.
@@ -228,6 +228,16 @@ Drop a video file on the page, or press **+ Add a video file…** in **Layers**.
 ## Unlikely pairs and Folded worlds
 
 Search **Unlikely pairs** in Browse for fifteen scenes that set one form against another: an orchid of sound in a banknote's engraving, plasma beating inside a gold lattice, liquid chrome thrown out of a whirlpool. **Folded worlds** has ten more that look at a form through a fold, a mirror, a spiral or its own contours. Swap any layer's preset or palette in **Layers** to make your own version.
+
+## Growth
+
+**Growth** is an effect that keeps sharpening the picture below it until it grows into stripes, spots and mazes, like the skin of a fish or a camera pointed at its own screen. It works on any layers, and in **Output effects** in the Live tab. Search **Grown pictures** in Browse for six scenes made with it.
+
+- **Pattern size** sets how wide the lines are, and **Spots → stripes → holes** how much of the picture they fill.
+- **Holds to the picture** keeps bright parts full and dark parts empty. At 0 the pattern covers everything and ignores the picture's light and dark.
+- **Runs across the outlines → along them** gives bristles on the left and contour lines on the right.
+- **Pushes outwards**, **Turns** and **Crawls along the outlines** keep it moving, so it splits and joins as it goes.
+- **Grows afresh** clears the pattern and grows it again that many times a loop, which is what makes the loop close. At 0 it never stops growing, which suits Live, but an exported loop shows a jump where it starts again.
 
 ## Hooded coven
 

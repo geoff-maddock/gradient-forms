@@ -326,6 +326,14 @@ const MOTION_DEFS = {
     'Squirm | p.coil sin 1 .5; p.girth sin 2 .12',
     'Change colours | p.offset ramp 1 1',
   ],
+  fxGrowth:[
+    'Fill and empty | p.fill sin 1 .5',
+    'Coarse and fine | p.size sin 1 14',
+    'Jump on the beat | p.fill kick 4 .7',
+    'In and out | p.zoom sin 1 .5',
+    'Let go of the picture | p.hold sin 1 .4',
+    'Turn one way, then back | p.spin sin 1 .8',
+  ],
   fxBloom:[
     'Stronger and weaker | p.push sin 1 2',
     'Push on the beat | p.push kick 4 3',
