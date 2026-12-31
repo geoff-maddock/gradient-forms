@@ -1054,6 +1054,17 @@ const CHECKS = {
     }
     const e = gl.getError(); if(e) fail.push('graphics error ' + e); return {fail, note, shot};
   },
+  // Thorn wings: nothing is drawn past the wing tips. A sum that isn't a number there once drew a black line from each tip to the bottom, on some graphics cards
+  async wings(){
+    const fail = []; let note = '';
+    for(const kind of [0, 1, 2]){
+      RT.vis('thornWings', 1); RT.size(320, 1); await RT.compile(['thornWings']); S.g.grain = 0; Object.assign(S.bg, {mode: 0, c0: '#ffffff', c1: '#ffffff'}); Object.assign(S.p, {kind, span: .77, root: -.13});
+      const f = RT.frame(.3), shown = RT.spread(f); let n = 0;
+      for(let y = 4; y < 60; y++) for(let x = 0; x < 320; x++) if(f[(y*320 + x)*4 + 1] < 200) n++;   // the bottom of the frame, below the wings, is all paper
+      note += `${['bat', 'feather', 'moth'][kind]} ${n} `; if(n > 20 || shown < 5) fail.push(`${['bat', 'feather', 'moth'][kind]}: ${n ? n + ' pixels drawn below the wings' : 'no wings'}`);
+    }
+    return {fail, note, shot: RT.shot()};
+  },
   async song(name){
     const fail = []; let note = '', id = 'songform'; if(name.includes(' ')) [id, name] = name.split(' ');
     RT.vis(id); RT.size(192, 1); await RT.compile([id]);
@@ -1300,6 +1311,7 @@ async function plan(page){
   add('rack', ['draw', 'melt', 'panel', 'effects', 'export']);
   add('posters', ['tall a', 'tall b', 'wide a', 'wide b']);
   add('city', ['crossing', 'hoarding'].flatMap(id => ['loops', 'cast', 'picture', 'live'].map(n => id + ' ' + n)));
+  add('wings', ['tips']);
   add('baked', ['audio']);
   if(all.webm) add('sound', ['webm look', 'webm timeline', 'mp4 look']);
   add('music', ['beats']);

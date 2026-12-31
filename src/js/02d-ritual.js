@@ -103,7 +103,7 @@ vec3 image(vec2 uv){
     float s=(x-.06)/1.12;
     float spine=peak*(.25*s+.75*sin(s*1.94))+bend;
     float down=spine-p.y;
-    float width=sin(PI*clamp(s,0.,1.));
+    float width=max(0.,sin(PI*clamp(s,0.,1.)));   // at the tip sin(PI) can come out just below 0, and pow() of that is not a number
     float end=u_drop*(.15+.84*pow(width,.63));
     float t=down/max(.01,end);
     float strip=s-u_sweep*.32*t*(1.-s);
