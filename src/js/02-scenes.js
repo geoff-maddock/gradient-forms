@@ -6972,7 +6972,7 @@ vec4 flFrond(vec4 col, vec2 p, float h, float j, float sw, float side, float px)
     float phi = u_leafAngle + u_sway*.25*sin(T*floor(u_swayCycles + .5) - f*TAU + j);   // a flutter running up the frond
     vec2 l = vec2(s - si, abs(n) - w*.4), dir = vec2(cos(phi), sin(phi));
     float a = dot(l, dir), t = a/Ll;
-    float dl = t > 0. && t < 1. ? abs(dot(l, vec2(-dir.y, dir.x))) - Ll*u_leafW*pow(sin(PI*t), .6) : min(length(l), length(l - dir*Ll));
+    float dl = t > 0. && t < 1. ? abs(dot(l, vec2(-dir.y, dir.x))) - Ll*u_leafW*pow(max(sin(PI*t), 0.), .6) : min(length(l), length(l - dir*Ll));
     if(dl < dL){ dL = dl; tL = f; }
   }
   col = flPaint(col, dL, mix(flCol(u_leafPos, j, .4 + .6*tL), flCol(u_tipPos, j, 1.), smoothstep(.55, 1., tL)), px);
@@ -8655,8 +8655,8 @@ bool pointAt(int id, out vec2 q, out float size, out vec4 col){
   float cyc = floor(u_cycles + .5), u = fract(uPhase*cyc + u_stagger*h3), m = floor(u_motion + .5), e;
   if(m < .5 || m > 4.5) e = .5 - .5*cos(TAU*u);                          // drift, breathe: out and back
   else if(m < 1.5 || m > 3.5) e = smoothstep(u_hold, 1., u);            // smoke, melt: rest, then go
-  else if(m < 2.5) e = pow(sin(PI*u), 2.);                               // burst: home at the ends
-  else e = pow(cos(PI*u), 2.);                                           // gather: home in the middle
+  else if(m < 2.5) e = sin(PI*u)*sin(PI*u);                               // burst: home at the ends
+  else e = cos(PI*u)*cos(PI*u);                                           // gather: home in the middle
   float reach = u_amount*(.35 + .65*h2), ts = u_turbScale;
   vec2 tb = vec2(sin(home.y*ts + e*5. + h1*TAU) + .5*sin(home.x*ts*1.9 - e*3.), cos(home.x*ts + e*4. + h3*TAU) + .5*cos(home.y*ts*2.3 + e*6.))*u_turb*e;
   vec2 dir = vec2(cos(h4*TAU), sin(h4*TAU)), d;
