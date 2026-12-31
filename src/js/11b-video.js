@@ -201,11 +201,12 @@ async function videoTurned(p, t){
   for(let go = 0; go < 12; go++){
     const at = videoStamp(p.el); if(at === null) return true;
     if(p.at !== undefined && Math.abs(at - p.at) > .001) p.clip.step = Math.min(p.clip.step || 1, Math.abs(at - p.at));
-    const stale = at > t + .002 || p.at === at && t - at >= .9*(p.clip.step || .01); p.at = at;
+    const stale = at > t + .002 || p.at === at && t - at >= (p.clip.step ? p.clip.step + .002 : .009); p.at = at;
     if(!stale) return true;
     await new Promise(r => setTimeout(r, 8));
   }
-  return !(p.at > t + .002);   // false: still on a picture from after t, so from an earlier seek
+  // false: still on a picture from after t, so from an earlier seek, or on the one before, unless seeking again has shown that it stays (p.held)
+  return !(p.at > t + .002) && p.held === p.at;
 }
 async function seekVideo(p, t){
   t = Math.min(t + .004, p.clip.dur - .001);   // a little into the frame: files round the times their frames start at
@@ -219,8 +220,10 @@ async function seekVideo(p, t){
         while(el.seeking) if(!await videoEvent(el, ['seeked'], 15000)) throw new Error('stalled');   // that was the end of an earlier seek, from the picture on screen
         if(shown) await shown;   // Safari says it is there a moment before the picture is
         if(el.readyState < 2 && !await videoEvent(el, ['canplay', 'loadeddata'], 15000)) throw new Error('stalled');
-        // stuck on an earlier seek's picture: a second seek, a hair further, brings the right one. A file whose first frame starts after t stays as it is
-        for(let more = 1; !await videoTurned(p, t) && more < 3; more++){ const again = videoEvent(el, ['seeked'], 15000); el.currentTime = t + .001*more; if(!await again) throw new Error('stalled'); }
+        // stuck on an earlier seek's picture: a second seek, a hair further, brings the right one. A file whose first frame starts after t stays as it is,
+        // and so does a picture the file holds for longer than most: p.held remembers it, so that only its second frame is slow to export
+        let right; for(let more = 1; !(right = await videoTurned(p, t)) && more < 3; more++){ const again = videoEvent(el, ['seeked'], 15000); el.currentTime = t + .001*more; if(!await again) throw new Error('stalled'); }
+        if(!right) p.held = p.at;
       }
       return;
     }catch(e){

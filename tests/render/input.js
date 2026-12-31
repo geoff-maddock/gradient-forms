@@ -437,6 +437,12 @@ const CHECKS = {
     step(page, 'exports'); const run = (o, list, fps) => page.evaluate(async ([o, list, fps]) => { timed(o); return frames(list, fps); }, [o, list, fps]), first = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 40, 59];
     same(await run({}, first), first.join(), 'at its own speed'); same(await run({from: 1, to: 2, speed: 2}, [0, 1, 14, 15, 16]), '30,32,58,30,32', 'a part at double speed');
     same(await run({fit: 1, times: 2}, [0, 1, 29, 30, 31]), '0,3,87,0,3', 'twice in a loop'); same(await run({speed: .5}, [0, 1, 2, 3, 4, 5]), '0,0,1,1,2,2', 'at half speed'); same(await run({}, [0, 4, 5, 25, 49], 25), '0,4,6,30,58', 'at 25 a second');
+    // a seek that says it is done and leaves the picture where it was: here, once, on the way to frame 11
+    step(page, 'stuck seek'); const stuck = await page.evaluate(async () => {
+      timed({}); const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime'); let lost = 0;
+      Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', {configurable: true, get(){ return this.told ?? own.get.call(this); }, set(t){ this.told = undefined; if(!lost && recording && Math.abs(t - 11/30) < .01){ lost = 1; this.told = t; t = 10/30 + .005; } own.set.call(this, t); }});
+      try{ return {got: await frames([9, 10, 11, 12, 13]), lost}; }finally{ Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', own); } });
+    assert(stuck.lost, 'no seek was lost, so this checks nothing'); same(stuck.got, '9,10,11,12,13', 'after a lost seek');
     step(page, 'timeline'); const cut = await page.evaluate(async () => {
       timed({}); TL.clips = []; tlHead = 0; const a = tlAdd(0); timed({from: 1, speed: 2}); const b = tlAdd(0); a.end = 1; b.start = 1; b.end = 1.5; a.trans = b.trans = 'cut'; EXP.timeline = true; EXP.tlPart = 'all'; const was = tlPlay; tlPlay = {cur: null, out: null};
       const plan = exportPlan(); const out = {timeline: !!plan.timeline, got: await frames([0, 10, 29, 30, 31, 44])}; tlPlay = was; EXP.timeline = false; return out; });
