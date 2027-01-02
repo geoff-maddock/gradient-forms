@@ -1,5 +1,6 @@
 /* ============================================================================
-   Export: MP4 / WebM via WebCodecs (frame-exact, offline) and animated GIF
+   Export: MP4 / WebM via WebCodecs (frame-exact, offline), animated GIF, PNG
+   frames and HAP for VJ apps (16b-hap.js)
    ========================================================================== */
 /* @inline lib/gif-encoder.js */
 /* @inline lib/zip-writer.js */
@@ -35,20 +36,21 @@ function loadScript(src){
   return scriptLoads[src];
 }
 const hasWebCodecs = typeof window.VideoEncoder === 'function' && typeof window.VideoFrame === 'function';
-const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global', aa:1, blur:0, fx:true };   // anti-aliasing / motion blur are opt-in: each multiplies render time
+const EXP = { format:'mp4', long:1920, fps:30, speed:1, gifSpeed:2, repeats:1, mbps:16, gifLong:360, gifFps:12, dither:'ordered', palette:'global', hapAlpha:'auto', aa:1, blur:0, fx:true };   // anti-aliasing / motion blur are opt-in: each multiplies render time
 const expEl = document.getElementById('exp');
 const yieldUI = ()=>new Promise(r=>setTimeout(r, 0));
 const even = v => Math.max(2, Math.round(v/2)*2);
+const sideOf = v => EXP.format==='hap' ? Math.max(4, Math.round(v/4)*4) : even(v);   // HAP pictures are made of 4×4 blocks
 
 function exportSize(){
   const long = EXP.format==='gif' ? EXP.gifLong : EXP.long, ar = S.aspect;
-  return ar <= 1 ? {w: even(long*ar), h: even(long)} : {w: even(long), h: even(long/ar)};
+  return ar <= 1 ? {w: sideOf(long*ar), h: sideOf(long)} : {w: sideOf(long), h: sideOf(long/ar)};
 }
 function exportPlan(){
   const fps = EXP.format==='gif' ? EXP.gifFps : EXP.fps;
   const loopSec = masterLoop() / (EXP.format==='gif' ? EXP.gifSpeed : EXP.speed);
   const perLoop = Math.max(2, Math.round(loopSec*fps));
-  const repeats = EXP.format==='gif' || EXP.format==='png' ? 1 : EXP.repeats;   // a frame sequence is one loop; the editor repeats it
+  const repeats = EXP.format==='hap' || EXP.format==='gif' || EXP.format==='png' ? 1 : EXP.repeats;   // a frame sequence or a VJ clip is one loop; the app it goes to repeats it
   // samples / shutter / frame drive renderFrame(): anti-aliasing and motion blur; phaseAt maps a frame to a loop phase
   const base = {fps, perLoop, total: perLoop*repeats, seconds: perLoop*repeats/fps, samples: EXP.aa, shutter: EXP.blur, frame: 1/perLoop, phaseAt: i => (i % perLoop)/perLoop, first: 0, ...exportSize()};   // first: where frame 0 falls in the whole piece, when only a part is exported
   const speed = EXP.format==='gif' ? EXP.gifSpeed : EXP.speed;
@@ -60,21 +62,22 @@ function exportPlan(){
 }
 const gifBytesPerPx = {ordered:.5, diffuse:.55, none:.32};
 const pngBytesPerPx = {alpha:.35, opaque:1.2};   // guesses (shapes on transparency compress well, full-frame gradients don't); refined after each export  // starting guesses (two real ordered exports: .49 and .53), refined after each GIF export
+const hapBytesPerPx = {alpha:.15, opaque:.2};   // guesses too: from .1 for a few shapes to .6 for a busy picture
 function fmtBytes(b){ return b > 1e6 ? (b/1e6).toFixed(b>1e8?0:1)+' MB' : Math.round(b/1e3)+' KB'; }
 
 function buildExportDialog(){
-  const plan = exportPlan(), gif = EXP.format==='gif', png = EXP.format==='png';
+  const plan = exportPlan(), gif = EXP.format==='gif', png = EXP.format==='png', hap = EXP.format==='hap', kind = hap && hapKind(plan);
   const cur = gif ? EXP.gifLong : EXP.long;   // the current size is always listed, so the menu shows what will be exported
   const sizes = [...new Set((gif ? [240,320,360,400,480,540,640,720,800] : [480,720,960,1280,1350,1440,1920,2160,2560,3840]).concat(cur))].sort((a, b)=>a - b);
-  const sizeOpts = sizes.map(L=>{ const s = S.aspect<=1 ? {w:even(L*S.aspect),h:even(L)} : {w:even(L),h:even(L/S.aspect)}; return `<option value="${L}" ${L===(gif?EXP.gifLong:EXP.long)?'selected':''}>${s.w} × ${s.h}</option>`; }).join('');
+  const sizeOpts = sizes.map(L=>{ const s = S.aspect<=1 ? {w:sideOf(L*S.aspect),h:sideOf(L)} : {w:sideOf(L),h:sideOf(L/S.aspect)}; return `<option value="${L}" ${L===(gif?EXP.gifLong:EXP.long)?'selected':''}>${s.w} × ${s.h}</option>`; }).join('');
   const fpsList = gif ? [10,12,15,20,25,30] : [24,25,30,50,60];
-  const estBytes = gif ? plan.w*plan.h*plan.total*gifBytesPerPx[EXP.dither] : png ? plan.w*plan.h*plan.total*pngBytesPerPx[alphaExport().on ? 'alpha' : 'opaque'] : EXP.mbps*1e6/8*plan.seconds;
-  const est = `≈ ${fmtBytes(estBytes)}${gif || png ? ' (estimate)' : ''}`;
+  const estBytes = gif ? plan.w*plan.h*plan.total*gifBytesPerPx[EXP.dither] : png ? plan.w*plan.h*plan.total*pngBytesPerPx[alphaExport().on ? 'alpha' : 'opaque'] : hap ? plan.w*plan.h*plan.total*hapBytesPerPx[kind === 'opaque' ? 'opaque' : 'alpha'] : EXP.mbps*1e6/8*plan.seconds;
+  const est = `≈ ${fmtBytes(estBytes)}${gif || png || hap ? ' (estimate)' : ''}`;
   const alpha = png ? alphaExport() : null;
-  const noCodecs = !hasWebCodecs && !gif && !png;
+  const noCodecs = !hasWebCodecs && !gif && !png && !hap;
   expEl.querySelector('.body').innerHTML = `
     <div class="seg" id="fmtSeg">
-      <button data-f="mp4">MP4 · H.264</button><button data-f="webm">WebM · VP9</button><button data-f="gif">Animated GIF</button><button data-f="png" title="One PNG per frame, with transparency, in a .zip">PNG sequence</button>
+      <button data-f="mp4">MP4 · H.264</button><button data-f="webm">WebM · VP9</button><button data-f="gif">Animated GIF</button><button data-f="png" title="One PNG per frame, with transparency, in a .zip">PNG sequence</button><button data-f="hap" title="For Resolume and other VJ apps: big files that play smoothly, with transparency">HAP</button>
     </div>
     <div class="erow"><label for="eSeq">Source</label><select id="eSeq">
       <option value="look">Current look</option>
@@ -98,17 +101,19 @@ function buildExportDialog(){
       <option value="ordered">Ordered (steady between frames)</option><option value="diffuse">Error diffusion (finer, can shimmer)</option><option value="none">None (smallest, banded)</option></select></div>
     <div class="erow"><label for="ePal">Palette</label><select id="ePal">
       <option value="global">One palette for the loop</option><option value="local">Per frame (best colour, larger)</option></select></div>`
-    : png ? '' : `
+    : png ? '' : hap ? `
+    <div class="erow"><label for="eHap">Transparency</label><select id="eHap">${HAP_ALPHA.map(([v, t])=>`<option value="${v}" ${v===EXP.hapAlpha?'selected':''}>${t}</option>`).join('')}</select></div>` : `
     <div class="erow"><label for="eRep">Repeat loop</label><select id="eRep">${[1,2,3,4,6,8].map(v=>`<option ${v===EXP.repeats?'selected':''}>${v}</option>`).join('')}</select></div>
     <div class="erow"><label for="eBit">Bitrate</label><select id="eBit">${[4,8,16,24,40,60].map(v=>`<option value="${v}" ${v===EXP.mbps?'selected':''}>${v} Mbps</option>`).join('')}</select></div>`}
     <div class="hint">${plan.total} frames · ${plan.seconds.toFixed(2)} s${gif?' · loops forever':''} · ${est}.
-      ${gif ? 'GIFs are limited to 256 colours and are exported without grain.' : png ? `Numbered PNGs without grain. ${plan.timeline ? 'Transparency depends on each clip.' : alpha.text}` : 'Rendered frame by frame, so the file is smooth even when the preview is not.'}
+      ${gif ? 'GIFs are limited to 256 colours and are exported without grain.' : png ? `Numbered PNGs without grain. ${plan.timeline ? 'Transparency depends on each clip.' : alpha.text}` : hap ? hapNote(plan) : 'Rendered frame by frame, so the file is smooth even when the preview is not.'}
       ${samplesFor(EXP.aa, EXP.blur) > 1 ? `Each frame is rendered ${samplesFor(EXP.aa, EXP.blur)} times${EXP.blur && EXP.aa < BLUR_MIN_SAMPLES ? ' (motion blur needs at least ' + BLUR_MIN_SAMPLES + ')' : ''}, so exporting takes about that much longer.` : ''}</div>
     ${gif && estBytes > 25e6 ? '<div class="hint warn">That is a large GIF. A smaller size, lower frame rate or faster playback speed will shrink it a lot.</div>' : ''}
     ${png && estBytes > 1.5e9 ? '<div class="hint warn">That is a very large zip, held in memory until it is saved. A smaller size, lower frame rate or faster playback speed will shrink it.</div>' : ''}
+    ${hap && estBytes > 1.5e9 ? '<div class="hint warn">That is a very large file, held by the browser until it is saved. A smaller size, lower frame rate or faster playback speed will shrink it.</div>' : ''}
     ${noCodecs ? `<div class="hint warn">This browser has no WebCodecs, so ${EXP.format==='mp4'?'MP4 export is unavailable. WebM falls back to real-time recording.':'WebM is recorded in real time and may stutter on heavy scenes.'}</div>` : ''}
     <div class="prog" hidden><div></div></div><div class="hint" id="eStatus"></div>
-    <div class="btns end"><button id="eCancel">Close</button><button id="eGo" class="primary" ${noCodecs&&EXP.format==='mp4'?'disabled':''}>Export ${png ? 'PNG sequence' : EXP.format.toUpperCase()}</button></div>`;
+    <div class="btns end"><button id="eCancel">Close</button><button id="eGo" class="primary" ${noCodecs&&EXP.format==='mp4'?'disabled':''}>Export ${png ? 'PNG sequence' : hap ? 'HAP' : EXP.format.toUpperCase()}</button></div>`;
   const q = s=>expEl.querySelector(s);
   expEl.querySelectorAll('#fmtSeg button').forEach(b=>{ b.classList.toggle('on', b.dataset.f===EXP.format); b.onclick=()=>{ if(exportJob) return; EXP.format=b.dataset.f; buildExportDialog(); }; });
   wireSoundRows(q);
@@ -122,6 +127,7 @@ function buildExportDialog(){
   q('#eSpeed').onchange = e=>{ if(gif) EXP.gifSpeed=+e.target.value; else EXP.speed=+e.target.value; buildExportDialog(); };
   if(gif){ q('#eDither').value=EXP.dither; q('#ePal').value=EXP.palette;
     q('#eDither').onchange=e=>{EXP.dither=e.target.value; buildExportDialog();}; q('#ePal').onchange=e=>{EXP.palette=e.target.value; buildExportDialog();}; }
+  else if(hap) q('#eHap').onchange = e=>{ EXP.hapAlpha = e.target.value; buildExportDialog(); };
   else if(!png){ q('#eRep').onchange=e=>{EXP.repeats=+e.target.value; buildExportDialog();}; q('#eBit').onchange=e=>{EXP.mbps=+e.target.value; buildExportDialog();}; }
   if(q('#eRep') && plan.timeline) q('#eRep').parentElement.hidden = true;
   showExportFonts(plan);
@@ -186,7 +192,7 @@ function setProgress(f, msg){
 async function startExport(){
   if(exportJob) return;
   if(!glReady()){ setProgress(0, gl ? 'The graphics context is being restored; export again in a moment.' : 'WebGL2 is not available in this browser, so nothing can be exported.'); return; }
-  const plan = exportPlan(), fmt = EXP.format;
+  const plan = exportPlan(), fmt = EXP.format, kind = fmt === 'hap' ? hapKind(plan) : '';
   if(fmt==='mp4' && !hasWebCodecs) return;
   const saved = {LAYERS, ACTIVE, S, TL, tlPlay, TL_OVER, TL_BLANK, TL_FADE, xfade, SOLO, moGain, moFade};
   const isolated = tlLook(lookOfNow());
@@ -194,7 +200,7 @@ async function startExport(){
   LAYERS = isolated.layers; S = isolated.s; ACTIVE = isolated.active;
   SOLO = null;
   TL_OVER = []; TL_BLANK = false; TL_FADE = 1;
-  exportJob = {cancel:false, alpha: fmt === 'png'}; recording = exportJob; finishMotionFade();
+  exportJob = {cancel:false, alpha: fmt === 'png' || (fmt === 'hap' && kind !== 'opaque')}; recording = exportJob; finishMotionFade();
   cancelXfade();   // timeline sampling supplies its own transitions
   const go = expEl.querySelector('#eGo'), cancel = expEl.querySelector('#eCancel');
   go.disabled = true; cancel.textContent = 'Cancel';
@@ -229,6 +235,7 @@ async function startExport(){
     canvas.width = plan.w; canvas.height = plan.h;
     if(fmt==='gif'){ grainOverride = 0; blob = await encodeGif(plan); }
     else if(fmt==='png'){ grainOverride = 0; blob = await encodePngSequence(plan); }   // grain would speckle the transparent areas
+    else if(fmt==='hap'){ grainOverride = 0; blob = await encodeHap(plan, kind); }
     else if(hasWebCodecs) blob = await encodeVideo(plan, fmt);
     else blob = await recordRealtime(plan);
   }catch(e){ err = e; }
@@ -250,10 +257,11 @@ async function startExport(){
   else {
     const secs = ((performance.now()-t0)/1000).toFixed(1);
     setProgress(1, `Done: ${fmtBytes(blob.size)} in ${secs} s. Saving…`);
-    const name = `${plan.timeline ? 'timeline' + (plan.part ? `-${plan.part.from}-${plan.part.to}s` : '') : fileBase()}-${plan.w}x${plan.h}-${plan.fps}fps${fmt === 'png' ? '-png.zip' : '.' + fmt}`;
+    const name = `${plan.timeline ? 'timeline' + (plan.part ? `-${plan.part.from}-${plan.part.to}s` : '') : fileBase()}-${plan.w}x${plan.h}-${plan.fps}fps${fmt === 'png' ? '-png.zip' : fmt === 'hap' ? '-hap.mov' : '.' + fmt}`;
     const res = await saveFile(name, blob).catch(()=> 'error');
     if(fmt==='gif') gifBytesPerPx[EXP.dither] = blob.size/(plan.w*plan.h*plan.total);
     if(fmt==='png') pngBytesPerPx[alphaExport().on ? 'alpha' : 'opaque'] = blob.size/(plan.w*plan.h*plan.total);
+    if(fmt==='hap') hapBytesPerPx[kind === 'opaque' ? 'opaque' : 'alpha'] = blob.size/(plan.w*plan.h*plan.total);
     expEl.querySelector('#eStatus').textContent = res==='saved' ? `Saved ${name} · ${fmtBytes(blob.size)} · rendered in ${secs} s.`
       : res==='declined' ? `Rendered ${fmtBytes(blob.size)} in ${secs} s, but the save was cancelled. Export again to save it.`
       : `Rendered ${fmtBytes(blob.size)}, but it could not be saved.`;
@@ -382,16 +390,17 @@ async function encodeGif(plan){
   return new Blob([writer.end()], {type:'image/gif'});
 }
 
-// what a PNG sequence of the current look keeps: transparency comes from a Transparent background,
+// what a PNG sequence or HAP video of the current look keeps: transparency comes from a Transparent background,
 // on its own or on the bottom layer of a stack (a smaller, offset or masked bottom layer leaves see-through edges too)
-function alphaExport(){
+function alphaExport(stack){
+  const layers = stack || LAYERS, many = layers.length > 1, own = stack ? layers[0]?.st : S;   // stack: a timeline clip's layers
   if(EXP.fx && rackUsed().length) return {on: false, text: 'Frames are opaque while Output effects are included.'};
-  const vis = layered() ? LAYERS.filter(l => layerOn(l)).map(l => formatLayer(l)) : [{st: S, scale: 1, x: 0, y: 0, opacity: 1}];
+  const vis = many ? layers.filter(l => layerOn(l)).map(l => formatLayer(l)) : [{st: own, scale: 1, x: 0, y: 0, opacity: 1}];
   if(!vis.length) return {on: false, text: 'Frames are opaque.'};
-  const b = vis[0], tr = isTransparent(b.st), framed = layered() && ((+b.scale || 1) < 1 || +b.x || +b.y || (+b.opacity) < 1 || !!b.matte || !!(b.displace && b.warpEdge===0 && (b.warpX || b.warpY)) || +b.key > 0 || +b.mask > 0);
-  const cam=LAYERS[0]?.camera;
-  if(tr || framed || (cam && !cam.paused && !(layered()?b:LAYERS[0]).cameraFixed)) return {on: true, text: 'Frames keep their transparency (straight alpha), so they drop onto anything in an editor.'};
-  return {on: false, text: layered() ? 'Frames are opaque: for transparency, set the bottom layer\'s Background to Transparent.' : 'Frames are opaque: for transparency, set Background to Transparent.'};
+  const b = vis[0], tr = isTransparent(b.st), framed = many && ((+b.scale || 1) < 1 || +b.x || +b.y || (+b.opacity) < 1 || !!b.matte || !!(b.displace && b.warpEdge===0 && (b.warpX || b.warpY)) || +b.key > 0 || +b.mask > 0);
+  const cam=layers[0]?.camera;
+  if(tr || framed || (cam && !cam.paused && !(many?b:layers[0]).cameraFixed)) return {on: true, text: 'Frames keep their transparency (straight alpha), so they drop onto anything in an editor.'};
+  return {on: false, text: many ? 'Frames are opaque: for transparency, set the bottom layer\'s Background to Transparent.' : 'Frames are opaque: for transparency, set Background to Transparent.'};
 }
 const canvasPng = () => new Promise((res, rej)=>canvas.toBlob(b => b ? res(b) : rej(new Error('the browser could not encode a PNG frame.')), 'image/png'));
 async function encodePngSequence(plan){

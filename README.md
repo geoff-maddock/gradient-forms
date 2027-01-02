@@ -113,7 +113,7 @@ Placement moves the body, wings and held objects together. Unlock the figure par
 **Made for:**
 - **DJs and VJs.** Every loop is seamless. Layer looks with blend modes, drive them from a mic or a track, and play them full screen or on a projector with MIDI control.
 - **Promoters.** The Flyer tab sets your line-up as moving type over a visual and exports it as an MP4 or GIF for a feed post or a story.
-- **Anyone who wants a moving background.** Pick a look, recolour it, and export frame-exact MP4, WebM, GIF or PNG frames.
+- **Anyone who wants a moving background.** Pick a look, recolour it, and export frame-exact MP4, WebM, GIF, HAP or PNG frames.
 
 ### Every visualizer
 
@@ -375,6 +375,7 @@ The app opens with the essential controls. **All controls**, at the top right, a
 3. **View → Finish and proofs** offers black point, highlight compression and output dithering below the flyer. Each is off by default. Preview four formats renders stills at one phase and flags flyer boxes near the edges. It restarts feedback trails. Click a proof to change aspect. **Save sheet PNG** downloads the four displayed stills and their margin warnings together without restarting trails. Choose **Preview four formats** again after edits to refresh the sheet.
 4. **Timeline** places clips at specific times in four lanes that stack like layers: each lane is laid over the ones below with its blend mode, and clips on the same lane transition where they overlap. Pick a lane by its name to add to it, use its **+** button, or drag a visualizer onto it. **♪ Add music…** shows a track's waveform and beats under the ruler, plays it with the timeline and snaps clips to the beat. See [docs/timeline.md](docs/timeline.md), also under **?** in the timeline. Select a clip and open **Edit timing & keys…** to edit start, duration, source offset, fade in, fade out and active-layer opacity, scale or palette phase. Each key controls interpolation toward the next. Splits and trims retain source timing. Scrub to see the full composite.
 5. **Export** offers Current look and Timeline when available. Play or seek the timeline first to select it automatically. Exporting a timeline covers its entire duration, including black gaps. To export part of one, set **In** and **Out** in the timeline or select a clip, then pick the **Part**. A timeline ignores loop repeats. MP4 and WebM use WebCodecs where available. The WebM recorder fallback runs in real time. GIF and zipped PNG frames omit grain.
+   **HAP** makes a `.mov` for VJ apps such as Resolume, VDMX, MadMapper and TouchDesigner. Files are large, but many can play at once, and they can be transparent: set the background to Transparent (on the bottom layer of a stack). If edges look dark or bright in your app, change how it reads the clip's alpha, or pick the other kind under **Transparency**. Sides are rounded to multiples of 4, so 1080 × 1350 becomes 1080 × 1352. HAP files hold one loop, with no sound or grain.
 6. **Live** is for performing. Prepare named Stage slots, choose a switch time and watch the private preview. Lock slots disables slot editing while leaving triggers available. Enable MIDI pickup to wait for mapped knobs to cross the current value. In Stage or clean output use B to fade the monitor and projector to black or restore them. Blackout does not affect exported files.
 
 ### Effects over everything
@@ -418,7 +419,7 @@ With an audio file loaded in **Motion**, Export offers two things:
 - **Bake file motion** moves the export to the file. It covers the audio waves, layers that react to sound, scenes that count beats, Strobe (its flash cap still applies) and the Spectrum visualizer. It is worked out in 10 ms steps from the start of the file, so the result doesn't depend on the frame rate or on where the export starts. It uses the same **Sensitivity** as the live picture. Levels can differ a little from what you see live.
 - **Include sound** puts the file in an MP4 or WebM, at its normal speed whatever the playback speed. MP4 uses AAC where the browser can encode it and Opus otherwise. WebM uses Opus. The sound ends with a quarter-second fade.
 
-**Start at** sets where in the file both begin: type minutes and seconds, or choose **Now playing**. Part of a timeline starts as far into the file as it is into the whole piece. If the export outlasts the file, it can repeat or fall silent. GIFs, PNG frames and real-time recordings have no sound, and the microphone is never exported.
+**Start at** sets where in the file both begin: type minutes and seconds, or choose **Now playing**. Part of a timeline starts as far into the file as it is into the whole piece. If the export outlasts the file, it can repeat or fall silent. GIFs, PNG frames, HAP files and real-time recordings have no sound, and the microphone is never exported.
 
 Reduce flashes mutes the Strobe scene and brightness modulation in preview only. Other visuals may flash. The preview starts paused when the system requests reduced motion.
 
@@ -467,6 +468,7 @@ The optional integration test `node tests/studio.cjs` runs after the build with 
 - `src/styles.css`: all styles.
 - `src/js/NN-*.js`: the script, in parts concatenated in name order into one `<script>`. They share one scope, so order matters: data first (shaders, scenes, presets, banks), then state, motion, layers, rendering, UI, export, keys and boot last.
 - `src/lib/gif-encoder.js`: the GIF encoder. `16-export.js` pulls it in with `/* @inline lib/gif-encoder.js */`, and the tests `require` it directly.
+- `src/lib/hap-encoder.js`: the HAP encoder and `.mov` writer, shared the same way. `16b-hap.js` runs it in workers, and `tests/hap-read.js` reads its files back.
 - `src/vendor/`: third-party libraries bundled into the page (the MP4 and WebM muxers, MIT, with their licences). The build stores each one compressed in an inert block, and export unpacks it on first use, so export works offline.
 - `src/fonts/`: the web fonts as Google publishes them, each with its licence (SIL Open Font License or Apache 2.0). `fonts.json` marks the core ones. `node tools/fetch-fonts.js` refreshes the folder from npm, and needs running after you add a font to the link in `src/index.html`. The build puts the licences in the page with the fonts.
 - `src/app/`: what makes the site installable and work offline. `sw.js` is the service worker: it serves the newest page when the site answers and the kept copy when it doesn’t, and stands in for Google Fonts. The build gives it a fingerprint of every file, so a new version downloads only what changed. The page’s side is `src/js/18g-offline.js`.

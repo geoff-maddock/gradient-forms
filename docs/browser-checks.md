@@ -9,8 +9,9 @@ What has been tried, and what still needs a person with a device ([#310](https:/
 | What | How it was tried |
 | --- | --- |
 | First load, every shader, starter scenes | Drawn one by one; `--full` covers all of them |
-| WebM, GIF and PNG export | Size, frame count and length of a short file; cancelling one |
-| Part of a timeline as WebM, GIF and PNG | The saved file's pictures match the same stretch of the whole timeline, with motion from an audio file, a transition and trails |
+| WebM, GIF, PNG and HAP export | Size, frame count and length of a short file; cancelling one |
+| HAP with transparency, and without workers | The first picture matches what was drawn, and its clear parts stay clear |
+| Part of a timeline as WebM, GIF, PNG and HAP | The saved file's pictures match the same stretch of the whole timeline, with motion from an audio file, a transition and trails |
 | WebM without a video encoder | Recorded in real time; each frame lasts as long as it should |
 | Sound in WebM and MP4 | Opus everywhere; AAC in Chrome and Safari's engine on a Mac. Chromium on Linux has no AAC encoder |
 | No video encoder | MP4 is refused with a message, GIF still exports |

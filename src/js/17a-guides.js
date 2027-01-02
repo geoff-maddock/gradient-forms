@@ -183,9 +183,10 @@ const HOW_TO=[
     'Press F outside a text field to show clean output. There, B fades to black and B restores the image.',
     'Press Escape to leave full screen and return to the editor.'
   ],'#liveBtn',['Stage','#liveBtn','#liveBtn']],
-  ['Save a project or export an animation','download render video mp4 gif png frames backup',[
+  ['Save a project or export an animation','download render video mp4 gif png frames backup hap vj resolume transparent alpha',[
     'Choose File → Save project for editable work. Use File → Open project to restore the downloaded JSON, including the layer groups.',
     'Choose Save image for the current frame. For motion, open Export… and choose a format, size and frame rate. Start with a small preview.',
+    'For Resolume and other VJ apps, choose HAP. Set the form’s Background to Transparent first to lay it over other clips.',
     'Check the downloaded loop at its start and end before rendering a larger version.'
   ],'#expBtn',['#saveProject','#expBtn','#expBtn']],
   ['Install the app and use it offline','offline internet connection wifi venue install desktop dock home screen phone pwa download',[
