@@ -9046,12 +9046,15 @@ section('fonts');
 
 // exports wait for the picture a seek asked for (11b-video.js), and say so when an earlier seek's stays
 const turnTests = (async () => {
-  const turned = async (t, shows, was, clip = {}) => {
-    let now = 0; const p = {clip, el: {}, at: was}, w = {setTimeout: (f, ms) => { now += ms; f(); }, videoStamp: () => shows(now)};
+  const turned = async (t, shows, was, clip = {}, held) => {
+    let now = 0; const p = {clip, el: {}, at: was, held}, w = {setTimeout: (f, ms) => { now += ms; f(); }, videoStamp: () => shows(now)};
     vm.createContext(w); vm.runInContext(between('async function videoTurned', 'async function seekVideo') + ';this.go = videoTurned;', w); return {right: await w.go(p, t), at: p.at, now};
   };
   const late = await turned(.004, now => now < 40 ? 41/30 : 0); ok(late.right && late.at === 0 && late.now === 40, 'a picture that comes a little late is waited for');
   const stuck = await turned(.004, () => 41/30); ok(!stuck.right && stuck.now < 100, 'one from after the asked time that stays needs another seek');
+  const behind = await turned(.0373, () => 0, 0, {step: 1/30}); ok(!behind.right, 'nor may the one before stay without another seek');
+  const short = await turned(40/30 + .004, () => .9, 20/30, {step: 1/30}); ok(!short.right, 'nor one from between the two, where a long jump stopped short');
+  ok((await turned(.0373, () => 0, 0, {step: 1/30}, 0)).right, 'unless seeking again has shown that the file holds it');
   ok((await turned(.03, () => 0, 0, {step: 1/30})).right, 'a frame that is meant to stay does not');
   ok((await turned(1, () => null)).right, 'nor does a browser that cannot say');
 })();
